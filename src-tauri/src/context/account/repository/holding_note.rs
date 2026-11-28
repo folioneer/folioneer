@@ -11,7 +11,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
-use crate::shared::infrastructure::uow::begin_write;
+use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
 
 #[derive(sqlx::FromRow)]
 struct HoldingNoteRow {
@@ -91,6 +91,38 @@ async fn current_timestamp(
         .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp)))
 }
 
+impl SqliteHoldingNoteRepository {
+    /// A holding note's removal with its change, on `conn`.
+    async fn delete_on(
+        &self,
+        conn: &mut SqliteConnection,
+        account_id: &str,
+        asset_id: &str,
+    ) -> Result<()> {
+        let based_on = current_timestamp(&mut *conn, account_id, asset_id).await?;
+        let deleted = sqlx::query!(
+            r#"DELETE FROM holding_notes WHERE account_id = ? AND asset_id = ?"#,
+            account_id,
+            asset_id
+        )
+        .execute(&mut *conn)
+        .await
+        .context("delete holding note")?;
+        if deleted.rows_affected() > 0 {
+            let draft = ChangeDraft::new(
+                RecordKind::HoldingNote,
+                identity(account_id, asset_id),
+                Operation::Removed,
+                Origin::User,
+                based_on,
+                None,
+            );
+            self.change_recorder.record(&mut *conn, draft).await?;
+        }
+        Ok(())
+    }
+}
+
 #[async_trait]
 impl HoldingNoteRepository for SqliteHoldingNoteRepository {
     async fn upsert(&self, note: &HoldingNote) -> Result<()> {
@@ -161,27 +193,27 @@ impl HoldingNoteRepository for SqliteHoldingNoteRepository {
         let mut tx = begin_write(&self.pool)
             .await
             .context("begin delete holding note")?;
-        let based_on = current_timestamp(&mut tx, account_id, asset_id).await?;
-        let deleted = sqlx::query!(
-            r#"DELETE FROM holding_notes WHERE account_id = ? AND asset_id = ?"#,
-            account_id,
-            asset_id
-        )
-        .execute(&mut *tx)
-        .await
-        .context("delete holding note")?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::HoldingNote,
-                identity(account_id, asset_id),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut tx, draft).await?;
-        }
+        self.delete_on(&mut tx, account_id, asset_id).await?;
         tx.commit().await.context("commit delete holding note")?;
+        Ok(())
+    }
+
+    async fn delete_all_of_account_in(
+        &self,
+        unit: &mut UnitOfWork,
+        account_id: &str,
+    ) -> Result<()> {
+        let conn = unit.connection();
+        let assets = sqlx::query_scalar!(
+            r#"SELECT asset_id AS "asset_id!: String" FROM holding_notes WHERE account_id = ?"#,
+            account_id
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .context("read the account's notes")?;
+        for asset_id in assets {
+            self.delete_on(&mut *conn, account_id, &asset_id).await?;
+        }
         Ok(())
     }
 
@@ -314,6 +346,35 @@ mod tests {
         .await
         .unwrap();
         assert!(tombstone.is_some());
+    }
+
+    // ACC-006A / SYN-024 — every note of the account is removed inside the unit, each with
+    // its change.
+    #[tokio::test]
+    async fn delete_all_of_account_in_removes_each_note_with_its_change() {
+        let pool = make_pool().await;
+        seed_sync_device(&pool).await;
+        seed_account_and_asset(&pool).await;
+        SqliteHoldingNoteRepository::new(pool.clone())
+            .upsert(&note())
+            .await
+            .unwrap();
+        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
+        let repo = SqliteHoldingNoteRepository::new(pool.clone()).with_change_recorder(recorder);
+        use crate::shared::infrastructure::uow::{SqliteTransactionManager, TransactionManager};
+        let mut unit = SqliteTransactionManager::new(pool.clone())
+            .begin()
+            .await
+            .unwrap();
+
+        repo.delete_all_of_account_in(&mut unit, "acc-1")
+            .await
+            .unwrap();
+        unit.commit().await.unwrap();
+
+        assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
+        let left = repo.get_for_account("acc-1").await.unwrap();
+        assert!(left.is_empty(), "{left:?}");
     }
 
     // SYN-020 — a failed write records no change (rollback).

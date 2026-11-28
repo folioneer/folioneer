@@ -10,7 +10,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
-use crate::shared::infrastructure::uow::begin_write;
+use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
 
 #[derive(sqlx::FromRow)]
 struct FeeCatchUpPositionRow {
@@ -80,6 +80,48 @@ impl SqliteFeeCatchUpRepository {
 
 fn identity(account_id: &str, asset_id: &str) -> RecordIdentity {
     RecordIdentity::canonical(RecordKind::FeeCatchUpPosition, &[account_id, asset_id])
+}
+
+impl SqliteFeeCatchUpRepository {
+    /// A fee catch-up position's removal with its change, on `conn`.
+    async fn delete_by_account_asset_on(
+        &self,
+        conn: &mut SqliteConnection,
+        account_id: &str,
+        asset_id: &str,
+    ) -> Result<()> {
+        let based_on = sqlx::query_scalar!(
+            r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String"
+               FROM fee_catch_up_positions WHERE account_id = ? AND asset_id = ?"#,
+            account_id,
+            asset_id
+        )
+        .fetch_optional(&mut *conn)
+        .await
+        .context("read fee catch-up position rank")?
+        .flatten()
+        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp));
+        let deleted = sqlx::query!(
+            "DELETE FROM fee_catch_up_positions WHERE account_id = ? AND asset_id = ?",
+            account_id,
+            asset_id
+        )
+        .execute(&mut *conn)
+        .await
+        .context("delete fee catch-up position")?;
+        if deleted.rows_affected() > 0 {
+            let draft = ChangeDraft::new(
+                RecordKind::FeeCatchUpPosition,
+                identity(account_id, asset_id),
+                Operation::Removed,
+                Origin::User,
+                based_on,
+                None,
+            );
+            self.change_recorder.record(&mut *conn, draft).await?;
+        }
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -176,39 +218,31 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
         let mut tx = begin_write(&self.pool)
             .await
             .context("begin delete fee catch-up position")?;
-        let based_on = sqlx::query_scalar!(
-            r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String"
-               FROM fee_catch_up_positions WHERE account_id = ? AND asset_id = ?"#,
-            account_id,
-            asset_id
-        )
-        .fetch_optional(&mut *tx)
-        .await
-        .context("read fee catch-up position rank")?
-        .flatten()
-        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp));
-        let deleted = sqlx::query!(
-            "DELETE FROM fee_catch_up_positions WHERE account_id = ? AND asset_id = ?",
-            account_id,
-            asset_id
-        )
-        .execute(&mut *tx)
-        .await
-        .context("delete fee catch-up position")?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::FeeCatchUpPosition,
-                identity(account_id, asset_id),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut tx, draft).await?;
-        }
+        self.delete_by_account_asset_on(&mut tx, account_id, asset_id)
+            .await?;
         tx.commit()
             .await
             .context("commit delete fee catch-up position")?;
+        Ok(())
+    }
+
+    async fn delete_all_of_account_in(
+        &self,
+        unit: &mut UnitOfWork,
+        account_id: &str,
+    ) -> Result<()> {
+        let conn = unit.connection();
+        let assets = sqlx::query_scalar!(
+            r#"SELECT asset_id AS "asset_id!: String" FROM fee_catch_up_positions WHERE account_id = ?"#,
+            account_id
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .context("read the account's catch-up positions")?;
+        for asset_id in assets {
+            self.delete_by_account_asset_on(&mut *conn, account_id, &asset_id)
+                .await?;
+        }
         Ok(())
     }
 }
@@ -277,6 +311,30 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(stored.last_applied_period, "2026-07-31");
+    }
+
+    // ACC-006A — every catch-up position of the account is removed inside the unit.
+    #[tokio::test]
+    async fn delete_all_of_account_in_removes_each_position() {
+        let pool = setup_pool().await;
+        seed_account_and_asset(&pool, "acc-1", "asset-1").await;
+        let repo = SqliteFeeCatchUpRepository::new(pool.clone());
+        repo.upsert(position("acc-1", "asset-1", "2026-07-31"))
+            .await
+            .unwrap();
+        use crate::shared::infrastructure::uow::{SqliteTransactionManager, TransactionManager};
+        let mut unit = SqliteTransactionManager::new(pool.clone())
+            .begin()
+            .await
+            .unwrap();
+
+        repo.delete_all_of_account_in(&mut unit, "acc-1")
+            .await
+            .unwrap();
+        unit.commit().await.unwrap();
+
+        let left = repo.get_by_account("acc-1").await.unwrap();
+        assert!(left.is_empty(), "{left:?}");
     }
 
     // CFR-044 — merging an OLDER incoming period never moves the stored cursor backwards.

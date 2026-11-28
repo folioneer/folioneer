@@ -720,6 +720,29 @@ async fn account_by_name<'e>(
         .map(Account::from))
 }
 
+impl SqliteAccountRepository {
+    /// An account's removal with its change, on `conn`.
+    async fn delete_on(&self, conn: &mut SqliteConnection, id: &str) -> Result<()> {
+        let based_on = current_account_timestamp(&mut *conn, id).await?;
+        let deleted = sqlx::query!(r#"DELETE FROM accounts WHERE id = ?"#, id)
+            .execute(&mut *conn)
+            .await
+            .with_context(|| format!("Failed to delete account {}", id))?;
+        if deleted.rows_affected() > 0 {
+            let draft = ChangeDraft::new(
+                RecordKind::Account,
+                account_identity(id),
+                Operation::Removed,
+                Origin::User,
+                based_on,
+                None,
+            );
+            self.change_recorder.record(&mut *conn, draft).await?;
+        }
+        Ok(())
+    }
+}
+
 #[async_trait::async_trait]
 impl AccountRepository for SqliteAccountRepository {
     async fn stamp_sync_rank(&self, conn: &mut SqliteConnection, rank: &Rank) -> Result<u64> {
@@ -911,32 +934,8 @@ impl AccountRepository for SqliteAccountRepository {
         Ok(account)
     }
 
-    async fn delete(&self, id: &str) -> Result<()> {
-        let mut db_tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin DB transaction for account delete")?;
-        let based_on = current_account_timestamp(&mut db_tx, id).await?;
-        let deleted = sqlx::query!(r#"DELETE FROM accounts WHERE id = ?"#, id)
-            .execute(&mut *db_tx)
-            .await
-            .with_context(|| format!("Failed to delete account {}", id))?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::Account,
-                account_identity(id),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut db_tx, draft).await?;
-        }
-        db_tx
-            .commit()
-            .await
-            .context("Failed to commit account delete")?;
-
-        Ok(())
+    async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> Result<()> {
+        self.delete_on(unit.connection(), id).await
     }
 
     async fn get_with_holdings_and_transactions(&self, id: &str) -> Result<Option<Account>> {
@@ -1918,7 +1917,13 @@ mod tests {
 
         let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
         let repo = SqliteAccountRepository::new(pool.clone()).with_change_recorder(recorder);
-        repo.delete(&account.id).await.unwrap();
+        use crate::shared::infrastructure::uow::{SqliteTransactionManager, TransactionManager};
+        let mut unit = SqliteTransactionManager::new(pool.clone())
+            .begin()
+            .await
+            .unwrap();
+        repo.delete_in(&mut unit, &account.id).await.unwrap();
+        unit.commit().await.unwrap();
 
         assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
         let tombstone = sqlx::query!(

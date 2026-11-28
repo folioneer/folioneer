@@ -504,7 +504,17 @@ async fn deleting_an_account_drops_a_concurrent_transaction_and_notifies_only_th
         .await
         .expect("Laptop must join the shared portfolio");
 
-    desktop.account_service.delete(&account_id).await.unwrap();
+    folioneer_lib::use_cases::account_deletion::AccountDeletionUseCase::new(
+        desktop.account_service.clone(),
+        Arc::new(
+            folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager::new(
+                desktop.pool.clone(),
+            ),
+        ),
+    )
+    .delete_account(&account_id)
+    .await
+    .unwrap();
     laptop
         .account_service
         .buy_holding(

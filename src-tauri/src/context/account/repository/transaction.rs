@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use sqlx::{Pool, Sqlite};
+use sqlx::{Pool, Sqlite, SqliteConnection};
 use std::str::FromStr;
 use std::sync::Arc;
 
@@ -12,7 +12,7 @@ use crate::shared::domain::{
     ChangeDraft, LogicalTimestamp, Operation, Origin, RecordIdentity, RecordKind,
 };
 use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
-use crate::shared::infrastructure::uow::begin_write;
+use crate::shared::infrastructure::uow::UnitOfWork;
 
 #[derive(sqlx::FromRow)]
 struct TransactionRow {
@@ -146,6 +146,38 @@ pub(crate) async fn insert_agent_recording<'e>(
     .await
     .with_context(|| format!("Failed to mark transaction {transaction_id} as an agent's"))?;
     Ok(())
+}
+
+impl SqliteTransactionRepository {
+    /// A transaction's removal with its change (CFR-011), on `conn`.
+    async fn delete_on(&self, conn: &mut SqliteConnection, id: &str) -> Result<()> {
+        // CFR-011 — the removal is based on the state this device holds.
+        let based_on = sqlx::query_scalar!(
+            r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String" FROM transactions WHERE id = ?"#,
+            id
+        )
+        .fetch_optional(&mut *conn)
+        .await
+        .with_context(|| format!("Failed to read the rank of transaction {}", id))?
+        .flatten()
+        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp));
+        let deleted = sqlx::query!(r#"DELETE FROM transactions WHERE id = ?"#, id)
+            .execute(&mut *conn)
+            .await
+            .with_context(|| format!("Failed to delete transaction {}", id))?;
+        if deleted.rows_affected() > 0 {
+            let draft = ChangeDraft::new(
+                RecordKind::Transaction,
+                RecordIdentity::canonical(RecordKind::Transaction, &[id]),
+                Operation::Removed,
+                Origin::User,
+                based_on,
+                None,
+            );
+            self.change_recorder.record(&mut *conn, draft).await?;
+        }
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -349,40 +381,22 @@ impl TransactionRepository for SqliteTransactionRepository {
             .collect()
     }
 
-    async fn delete(&self, id: &str) -> Result<()> {
-        let mut db_tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin DB transaction for transaction delete")?;
-        // CFR-011 — the removal is based on the state this device holds.
-        let based_on = sqlx::query_scalar!(
-            r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String" FROM transactions WHERE id = ?"#,
-            id
+    async fn delete_all_of_account_in(
+        &self,
+        unit: &mut UnitOfWork,
+        account_id: &str,
+    ) -> Result<()> {
+        let conn = unit.connection();
+        let ids = sqlx::query_scalar!(
+            r#"SELECT id AS "id!: String" FROM transactions WHERE account_id = ?"#,
+            account_id
         )
-        .fetch_optional(&mut *db_tx)
+        .fetch_all(&mut *conn)
         .await
-        .with_context(|| format!("Failed to read the rank of transaction {}", id))?
-        .flatten()
-        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp));
-        let deleted = sqlx::query!(r#"DELETE FROM transactions WHERE id = ?"#, id)
-            .execute(&mut *db_tx)
-            .await
-            .with_context(|| format!("Failed to delete transaction {}", id))?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::Transaction,
-                RecordIdentity::canonical(RecordKind::Transaction, &[id]),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut db_tx, draft).await?;
+        .context("read the account's transactions")?;
+        for id in ids {
+            self.delete_on(&mut *conn, &id).await?;
         }
-        db_tx
-            .commit()
-            .await
-            .context("Failed to commit transaction delete")?;
-
         Ok(())
     }
 

@@ -11,7 +11,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
-use crate::shared::infrastructure::uow::begin_write;
+use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
 
 #[derive(sqlx::FromRow)]
 struct FeeScheduleRow {
@@ -128,6 +128,38 @@ pub(super) fn schedule_content(schedule: &FeeSchedule) -> Result<String> {
         fields.remove("last_applied_period");
     }
     Ok(value.to_string())
+}
+
+impl SqliteFeeScheduleRepository {
+    /// A fee schedule's removal with its change, on `conn`.
+    async fn delete_by_account_asset_on(
+        &self,
+        conn: &mut SqliteConnection,
+        account_id: &str,
+        asset_id: &str,
+    ) -> Result<()> {
+        let based_on = current_timestamp(&mut *conn, account_id, asset_id).await?;
+        let deleted = sqlx::query!(
+            r#"DELETE FROM fee_schedules WHERE account_id = ? AND asset_id = ?"#,
+            account_id,
+            asset_id
+        )
+        .execute(&mut *conn)
+        .await
+        .context("delete fee schedule")?;
+        if deleted.rows_affected() > 0 {
+            let draft = ChangeDraft::new(
+                RecordKind::FeeSchedule,
+                identity(account_id, asset_id),
+                Operation::Removed,
+                Origin::User,
+                based_on,
+                None,
+            );
+            self.change_recorder.record(&mut *conn, draft).await?;
+        }
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -274,27 +306,29 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
         let mut tx = begin_write(&self.pool)
             .await
             .context("begin delete fee schedule")?;
-        let based_on = current_timestamp(&mut tx, account_id, asset_id).await?;
-        let deleted = sqlx::query!(
-            r#"DELETE FROM fee_schedules WHERE account_id = ? AND asset_id = ?"#,
-            account_id,
-            asset_id
-        )
-        .execute(&mut *tx)
-        .await
-        .context("delete fee schedule")?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::FeeSchedule,
-                identity(account_id, asset_id),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut tx, draft).await?;
-        }
+        self.delete_by_account_asset_on(&mut tx, account_id, asset_id)
+            .await?;
         tx.commit().await.context("commit delete fee schedule")?;
+        Ok(())
+    }
+
+    async fn delete_all_of_account_in(
+        &self,
+        unit: &mut UnitOfWork,
+        account_id: &str,
+    ) -> Result<()> {
+        let conn = unit.connection();
+        let assets = sqlx::query_scalar!(
+            r#"SELECT asset_id AS "asset_id!: String" FROM fee_schedules WHERE account_id = ?"#,
+            account_id
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .context("read the account's fee schedules")?;
+        for asset_id in assets {
+            self.delete_by_account_asset_on(&mut *conn, account_id, &asset_id)
+                .await?;
+        }
         Ok(())
     }
 }
@@ -446,5 +480,34 @@ mod tests {
         .await
         .unwrap();
         assert!(tombstone.is_some());
+    }
+
+    // ACC-006A / SYN-024 — every fee schedule of the account is removed inside the unit,
+    // each with its change.
+    #[tokio::test]
+    async fn delete_all_of_account_in_removes_each_schedule_with_its_change() {
+        let pool = make_pool().await;
+        seed_sync_device(&pool).await;
+        seed_account_and_asset(&pool).await;
+        SqliteFeeScheduleRepository::new(pool.clone())
+            .insert(&schedule())
+            .await
+            .unwrap();
+        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
+        let repo = SqliteFeeScheduleRepository::new(pool.clone()).with_change_recorder(recorder);
+        use crate::shared::infrastructure::uow::{SqliteTransactionManager, TransactionManager};
+        let mut unit = SqliteTransactionManager::new(pool.clone())
+            .begin()
+            .await
+            .unwrap();
+
+        repo.delete_all_of_account_in(&mut unit, "acc-1")
+            .await
+            .unwrap();
+        unit.commit().await.unwrap();
+
+        assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
+        let left = repo.get_by_account("acc-1").await.unwrap();
+        assert!(left.is_empty(), "{left:?}");
     }
 }

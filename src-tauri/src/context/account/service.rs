@@ -675,45 +675,38 @@ impl AccountService {
     ///
     /// SYN-024/CFR-030 — every synced child (transactions, holding notes, fee schedules,
     /// catch-up positions) is removed through its own repository first, so each leaves
-    /// its own change and tombstone instead of vanishing under the database cascade.
-    pub async fn delete(&self, id: &str) -> StdResult<(), AccountError> {
+    /// its own change and tombstone instead of vanishing under the database cascade. All
+    /// of it is written inside `unit` (ADR-006): the caller commits, then notifies.
+    pub async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> StdResult<(), AccountError> {
         info!(target: BACKEND, account_id = %id, "deleting account");
-        self.remove_children(id).await.map_err(|e| {
+        self.remove_children_in(unit, id).await.map_err(|e| {
             tracing::error!(target: BACKEND, account_id = %id, err = ?e, "delete: child removal failure");
             AccountError::DatabaseError
         })?;
-        self.account_repo.delete(id).await.map_err(|e| {
+        self.account_repo.delete_in(unit, id).await.map_err(|e| {
             tracing::error!(target: BACKEND, account_id = %id, err = ?e, "delete: repository failure");
             AccountError::DatabaseError
-        })?;
-        self.emit_account_updated();
-        Ok(())
+        })
     }
 
-    async fn remove_children(&self, account_id: &str) -> anyhow::Result<()> {
-        for transaction in self
-            .transaction_repo
-            .get_all_for_account(account_id)
-            .await?
-        {
-            self.transaction_repo.delete(&transaction.id).await?;
-        }
+    /// The account's children, each removal with its change (SYN-024, CFR-030), inside
+    /// `unit` with the account's own: all of them or none.
+    async fn remove_children_in(
+        &self,
+        unit: &mut UnitOfWork,
+        account_id: &str,
+    ) -> anyhow::Result<()> {
+        self.transaction_repo
+            .delete_all_of_account_in(unit, account_id)
+            .await?;
         if let Some(repo) = self.holding_note_repo.as_deref() {
-            for note in repo.get_for_account(account_id).await? {
-                repo.delete(&note.account_id, &note.asset_id).await?;
-            }
+            repo.delete_all_of_account_in(unit, account_id).await?;
         }
         if let Some(repo) = self.fee_schedule_repo.as_deref() {
-            for schedule in repo.get_by_account(account_id).await? {
-                repo.delete_by_account_asset(&schedule.account_id, &schedule.asset_id)
-                    .await?;
-            }
+            repo.delete_all_of_account_in(unit, account_id).await?;
         }
         if let Some(repo) = self.fee_catch_up_repo.as_deref() {
-            for position in repo.get_by_account(account_id).await? {
-                repo.delete_by_account_asset(&position.account_id, &position.asset_id)
-                    .await?;
-            }
+            repo.delete_all_of_account_in(unit, account_id).await?;
         }
         Ok(())
     }
@@ -3335,6 +3328,9 @@ pub trait AccountServiceContract: Send + Sync {
     ) -> StdResult<std::collections::HashMap<String, AgentRecording>, AccountError>;
     /// Seeds the account's 0-balance Cash Holding (CSH-012).
     async fn seed_cash_holding(&self, account_id: &str) -> StdResult<(), AccountError>;
+    /// ACC-005 / ACC-006 — deletes an account and everything it holds inside `unit`
+    /// (ADR-006).
+    async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> StdResult<(), AccountError>;
     /// ACC-025 — stores a new account with its cash line inside `unit` (ADR-006).
     async fn create_in(
         &self,
@@ -3905,6 +3901,10 @@ impl AccountServiceContract for AccountService {
         mark: Option<AgentRecording>,
     ) -> StdResult<Account, AccountError> {
         AccountService::create_in(self, unit, account, mark).await
+    }
+
+    async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> StdResult<(), AccountError> {
+        AccountService::delete_in(self, unit, id).await
     }
 
     fn notify_account_updated(&self) {
@@ -6963,24 +6963,42 @@ mod tests {
         assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
     }
 
+    /// A unit of work over an empty in-memory database, for a service whose repositories are
+    /// mocks.
+    async fn memory_unit() -> UnitOfWork {
+        use crate::shared::infrastructure::uow::{SqliteTransactionManager, TransactionManager};
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("in-memory pool opens");
+        SqliteTransactionManager::new(pool)
+            .begin()
+            .await
+            .expect("unit begins")
+    }
+
     // delete surfaces repo failure as AccountError::DatabaseError.
     #[tokio::test]
     async fn test_delete_returns_database_error_when_repo_fails() {
         let mut mock_ar = MockAccountRepository::new();
         mock_ar
-            .expect_delete()
+            .expect_delete_in()
             .once()
-            .returning(|_| Err(SimulatedSaveError.into()));
+            .returning(|_, _| Err(SimulatedSaveError.into()));
         let mut mock_tr = MockTransactionRepository::new();
         mock_tr
-            .expect_get_all_for_account()
-            .returning(|_| Ok(vec![]));
+            .expect_delete_all_of_account_in()
+            .returning(|_, _| Ok(()));
         let svc = AccountService::new(
             Box::new(mock_ar),
             Box::new(MockHoldingRepository::new()),
             Box::new(mock_tr),
         );
-        let err = svc.delete("any-id").await.unwrap_err();
+        let err = svc
+            .delete_in(&mut memory_unit().await, "any-id")
+            .await
+            .unwrap_err();
         assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
     }
 
@@ -8855,16 +8873,16 @@ mod tests {
     // vanishing under the database's `ON DELETE CASCADE` — invisible to Rust, and therefore
     // invisible to the change log.
     #[tokio::test]
-    async fn delete_enumerates_transactions_before_deleting_the_account() {
+    async fn delete_removes_the_account_s_transactions() {
         let mut mock_ar = MockAccountRepository::new();
-        mock_ar.expect_delete().returning(|_| Ok(()));
+        mock_ar.expect_delete_in().returning(|_, _| Ok(()));
 
         let mut mock_tr = MockTransactionRepository::new();
         mock_tr
-            .expect_get_all_for_account()
-            .withf(|account_id: &str| account_id == "acc-1")
+            .expect_delete_all_of_account_in()
+            .withf(|_, account_id: &str| account_id == "acc-1")
             .once()
-            .returning(|_| Ok(vec![]));
+            .returning(|_, _| Ok(()));
 
         let svc = AccountService::new(
             Box::new(mock_ar),
@@ -8872,7 +8890,9 @@ mod tests {
             Box::new(mock_tr),
         );
 
-        svc.delete("acc-1").await.unwrap();
+        svc.delete_in(&mut memory_unit().await, "acc-1")
+            .await
+            .unwrap();
     }
 
     // -------------------------------------------------------------------------

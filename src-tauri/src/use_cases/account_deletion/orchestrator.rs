@@ -1,4 +1,6 @@
 use crate::context::account::{AccountError, AccountServiceContract};
+use crate::core::logger::BACKEND;
+use crate::shared::infrastructure::uow::TransactionManager;
 use serde::Serialize;
 use specta::Type;
 use std::result::Result as StdResult;
@@ -13,18 +15,41 @@ pub struct AccountDeletionSummary {
     pub transaction_count: u32,
 }
 
-/// Reads the deletion summary for an account without mutating any state (ACC-020).
-///
-/// Injects only AccountService because after Phase 7 both holdings and
-/// transactions live within the account bounded context.
+/// An account's deletion: its summary (ACC-020) and the deletion itself, the account and
+/// everything it holds in one unit of work (ACC-005, ADR-006).
 pub struct AccountDeletionUseCase {
     account_service: Arc<dyn AccountServiceContract>,
+    transactions: Arc<dyn TransactionManager>,
 }
 
 impl AccountDeletionUseCase {
     /// Creates a new AccountDeletionUseCase.
-    pub fn new(account_service: Arc<dyn AccountServiceContract>) -> Self {
-        Self { account_service }
+    pub fn new(
+        account_service: Arc<dyn AccountServiceContract>,
+        transactions: Arc<dyn TransactionManager>,
+    ) -> Self {
+        Self {
+            account_service,
+            transactions,
+        }
+    }
+
+    /// ACC-006A — deletes the account, its transactions, holding notes, fee
+    /// schedules and catch-up positions together: a failure midway leaves the account whole.
+    pub async fn delete_account(&self, account_id: &str) -> StdResult<(), AccountError> {
+        let mut unit = self.transactions.begin().await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "delete_account: unit of work not begun");
+            AccountError::DatabaseError
+        })?;
+        self.account_service
+            .delete_in(&mut unit, account_id)
+            .await?;
+        unit.commit().await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "delete_account: unit of work not committed");
+            AccountError::DatabaseError
+        })?;
+        self.account_service.notify_account_updated();
+        Ok(())
     }
 
     /// Returns holding and transaction counts for the given account (ACC-020).
@@ -78,6 +103,93 @@ mod tests {
         ))
     }
 
+    /// The units of work over `pool`.
+    fn unit_manager(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<dyn TransactionManager> {
+        Arc::new(crate::shared::infrastructure::uow::SqliteTransactionManager::new(pool.clone()))
+    }
+
+    /// How many rows of `table` the account has.
+    async fn rows_of(pool: &sqlx::Pool<sqlx::Sqlite>, table: &str, account_id: &str) -> i64 {
+        sqlx::query_scalar(&format!(
+            "SELECT COUNT(*) FROM {table} WHERE account_id = ?"
+        ))
+        .bind(account_id)
+        .fetch_one(pool)
+        .await
+        .expect("counted")
+    }
+
+    /// An EUR account funded with one deposit.
+    async fn funded_account(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, String) {
+        let account_svc = make_account_service(pool);
+        make_asset_service(pool)
+            .seed_cash_asset("EUR")
+            .await
+            .unwrap();
+        let account = account_svc
+            .create("Gone".to_string(), String::new(), "EUR".to_string(), false)
+            .await
+            .unwrap();
+        account_svc
+            .record_deposit(&account.id, "2020-01-01".to_string(), 1_000_000, None)
+            .await
+            .unwrap();
+        (account_svc, account.id)
+    }
+
+    // ACC-005 / ACC-006 — the account is deleted with its holdings and its transactions; the
+    // assets stay.
+    #[tokio::test]
+    async fn acc_005_acc_006_an_account_is_deleted_with_its_holdings_and_transactions() {
+        let pool = setup_pool().await;
+        let (account_svc, account_id) = funded_account(&pool).await;
+        let uc = AccountDeletionUseCase::new(account_svc.clone(), unit_manager(&pool));
+
+        uc.delete_account(&account_id).await.unwrap();
+
+        let found = account_svc.get_by_id(&account_id).await.unwrap();
+        assert!(found.is_none());
+        assert_eq!(rows_of(&pool, "transactions", &account_id).await, 0);
+        assert_eq!(rows_of(&pool, "holdings", &account_id).await, 0);
+        let cash: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM assets WHERE reference = 'EUR'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(cash, 1, "the cash asset stays");
+    }
+
+    // ACC-006A / ADR-006 — a deletion that fails midway removes nothing: the account keeps
+    // its transactions and its holdings.
+    #[tokio::test]
+    async fn acc_006a_a_deletion_that_fails_midway_leaves_the_account_whole() {
+        let pool = setup_pool().await;
+        let (account_svc, account_id) = funded_account(&pool).await;
+        sqlx::query(
+            "CREATE TRIGGER refuse_account_delete BEFORE DELETE ON accounts \
+             BEGIN SELECT RAISE(ABORT, 'refused'); END",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let uc = AccountDeletionUseCase::new(account_svc.clone(), unit_manager(&pool));
+
+        let err = uc.delete_account(&account_id).await.unwrap_err();
+
+        assert!(matches!(err, AccountError::DatabaseError), "{err:?}");
+        let found = account_svc.get_by_id(&account_id).await.unwrap();
+        assert!(found.is_some());
+        assert_eq!(
+            rows_of(&pool, "transactions", &account_id).await,
+            1,
+            "nothing removed"
+        );
+        assert_eq!(
+            rows_of(&pool, "holdings", &account_id).await,
+            1,
+            "nothing removed"
+        );
+    }
+
     fn make_asset_service(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<AssetService> {
         Arc::new(AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
@@ -116,7 +228,7 @@ mod tests {
             .await
             .unwrap();
 
-        let uc = AccountDeletionUseCase::new(account_svc);
+        let uc = AccountDeletionUseCase::new(account_svc, unit_manager(&pool));
         let summary = uc.get_summary(&account.id).await.unwrap();
 
         assert_eq!(summary.holding_count, 0);
@@ -166,7 +278,7 @@ mod tests {
             .await
             .unwrap();
 
-        let uc = AccountDeletionUseCase::new(account_svc);
+        let uc = AccountDeletionUseCase::new(account_svc, unit_manager(&pool));
         let summary = uc.get_summary(&account.id).await.unwrap();
 
         // 2 holdings (asset + cash), 2 transactions (Purchase + Deposit) — Cash is a Holding too.
@@ -231,7 +343,7 @@ mod tests {
             .await
             .unwrap();
 
-        let uc = AccountDeletionUseCase::new(account_svc);
+        let uc = AccountDeletionUseCase::new(account_svc, unit_manager(&pool));
         let summary = uc.get_summary(&account.id).await.unwrap();
 
         // Asset holding closed (qty=0) — Cash Holding still active.
@@ -260,7 +372,7 @@ mod tests {
             Box::new(mock_hr),
             Box::new(mock_tr),
         ));
-        let uc = AccountDeletionUseCase::new(svc);
+        let uc = AccountDeletionUseCase::new(svc, unit_manager(&setup_pool().await));
         let err = uc.get_summary("any-id").await.unwrap_err();
         assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
     }

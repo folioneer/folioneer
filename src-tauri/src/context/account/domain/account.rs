@@ -3274,8 +3274,9 @@ pub trait AccountRepository: Send + Sync {
     async fn agent_creations(&self) -> Result<Vec<(String, AgentRecording)>>;
     /// Updates an existing account.
     async fn update(&self, account: Account) -> Result<Account>;
-    /// Permanently deletes an account and cascades to its holdings (R5).
-    async fn delete(&self, id: &str) -> Result<()>;
+    /// Permanently deletes an account inside `unit`, its holdings cascading with it (ACC-005,
+    /// ADR-006).
+    async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> Result<()>;
     /// Loads the full aggregate: account + all holdings + all transactions (ordered by date, created_at).
     async fn get_with_holdings_and_transactions(&self, id: &str) -> Result<Option<Account>>;
     /// Atomically applies all pending changes accumulated by aggregate operations.
