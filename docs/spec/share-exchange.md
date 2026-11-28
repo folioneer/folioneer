@@ -107,7 +107,7 @@ The rules below are amended by the core's pull requests, each in its own spec, a
 - **DIV-011, DIV-045** — the received side is a way an asset comes to be held (SHX-022).
 - **TXL-060, CSH-050** — the cash part credits cash (SHX-021).
 - **PRF-030, PRF-070, PRF-071, PRF-083, PRF-084, ACD-056, GPF-030, GPF-040** — an exchange is no flow of the account or the portfolio; its parts are flows of their positions (SHX-026 to SHX-028).
-- **EXP-020, EXP-026, EXP-031, EXP-032, EXP-051** — the export's types and columns gain the parts and their raw values, and its lots the given side's (SHX-050); #960.
+- **EXP-020, EXP-022, EXP-026, EXP-026A, EXP-031, EXP-032, EXP-051** — the export's types and columns gain the parts and their raw values, and its lots the given side's (SHX-050); #960.
 - **SYN-038** — version 21 ships the exchange's types, `value_received` and `share_exchange_id` (SHX-051).
 - **ROC-025, CBM-028, CBM-033** — a given side counts as a transfer out does, and a change of method re-costs an exchange (SHX-020, SHX-025).
 - **TXL-060's journal rows** — a part's row names the asset on its other side, as a transfer's names its other account (SHX-050, TRF-062); #961.
