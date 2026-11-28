@@ -176,6 +176,17 @@ fn rules() -> Vec<Value> {
             ], "/lots/0/acquired_on", "2024-02-01"),
         }),
         json!({
+            "rules": ["SHX-020", "SHX-021", "SHX-022", "SHX-023", "SHX-011A", "SHX-027"],
+            "topic": "A share exchange: a merger or an acquisition",
+            "statement": "A share exchange gives the shares of one asset for another's within an account: the shares given up leave at their cost, the shares received keep it, and nothing is realized. Under FIFO the shares received keep the lots of the shares given up, each with the date it was acquired on, scaled to the quantity received. Cash paid with the exchange is credited and takes cost × cash ÷ (cash + value of the shares received) of the cost, the rest of the cash realized; the value is the one given, or else the price recorded that day. In a position's performance the given position leaves, and the received one enters, at that value. The raw values — quantities, cost, cash and value — are kept for any country's treatment.",
+            "example": example("DE", "EUR", vec![
+                trade("record_purchase", "2024-02-01", "10", "100"),
+                call("add_asset", json!({ "name": "NEWCO", "reference": "NEWCO", "currency": "EUR", "kind": "Custom" })),
+                call("record_share_exchange", json!({ "account": "Example", "given": "ACME", "received": "NEWCO", "date": "2024-06-01", "quantity_given": "10", "quantity_received": "5" })),
+                call("list_lots", json!({ "account": "Example", "asset": "NEWCO" })),
+            ], "/lots/0/acquired_on", "2024-02-01"),
+        }),
+        json!({
             "rules": ["FXR-034", "FXR-035", "PRF-022", "PRF-022A"],
             "topic": "Valuing a holding",
             "statement": "A holding is valued at the latest recorded price on or before the date asked, converted at the latest recorded rate on or before that date; with no recorded price it is worth its cost; a priced holding in another currency with no usable rate has no unrealized gain and counts 0 in the totals.",

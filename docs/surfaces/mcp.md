@@ -71,6 +71,17 @@ currency, `date` and `note`, each optional. The refusals are the recording's, am
 recording's (AGT-044). `correct_recording` and `cancel_recording` answer
 `DividendBeforeHolding` for the refusals of DIV-040 and DIV-045.
 
+## record_share_exchange
+
+AGT-065B. Title: "Record a share exchange". Input: `account`, `given` and `received`, the
+account and the two assets named as a recording names them (AGT-044); `quantity_given` and
+`quantity_received`; `cash`, the cash paid in the given asset's currency, and `cash_rate`,
+units of the account's currency for one of the given asset's; `value`, the value of one share
+received on the date in the received asset's currency, and `value_rate`, units of the
+account's currency for one of the received asset's; `date` and `note` — all but the first five
+optional. Answer: `{"status": "recorded", "transactions", "account", "currency", "given",
+"received"}` — the parts — the given side, the cash part when there is one, and the received side —, each a transaction as a recording answers it (AGT-044), with its id, its link to the exchange and, on the received side, `value_received`; the account's name and currency; the two assets' references. Previewed (AGT-072): `{"status": "previewed", "transactions", "account", "currency", "given", "received", "date", "before", "after"}` — the parts with no id and no link, the account's name and currency, the two assets' references, the date, and the account on its evening without the exchange and with it.
+
 ## request_transfer_replacement
 
 AGT-090, AGT-091. Title: "Ask to replace four transactions you typed with a transfer".

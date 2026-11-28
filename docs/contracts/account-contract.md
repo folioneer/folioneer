@@ -949,6 +949,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-11-28 — #522 (SHX-011): `AccountError` gains `ShareExchangeRateWithoutValue`, a rate given for a value of the shares received the exchange does not have. No command changed.
 - 2026-11-28 — #961 (SHX-050): `Transaction` gains `share_exchange_id` and `value_received`; `JournalRow` gains `share_exchange_asset_id`, the asset on a part's other side. No command changed.
 - 2026-11-28 — #957 (SHX): `TransactionType` gains `ShareExchangeGiven`, `ShareExchangeReceived` and `ShareExchangeCash`; `AccountError` gains `PartOfShareExchange` (refused by `correct_transaction`), `ShareExchangeRateWithoutCash`, `ShareExchangeSameAsset`, `ShareExchangeRateNotOne`, `ShareExchangeRateMissing { from_currency, to_currency }`, `ShareExchangeValueMissing`, `ShareExchangeCashConvertsToNothing`, `ShareExchangeValueConvertsToNothing` and `ShareExchangeNotFound`. `cancel_transaction` removes the whole share exchange a part belongs to. No command added: the agent connection (#522) and the window (#521) follow. Data format version 21 (SYN-038).
 - 2026-11-22 — #921: `update_account` gains `CurrencyNotChangeable` (ACC-002A, an account's currency fixed once created); the Cash Holding comments name the as-of view too (CSH-090, #911).

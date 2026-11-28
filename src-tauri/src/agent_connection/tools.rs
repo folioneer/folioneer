@@ -27,6 +27,7 @@ use crate::use_cases::holding_transaction::{
     Recording, StockSplit, Target, Trade, TradeAmount, TransactionsAsked, TypedTransaction,
     WriteOff,
 };
+use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::shared::performance::LifetimeUnavailable;
 use crate::use_cases::transfer::TransferUseCase;
 
@@ -38,6 +39,8 @@ use super::{definitions, wire};
 
 /// AGT-090 — the replacement of four transactions the owner typed with a transfer.
 mod replacement;
+/// AGT-065B — a share exchange an agent records.
+mod share_exchange;
 /// AGT-065A — the transfer tool.
 mod transfer;
 
@@ -129,6 +132,8 @@ pub fn last_recording(
 pub struct AgentTools {
     recorder: Arc<HoldingTransactionUseCase>,
     transfer: Arc<TransferUseCase>,
+    /// AGT-065B — the window's share exchange.
+    share_exchange: Arc<ShareExchangeUseCase>,
     creation: Arc<AccountCreationUseCase>,
     account_service: Arc<dyn AccountServiceContract>,
     asset_service: Arc<dyn AssetServiceContract>,
@@ -162,6 +167,11 @@ impl AgentTools {
                 Arc::clone(&asset_service),
             )),
             transfer: Arc::new(TransferUseCase::new(
+                Arc::clone(&account_service),
+                Arc::clone(&asset_service),
+                Arc::clone(&currency_service),
+            )),
+            share_exchange: Arc::new(ShareExchangeUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
                 Arc::clone(&currency_service),
@@ -268,6 +278,7 @@ impl AgentTools {
                 self.record(granted, recording).await
             }
             "record_transfer" => self.record_transfer(granted, arguments).await,
+            "record_share_exchange" => self.record_share_exchange(granted, arguments).await,
             "record_price" => self.record_price(granted, arguments).await,
             "add_asset" => self.add_asset(granted, arguments).await,
             "add_account" => self.add_account(granted, arguments).await,
@@ -1047,6 +1058,9 @@ impl AgentTools {
         if tool == "record_transfer" {
             return self.preview_transfer(inner).await;
         }
+        if tool == "record_share_exchange" {
+            return self.preview_share_exchange(inner).await;
+        }
         if tool == "record_price" {
             let previewed = self
                 .recorder
@@ -1360,7 +1374,7 @@ fn not_a_date(name: &str) -> Refusal {
 }
 
 /// AGT-072 — the calls `preview_recording` previews.
-const PREVIEWED: [&str; 12] = [
+const PREVIEWED: [&str; 13] = [
     "record_purchase",
     "record_sale",
     "record_opening_balance",
@@ -1371,6 +1385,7 @@ const PREVIEWED: [&str; 12] = [
     "record_free_shares",
     "record_write_off",
     "record_transfer",
+    "record_share_exchange",
     "record_price",
     "correct_recording",
 ];

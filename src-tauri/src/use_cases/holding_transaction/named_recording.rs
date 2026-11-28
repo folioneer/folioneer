@@ -764,6 +764,10 @@ impl HoldingTransactionUseCase {
         if typed.transaction.is_transfer_part() {
             return Err(refusal_from_account(&AccountError::PartOfTransfer));
         }
+        // SHX-040 — likewise a part of a share exchange, whose deletion removes it whole.
+        if typed.transaction.is_share_exchange_part() {
+            return Err(refusal_from_account(&AccountError::PartOfShareExchange));
+        }
         Ok(typed)
     }
 
@@ -880,6 +884,10 @@ impl HoldingTransactionUseCase {
         if recorded.is_transfer_part() {
             return Err(refusal_from_account(&AccountError::PartOfTransfer));
         }
+        // AGT-065B — likewise a part of a share exchange (SHX-031).
+        if recorded.is_share_exchange_part() {
+            return Err(refusal_from_account(&AccountError::PartOfShareExchange));
+        }
         let fields = change_fields(&recorded, &change, reason, true)?;
         let corrected = if recorded.transaction_type == TransactionType::WriteOff {
             // A stored write-off always carries its reason (WOF entity): one without is a
@@ -927,6 +935,10 @@ impl HoldingTransactionUseCase {
         // AGT-065A — a part of a transfer is corrected with its transfer, never alone (TRF-031).
         if recorded.is_transfer_part() {
             return Err(refusal_from_account(&AccountError::PartOfTransfer));
+        }
+        // AGT-065B — likewise a part of a share exchange (SHX-031).
+        if recorded.is_share_exchange_part() {
+            return Err(refusal_from_account(&AccountError::PartOfShareExchange));
         }
         let fields = change_fields(&recorded, &change, reason, true)?;
         // Read for its name and currency only: the preview loads the account again, and its
@@ -1366,6 +1378,25 @@ impl HoldingTransactionUseCase {
             asset_reference: sending.asset_reference.clone(),
         };
         Ok((sending, receiving))
+    }
+
+    /// AGT-065B — the account and the two assets a share exchange names, each found as a
+    /// recording finds its own (CLI-011), refused as it is.
+    pub async fn find_share_exchange_by_name(
+        &self,
+        account: &str,
+        given: &str,
+        received: &str,
+    ) -> Result<(NamedTarget, NamedTarget), Refusal> {
+        let given = self
+            .find_by_name(account, given)
+            .await
+            .map_err(|error| refusal_from_lookup(&error))?;
+        let received = self
+            .find_by_name(account, received)
+            .await
+            .map_err(|error| refusal_from_lookup(&error))?;
+        Ok((given, received))
     }
 
     /// AGT-072 — the account `transactions` make on the evening of `date`: each asset held,
@@ -2166,6 +2197,10 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
             "the value of the shares received converts to nothing".to_string()
         }
         AccountError::ShareExchangeNotFound => "the share exchange no longer exists".to_string(),
+        AccountError::ShareExchangeRateWithoutValue => {
+            "a share exchange without a value of the shares received takes no rate for it"
+                .to_string()
+        }
         AccountError::ShareExchangeRateWithoutCash => {
             "a share exchange without cash paid takes no rate for it".to_string()
         }
