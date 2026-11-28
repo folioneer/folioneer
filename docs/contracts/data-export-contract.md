@@ -1,7 +1,7 @@
 # Contract — Data Export
 
 > Domain: `data_export` (use case — reads `account` accounts and transactions, `asset` assets and prices)
-> Last updated by: `data-export` spec
+> Last updated by: `data-export` spec, `share-exchange` spec
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`. Infrastructure failures surface as `{ code: "DatabaseError" }` (no payload; diagnostic chain preserved server-side via `tracing::error!`).
 
@@ -40,4 +40,5 @@ struct ExportReport {
 
 ## Changelog
 
+- 2026-11-28 — #960 (SHX-050, EXP-020, EXP-022, EXP-026, EXP-031, EXP-032, EXP-051): the export's format version 4: the transactions table gains `share_exchange_id` and `value_received` and a share exchange's three types, its given side's lots are in `lots`, and the mapper leaves the three types not imported. No command changed.
 - 2026-11-07 — #509 (EXP): `export_portfolio` with `ExportFormat` and `ExportReport`; errors `FolderUnavailable`, `WriteFailed`, `DatabaseError`.

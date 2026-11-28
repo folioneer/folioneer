@@ -93,6 +93,8 @@ const TRANSACTION_COLUMNS: &[&str] = &[
     "dividend_currency",
     "write_off_reason",
     "transfer_id",
+    "share_exchange_id",
+    "value_received",
     "added_deposit",
     "note",
     "entered_at",
@@ -281,7 +283,9 @@ impl DataExportUseCase {
 /// EXP-022 — the transactions whose links are whole: on the cash or on an asset read, and
 /// a transfer with both its sides — its fee in kind with them — or with the one side its
 /// deleted account left (TRF-041), recorded before the export began reading (`started`);
-/// a side alone that was recorded since is a transfer being written, and is left out.
+/// a side alone that was recorded since is a transfer being written, and is left out. A share
+/// exchange's parts need no filter: they live in one account, written together and read
+/// together by that account's one read (SHX-029).
 fn whole_links(
     transactions: Vec<Transaction>,
     assets: &[Asset],
@@ -607,6 +611,13 @@ fn transaction_row(
                 .clone()
                 .filter(|_| is_transfer || kind == WriteOff),
         ),
+        Cell::Text(transaction.share_exchange_id.clone()),
+        figure(
+            transaction
+                .value_received
+                .filter(|_| kind == ShareExchangeReceived)
+                .map(money),
+        ),
         Cell::Flag(transaction.added_deposit),
         Cell::Text(transaction.note.clone()),
         Cell::Text(entered_at),
@@ -925,7 +936,12 @@ mod tests {
         let table = &tables(&snapshot)[2];
         let total = |row: &Vec<Cell>| row[14].clone();
         assert_eq!(total(&table.rows[0]), Cell::Figure(Some("1".into())));
-        assert_eq!(table.rows[0][23], Cell::Text(None));
+        let entered_at = table
+            .columns
+            .iter()
+            .position(|column| *column == "entered_at")
+            .expect("an entered_at column");
+        assert_eq!(table.rows[0][entered_at], Cell::Text(None));
         assert_eq!(total(&table.rows[1]), Cell::Figure(Some("2".into())));
     }
 }
