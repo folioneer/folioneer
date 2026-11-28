@@ -1280,6 +1280,77 @@ mod tests {
         assert_eq!(report.applied_changes, 1, "the user's rename prevails");
     }
 
+    // #928 / CFR-011 — a change held back before this device noted the states it received
+    // (#925), waiting for a state of its own record it had received and ignored then, is
+    // released at the first sync after the upgrade, with nothing new in the folder.
+    #[tokio::test]
+    async fn a_change_held_back_before_received_states_were_noted_is_released_after_the_upgrade() {
+        let pool = make_pool().await;
+        seed_sync_device(&pool, "desktop-device").await;
+        let state_repo: Arc<dyn SyncStateRepository> =
+            Arc::new(SqliteSyncStateRepository::new(pool.clone()));
+        let renamed = Change {
+            device_id: "laptop-device".into(),
+            record_kind: RecordKind::Account,
+            record_identity: "account-1".into(),
+            operation: Operation::Updated,
+            origin: Origin::User,
+            logical_timestamp: crate::shared::domain::LogicalTimestamp::new(8),
+            based_on: Some(crate::shared::domain::LogicalTimestamp::new(7)),
+            content: Some(r#"{"id":"account-1","name":"Livret A","currency":"EUR"}"#.into()),
+        };
+        state_repo
+            .insert_held_back(&HeldBackChange {
+                id: "held-before-925".into(),
+                origin_device_id: "laptop-device".into(),
+                sequence: 2,
+                payload: serde_json::to_string(&renamed).unwrap(),
+                waiting_kind: RecordKind::Account,
+                waiting_identity: "account-1".into(),
+                held_since: "2026-11-20T09:00:00.123456789+00:00".into(),
+            })
+            .await
+            .unwrap();
+        // The pool installed 202611220001 (#925) just now, after the row was held back.
+        sqlx::raw_sql(include_str!(
+            "../../../../migrations/202611280001_received_states_of_waits_held_before.sql"
+        ))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let mut applier = MockChangeApplier::new();
+        applier.expect_live_record().returning(|_, _, _| {
+            Ok(Some(crate::shared::domain::SyncedRecord {
+                rank: Some(crate::shared::domain::Rank {
+                    origin: Origin::User,
+                    logical_timestamp: crate::shared::domain::LogicalTimestamp::new(5),
+                    device_id: "desktop-device".into(),
+                }),
+                content: r#"{"id":"account-1","name":"Courant","currency":"EUR"}"#.into(),
+            }))
+        });
+        applier
+            .expect_clashing_name()
+            .returning(|_, _, _, _| Ok(None));
+        applier
+            .expect_children_of_account()
+            .returning(|_, _| Ok(vec![]));
+        applier.expect_write().returning(|_, _| Ok(()));
+        let run = run_over(
+            &pool,
+            Arc::clone(&state_repo),
+            folder_with_laptop_changes(vec![]),
+        );
+
+        let report = run.run(&device(), &applier).await.expect("run");
+        assert_eq!(
+            report.held_back_changes, 0,
+            "#928: the change no longer waits for a state received before the upgrade"
+        );
+        assert_eq!(report.applied_changes, 1, "the user's rename prevails");
+        assert!(state_repo.list_held_back().await.unwrap().is_empty());
+    }
+
     // CFR-032 / CFR-060 (#731) — an account's removal arrives over its children this device
     // last edited: the transaction lost is reported, its catch-up position goes silently.
     #[tokio::test]
