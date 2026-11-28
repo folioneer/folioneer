@@ -142,14 +142,24 @@ impl Dispatcher {
                 }
                 match self.provider.fetch_price(&symbol).await {
                     Ok(Some(quote)) => {
-                        let record = AssetPrice::restore(
+                        // MKT-021 / SYN-034 — a price the factory refuses is not stored: the
+                        // asset is left unpriced, as one that could not be saved.
+                        let saved = match AssetPrice::new(
                             asset.id.clone(),
                             resolve_observation_date(quote.date.as_deref(), today),
                             quote.price,
                             AssetPriceSource::YahooFinance,
-                        );
-                        let written = record.clone();
-                        if let Err(e) = self.price_repo.upsert(record).await {
+                        ) {
+                            Ok(record) => self
+                                .price_repo
+                                .upsert(record.clone())
+                                .await
+                                .map(|()| record),
+                            Err(refused) => {
+                                Err(anyhow::Error::from(refused).context("refused by the factory"))
+                            }
+                        };
+                        if let Err(e) = &saved {
                             self.note_outcome(&asset.id, Some(PriceFetchFailureReason::NotSaved))
                                 .await;
                             skipped += 1;
@@ -160,9 +170,9 @@ impl Dispatcher {
                                 asset_id = %asset.id,
                                 symbol = %symbol,
                                 err = ?e,
-                                "asset_price_fetch: upsert failed; skipping (MKT-114)"
+                                "asset_price_fetch: the price could not be saved; skipping (MKT-114)"
                             );
-                        } else {
+                        } else if let Ok(written) = saved {
                             self.note_outcome(&asset.id, None).await;
                             ok += 1;
                             fetched.insert(asset.id.clone(), written);
@@ -423,6 +433,11 @@ mod task_tests {
             .returning(|symbol| match symbol {
                 "NODATA" => Ok(None),
                 "DOWN" => Err(anyhow::anyhow!("unreachable")),
+                // SYN-034 — past what every device reads: the factory refuses it.
+                "HUGE" => Ok(Some(Quote {
+                    price: crate::shared::domain::amount::LARGEST_AMOUNT + 1,
+                    date: None,
+                })),
                 _ => Ok(Some(Quote {
                     price: 100_000_000,
                     date: None,
@@ -478,6 +493,7 @@ mod task_tests {
                 asset("WRITEFAIL"),
                 asset("NODATA"),
                 asset("DOWN"),
+                asset("HUGE"),
             ],
             lease,
             None,
@@ -501,6 +517,7 @@ mod task_tests {
                     "asset-down".to_string(),
                     PriceFetchFailureReason::ProviderUnreachable
                 ),
+                ("asset-huge".to_string(), PriceFetchFailureReason::NotSaved),
             ]
         );
     }

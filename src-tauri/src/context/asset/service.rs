@@ -817,12 +817,19 @@ impl AssetService {
     ) -> StdResult<u32, AssetError> {
         let mut written: u32 = 0;
         for close in closes {
-            let record = AssetPrice::restore(
+            // MKT-021 / SYN-034 — a close the factory refuses is skipped, the others kept.
+            let record = match AssetPrice::new(
                 asset_id.to_string(),
                 close.date,
                 close.price,
                 AssetPriceSource::YahooFinance,
-            );
+            ) {
+                Ok(record) => record,
+                Err(refused) => {
+                    tracing::warn!(target: BACKEND, asset_id = %asset_id, err = ?refused, "record_daily_closes: a close refused; skipped");
+                    continue;
+                }
+            };
             self.price_repo.upsert(record).await.map_err(|e| {
                 tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "record_daily_closes: upsert failure");
                 AssetError::DatabaseError
@@ -856,12 +863,19 @@ impl AssetService {
                 fill.already_priced += 1;
                 continue;
             }
-            let record = AssetPrice::restore(
+            // MKT-021 / SYN-034 — a close the factory refuses is skipped, the others kept.
+            let record = match AssetPrice::new(
                 asset_id.to_string(),
                 close.date,
                 close.price,
                 AssetPriceSource::YahooFinance,
-            );
+            ) {
+                Ok(record) => record,
+                Err(refused) => {
+                    tracing::warn!(target: BACKEND, asset_id = %asset_id, err = ?refused, "record_missing_daily_closes: a close refused; skipped");
+                    continue;
+                }
+            };
             self.price_repo.upsert(record).await.map_err(|e| {
                 tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "record_missing_daily_closes: upsert failure");
                 AssetError::DatabaseError
@@ -3854,6 +3868,42 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(count, 2, "SPF-050 relies on this count for updated_count");
+    }
+
+    // MKT-021 / SYN-034 — a close past what every device reads is skipped, not stored, by
+    // the daily closes and by the backfill; the others are written.
+    #[tokio::test]
+    async fn a_close_past_the_limit_is_skipped() {
+        use crate::shared::domain::amount::LARGEST_AMOUNT;
+        let closes = || {
+            vec![
+                DatedClose {
+                    date: "2026-06-08".to_string(),
+                    price: LARGEST_AMOUNT + 1,
+                },
+                DatedClose {
+                    date: "2026-06-09".to_string(),
+                    price: LARGEST_AMOUNT,
+                },
+            ]
+        };
+        let mut pr = MockAssetPriceRepository::new();
+        pr.expect_get_all_for_asset().return_once(|_| Ok(vec![]));
+        pr.expect_upsert()
+            .withf(|p| p.date == "2026-06-09" && p.price == LARGEST_AMOUNT)
+            .times(2)
+            .returning(|_| Ok(()));
+        let svc = make_svc(
+            MockAssetRepository::new(),
+            MockAssetCategoryRepository::new(),
+            pr,
+        );
+
+        let daily = svc.record_daily_closes("asset-id", closes()).await;
+        let filled = svc.record_missing_daily_closes("asset-id", closes()).await;
+
+        assert_eq!(daily.expect("the daily closes"), 1);
+        assert_eq!(filled.expect("the backfill").written, 1);
     }
 
     // SPF-032 — an empty series (all days absent — non-trading days) writes

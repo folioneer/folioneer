@@ -58,9 +58,10 @@ pub enum AccountChange {
 }
 
 /// TRF-022 — a cost in the sending account's currency, converted at `exchange_rate`
-/// (micro-units) into the receiving account's, rounded down.
+/// (micro-units) into the receiving account's, rounded down; held at i64's end, never
+/// wrapped, so a cost past the limit is refused as one (SYN-034).
 pub fn converted_cost(cost: i64, exchange_rate: i64) -> i64 {
-    (cost as i128 * exchange_rate as i128 / 1_000_000) as i64
+    crate::shared::domain::amount::saturate(cost as i128 * exchange_rate as i128 / 1_000_000)
 }
 
 /// CBM-024 (b) — the lots a transfer out carries, as its transfer in brings them: each cost
@@ -465,6 +466,34 @@ impl Account {
     /// Returns the pending changes accumulated by aggregate operations since last save.
     pub fn pending_changes(&self) -> &[AccountChange] {
         &self.pending_changes
+    }
+
+    /// SYN-034 — every figure the pending changes would store, those the replay computes
+    /// included (a realized P&L, a cost moved, a unit cost), within what every device reads.
+    pub fn written_figures_within_limit(&self) -> StdResult<(), AccountError> {
+        use crate::shared::domain::amount::LARGEST_AMOUNT;
+        let beyond = |figure: i64| figure.unsigned_abs() > LARGEST_AMOUNT.unsigned_abs();
+        for change in &self.pending_changes {
+            let (unit_price, amounts): (i64, &[i64]) = match change {
+                AccountChange::TransactionInserted(tx)
+                | AccountChange::TransactionGenerated(tx)
+                | AccountChange::TransactionUpdated(tx) => (
+                    tx.unit_price,
+                    &[tx.total_amount, tx.realized_pnl.unwrap_or(0)],
+                ),
+                AccountChange::HoldingUpserted(holding) => {
+                    (holding.average_price, &[holding.total_realized_pnl])
+                }
+                _ => continue,
+            };
+            if beyond(unit_price) {
+                return Err(AccountError::UnitPriceOutOfRange);
+            }
+            if amounts.iter().copied().any(beyond) {
+                return Err(AccountError::AmountOutOfRange);
+            }
+        }
+        Ok(())
     }
 
     // -------------------------------------------------------------------------
@@ -3170,6 +3199,8 @@ impl Account {
         );
         let mut replayed = self.clone();
         replayed.apply_split(split)?;
+        // SYN-034 — refused as recording refuses a split whose average passes the limit.
+        replayed.written_figures_within_limit()?;
         let after = Self::holding_snapshot_as_of(
             &replayed.transactions,
             asset_id,
@@ -3197,8 +3228,9 @@ impl Account {
         vwap_before_sell: i64,
         sold_quantity: i64,
     ) -> i64 {
-        let cost_basis = (vwap_before_sell as i128 * sold_quantity as i128 / QUANTITY_UNIT) as i64;
-        total_sell_amount - cost_basis
+        // Held at i64's end, never wrapped, so a P&L past the limit is refused (SYN-034).
+        let cost_basis = vwap_before_sell as i128 * sold_quantity as i128 / QUANTITY_UNIT;
+        crate::shared::domain::amount::saturate(total_sell_amount as i128 - cost_basis)
     }
 
     fn validate_currency(currency: &str) -> StdResult<(), AccountError> {
@@ -3974,6 +4006,18 @@ mod tests {
         assert_eq!(tx.total_amount, micro(140));
         // SEL-024 consumes the stored total: 140 − VWAP cost basis 100 = +40
         assert_eq!(tx.realized_pnl, Some(micro(40)));
+    }
+
+    // SYN-034 — a converted cost and a realized P&L past i64 are held at its end, never
+    // wrapped into a figure that would pass the limit.
+    #[test]
+    fn a_converted_cost_and_a_realized_pnl_never_wrap() {
+        let units = 2 * crate::shared::domain::quantity::QUANTITY_UNIT as i64;
+        assert_eq!(converted_cost(i64::MAX, 2_000_000), i64::MAX);
+        assert_eq!(
+            Account::compute_realized_pnl(i64::MIN + 1, i64::MAX, units),
+            i64::MIN
+        );
     }
 
     // TRX-020 / TRX-060 — a unit price a small quantity gives a typed total, past what every
@@ -7820,6 +7864,84 @@ mod two_asset_and_synced_ledger_tests {
             vec![],
             vec![],
         )
+    }
+
+    // SYN-034 — a figure a write would store past what every device reads — a realized P&L,
+    // a cost moved, a unit cost, a holding's average or realized total — is refused before
+    // it is written; at the limit it stands.
+    #[test]
+    fn written_figures_within_limit_refuses_a_figure_past_the_limit() {
+        use crate::shared::domain::amount::LARGEST_AMOUNT;
+        let mut acc = account();
+        acc.record_deposit("2020-01-01".to_string(), micro(10), None)
+            .unwrap();
+        let written = acc.transactions.first().cloned().expect("the deposit");
+        let held = acc.holdings.first().cloned().expect("the cash");
+        let refused = |change: AccountChange| {
+            let mut acc = account();
+            acc.pending_changes.push(change);
+            acc.written_figures_within_limit()
+                .err()
+                .map(|refusal| format!("{refusal:?}"))
+        };
+        let past = LARGEST_AMOUNT + 1;
+        let with = |edit: &dyn Fn(&mut Transaction)| {
+            let mut tx = written.clone();
+            edit(&mut tx);
+            AccountChange::TransactionUpdated(tx)
+        };
+        assert_eq!(
+            refused(with(&|tx| tx.realized_pnl = Some(-past))),
+            Some("AmountOutOfRange".to_string())
+        );
+        assert_eq!(
+            refused(with(&|tx| tx.total_amount = past)),
+            Some("AmountOutOfRange".to_string())
+        );
+        assert_eq!(
+            refused(with(&|tx| tx.unit_price = past)),
+            Some("UnitPriceOutOfRange".to_string())
+        );
+        let mut dear = held.clone();
+        dear.average_price = past;
+        assert_eq!(
+            refused(AccountChange::HoldingUpserted(dear)),
+            Some("UnitPriceOutOfRange".to_string())
+        );
+        let mut rich = held;
+        rich.total_realized_pnl = past;
+        assert_eq!(
+            refused(AccountChange::HoldingUpserted(rich)),
+            Some("AmountOutOfRange".to_string())
+        );
+        assert_eq!(
+            refused(with(&|tx| {
+                tx.realized_pnl = Some(-LARGEST_AMOUNT);
+                tx.total_amount = LARGEST_AMOUNT;
+                tx.unit_price = LARGEST_AMOUNT;
+            })),
+            None
+        );
+    }
+
+    // SYN-034 / SPL-062 — a reverse split that would push the average past what every device
+    // reads is refused by the draft check as recording refuses it.
+    #[test]
+    fn a_split_draft_pushing_the_average_past_the_limit_is_refused() {
+        let mut acc = account();
+        acc.record_deposit("2020-01-01".to_string(), micro(100_000_000_000), None)
+            .unwrap();
+        buy(&mut acc, A, "2020-02-01", 1, 100_000_000_000);
+        // 1 : 1,000,000 — the factor at its smallest micro.
+        let err = acc.preview_split(A, "2020-03-01", 1).unwrap_err();
+        assert!(
+            matches!(
+                err.downcast_ref::<AccountError>(),
+                Some(AccountError::UnitPriceOutOfRange)
+            ),
+            "{err:?}"
+        );
+        assert!(acc.preview_split(A, "2020-03-01", 2_000_000).is_ok());
     }
 
     fn funded_account() -> Account {

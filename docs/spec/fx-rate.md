@@ -166,7 +166,7 @@ This feature does not add fields to `HoldingDetail`; it changes the **conditions
 
 **FXR-072 — Empty scope (backend)**: When no persisted pair exists (no foreign holding has ever been held, no account is in another currency than the reference, and none declared), a rate refresh has nothing to do; it makes no external calls and is not treated as an error.
 
-**FXR-073 — Per-pair failure is skipped silently (backend)**: Within the launch rate refresh (FXR-075), a pair whose rate cannot be obtained from any External tier is skipped (no row written, logged as a warning); the task continues with the remaining pairs. Valuation for the skipped pair degrades per FXR-034.
+**FXR-073 — Per-pair failure is skipped silently (backend)**: Within the launch rate refresh (FXR-075), a pair whose rate cannot be obtained from any External tier, or whose rate passes the limit of FXR-021, is skipped (no row written, logged as a warning); the task continues with the remaining pairs. Valuation for the skipped pair degrades per FXR-034.
 
 **FXR-074 — CurrencyRateUpdated on fetch success (backend)**: Every rate the launch rate refresh writes publishes `CurrencyRateUpdated` (FXR-026); "Update rates" publishes it once, when it wrote at least one rate.
 

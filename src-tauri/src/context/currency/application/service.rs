@@ -661,13 +661,20 @@ impl CurrencyService {
                 );
                 continue;
             };
-            let rate = CurrencyRate::from_storage(
+            // FXR-073 / SYN-034 — a rate the factory refuses is not stored; skip the pair.
+            let rate = match CurrencyRate::new(
                 pair.from_currency,
                 pair.to_currency,
                 snapshot.date.clone(),
                 rate_micros,
                 snapshot.source.clone(),
-            );
+            ) {
+                Ok(rate) => rate,
+                Err(refused) => {
+                    tracing::warn!(target: BACKEND, err = ?refused, "refresh_all_rates: rate refused; skipping pair");
+                    continue;
+                }
+            };
             match self.rate_repo.upsert_rate(rate).await {
                 Ok(_) => self.notify_rate_updated(),
                 Err(e) => {
@@ -788,13 +795,20 @@ impl CurrencyService {
                     // SPF-038 — a missing EUR leg makes the pair unfetchable that day; skip it.
                     continue;
                 };
-                let rate = CurrencyRate::from_storage(
+                // SPF-038 / SYN-034 — a rate the factory refuses is not stored that day.
+                let rate = match CurrencyRate::new(
                     pair.from_currency.clone(),
                     pair.to_currency.clone(),
                     snapshot.date.clone(),
                     rate_micros,
                     snapshot.source.clone(),
-                );
+                ) {
+                    Ok(rate) => rate,
+                    Err(refused) => {
+                        tracing::warn!(target: BACKEND, err = ?refused, "write_snapshot_rates: rate refused; skipping pair");
+                        continue;
+                    }
+                };
                 match self.rate_repo.upsert_rate(rate).await {
                     Ok(_) => written += 1,
                     Err(e) => {
@@ -2038,6 +2052,51 @@ mod tests {
         );
     }
 
+    // FXR-073 / SYN-034 — a cross rate past what every device reads is not stored; the
+    // pair is skipped without an error.
+    #[tokio::test]
+    async fn refresh_all_rates_skips_a_rate_past_the_limit() {
+        use crate::context::currency::domain::rate_provider::{EurSnapshot, MockRateProvider};
+        use std::collections::HashMap;
+
+        let mut pair_repo = MockCurrencyPairRepository::new();
+        pair_repo.expect_upsert_pair().returning(|pair, _| Ok(pair));
+        pair_repo
+            .expect_list_pairs_with_latest_rate()
+            .returning(|| {
+                Ok(vec![CurrencyPairSummary {
+                    from_currency: "JPY".to_string(),
+                    to_currency: "KRW".to_string(),
+                    latest_rate: None,
+                    latest_rate_date: None,
+                    latest_rate_source: None,
+                }])
+            });
+        let mut rate_repo = MockCurrencyRateRepository::new();
+        rate_repo.expect_upsert_rate().times(0);
+        let mut mock_provider = MockRateProvider::new();
+        mock_provider.expect_fetch_eur_snapshot().returning(|| {
+            Ok(EurSnapshot {
+                date: "2026-06-01".to_string(),
+                // 1 JPY for 2 × 10¹² KRW: a cross rate of 2 × 10¹⁸ micro-units.
+                rates: HashMap::from([
+                    ("JPY".to_string(), 1i64),
+                    ("KRW".to_string(), 2_000_000_000_000i64),
+                ]),
+                source: CurrencyRateSource::Frankfurter,
+            })
+        });
+        let svc = make_service_with_provider(
+            pair_repo,
+            rate_repo,
+            Arc::new(mock_provider)
+                as Arc<dyn crate::context::currency::domain::rate_provider::RateProvider>,
+        );
+
+        let result = svc.refresh_all_rates(vec![make_pair("JPY", "KRW")]).await;
+        assert!(result.is_ok(), "{result:?}");
+    }
+
     // FXR-070 — provider failure: fetch_eur_snapshot returns Err →
     // upsert_rate is never called; method returns Ok (total-failure degrade)
     #[tokio::test]
@@ -2365,6 +2424,60 @@ mod tests {
             result.is_ok(),
             "missing-leg skip must not surface as error: {result:?}"
         );
+    }
+
+    // SPF-038 / SYN-034 — a pair whose rate that day passes the limit is skipped for that
+    // day; the run continues.
+    #[tokio::test]
+    async fn refresh_all_rates_range_skips_a_rate_past_the_limit() {
+        use crate::context::currency::domain::rate_provider::{
+            EurSnapshot, MockRateHistoryProvider,
+        };
+        use std::collections::HashMap;
+
+        let mut pair_repo = MockCurrencyPairRepository::new();
+        pair_repo.expect_upsert_pair().returning(|pair, _| Ok(pair));
+        pair_repo
+            .expect_list_pairs_with_latest_rate()
+            .times(1)
+            .returning(|| {
+                Ok(vec![CurrencyPairSummary {
+                    from_currency: "JPY".to_string(),
+                    to_currency: "KRW".to_string(),
+                    latest_rate: None,
+                    latest_rate_date: None,
+                    latest_rate_source: None,
+                }])
+            });
+        let mut rate_repo = MockCurrencyRateRepository::new();
+        rate_repo.expect_upsert_rate().times(0);
+
+        let mut history_provider = MockRateHistoryProvider::new();
+        history_provider
+            .expect_fetch_eur_range()
+            .times(1)
+            .returning(|_, _| {
+                Ok(vec![EurSnapshot {
+                    date: "2026-06-29".to_string(),
+                    // 1 JPY for 2 × 10¹² KRW: a cross rate of 2 × 10¹⁸ micro-units.
+                    rates: HashMap::from([
+                        ("JPY".to_string(), 1i64),
+                        ("KRW".to_string(), 2_000_000_000_000i64),
+                    ]),
+                    source: CurrencyRateSource::Frankfurter,
+                }])
+            });
+
+        let svc = make_service_with_history_provider(
+            pair_repo,
+            rate_repo,
+            Arc::new(history_provider) as Arc<dyn RateHistoryProvider>,
+        );
+
+        let result = svc
+            .refresh_all_rates_range(vec![make_pair("JPY", "KRW")], "2026-06-29", "2026-06-29")
+            .await;
+        assert!(result.is_ok(), "{result:?}");
     }
 
     // SPF-039 — a total history-provider failure degrades to Ok (never fails

@@ -99,7 +99,7 @@ The record of one execution of the scheduled download. Runs accumulate as an aud
 
 **SPF-037 — Exchange-rate non-trading days (backend)**: Days for which the rate provider publishes no reference rate (weekends, ECB holidays) produce no rate rows, mirroring SPF-032. This is not a skip or an error.
 
-**SPF-038 — Per-pair silent skip (backend)**: A currency pair the rate provider cannot serve is silently skipped — nothing written, no error surfaced — and the run continues with the remaining pairs, mirroring SPF-041.
+**SPF-038 — Per-pair silent skip (backend)**: A currency pair the rate provider cannot serve, or whose rate that day passes the limit of FXR-021, is silently skipped for that day — nothing written, no error surfaced — and the run continues with the remaining pairs, mirroring SPF-041.
 
 **SPF-039 — Price/rate failure independence (backend)**: Rate failures do not fail the price portion of the run, and vice versa: once a run passes the once-per-day guard (SPF-021) with an External provider chosen (SPF-072), its rates are refreshed whatever the price portion did.
 
@@ -111,7 +111,7 @@ The record of one execution of the scheduled download. Runs accumulate as an aud
 
 **SPF-040 — Scope mirrors the in-app fetch tasks (backend)**: The run's scope is every active holding across all accounts with a derivable provider symbol (MKT-110), excluding system cash assets (MKT-116) and assets whose price is typed by hand (MKT-151).
 
-**SPF-041 — Per-asset silent skip (backend)**: An in-scope asset is silently skipped — nothing written, no error surfaced — when the provider reports the symbol unknown (a known symbol served no close is SPF-032A's), the provider call fails, or the write fails; its reason is kept per MKT-220. The run continues with the remaining assets, and the skip is counted in the run record.
+**SPF-041 — Per-asset silent skip (backend)**: An in-scope asset is silently skipped — nothing written, no error surfaced — when the provider reports the symbol unknown (a known symbol served no close is SPF-032A's), the provider call fails, or the write fails; a close past the limit of MKT-021 alone is skipped, the asset's other closes written, and the asset counts as updated when one was; its reason is kept per MKT-220. The run continues with the remaining assets, and the skip is counted in the run record.
 
 **SPF-042 — Empty scope is a quiet success (backend)**: When the scope is empty, the run refreshes the rates (SPF-035, SPF-039), records a successful execution with zero updates and exits. Unlike the in-app rejection (MKT-111), no error is raised — there is no user watching a scheduled run.
 
