@@ -36,6 +36,28 @@ pub struct ShareExchangeRequest {
     pub note: Option<String>,
 }
 
+/// What a share exchange is corrected with (SHX-030): everything but its assets, as
+/// `ShareExchangeRequest` takes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShareExchangeCorrection {
+    /// Business date (YYYY-MM-DD).
+    pub date: String,
+    /// The quantity given up.
+    pub quantity_given: i64,
+    /// The quantity received.
+    pub quantity_received: i64,
+    /// The cash paid, in the given asset's currency; none takes the cash part away.
+    pub cash_paid: Option<i64>,
+    /// The rate of the cash paid to the account's currency.
+    pub cash_rate: Option<i64>,
+    /// The value of one share received; `None` takes the price recorded on the date.
+    pub value_received: Option<i64>,
+    /// The rate of that value to the account's currency.
+    pub value_rate: Option<i64>,
+    /// Note carried by every part.
+    pub note: Option<String>,
+}
+
 /// Cross-BC orchestrator of the share exchange (SHX).
 pub struct ShareExchangeUseCase {
     account_service: Arc<dyn AccountServiceContract>,
@@ -68,6 +90,37 @@ impl ShareExchangeUseCase {
         Ok(self
             .account_service
             .record_share_exchange(account_id, entry)
+            .await?)
+    }
+
+    /// SHX-030 — corrects the share exchange `share_exchange_id` as one, its assets kept: the
+    /// value and the rates resolved again, a date moved with no value reading the price of
+    /// the new date (SHX-011A).
+    pub async fn correct_share_exchange(
+        &self,
+        share_exchange_id: &str,
+        correction: ShareExchangeCorrection,
+    ) -> Result<Vec<Transaction>, ShareExchangeError> {
+        let stored = self
+            .account_service
+            .share_exchange_view(share_exchange_id)
+            .await?;
+        let request = ShareExchangeRequest {
+            asset_given_id: stored.asset_given_id,
+            asset_received_id: stored.asset_received_id,
+            date: correction.date,
+            quantity_given: correction.quantity_given,
+            quantity_received: correction.quantity_received,
+            cash_paid: correction.cash_paid,
+            cash_rate: correction.cash_rate,
+            value_received: correction.value_received,
+            value_rate: correction.value_rate,
+            note: correction.note,
+        };
+        let entry = self.entry(&stored.account_id, request).await?;
+        Ok(self
+            .account_service
+            .correct_share_exchange(share_exchange_id, entry)
             .await?)
     }
 

@@ -1737,6 +1737,34 @@ impl AccountService {
         Ok(placed)
     }
 
+    /// SHX-030 — corrects the share exchange `share_exchange_id` as one from `entry`, its
+    /// assets kept: each part keeps its identity, a cash part the correction gives is added
+    /// and one it takes away removed, checked again on the history without it.
+    pub async fn correct_share_exchange(
+        &self,
+        share_exchange_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> Result<Vec<Transaction>, AccountError> {
+        info!(target: BACKEND, share_exchange_id = %share_exchange_id, "correct_share_exchange");
+        let mut account = self.share_exchange_holder(share_exchange_id).await?;
+        account.ensure_share_exchange_rates(&entry)?;
+        let stored: Vec<Transaction> = account
+            .share_exchange_parts(share_exchange_id)
+            .into_iter()
+            .cloned()
+            .collect();
+        let parts = Transaction::share_exchange_parts(share_exchange_id, &account.id, entry)?
+            .into_iter()
+            .map(|part| part.keeping_the_identity_of(&stored))
+            .collect();
+        let placed = account
+            .place_share_exchange(share_exchange_id, parts)
+            .map_err(to_holding_tx_error)?;
+        save_account(&*self.account_repo, &mut account).await?;
+        self.emit_transaction_updated();
+        Ok(placed)
+    }
+
     /// SHX-050 — the share exchange `share_exchange_id` read as one from its parts; an
     /// unknown one is `ShareExchangeNotFound`.
     pub async fn share_exchange_view(
@@ -3514,6 +3542,12 @@ pub trait AccountServiceContract: Send + Sync {
         account_id: &str,
         entry: ShareExchangeEntry,
     ) -> StdResult<Vec<Transaction>, AccountError>;
+    /// See [`AccountService::correct_share_exchange`].
+    async fn correct_share_exchange(
+        &self,
+        share_exchange_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> StdResult<Vec<Transaction>, AccountError>;
     /// See [`AccountService::share_exchange_view`].
     async fn share_exchange_view(
         &self,
@@ -4227,6 +4261,14 @@ impl AccountServiceContract for AccountService {
         share_exchange_id: &str,
     ) -> StdResult<ShareExchangeView, AccountError> {
         AccountService::share_exchange_view(self, share_exchange_id).await
+    }
+
+    async fn correct_share_exchange(
+        &self,
+        share_exchange_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> StdResult<Vec<Transaction>, AccountError> {
+        AccountService::correct_share_exchange(self, share_exchange_id, entry).await
     }
 
     async fn cancel_share_exchange(&self, share_exchange_id: &str) -> StdResult<(), AccountError> {

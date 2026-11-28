@@ -12,8 +12,9 @@ use crate::use_cases::shared::valuation::{
     end_value_as_of, holding_close_date_as_of, holding_end_value_as_of,
     holding_performance_for_span, holding_performance_for_span_windowed, load_priced_assets,
     load_rate_map, metric_for_span, metric_for_span_windowed, month_periods,
-    opening_balance_flow_value, parse_date, position_held_as_of, year_periods, MonthPeriod,
-    PerformanceMetric, PricedAsset, RateMap, YearPeriod, PERCENT_SCALE,
+    opening_balance_flow_value, parse_date, position_held_as_of, position_transactions,
+    share_exchange_flow_value, year_periods, MonthPeriod, PerformanceMetric, PricedAsset, RateMap,
+    YearPeriod, PERCENT_SCALE,
 };
 use chrono::{Datelike, Local, NaiveDate};
 use serde::Serialize;
@@ -126,10 +127,7 @@ pub(crate) async fn account_performance_series(
     // asset's transactions; every downstream figure derives from this set.
     let transactions: Vec<Transaction> = match asset_id {
         None => transactions,
-        Some(asset_id) => transactions
-            .into_iter()
-            .filter(|transaction| transaction.asset_id == asset_id)
-            .collect(),
+        Some(asset_id) => position_transactions(&transactions, asset_id),
     };
 
     // PRF-043 / PRF-081 — no transactions in scope means no data span and an
@@ -759,10 +757,11 @@ fn holding_period_bridge(
                 ) as i128;
             }
             TransactionType::Sell => cash_flow -= transaction.total_amount as i128,
-            // SHX-027 — a share exchange's parts are flows of their positions, here at their
-            // cost, and the cash part at the cash credited, as a sale's proceeds.
+            // SHX-027 — a share exchange's parts are flows of their positions at the value of
+            // the shares received (the given side valued by `position_transactions`), and the
+            // cash part at the cash credited, as a sale's proceeds.
             TransactionType::ShareExchangeReceived => {
-                asset_flow += transaction.total_amount as i128
+                asset_flow += share_exchange_flow_value(transaction) as i128
             }
             TransactionType::ShareExchangeGiven => asset_flow -= transaction.total_amount as i128,
             TransactionType::ShareExchangeCash => cash_flow -= transaction.total_amount as i128,
@@ -998,6 +997,47 @@ mod period_bridge_tests {
         assert_eq!(bridge.cash_flow, 80_000_000);
         assert_eq!(bridge.asset_flow, 30_000_000);
         assert_eq!(bridge.dividends, 6_000_000);
+    }
+
+    // SHX-026 / PRF-070 — a share exchange moves nothing in or out of the account; SHX-027 /
+    // PRF-084 — it is a flow of its positions at the value of the shares received, its cash
+    // part the given position's proceeds.
+    #[test]
+    fn a_share_exchange_is_no_flow_of_the_account_and_flows_of_its_positions() {
+        use crate::use_cases::shared::valuation::position_transactions;
+        use crate::use_cases::shared::valuation::test_fixtures::an_exchange_worth_800;
+        let parts = an_exchange_worth_800();
+        let bridge = |transactions: &[Transaction], scoped: bool| {
+            let span = (day("2024-01-01"), day("2024-12-31"));
+            if scoped {
+                holding_period_bridge(
+                    transactions,
+                    &HashMap::new(),
+                    &RateMap::new(),
+                    "EUR",
+                    span.0,
+                    span.1,
+                )
+            } else {
+                period_bridge(
+                    transactions,
+                    &HashMap::new(),
+                    &RateMap::new(),
+                    "EUR",
+                    span.0,
+                    span.1,
+                )
+            }
+        };
+        let account = bridge(&parts, false);
+        assert_eq!((account.cash_flow, account.asset_flow), (0, 0));
+        let old = bridge(&position_transactions(&parts, "old"), true);
+        assert_eq!(
+            (old.cash_flow, old.asset_flow),
+            (-100_000_000, -800_000_000)
+        );
+        let new = bridge(&position_transactions(&parts, "new"), true);
+        assert_eq!((new.cash_flow, new.asset_flow), (0, 800_000_000));
     }
 
     // PRF-084 / PRF-076 — a position's free shares and interest are earned, no flow

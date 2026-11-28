@@ -16,8 +16,9 @@ use crate::use_cases::shared::valuation::{
     holding_close_date_as_of, holding_end_value_as_of, holding_performance_for_span_over_flows,
     load_priced_assets, load_rate_map_for_dates, market_valued_flow_dates,
     metric_for_span_over_flows, month_periods, opening_balance_flow_value, parse_date,
-    position_flows, position_flows_windowed, position_held_as_of, year_periods, DatedFlow,
-    MonthPeriod, PerformanceMetric, PricedAsset, RateMap, YearPeriod,
+    position_flows, position_flows_windowed, position_held_as_of, position_transactions,
+    share_exchange_flow_value, year_periods, DatedFlow, MonthPeriod, PerformanceMetric,
+    PricedAsset, RateMap, YearPeriod,
 };
 use chrono::{Datelike, Local, NaiveDate};
 use std::collections::{BTreeSet, HashMap};
@@ -73,10 +74,7 @@ impl PerformanceAggregator {
                 .await?;
             let transactions: Vec<Transaction> = match asset_scope {
                 None => transactions,
-                Some(asset_id) => transactions
-                    .into_iter()
-                    .filter(|transaction| transaction.asset_id == asset_id)
-                    .collect(),
+                Some(asset_id) => position_transactions(&transactions, asset_id),
             };
             if transactions
                 .iter()
@@ -305,11 +303,12 @@ pub(crate) fn reference_rate_dates(
             | TransactionType::Split
             | TransactionType::WriteOff
             | TransactionType::TransferIn
-            | TransactionType::TransferOut
-            // SHX-028 — an exchange is no flow of the portfolio.
-            | TransactionType::ShareExchangeGiven
+            | TransactionType::TransferOut => false,
+            // SHX-028 — an exchange is no flow of the portfolio; SHX-027 — in the asset-scoped
+            // read its sides are flows of the positions, converted at the date's rate.
+            TransactionType::ShareExchangeGiven
             | TransactionType::ShareExchangeReceived
-            | TransactionType::ShareExchangeCash => false,
+            | TransactionType::ShareExchangeCash => asset_scope.is_some(),
         })
         .filter_map(|transaction| parse_date(&transaction.date))
         .collect()
@@ -487,6 +486,23 @@ impl ConvertedAccount {
                         dividends +=
                             convert_or_zero(transaction.total_amount, transaction_date_rate);
                     }
+                    // GPF-040, SHX-027 — a share exchange's sides are flows of the positions, at
+                    // the value of the shares received (the given side valued by
+                    // `position_transactions`), its cash part a sale's proceeds.
+                    TransactionType::ShareExchangeReceived => {
+                        asset_flow += convert_or_zero(
+                            share_exchange_flow_value(transaction),
+                            transaction_date_rate,
+                        );
+                    }
+                    TransactionType::ShareExchangeGiven => {
+                        asset_flow -=
+                            convert_or_zero(transaction.total_amount, transaction_date_rate);
+                    }
+                    TransactionType::ShareExchangeCash => {
+                        cash_flow -=
+                            convert_or_zero(transaction.total_amount, transaction_date_rate);
+                    }
                     // PRF-084 — free shares and interest are earned, no flow.
                     // SPL-050 — a split is not a flow.
                     TransactionType::Deposit
@@ -498,11 +514,7 @@ impl ConvertedAccount {
                     | TransactionType::WriteOff
                     // TRF-028 — what leaves one account reaches the other.
                     | TransactionType::TransferIn
-                    | TransactionType::TransferOut
-                    // SHX-028 — an exchange is no flow of the portfolio.
-                    | TransactionType::ShareExchangeGiven
-                    | TransactionType::ShareExchangeReceived
-                    | TransactionType::ShareExchangeCash => {}
+                    | TransactionType::TransferOut => {}
                 },
             }
         }
@@ -859,6 +871,16 @@ mod bridge_reference_tests {
     use crate::use_cases::shared::valuation::test_fixtures::{
         a_year_of_transactions, day, euro_rate_on_the_grant_date, priced_assets, transaction_on,
     };
+
+    // GPF-030 / GPF-040 / SHX-027 — an exchange's date needs a reference rate in the asset-scoped
+    // read, where its sides are flows; the all-accounts read, where it is none, needs none.
+    #[test]
+    fn an_exchange_date_takes_a_rate_in_the_asset_scoped_read_only() {
+        let parts = crate::use_cases::shared::valuation::test_fixtures::an_exchange_worth_800();
+        let date = day("2024-06-01");
+        assert!(reference_rate_dates(&parts, Some("old")).contains(&date));
+        assert!(!reference_rate_dates(&parts, None).contains(&date));
+    }
 
     /// The dollar account of `transactions`, half a euro a dollar on every date.
     fn dollar_account(transactions: Vec<Transaction>) -> ConvertedAccount {

@@ -237,6 +237,19 @@ impl Transaction {
         }
         Ok(parts)
     }
+
+    /// SHX-030 — this fresh part with the identity of the stored part of its type, when there
+    /// is one: a correction keeps each part's id and the moment it was entered.
+    pub fn keeping_the_identity_of(mut self, stored: &[Transaction]) -> Self {
+        if let Some(part) = stored
+            .iter()
+            .find(|t| t.transaction_type == self.transaction_type)
+        {
+            self.id = part.id.clone();
+            self.created_at = part.created_at.clone();
+        }
+        self
+    }
 }
 
 /// A share exchange read as one from its parts (SHX-050): it is not stored on its own.

@@ -816,6 +816,57 @@ pub(crate) struct PositionFlows {
     pub(crate) dividends: Vec<DatedFlow>,
 }
 
+/// SHX-027 — the value a share exchange's sides take in a position's performance: the value
+/// of the shares received on the date in the account's currency (SHX-021's `value`), read
+/// from the received side, or that side's cost when the exchange carries no value.
+pub(crate) fn share_exchange_flow_value(received: &Transaction) -> i64 {
+    received
+        .value_received
+        .map_or(received.total_amount, |per_share| {
+            crate::context::account::value_of_shares_received(
+                per_share,
+                received.quantity,
+                received.exchange_rate,
+            )
+        })
+}
+
+/// SHX-027 — `asset_id`'s transactions as its position's performance reads them, from all
+/// of an account's `transactions`: a share exchange's given side carries as its total the
+/// exchange's flow value, read from its received side. Only the position flows read a given
+/// side's total: the replay takes its cost from the holding (SHX-020).
+pub(crate) fn position_transactions(
+    transactions: &[Transaction],
+    asset_id: &str,
+) -> Vec<Transaction> {
+    let flow_values: HashMap<&str, i64> = transactions
+        .iter()
+        .filter(|t| t.transaction_type == TransactionType::ShareExchangeReceived)
+        .filter_map(|t| {
+            t.share_exchange_id
+                .as_deref()
+                .map(|id| (id, share_exchange_flow_value(t)))
+        })
+        .collect();
+    transactions
+        .iter()
+        .filter(|t| t.asset_id == asset_id)
+        .map(|t| {
+            let mut t = t.clone();
+            if t.transaction_type == TransactionType::ShareExchangeGiven {
+                if let Some(value) = t
+                    .share_exchange_id
+                    .as_deref()
+                    .and_then(|id| flow_values.get(id))
+                {
+                    t.total_amount = *value;
+                }
+            }
+            t
+        })
+        .collect()
+}
+
 /// PRF-083 — extracts the position flows of a transaction set pre-filtered to
 /// one asset. Deposit/Withdrawal touch the cash line, never a position;
 /// FreeShares, ManagementFee and Interest are zero-cash position events
@@ -832,14 +883,18 @@ pub(crate) fn position_flows(asset_transactions: &[&Transaction]) -> PositionFlo
         };
         match transaction.transaction_type {
             // TRF-027 — a transfer is an inflow or an outflow of the position at its cost.
-            // SHX-027 — a share exchange's received side is an inflow of its position, its
-            // given side and its cash part outflows of theirs, here at their cost and cash.
             TransactionType::Purchase
             | TransactionType::OpeningBalance
-            | TransactionType::TransferIn
-            | TransactionType::ShareExchangeReceived => trades.push(DatedFlow {
+            | TransactionType::TransferIn => trades.push(DatedFlow {
                 date,
                 amount: transaction.total_amount,
+            }),
+            // SHX-027 — a share exchange's received side is an inflow of its position, its
+            // given side (valued by `position_transactions`) and its cash part outflows of
+            // theirs, at the value of the shares received and the cash credited.
+            TransactionType::ShareExchangeReceived => trades.push(DatedFlow {
+                date,
+                amount: share_exchange_flow_value(transaction),
             }),
             TransactionType::Sell
             | TransactionType::TransferOut
@@ -881,13 +936,15 @@ pub(crate) fn position_flows_windowed(
             continue;
         };
         match transaction.transaction_type {
-            // SHX-027 — a share exchange's parts, at their cost and cash.
-            TransactionType::Purchase | TransactionType::ShareExchangeReceived => {
-                trades.push(DatedFlow {
-                    date,
-                    amount: transaction.total_amount,
-                })
-            }
+            TransactionType::Purchase => trades.push(DatedFlow {
+                date,
+                amount: transaction.total_amount,
+            }),
+            // SHX-027 — a share exchange's received side at the value of the shares received.
+            TransactionType::ShareExchangeReceived => trades.push(DatedFlow {
+                date,
+                amount: share_exchange_flow_value(transaction),
+            }),
             // TRF-027 — a transfer is valued as an opening balance, in and out.
             TransactionType::OpeningBalance | TransactionType::TransferIn => {
                 trades.push(DatedFlow {
@@ -1158,6 +1215,50 @@ mod tests {
     use super::test_fixtures::{day, transaction_on};
     use super::*;
     use crate::shared::domain::quantity::from_surface;
+
+    fn position_trades(parts: &[Transaction], asset: &str) -> Vec<i64> {
+        let positioned = position_transactions(parts, asset);
+        let refs: Vec<&Transaction> = positioned.iter().collect();
+        let mut amounts: Vec<i64> = position_flows(&refs)
+            .trades
+            .iter()
+            .map(|flow| flow.amount)
+            .collect();
+        amounts.sort();
+        amounts
+    }
+
+    // SHX-027 — in a position's performance a share exchange's given side leaves, and its
+    // received side enters, at the value of the shares received; the cash part leaves at the
+    // cash credited.
+    #[test]
+    fn shx_027_the_sides_move_their_positions_at_the_value_received() {
+        let parts = test_fixtures::an_exchange_worth_800();
+        assert_eq!(
+            position_trades(&parts, "old"),
+            vec![-800_000_000, -100_000_000],
+            "out at 4 × 200, cash at 100"
+        );
+        assert_eq!(
+            position_trades(&parts, "new"),
+            vec![800_000_000],
+            "in at 4 × 200"
+        );
+    }
+
+    // SHX-027 — without a value of the shares received, the sides take the received side's cost.
+    #[test]
+    fn shx_027_without_a_value_the_sides_take_the_received_cost() {
+        let mut parts = test_fixtures::an_exchange_worth_800();
+        for part in &mut parts {
+            part.value_received = None;
+        }
+        assert_eq!(position_trades(&parts, "new"), vec![444_444_445]);
+        assert_eq!(
+            position_trades(&parts, "old"),
+            vec![-444_444_445, -100_000_000]
+        );
+    }
 
     // FXR-035/042 — period_end_dates must pre-resolve a rate for every date the
     // build_* methods actually value (end_value_as_of), or a foreign holding
@@ -2005,6 +2106,33 @@ mod tests {
 #[cfg(test)]
 pub(crate) mod test_fixtures {
     use super::*;
+
+    /// SHX-027 — an exchange of 10 old for 4 new worth 200 each, 100 of cash paid, its sides
+    /// at the cost the replay gives them (500 given up, 444.444445 received).
+    pub(crate) fn an_exchange_worth_800() -> Vec<Transaction> {
+        let entry = crate::context::account::ShareExchangeEntry {
+            asset_given_id: "old".into(),
+            asset_received_id: "new".into(),
+            given_currency: "EUR".into(),
+            received_currency: "EUR".into(),
+            date: "2024-06-01".into(),
+            quantity_given: 1_000_000_000,
+            quantity_received: 400_000_000,
+            cash_paid: Some((100_000_000, 1_000_000)),
+            value_received: Some(200_000_000),
+            value_rate: 1_000_000,
+            note: None,
+        };
+        let mut parts = Transaction::share_exchange_parts("x", "acc", entry).expect("parts");
+        for part in &mut parts {
+            part.total_amount = match part.transaction_type {
+                TransactionType::ShareExchangeGiven => 500_000_000,
+                TransactionType::ShareExchangeReceived => 444_444_445,
+                _ => part.total_amount,
+            };
+        }
+        parts
+    }
 
     /// A transaction of `amount` (quantity and total, in micros) on `asset_id`.
     pub(crate) fn transaction_on(
