@@ -56,7 +56,7 @@ The total of every account of the profile in use (PFL-050), read together with t
 
 **ACC-006 — Cascade delete transactions (backend)** _(formerly R6)_: Deleting an `Account` also deletes all transactions associated with that account. The `Asset` records referenced by those transactions are not affected. The parts of a transfer held by the other account stay there (TRF-041).
 
-**ACC-006A — An account is deleted as one (backend)**: The account, its holdings (ACC-005), its transactions (ACC-006), its holding notes (HNO-010), its fee schedules with their catch-up positions (CFR-044) and the marks of what an AI agent recorded in it (AGT-045, AGT-069) are deleted together, each synced record's removal with its trace (SYN-024, CFR-030) — the holdings, never synced (SYN-022), leave none: a deletion that fails midway removes none of them and records no trace.
+**ACC-006A — An account is deleted as one (backend)**: The account, its holdings (ACC-005), its transactions (ACC-006), its holding notes (HNO-010), its fee schedules with their catch-up positions (CFR-044) and the marks of what an AI agent recorded in it (AGT-045, AGT-069) are deleted together, each synced record's removal with its trace (SYN-024, CFR-030) — the holdings and the marks, never synced (SYN-022, SYN-023), leave none: a deletion that fails midway removes none of them and records no trace.
 
 > ⚠️ **Dependency**: ACC-006 requires the Transaction feature to be available ([`docs/spec/financial-asset-transaction.md`](financial-asset-transaction.md)). Until that table exists in the database, only the cascade on `Holding` (ACC-005) is active.
 
