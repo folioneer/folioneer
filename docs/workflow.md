@@ -13,6 +13,9 @@ rule.
 - **A roadmap stage** (MVP, Phase 2, Phase 3) is a milestone.
 - **A drifting document** (`loop.md` § 6) is a `task` gated "when next touched", alone
   only when it blocks something.
+- **One flow issue open** outside Queued, never two (owner, 2026-11-28): a flow finding
+  (`flow-audit`, a sweep, a review) joins the open one; one that matters more goes to the
+  owner, who decides whether it replaces it.
 
 ## The loop here
 
