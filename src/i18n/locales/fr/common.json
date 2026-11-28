@@ -653,6 +653,9 @@
     "action_transfer": "Transférer",
     "type_transferout": "Transfert sortant",
     "type_transferin": "Transfert entrant",
+    "type_shareexchangegiven": "Échange de titres (remis)",
+    "type_shareexchangereceived": "Échange de titres (reçus)",
+    "type_shareexchangecash": "Soulte d'échange",
     "added_deposit": "Dépôt ajouté",
     "added_deposit_hint": "Ajouté par un import de compte pour financer un achat"
   },

@@ -220,6 +220,10 @@ pub struct TransactionView {
     pub split_factor: Option<i64>,
     /// DIV-023 — a dividend's net amount (micro-units).
     pub dividend_amount: Option<i64>,
+    /// SHX-050 — the share exchange this transaction is a part of (SHX entity).
+    pub share_exchange_id: Option<String>,
+    /// SHX-011 — on a received side, the value of one share received (micro-units).
+    pub value_received: Option<i64>,
 }
 
 impl From<&Transaction> for TransactionView {
@@ -243,6 +247,8 @@ impl From<&Transaction> for TransactionView {
             added_deposit: transaction.added_deposit,
             split_factor: transaction.split_factor,
             dividend_amount: transaction.dividend_amount,
+            share_exchange_id: transaction.share_exchange_id.clone(),
+            value_received: transaction.value_received,
         }
     }
 }

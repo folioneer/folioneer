@@ -52,6 +52,22 @@ describe("TransactionTable", () => {
     );
   });
 
+  // SHX-050 — a part of a share exchange reads as its type, and a side shows its cost per
+  // unit and its cost, as a transfer's side does.
+  it("reads a share exchange's side by its type, with its cost", () => {
+    render(
+      <TransactionTable
+        rows={[row({ id: "shx", type: "ShareExchangeReceived" })]}
+        {...baseProps}
+      />,
+    );
+    expect(document.querySelector("#txl-type-shx")?.textContent).toBe(
+      "transaction.type_shareexchangereceived",
+    );
+    expect(document.querySelector("#txl-unit-price-shx")?.textContent).toBe("100.000");
+    expect(document.querySelector("#txl-total-shx")?.textContent).toBe("1000.000");
+  });
+
   // TRF-056 — each part of a transfer names the other account, which opens it; a part
   // left alone names none.
   it("names the other account under each part of a transfer", () => {

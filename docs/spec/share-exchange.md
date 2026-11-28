@@ -96,7 +96,7 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 ## Cross-amendments
 
-The rules below are amended by the core's pull requests, each in its own spec, as the behaviour ships: #957 records and cancels an exchange, refuses a part's correction alone and syncs it; #958 corrects it and counts it in the performance figures; #961 reads its parts with their other asset and raw values; #960 exports it; #522 tells an AI agent its convention. Until then a rule describes the application as it is.
+The rules below are amended by the core's pull requests, each in its own spec, as the behaviour ships: #957 records and cancels an exchange, refuses a part's correction alone and syncs it; #958 corrects it and counts it in the performance figures; #961 reads its parts with their other asset and raw values in the journal and the lists; #960 exports it; #522 tells an AI agent its convention. Until then a rule describes the application as it is.
 
 - **TRX-020, TRX-021** — the cash part has no quantity; the received side's cost can be zero; the sides' unit price is a cost per unit in the account's currency and the cash part's the cash paid in the given asset's currency (SHX-010, SHX-021, SHX-022).
 - **TRX-031** — a part of an exchange is corrected as the exchange (SHX-031).
@@ -110,7 +110,7 @@ The rules below are amended by the core's pull requests, each in its own spec, a
 - **EXP-020, EXP-022, EXP-026, EXP-026A, EXP-031, EXP-032, EXP-051** — the export's types and columns gain the parts and their raw values, and its lots the given side's (SHX-050); #960.
 - **SYN-038** — version 21 ships the exchange's types, `value_received` and `share_exchange_id` (SHX-051).
 - **ROC-025, CBM-028, CBM-033** — a given side counts as a transfer out does, and a change of method re-costs an exchange (SHX-020, SHX-025).
-- **TXL-060's journal rows** — a part's row names the asset on its other side, as a transfer's names its other account (SHX-050, TRF-062); #961.
+- **TXL-060's journal rows** — a part's row names the asset on its other side, as a transfer's names its other account (SHX-050, TRF-062).
 - **AGT-077** — the rules an AI agent is told gain the share exchange's convention; #522.
 
 ---

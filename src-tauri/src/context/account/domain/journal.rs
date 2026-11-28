@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::collections::HashMap;
 
 use super::{Account, AgentRecording, Transaction, TransactionType, TransactionView};
 
@@ -63,6 +64,10 @@ pub struct JournalRow {
     /// TRF-062 — for a part of a transfer, the transfer's other account; none otherwise,
     /// and none for a part left alone (TRF-041).
     pub transfer_account_id: Option<String>,
+    /// SHX-050 — for a part of a share exchange, the asset on its other side: the asset
+    /// received on the given side and the cash part, the asset given up on the received side;
+    /// none otherwise.
+    pub share_exchange_asset_id: Option<String>,
 }
 
 /// The account journal of one account, filtered (TXL-060).
@@ -92,6 +97,19 @@ impl AccountJournal {
         let mut asset_ids: Vec<String> = Vec::new();
         let mut transaction_types: Vec<TransactionType> = Vec::new();
         let has_transactions = !transactions.is_empty();
+        // SHX-050 — each exchange's two assets, read from its parts in this account.
+        let mut exchange_assets: HashMap<String, (Option<String>, Option<String>)> = HashMap::new();
+        for part in &transactions {
+            let Some(id) = &part.share_exchange_id else {
+                continue;
+            };
+            let assets = exchange_assets.entry(id.clone()).or_default();
+            match part.transaction_type {
+                TransactionType::ShareExchangeGiven => assets.0 = Some(part.asset_id.clone()),
+                TransactionType::ShareExchangeReceived => assets.1 = Some(part.asset_id.clone()),
+                _ => {}
+            }
+        }
         let mut balance: i128 = 0;
         let mut rows = Vec::with_capacity(transactions.len());
         for transaction in transactions {
@@ -122,6 +140,17 @@ impl AccountJournal {
                 }),
                 recorded_by: None,
                 transfer_account_id: None,
+                share_exchange_asset_id: transaction
+                    .share_exchange_id
+                    .as_ref()
+                    .and_then(|id| exchange_assets.get(id))
+                    .and_then(|(given, received)| {
+                        if transaction.transaction_type == TransactionType::ShareExchangeReceived {
+                            given.clone()
+                        } else {
+                            received.clone()
+                        }
+                    }),
             });
         }
         if filter.newest_first {
@@ -156,6 +185,67 @@ impl JournalFilter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // SHX-050 — each part of a share exchange names the asset on its other side, and carries
+    // its link and the value of the shares received.
+    #[test]
+    fn shx_050_a_part_names_the_asset_on_its_other_side() {
+        let entry = crate::context::account::ShareExchangeEntry {
+            asset_given_id: "old".into(),
+            asset_received_id: "new".into(),
+            given_currency: "EUR".into(),
+            received_currency: "EUR".into(),
+            date: "2024-06-01".into(),
+            quantity_given: 1_000_000_000,
+            quantity_received: 400_000_000,
+            cash_paid: Some((100_000_000, 1_000_000)),
+            value_received: Some(200_000_000),
+            value_rate: 1_000_000,
+            note: None,
+        };
+        let parts = Transaction::share_exchange_parts("x", "acc", entry).expect("parts");
+        let journal = AccountJournal::from_transactions(parts.clone(), &JournalFilter::default());
+        let other = |kind: TransactionType| {
+            journal
+                .rows
+                .iter()
+                .find(|row| row.transaction.transaction_type == kind)
+                .and_then(|row| row.share_exchange_asset_id.clone())
+        };
+        assert_eq!(
+            other(TransactionType::ShareExchangeGiven).as_deref(),
+            Some("new")
+        );
+        assert_eq!(
+            other(TransactionType::ShareExchangeCash).as_deref(),
+            Some("new")
+        );
+        assert_eq!(
+            other(TransactionType::ShareExchangeReceived).as_deref(),
+            Some("old")
+        );
+        let received = journal
+            .rows
+            .iter()
+            .find(|row| row.transaction.transaction_type == TransactionType::ShareExchangeReceived)
+            .expect("a received side");
+        assert_eq!(received.transaction.share_exchange_id.as_deref(), Some("x"));
+        assert_eq!(received.transaction.value_received, Some(200_000_000));
+
+        // A filter on the asset given up still names the asset received.
+        let filtered = AccountJournal::from_transactions(
+            parts,
+            &JournalFilter {
+                asset_id: Some("old".into()),
+                ..JournalFilter::default()
+            },
+        );
+        assert_eq!(filtered.rows.len(), 2, "the given side and the cash part");
+        assert!(filtered
+            .rows
+            .iter()
+            .all(|row| row.share_exchange_asset_id.as_deref() == Some("new")));
+    }
 
     const M: i64 = 1_000_000;
 

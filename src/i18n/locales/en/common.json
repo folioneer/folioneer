@@ -653,6 +653,9 @@
     "action_transfer": "Transfer",
     "type_transferout": "Transfer out",
     "type_transferin": "Transfer in",
+    "type_shareexchangegiven": "Share exchange (given)",
+    "type_shareexchangereceived": "Share exchange (received)",
+    "type_shareexchangecash": "Share exchange (cash)",
     "added_deposit": "Added deposit",
     "added_deposit_hint": "Added by an account import to fund a purchase"
   },
