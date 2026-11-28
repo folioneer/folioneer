@@ -187,7 +187,9 @@ async fn trx_024_a_quantity_that_would_not_fit_refuses_the_whole_migration() {
         .await
         .unwrap();
 
-        let mut transaction = pool.begin().await.unwrap();
+        let mut transaction = folioneer_lib::shared::infrastructure::uow::begin_write(&pool)
+            .await
+            .unwrap();
         let refused = sqlx::raw_sql(MIGRATION).execute(&mut *transaction).await;
         let refusal = refused.expect_err(table).to_string();
         assert!(refusal.contains("CHECK constraint failed"), "{refusal}");
@@ -235,7 +237,9 @@ async fn syn_038_a_logged_change_that_would_not_fit_refuses_the_whole_migration(
             .await
             .unwrap();
 
-        let mut transaction = pool.begin().await.unwrap();
+        let mut transaction = folioneer_lib::shared::infrastructure::uow::begin_write(&pool)
+            .await
+            .unwrap();
         let refused = sqlx::raw_sql(MIGRATION).execute(&mut *transaction).await;
         let refusal = refused.expect_err(insert).to_string();
         assert!(refusal.contains("CHECK constraint failed"), "{refusal}");

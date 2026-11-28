@@ -15,6 +15,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
+use crate::shared::infrastructure::uow::begin_write;
 
 /// The profiles' SQLite storage.
 pub struct SqliteProfileRepository {
@@ -122,7 +123,9 @@ impl ProfileRepository for SqliteProfileRepository {
     }
 
     async fn save(&self, profile: &Profile) -> Result<()> {
-        let mut tx = self.pool.begin().await.context("begin save profile")?;
+        let mut tx = begin_write(&self.pool)
+            .await
+            .context("begin save profile")?;
         let existing = sqlx::query_scalar!("SELECT id FROM profiles WHERE id = ?", profile.id)
             .fetch_optional(&mut *tx)
             .await
@@ -186,7 +189,9 @@ impl ProfileRepository for SqliteProfileRepository {
     }
 
     async fn delete_if_empty(&self, id: &str) -> Result<bool> {
-        let mut tx = self.pool.begin().await.context("begin delete profile")?;
+        let mut tx = begin_write(&self.pool)
+            .await
+            .context("begin delete profile")?;
         let based_on = current_timestamp(&mut tx, id).await?;
         // PFL-011 / PFL-040 — never the default profile ('default-profile', DEFAULT_PROFILE_ID),
         // never one an account belongs to: checked in the statement that removes.

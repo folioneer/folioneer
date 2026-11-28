@@ -11,6 +11,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
+use crate::shared::infrastructure::uow::begin_write;
 
 #[derive(sqlx::FromRow)]
 struct FeeScheduleRow {
@@ -202,9 +203,7 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
     async fn insert(&self, schedule: &FeeSchedule) -> Result<()> {
         let frequency = schedule.frequency.to_string();
         let active = schedule.active as i64;
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("begin insert fee schedule")?;
         sqlx::query!(
@@ -238,9 +237,7 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
     async fn update(&self, schedule: &FeeSchedule) -> Result<()> {
         let frequency = schedule.frequency.to_string();
         let active = schedule.active as i64;
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("begin update fee schedule")?;
         let based_on = current_timestamp(&mut tx, &schedule.account_id, &schedule.asset_id).await?;
@@ -274,9 +271,7 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
     }
 
     async fn delete_by_account_asset(&self, account_id: &str, asset_id: &str) -> Result<()> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("begin delete fee schedule")?;
         let based_on = current_timestamp(&mut tx, account_id, asset_id).await?;

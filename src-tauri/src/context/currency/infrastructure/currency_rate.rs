@@ -6,6 +6,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
+use crate::shared::infrastructure::uow::begin_write;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::SqlitePool;
@@ -74,9 +75,7 @@ impl From<RateRow> for CurrencyRate {
 impl CurrencyRateRepository for SqliteCurrencyRateRepository {
     async fn upsert_rate(&self, rate: CurrencyRate) -> Result<CurrencyRate> {
         let source = rate.source.to_string();
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin currency rate upsert")?;
         let existing = sqlx::query!(
@@ -145,9 +144,7 @@ impl CurrencyRateRepository for SqliteCurrencyRateRepository {
     }
 
     async fn delete_rate(&self, from_currency: &str, to_currency: &str, date: &str) -> Result<()> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin currency rate delete")?;
         let based_on = sqlx::query_scalar!(

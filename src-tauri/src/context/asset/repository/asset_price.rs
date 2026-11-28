@@ -8,6 +8,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
+use crate::shared::infrastructure::uow::begin_write;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::{Pool, Sqlite, SqliteConnection};
@@ -290,9 +291,7 @@ impl SqliteAssetPriceRepository {
 #[async_trait]
 impl AssetPriceRepository for SqliteAssetPriceRepository {
     async fn upsert(&self, price: AssetPrice) -> Result<()> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin asset price upsert")?;
         self.write_price(&mut tx, &price).await?;
@@ -347,9 +346,7 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
     }
 
     async fn delete(&self, asset_id: &str, date: &str) -> Result<()> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin asset price delete")?;
         self.delete_price(&mut tx, asset_id, date).await?;
@@ -365,9 +362,7 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
         from: &str,
         splits: &[DatedSplitFactor],
     ) -> Result<bool> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin reported splits write")?;
         let held = sqlx::query!(
@@ -458,9 +453,7 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
             asset_id, new_price.asset_id,
             "replace_atomic: asset_id parameter must match new_price.asset_id"
         );
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin transaction")?;
 

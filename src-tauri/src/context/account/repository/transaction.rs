@@ -12,6 +12,7 @@ use crate::shared::domain::{
     ChangeDraft, LogicalTimestamp, Operation, Origin, RecordIdentity, RecordKind,
 };
 use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
+use crate::shared::infrastructure::uow::begin_write;
 
 #[derive(sqlx::FromRow)]
 struct TransactionRow {
@@ -345,9 +346,7 @@ impl TransactionRepository for SqliteTransactionRepository {
     }
 
     async fn delete(&self, id: &str) -> Result<()> {
-        let mut db_tx = self
-            .pool
-            .begin()
+        let mut db_tx = begin_write(&self.pool)
             .await
             .context("Failed to begin DB transaction for transaction delete")?;
         // CFR-011 — the removal is based on the state this device holds.
