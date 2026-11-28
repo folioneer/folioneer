@@ -271,8 +271,10 @@ pub fn run() {
                     asset_service.clone(),
                 );
 
-                let account_deletion_uc =
-                    AccountDeletionUseCase::new(account_service.clone());
+                let account_deletion_uc = AccountDeletionUseCase::new(
+                    account_service.clone(),
+                    Arc::clone(&transactions),
+                );
 
                 let account_creation_uc = AccountCreationUseCase::new(
                     account_service.clone(),

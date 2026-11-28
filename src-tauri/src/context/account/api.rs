@@ -156,13 +156,6 @@ pub async fn set_account_cost_basis_method(
         .await
 }
 
-/// Deletes an account (R5 — cascades to its holdings at the repo level).
-#[tauri::command]
-#[specta::specta]
-pub async fn delete_account(state: State<'_, AppState>, id: String) -> Result<(), AccountError> {
-    state.account_service.delete(&id).await
-}
-
 /// Returns the distinct asset IDs that have transactions for the given account (TXL-013).
 #[tauri::command]
 #[specta::specta]

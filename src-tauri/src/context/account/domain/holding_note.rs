@@ -1,4 +1,5 @@
 use crate::context::account::error::AccountError;
+use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::Result;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -136,6 +137,10 @@ pub trait HoldingNoteRepository: Send + Sync {
     async fn upsert(&self, note: &HoldingNote) -> Result<()>;
     /// Deletes the note for the (account, asset) pair. No-op if absent (HNO-021).
     async fn delete(&self, account_id: &str, asset_id: &str) -> Result<()>;
+    /// Deletes every one of the account's notes inside `unit`, each with its change
+    /// (ADR-006).
+    async fn delete_all_of_account_in(&self, unit: &mut UnitOfWork, account_id: &str)
+        -> Result<()>;
     /// Fetches all notes of one account (HNO-040).
     async fn get_for_account(&self, account_id: &str) -> Result<Vec<HoldingNote>>;
 }

@@ -17,6 +17,8 @@ use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
 use folioneer_lib::core::SideEffectEventBus;
+use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
+use folioneer_lib::use_cases::account_deletion::AccountDeletionUseCase;
 use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transfer::{
     TransferError, TransferFigures, TransferTask, TransferUseCase,
@@ -42,6 +44,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     transfer: TransferUseCase,
+    deletion: AccountDeletionUseCase,
     recording: HoldingTransactionUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
@@ -78,6 +81,10 @@ async fn build_ctx() -> Ctx {
             currency_service.clone(),
         ),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        deletion: AccountDeletionUseCase::new(
+            account_service.clone(),
+            Arc::new(SqliteTransactionManager::new(pool.clone())),
+        ),
         account_service,
         asset_service,
         currency_service,
@@ -938,7 +945,7 @@ async fn trf_041_a_removed_account_leaves_the_other_side() {
         .await
         .unwrap();
     let transfer_id = parts[0].transfer_id.clone().unwrap();
-    ctx.account_service.delete(&from).await.unwrap();
+    ctx.deletion.delete_account(&from).await.unwrap();
 
     let receiving = holding(&ctx, &to, &asset).await.unwrap();
     assert_eq!(
@@ -1107,7 +1114,7 @@ async fn trf_060_a_transfer_is_read_as_one() {
         ctx.transfer.get_transfer("nope").await.unwrap_err(),
         TransferError::Account(AccountError::TransferNotFound)
     ));
-    ctx.account_service.delete(&to).await.unwrap();
+    ctx.deletion.delete_account(&to).await.unwrap();
     assert!(matches!(
         ctx.transfer.get_transfer(&transfer_id).await.unwrap_err(),
         TransferError::Account(AccountError::TransferNotFound)
@@ -1188,7 +1195,7 @@ async fn trf_062_the_journal_names_the_other_account() {
         .await
         .contains(&(TransactionType::TransferIn, Some(from.clone()))));
 
-    ctx.account_service.delete(&from).await.unwrap();
+    ctx.deletion.delete_account(&from).await.unwrap();
     assert!(others(to)
         .await
         .contains(&(TransactionType::TransferIn, None)));

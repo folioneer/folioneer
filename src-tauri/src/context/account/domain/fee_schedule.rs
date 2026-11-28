@@ -1,4 +1,5 @@
 use crate::context::account::error::AccountError;
+use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::{Datelike, NaiveDate};
@@ -248,6 +249,10 @@ pub trait FeeScheduleRepository: Send + Sync {
     async fn update(&self, schedule: &FeeSchedule) -> Result<()>;
     /// Deletes a fee schedule by (account_id, asset_id). No-op if not found (FEE-062).
     async fn delete_by_account_asset(&self, account_id: &str, asset_id: &str) -> Result<()>;
+    /// Deletes every one of the account's fee schedules inside `unit`, each with its change
+    /// (ADR-006).
+    async fn delete_all_of_account_in(&self, unit: &mut UnitOfWork, account_id: &str)
+        -> Result<()>;
 }
 
 /// The fee catch-up cursor (FEE-043) as its own synced record (CFR-044, D5): identified by
@@ -283,6 +288,10 @@ pub trait FeeCatchUpRepository: Send + Sync {
     async fn upsert(&self, incoming: FeeCatchUpPosition) -> Result<FeeCatchUpPosition>;
     /// Deletes the catch-up position of one (account, asset) pair. No-op if absent.
     async fn delete_by_account_asset(&self, account_id: &str, asset_id: &str) -> Result<()>;
+    /// Deletes every one of the account's catch-up positions inside `unit`, each with its change
+    /// (ADR-006).
+    async fn delete_all_of_account_in(&self, unit: &mut UnitOfWork, account_id: &str)
+        -> Result<()>;
 }
 
 #[cfg(test)]

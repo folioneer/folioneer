@@ -3178,7 +3178,13 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
         .into_iter()
         .find(|account| account.name == "Hardware wallet")
         .expect("created");
-    bench.accounts.delete(&account.id).await.expect("deleted");
+    crate::use_cases::account_deletion::AccountDeletionUseCase::new(
+        Arc::clone(&bench.accounts) as _,
+        Arc::clone(&bench.transactions),
+    )
+    .delete_account(&account.id)
+    .await
+    .expect("deleted");
     let marks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_account_creations")
         .fetch_one(&bench.pool)
         .await

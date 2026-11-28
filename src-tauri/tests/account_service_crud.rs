@@ -13,7 +13,10 @@ use folioneer_lib::context::account::{
     AccountError, JournalFilter, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository, TransactionType,
 };
+use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
+use folioneer_lib::use_cases::account_deletion::AccountDeletionUseCase;
 use sqlx::sqlite::SqlitePoolOptions;
+use std::sync::Arc;
 
 async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
     let pool = SqlitePoolOptions::new()
@@ -95,7 +98,7 @@ async fn seed_cash_for_account(
 #[tokio::test]
 async fn test_delete_account_removes_it_from_get_all() {
     let pool = make_pool().await;
-    let svc = make_service(&pool).await;
+    let svc = Arc::new(make_service(&pool).await);
 
     let account = svc
         .create(
@@ -107,7 +110,13 @@ async fn test_delete_account_removes_it_from_get_all() {
         .await
         .unwrap();
 
-    svc.delete(&account.id).await.unwrap();
+    AccountDeletionUseCase::new(
+        Arc::clone(&svc) as _,
+        Arc::new(SqliteTransactionManager::new(pool.clone())),
+    )
+    .delete_account(&account.id)
+    .await
+    .unwrap();
 
     let all = svc.get_all().await.unwrap();
     assert!(!all.iter().any(|a| a.id == account.id));

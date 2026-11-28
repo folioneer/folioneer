@@ -4,6 +4,7 @@ use crate::shared::domain::quantity::{
     quantity_text, read_scaled, scaled_text, stored_quantity, FigureTextError, MONEY_DECIMALS,
     QUANTITY_UNIT,
 };
+use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::Result;
 use async_trait::async_trait;
 use chrono::NaiveDate;
@@ -1220,8 +1221,10 @@ pub trait TransactionRepository: Send + Sync {
     async fn get_asset_ids_for_account(&self, account_id: &str) -> Result<Vec<String>>;
     /// Returns sum of realized_pnl grouped by asset_id for Sell transactions in the account (SEL-038).
     async fn get_realized_pnl_by_account(&self, account_id: &str) -> Result<Vec<(String, i64)>>;
-    /// Deletes a transaction by ID.
-    async fn delete(&self, id: &str) -> Result<()>;
+    /// Deletes every transaction of the account inside `unit`, each with its change
+    /// (ADR-006).
+    async fn delete_all_of_account_in(&self, unit: &mut UnitOfWork, account_id: &str)
+        -> Result<()>;
     /// Returns true if any transaction references this asset (across all accounts).
     async fn has_transactions_for_asset(&self, asset_id: &str) -> Result<bool>;
     /// Counts all transactions for a given account (ACC-020).
