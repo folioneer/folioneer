@@ -522,13 +522,17 @@ fn period_bridge(
             // FEE-071 — a management fee is not a flow; its drag surfaces via the reduced
             // position value at period end, not as a flow adjustment.
             // SPL-050 — a split is not a flow.
+            // SHX-026 — an exchange moves value between two holdings of the account.
             TransactionType::Purchase
             | TransactionType::Sell
             | TransactionType::FreeShares
             | TransactionType::Interest
             | TransactionType::ManagementFee
             | TransactionType::Split
-            | TransactionType::WriteOff => {}
+            | TransactionType::WriteOff
+            | TransactionType::ShareExchangeGiven
+            | TransactionType::ShareExchangeReceived
+            | TransactionType::ShareExchangeCash => {}
         }
     }
 
@@ -755,6 +759,13 @@ fn holding_period_bridge(
                 ) as i128;
             }
             TransactionType::Sell => cash_flow -= transaction.total_amount as i128,
+            // SHX-027 — a share exchange's parts are flows of their positions, here at their
+            // cost, and the cash part at the cash credited, as a sale's proceeds.
+            TransactionType::ShareExchangeReceived => {
+                asset_flow += transaction.total_amount as i128
+            }
+            TransactionType::ShareExchangeGiven => asset_flow -= transaction.total_amount as i128,
+            TransactionType::ShareExchangeCash => cash_flow -= transaction.total_amount as i128,
             TransactionType::Dividend => dividends += transaction.total_amount as i128,
             // Deposit/Withdrawal move the account's cash, never a position;
             // PRF-084 — free shares and interest are earned, no flow of the

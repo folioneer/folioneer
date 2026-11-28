@@ -1049,6 +1049,107 @@ async fn imp_051a_an_added_deposits_mark_is_the_other_devices() {
     assert_eq!(added[0].date, "2026-02-01");
 }
 
+// SHX-051 — a share exchange recorded on one device is the other's: its parts, their link and
+// the value of the shares received, and the holdings they leave.
+#[tokio::test]
+async fn shx_051_a_share_exchange_is_the_other_devices() {
+    use folioneer_lib::use_cases::share_exchange::{ShareExchangeRequest, ShareExchangeUseCase};
+
+    let dir = tempfile::tempdir().unwrap();
+    let (desktop, laptop, account_id, _) = two_devices_sharing(dir.path()).await;
+    let aapl = desktop
+        .asset_service
+        .get_all_assets()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|a| a.reference == "AAPL")
+        .expect("AAPL")
+        .id;
+    let received = desktop
+        .asset_service
+        .create_asset(CreateAssetDTO {
+            kind: None,
+            name: "NewCo".into(),
+            reference: "NEWCO".into(),
+            isin: None,
+            class: AssetClass::Stocks,
+            currency: "USD".into(),
+            risk_level: 2,
+            category_id: SYSTEM_CATEGORY_ID.into(),
+            exchange: None,
+            interest_bearing: false,
+        })
+        .await
+        .unwrap()
+        .id;
+    desktop
+        .account_service
+        .buy_holding(
+            &account_id,
+            aapl.clone(),
+            "2026-02-01".into(),
+            folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
+            50_000_000,
+            1_000_000,
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    let exchange = ShareExchangeUseCase::new(
+        desktop.account_service.clone(),
+        desktop.asset_service.clone(),
+        desktop.currency_service.clone(),
+    );
+    let parts = exchange
+        .record_share_exchange(
+            &account_id,
+            ShareExchangeRequest {
+                asset_given_id: aapl,
+                asset_received_id: received.clone(),
+                date: "2026-03-01".into(),
+                quantity_given: folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
+                quantity_received: folioneer_lib::shared::domain::quantity::from_surface(5_000_000),
+                cash_paid: Some(100_000_000),
+                cash_rate: None,
+                value_received: Some(200_000_000),
+                value_rate: None,
+                note: Some("Merger".into()),
+            },
+        )
+        .await
+        .unwrap();
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+
+    desktop.orchestrator.sync_now().await.unwrap();
+    laptop.orchestrator.sync_now().await.unwrap();
+
+    let on_desktop = desktop
+        .account_service
+        .share_exchange_view(&id)
+        .await
+        .unwrap();
+    let on_laptop = laptop
+        .account_service
+        .share_exchange_view(&id)
+        .await
+        .unwrap();
+    assert_eq!(on_laptop, on_desktop);
+    assert_eq!(on_laptop.value_received, Some(200_000_000));
+    let holding = laptop
+        .account_service
+        .get_holding_by_account_asset(&account_id, &received)
+        .await
+        .unwrap()
+        .expect("the asset received is held");
+    assert_eq!(
+        holding.quantity,
+        folioneer_lib::shared::domain::quantity::from_surface(5_000_000)
+    );
+}
+
 // PFL-060 — a profile created and an account moved into it on one device are the other's;
 // the default profile, never published unnamed, is on both.
 #[tokio::test]
@@ -2292,7 +2393,8 @@ fn written_values_of_every_synced_enum() -> serde_json::Value {
             TransactionType::Deposit, TransactionType::Withdrawal, TransactionType::Dividend,
             TransactionType::FreeShares, TransactionType::ManagementFee, TransactionType::Split,
             TransactionType::Interest, TransactionType::WriteOff, TransactionType::TransferOut,
-            TransactionType::TransferIn,
+            TransactionType::TransferIn, TransactionType::ShareExchangeGiven,
+            TransactionType::ShareExchangeReceived, TransactionType::ShareExchangeCash,
         ]),
         "WriteOffReason": written_values!(folioneer_lib::context::account::WriteOffReason, [
             folioneer_lib::context::account::WriteOffReason::NetworkFee,

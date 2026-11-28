@@ -6,7 +6,7 @@ A merger or an acquisition exchanges the shares of one asset for another's. Reco
 
 The application computes no tax (owner, 2026-11-14): it stores the exchange's raw values — what was given, what was received, the cash paid and the value of the shares received — from which each country's treatment can be computed (#845), and applies one convention to its own figures (owner, 2026-11-15, #520). The core is #847; the window, then the agent connection, then the command line follow (owner, 2026-10-11).
 
-Figures follow TRX-024. Every amount is in the account's currency unless said otherwise. "The cash part" is the third part of an exchange; "the cash paid" is its amount.
+Figures follow TRX-024. Every amount is in the account's currency unless said otherwise. In this spec "an exchange" is a share exchange, never a trading venue (Exchange, AST). "The cash part" is the third part of an exchange; "the cash paid" is its amount.
 
 ---
 
@@ -42,9 +42,15 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 ### Eligibility and Initiation (010–019)
 
-**SHX-010 — What an exchange takes (backend)**: An exchange names an account, an asset given up and an asset received — two different assets, neither a Cash Asset, neither archived (SEL-037) —, a quantity given and a quantity received, both strictly positive and within TRX-020's bounds, a date within the TRX bounds (TRX-020), and optionally the cash paid, strictly positive, in the given asset's currency, with the rate to the account's (one between the same currencies, any other rate refused, as TRF-022), and a note. An unknown account or asset, and each argument missing or out of bounds, is rejected with a specific error.
+**SHX-010 — What an exchange takes (backend)**: An exchange names an account, an asset given up and an asset received — two different assets, neither a Cash Asset, neither archived (SEL-037) —, a quantity given and a quantity received, both strictly positive and within TRX-024C's bounds, a date within the TRX bounds (TRX-020), and optionally the cash paid, strictly positive and within TRX-020's limit on money, in the given asset's currency, with the rate to the account's, within TRX-020's bounds — one between the same currencies, any other rate refused (TRF-022), else the one given, never a stored rate (as ROC-010) —, and a note. An unknown account or asset, and each argument missing or out of bounds, is rejected with a specific error.
 
-**SHX-011 — The value of the shares received (backend)**: An exchange carries the value of one share received on its date, strictly positive and within TRX-020's bounds, in the received asset's currency, with the rate to the account's — the one given, or else the stored rate of the date (FXR-035), one between the same currencies. When no value is given it is the received asset's price recorded on the exchange's date, if any (owner, 2026-11-15). An exchange with a cash part and no value, given or recorded, or no rate for it, is rejected with a specific error. Without a cash part a missing value stays none; the value computes no cost and no realized result then (SHX-024), and values the parts' flows (SHX-027).
+**SHX-010A — A cash paid that does not stand (backend)**: A cash paid that converts to nothing is rejected with a specific error (DIV-022, ROC-010), and so is one whose cash credited passes TRX-020's limit on money, one in another currency with no rate given, and a rate of the cash paid named without cash paid.
+
+**SHX-011 — The value of the shares received (backend)**: An exchange carries the value of one share received on its date, strictly positive and within TRX-020's bounds, in the received asset's currency, with its rate to the account's, within TRX-020's bounds: between the same currencies one, any other refused (TRF-022); otherwise the one given, else the most recent stored rate on or before the date, as a price is valued (FXR-035). Without a value, the received side's rate is one. A value given with no rate, given or stored, is rejected with a specific error. An exchange with a cash part and no value, given or recorded (SHX-011A), is rejected with a specific error. Without a cash part a missing value stays none: it computes no cost and no realized result (SHX-024), and the parts' flows take the received side's cost instead (SHX-027).
+
+**SHX-011A — The value by default (backend)**: When no value is given it is the received asset's price recorded on the exchange's date, if any (owner, 2026-11-15); a price of another date is not taken. Without a cash part, a price in another currency with no stored rate on or before the date leaves the value none: nothing was typed to refuse.
+
+**SHX-011B — A value that converts to nothing (backend)**: An exchange whose value of the shares received — the `value` of SHX-021, the value of one share times the quantity received converted at its rate — converts to nothing is rejected with a specific error, with or without a cash part, whether the value was given or taken by default (SHX-011A).
 
 **SHX-012 — Held on its date (backend)**: The quantity given is held in the account on the exchange's date, the exchange itself left out; otherwise the exchange is rejected with a specific error naming the quantity held (SEL-012). An exchange that would leave a later sale, write-off, management fee, transfer out or exchange of the given asset above what is held at its own date is rejected; likewise a sale, write-off, management fee, transfer out, exchange or opening balance recorded, corrected or cancelled is rejected when the replay would then leave a later given side above what is held at its date (TRF-012).
 
@@ -60,7 +66,7 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 **SHX-024 — Without a cash part (backend)**: An exchange without cash paid has no third part: the shares received keep the whole cost given up, and nothing is realized.
 
-**SHX-025 — Its figures follow the given holding (backend)**: The cost given up is the given holding's at the exchange's place at every moment: a recording, a correction or a removal in the account, a change of method (CBM-030) and a re-costed transfer in of the given asset (TRF-025) that change it rewrite the given side, the cash part's share and realized result, and the received side and its lots, in the same write; a later transfer out or exchange of the received asset follows in turn, as a transfer's cost follows its sending account (TRF-025). An exchange applied from another computer is taken as it arrives, as published (SYN-021).
+**SHX-025 — Its figures follow the given holding (backend)**: The cost given up is the given holding's at the exchange's place at every moment: a recording, a correction or a removal in the account, a change of method (CBM-030) and a re-costed transfer in of the given asset (TRF-025) that change it rewrite the given side, the cash part's share and realized result, and the received side and its lots, in the same write; a later transfer out or exchange of the received asset follows in turn, as a transfer's cost follows its sending account (TRF-025). An exchange applied from another computer is taken as it arrives, as published (SYN-021). When two computers' changes cross — a given side re-costed on one, a write to its account landing from the other — the exchange keeps the figures it arrived with until the next write in its account re-costs it, as a transfer does (TRF-025).
 
 **SHX-026 — In the account's performance (backend)**: In an account's performance an exchange is no flow: value moves between two of its holdings, and the cash part into its cash as a sale's proceeds do (PRF-030, PRF-070).
 
@@ -72,7 +78,7 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 ### Updates and Status Changes (030–039)
 
-**SHX-030 — Corrected as one (backend)**: An exchange's date, quantities, cash paid and its rate, value and its rate, and note are corrected as one operation, checked again as SHX-010 to SHX-012 say on the history without it, with the same errors; a date moved with no value given reads the price of the new date again (SHX-011). A correction keeps each part's identity, adds the cash part a correction gives and removes the one it takes away. It is refused when it would leave a later transaction of the received asset above what is held at its date (SEL-032, TRF-030), a dividend of the received asset before any holding (DIV-045), or a later withdrawal or purchase short of cash (CSH-080). An unknown exchange is rejected with a specific error.
+**SHX-030 — Corrected as one (backend)**: An exchange's date, quantities, cash paid and its rate, value and its rate, and note are corrected as one operation, checked again as SHX-010 to SHX-012 say on the history without it, with the same errors; a date moved with no value given reads the price of the new date again (SHX-011A). A correction keeps each part's identity, adds the cash part a correction gives and removes the one it takes away. It is refused when it would leave a later transaction of the received asset above what is held at its date (SEL-032, TRF-030), a dividend of the received asset before any holding (DIV-045), or a later withdrawal or purchase short of cash (CSH-080). An unknown exchange is rejected with a specific error.
 
 **SHX-031 — Not corrected by its parts (backend)**: A part of an exchange is not corrected through the transactions' modification (TRX-031): it is rejected with a specific error naming the exchange as what to correct (TRF-031).
 
@@ -82,27 +88,28 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 ### Extensions (050–059)
 
-**SHX-050 — Read as one, and its raw values (backend)**: An exchange is read as one from its identity: its account, its two assets, its quantities, the cost given up, the cash paid with its rate, the value of the shares received with its rate, and its date and note (as TRF-060). Each row of an account journal that is a part of an exchange carries the asset on its other side (as TRF-062). Wherever a transaction is read — the account journal, an AI agent's reads, the data export — an exchange's parts give its raw values (#845).
+**SHX-050 — Read as one, and its raw values (backend)**: An exchange is read as one from its identity: its account, its two assets, its quantities, the cost given up, the cash paid with its rate, the value of the shares received with its rate, and its date and note (as TRF-060). Each row of an account journal that is a part of an exchange carries the asset on its other side — the asset received on the given side and the cash part, the asset given up on the received side (as TRF-062). Wherever a transaction is read — the account journal, an AI agent's reads, the data export — an exchange's parts give its raw values (#845).
 
-**SHX-051 — Synced as its parts (backend)**: An exchange is synced as its parts, the new types, `value_received` and `share_exchange_id` in the data format version that ships them, which SYN-038 names when the core ships (#847). Two computers correcting one exchange at once are resolved as a transfer's parts are (CFR-012, TRF-032).
+**SHX-051 — Synced as its parts (backend)**: An exchange is synced as its parts, the new types, `value_received` and `share_exchange_id` in data format version 21 (SYN-038). Two computers correcting one exchange at once are resolved as a transfer's parts are (CFR-012, TRF-032).
 
 ---
 
 ## Cross-amendments
 
-The rules below are amended by the core's pull request (#847), each in its own spec, when the behaviour ships; until then they describe the application as it is.
+The rules below are amended by the core's pull requests, each in its own spec, as the behaviour ships: #957 records and cancels an exchange, refuses a part's correction alone and syncs it; #958 corrects it, reads its parts with their other asset and raw values, counts it in the performance figures and the export, and tells an AI agent its convention. Until then a rule describes the application as it is.
 
 - **TRX-020, TRX-021** — the cash part has no quantity; the received side's cost can be zero; the sides' unit price is a cost per unit in the account's currency and the cash part's the cash paid in the given asset's currency (SHX-010, SHX-021, SHX-022).
 - **TRX-031** — a part of an exchange is corrected as the exchange (SHX-031).
-- **CBM-020, CBM-021, CBM-022 (a), CBM-030** — the given side takes lots as a transfer out does; the received side brings the lots SHX-023 says; a change of method re-costs an exchange (SHX-025).
-- **SEL-012, SEL-032, WOF-012, FEE-027, FSD-041** — a removal that would leave a later given side short is refused (SHX-012).
+- **TRX-034** — deleting a part of an exchange removes the whole exchange (SHX-040).
+- **CBM-020, CBM-022 (a) (e), CBM-030** — the given side takes lots as a transfer out does; the received side brings the lots SHX-023 says; a change of method re-costs an exchange (SHX-025).
+- **SEL-032, TRF-012, TRF-030, TRF-040, WOF-012, WOF-032, FEE-027, FEE-047, FSD-041** — a removal that would leave a later given side short is refused (SHX-012).
 - **SEL-024, ACD-043** — a holding's realized result counts its exchanges' cash parts; a given side that leaves nothing held closes the position (SHX-020, SHX-021).
 - **DIV-011, DIV-045** — the received side is a way an asset comes to be held (SHX-022).
-- **TXL-060, CSH-050, CSH-080** — the cash part credits cash (SHX-021).
-- **PRF-030, PRF-070, PRF-071, PRF-083, PRF-084, ACD-056, GPF-030, GPF-040** — an exchange is no flow of the account or the portfolio; its parts are flows of their positions (SHX-026 to SHX-028).
-- **EXP-020, EXP-026, EXP-031, EXP-032** — the export's types and columns gain the parts and their raw values, and its lots the given side's (SHX-050).
-- **SYN-038** — the version that ships the exchange's types, `value_received` and `share_exchange_id` (SHX-051).
-- **AGT-077** — the rules an AI agent is told gain the share exchange's convention, once the core ships (#847).
+- **TXL-060, CSH-050** — the cash part credits cash (SHX-021).
+- **PRF-030, PRF-070, PRF-071, PRF-083, PRF-084, ACD-056, GPF-030, GPF-040** — an exchange is no flow of the account or the portfolio; its parts are flows of their positions (SHX-026 to SHX-028); #958.
+- **EXP-020, EXP-026, EXP-031, EXP-032** — the export's types and columns gain the parts and their raw values, and its lots the given side's (SHX-050); #958.
+- **SYN-038** — version 21 ships the exchange's types, `value_received` and `share_exchange_id` (SHX-051).
+- **AGT-077** — the rules an AI agent is told gain the share exchange's convention; #958.
 
 ---
 

@@ -44,7 +44,7 @@ Figures follow TRX-024. A fund's ongoing charges taken in units are a management
 
 **WOF-011 — Its inputs (backend)**: The quantity must be strictly positive; the date a well-formed ISO date, neither in the future nor before the TRX lower bound (TRX-020); the reason one of the four of the entity. These replace TRX-020's figure checks for a write-off, which carries no proceeds (its total is 0). The note is free text, absent when empty. Each failure is refused with an error of its own.
 
-**WOF-012 — A backdated write-off (backend)**: A write-off dated before later transactions of the asset is refused when the replay would then leave a later sale, write-off or management fee above what is held at its own date, as an edit that does so is (SEL-032). A later transfer out counts as a sale does (TRF-012).
+**WOF-012 — A backdated write-off (backend)**: A write-off dated before later transactions of the asset is refused when the replay would then leave a later sale, write-off or management fee above what is held at its own date, as an edit that does so is (SEL-032). A later transfer out counts as a sale does (TRF-012). A later share exchange's given side counts as a transfer out does (SHX-012).
 
 ### Effect (020–029)
 
@@ -62,7 +62,7 @@ Figures follow TRX-024. A fund's ongoing charges taken in units are a management
 
 **WOF-031 — Synced (backend)**: A write-off is a transaction like any other for sync (SYN-021); the write-off type and its reason are values of data format version 7 (SYN-038).
 
-**WOF-032 — An edit that oversells a later write-off (backend)**: The correction or deletion of another transaction of the asset in the account is refused when the replay would then leave a later write-off above what is held at its date, as one that leaves a later sale so is (SEL-032, FSD-041). A later transfer out counts as a sale does (TRF-012).
+**WOF-032 — An edit that oversells a later write-off (backend)**: The correction or deletion of another transaction of the asset in the account is refused when the replay would then leave a later write-off above what is held at its date, as one that leaves a later sale so is (SEL-032, FSD-041). A later transfer out counts as a sale does (TRF-012). A later share exchange's given side counts as a transfer out does (SHX-012).
 
 **WOF-033 — A write-off's reason when corrected (backend)**: The store admits a write-off without a reason, though the core never records one. A correction that names no reason (TRX-031) is refused for such a write-off, and a reason is never chosen for it; a correction that names a reason (WOF-056) gives the write-off that reason. Deleting it (WOF-040) stays possible.
 

@@ -101,6 +101,9 @@ struct TransactionRow {
     dividend_amount: Option<i64>,
     /// CBM-024 — the lots a transfer's side carries, as JSON; none when it carries none.
     carried_lots: Option<String>,
+    /// SHX entity — the share exchange a part belongs to, and a received side's value.
+    share_exchange_id: Option<String>,
+    value_received: Option<i64>,
 }
 
 impl TryFrom<TransactionRow> for Transaction {
@@ -137,7 +140,8 @@ impl TryFrom<TransactionRow> for Transaction {
         .with_transfer_id(row.transfer_id)
         .with_added_deposit(row.added_deposit)
         .with_own_figures(row.split_factor, row.dividend_amount)
-        .with_carried_lots(carried_lots_of(row.carried_lots.as_deref())?))
+        .with_carried_lots(carried_lots_of(row.carried_lots.as_deref())?)
+        .with_share_exchange(row.share_exchange_id, row.value_received))
     }
 }
 
@@ -345,12 +349,14 @@ impl SqliteAccountRepository {
                                date = ?, quantity = ?, unit_price = ?, exchange_rate = ?, fees = ?,
                                total_amount = ?, note = ?, realized_pnl = ?, write_off_reason = ?,
                                transfer_id = ?, added_deposit = ?, split_factor = ?,
-                               dividend_amount = ?, carried_lots = ?
+                               dividend_amount = ?, carried_lots = ?, share_exchange_id = ?,
+                               value_received = ?
                            WHERE id = ?"#,
                         tx.account_id, tx.asset_id, tx_type, tx.date, tx.quantity,
                         tx.unit_price, tx.exchange_rate, tx.fees, tx.total_amount,
                         tx.note, tx.realized_pnl, write_off_reason, tx.transfer_id,
                         tx.added_deposit, tx.split_factor, tx.dividend_amount, carried_lots,
+                        tx.share_exchange_id, tx.value_received,
                         tx.id
                     )
                     .execute(&mut *conn)
@@ -596,8 +602,8 @@ async fn insert_transaction(conn: &mut SqliteConnection, tx: &Transaction) -> Re
         r#"INSERT INTO transactions (id, account_id, asset_id, transaction_type, date, quantity,
                unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at,
                write_off_reason, transfer_id, added_deposit, split_factor, dividend_amount,
-               carried_lots)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
+               carried_lots, share_exchange_id, value_received)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
         tx.id,
         tx.account_id,
         tx.asset_id,
@@ -616,7 +622,9 @@ async fn insert_transaction(conn: &mut SqliteConnection, tx: &Transaction) -> Re
         tx.added_deposit,
         tx.split_factor,
         tx.dividend_amount,
-        carried_lots
+        carried_lots,
+        tx.share_exchange_id,
+        tx.value_received
     )
     .execute(conn)
     .await
@@ -657,7 +665,7 @@ async fn load_aggregate_on(conn: &mut SqliteConnection, id: &str) -> Result<Opti
         TransactionRow,
         r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price,
                   exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id,
-                  added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots
+                  added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received
            FROM transactions WHERE account_id = ?
            ORDER BY date ASC, created_at ASC, id ASC"#,
         id
@@ -978,6 +986,22 @@ impl AccountRepository for SqliteAccountRepository {
         self.write_all(accounts, Some((marked, mark))).await
     }
 
+    async fn share_exchange_account(&self, share_exchange_id: &str) -> Result<Option<String>> {
+        sqlx::query_scalar!(
+            r#"SELECT account_id AS "account_id!" FROM transactions
+               WHERE share_exchange_id = ? LIMIT 1"#,
+            share_exchange_id
+        )
+        .fetch_optional(&self.pool)
+        .await
+        .with_context(|| {
+            format!(
+                "Failed to read the account of share exchange {}",
+                share_exchange_id
+            )
+        })
+    }
+
     async fn transfer_accounts(&self, transfer_id: &str) -> Result<Vec<String>> {
         let rows = sqlx::query_scalar!(
             r#"SELECT account_id AS "account_id!" FROM transactions
@@ -1039,7 +1063,7 @@ impl AccountRepository for SqliteAccountRepository {
                     r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price,
                               exchange_rate, fees, total_amount, note, realized_pnl, created_at,
                               write_off_reason, transfer_id, added_deposit AS "added_deposit: bool",
-                              split_factor, dividend_amount, carried_lots,
+                              split_factor, dividend_amount, carried_lots, share_exchange_id, value_received,
                               sync_logical_timestamp, sync_origin, sync_device_id
                        FROM transactions WHERE id = ?"#,
                     identity
@@ -1073,6 +1097,8 @@ impl AccountRepository for SqliteAccountRepository {
                         split_factor: row.split_factor,
                         dividend_amount: row.dividend_amount,
                         carried_lots: row.carried_lots,
+                        share_exchange_id: row.share_exchange_id,
+                        value_received: row.value_received,
                     })?;
                     Ok(SyncedRecord {
                         rank,

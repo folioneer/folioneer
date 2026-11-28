@@ -203,6 +203,7 @@ Record identity per kind follows CFR-012: accounts, categories, assets, transact
 
 ## Changelog
 
+- 2026-11-28 — #957 (SYN-038, SHX-051): data format version 21: the synced transaction record gains `share_exchange_id` and `value_received`, and `TransactionType` the values `ShareExchangeGiven`, `ShareExchangeReceived` and `ShareExchangeCash`. No command changed.
 - 2026-11-28 — #887 (SYN-038, FXR-103): data format version 20: a synced currency rate's `source` may be `Agent`. Nothing else of the written form moves.
 - 2026-11-22 — #425: `SyncCompleted` is also raised when a run's held-back count or undismissed notice count differs from the previous run's (SYN-064).
 - 2026-11-15 — #788 (SYN-038, CBM-024): data format version 19: the synced transaction record gains `carried_lots` (a list of `{acquired_on, quantity, cost, free}`). Storage and sync only: the `Transaction` the commands return (`TransactionView`) is unchanged, and no command or type changed.

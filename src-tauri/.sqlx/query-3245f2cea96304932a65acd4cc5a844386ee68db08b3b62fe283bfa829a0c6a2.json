@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT account_id AS \"account_id!\" FROM transactions\n               WHERE share_exchange_id = ? LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "account_id!",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3245f2cea96304932a65acd4cc5a844386ee68db08b3b62fe283bfa829a0c6a2"
+}
