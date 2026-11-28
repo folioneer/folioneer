@@ -189,23 +189,29 @@ impl Transaction {
         let created_at = chrono::Utc::now()
             .format("%Y-%m-%dT%H:%M:%S%.6fZ")
             .to_string();
-        let part = |kind: TransactionType, asset_id: &str, quantity: i64| {
-            Transaction::restore(
-                uuid::Uuid::new_v4().to_string(),
-                account_id.to_string(),
-                asset_id.to_string(),
-                kind,
-                entry.date.clone(),
-                quantity,
-                0,
-                RATE_UNIT as i64,
-                0,
-                0,
-                entry.note.clone(),
-                None,
-                created_at.clone(),
-            )
-            .with_share_exchange(Some(share_exchange_id.to_string()), None)
+        // B7 — fresh parts, built here once their figures are checked; the replay costs them.
+        let part = |kind: TransactionType, asset_id: &str, quantity: i64| Transaction {
+            id: uuid::Uuid::new_v4().to_string(),
+            account_id: account_id.to_string(),
+            asset_id: asset_id.to_string(),
+            transaction_type: kind,
+            date: entry.date.clone(),
+            quantity,
+            unit_price: 0,
+            exchange_rate: RATE_OF_ONE,
+            fees: 0,
+            total_amount: 0,
+            note: entry.note.clone(),
+            realized_pnl: None,
+            created_at: created_at.clone(),
+            write_off_reason: None,
+            transfer_id: None,
+            added_deposit: false,
+            split_factor: None,
+            dividend_amount: None,
+            carried_lots: Vec::new(),
+            share_exchange_id: Some(share_exchange_id.to_string()),
+            value_received: None,
         };
         let mut received = part(
             TransactionType::ShareExchangeReceived,
