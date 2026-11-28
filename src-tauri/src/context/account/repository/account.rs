@@ -20,7 +20,7 @@ use crate::shared::infrastructure::change_recorder::{
     rank_from_columns, rank_of_same_name, ChangeRecorder, NamedRankRow, NoopChangeRecorder,
     RankColumns,
 };
-use crate::shared::infrastructure::uow::UnitOfWork;
+use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
 
 #[derive(sqlx::FromRow)]
 struct AccountRow {
@@ -240,9 +240,7 @@ impl SqliteAccountRepository {
 
     /// Inserts a new account in a transaction of its own (`insert_on`).
     async fn insert(&self, account: Account) -> Result<Account> {
-        let mut db_tx = self
-            .pool
-            .begin()
+        let mut db_tx = begin_write(&self.pool)
             .await
             .context("Failed to begin DB transaction for account create")?;
         self.insert_on(&mut db_tx, &account, None).await?;
@@ -292,9 +290,7 @@ impl SqliteAccountRepository {
         accounts: &mut [&mut Account],
         marks: Option<(&[String], &AgentRecording)>,
     ) -> Result<()> {
-        let mut db_tx = self
-            .pool
-            .begin()
+        let mut db_tx = begin_write(&self.pool)
             .await
             .context("Failed to begin DB transaction for a write of several accounts")?;
         for account in accounts.iter_mut() {
@@ -865,9 +861,7 @@ impl AccountRepository for SqliteAccountRepository {
     async fn update(&self, account: Account) -> Result<Account> {
         let management_fees_enabled = account.management_fees_enabled as i64;
         let cost_basis_method = account.cost_basis_method.as_str();
-        let mut db_tx = self
-            .pool
-            .begin()
+        let mut db_tx = begin_write(&self.pool)
             .await
             .context("Failed to begin DB transaction for account update")?;
         let based_on = current_account_timestamp(&mut db_tx, &account.id).await?;
@@ -910,9 +904,7 @@ impl AccountRepository for SqliteAccountRepository {
     }
 
     async fn delete(&self, id: &str) -> Result<()> {
-        let mut db_tx = self
-            .pool
-            .begin()
+        let mut db_tx = begin_write(&self.pool)
             .await
             .context("Failed to begin DB transaction for account delete")?;
         let based_on = current_account_timestamp(&mut db_tx, id).await?;
@@ -949,9 +941,7 @@ impl AccountRepository for SqliteAccountRepository {
     }
 
     async fn save(&self, account: &mut Account) -> Result<()> {
-        let mut db_tx = self
-            .pool
-            .begin()
+        let mut db_tx = begin_write(&self.pool)
             .await
             .context("Failed to begin DB transaction for account save")?;
         self.persist_pending(&mut db_tx, account, Capture::Record)

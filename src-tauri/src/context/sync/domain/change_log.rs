@@ -88,7 +88,8 @@ pub trait ChangeLogRepository: Send + Sync {
     /// nothing has been published.
     async fn latest_published_sequence(&self, device_id: &str) -> Result<i64, SyncError>;
 
-    /// Opens the enrolment transaction (SYN-013).
+    /// Opens a sync transaction — an enrolment (SYN-013), an apply (SYN-065), a rebuild —
+    /// holding the write lock from its start (SYN-064).
     async fn begin(&self) -> Result<Transaction<'static, Sqlite>, SyncError>;
 
     /// Writes the singleton device row with its kept key and logical clock, on `conn`.

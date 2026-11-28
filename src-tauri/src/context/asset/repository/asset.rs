@@ -15,7 +15,7 @@ use crate::shared::infrastructure::change_recorder::{
     rank_from_columns, rank_of_same_name, ChangeRecorder, NamedRankRow, NoopChangeRecorder,
     RankColumns,
 };
-use crate::shared::infrastructure::uow::UnitOfWork;
+use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
 use anyhow::{Context, Result};
 use sqlx::{Pool, Sqlite, SqliteConnection};
 
@@ -260,9 +260,7 @@ impl SqliteAssetRepository {
     /// One id-only column update (archive, unarchive, block, unblock), recorded as an
     /// Updated change of the asset's full state.
     async fn update_flag(&self, id: &str, statement: &str, what: &str) -> Result<()> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .with_context(|| format!("Failed to begin asset {what}"))?;
         let based_on = current_asset_timestamp(&mut tx, id).await?;
@@ -412,9 +410,7 @@ impl AssetRepository for SqliteAssetRepository {
     }
 
     async fn create(&self, asset: Asset) -> Result<Asset> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin asset create")?;
         let asset = self.insert_on(&mut tx, asset).await?;
@@ -430,9 +426,7 @@ impl AssetRepository for SqliteAssetRepository {
         let asset_class_str = asset.class.to_string();
         let kind = asset.kind.to_string();
         let exchange_code = asset.exchange.as_ref().map(|e| e.code.clone());
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin asset update")?;
         let based_on = current_asset_timestamp(&mut tx, &asset.id).await?;
@@ -462,9 +456,7 @@ impl AssetRepository for SqliteAssetRepository {
     }
 
     async fn delete(&self, id: &str) -> Result<()> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin asset delete")?;
         let based_on = current_asset_timestamp(&mut tx, id).await?;

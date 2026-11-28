@@ -27,9 +27,9 @@ use crate::core::logger::BACKEND;
 use crate::shared::infrastructure::change_recorder::while_applying;
 
 /// The mutex `SyncRun::run`'s full apply transaction holds for its whole duration (SYN-064),
-/// so two applies never overlap. A local write meanwhile is serialized by the database's
-/// write lock and records its change: the recorder's suspension follows the applying task
-/// only (`while_applying`, SYN-020, #920).
+/// so two applies never overlap. A local write meanwhile waits for the database's write
+/// lock, which every write transaction takes at its start (B48), and records its change: the
+/// recorder's suspension follows the applying task only (`while_applying`, SYN-020, #920).
 pub struct SyncGate {
     mutex: tokio::sync::Mutex<()>,
 }

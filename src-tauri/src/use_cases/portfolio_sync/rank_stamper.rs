@@ -159,7 +159,9 @@ mod tests {
         assert_eq!(unranked_rows(&pool, "assets").await, 1);
         assert_eq!(unranked_rows(&pool, "currency_pairs").await, 1);
 
-        let mut transaction = pool.begin().await.unwrap();
+        let mut transaction = crate::shared::infrastructure::uow::begin_write(&pool)
+            .await
+            .unwrap();
         let stamped = stamper
             .stamp_unranked_rows(&mut transaction, &rank())
             .await

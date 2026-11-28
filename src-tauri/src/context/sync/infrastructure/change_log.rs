@@ -26,6 +26,7 @@ use crate::shared::domain::{ChangeDraft, LogicalTimestamp, Operation, Rank, Reco
 use crate::shared::infrastructure::change_recorder::{
     applying, ChangeRecorder, LocalWriteOutranked,
 };
+use crate::shared::infrastructure::uow::begin_write;
 
 /// The future a recorded-change hook returns.
 pub type HookFuture = Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -484,8 +485,7 @@ impl ChangeLogRepository for SqliteChangeLogRepository {
     }
 
     async fn begin(&self) -> Result<Transaction<'static, Sqlite>, SyncError> {
-        self.pool
-            .begin()
+        begin_write(&self.pool)
             .await
             .map_err(|error| SyncError::database("begin: transaction not opened", error))
     }
@@ -658,6 +658,62 @@ mod tests {
             None,
             Some(format!("{{\"id\":\"{account_id}\"}}")),
         )
+    }
+
+    // SYN-064, #926 — a local write that commits after an apply has begun and read, before
+    // its first write, waits for the apply instead of failing it: both land.
+    #[tokio::test]
+    async fn syn_064_a_local_write_meeting_an_apply_in_progress_lands_with_it() {
+        let folder = tempfile::tempdir().expect("data folder");
+        let database = crate::core::Database::new(folder.path().to_path_buf())
+            .await
+            .expect("database");
+        let pool = database.pool.clone();
+        seed_sync_device(&pool, "desktop-device").await;
+        let repository = SqliteChangeLogRepository::new(pool.clone());
+
+        let mut apply = repository.begin().await.expect("the apply begins");
+        let _: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM changes")
+            .fetch_one(&mut *apply)
+            .await
+            .expect("the apply reads first");
+        let local_write = tokio::spawn({
+            let pool = pool.clone();
+            async move {
+                let recorder = SqliteChangeRecorder::new(pool.clone());
+                let mut conn = pool.acquire().await.expect("conn");
+                recorder
+                    .record(&mut conn, account_created_draft("account-local"))
+                    .await
+            }
+        });
+        // A bounded ordering assumption: 300 ms lets the local write reach the database.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(
+            !local_write.is_finished(),
+            "the local write waits for the apply"
+        );
+        sqlx::query(
+            "INSERT INTO conflict_notices (notice_id, kind, record_kind, record_identity, record_label, other_device_id, other_device_name, raised_at) VALUES ('n', 'OverruledEdit', 'Account', 'a', 'PEA', 'laptop', 'Laptop', '2026-08-22T00:00:00Z')",
+        )
+        .execute(&mut *apply)
+        .await
+        .expect("the apply's first write");
+        apply.commit().await.expect("the apply commits");
+        local_write
+            .await
+            .expect("joined")
+            .expect("the local write lands");
+
+        let changes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM changes")
+            .fetch_one(&pool)
+            .await
+            .expect("counted");
+        let notices: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM conflict_notices")
+            .fetch_one(&pool)
+            .await
+            .expect("counted");
+        assert_eq!((changes, notices), (1, 1), "both writes land");
     }
 
     // SYN-010 — dormant when no sync_device row exists: records nothing, returns the NEVER
@@ -872,7 +928,7 @@ mod tests {
         recorder.record(&mut conn, user_removal).await.unwrap();
         drop(conn);
 
-        let mut transaction = pool.begin().await.expect("transaction");
+        let mut transaction = begin_write(&pool).await.expect("transaction");
         let regeneration = ChangeDraft::new(
             RecordKind::Transaction,
             RecordIdentity::canonical(RecordKind::Transaction, &["fee-deduction-1"]),

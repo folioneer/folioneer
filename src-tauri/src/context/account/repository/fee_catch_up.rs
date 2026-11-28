@@ -10,6 +10,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
+use crate::shared::infrastructure::uow::begin_write;
 
 #[derive(sqlx::FromRow)]
 struct FeeCatchUpPositionRow {
@@ -115,9 +116,7 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
     }
 
     async fn upsert(&self, incoming: FeeCatchUpPosition) -> Result<FeeCatchUpPosition> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("begin upsert fee catch-up position")?;
         let existing = sqlx::query!(
@@ -174,9 +173,7 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
     }
 
     async fn delete_by_account_asset(&self, account_id: &str, asset_id: &str) -> Result<()> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("begin delete fee catch-up position")?;
         let based_on = sqlx::query_scalar!(

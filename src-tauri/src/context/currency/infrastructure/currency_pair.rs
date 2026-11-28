@@ -8,6 +8,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     rank_from_columns, ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
+use crate::shared::infrastructure::uow::begin_write;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -92,9 +93,7 @@ impl CurrencyPairRepository for SqliteCurrencyPairRepository {
     }
 
     async fn upsert_pair(&self, pair: CurrencyPair, origin: Origin) -> Result<CurrencyPair> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin currency pair upsert")?;
         let inserted = sqlx::query!(

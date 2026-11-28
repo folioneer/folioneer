@@ -27,6 +27,14 @@ impl UnitOfWork {
     }
 }
 
+/// Opens a write transaction on `pool` holding the write lock from its start (SYN-064):
+/// `BEGIN IMMEDIATE`, so a transaction that reads before it writes waits for a write in
+/// progress — a sync's apply among them — instead of failing on one committed after its
+/// read. Every write transaction opens through it; `clippy.toml` refuses `Pool::begin`.
+pub async fn begin_write(pool: &Pool<Sqlite>) -> sqlx::Result<Transaction<'static, Sqlite>> {
+    pool.begin_with("BEGIN IMMEDIATE").await
+}
+
 /// Opens units of work; injected into the use cases that write across bounded contexts.
 #[async_trait]
 pub trait TransactionManager: Send + Sync {
@@ -49,9 +57,7 @@ impl SqliteTransactionManager {
 #[async_trait]
 impl TransactionManager for SqliteTransactionManager {
     async fn begin(&self) -> Result<UnitOfWork> {
-        let transaction = self
-            .pool
-            .begin()
+        let transaction = begin_write(&self.pool)
             .await
             .context("Failed to begin a unit of work")?;
         Ok(UnitOfWork { transaction })
@@ -81,6 +87,57 @@ mod tests {
             .fetch_one(pool)
             .await
             .expect("count")
+    }
+
+    // SYN-064, #926 — two write transactions that each read before they write, one of them a
+    // sync's apply: the second waits for the first instead of failing, and both land.
+    #[tokio::test]
+    async fn syn_064_two_write_transactions_reading_first_both_land() {
+        let folder = tempfile::tempdir().expect("data folder");
+        let database = crate::core::Database::new(folder.path().to_path_buf())
+            .await
+            .expect("database");
+        let pool = database.pool.clone();
+        sqlx::query("CREATE TABLE t (v INTEGER)")
+            .execute(&pool)
+            .await
+            .expect("table");
+
+        let mut apply = begin_write(&pool).await.expect("the apply begins");
+        let _: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM t")
+            .fetch_one(&mut *apply)
+            .await
+            .expect("the apply reads first");
+        let local_write = tokio::spawn({
+            let pool = pool.clone();
+            async move {
+                let mut local = begin_write(&pool).await?;
+                let _: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM t")
+                    .fetch_one(&mut *local)
+                    .await?;
+                sqlx::query("INSERT INTO t VALUES (2)")
+                    .execute(&mut *local)
+                    .await?;
+                local.commit().await
+            }
+        });
+        // A bounded ordering assumption: 300 ms lets the local write reach the database.
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert!(
+            !local_write.is_finished(),
+            "the local write waits for the apply"
+        );
+        sqlx::query("INSERT INTO t VALUES (1)")
+            .execute(&mut *apply)
+            .await
+            .expect("the apply's first write");
+        apply.commit().await.expect("the apply commits");
+        local_write
+            .await
+            .expect("joined")
+            .expect("the local write lands");
+
+        assert_eq!(rows(&pool).await, 2, "both writes land");
     }
 
     // ADR-006 — what a committed unit wrote stays.

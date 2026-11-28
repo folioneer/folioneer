@@ -8,6 +8,7 @@ use crate::context::sync::domain::{
 };
 use crate::context::sync::error::SyncError;
 use crate::shared::domain::RecordKind;
+use crate::shared::infrastructure::uow::begin_write;
 
 /// SQLite-backed `SyncStateRepository`.
 pub struct SqliteSyncStateRepository {
@@ -219,10 +220,9 @@ impl SyncStateRepository for SqliteSyncStateRepository {
     }
 
     async fn discard_device_state(&self) -> Result<(), SyncError> {
-        let mut transaction =
-            self.pool.begin().await.map_err(|error| {
-                SyncError::database("discard_device_state: begin failed", error)
-            })?;
+        let mut transaction = begin_write(&self.pool)
+            .await
+            .map_err(|error| SyncError::database("discard_device_state: begin failed", error))?;
         for statement in [
             "DELETE FROM sync_device",
             "DELETE FROM sync_cursors",

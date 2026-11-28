@@ -212,6 +212,8 @@ handles atomicity internally via its `save()` method.
 
 **B27** — MUST use sqlx macros for queries. Use your project's DB reset command to wipe and re-migrate if needed.
 
+**B48** — A write transaction MUST open through `begin_write` (`shared/infrastructure/uow.rs`), which issues `BEGIN IMMEDIATE`: it waits for a write in progress, a sync's apply included, instead of failing on it (SYN-064). Enforced by `src-tauri/clippy.toml`.
+
 ## Logging
 
 **B28** — MUST use `tracing::{info, debug, warn, error}` with structured fields. Never use `println!`.

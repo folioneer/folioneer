@@ -9,7 +9,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
-use crate::shared::infrastructure::uow::UnitOfWork;
+use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
 use anyhow::{Context, Result};
 use sqlx::{Pool, Sqlite, SqliteConnection, Transaction};
 
@@ -190,9 +190,7 @@ impl AssetCategoryRepository for SqliteAssetCategoryRepository {
     }
 
     async fn create(&self, category: AssetCategory) -> Result<AssetCategory> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin category create")?;
         let category = self.insert_on(&mut tx, category).await?;
@@ -212,9 +210,7 @@ impl AssetCategoryRepository for SqliteAssetCategoryRepository {
     }
 
     async fn update(&self, category: AssetCategory) -> Result<AssetCategory> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin category update")?;
         let based_on = current_category_timestamp(&mut tx, &category.id).await?;
@@ -238,7 +234,7 @@ impl AssetCategoryRepository for SqliteAssetCategoryRepository {
     }
 
     async fn reassign_assets_and_delete(&self, category_id: &str, fallback_id: &str) -> Result<()> {
-        let mut tx: Transaction<Sqlite> = self.pool.begin().await?;
+        let mut tx: Transaction<Sqlite> = begin_write(&self.pool).await?;
 
         let reassigned_asset_ids: Vec<String> = sqlx::query_scalar!(
             r#"SELECT id FROM assets WHERE category_id = ? AND is_deleted = 0"#,

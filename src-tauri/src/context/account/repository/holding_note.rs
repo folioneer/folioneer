@@ -11,6 +11,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
+use crate::shared::infrastructure::uow::begin_write;
 
 #[derive(sqlx::FromRow)]
 struct HoldingNoteRow {
@@ -94,9 +95,7 @@ async fn current_timestamp(
 impl HoldingNoteRepository for SqliteHoldingNoteRepository {
     async fn upsert(&self, note: &HoldingNote) -> Result<()> {
         let threshold_direction = note.threshold_direction.map(|d| d.to_string());
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("begin upsert holding note")?;
         let existing = sqlx::query_scalar!(
@@ -159,9 +158,7 @@ impl HoldingNoteRepository for SqliteHoldingNoteRepository {
     }
 
     async fn delete(&self, account_id: &str, asset_id: &str) -> Result<()> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("begin delete holding note")?;
         let based_on = current_timestamp(&mut tx, account_id, asset_id).await?;

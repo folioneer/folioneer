@@ -6,6 +6,7 @@ use crate::shared::domain::{
 use crate::shared::infrastructure::change_recorder::{
     rank_from_columns, ChangeRecorder, NoopChangeRecorder, RankColumns,
 };
+use crate::shared::infrastructure::uow::begin_write;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -43,9 +44,7 @@ impl PortfolioSettingRepository for SqlitePortfolioSettingRepository {
     }
 
     async fn set(&self, setting: &PortfolioSetting) -> Result<()> {
-        let mut tx = self
-            .pool
-            .begin()
+        let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin portfolio setting write")?;
         let stored = sqlx::query!(

@@ -1,0 +1,4 @@
+# A write transaction holds the write lock from its start (SYN-064, #926).
+disallowed-methods = [
+    { path = "sqlx::Pool::begin", reason = "a write transaction opens through `shared::infrastructure::uow::begin_write` (BEGIN IMMEDIATE, SYN-064)" },
+]
