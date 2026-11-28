@@ -487,6 +487,15 @@ impl ScheduledFetchOrchestrator {
                                     ));
                                 }
                             }
+                            // SPF-041 — every close given was refused (MKT-021): nothing written,
+                            // a counted skip, as a close that could not be saved.
+                            Ok(0) => {
+                                skipped_count += 1;
+                                outcomes.push((
+                                    asset.id.clone(),
+                                    Some(PriceFetchFailureReason::NotSaved),
+                                ));
+                            }
                             Ok(_) => {
                                 updated_count += 1;
                                 outcomes.push((asset.id.clone(), None));
@@ -1580,6 +1589,101 @@ mod tests {
         let run = orchestrator.run_scheduled_fetch().await.unwrap();
         assert_eq!(run.outcome, ScheduledFetchOutcome::Succeeded);
         assert_eq!(run.updated_count, 1);
+    }
+
+    // SPF-041 / MKT-021 — the closes given all refused, nothing written: the asset is a
+    // counted skip, not an update.
+    #[tokio::test]
+    async fn spf_041_an_asset_whose_every_close_is_refused_is_a_skip() {
+        let mut account_service = MockAccountServiceContract::new();
+        account_service.expect_get_all().returning(|| {
+            Ok(vec![crate::context::account::Account::restore(
+                "acc-1".to_string(),
+                "Portfolio".to_string(),
+                String::new(),
+                "USD".to_string(),
+                false,
+            )])
+        });
+        account_service
+            .expect_get_holdings_for_account()
+            .returning(|_| {
+                Ok(vec![crate::context::account::Holding::restore(
+                    "holding-1".to_string(),
+                    "acc-1".to_string(),
+                    "asset-1".to_string(),
+                    crate::shared::domain::quantity::from_surface(10_000_000),
+                    50_000_000,
+                    0,
+                    None,
+                )])
+            });
+        let mut asset_service = MockAssetServiceContract::new();
+        asset_service.expect_get_asset_by_id().returning(|_| {
+            Ok(Some(crate::context::asset::Asset::restore(
+                "asset-1".to_string(),
+                crate::context::asset::AssetKind::Custom,
+                "Test Asset".to_string(),
+                crate::context::asset::AssetClass::Stocks,
+                crate::context::asset::AssetCategory::from_storage(
+                    crate::context::asset::SYSTEM_CATEGORY_ID.to_string(),
+                    "generic.uncategorized".to_string(),
+                ),
+                "USD".to_string(),
+                1,
+                "AAPL".to_string(),
+                None,
+                false,
+                None,
+                false,
+                false,
+            )))
+        });
+        asset_service
+            .expect_record_daily_closes()
+            .times(1)
+            .returning(|_, _| Ok(0));
+        let mut price_provider = MockPriceProvider::new();
+        price_provider
+            .expect_fetch_daily_closes()
+            .returning(|_, _, _| {
+                Ok(Some(vec![crate::context::asset::DatedClose {
+                    date: "2026-06-10".to_string(),
+                    price: 100_000_000,
+                }]))
+            });
+        let mut pair_repo = MockCurrencyPairRepository::new();
+        pair_repo.expect_upsert_pair().returning(|pair, _| Ok(pair));
+        pair_repo
+            .expect_list_pairs_with_latest_rate()
+            .returning(|| Ok(vec![]));
+        let mut fetch_log = MockPriceFetchLogRepository::new();
+        // MKT-201 — nothing updated: the run records no moment.
+        fetch_log.expect_record_completed().times(0);
+
+        price_provider
+            .expect_fetch_splits()
+            .returning(|_, _| Ok(Vec::new()));
+        asset_service
+            .expect_record_reported_splits()
+            .returning(|_, _, _| Ok(()));
+        let orchestrator = ScheduledFetchOrchestrator::new(
+            Arc::new(account_service),
+            Arc::new(asset_service),
+            Arc::new(price_provider),
+            Arc::new(CurrencyService::new(
+                Box::new(pair_repo),
+                Box::new(MockCurrencyRateRepository::new()),
+            )),
+            Arc::new(configured_repository(None)),
+            Arc::new(MockDailyFetchScheduler::new()),
+            Arc::new(now_after_trigger),
+        )
+        .with_fetch_log(Arc::new(fetch_log));
+
+        let run = orchestrator.run_scheduled_fetch().await.unwrap();
+        assert_eq!(run.outcome, ScheduledFetchOutcome::Succeeded);
+        assert_eq!((run.updated_count, run.skipped_count), (0, 1));
     }
 
     // #729 / SPF-033 — the day before's run may have found a session still open, dated that

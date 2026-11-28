@@ -1255,6 +1255,9 @@ impl AccountService {
         prepared: &mut PreparedRecordings,
     ) -> Result<(), AccountError> {
         let mut written: Vec<&mut Account> = prepared.accounts.iter_mut().collect();
+        for account in &written {
+            account.written_figures_within_limit()?;
+        }
         self.account_repo
             .save_all_in(unit, &mut written)
             .await
@@ -4789,6 +4792,9 @@ async fn save_accounts_marked(
         .map(|account| &mut **account)
         .chain(followers.iter_mut())
         .collect();
+    for account in &written {
+        account.written_figures_within_limit()?;
+    }
     let saved = match marked {
         Some((ids, mark)) => repo.save_all_marked(&mut written, ids, mark).await,
         None => repo.save_all(&mut written).await,
@@ -4805,6 +4811,10 @@ async fn save_account(
     account: &mut Account,
 ) -> Result<(), AccountError> {
     let mut followers = follow_transfers(repo, std::slice::from_mut(&mut &mut *account)).await?;
+    account.written_figures_within_limit()?;
+    for follower in &followers {
+        follower.written_figures_within_limit()?;
+    }
     if !followers.is_empty() {
         let mut written: Vec<&mut Account> = std::iter::once(&mut *account)
             .chain(followers.iter_mut())

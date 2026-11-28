@@ -190,6 +190,47 @@ async fn seed(ctx: &Ctx) -> (String, String, String) {
     (account, a, b)
 }
 
+// SYN-034 — the unit cost the shares received take (SHX-020) is held to what every device
+// reads: a cost of twenty thousand over one hundred-millionth of a share is refused, nothing
+// written; over two, at the limit, it is recorded.
+#[tokio::test]
+async fn syn_034_a_unit_cost_past_the_limit_is_refused() {
+    let ctx = build_ctx().await;
+    let a = asset(&ctx, "AAA").await;
+    let b = asset(&ctx, "BBB").await;
+    let account = account(&ctx, CostBasisMethod::WeightedAverage).await;
+    ctx.recording
+        .record_deposit(&account, "2024-01-02".to_string(), micro(10_000), None)
+        .await
+        .unwrap();
+    buy(&ctx, &account, &a, "2024-01-15", 10, 2_000).await;
+    let exchange = |quantity_received| ShareExchangeRequest {
+        quantity_received,
+        ..request(&a, &b, 10, 1)
+    };
+
+    let refused = ctx
+        .exchange
+        .record_share_exchange(&account, exchange(1))
+        .await;
+    assert!(
+        matches!(
+            refused,
+            Err(ShareExchangeError::Account(
+                AccountError::UnitPriceOutOfRange
+            ))
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(holding(&ctx, &account, &b).await.0, 0, "nothing written");
+
+    ctx.exchange
+        .record_share_exchange(&account, exchange(2))
+        .await
+        .expect("at the limit");
+    assert_eq!(holding(&ctx, &account, &b).await.0, 2);
+}
+
 // SHX-020 / SHX-022 / SHX-024 — without cash, the shares received keep the whole cost given
 // up; the given position closes, nothing is realized and no cash moves.
 #[tokio::test]

@@ -2,6 +2,7 @@
 //! method: one pool at its average cost, or lots taken the oldest first.
 
 use super::country::CostBasisMethod;
+use crate::shared::domain::amount::saturate;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use serde::{Deserialize, Serialize};
 
@@ -72,7 +73,7 @@ impl CarriedLot {
             .map(|take| CarriedLot {
                 acquired_on: take.acquired_on.clone(),
                 quantity: take.quantity.clamp(0, i64::MAX as i128) as i64,
-                cost: (take.cost / QUANTITY_UNIT) as i64,
+                cost: saturate(take.cost / QUANTITY_UNIT),
                 free: take.free,
             })
             .collect();
@@ -99,7 +100,7 @@ impl CarriedLot {
     fn adding_up(mut lots: Vec<CarriedLot>, total: i64) -> Vec<CarriedLot> {
         let sum: i128 = lots.iter().map(|lot| lot.cost as i128).sum();
         if let Some(last) = lots.last_mut() {
-            last.cost = (last.cost as i128 + total as i128 - sum) as i64;
+            last.cost = saturate(last.cost as i128 + total as i128 - sum);
         }
         lots
     }
@@ -149,9 +150,10 @@ impl CostBasis {
         self.quantity
     }
 
-    /// TRX-030 / CBM-027 — the cost divided by the quantity; none with nothing held.
+    /// TRX-030 / CBM-027 — the cost divided by the quantity; none with nothing held. Held at
+    /// i64's end, never wrapped, so a figure past the limit is refused as one (SYN-034).
     pub(crate) fn average_price(&self) -> Option<i64> {
-        (self.quantity > 0).then(|| (self.cost / self.quantity) as i64)
+        (self.quantity > 0).then(|| saturate(self.cost / self.quantity))
     }
 
     /// CBM-020 / CBM-021 — units brought in on `acquired_on` at `total_amount` (zero for
@@ -210,7 +212,7 @@ impl CostBasis {
         self.cost -= taken;
         Taken {
             average_before,
-            cost: (taken / QUANTITY_UNIT) as i64,
+            cost: saturate(taken / QUANTITY_UNIT),
         }
     }
 

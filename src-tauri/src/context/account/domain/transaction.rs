@@ -564,6 +564,10 @@ impl Transaction {
         if factor == 1_000_000 {
             return Err(AccountError::SplitFactorIsOne);
         }
+        // SYN-034 — no larger than every device reads.
+        if factor > crate::shared::domain::amount::LARGEST_AMOUNT {
+            return Err(AccountError::AmountOutOfRange);
+        }
         Ok(Self {
             id: Uuid::new_v4().to_string(),
             account_id,
@@ -1883,6 +1887,24 @@ mod tests {
                 "expected SplitFactorNotPositive, got: {err:?}"
             );
         }
+    }
+
+    // SYN-034 — a split's factor past what every device reads is refused; the limit stands.
+    #[test]
+    fn split_factory_holds_the_factor_to_the_limit() {
+        use crate::shared::domain::amount::LARGEST_AMOUNT;
+        let split = |factor| {
+            Transaction::split(
+                "acc-1".to_string(),
+                "asset-xyz".to_string(),
+                "2024-06-15".to_string(),
+                factor,
+                None,
+            )
+        };
+        let err = split(LARGEST_AMOUNT + 1).unwrap_err();
+        assert!(matches!(err, AccountError::AmountOutOfRange), "{err:?}");
+        assert!(split(LARGEST_AMOUNT).is_ok());
     }
 
     // SPL-011 — a ×1 split is a no-op data-entry error.
