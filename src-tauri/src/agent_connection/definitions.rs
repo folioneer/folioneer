@@ -344,6 +344,30 @@ pub fn definitions() -> Vec<ToolDefinition> {
             }),
         },
         ToolDefinition {
+            name: "record_share_exchange",
+            title: "Record a share exchange",
+            only_reads: false,
+            description: "Record a merger or an acquisition that gave the shares of one asset for another's within one account: the shares given up leave at their cost, and the shares received keep that cost, under FIFO with the lots and dates of the shares given up; nothing is realized. With cash paid as well, the cash is credited and takes its share of the cost, cost × cash ÷ (cash + value of the shares received), realizing the rest; the value is the one given, or else the price recorded on that date. The parts follow the application's rules and are marked as recorded by this agent; cancel_recording on any of them removes the whole exchange, and a part is not corrected: cancel it and record the exchange again.",
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "account": { "type": "string", "description": "The account's name, as list_accounts gives it." },
+                    "given": { "type": "string", "description": "The asset given up: its name, reference or ISIN, or REFERENCE@EXCHANGE when a reference is shared." },
+                    "received": { "type": "string", "description": "The asset received, found the same way; add it with add_asset first if the portfolio lacks it." },
+                    "quantity_given": { "type": ["string", "number"], "description": "How many shares were given up." },
+                    "quantity_received": { "type": ["string", "number"], "description": "How many shares were received." },
+                    "cash": { "type": ["string", "number"], "description": "The cash paid with the exchange, in the given asset's currency. Default: none." },
+                    "cash_rate": { "type": ["string", "number"], "description": "Units of the account's currency for one unit of the given asset's, for the cash paid; give none when they share a currency." },
+                    "value": { "type": ["string", "number"], "description": "The value of one share received on the date, in the received asset's currency. Default: the price recorded that day; needed with cash when there is none." },
+                    "value_rate": { "type": ["string", "number"], "description": "Units of the account's currency for one unit of the received asset's. Default: the rate stored for that date; give none when they share a currency." },
+                    "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
+                    "note": { "type": "string", "description": "A note kept with each part of the exchange." }
+                },
+                "required": ["account", "given", "received", "quantity_given", "quantity_received"],
+                "additionalProperties": false
+            }),
+        },
+        ToolDefinition {
             name: "record_interest",
             title: "Record interest",
             only_reads: false,
@@ -480,7 +504,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "preview_recording",
             title: "Preview a recording",
             only_reads: true,
-            description: "Preview what a recording, a correction or a price would do, writing nothing: give tool, one of record_purchase, record_sale, record_opening_balance, record_split, record_deposit, record_withdrawal, record_dividend, record_free_shares, record_write_off, record_transfer, record_price, correct_recording, and arguments, the object that tool takes. Answered with the refusal the real call would give, or with the transaction as it would be recorded and the account on the evening of its date without it (before) and with it (after): each asset held, by reference and name, with its quantity and average price, and the cash. A transfer is answered with its parts and both accounts, from and to, each before and after. A price is answered with the price it would replace at that date, or null. Read the account today with list_holdings once it is recorded.",
+            description: "Preview what a recording, a correction or a price would do, writing nothing: give tool, one of record_purchase, record_sale, record_opening_balance, record_split, record_deposit, record_withdrawal, record_dividend, record_free_shares, record_write_off, record_transfer, record_share_exchange, record_price, correct_recording, and arguments, the object that tool takes. Answered with the refusal the real call would give, or with the transaction as it would be recorded and the account on the evening of its date without it (before) and with it (after): each asset held, by reference and name, with its quantity and average price, and the cash. A transfer is answered with its parts and both accounts, from and to, each before and after. A share exchange is answered with its parts and its account before and after. A price is answered with the price it would replace at that date, or null. Read the account today with list_holdings once it is recorded.",
             input_schema: json!({
                 "type": "object",
                 "properties": {

@@ -1,7 +1,7 @@
 use super::error::{ShareExchangeError, ShareExchangeTask};
 use crate::context::account::{
-    AccountError, AccountServiceContract, ShareExchangeEntry, ShareExchangeView, Transaction,
-    RATE_OF_ONE,
+    AccountError, AccountServiceContract, AgentRecording, ShareExchangeEntry, ShareExchangePreview,
+    ShareExchangeView, Transaction, RATE_OF_ONE,
 };
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
@@ -58,6 +58,15 @@ pub struct ShareExchangeCorrection {
     pub note: Option<String>,
 }
 
+/// Why an agent's share exchange was not recorded and marked (AGT-049).
+#[derive(Debug)]
+pub enum AgentShareExchangeError {
+    /// The exchange was refused as the window's is.
+    Refused(ShareExchangeError),
+    /// The exchange and its marks could not be written: nothing was recorded.
+    NotRecorded,
+}
+
 /// Cross-BC orchestrator of the share exchange (SHX).
 pub struct ShareExchangeUseCase {
     account_service: Arc<dyn AccountServiceContract>,
@@ -90,6 +99,44 @@ impl ShareExchangeUseCase {
         Ok(self
             .account_service
             .record_share_exchange(account_id, entry)
+            .await?)
+    }
+
+    /// AGT-045 / AGT-049 — records a share exchange as `record_share_exchange` does, every
+    /// part marked with the agent's session in the same write: when they cannot be written,
+    /// nothing is.
+    pub async fn record_share_exchange_by_agent(
+        &self,
+        account_id: &str,
+        request: ShareExchangeRequest,
+        mark: &AgentRecording,
+    ) -> Result<Vec<Transaction>, AgentShareExchangeError> {
+        let entry = self
+            .entry(account_id, request)
+            .await
+            .map_err(AgentShareExchangeError::Refused)?;
+        self.account_service
+            .record_share_exchange_by_agent(account_id, entry, mark)
+            .await
+            // A database failure before the write is reported as one during it: either way,
+            // nothing was recorded.
+            .map_err(|error| match error {
+                AccountError::DatabaseError => AgentShareExchangeError::NotRecorded,
+                error => AgentShareExchangeError::Refused(error.into()),
+            })
+    }
+
+    /// AGT-072 — what `record_share_exchange` would make of the account, with the same checks,
+    /// value and rates, nothing written.
+    pub async fn preview_share_exchange(
+        &self,
+        account_id: &str,
+        request: ShareExchangeRequest,
+    ) -> Result<ShareExchangePreview, ShareExchangeError> {
+        let entry = self.entry(account_id, request).await?;
+        Ok(self
+            .account_service
+            .preview_share_exchange(account_id, entry)
             .await?)
     }
 
@@ -188,7 +235,11 @@ impl ShareExchangeUseCase {
         // account context refuses one other than one within a currency. SHX-011A — a price
         // taken by default, with no rate and no cash part, leaves the value none.
         let value_rate = match value_received {
-            None => request.value_rate.unwrap_or(RATE_OF_ONE),
+            // SHX-011 — a rate for a value the exchange does not have is refused.
+            None if request.value_rate.is_some() => {
+                return Err(AccountError::ShareExchangeRateWithoutValue.into())
+            }
+            None => RATE_OF_ONE,
             Some(_) => match self
                 .rate(
                     &received.currency,

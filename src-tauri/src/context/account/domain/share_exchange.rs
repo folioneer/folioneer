@@ -186,9 +186,14 @@ impl Transaction {
                 Some((paid, rate, credited))
             }
         };
-        let created_at = chrono::Utc::now()
-            .format("%Y-%m-%dT%H:%M:%S%.6fZ")
-            .to_string();
+        // The parts are entered a microsecond apart, the given side first and the received
+        // side last, so the order a session's recordings are read in is theirs (AGT-065B).
+        let entered = chrono::Utc::now();
+        let entered_at = |offset: i64| {
+            (entered + chrono::Duration::microseconds(offset))
+                .format("%Y-%m-%dT%H:%M:%S%.6fZ")
+                .to_string()
+        };
         // B7 — fresh parts, built here once their figures are checked; the replay costs them.
         let part = |kind: TransactionType, asset_id: &str, quantity: i64| Transaction {
             id: uuid::Uuid::new_v4().to_string(),
@@ -203,7 +208,11 @@ impl Transaction {
             total_amount: 0,
             note: entry.note.clone(),
             realized_pnl: None,
-            created_at: created_at.clone(),
+            created_at: entered_at(match kind {
+                TransactionType::ShareExchangeGiven => 0,
+                TransactionType::ShareExchangeCash => 1,
+                _ => 2,
+            }),
             write_off_reason: None,
             transfer_id: None,
             added_deposit: false,

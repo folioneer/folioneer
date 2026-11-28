@@ -3363,6 +3363,322 @@ async fn agt_077_the_rules_stated_are_the_ones_applied() {
     }
 }
 
+// AGT-065B — a session records a share exchange: refused as the window refuses it, previewed
+// on its account, each part marked and counted, never corrected part by part, and cancelled
+// whole.
+#[tokio::test]
+async fn agt_065b_a_session_records_a_share_exchange() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let call = |tool: &'static str, arguments: Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move { tools.call(granted, tool, &arguments).await }
+    };
+    call(
+        "record_deposit",
+        json!({ "account": "PEA", "amount": 2000, "date": "2019-01-15" }),
+    )
+    .await
+    .expect("deposited");
+    call(
+        "record_purchase",
+        json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 100, "date": "2019-03-01" }),
+    )
+    .await
+    .expect("bought");
+    call(
+        "add_asset",
+        json!({ "name": "NEWCO", "reference": "NEWCO", "currency": "EUR", "kind": "Custom" }),
+    )
+    .await
+    .expect("the asset received");
+
+    let base = json!({ "account": "PEA", "given": "CW8", "received": "NEWCO",
+        "quantity_given": 10, "quantity_received": 4, "date": "2019-06-01" });
+    let with = |extra: Value| {
+        let mut arguments = base.clone();
+        for (key, value) in extra.as_object().expect("an object") {
+            arguments[key] = value.clone();
+        }
+        arguments
+    };
+    for (arguments, code) in [
+        (with(json!({ "received": "CW8" })), "ShareExchangeSameAsset"),
+        (with(json!({ "received": "NOPE" })), "AssetNotFound"),
+        (with(json!({ "quantity_given": 20 })), "Oversell"),
+        (with(json!({ "cash": 100 })), "ShareExchangeValueMissing"),
+        (
+            with(json!({ "cash_rate": 1 })),
+            "ShareExchangeRateWithoutCash",
+        ),
+    ] {
+        assert_eq!(
+            call("record_share_exchange", arguments.clone())
+                .await
+                .expect_err("refused")
+                .code,
+            code,
+            "{arguments}"
+        );
+    }
+
+    // Previewed on its account, nothing written.
+    let previewed = call(
+        "preview_recording",
+        json!({ "tool": "record_share_exchange", "arguments": with(json!({ "cash": 100, "value": 200 })) }),
+    )
+    .await
+    .expect("previewed");
+    assert_eq!(previewed["status"], "previewed");
+    let kinds: Vec<&str> = previewed["transactions"]
+        .as_array()
+        .expect("parts")
+        .iter()
+        .map(|part| {
+            assert!(part["id"].is_null());
+            part["transaction_type"].as_str().expect("a type")
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "ShareExchangeGiven",
+            "ShareExchangeReceived",
+            "ShareExchangeCash"
+        ]
+    );
+    assert!(previewed["before"].is_object() && previewed["after"].is_object());
+
+    // Recorded, each part marked and counted.
+    let recorded = call(
+        "record_share_exchange",
+        with(json!({ "cash": 100, "value": 200 })),
+    )
+    .await
+    .expect("recorded");
+    assert_eq!(recorded["status"], "recorded");
+    assert_eq!(
+        (
+            &recorded["account"],
+            &recorded["given"],
+            &recorded["received"]
+        ),
+        (&json!("PEA"), &json!("CW8"), &json!("NEWCO"))
+    );
+    let parts = recorded["transactions"].as_array().expect("parts");
+    assert_eq!(parts.len(), 3);
+    let told = bench.connections.sessions().remove(0);
+    assert_eq!(
+        told.last_recording.as_ref().map(|last| last.kind),
+        Some(crate::context::account::TransactionType::ShareExchangeReceived),
+        "the session's last recording is the received side"
+    );
+    assert_eq!(
+        told.recordings, 5,
+        "the deposit, the purchase and the three parts"
+    );
+
+    // A part is never corrected alone.
+    let received = parts
+        .iter()
+        .find(|part| part["transaction_type"] == "ShareExchangeReceived")
+        .expect("a received side");
+    let refused = call(
+        "correct_recording",
+        json!({ "transaction": received["id"], "quantity": 5 }),
+    )
+    .await
+    .expect_err("refused");
+    assert_eq!(refused.code, "PartOfShareExchange");
+
+    // Cancelling a part cancels the whole exchange.
+    call("cancel_recording", json!({ "transaction": received["id"] }))
+        .await
+        .expect("cancelled");
+    let listed = call("list_transactions", json!({ "account": "PEA" }))
+        .await
+        .expect("listed");
+    let types: Vec<&str> = listed["transactions"]
+        .as_array()
+        .expect("transactions")
+        .iter()
+        .map(|row| row["transaction_type"].as_str().expect("a type"))
+        .collect();
+    assert!(
+        types.iter().all(|kind| !kind.starts_with("ShareExchange")),
+        "every part removed: {types:?}"
+    );
+    assert!(types.contains(&"Purchase"), "the purchase stays: {types:?}");
+}
+
+/// A session's portfolio for an exchange: 10 CW8 bought in PEA, and the asset NEWCO.
+async fn ready_to_exchange(bench: &Workbench, granted: &super::connections::Granted) {
+    for (tool, arguments) in [
+        (
+            "record_deposit",
+            json!({ "account": "PEA", "amount": 2000, "date": "2019-01-15" }),
+        ),
+        (
+            "record_purchase",
+            json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 100, "date": "2019-03-01" }),
+        ),
+        (
+            "add_asset",
+            json!({ "name": "NEWCO", "reference": "NEWCO", "currency": "EUR", "kind": "Custom" }),
+        ),
+    ] {
+        bench
+            .tools
+            .call(granted, tool, &arguments)
+            .await
+            .expect("ready");
+    }
+}
+
+// AGT-080 / AGT-065B — an agent's ask to remove a part of a share exchange the owner typed is
+// refused at once: its deletion removes the whole exchange.
+#[tokio::test]
+async fn agt_065b_a_part_the_owner_typed_is_not_asked_about() {
+    use crate::use_cases::share_exchange::{ShareExchangeRequest, ShareExchangeUseCase};
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    ready_to_exchange(&bench, &granted).await;
+    let assets = bench.assets.get_all_assets().await.expect("assets");
+    let id_of = |reference: &str| {
+        assets
+            .iter()
+            .find(|asset| asset.reference == reference)
+            .expect("an asset")
+            .id
+            .clone()
+    };
+    let account = bench
+        .accounts
+        .get_all()
+        .await
+        .expect("accounts")
+        .into_iter()
+        .find(|account| account.name == "PEA")
+        .expect("PEA")
+        .id;
+    let parts = ShareExchangeUseCase::new(
+        Arc::clone(&bench.accounts) as _,
+        Arc::clone(&bench.assets) as _,
+        Arc::clone(&bench.currencies),
+    )
+    .record_share_exchange(
+        &account,
+        ShareExchangeRequest {
+            asset_given_id: id_of("CW8"),
+            asset_received_id: id_of("NEWCO"),
+            date: "2019-06-01".into(),
+            quantity_given: 1_000_000_000,
+            quantity_received: 400_000_000,
+            cash_paid: None,
+            cash_rate: None,
+            value_received: None,
+            value_rate: None,
+            note: None,
+        },
+    )
+    .await
+    .expect("the owner's exchange");
+
+    for part in &parts {
+        let refused = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            bench.tools.call(
+                &granted,
+                "request_removal",
+                &json!({ "transaction": part.id }),
+            ),
+        )
+        .await
+        .expect("refused before asking, not waiting for the owner")
+        .expect_err("refused");
+        assert_eq!(
+            refused.code, "PartOfShareExchange",
+            "{:?}",
+            part.transaction_type
+        );
+    }
+}
+
+// AGT-047 / AGT-065B — every part of a share exchange takes a place of the session's limit,
+// checked before the exchange: one that would pass it is refused whole.
+#[tokio::test]
+async fn agt_065b_a_share_exchange_fits_within_the_limit() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    ready_to_exchange(&bench, &granted).await;
+    for _ in 3..super::connections::MAX_RECORDINGS - 2 {
+        granted.count_recording();
+    }
+    let exchange = |extra: Value| {
+        let mut arguments = json!({ "account": "PEA", "given": "CW8", "received": "NEWCO",
+            "quantity_given": 10, "quantity_received": 4, "date": "2019-06-01" });
+        for (key, value) in extra.as_object().expect("an object") {
+            arguments[key] = value.clone();
+        }
+        arguments
+    };
+    assert_eq!(
+        bench
+            .tools
+            .call(
+                &granted,
+                "record_share_exchange",
+                &exchange(json!({ "cash": 100, "value": 200 }))
+            )
+            .await
+            .expect_err("three parts do not fit in two places")
+            .code,
+        "SessionLimitReached"
+    );
+    let recorded = bench
+        .tools
+        .call(&granted, "record_share_exchange", &exchange(json!({})))
+        .await
+        .expect("two parts fit");
+    assert_eq!(recorded["transactions"].as_array().map(Vec::len), Some(2));
+    assert!(!granted.may_record_one_more());
+}
+
+// AGT-049 / AGT-065B — a share exchange whose parts cannot be marked is not recorded: the
+// parts and their marks are one write.
+#[tokio::test]
+async fn agt_065b_a_share_exchange_that_cannot_be_marked_is_not_recorded() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    ready_to_exchange(&bench, &granted).await;
+    sqlx::query("DROP TABLE agent_recordings")
+        .execute(&bench.pool)
+        .await
+        .expect("the marks cannot be written");
+
+    let refused = bench
+        .tools
+        .call(
+            &granted,
+            "record_share_exchange",
+            &json!({ "account": "PEA", "given": "CW8", "received": "NEWCO",
+                "quantity_given": 10, "quantity_received": 4, "date": "2019-06-01" }),
+        )
+        .await
+        .expect_err("not marked");
+    assert_eq!(refused.code, "NotRecorded");
+    let parts: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM transactions WHERE share_exchange_id IS NOT NULL")
+            .fetch_one(&bench.pool)
+            .await
+            .expect("count");
+    assert_eq!(parts, 0, "nothing of the exchange is written");
+}
+
 // AGT-076 / AGT-040 — a session reads an account's cost basis method and a holding's lots,
 // oldest first, a lot taken whole included; an account under the weighted average has none,
 // and an account or an asset it cannot name is refused. It is a read.

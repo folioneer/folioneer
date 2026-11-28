@@ -46,7 +46,7 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 **SHX-010A — A cash paid that does not stand (backend)**: A cash paid that converts to nothing is rejected with a specific error (DIV-022, ROC-010), and so is one whose cash credited passes TRX-020's limit on money, one in another currency with no rate given, and a rate of the cash paid named without cash paid.
 
-**SHX-011 — The value of the shares received (backend)**: An exchange carries the value of one share received on its date, strictly positive and within TRX-020's bounds, in the received asset's currency, with its rate to the account's, within TRX-020's bounds: between the same currencies one, any other refused (TRF-022); otherwise the one given, else the most recent stored rate on or before the date, as a price is valued (FXR-035). Without a value, the received side's rate is one. A value given with no rate, given or stored, is rejected with a specific error. An exchange with a cash part and no value, given or recorded (SHX-011A), is rejected with a specific error. Without a cash part a missing value stays none: it computes no cost and no realized result (SHX-024), and the parts' flows take the received side's cost instead (SHX-027).
+**SHX-011 — The value of the shares received (backend)**: An exchange carries the value of one share received on its date, strictly positive and within TRX-020's bounds, in the received asset's currency, with its rate to the account's, within TRX-020's bounds: between the same currencies one, any other refused (TRF-022); otherwise the one given, else the most recent stored rate on or before the date, as a price is valued (FXR-035). Without a value, the received side's rate is one, and a rate given for a value there is none of is rejected with a specific error. A value given with no rate, given or stored, is rejected with a specific error. An exchange with a cash part and no value, given or recorded (SHX-011A), is rejected with a specific error. Without a cash part a missing value stays none: it computes no cost and no realized result (SHX-024), and the parts' flows take the received side's cost instead (SHX-027).
 
 **SHX-011A — The value by default (backend)**: When no value is given it is the received asset's price recorded on the exchange's date, if any (owner, 2026-11-15); a price of another date is not taken. Without a cash part, a price in another currency with no stored rate on or before the date leaves the value none: nothing was typed to refuse.
 
@@ -96,7 +96,7 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 ## Cross-amendments
 
-The rules below are amended by the core's pull requests, each in its own spec, as the behaviour ships: #957 records and cancels an exchange, refuses a part's correction alone and syncs it; #958 corrects it and counts it in the performance figures; #961 reads its parts with their other asset and raw values in the journal and the lists; #960 exports it; #522 tells an AI agent its convention. Until then a rule describes the application as it is.
+The rules below are amended by the core's pull requests, each in its own spec, as the behaviour ships: #957 records and cancels an exchange, refuses a part's correction alone and syncs it; #958 corrects it and counts it in the performance figures; #961 reads its parts with their other asset and raw values in the journal and the lists; #960 exports it; #522 lets an AI agent record it and tells it its convention. Until then a rule describes the application as it is.
 
 - **TRX-020, TRX-021** — the cash part has no quantity; the received side's cost can be zero; the sides' unit price is a cost per unit in the account's currency and the cash part's the cash paid in the given asset's currency (SHX-010, SHX-021, SHX-022).
 - **TRX-031** — a part of an exchange is corrected as the exchange (SHX-031).
@@ -111,7 +111,7 @@ The rules below are amended by the core's pull requests, each in its own spec, a
 - **SYN-038** — version 21 ships the exchange's types, `value_received` and `share_exchange_id` (SHX-051).
 - **ROC-025, CBM-028, CBM-033** — a given side counts as a transfer out does, and a change of method re-costs an exchange (SHX-020, SHX-025).
 - **TXL-060's journal rows** — a part's row names the asset on its other side, as a transfer's names its other account (SHX-050, TRF-062).
-- **AGT-077** — the rules an AI agent is told gain the share exchange's convention; #522.
+- **AGT-046, AGT-050, AGT-072, AGT-077, AGT-080** — an AI agent previews and records a share exchange (AGT-065B), never corrects a part alone nor asks to remove one, and the rules it is told name its convention.
 
 ---
 

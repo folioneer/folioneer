@@ -135,6 +135,10 @@ pub enum AccountError {
     /// A share exchange names a rate for a cash part it does not have (SHX-010).
     #[error("A share exchange without cash paid takes no rate for it")]
     ShareExchangeRateWithoutCash,
+    /// A share exchange names a rate for a value of the shares received it does not have
+    /// (SHX-011).
+    #[error("A share exchange without a value of the shares received takes no rate for it")]
+    ShareExchangeRateWithoutValue,
     /// A share exchange with a cash part has no value of the shares received, given or
     /// recorded (SHX-011).
     #[error("A share exchange with cash paid needs the value of the shares received")]

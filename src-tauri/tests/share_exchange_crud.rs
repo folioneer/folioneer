@@ -801,6 +801,7 @@ async fn shx_010_more_of_what_an_exchange_refuses() {
         .record_share_exchange(
             &account,
             ShareExchangeRequest {
+                value_received: Some(micro(200)),
                 value_rate: Some(micro(2)),
                 ..request(&a, &b, 10, 5)
             },
@@ -834,6 +835,26 @@ async fn shx_010_more_of_what_an_exchange_refuses() {
             ))
         ),
         "{without_cash:?}"
+    );
+
+    let rate_without_value = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                value_rate: Some(micro(1)),
+                ..request(&a, &b, 10, 5)
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            rate_without_value,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeRateWithoutValue
+            ))
+        ),
+        "{rate_without_value:?}"
     );
 
     ctx.asset_service.archive_asset(&b).await.unwrap();

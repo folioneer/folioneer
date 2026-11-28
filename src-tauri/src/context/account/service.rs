@@ -146,6 +146,17 @@ pub struct TransferPreview {
     pub receiving_after: Vec<Transaction>,
 }
 
+/// What recording a share exchange would make of its account, nothing written (AGT-072).
+#[derive(Debug, Clone)]
+pub struct ShareExchangePreview {
+    /// The parts as they would be recorded.
+    pub parts: Vec<Transaction>,
+    /// The account's transactions without the exchange.
+    pub before: Vec<Transaction>,
+    /// The account's transactions with it.
+    pub after: Vec<Transaction>,
+}
+
 /// What a recording would make of the account, nothing written (AGT-072).
 #[derive(Debug, Clone)]
 pub struct RecordingPreview {
@@ -1725,14 +1736,72 @@ impl AccountService {
         entry: ShareExchangeEntry,
     ) -> Result<Vec<Transaction>, AccountError> {
         info!(target: BACKEND, account_id = %account_id, "record_share_exchange");
+        self.place_new_share_exchange(account_id, entry, None).await
+    }
+
+    /// AGT-045 / AGT-049 — records a share exchange as `record_share_exchange` does, every
+    /// part marked with the agent's session in the same write: a mark that cannot be written
+    /// leaves nothing recorded.
+    pub async fn record_share_exchange_by_agent(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+        mark: &AgentRecording,
+    ) -> Result<Vec<Transaction>, AccountError> {
+        info!(target: BACKEND, account_id = %account_id, "record_share_exchange_by_agent");
+        self.place_new_share_exchange(account_id, entry, Some(mark))
+            .await
+    }
+
+    /// AGT-072 — what recording a share exchange would make of its account: the checks of
+    /// `record_share_exchange`, nothing written.
+    pub async fn preview_share_exchange(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> Result<ShareExchangePreview, AccountError> {
+        let (account, parts, before) = self.stage_share_exchange(account_id, entry).await?;
+        Ok(ShareExchangePreview {
+            parts,
+            before,
+            after: account.transactions,
+        })
+    }
+
+    /// The account with a new share exchange placed from `entry`, its parts, and the account's
+    /// transactions before it; nothing written.
+    async fn stage_share_exchange(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> Result<(Account, Vec<Transaction>, Vec<Transaction>), AccountError> {
         let share_exchange_id = Uuid::new_v4().to_string();
         let mut account = load_account(&*self.account_repo, account_id).await?;
         account.ensure_share_exchange_rates(&entry)?;
+        let before = account.transactions.clone();
         let parts = Transaction::share_exchange_parts(&share_exchange_id, account_id, entry)?;
         let placed = account
             .place_share_exchange(&share_exchange_id, parts)
             .map_err(to_holding_tx_error)?;
-        save_account(&*self.account_repo, &mut account).await?;
+        Ok((account, placed, before))
+    }
+
+    /// Places a new share exchange and writes it, its parts marked with `mark` when an agent
+    /// recorded it (AGT-045), publishing `TransactionUpdated` once (SHX-029).
+    async fn place_new_share_exchange(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+        mark: Option<&AgentRecording>,
+    ) -> Result<Vec<Transaction>, AccountError> {
+        let (mut account, placed, _) = self.stage_share_exchange(account_id, entry).await?;
+        let ids: Vec<String> = placed.iter().map(|part| part.id.clone()).collect();
+        save_accounts_marked(
+            &*self.account_repo,
+            &mut [&mut account],
+            mark.map(|mark| (ids.as_slice(), mark)),
+        )
+        .await?;
         self.emit_transaction_updated();
         Ok(placed)
     }
@@ -3542,6 +3611,19 @@ pub trait AccountServiceContract: Send + Sync {
         account_id: &str,
         entry: ShareExchangeEntry,
     ) -> StdResult<Vec<Transaction>, AccountError>;
+    /// See [`AccountService::record_share_exchange_by_agent`].
+    async fn record_share_exchange_by_agent(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+        mark: &AgentRecording,
+    ) -> StdResult<Vec<Transaction>, AccountError>;
+    /// See [`AccountService::preview_share_exchange`].
+    async fn preview_share_exchange(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> StdResult<ShareExchangePreview, AccountError>;
     /// See [`AccountService::correct_share_exchange`].
     async fn correct_share_exchange(
         &self,
@@ -4269,6 +4351,23 @@ impl AccountServiceContract for AccountService {
         entry: ShareExchangeEntry,
     ) -> StdResult<Vec<Transaction>, AccountError> {
         AccountService::correct_share_exchange(self, share_exchange_id, entry).await
+    }
+
+    async fn record_share_exchange_by_agent(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+        mark: &AgentRecording,
+    ) -> StdResult<Vec<Transaction>, AccountError> {
+        AccountService::record_share_exchange_by_agent(self, account_id, entry, mark).await
+    }
+
+    async fn preview_share_exchange(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> StdResult<ShareExchangePreview, AccountError> {
+        AccountService::preview_share_exchange(self, account_id, entry).await
     }
 
     async fn cancel_share_exchange(&self, share_exchange_id: &str) -> StdResult<(), AccountError> {
