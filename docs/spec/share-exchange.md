@@ -70,9 +70,9 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 **SHX-026 — In the account's performance (backend)**: In an account's performance an exchange is no flow: value moves between two of its holdings, and the cash part into its cash as a sale's proceeds do (PRF-030, PRF-070).
 
-**SHX-027 — In the position's performance (backend)**: In a position's performance (ACD-056, PRF-083) the given side is an outflow of the given position and the received side an inflow of the received position, each at the value of the shares received on the date converted at its rate — the received side's cost when there is none —, and the cash part an outflow of the given position at the cash credited.
+**SHX-027 — In the position's performance (backend)**: In a position's performance (ACD-056, PRF-083) the given side is an outflow of the given position and the received side an inflow of the received position, each at the value of the shares received on the date converted at its rate — the received side's cost when there is none —, and the cash part an outflow of the given position at the cash credited. The value applies in the windowed and the lifetime metrics alike, an opening balance's cost (PRF-086) not, and so in the portfolio's asset-scoped read (GPF-030, GPF-040).
 
-**SHX-028 — In the portfolio's performance (backend)**: In the portfolio's performance (GPF-030, GPF-040) an exchange is no flow; its cash part's realized result counts as a sale's.
+**SHX-028 — In the portfolio's performance (backend)**: In the portfolio's performance read across all accounts (GPF-030, GPF-040) an exchange is no flow; its cash part's realized result counts as a sale's.
 
 **SHX-029 — Recorded as one operation (backend)**: Recording an exchange gives back its parts and publishes `TransactionUpdated` once; so do its correction, its cancellation and a write that re-costs it (SHX-025), as a transfer's (TRF-029).
 
@@ -96,7 +96,7 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 ## Cross-amendments
 
-The rules below are amended by the core's pull requests, each in its own spec, as the behaviour ships: #957 records and cancels an exchange, refuses a part's correction alone and syncs it; #958 corrects it, reads its parts with their other asset and raw values, counts it in the performance figures and the export, and tells an AI agent its convention. Until then a rule describes the application as it is.
+The rules below are amended by the core's pull requests, each in its own spec, as the behaviour ships: #957 records and cancels an exchange, refuses a part's correction alone and syncs it; #958 corrects it and counts it in the performance figures; #961 reads its parts with their other asset and raw values; #960 exports it; #522 tells an AI agent its convention. Until then a rule describes the application as it is.
 
 - **TRX-020, TRX-021** — the cash part has no quantity; the received side's cost can be zero; the sides' unit price is a cost per unit in the account's currency and the cash part's the cash paid in the given asset's currency (SHX-010, SHX-021, SHX-022).
 - **TRX-031** — a part of an exchange is corrected as the exchange (SHX-031).
@@ -106,10 +106,12 @@ The rules below are amended by the core's pull requests, each in its own spec, a
 - **SEL-024, ACD-043** — a holding's realized result counts its exchanges' cash parts; a given side that leaves nothing held closes the position (SHX-020, SHX-021).
 - **DIV-011, DIV-045** — the received side is a way an asset comes to be held (SHX-022).
 - **TXL-060, CSH-050** — the cash part credits cash (SHX-021).
-- **PRF-030, PRF-070, PRF-071, PRF-083, PRF-084, ACD-056, GPF-030, GPF-040** — an exchange is no flow of the account or the portfolio; its parts are flows of their positions (SHX-026 to SHX-028); #958.
-- **EXP-020, EXP-026, EXP-031, EXP-032** — the export's types and columns gain the parts and their raw values, and its lots the given side's (SHX-050); #958.
+- **PRF-030, PRF-070, PRF-071, PRF-083, PRF-084, ACD-056, GPF-030, GPF-040** — an exchange is no flow of the account or the portfolio; its parts are flows of their positions (SHX-026 to SHX-028).
+- **EXP-020, EXP-026, EXP-031, EXP-032, EXP-051** — the export's types and columns gain the parts and their raw values, and its lots the given side's (SHX-050); #960.
 - **SYN-038** — version 21 ships the exchange's types, `value_received` and `share_exchange_id` (SHX-051).
-- **AGT-077** — the rules an AI agent is told gain the share exchange's convention; #958.
+- **ROC-025, CBM-028, CBM-033** — a given side counts as a transfer out does, and a change of method re-costs an exchange (SHX-020, SHX-025).
+- **TXL-060's journal rows** — a part's row names the asset on its other side, as a transfer's names its other account (SHX-050, TRF-062); #961.
+- **AGT-077** — the rules an AI agent is told gain the share exchange's convention; #522.
 
 ---
 

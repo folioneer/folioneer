@@ -12,7 +12,7 @@ use crate::use_cases::shared::inconsistency::holding_inconsistency;
 use crate::use_cases::shared::unrecorded_split::{unrecorded_splits, UnrecordedSplit};
 use crate::use_cases::shared::valuation::{
     at_rate, convert_at_rate, holding_metric_for_span, load_priced_assets, load_rate_map_for_dates,
-    market_valued_flow_dates, PricedAsset, RateMap,
+    market_valued_flow_dates, position_transactions, PricedAsset, RateMap,
 };
 use chrono::{Datelike, Local, NaiveDate};
 use serde::Serialize;
@@ -1177,11 +1177,8 @@ fn compute_period_performance(
     let Some(end_value) = end_value else {
         return HoldingPeriodPerformance::default();
     };
-    let asset_transactions: Vec<&Transaction> = inputs
-        .all_transactions
-        .iter()
-        .filter(|transaction| transaction.asset_id == asset_id)
-        .collect();
+    let positioned = position_transactions(inputs.all_transactions, asset_id);
+    let asset_transactions: Vec<&Transaction> = positioned.iter().collect();
     let window_pct = |window_start: NaiveDate| {
         window_position_pct(
             inputs,

@@ -11,4 +11,4 @@ mod error;
 mod orchestrator;
 
 pub use error::{ShareExchangeError, ShareExchangeTask};
-pub use orchestrator::{ShareExchangeRequest, ShareExchangeUseCase};
+pub use orchestrator::{ShareExchangeCorrection, ShareExchangeRequest, ShareExchangeUseCase};

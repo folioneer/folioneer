@@ -20,7 +20,8 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::share_exchange::{
-    ShareExchangeError, ShareExchangeRequest, ShareExchangeTask, ShareExchangeUseCase,
+    ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
+    ShareExchangeUseCase,
 };
 use std::sync::Arc;
 
@@ -877,4 +878,228 @@ async fn shx_011a_a_default_price_without_its_rate_leaves_no_value() {
         .expect("a received side");
     assert_eq!(received.value_received, None);
     assert_eq!(received.total_amount, micro(500));
+}
+
+fn correction(quantity_given: i64, quantity_received: i64) -> ShareExchangeCorrection {
+    ShareExchangeCorrection {
+        date: "2024-06-01".to_string(),
+        quantity_given: units(quantity_given),
+        quantity_received: units(quantity_received),
+        cash_paid: None,
+        cash_rate: None,
+        value_received: None,
+        value_rate: None,
+        note: Some("Merger".to_string()),
+    }
+}
+
+// SHX-030 — an exchange is corrected as one: each part keeps its identity, a cash part is added
+// and taken away, and both holdings follow.
+#[tokio::test]
+async fn shx_030_an_exchange_is_corrected_as_one() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+    let ids: Vec<String> = parts.iter().map(|t| t.id.clone()).collect();
+
+    let corrected = ctx
+        .exchange
+        .correct_share_exchange(&id, correction(6, 3))
+        .await
+        .expect("corrected");
+    assert!(
+        corrected.iter().all(|t| ids.contains(&t.id)),
+        "each part keeps its id"
+    );
+    let entered: Vec<&String> = parts.iter().map(|t| &t.created_at).collect();
+    assert!(
+        corrected.iter().all(|t| entered.contains(&&t.created_at)),
+        "each part keeps the moment it was entered"
+    );
+    assert_eq!(holding(&ctx, &account, &a).await.0, units(4));
+    assert_eq!(holding(&ctx, &account, &b).await, (units(3), micro(100), 0));
+
+    let with_cash = ctx
+        .exchange
+        .correct_share_exchange(
+            &id,
+            ShareExchangeCorrection {
+                cash_paid: Some(micro(100)),
+                value_received: Some(micro(200)),
+                ..correction(6, 3)
+            },
+        )
+        .await
+        .expect("cash added");
+    assert_eq!(with_cash.len(), 3, "a cash part added");
+    let without = ctx
+        .exchange
+        .correct_share_exchange(&id, correction(6, 3))
+        .await
+        .expect("cash taken away");
+    assert_eq!(without.len(), 2, "the cash part removed");
+    let view = ctx.exchange.get_share_exchange(&id).await.expect("read");
+    assert_eq!(view.cash_paid, None);
+}
+
+// SHX-030 — a correction that would leave a later sale of the asset received above what is
+// held is refused, the exchange left as it was.
+#[tokio::test]
+async fn shx_030_a_correction_leaving_a_later_sale_short_is_refused() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+    ctx.recording
+        .sell_holding(
+            &account,
+            b.clone(),
+            "2024-07-01".to_string(),
+            units(5),
+            micro(120),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .expect("sold");
+
+    let refused = ctx
+        .exchange
+        .correct_share_exchange(&id, correction(10, 3))
+        .await;
+    assert!(
+        matches!(
+            refused,
+            Err(ShareExchangeError::Account(AccountError::CascadingOversell))
+        ),
+        "{refused:?}"
+    );
+    let view = ctx.exchange.get_share_exchange(&id).await.expect("read");
+    assert_eq!(view.quantity_received, units(5));
+}
+
+// SHX-030 / SHX-011A — a date moved with no value given reads the price of the new date.
+#[tokio::test]
+async fn shx_030_a_date_moved_reads_the_price_of_the_new_date() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    ctx.asset_service
+        .record_asset_price_in_micros(&b, "2024-06-01", micro(200))
+        .await
+        .unwrap();
+    ctx.asset_service
+        .record_asset_price_in_micros(&b, "2024-06-03", micro(400))
+        .await
+        .unwrap();
+    let parts = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                cash_paid: Some(micro(100)),
+                ..request(&a, &b, 10, 4)
+            },
+        )
+        .await
+        .expect("recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+
+    ctx.exchange
+        .correct_share_exchange(
+            &id,
+            ShareExchangeCorrection {
+                date: "2024-06-03".to_string(),
+                cash_paid: Some(micro(100)),
+                ..correction(10, 4)
+            },
+        )
+        .await
+        .expect("corrected");
+
+    let view = ctx.exchange.get_share_exchange(&id).await.expect("read");
+    assert_eq!(view.value_received, Some(micro(400)));
+    // value 1 600; share = floor(500 × 100 ÷ 1 700) = 29.411764.
+    assert_eq!(view.cash_realized, Some(70_588_236));
+}
+
+// SHX-029 / SHX-030 — a correction publishes `TransactionUpdated` once; an unknown exchange is
+// refused, and so is a correction taking away a cash part a later withdrawal spent.
+#[tokio::test]
+async fn shx_030_what_a_correction_refuses_and_announces() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let unknown = ctx
+        .exchange
+        .correct_share_exchange("no-such-exchange", correction(10, 5))
+        .await;
+    assert!(
+        matches!(
+            unknown,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeNotFound
+            ))
+        ),
+        "{unknown:?}"
+    );
+    let parts = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                cash_paid: Some(micro(100)),
+                value_received: Some(micro(200)),
+                ..request(&a, &b, 10, 4)
+            },
+        )
+        .await
+        .expect("recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+    let mut rx = ctx.bus.subscribe();
+    ctx.exchange
+        .correct_share_exchange(
+            &id,
+            ShareExchangeCorrection {
+                cash_paid: Some(micro(100)),
+                value_received: Some(micro(250)),
+                ..correction(10, 4)
+            },
+        )
+        .await
+        .expect("corrected");
+    let updated = rx
+        .drain()
+        .into_iter()
+        .filter(|e| *e == Event::TransactionUpdated)
+        .count();
+    assert_eq!(updated, 1);
+
+    let balance = holding(&ctx, &account, CASH).await.0;
+    ctx.recording
+        .record_withdrawal(&account, "2024-07-01".to_string(), balance, None)
+        .await
+        .expect("everything withdrawn");
+    let short = ctx
+        .exchange
+        .correct_share_exchange(&id, correction(10, 4))
+        .await;
+    assert!(
+        matches!(
+            short,
+            Err(ShareExchangeError::Account(
+                AccountError::InsufficientCash { .. }
+            ))
+        ),
+        "{short:?}"
+    );
 }
