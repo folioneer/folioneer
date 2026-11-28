@@ -126,12 +126,6 @@ Part of what was invested in an asset paid back by its issuer: cash comes in, th
 
 > Status: confirmed
 
-### Share exchange
-
-A merger or an acquisition giving the shares of one asset for another's within one account: the cost of the shares given up moves to the shares received and nothing is realized, but on a cash part paid with it, which takes its share of the cost (SHX-020 to SHX-022). It is stored as its parts — a given side, a received side and, with cash, a cash part — sharing one `share_exchange_id`, and is recorded, corrected and cancelled as one. In code: `ShareExchange` (owner, 2026-11-14, #520).
-
-> Status: confirmed
-
 ### Transfer out
 
 The part of a transfer in the sending account: the quantity received leaving the sending holding at its cost (TRF-020). Code: `TransferOut`. In French: « Transfert sortant » (owner, 2026-10-24).
@@ -147,6 +141,12 @@ The part of a transfer in the receiving account: the quantity received entering 
 ### Fee in kind
 
 The difference between the quantity sent and the quantity received by a transfer: a write-off of reason `NetworkFee` in the sending account, part of the transfer (TRF-021). In French: « Frais en nature » (owner, 2026-10-24).
+
+> Status: confirmed
+
+### Share exchange
+
+A merger or an acquisition giving the shares of one asset for another's within one account: the cost of the shares given up moves to the shares received and nothing is realized, but on a cash part paid with it, which takes its share of the cost (SHX-020 to SHX-022). It is stored as its parts — a given side, a received side and, with cash, a cash part — sharing one `share_exchange_id`, and is recorded, corrected and cancelled as one. In code: `ShareExchange` (owner, 2026-11-14, #520).
 
 > Status: confirmed
 
@@ -269,35 +269,42 @@ An asset that breaks a rule of its kind, or is the same as another, because it e
 
 ## Aggregate Root Methods (Account)
 
-| Name                    | Intent                                                                                                  | Status    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- | --------- |
-| `buy_holding`           | Record a purchase of an asset into the account                                                          | confirmed |
-| `sell_holding`          | Record a sale of an asset from the account                                                              | confirmed |
-| `correct_transaction`   | Correct the fields of an existing transaction (cascades VWAP/P&L recalculation on the affected holding) | confirmed |
-| `cancel_transaction`    | Delete an existing transaction (cascades VWAP/P&L recalculation or holding removal)                     | confirmed |
-| `open_holding`          | Seed an existing position with a quantity and total cost at a given date, without full purchase history | confirmed |
-| `place_transfer_parts`  | Put a transfer's parts in this account, replayed and checked (TRF-020, TRF-030)                         | confirmed |
-| `remove_transfer_parts` | Take a transfer's parts out of this account (TRF-040)                                                   | confirmed |
-| `restate_transfers_out` | Re-read the cost of this account's transfers out after an earlier change (TRF-025)                      | confirmed |
-| `recost_transfer_in`    | Set a transfer in to the cost its transfer out now takes (TRF-025)                                      | confirmed |
-| `transfer_parts`        | The parts of a transfer this account holds (TRF entity)                                                 | confirmed |
+| Name                      | Intent                                                                                                  | Status    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- | --------- |
+| `buy_holding`             | Record a purchase of an asset into the account                                                          | confirmed |
+| `sell_holding`            | Record a sale of an asset from the account                                                              | confirmed |
+| `correct_transaction`     | Correct the fields of an existing transaction (cascades VWAP/P&L recalculation on the affected holding) | confirmed |
+| `cancel_transaction`      | Delete an existing transaction (cascades VWAP/P&L recalculation or holding removal)                     | confirmed |
+| `open_holding`            | Seed an existing position with a quantity and total cost at a given date, without full purchase history | confirmed |
+| `place_transfer_parts`    | Put a transfer's parts in this account, replayed and checked (TRF-020, TRF-030)                         | confirmed |
+| `remove_transfer_parts`   | Take a transfer's parts out of this account (TRF-040)                                                   | confirmed |
+| `restate_transfers_out`   | Re-read the cost of this account's transfers out after an earlier change (TRF-025)                      | confirmed |
+| `restate_share_exchanges` | Re-read the figures of this account's share exchanges after an earlier change (SHX-025)                 | confirmed |
+| `place_share_exchange`    | Place the parts of a share exchange in this account, checked and replayed (SHX-010 to SHX-023)          | confirmed |
+| `remove_share_exchange`   | Remove every part of a share exchange, its holdings and cash replayed (SHX-040)                         | confirmed |
+| `share_exchange_parts`    | The parts of a share exchange this account holds (SHX entity)                                           | confirmed |
+| `recost_transfer_in`      | Set a transfer in to the cost its transfer out now takes (TRF-025)                                      | confirmed |
+| `transfer_parts`          | The parts of a transfer this account holds (TRF entity)                                                 | confirmed |
 
 ## Transaction Types
 
-| Name             | Intent                                                                                                                   | Status    |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | --------- |
-| `Purchase`       | A regular buy transaction — quantity, unit price, exchange rate, fees                                                    | confirmed |
-| `Sell`           | A regular sell transaction — quantity, unit price, exchange rate, fees, realized P&L                                     | confirmed |
-| `OpeningBalance` | A position seed entry — quantity and total cost paid directly, no fee breakdown                                          | confirmed |
-| `Deposit`        | A cash inflow from outside the application's tracked world (CSH-022)                                                     | confirmed |
-| `Withdrawal`     | A cash outflow to outside the application's tracked world (CSH-032)                                                      | confirmed |
-| `Dividend`       | Cash income paid by a held asset; credits cash, attributed to the paying asset (DIV-023)                                 | confirmed |
-| `FreeShares`     | Shares of a held asset received at no cost (bonus issue); quantity rises, cost basis unchanged (FSD-022)                 | confirmed |
-| `ManagementFee`  | A fee paid by removing shares of a held asset; quantity falls, cost basis unchanged, no cash (FEE-022)                   | confirmed |
-| `Interest`       | Capitalized interest credited at no cost to a fund line or the cash line; quantity rises, cost basis unchanged (INT-024) | confirmed |
-| `WriteOff`       | A quantity of a held asset leaving without proceeds; quantity and cost basis fall at cost, no cash (WOF-020)             | confirmed |
-| `TransferOut`    | The sending part of a transfer; quantity and cost basis fall at cost, no cash (TRF-020)                                  | confirmed |
-| `TransferIn`     | The receiving part of a transfer; quantity enters at the cost moved, converted at the rate, no cash (TRF-020, TRF-022)   | confirmed |
+| Name                    | Intent                                                                                                                   | Status    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------- |
+| `Purchase`              | A regular buy transaction — quantity, unit price, exchange rate, fees                                                    | confirmed |
+| `Sell`                  | A regular sell transaction — quantity, unit price, exchange rate, fees, realized P&L                                     | confirmed |
+| `OpeningBalance`        | A position seed entry — quantity and total cost paid directly, no fee breakdown                                          | confirmed |
+| `Deposit`               | A cash inflow from outside the application's tracked world (CSH-022)                                                     | confirmed |
+| `Withdrawal`            | A cash outflow to outside the application's tracked world (CSH-032)                                                      | confirmed |
+| `Dividend`              | Cash income paid by a held asset; credits cash, attributed to the paying asset (DIV-023)                                 | confirmed |
+| `FreeShares`            | Shares of a held asset received at no cost (bonus issue); quantity rises, cost basis unchanged (FSD-022)                 | confirmed |
+| `ManagementFee`         | A fee paid by removing shares of a held asset; quantity falls, cost basis unchanged, no cash (FEE-022)                   | confirmed |
+| `Interest`              | Capitalized interest credited at no cost to a fund line or the cash line; quantity rises, cost basis unchanged (INT-024) | confirmed |
+| `WriteOff`              | A quantity of a held asset leaving without proceeds; quantity and cost basis fall at cost, no cash (WOF-020)             | confirmed |
+| `TransferOut`           | The sending part of a transfer; quantity and cost basis fall at cost, no cash (TRF-020)                                  | confirmed |
+| `TransferIn`            | The receiving part of a transfer; quantity enters at the cost moved, converted at the rate, no cash (TRF-020, TRF-022)   | confirmed |
+| `ShareExchangeGiven`    | The given side of a share exchange; quantity and cost basis fall at cost, no cash, nothing realized (SHX-020)            | confirmed |
+| `ShareExchangeReceived` | The received side of a share exchange; quantity enters at the cost given up less the cash part's share (SHX-022)         | confirmed |
+| `ShareExchangeCash`     | The cash part of a share exchange, on the asset given up; cash in, its share of the cost realized against it (SHX-021)   | confirmed |
 
 ### Total-Entry Mode
 

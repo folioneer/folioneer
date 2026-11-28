@@ -479,7 +479,11 @@ pub(crate) fn end_value_as_of(
             _ => continue,
         }
         match transaction.transaction_type {
-            TransactionType::Deposit | TransactionType::Sell | TransactionType::Dividend => {
+            // SHX-021 — a share exchange's cash part credits what was paid.
+            TransactionType::Deposit
+            | TransactionType::Sell
+            | TransactionType::Dividend
+            | TransactionType::ShareExchangeCash => {
                 cash_balance += transaction.total_amount as i128;
             }
             TransactionType::Withdrawal | TransactionType::Purchase => {
@@ -494,14 +498,16 @@ pub(crate) fn end_value_as_of(
             }
             // FSD-022d / FEE-022d / SPL-010 — free-share, management-fee and
             // split events have no cash leg.
-            // TRF-020 — a transfer moves no cash.
+            // TRF-020, SHX-020/022 — a transfer and a share exchange's sides move no cash.
             TransactionType::OpeningBalance
             | TransactionType::FreeShares
             | TransactionType::ManagementFee
             | TransactionType::Split
             | TransactionType::WriteOff
             | TransactionType::TransferIn
-            | TransactionType::TransferOut => {}
+            | TransactionType::TransferOut
+            | TransactionType::ShareExchangeGiven
+            | TransactionType::ShareExchangeReceived => {}
         }
         match transaction.transaction_type {
             // FSD-070 — free shares enter the as-of-date unit reconstruction like a
@@ -512,7 +518,8 @@ pub(crate) fn end_value_as_of(
             | TransactionType::OpeningBalance
             | TransactionType::FreeShares
             | TransactionType::Interest
-            | TransactionType::TransferIn => {
+            | TransactionType::TransferIn
+            | TransactionType::ShareExchangeReceived => {
                 *quantity_by_asset
                     .entry(transaction.asset_id.as_str())
                     .or_insert(0) += transaction.quantity as i128;
@@ -521,7 +528,8 @@ pub(crate) fn end_value_as_of(
             TransactionType::Sell
             | TransactionType::ManagementFee
             | TransactionType::WriteOff
-            | TransactionType::TransferOut => {
+            | TransactionType::TransferOut
+            | TransactionType::ShareExchangeGiven => {
                 *quantity_by_asset
                     .entry(transaction.asset_id.as_str())
                     .or_insert(0) -= transaction.quantity as i128;
@@ -533,7 +541,10 @@ pub(crate) fn end_value_as_of(
                     .or_insert(0);
                 *quantity = *quantity * transaction.factor() as i128 / 1_000_000;
             }
-            TransactionType::Deposit | TransactionType::Withdrawal | TransactionType::Dividend => {}
+            TransactionType::Deposit
+            | TransactionType::Withdrawal
+            | TransactionType::Dividend
+            | TransactionType::ShareExchangeCash => {}
         }
     }
 
@@ -632,7 +643,11 @@ pub(crate) fn external_cash_flows(transactions: &[Transaction]) -> Vec<DatedFlow
             | TransactionType::ManagementFee
             | TransactionType::Interest
             | TransactionType::Split
-            | TransactionType::WriteOff => continue,
+            | TransactionType::WriteOff
+            // SHX-026 — an exchange moves value between two holdings of the account.
+            | TransactionType::ShareExchangeGiven
+            | TransactionType::ShareExchangeReceived
+            | TransactionType::ShareExchangeCash => continue,
         };
         flows.push(DatedFlow { date, amount });
     }
@@ -672,7 +687,11 @@ pub(crate) fn external_cash_flows_windowed(
             | TransactionType::ManagementFee
             | TransactionType::Interest
             | TransactionType::Split
-            | TransactionType::WriteOff => continue,
+            | TransactionType::WriteOff
+            // SHX-026 — an exchange moves value between two holdings of the account.
+            | TransactionType::ShareExchangeGiven
+            | TransactionType::ShareExchangeReceived
+            | TransactionType::ShareExchangeCash => continue,
         };
         flows.push(DatedFlow { date, amount });
     }
@@ -813,13 +832,19 @@ pub(crate) fn position_flows(asset_transactions: &[&Transaction]) -> PositionFlo
         };
         match transaction.transaction_type {
             // TRF-027 — a transfer is an inflow or an outflow of the position at its cost.
+            // SHX-027 — a share exchange's received side is an inflow of its position, its
+            // given side and its cash part outflows of theirs, here at their cost and cash.
             TransactionType::Purchase
             | TransactionType::OpeningBalance
-            | TransactionType::TransferIn => trades.push(DatedFlow {
+            | TransactionType::TransferIn
+            | TransactionType::ShareExchangeReceived => trades.push(DatedFlow {
                 date,
                 amount: transaction.total_amount,
             }),
-            TransactionType::Sell | TransactionType::TransferOut => trades.push(DatedFlow {
+            TransactionType::Sell
+            | TransactionType::TransferOut
+            | TransactionType::ShareExchangeGiven
+            | TransactionType::ShareExchangeCash => trades.push(DatedFlow {
                 date,
                 amount: -transaction.total_amount,
             }),
@@ -856,10 +881,13 @@ pub(crate) fn position_flows_windowed(
             continue;
         };
         match transaction.transaction_type {
-            TransactionType::Purchase => trades.push(DatedFlow {
-                date,
-                amount: transaction.total_amount,
-            }),
+            // SHX-027 — a share exchange's parts, at their cost and cash.
+            TransactionType::Purchase | TransactionType::ShareExchangeReceived => {
+                trades.push(DatedFlow {
+                    date,
+                    amount: transaction.total_amount,
+                })
+            }
             // TRF-027 — a transfer is valued as an opening balance, in and out.
             TransactionType::OpeningBalance | TransactionType::TransferIn => {
                 trades.push(DatedFlow {
@@ -881,7 +909,9 @@ pub(crate) fn position_flows_windowed(
                     account_currency,
                 ),
             }),
-            TransactionType::Sell => trades.push(DatedFlow {
+            TransactionType::Sell
+            | TransactionType::ShareExchangeGiven
+            | TransactionType::ShareExchangeCash => trades.push(DatedFlow {
                 date,
                 amount: -transaction.total_amount,
             }),
@@ -1098,17 +1128,19 @@ pub(crate) fn holding_close_date_as_of(
             | TransactionType::Deposit
             | TransactionType::FreeShares
             | TransactionType::Interest
-            | TransactionType::TransferIn => quantity += transaction.quantity as i128,
+            | TransactionType::TransferIn
+            | TransactionType::ShareExchangeReceived => quantity += transaction.quantity as i128,
             TransactionType::Sell
             | TransactionType::Withdrawal
             | TransactionType::ManagementFee
             | TransactionType::WriteOff
-            | TransactionType::TransferOut => quantity -= transaction.quantity as i128,
+            | TransactionType::TransferOut
+            | TransactionType::ShareExchangeGiven => quantity -= transaction.quantity as i128,
             // SPL-020 — a split rescales the running quantity (factor in `split_factor`).
             TransactionType::Split => {
                 quantity = quantity * transaction.factor() as i128 / 1_000_000
             }
-            TransactionType::Dividend => {}
+            TransactionType::Dividend | TransactionType::ShareExchangeCash => {}
         }
         if before > 0 && quantity <= 0 {
             close_date = parse_date(&transaction.date);

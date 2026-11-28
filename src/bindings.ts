@@ -1532,9 +1532,9 @@ event: "event"
 
 /** user-defined constants **/
 
+export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
-export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 
 /** user-defined types **/
 
@@ -1780,6 +1780,45 @@ export type AccountError =
  * No transfer with the given id exists (TRF-030, TRF-040).
  */
 { code: "TransferNotFound" } | 
+/**
+ * A share exchange gives up and receives one asset (SHX-010).
+ */
+{ code: "ShareExchangeSameAsset" } | 
+/**
+ * A share exchange between the same currencies names a rate other than one (SHX-010,
+ * SHX-011).
+ */
+{ code: "ShareExchangeRateNotOne" } | 
+/**
+ * A share exchange's cash paid, or its value, in another currency has no rate given
+ * and, for the value, none stored (SHX-010, SHX-011).
+ */
+{ code: "ShareExchangeRateMissing"; from_currency: string; to_currency: string } | 
+/**
+ * A share exchange names a rate for a cash part it does not have (SHX-010).
+ */
+{ code: "ShareExchangeRateWithoutCash" } | 
+/**
+ * A share exchange with a cash part has no value of the shares received, given or
+ * recorded (SHX-011).
+ */
+{ code: "ShareExchangeValueMissing" } | 
+/**
+ * A share exchange's cash paid converts to nothing (SHX-010).
+ */
+{ code: "ShareExchangeCashConvertsToNothing" } | 
+/**
+ * A share exchange's value of the shares received converts to nothing (SHX-011).
+ */
+{ code: "ShareExchangeValueConvertsToNothing" } | 
+/**
+ * A part of a share exchange is corrected alone (SHX-031).
+ */
+{ code: "PartOfShareExchange" } | 
+/**
+ * No share exchange with the given id exists (SHX-040, SHX-050).
+ */
+{ code: "ShareExchangeNotFound" } | 
 /**
  * No transaction with the given ID exists within this account.
  */
@@ -6986,7 +7025,22 @@ export type TransactionType =
  * The receiving side of a transfer: the quantity received enters at the cost the
  * transfer out moved, converted at its recorded rate (TRF-020, TRF-022).
  */
-"TransferIn"
+"TransferIn" | 
+/**
+ * The given side of a share exchange: the quantity given leaves the holding at its cost,
+ * the cost given up; no cash moves and nothing is realized (SHX-020).
+ */
+"ShareExchangeGiven" | 
+/**
+ * The received side of a share exchange: the quantity received enters at the cost given
+ * up less the cash part's share of it (SHX-022).
+ */
+"ShareExchangeReceived" | 
+/**
+ * The cash part of a share exchange, on the asset given up: the cash paid credits the
+ * account and realizes what exceeds its share of the cost given up (SHX-021).
+ */
+"ShareExchangeCash"
 /**
  * Parameters for recording a transfer (TRF-011).
  */

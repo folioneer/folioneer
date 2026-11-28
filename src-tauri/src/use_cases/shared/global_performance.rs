@@ -305,7 +305,11 @@ pub(crate) fn reference_rate_dates(
             | TransactionType::Split
             | TransactionType::WriteOff
             | TransactionType::TransferIn
-            | TransactionType::TransferOut => false,
+            | TransactionType::TransferOut
+            // SHX-028 — an exchange is no flow of the portfolio.
+            | TransactionType::ShareExchangeGiven
+            | TransactionType::ShareExchangeReceived
+            | TransactionType::ShareExchangeCash => false,
         })
         .filter_map(|transaction| parse_date(&transaction.date))
         .collect()
@@ -451,7 +455,11 @@ impl ConvertedAccount {
                     | TransactionType::WriteOff
                     // TRF-028 — what leaves one account reaches the other.
                     | TransactionType::TransferIn
-                    | TransactionType::TransferOut => {}
+                    | TransactionType::TransferOut
+                    // SHX-028 — an exchange is no flow of the portfolio.
+                    | TransactionType::ShareExchangeGiven
+                    | TransactionType::ShareExchangeReceived
+                    | TransactionType::ShareExchangeCash => {}
                 },
                 Some(_) => match transaction.transaction_type {
                     TransactionType::Purchase => {
@@ -490,7 +498,11 @@ impl ConvertedAccount {
                     | TransactionType::WriteOff
                     // TRF-028 — what leaves one account reaches the other.
                     | TransactionType::TransferIn
-                    | TransactionType::TransferOut => {}
+                    | TransactionType::TransferOut
+                    // SHX-028 — an exchange is no flow of the portfolio.
+                    | TransactionType::ShareExchangeGiven
+                    | TransactionType::ShareExchangeReceived
+                    | TransactionType::ShareExchangeCash => {}
                 },
             }
         }

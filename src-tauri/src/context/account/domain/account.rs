@@ -19,6 +19,7 @@ use iso_currency::Currency;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use sqlx::SqliteConnection;
+use std::collections::BTreeSet;
 use std::result::Result as StdResult;
 use std::str::FromStr;
 use uuid::Uuid;
@@ -656,6 +657,10 @@ impl Account {
         if existing.is_transfer_part() {
             return Err(AccountError::PartOfTransfer.into());
         }
+        // SHX-031 — a part of a share exchange is corrected as its exchange.
+        if existing.is_share_exchange_part() {
+            return Err(AccountError::PartOfShareExchange.into());
+        }
 
         let tx_type = existing.transaction_type;
         let asset_id = existing.asset_id.clone();
@@ -776,7 +781,10 @@ impl Account {
                     | TransactionType::Split
                     | TransactionType::WriteOff
                     | TransactionType::TransferOut
-                    | TransactionType::TransferIn,
+                    | TransactionType::TransferIn
+                    | TransactionType::ShareExchangeGiven
+                    | TransactionType::ShareExchangeReceived
+                    | TransactionType::ShareExchangeCash,
                     _,
                 ) => (unit_price, 0),
             };
@@ -1668,6 +1676,298 @@ impl Account {
         Ok(true)
     }
 
+    /// The parts of the share exchange `share_exchange_id` this account holds (SHX entity).
+    pub fn share_exchange_parts(&self, share_exchange_id: &str) -> Vec<&Transaction> {
+        self.transactions
+            .iter()
+            .filter(|t| t.share_exchange_id.as_deref() == Some(share_exchange_id))
+            .collect()
+    }
+
+    /// SHX-010 to SHX-012, SHX-020 to SHX-024 — places the parts of the share exchange
+    /// `share_exchange_id`: `parts` replace those it had (none for a new one). The quantity
+    /// given is held on the date, the exchange left out (SHX-012); the given side takes its
+    /// cost under the account's method, the cash part its share of it and the received side
+    /// the rest, with its lots under FIFO (SHX-023); both holdings and the cash are replayed
+    /// with the invariants enforced. A refusal leaves the account as it was. Returns the
+    /// parts as placed.
+    pub fn place_share_exchange(
+        &mut self,
+        share_exchange_id: &str,
+        parts: Vec<Transaction>,
+    ) -> Result<Vec<Transaction>> {
+        let given = parts
+            .iter()
+            .find(|t| t.transaction_type == TransactionType::ShareExchangeGiven)
+            .cloned()
+            .ok_or(AccountError::ShareExchangeNotFound)?;
+        let received_asset = parts
+            .iter()
+            .find(|t| t.transaction_type == TransactionType::ShareExchangeReceived)
+            .map(|t| t.asset_id.clone())
+            .ok_or(AccountError::ShareExchangeNotFound)?;
+        Self::ensure_tradable(&given.asset_id)?;
+        Self::ensure_tradable(&received_asset)?;
+        if given.asset_id == received_asset {
+            return Err(AccountError::ShareExchangeSameAsset.into());
+        }
+        let before = self.transactions.clone();
+        let previous: Vec<String> = self
+            .share_exchange_parts(share_exchange_id)
+            .iter()
+            .map(|t| t.id.clone())
+            .collect();
+        // SHX-012 — the quantity given is held on its date, the exchange itself left out.
+        let others: Vec<Transaction> = self
+            .transactions
+            .iter()
+            .filter(|t| t.share_exchange_id.as_deref() != Some(share_exchange_id))
+            .cloned()
+            .collect();
+        let held = Self::quantity_held_as_of(&others, &given.asset_id, &given.date);
+        Self::ensure_held(held, given.quantity)?;
+        let unheld_given = self.dividends_before_holding(&given.asset_id);
+        let unheld_received = self.dividends_before_holding(&received_asset);
+        self.transactions
+            .retain(|t| t.share_exchange_id.as_deref() != Some(share_exchange_id));
+        self.transactions.extend(parts);
+        let placed = (|| -> Result<Vec<Transaction>> {
+            // DIV-045 — a dividend of either asset left before any holding refuses it.
+            self.ensure_dividends_follow_holding(&given.asset_id, &unheld_given)?;
+            self.ensure_dividends_follow_holding(&received_asset, &unheld_received)?;
+            self.settle_share_exchange(share_exchange_id, Invariants::Enforced)?;
+            self.replay_cash_holding()?;
+            Ok(self
+                .share_exchange_parts(share_exchange_id)
+                .into_iter()
+                .cloned()
+                .collect())
+        })();
+        let placed = match placed {
+            Ok(placed) => placed,
+            Err(e) => {
+                self.transactions = before;
+                return Err(e);
+            }
+        };
+        // `settle_share_exchange` queued the parts as updated: an id this account did not
+        // hold is an insertion.
+        self.pending_changes.retain(|change| match change {
+            AccountChange::TransactionUpdated(t) => !placed.iter().any(|p| p.id == t.id),
+            _ => true,
+        });
+        for id in &previous {
+            if !placed.iter().any(|t| &t.id == id) {
+                self.pending_changes
+                    .push(AccountChange::TransactionDeleted(id.clone()));
+            }
+        }
+        for tx in &placed {
+            self.pending_changes.push(if previous.contains(&tx.id) {
+                AccountChange::TransactionUpdated(tx.clone())
+            } else {
+                AccountChange::TransactionInserted(tx.clone())
+            });
+        }
+        Ok(placed)
+    }
+
+    /// SHX-040 — removes every part of the share exchange `share_exchange_id` and replays
+    /// both holdings and the cash with the invariants enforced: a later transaction of the
+    /// received asset left above what is held, a dividend of it left before any holding, or a
+    /// later debit left short of cash refuses it, the account left as it was.
+    pub fn remove_share_exchange(&mut self, share_exchange_id: &str) -> Result<()> {
+        let parts: Vec<Transaction> = self
+            .share_exchange_parts(share_exchange_id)
+            .into_iter()
+            .cloned()
+            .collect();
+        if parts.is_empty() {
+            return Err(AccountError::ShareExchangeNotFound.into());
+        }
+        let assets: BTreeSet<String> = parts.iter().map(|t| t.asset_id.clone()).collect();
+        let before = self.transactions.clone();
+        let unheld: Vec<(String, BTreeSet<String>)> = assets
+            .iter()
+            .map(|asset| (asset.clone(), self.dividends_before_holding(asset)))
+            .collect();
+        self.transactions
+            .retain(|t| t.share_exchange_id.as_deref() != Some(share_exchange_id));
+        let settled = (|| -> Result<Vec<Holding>> {
+            let mut holdings = Vec::new();
+            for (asset, already) in &unheld {
+                self.ensure_dividends_follow_holding(asset, already)?;
+                let pair_txs: Vec<&Transaction> = self
+                    .transactions
+                    .iter()
+                    .filter(|t| &t.asset_id == asset)
+                    .collect();
+                let (holding, pnl_map) = self.recalculate_holding(asset, &pair_txs)?;
+                self.refresh_leaving(asset, &pnl_map, "");
+                holdings.push(holding);
+            }
+            self.replay_cash_holding()?;
+            Ok(holdings)
+        })();
+        let holdings = match settled {
+            Ok(holdings) => holdings,
+            Err(e) => {
+                self.transactions = before;
+                return Err(e);
+            }
+        };
+        for part in parts {
+            self.pending_changes
+                .push(AccountChange::TransactionDeleted(part.id));
+        }
+        for holding in holdings {
+            self.pending_changes
+                .push(AccountChange::HoldingUpserted(holding.clone()));
+            self.upsert_holding_in_memory(holding);
+        }
+        Ok(())
+    }
+
+    /// SHX-025 — gives every share exchange of this account the figures its given holding
+    /// now gives, in date order so a chain of exchanges follows to its end: a write that
+    /// changed the given holding's cost or lots before one rewrites its parts and replays the
+    /// holding received. The replays tolerate a merged ledger (CFR-042). Returns whether any
+    /// exchange moved.
+    pub fn restate_share_exchanges(&mut self) -> bool {
+        let mut exchanges: Vec<(String, String, String)> = self
+            .transactions
+            .iter()
+            .filter(|t| t.transaction_type == TransactionType::ShareExchangeGiven)
+            .filter_map(|t| {
+                t.share_exchange_id
+                    .clone()
+                    .map(|id| (t.date.clone(), t.created_at.clone(), id))
+            })
+            .collect();
+        exchanges.sort();
+        let mut moved = false;
+        for (_, _, id) in exchanges {
+            // A tolerated replay raises no ledger guard; an exchange that lost a side is
+            // left as it stands, and said so.
+            match self.settle_share_exchange(&id, Invariants::Tolerated) {
+                Ok(settled) => moved |= settled,
+                Err(e) => {
+                    tracing::error!(target: crate::core::logger::BACKEND, share_exchange_id = %id, err = ?e, "restate_share_exchanges: not settled");
+                }
+            }
+        }
+        moved
+    }
+
+    /// SHX-020 to SHX-023 — replays the given holding to the cost and lots the given side of
+    /// `share_exchange_id` takes, gives the cash part its share and realized result and the
+    /// received side the rest, then replays both holdings; each part whose figures moved is
+    /// queued as updated. Returns whether any moved.
+    fn settle_share_exchange(
+        &mut self,
+        share_exchange_id: &str,
+        invariants: Invariants,
+    ) -> Result<bool> {
+        let part = |kind: TransactionType| {
+            self.transactions
+                .iter()
+                .find(|t| {
+                    t.transaction_type == kind
+                        && t.share_exchange_id.as_deref() == Some(share_exchange_id)
+                })
+                .cloned()
+        };
+        let given =
+            part(TransactionType::ShareExchangeGiven).ok_or(AccountError::ShareExchangeNotFound)?;
+        let received = part(TransactionType::ShareExchangeReceived)
+            .ok_or(AccountError::ShareExchangeNotFound)?;
+        let cash = part(TransactionType::ShareExchangeCash);
+
+        let pair_txs: Vec<&Transaction> = self
+            .transactions
+            .iter()
+            .filter(|t| t.asset_id == given.asset_id)
+            .collect();
+        let (_, pnl_map, mut carried) =
+            self.replay_holding_with_lots(&given.asset_id, &pair_txs, invariants)?;
+        let cost_given = pnl_map.get(&given.id).copied().unwrap_or(0);
+        let taken = carried.remove(&given.id).unwrap_or_default();
+        let value = received.value_received.map_or(0, |per_share| {
+            super::share_exchange::value_of_shares_received(
+                per_share,
+                received.quantity,
+                received.exchange_rate,
+            )
+        });
+        let figures = super::share_exchange::ShareExchangeFigures::of(
+            cost_given,
+            cash.as_ref().map(|c| c.total_amount),
+            value,
+        );
+        let lots_received = super::share_exchange::lots_received(
+            &taken,
+            given.quantity,
+            received.quantity,
+            cost_given,
+            figures.cost_received,
+        );
+
+        let mut updated = Vec::new();
+        for tx in self
+            .transactions
+            .iter_mut()
+            .filter(|t| t.share_exchange_id.as_deref() == Some(share_exchange_id))
+        {
+            let moved = match tx.transaction_type {
+                TransactionType::ShareExchangeGiven
+                    if tx.total_amount != cost_given || tx.carried_lots != taken =>
+                {
+                    tx.total_amount = cost_given;
+                    tx.unit_price = Transaction::unit_cost(cost_given, tx.quantity);
+                    tx.carried_lots = taken.clone();
+                    true
+                }
+                TransactionType::ShareExchangeReceived
+                    if tx.total_amount != figures.cost_received
+                        || tx.carried_lots != lots_received =>
+                {
+                    tx.total_amount = figures.cost_received;
+                    tx.unit_price = Transaction::unit_cost(figures.cost_received, tx.quantity);
+                    tx.carried_lots = lots_received.clone();
+                    true
+                }
+                TransactionType::ShareExchangeCash if tx.realized_pnl != figures.cash_realized => {
+                    tx.realized_pnl = figures.cash_realized;
+                    true
+                }
+                _ => false,
+            };
+            if moved {
+                updated.push(tx.clone());
+            }
+        }
+        let moved = !updated.is_empty();
+        for tx in updated {
+            self.pending_changes
+                .push(AccountChange::TransactionUpdated(tx));
+        }
+        for asset in [given.asset_id, received.asset_id] {
+            let pair_txs: Vec<&Transaction> = self
+                .transactions
+                .iter()
+                .filter(|t| t.asset_id == asset)
+                .collect();
+            let (holding, pnl_map) = self.replay_holding(&asset, &pair_txs, invariants)?;
+            self.refresh_leaving(&asset, &pnl_map, "");
+            if moved || invariants == Invariants::Enforced {
+                self.pending_changes
+                    .push(AccountChange::HoldingUpserted(holding.clone()));
+                self.upsert_holding_in_memory(holding);
+            }
+        }
+        Ok(moved)
+    }
+
     /// Aggregate-root method: applies a pre-built Split transaction to this
     /// account (SPL-020). The transaction must have been built via
     /// `Transaction::split`.
@@ -2159,14 +2459,20 @@ impl Account {
                 }
                 // CBM-024 — a transfer in brings the lots it carries, each at its date; one
                 // that carries none, one lot dated the transfer.
-                TransactionType::TransferIn if t.carries_its_lots() => {
+                // SHX-022 / SHX-023 — a share exchange's received side, the same way.
+                TransactionType::TransferIn | TransactionType::ShareExchangeReceived
+                    if t.carries_its_lots() =>
+                {
                     basis.acquire_carried(&t.carried_lots)
                 }
-                TransactionType::TransferIn => basis.acquire(&t.date, t.quantity, t.total_amount),
-                // TRF-020/023/024 — a transfer out leaves at its cost (CBM-022), the cost it
-                // moves kept in the map under its id; it realizes nothing and, leaving nothing
-                // held, closes the position as a sale does.
-                TransactionType::TransferOut => {
+                TransactionType::TransferIn | TransactionType::ShareExchangeReceived => {
+                    basis.acquire(&t.date, t.quantity, t.total_amount)
+                }
+                // TRF-020/023/024, SHX-020 — a transfer out and a share exchange's given side
+                // leave at their cost (CBM-022), the cost moved kept in the map under the id;
+                // they realize nothing and, leaving nothing held, close the position as a sale
+                // does.
+                TransactionType::TransferOut | TransactionType::ShareExchangeGiven => {
                     if beyond(&basis, t) {
                         return Err(AccountError::CascadingOversell.into());
                     }
@@ -2204,6 +2510,13 @@ impl Account {
                 TransactionType::Deposit
                 | TransactionType::Withdrawal
                 | TransactionType::Dividend => {}
+                // SHX-021 — a share exchange's cash part moves neither the quantity nor the
+                // cost; its realized result, set when the exchange is placed, counts as a
+                // sale's (SEL-024).
+                TransactionType::ShareExchangeCash => {
+                    total_realized_pnl =
+                        total_realized_pnl.saturating_add(t.realized_pnl.unwrap_or(0));
+                }
                 // FSD-022/023, INT-024, CBM-020 — units in at no cost: the average dilutes.
                 TransactionType::FreeShares | TransactionType::Interest => {
                     basis.acquire_free(&t.date, t.quantity)
@@ -2450,6 +2763,7 @@ impl Account {
                         TransactionType::Purchase
                             | TransactionType::OpeningBalance
                             | TransactionType::TransferIn
+                            | TransactionType::ShareExchangeReceived
                     )
             })
             .any(|t| t.date.as_str() <= date)
@@ -2485,6 +2799,22 @@ impl Account {
         }
     }
 
+    /// SHX-010 / SHX-011 — the cash paid in the account's own currency, and the value of the
+    /// shares received in it, take a rate of one: any other rate is refused, never replaced.
+    pub fn ensure_share_exchange_rates(
+        &self,
+        entry: &super::share_exchange::ShareExchangeEntry,
+    ) -> StdResult<(), AccountError> {
+        use super::share_exchange::RATE_OF_ONE;
+        let cash_rate = entry.cash_paid.map(|(_, rate)| rate);
+        if (entry.given_currency == self.currency && cash_rate.is_some_and(|r| r != RATE_OF_ONE))
+            || (entry.received_currency == self.currency && entry.value_rate != RATE_OF_ONE)
+        {
+            return Err(AccountError::ShareExchangeRateNotOne);
+        }
+        Ok(())
+    }
+
     /// DIV-022A — a dividend of an asset in `asset_currency` takes a rate of one when the
     /// account shares that currency: any other rate is refused, never replaced.
     pub fn ensure_dividend_rate(
@@ -2504,9 +2834,11 @@ impl Account {
     /// line brings in its quantity (INT-023); every other type moves no cash (SPL-010).
     pub(crate) fn cash_effect(transaction: &Transaction) -> CashEffect {
         match transaction.transaction_type {
-            TransactionType::Deposit | TransactionType::Sell | TransactionType::Dividend => {
-                CashEffect::In(transaction.total_amount)
-            }
+            // SHX-021 — a share exchange's cash part credits what was paid.
+            TransactionType::Deposit
+            | TransactionType::Sell
+            | TransactionType::Dividend
+            | TransactionType::ShareExchangeCash => CashEffect::In(transaction.total_amount),
             TransactionType::Withdrawal | TransactionType::Purchase => {
                 CashEffect::Out(transaction.total_amount)
             }
@@ -2524,7 +2856,9 @@ impl Account {
             | TransactionType::Split
             | TransactionType::WriteOff
             | TransactionType::TransferOut
-            | TransactionType::TransferIn => CashEffect::None,
+            | TransactionType::TransferIn
+            | TransactionType::ShareExchangeGiven
+            | TransactionType::ShareExchangeReceived => CashEffect::None,
         }
     }
 
@@ -2936,6 +3270,9 @@ pub trait AccountRepository: Send + Sync {
     ) -> Result<()>;
     /// The accounts holding a part of the transfer `transfer_id`, sending side first.
     async fn transfer_accounts(&self, transfer_id: &str) -> Result<Vec<String>>;
+    /// SHX entity — the account holding the parts of the share exchange `share_exchange_id`,
+    /// or none.
+    async fn share_exchange_account(&self, share_exchange_id: &str) -> Result<Option<String>>;
     /// Stamps `rank` on every account, transaction, fee schedule, fee catch-up position, and
     /// holding note whose rank columns are still NULL (CFR-014, D6), on `conn` — the first
     /// publish's enrolment transaction (SYN-013). Returns how many rows were stamped.

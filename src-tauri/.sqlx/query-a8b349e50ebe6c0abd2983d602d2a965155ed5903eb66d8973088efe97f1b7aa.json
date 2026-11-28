@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS \"added_deposit: bool\", split_factor, dividend_amount, carried_lots FROM transactions WHERE id = ?",
+  "query": "SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS \"added_deposit: bool\", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received FROM transactions WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -97,6 +97,16 @@
         "name": "carried_lots",
         "ordinal": 18,
         "type_info": "Text"
+      },
+      {
+        "name": "share_exchange_id",
+        "ordinal": 19,
+        "type_info": "Text"
+      },
+      {
+        "name": "value_received",
+        "ordinal": 20,
+        "type_info": "Integer"
       }
     ],
     "parameters": {
@@ -121,8 +131,10 @@
       false,
       true,
       true,
+      true,
+      true,
       true
     ]
   },
-  "hash": "b145d0777c15dee05bb3f581825e3f54aaba50f15a38256bfe7d97bf4db5df1e"
+  "hash": "a8b349e50ebe6c0abd2983d602d2a965155ed5903eb66d8973088efe97f1b7aa"
 }

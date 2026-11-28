@@ -3,8 +3,9 @@ use super::domain::{
     AgentRecording, CostBasisMethod, EnteredAmount, FeeCatchUpPosition, FeeCatchUpRepository,
     FeeSchedule, FeeScheduleRepository, Holding, HoldingLot, HoldingNote, HoldingNoteRepository,
     HoldingRepository, HoldingSnapshot, ImpliedCostBasis, JournalFilter, ManagementFeeRemoval,
-    SessionRecording, StockSplitPosition, ThresholdDirection, Transaction, TransactionRepository,
-    TransactionType, TransferView, WriteOffReason,
+    SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
+    ThresholdDirection, Transaction, TransactionRepository, TransactionType, TransferView,
+    WriteOffReason,
 };
 use super::error::AccountError;
 use crate::context::account::domain::{default_profile_id, Profile};
@@ -1293,6 +1294,15 @@ impl AccountService {
         {
             return self.cancel_transfer(&transfer_id).await;
         }
+        // SHX-040 — a part of a share exchange is removed with the whole exchange.
+        if let Some(share_exchange_id) = account
+            .transactions
+            .iter()
+            .find(|t| t.id == tx_id)
+            .and_then(|t| t.share_exchange_id.clone())
+        {
+            return self.cancel_share_exchange(&share_exchange_id).await;
+        }
         account
             .cancel_transaction(tx_id)
             .map_err(to_holding_tx_error)?;
@@ -1704,6 +1714,73 @@ impl AccountService {
         save_accounts(&*self.account_repo, &mut written).await?;
         self.emit_transaction_updated();
         Ok(())
+    }
+
+    /// SHX-010 to SHX-029 — records a share exchange in `account_id` from `entry`, its value
+    /// and rates resolved: its parts placed as one, both holdings and the cash replayed, and
+    /// `TransactionUpdated` published once. Returns the parts.
+    pub async fn record_share_exchange(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> Result<Vec<Transaction>, AccountError> {
+        info!(target: BACKEND, account_id = %account_id, "record_share_exchange");
+        let share_exchange_id = Uuid::new_v4().to_string();
+        let mut account = load_account(&*self.account_repo, account_id).await?;
+        account.ensure_share_exchange_rates(&entry)?;
+        let parts = Transaction::share_exchange_parts(&share_exchange_id, account_id, entry)?;
+        let placed = account
+            .place_share_exchange(&share_exchange_id, parts)
+            .map_err(to_holding_tx_error)?;
+        save_account(&*self.account_repo, &mut account).await?;
+        self.emit_transaction_updated();
+        Ok(placed)
+    }
+
+    /// SHX-050 — the share exchange `share_exchange_id` read as one from its parts; an
+    /// unknown one is `ShareExchangeNotFound`.
+    pub async fn share_exchange_view(
+        &self,
+        share_exchange_id: &str,
+    ) -> Result<ShareExchangeView, AccountError> {
+        let account = self.share_exchange_holder(share_exchange_id).await?;
+        let parts: Vec<Transaction> = account
+            .share_exchange_parts(share_exchange_id)
+            .into_iter()
+            .cloned()
+            .collect();
+        ShareExchangeView::from_parts(share_exchange_id, &parts)
+            .ok_or(AccountError::ShareExchangeNotFound)
+    }
+
+    /// SHX-040 — removes every part of the share exchange `share_exchange_id` together; a
+    /// later transaction left short refuses it.
+    pub async fn cancel_share_exchange(&self, share_exchange_id: &str) -> Result<(), AccountError> {
+        info!(target: BACKEND, share_exchange_id = %share_exchange_id, "cancel_share_exchange");
+        let mut account = self.share_exchange_holder(share_exchange_id).await?;
+        account
+            .remove_share_exchange(share_exchange_id)
+            .map_err(to_holding_tx_error)?;
+        save_account(&*self.account_repo, &mut account).await?;
+        self.emit_transaction_updated();
+        Ok(())
+    }
+
+    /// The account holding the share exchange `share_exchange_id`, loaded.
+    async fn share_exchange_holder(
+        &self,
+        share_exchange_id: &str,
+    ) -> Result<Account, AccountError> {
+        let account_id = self
+            .account_repo
+            .share_exchange_account(share_exchange_id)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, share_exchange_id = %share_exchange_id, err = ?e, "share_exchange_account: repository failure");
+                AccountError::DatabaseError
+            })?
+            .ok_or(AccountError::ShareExchangeNotFound)?;
+        load_account(&*self.account_repo, &account_id).await
     }
 
     /// AGT-065A — what recording a transfer would make of its two accounts: the checks of
@@ -3431,6 +3508,19 @@ pub trait AccountServiceContract: Send + Sync {
     ) -> StdResult<Vec<Transaction>, AccountError>;
     /// Removes every part of a transfer together (TRF-040).
     async fn cancel_transfer(&self, transfer_id: &str) -> StdResult<(), AccountError>;
+    /// See [`AccountService::record_share_exchange`].
+    async fn record_share_exchange(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> StdResult<Vec<Transaction>, AccountError>;
+    /// See [`AccountService::share_exchange_view`].
+    async fn share_exchange_view(
+        &self,
+        share_exchange_id: &str,
+    ) -> StdResult<ShareExchangeView, AccountError>;
+    /// See [`AccountService::cancel_share_exchange`].
+    async fn cancel_share_exchange(&self, share_exchange_id: &str) -> StdResult<(), AccountError>;
     /// What recording a transfer would make of its two accounts, nothing written (AGT-065A).
     #[allow(clippy::too_many_arguments)]
     async fn preview_transfer(
@@ -4124,6 +4214,25 @@ impl AccountServiceContract for AccountService {
         AccountService::cancel_transfer(self, transfer_id).await
     }
 
+    async fn record_share_exchange(
+        &self,
+        account_id: &str,
+        entry: ShareExchangeEntry,
+    ) -> StdResult<Vec<Transaction>, AccountError> {
+        AccountService::record_share_exchange(self, account_id, entry).await
+    }
+
+    async fn share_exchange_view(
+        &self,
+        share_exchange_id: &str,
+    ) -> StdResult<ShareExchangeView, AccountError> {
+        AccountService::share_exchange_view(self, share_exchange_id).await
+    }
+
+    async fn cancel_share_exchange(&self, share_exchange_id: &str) -> StdResult<(), AccountError> {
+        AccountService::cancel_share_exchange(self, share_exchange_id).await
+    }
+
     async fn preview_transfer(
         &self,
         from_account_id: &str,
@@ -4471,10 +4580,14 @@ async fn follow_transfers(
     let mut settled = false;
     for _ in 0..64 {
         let mut moved = Vec::new();
+        // SHX-025 — an account's share exchanges follow its holdings first, so a transfer out
+        // of an asset received follows them in turn.
         for account in accounts.iter_mut() {
+            account.restate_share_exchanges();
             moved.extend(account.restate_transfers_out());
         }
         for account in followers.iter_mut() {
+            account.restate_share_exchanges();
             moved.extend(account.restate_transfers_out());
         }
         if moved.is_empty() {

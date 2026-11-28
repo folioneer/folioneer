@@ -116,6 +116,41 @@ pub enum AccountError {
     /// No transfer with the given id exists (TRF-030, TRF-040).
     #[error("Transfer not found")]
     TransferNotFound,
+    /// A share exchange gives up and receives one asset (SHX-010).
+    #[error("A share exchange gives one asset for another")]
+    ShareExchangeSameAsset,
+    /// A share exchange between the same currencies names a rate other than one (SHX-010,
+    /// SHX-011).
+    #[error("A share exchange in the account's own currency takes a rate of one")]
+    ShareExchangeRateNotOne,
+    /// A share exchange's cash paid, or its value, in another currency has no rate given
+    /// and, for the value, none stored (SHX-010, SHX-011).
+    #[error("No exchange rate from {from_currency} to {to_currency} on the exchange's date")]
+    ShareExchangeRateMissing {
+        /// The received asset's currency.
+        from_currency: String,
+        /// The account's currency.
+        to_currency: String,
+    },
+    /// A share exchange names a rate for a cash part it does not have (SHX-010).
+    #[error("A share exchange without cash paid takes no rate for it")]
+    ShareExchangeRateWithoutCash,
+    /// A share exchange with a cash part has no value of the shares received, given or
+    /// recorded (SHX-011).
+    #[error("A share exchange with cash paid needs the value of the shares received")]
+    ShareExchangeValueMissing,
+    /// A share exchange's cash paid converts to nothing (SHX-010).
+    #[error("The cash paid converts to nothing in the account's currency")]
+    ShareExchangeCashConvertsToNothing,
+    /// A share exchange's value of the shares received converts to nothing (SHX-011).
+    #[error("The value of the shares received converts to nothing in the account's currency")]
+    ShareExchangeValueConvertsToNothing,
+    /// A part of a share exchange is corrected alone (SHX-031).
+    #[error("This transaction is part of a share exchange; correct the exchange")]
+    PartOfShareExchange,
+    /// No share exchange with the given id exists (SHX-040, SHX-050).
+    #[error("Share exchange not found")]
+    ShareExchangeNotFound,
     /// No transaction with the given ID exists within this account.
     #[error("Transaction not found")]
     TransactionNotFound,

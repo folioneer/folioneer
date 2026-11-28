@@ -61,6 +61,15 @@ pub enum TransactionType {
     /// The receiving side of a transfer: the quantity received enters at the cost the
     /// transfer out moved, converted at its recorded rate (TRF-020, TRF-022).
     TransferIn,
+    /// The given side of a share exchange: the quantity given leaves the holding at its cost,
+    /// the cost given up; no cash moves and nothing is realized (SHX-020).
+    ShareExchangeGiven,
+    /// The received side of a share exchange: the quantity received enters at the cost given
+    /// up less the cash part's share of it (SHX-022).
+    ShareExchangeReceived,
+    /// The cash part of a share exchange, on the asset given up: the cash paid credits the
+    /// account and realizes what exceeds its share of the cost given up (SHX-021).
+    ShareExchangeCash,
 }
 
 /// Why a write-off's quantity left the holding (WOF entity).
@@ -159,6 +168,15 @@ pub struct Transaction {
     /// and on a change written before data format 19 (SYN-038).
     #[serde(default)]
     pub carried_lots: Vec<CarriedLot>,
+    /// The share exchange this transaction is a part of (SHX entity): its given side, its
+    /// received side and its cash part share it; `None` on every other transaction, and on a
+    /// change written before data format 21 (SYN-038).
+    #[serde(default)]
+    pub share_exchange_id: Option<String>,
+    /// SHX-011 — on a share exchange's received side, the value of one share received on its
+    /// date in the received asset's currency (micro-units); `None` on every other transaction.
+    #[serde(default)]
+    pub value_received: Option<i64>,
 }
 
 /// A transaction as a surface reads it: its fields, with `quantity` as decimal text
@@ -282,6 +300,8 @@ impl Transaction {
             split_factor: None,
             dividend_amount: None,
             carried_lots: Vec::new(),
+            share_exchange_id: None,
+            value_received: None,
         }
         .with_figure_in_its_field())
     }
@@ -333,6 +353,8 @@ impl Transaction {
             split_factor: None,
             dividend_amount: None,
             carried_lots: Vec::new(),
+            share_exchange_id: None,
+            value_received: None,
         }
         .with_figure_in_its_field())
     }
@@ -487,6 +509,8 @@ impl Transaction {
             split_factor: None,
             dividend_amount: None,
             carried_lots: Vec::new(),
+            share_exchange_id: None,
+            value_received: None,
         })
     }
 
@@ -556,6 +580,8 @@ impl Transaction {
             split_factor: Some(factor),
             dividend_amount: None,
             carried_lots: Vec::new(),
+            share_exchange_id: None,
+            value_received: None,
         })
     }
 
@@ -619,6 +645,8 @@ impl Transaction {
             split_factor: None,
             dividend_amount: None,
             carried_lots: Vec::new(),
+            share_exchange_id: None,
+            value_received: None,
         })
     }
 
@@ -699,6 +727,8 @@ impl Transaction {
             split_factor: None,
             dividend_amount: None,
             carried_lots: Vec::new(),
+            share_exchange_id: None,
+            value_received: None,
         })
     }
 
@@ -756,6 +786,8 @@ impl Transaction {
             split_factor: None,
             dividend_amount: None,
             carried_lots: Vec::new(),
+            share_exchange_id: None,
+            value_received: None,
         })
     }
 
@@ -807,6 +839,8 @@ impl Transaction {
             split_factor: None,
             dividend_amount: None,
             carried_lots: Vec::new(),
+            share_exchange_id: None,
+            value_received: None,
         })
     }
 
@@ -930,6 +964,23 @@ impl Transaction {
                 == self.total_amount as i128
     }
 
+    /// The same transaction as a part of the share exchange `share_exchange_id`, a received
+    /// side with the value of one share received (SHX entity, SHX-011).
+    pub fn with_share_exchange(
+        mut self,
+        share_exchange_id: Option<String>,
+        value_received: Option<i64>,
+    ) -> Self {
+        self.share_exchange_id = share_exchange_id;
+        self.value_received = value_received;
+        self
+    }
+
+    /// Whether this transaction is a part of a share exchange (SHX entity).
+    pub fn is_share_exchange_part(&self) -> bool {
+        self.share_exchange_id.is_some()
+    }
+
     /// The same transaction as a part of the transfer `transfer_id` (TRF entity).
     pub fn with_transfer_id(mut self, transfer_id: Option<String>) -> Self {
         self.transfer_id = transfer_id;
@@ -1043,6 +1094,8 @@ impl Transaction {
             split_factor: None,
             dividend_amount: None,
             carried_lots: Vec::new(),
+            share_exchange_id: None,
+            value_received: None,
         }
     }
 

@@ -1,0 +1,880 @@
+//! Integration tests for the share exchange's core (SHX spec, #957): one asset given for
+//! another within an account, the cost moved, a cash part taking its share, the lots kept
+//! under FIFO, the figures following the given holding, read and cancelled as one.
+//!
+//! Exercises the full stack through the public `folioneer_lib` API:
+//! `ShareExchangeUseCase` → `AccountService` / `AssetService` / `CurrencyService` → real
+//! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
+
+use folioneer_lib::context::account::{
+    AccountError, AccountService, CostBasisMethod, SqliteAccountRepository,
+    SqliteHoldingRepository, SqliteTransactionRepository, TransactionType,
+};
+use folioneer_lib::context::asset::{
+    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
+    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+};
+use folioneer_lib::context::currency::{
+    CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
+};
+use folioneer_lib::core::{Event, SideEffectEventBus};
+use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::share_exchange::{
+    ShareExchangeError, ShareExchangeRequest, ShareExchangeTask, ShareExchangeUseCase,
+};
+use std::sync::Arc;
+
+const CASH: &str = "system-cash-eur";
+
+fn micro(v: i64) -> i64 {
+    v * 1_000_000
+}
+
+fn units(v: i64) -> i64 {
+    folioneer_lib::shared::domain::quantity::from_surface(micro(v))
+}
+
+async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .expect("test pool");
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("migrations");
+    pool
+}
+
+struct Ctx {
+    exchange: ShareExchangeUseCase,
+    recording: HoldingTransactionUseCase,
+    account_service: Arc<AccountService>,
+    asset_service: Arc<AssetService>,
+    bus: Arc<SideEffectEventBus>,
+}
+
+async fn build_ctx() -> Ctx {
+    let pool = make_pool().await;
+    let bus = Arc::new(SideEffectEventBus::new());
+    let account_service = Arc::new(
+        AccountService::new(
+            Box::new(SqliteAccountRepository::new(pool.clone())),
+            Box::new(SqliteHoldingRepository::new(pool.clone())),
+            Box::new(SqliteTransactionRepository::new(pool.clone())),
+        )
+        .with_event_bus(Arc::clone(&bus)),
+    );
+    let asset_service = Arc::new(
+        AssetService::new(
+            Box::new(SqliteAssetRepository::new(pool.clone())),
+            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
+            Box::new(SqliteAssetPriceRepository::new(pool.clone())),
+        )
+        .with_event_bus(Arc::clone(&bus)),
+    );
+    let currency_service = Arc::new(CurrencyService::new(
+        Box::new(SqliteCurrencyPairRepository::new(pool.clone())),
+        Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
+    ));
+    Ctx {
+        exchange: ShareExchangeUseCase::new(
+            account_service.clone(),
+            asset_service.clone(),
+            currency_service,
+        ),
+        recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        account_service,
+        asset_service,
+        bus,
+    }
+}
+
+async fn asset(ctx: &Ctx, reference: &str) -> String {
+    asset_in(ctx, reference, "EUR").await
+}
+
+async fn asset_in(ctx: &Ctx, reference: &str, currency: &str) -> String {
+    ctx.asset_service
+        .create_asset(CreateAssetDTO {
+            kind: None,
+            name: format!("Company {reference}"),
+            reference: reference.to_string(),
+            isin: None,
+            class: AssetClass::Stocks,
+            currency: currency.to_string(),
+            risk_level: 4,
+            category_id: SYSTEM_CATEGORY_ID.to_string(),
+            exchange: None,
+            interest_bearing: false,
+        })
+        .await
+        .unwrap()
+        .id
+}
+
+/// An EUR account with 10 000 deposited, under `method`.
+async fn account(ctx: &Ctx, method: CostBasisMethod) -> String {
+    let account = ctx
+        .account_service
+        .create("PEA".to_string(), String::new(), "EUR".to_string(), false)
+        .await
+        .unwrap();
+    ctx.recording
+        .record_deposit(&account.id, "2024-01-01".to_string(), micro(10_000), None)
+        .await
+        .unwrap();
+    if method == CostBasisMethod::Fifo {
+        ctx.account_service
+            .change_cost_basis_method(&account.id, method)
+            .await
+            .unwrap();
+    }
+    account.id
+}
+
+async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, price: i64) {
+    ctx.recording
+        .buy_holding(
+            account,
+            asset.to_string(),
+            date.to_string(),
+            units(quantity),
+            micro(price),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+}
+
+fn request(
+    given: &str,
+    received: &str,
+    quantity_given: i64,
+    quantity_received: i64,
+) -> ShareExchangeRequest {
+    ShareExchangeRequest {
+        asset_given_id: given.to_string(),
+        asset_received_id: received.to_string(),
+        date: "2024-06-01".to_string(),
+        quantity_given: units(quantity_given),
+        quantity_received: units(quantity_received),
+        cash_paid: None,
+        cash_rate: None,
+        value_received: None,
+        value_rate: None,
+        note: Some("Merger".to_string()),
+    }
+}
+
+async fn holding(ctx: &Ctx, account: &str, asset: &str) -> (i64, i64, i64) {
+    ctx.account_service
+        .get_holding_by_account_asset(account, asset)
+        .await
+        .unwrap()
+        .map(|h| (h.quantity, h.average_price, h.total_realized_pnl))
+        .unwrap_or((0, 0, 0))
+}
+
+/// An EUR account holding 10 of A bought at 50 (cost 500), and asset B.
+async fn seed(ctx: &Ctx) -> (String, String, String) {
+    let a = asset(ctx, "AAA").await;
+    let b = asset(ctx, "BBB").await;
+    let account = account(ctx, CostBasisMethod::WeightedAverage).await;
+    buy(ctx, &account, &a, "2024-01-15", 10, 50).await;
+    (account, a, b)
+}
+
+// SHX-020 / SHX-022 / SHX-024 — without cash, the shares received keep the whole cost given
+// up; the given position closes, nothing is realized and no cash moves.
+#[tokio::test]
+async fn shx_020_the_cost_given_up_moves_to_the_shares_received() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let cash_before = holding(&ctx, &account, CASH).await.0;
+
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+
+    assert_eq!(parts.len(), 2, "no cash part without cash paid");
+    assert_eq!(holding(&ctx, &account, &a).await, (0, micro(50), 0));
+    assert_eq!(
+        holding(&ctx, &account, &b).await,
+        (units(5), micro(100), 0),
+        "5 received at the 500 given up"
+    );
+    assert_eq!(holding(&ctx, &account, CASH).await.0, cash_before);
+}
+
+// SHX-021 — a cash part credits the cash and takes cost × cash ÷ (cash + value) of the cost;
+// the rest of the cost goes to the shares received.
+#[tokio::test]
+async fn shx_021_a_cash_part_takes_its_share_of_the_cost_and_realizes_the_rest() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let cash_before = holding(&ctx, &account, CASH).await.0;
+    let with_cash = ShareExchangeRequest {
+        cash_paid: Some(micro(100)),
+        value_received: Some(micro(200)),
+        ..request(&a, &b, 10, 4)
+    };
+
+    ctx.exchange
+        .record_share_exchange(&account, with_cash)
+        .await
+        .expect("recorded");
+
+    // value 4 × 200 = 800; share = floor(500 × 100 ÷ 900) = 55.555555; realized 44.444445.
+    let (_, _, realized) = holding(&ctx, &account, &a).await;
+    assert_eq!(
+        realized, 44_444_445,
+        "the cash part's result counts on the given holding"
+    );
+    let (quantity, average, _) = holding(&ctx, &account, &b).await;
+    assert_eq!(quantity, units(4));
+    assert_eq!(average, 111_111_111, "444.444445 over 4, rounded down");
+    assert_eq!(
+        holding(&ctx, &account, CASH).await.0,
+        cash_before + micro(100)
+    );
+}
+
+// SHX-023 — under FIFO the shares received keep the lots the given side took, each with its
+// date, scaled to the quantity and the cost received.
+#[tokio::test]
+async fn shx_023_under_fifo_the_shares_received_keep_the_lots_and_their_dates() {
+    let ctx = build_ctx().await;
+    let a = asset(&ctx, "AAA").await;
+    let b = asset(&ctx, "BBB").await;
+    let account = account(&ctx, CostBasisMethod::Fifo).await;
+    buy(&ctx, &account, &a, "2024-01-10", 2, 100).await;
+    buy(&ctx, &account, &a, "2024-02-10", 3, 200).await;
+
+    ctx.exchange
+        .record_share_exchange(&account, request(&a, &b, 5, 10))
+        .await
+        .expect("recorded");
+
+    let lots = ctx
+        .account_service
+        .holding_lots(&account, &b)
+        .await
+        .unwrap()
+        .lots;
+    let read: Vec<(String, i64)> = lots
+        .iter()
+        .map(|lot| (lot.acquired_on.clone(), lot.cost))
+        .collect();
+    assert_eq!(
+        read,
+        vec![
+            ("2024-01-10".to_string(), micro(200)),
+            ("2024-02-10".to_string(), micro(600)),
+        ]
+    );
+    assert_eq!(lots[0].quantity, "4");
+    assert_eq!(lots[1].quantity, "6");
+}
+
+// SHX-025 — a purchase of the given asset backdated before the exchange re-costs it: the
+// shares received follow.
+#[tokio::test]
+async fn shx_025_the_shares_received_follow_the_given_holding() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    ctx.exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+
+    buy(&ctx, &account, &a, "2024-01-20", 2, 80).await;
+
+    // 10 at 50 and 2 at 80: average 55; the exchange gives up 10 at 550.
+    assert_eq!(holding(&ctx, &account, &b).await.1, micro(110));
+    assert_eq!(holding(&ctx, &account, &a).await.0, units(2));
+}
+
+// SHX-012 — the quantity given is held on the date; a sale backdated before the exchange that
+// would leave its given side short is refused.
+#[tokio::test]
+async fn shx_012_the_quantity_given_is_held_and_stays_held() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+
+    let above = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 11, 5))
+        .await;
+    assert!(
+        matches!(
+            above,
+            Err(ShareExchangeError::Account(AccountError::Oversell { .. }))
+        ),
+        "{above:?}"
+    );
+
+    ctx.exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+    let backdated = ctx
+        .recording
+        .sell_holding(
+            &account,
+            a.clone(),
+            "2024-03-01".to_string(),
+            units(1),
+            micro(60),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await;
+    assert!(
+        matches!(backdated, Err(AccountError::CascadingOversell)),
+        "{backdated:?}"
+    );
+}
+
+// SHX-040 / SHX-050 — read as one, then cancelled as one: the given holding is back, the
+// received one gone; refused while a later sale of the asset received depends on it.
+#[tokio::test]
+async fn shx_040_an_exchange_is_read_and_cancelled_as_one() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+
+    let view = ctx.exchange.get_share_exchange(&id).await.expect("read");
+    assert_eq!(
+        (
+            view.asset_given_id.as_str(),
+            view.asset_received_id.as_str()
+        ),
+        (a.as_str(), b.as_str())
+    );
+    assert_eq!(
+        (view.cost_given, view.cost_received),
+        (micro(500), micro(500))
+    );
+    assert_eq!(view.note.as_deref(), Some("Merger"));
+
+    ctx.recording
+        .sell_holding(
+            &account,
+            b.clone(),
+            "2024-07-01".to_string(),
+            units(5),
+            micro(120),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .expect("sold");
+    let refused = ctx.exchange.cancel_share_exchange(&id).await;
+    assert!(
+        matches!(
+            refused,
+            Err(ShareExchangeError::Account(AccountError::CascadingOversell))
+        ),
+        "{refused:?}"
+    );
+
+    let sale = ctx
+        .account_service
+        .get_transactions(&account, &b)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|t| t.transaction_type == TransactionType::Sell)
+        .expect("sale");
+    ctx.recording
+        .cancel_transaction(&account, &sale.id)
+        .await
+        .expect("sale removed");
+    // Cancelling a part cancels the whole exchange.
+    let received_part = parts
+        .iter()
+        .find(|t| t.transaction_type == TransactionType::ShareExchangeReceived)
+        .expect("a received side");
+    ctx.recording
+        .cancel_transaction(&account, &received_part.id)
+        .await
+        .expect("cancelled");
+    assert_eq!(holding(&ctx, &account, &a).await.0, units(10));
+    assert_eq!(holding(&ctx, &account, &b).await.0, 0);
+    let unknown = ctx.exchange.get_share_exchange(&id).await;
+    assert!(matches!(
+        unknown,
+        Err(ShareExchangeError::Account(
+            AccountError::ShareExchangeNotFound
+        ))
+    ));
+}
+
+// SHX-011 / SHX-011A — the value defaults to the price recorded on the date; with cash and no value, given
+// or recorded, the exchange is refused.
+#[tokio::test]
+async fn shx_011_the_value_is_the_price_recorded_on_the_date() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let with_cash = ShareExchangeRequest {
+        cash_paid: Some(micro(100)),
+        ..request(&a, &b, 10, 4)
+    };
+
+    let missing = ctx
+        .exchange
+        .record_share_exchange(&account, with_cash.clone())
+        .await;
+    assert!(
+        matches!(
+            missing,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeValueMissing
+            ))
+        ),
+        "{missing:?}"
+    );
+
+    ctx.asset_service
+        .record_asset_price_in_micros(&b, "2024-06-01", micro(200))
+        .await
+        .unwrap();
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, with_cash)
+        .await
+        .expect("recorded");
+    let received = parts
+        .iter()
+        .find(|t| t.transaction_type == TransactionType::ShareExchangeReceived)
+        .expect("a received side");
+    assert_eq!(received.value_received, Some(micro(200)));
+    assert_eq!(received.total_amount, 444_444_445);
+}
+
+// SHX-010 — a rate other than one between the same currencies, one asset given for itself and
+// a Cash Asset are each refused.
+#[tokio::test]
+async fn shx_010_what_an_exchange_refuses() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+
+    let rate = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                cash_paid: Some(micro(100)),
+                cash_rate: Some(micro(2)),
+                value_received: Some(micro(200)),
+                ..request(&a, &b, 10, 4)
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            rate,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeRateNotOne
+            ))
+        ),
+        "{rate:?}"
+    );
+
+    let same = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &a, 10, 4))
+        .await;
+    assert!(
+        matches!(
+            same,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeSameAsset
+            ))
+        ),
+        "{same:?}"
+    );
+
+    let cash = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, CASH, 10, 4))
+        .await;
+    assert!(
+        matches!(
+            cash,
+            Err(ShareExchangeError::UseCase(
+                ShareExchangeTask::ShareExchangeOfCash
+            ))
+        ),
+        "{cash:?}"
+    );
+}
+
+// SHX-031 — a part of an exchange is not corrected through the transactions' modification:
+// it is refused, and stays a part of its exchange.
+#[tokio::test]
+async fn shx_031_a_part_is_not_corrected_alone() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+    let received = parts
+        .iter()
+        .find(|t| t.transaction_type == TransactionType::ShareExchangeReceived)
+        .expect("a received side");
+
+    let refused = ctx
+        .recording
+        .correct_transaction(
+            &account,
+            &received.id,
+            "2024-06-01".to_string(),
+            units(6),
+            micro(100),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await;
+    assert!(
+        matches!(refused, Err(AccountError::PartOfShareExchange)),
+        "{refused:?}"
+    );
+    let id = received.share_exchange_id.clone().expect("linked");
+    let view = ctx
+        .exchange
+        .get_share_exchange(&id)
+        .await
+        .expect("still one");
+    assert_eq!(view.quantity_received, units(5));
+}
+
+// SHX-029 — recording an exchange, and cancelling it, each publish `TransactionUpdated` once.
+#[tokio::test]
+async fn shx_029_an_exchange_is_announced_once() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let mut rx = ctx.bus.subscribe();
+    let updated = |events: Vec<Event>| {
+        events
+            .into_iter()
+            .filter(|e| *e == Event::TransactionUpdated)
+            .count()
+    };
+
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+    assert_eq!(updated(rx.drain()), 1, "recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+    ctx.exchange
+        .cancel_share_exchange(&id)
+        .await
+        .expect("cancelled");
+    assert_eq!(updated(rx.drain()), 1, "cancelled");
+}
+
+// SHX-040 — a cancellation that leaves a dividend of the asset received before any holding,
+// or a later withdrawal short of the cash part's cash, is refused.
+#[tokio::test]
+async fn shx_040_a_cancellation_leaving_a_dividend_or_a_debit_short_is_refused() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+    ctx.recording
+        .record_dividend(
+            &account,
+            b.clone(),
+            "2024-07-01".to_string(),
+            micro(10),
+            micro(1),
+            None,
+        )
+        .await
+        .expect("dividend");
+    let dividend = ctx.exchange.cancel_share_exchange(&id).await;
+    assert!(
+        matches!(
+            dividend,
+            Err(ShareExchangeError::Account(
+                AccountError::DividendBeforeHolding
+            ))
+        ),
+        "{dividend:?}"
+    );
+
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let with_cash = ShareExchangeRequest {
+        cash_paid: Some(micro(100)),
+        value_received: Some(micro(200)),
+        ..request(&a, &b, 10, 4)
+    };
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, with_cash)
+        .await
+        .expect("recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+    let balance = holding(&ctx, &account, CASH).await.0;
+    ctx.recording
+        .record_withdrawal(&account, "2024-07-01".to_string(), balance, None)
+        .await
+        .expect("everything withdrawn");
+    let short = ctx.exchange.cancel_share_exchange(&id).await;
+    assert!(
+        matches!(
+            short,
+            Err(ShareExchangeError::Account(
+                AccountError::InsufficientCash { .. }
+            ))
+        ),
+        "{short:?}"
+    );
+}
+
+// SHX-011 — a value in another currency takes the rate given, else the stored rate of the
+// date; with neither it is refused.
+#[tokio::test]
+async fn shx_011_a_value_in_another_currency_needs_its_rate() {
+    let ctx = build_ctx().await;
+    let a = asset(&ctx, "AAA").await;
+    let b = asset_in(&ctx, "BBB", "USD").await;
+    let account = account(&ctx, CostBasisMethod::WeightedAverage).await;
+    buy(&ctx, &account, &a, "2024-01-15", 10, 50).await;
+    let valued = ShareExchangeRequest {
+        cash_paid: Some(micro(100)),
+        value_received: Some(micro(250)),
+        ..request(&a, &b, 10, 4)
+    };
+
+    let missing = ctx
+        .exchange
+        .record_share_exchange(&account, valued.clone())
+        .await;
+    assert!(
+        matches!(
+            missing,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeRateMissing { .. }
+            ))
+        ),
+        "{missing:?}"
+    );
+
+    let parts = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                value_rate: Some(800_000),
+                ..valued
+            },
+        )
+        .await
+        .expect("recorded");
+    // value 4 × 250 USD × 0.8 = 800 EUR; share = floor(500 × 100 ÷ 900) = 55.555555.
+    let received = parts
+        .iter()
+        .find(|t| t.transaction_type == TransactionType::ShareExchangeReceived)
+        .expect("a received side");
+    assert_eq!(received.total_amount, 444_444_445);
+    assert_eq!(received.exchange_rate, 800_000);
+}
+
+// SHX-025 — a chain: the asset received is exchanged again, and a write before the first
+// exchange reaches the last asset received.
+#[tokio::test]
+async fn shx_025_a_chain_of_exchanges_follows_to_its_end() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let c = asset(&ctx, "CCC").await;
+    ctx.exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("first");
+    ctx.exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                date: "2024-08-01".to_string(),
+                ..request(&b, &c, 5, 20)
+            },
+        )
+        .await
+        .expect("second");
+
+    buy(&ctx, &account, &a, "2024-01-20", 2, 80).await;
+
+    // A gives up 10 at 550, B then 5 at 550: C holds 20 at 27.5.
+    assert_eq!(
+        holding(&ctx, &account, &c).await,
+        (units(20), 27_500_000, 0)
+    );
+}
+
+// SHX-025 / CBM-030 — a change of method re-costs an exchange: under FIFO the shares received
+// keep the lots of the shares given up.
+#[tokio::test]
+async fn shx_025_a_change_of_method_re_costs_the_exchange() {
+    let ctx = build_ctx().await;
+    let a = asset(&ctx, "AAA").await;
+    let b = asset(&ctx, "BBB").await;
+    let account = account(&ctx, CostBasisMethod::WeightedAverage).await;
+    buy(&ctx, &account, &a, "2024-01-10", 2, 100).await;
+    buy(&ctx, &account, &a, "2024-02-10", 3, 200).await;
+    ctx.exchange
+        .record_share_exchange(&account, request(&a, &b, 2, 4))
+        .await
+        .expect("recorded");
+    // Weighted average: 2 of A at 160 → B costs 320.
+    assert_eq!(holding(&ctx, &account, &b).await.1, micro(80));
+
+    ctx.account_service
+        .change_cost_basis_method(&account, CostBasisMethod::Fifo)
+        .await
+        .expect("changed");
+
+    // FIFO: the 2 given are the oldest, bought at 100 → B costs 200, dated 2024-01-10.
+    assert_eq!(holding(&ctx, &account, &b).await.1, micro(50));
+    let lots = ctx
+        .account_service
+        .holding_lots(&account, &b)
+        .await
+        .unwrap()
+        .lots;
+    assert_eq!(lots.len(), 1);
+    assert_eq!(lots[0].acquired_on, "2024-01-10");
+}
+
+// SHX-010 / SHX-010A — an unknown asset, an archived one, a rate other than one for a value in the
+// account's own currency and a rate for a cash part the exchange does not have are refused.
+#[tokio::test]
+async fn shx_010_more_of_what_an_exchange_refuses() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+
+    let unknown = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, "no-such-asset", 10, 5))
+        .await;
+    assert!(
+        matches!(
+            unknown,
+            Err(ShareExchangeError::UseCase(
+                ShareExchangeTask::AssetNotFound
+            ))
+        ),
+        "{unknown:?}"
+    );
+
+    let rate = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                value_rate: Some(micro(2)),
+                ..request(&a, &b, 10, 5)
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            rate,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeRateNotOne
+            ))
+        ),
+        "{rate:?}"
+    );
+
+    let without_cash = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                cash_rate: Some(micro(1)),
+                ..request(&a, &b, 10, 5)
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            without_cash,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeRateWithoutCash
+            ))
+        ),
+        "{without_cash:?}"
+    );
+
+    ctx.asset_service.archive_asset(&b).await.unwrap();
+    let archived = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await;
+    assert!(
+        matches!(
+            archived,
+            Err(ShareExchangeError::UseCase(
+                ShareExchangeTask::ArchivedAsset
+            ))
+        ),
+        "{archived:?}"
+    );
+}
+
+// SHX-011A — without a cash part, a price in another currency with no stored rate leaves the
+// value none instead of refusing what nothing typed.
+#[tokio::test]
+async fn shx_011a_a_default_price_without_its_rate_leaves_no_value() {
+    let ctx = build_ctx().await;
+    let a = asset(&ctx, "AAA").await;
+    let b = asset_in(&ctx, "BBB", "USD").await;
+    let account = account(&ctx, CostBasisMethod::WeightedAverage).await;
+    buy(&ctx, &account, &a, "2024-01-15", 10, 50).await;
+    ctx.asset_service
+        .record_asset_price_in_micros(&b, "2024-06-01", micro(250))
+        .await
+        .unwrap();
+
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 4))
+        .await
+        .expect("recorded");
+
+    let received = parts
+        .iter()
+        .find(|t| t.transaction_type == TransactionType::ShareExchangeReceived)
+        .expect("a received side");
+    assert_eq!(received.value_received, None);
+    assert_eq!(received.total_amount, micro(500));
+}

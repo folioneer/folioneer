@@ -54,6 +54,8 @@ pub mod rate_history_backfill;
 pub mod rate_refresh;
 /// Scheduled Price Fetch: daily download of closing prices and exchange rates, even while the app is closed (SPF spec).
 pub mod scheduled_fetch;
+/// Share exchange: one asset given for another within an account, its cost moved (SHX spec).
+pub mod share_exchange;
 /// Shared stateless valuation helpers reused across performance/summary use cases — owned by neither.
 pub mod shared;
 /// Transfer: a holding moved from one account to another at its cost (TRF spec).

@@ -432,8 +432,13 @@ fn changes_taken(kind: TransactionType) -> &'static [&'static str] {
         | TransactionType::ManagementFee
         | TransactionType::Interest
         | TransactionType::WriteOff => &["quantity"],
-        // TRF-031 — a part of a transfer is corrected as its transfer, never alone.
-        TransactionType::TransferOut | TransactionType::TransferIn => &[],
+        // TRF-031, SHX-031 — a part of a transfer or of a share exchange is corrected as the
+        // operation it belongs to, never alone.
+        TransactionType::TransferOut
+        | TransactionType::TransferIn
+        | TransactionType::ShareExchangeGiven
+        | TransactionType::ShareExchangeReceived
+        | TransactionType::ShareExchangeCash => &[],
     }
 }
 
@@ -2141,6 +2146,32 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
             "this is part of a transfer: correct the transfer".to_string()
         }
         AccountError::TransferNotFound => "the transfer no longer exists".to_string(),
+        AccountError::ShareExchangeSameAsset => {
+            "a share exchange gives one asset for another".to_string()
+        }
+        AccountError::ShareExchangeRateNotOne => {
+            "the currencies are the same: the share exchange's rate is 1".to_string()
+        }
+        AccountError::ShareExchangeRateMissing {
+            from_currency,
+            to_currency,
+        } => format!("no rate from {from_currency} to {to_currency} on the exchange's date"),
+        AccountError::ShareExchangeValueMissing => {
+            "a share exchange with cash paid needs the value of the shares received".to_string()
+        }
+        AccountError::ShareExchangeCashConvertsToNothing => {
+            "the cash paid converts to nothing in the account's currency".to_string()
+        }
+        AccountError::ShareExchangeValueConvertsToNothing => {
+            "the value of the shares received converts to nothing".to_string()
+        }
+        AccountError::ShareExchangeNotFound => "the share exchange no longer exists".to_string(),
+        AccountError::ShareExchangeRateWithoutCash => {
+            "a share exchange without cash paid takes no rate for it".to_string()
+        }
+        AccountError::PartOfShareExchange => {
+            "this is part of a share exchange: correct the exchange".to_string()
+        }
         AccountError::OpeningBalanceOnCashAsset => {
             "an opening balance cannot be recorded on cash".to_string()
         }

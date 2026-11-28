@@ -156,7 +156,7 @@ The asset-mutation commands (`update_asset`, `archive_asset`, `unarchive_asset`,
 
 **CSH-043 — Purchase delete returns cash (backend)**: Deleting a Purchase (TRX-034) triggers replay; cash holding rises by the deleted total. Always safe — never violates CSH-080.
 
-**CSH-050 — Sell credits cash (backend)**: Recording a Sell via `sell_holding` (SEL-024) — in addition to its existing effect on the sold asset's holding — credits the account's always-present Cash Holding by `total_amount` (CSH-012).
+**CSH-050 — Sell credits cash (backend)**: Recording a Sell via `sell_holding` (SEL-024) — in addition to its existing effect on the sold asset's holding — credits the account's always-present Cash Holding by `total_amount` (CSH-012). A share exchange's cash part credits it the same way, by its `total_amount` (SHX-021).
 
 **CSH-051 — Sell delete and edit replay (backend)**: Edits and deletes of Sell transactions (SEL-031, SEL-033) trigger the same chronological replay across both the sold-asset holding and the Cash Holding. A delete that would leave any later Purchase in violation of CSH-080 is rejected with `InsufficientCash`, mirroring CSH-024.
 

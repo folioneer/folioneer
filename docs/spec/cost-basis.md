@@ -50,11 +50,11 @@ Under FIFO, the units one transaction brought into a holding, or that a transfer
 
 ### Creation (020–029)
 
-**CBM-020 — What brings a lot in (backend)**: Under FIFO, each purchase and opening balance brings one lot in, dated the transaction's date, at its `total_amount`; free shares (FSD-022) and interest on an asset line (INT-024) bring one lot in at no cost; a transfer in brings the lots CBM-024 says.
+**CBM-020 — What brings a lot in (backend)**: Under FIFO, each purchase and opening balance brings one lot in, dated the transaction's date, at its `total_amount`; free shares (FSD-022) and interest on an asset line (INT-024) bring one lot in at no cost; a transfer in brings the lots CBM-024 says, and a share exchange's received side those SHX-023 says.
 
 **CBM-021 — The order of the lots (backend)**: Lots are ordered by acquisition date, then in the order the replay meets them (TRX-036).
 
-**CBM-022 — What leaves takes the oldest lots first (backend)**: Under FIFO: (a) a sale, a write-off (WOF-020) and a transfer out (TRF-020) take their quantity from the oldest lots first; (b) a lot taken whole leaves with its whole cost, a lot taken in part with its cost in proportion to the units taken, rounded down, the rest staying with its units still held; (c) a sale's realized P&L is its `total_amount` minus the cost of the units it took; (d) a write-off's is minus that cost (WOF-021); (e) a transfer out moves that cost and realizes nothing (TRF-023).
+**CBM-022 — What leaves takes the oldest lots first (backend)**: Under FIFO: (a) a sale, a write-off (WOF-020), a transfer out (TRF-020) and a share exchange's given side (SHX-020) take their quantity from the oldest lots first; (b) a lot taken whole leaves with its whole cost, a lot taken in part with its cost in proportion to the units taken, rounded down, the rest staying with its units still held; (c) a sale's realized P&L is its `total_amount` minus the cost of the units it took; (d) a write-off's is minus that cost (WOF-021); (e) a transfer out and a share exchange's given side move that cost and realize nothing (TRF-023, SHX-020).
 
 **CBM-023 — A fee in units shrinks every lot (backend)**: Under FIFO, a management fee taken in units (FEE-023) takes from every lot the same share of its units, each lot keeping its cost; nothing is realized and the holding's cost is unchanged, as under the weighted average (owner, 2026-11-07, on #514). Each lot's units kept are rounded down, and the units that rounding leaves over go to the most recent lot, so the lots add up to the quantity FEE-028 computes.
 
@@ -70,7 +70,7 @@ Under FIFO, the units one transaction brought into a holding, or that a transfer
 
 ### Updates and Status Changes (030–039)
 
-**CBM-030 — Changing the method (backend)**: The owner can change an account's method. (a) The change replays every holding of the account under the new method: every sale's and write-off's realized P&L, every holding's average price and every transfer out's cost are recomputed, and a transfer in that a recomputed transfer out feeds is re-costed as TRF-025 says. (b) The change and what it recomputes are saved together, or nothing is. (c) An unknown account is rejected with a specific error. (d) The change is signaled by `AccountUpdated` and `TransactionUpdated`.
+**CBM-030 — Changing the method (backend)**: The owner can change an account's method. (a) The change replays every holding of the account under the new method: every sale's and write-off's realized P&L, every holding's average price and every transfer out's cost are recomputed, and a transfer in that a recomputed transfer out feeds is re-costed as TRF-025 says. (b) The change and what it recomputes are saved together, or nothing is. (c) An unknown account is rejected with a specific error. (d) The change is signaled by `AccountUpdated` and `TransactionUpdated`. A share exchange of the account is re-costed with it (SHX-025).
 
 **CBM-030A — Who changes it (backend)**: An AI agent and the command line cannot change an account's method, nor choose one at creation: an account an AI agent creates takes the one CBM-011 says; no tool or command of theirs offers it.
 
