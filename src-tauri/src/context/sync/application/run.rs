@@ -1348,7 +1348,11 @@ mod tests {
             "#928: the change no longer waits for a state received before the upgrade"
         );
         assert_eq!(report.applied_changes, 1, "the user's rename prevails");
-        assert!(state_repo.list_held_back().await.unwrap().is_empty());
+        let still_held = state_repo.list_held_back().await.expect("held back read");
+        assert!(
+            still_held.is_empty(),
+            "the released change leaves the table"
+        );
     }
 
     // CFR-032 / CFR-060 (#731) — an account's removal arrives over its children this device
