@@ -60,6 +60,7 @@ const JOURNAL: AccountJournal = {
         session_started_at: "2026-10-09T14:32:00+02:00",
       },
       transfer_account_id: null,
+      share_exchange_asset_id: null,
     },
     {
       transaction: tx({ id: "a", asset_id: "asset-1", date: "2024-01-01" }),
@@ -68,6 +69,7 @@ const JOURNAL: AccountJournal = {
       cash_balance: 400 * MICRO,
       recorded_by: null,
       transfer_account_id: null,
+      share_exchange_asset_id: null,
     },
   ],
   asset_ids: ["asset-1", "asset-2"],
@@ -185,6 +187,7 @@ describe("useAccountJournal", () => {
             ...JOURNAL.rows[1],
             transaction: tx({ id: "out", transaction_type: "TransferOut", transfer_id: "trf-1" }),
             transfer_account_id: "account-2",
+            share_exchange_asset_id: null,
           },
         ],
       },

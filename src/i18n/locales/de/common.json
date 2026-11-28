@@ -653,6 +653,9 @@
     "action_transfer": "Übertragen",
     "type_transferout": "Übertrag (Ausgang)",
     "type_transferin": "Übertrag (Eingang)",
+    "type_shareexchangegiven": "Umtausch (Abgang)",
+    "type_shareexchangereceived": "Umtausch (Zugang)",
+    "type_shareexchangecash": "Barausgleich (Umtausch)",
     "added_deposit": "Hinzugefügte Einzahlung",
     "added_deposit_hint": "Von einem Kontoimport hinzugefügt, um einen Kauf zu finanzieren"
   },

@@ -594,6 +594,8 @@ struct Transaction {
     added_deposit: bool,            // IMP-051, IMP-051A — true on a deposit an import added before a purchase; kept by a correction
     split_factor: Option<i64>,      // SPL-010 — micros; a split's factor; None on every other type
     dividend_amount: Option<i64>,   // DIV-023 — micros, in the currency it was entered in; a dividend's net amount; None on every other type
+    share_exchange_id: Option<String>, // SHX-050 — the share exchange this is a part of; None on every other transaction
+    value_received: Option<i64>,    // SHX-011 — on a received side, the value of one share received, in the received asset's currency (micros), its rate the side's exchange_rate (1_000_000 without a value), or None when the exchange carries none; None on every other transaction
 }
 ```
 
@@ -900,6 +902,7 @@ struct JournalRow {
     cash_balance: i64,
     recorded_by: Option<AgentRecording>,    // None when this computer holds no mark: the owner's own, or one an agent recorded on another computer (AGT-045)
     transfer_account_id: Option<String>,    // a part of a transfer: the transfer's other account; None otherwise, and for a part left alone (TRF-062)
+    share_exchange_asset_id: Option<String>, // a part of a share exchange: the asset on its other side; None otherwise (SHX-050)
 }
 struct AgentRecording {
     agent: String,              // the agent's name, cleaned (AGT-037)
@@ -946,6 +949,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-11-28 — #961 (SHX-050): `Transaction` gains `share_exchange_id` and `value_received`; `JournalRow` gains `share_exchange_asset_id`, the asset on a part's other side. No command changed.
 - 2026-11-28 — #957 (SHX): `TransactionType` gains `ShareExchangeGiven`, `ShareExchangeReceived` and `ShareExchangeCash`; `AccountError` gains `PartOfShareExchange` (refused by `correct_transaction`), `ShareExchangeRateWithoutCash`, `ShareExchangeSameAsset`, `ShareExchangeRateNotOne`, `ShareExchangeRateMissing { from_currency, to_currency }`, `ShareExchangeValueMissing`, `ShareExchangeCashConvertsToNothing`, `ShareExchangeValueConvertsToNothing` and `ShareExchangeNotFound`. `cancel_transaction` removes the whole share exchange a part belongs to. No command added: the agent connection (#522) and the window (#521) follow. Data format version 21 (SYN-038).
 - 2026-11-22 — #921: `update_account` gains `CurrencyNotChangeable` (ACC-002A, an account's currency fixed once created); the Cash Holding comments name the as-of view too (CSH-090, #911).
 - 2026-11-22 — #649: `AccountDetailsResponse.total_capital_brought_in` counts a transfer in at its cost and takes a transfer out off (ACD-058, TRF-026). No command, argument or error changed.

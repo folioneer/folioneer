@@ -162,6 +162,8 @@ const editWithdrawal = {
   added_deposit: false,
   split_factor: null,
   dividend_amount: null,
+  share_exchange_id: null,
+  value_received: null,
 } as const;
 
 describe("useWithdrawalTransaction — edit mode (CSH-111)", () => {

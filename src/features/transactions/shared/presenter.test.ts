@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Transaction } from "@/bindings";
 import {
   deleteConfirmKey,
   toTransactionRow,
@@ -29,6 +30,8 @@ const openingBalanceTx = {
   added_deposit: false,
   split_factor: null,
   dividend_amount: null,
+  share_exchange_id: null,
+  value_received: null,
 };
 
 describe("toTransactionRow — OpeningBalance", () => {
@@ -72,6 +75,8 @@ describe("toTransactionRow — cash transactions (CSH-101)", () => {
     added_deposit: false,
     split_factor: null,
     dividend_amount: null,
+    share_exchange_id: null,
+    value_received: null,
   };
   const withdrawalTx = { ...depositTx, transaction_type: "Withdrawal" as const, id: "tx-wd" };
 
@@ -116,6 +121,8 @@ describe("toTransactionRow — FreeShares (FSD-022/050)", () => {
     added_deposit: false,
     split_factor: null,
     dividend_amount: null,
+    share_exchange_id: null,
+    value_received: null,
   };
 
   // FSD-050 — type field carries "FreeShares" so the component can build the i18n key
@@ -168,6 +175,8 @@ describe("toTransactionRow — WriteOff (WOF-057)", () => {
         added_deposit: false,
         split_factor: null,
         dividend_amount: null,
+        share_exchange_id: null,
+        value_received: null,
       },
       "Bitcoin",
       "Wallet",
@@ -197,6 +206,8 @@ describe("toTransactionRow — WriteOff (WOF-057)", () => {
         added_deposit: false,
         split_factor: null,
         dividend_amount: null,
+        share_exchange_id: null,
+        value_received: null,
       },
       "Apple",
       "Wallet",
@@ -226,6 +237,8 @@ const splitTx = (factorMicros: number) => ({
   transfer_id: null,
   added_deposit: false,
   dividend_amount: null,
+  share_exchange_id: null,
+  value_received: null,
 });
 
 describe("toTransactionRow — a quantity's decimals (TXL-025)", () => {
@@ -273,6 +286,8 @@ describe("toTransactionRow — Dividend (DIV-023)", () => {
       transaction_type: "Dividend" as const,
       split_factor: null,
       dividend_amount: 2_500_000,
+      share_exchange_id: null,
+      value_received: null,
     };
     expect(toTransactionRow(dividend, "Asset", "Account").quantity).toBe("2,500");
   });
@@ -285,6 +300,8 @@ describe("toTransactionRow — Dividend (DIV-023)", () => {
       transaction_type: "Dividend" as const,
       split_factor: null,
       dividend_amount: 2_500_000,
+      share_exchange_id: null,
+      value_received: null,
       realized_pnl: null,
     };
     const row = toTransactionRow(dividend, "Asset", "Account");
@@ -443,5 +460,52 @@ describe("toTransactionRow — parts of a transfer (TRF-056, TRF-057)", () => {
     expect(deleteConfirmKey(part("TransferIn", "trf-1"))).toBe("transfer.delete_confirm_message");
     expect(deleteConfirmKey(part("WriteOff", null))).toBe("transaction.delete_confirm_message");
     expect(deleteConfirmKey(undefined)).toBe("transaction.delete_confirm_message");
+  });
+});
+
+describe("toTransactionRow — a share exchange's parts", () => {
+  const part = (
+    type: "ShareExchangeGiven" | "ShareExchangeReceived" | "ShareExchangeCash",
+    over: Partial<Transaction> = {},
+  ): Transaction => ({
+    ...openingBalanceTx,
+    id: `tx-${type}`,
+    transaction_type: type,
+    share_exchange_id: "shx-1",
+    ...over,
+  });
+
+  // SHX-050 — each part reads as its type; a side carries its cost per unit and its cost, as
+  // a transfer's side does; the cash part its cash and realized result.
+  it("SHX-050: each part reads as its type with its own figures", () => {
+    const received = toTransactionRow(
+      part("ShareExchangeReceived", {
+        quantity: "4",
+        unit_price: 111 * MICRO,
+        total_amount: 444 * MICRO,
+        value_received: 250 * MICRO,
+      }),
+      "New Co",
+      "Depot",
+    );
+    expect(received.type).toBe("ShareExchangeReceived");
+    expect([received.unitPrice, received.totalAmount]).toEqual([
+      toTransactionRow(part("ShareExchangeGiven", { unit_price: 111 * MICRO }), "", "").unitPrice,
+      toTransactionRow(part("ShareExchangeGiven", { total_amount: 444 * MICRO }), "", "")
+        .totalAmount,
+    ]);
+    expect(received.realizedPnl).toBeNull();
+    const cash = toTransactionRow(
+      part("ShareExchangeCash", {
+        quantity: "0",
+        total_amount: 100 * MICRO,
+        realized_pnl: 44 * MICRO,
+      }),
+      "Old Co",
+      "Depot",
+    );
+    expect(cash.type).toBe("ShareExchangeCash");
+    expect(cash.realizedPnlRaw).toBe(44 * MICRO);
+    expect(cash.transferAccount).toBeNull();
   });
 });
