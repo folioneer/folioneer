@@ -3,7 +3,7 @@
 //! group removed as one.
 //!
 //! Exercises the full stack through the public `folioneer_lib` API:
-//! `ShareExchangeUseCase` → `AccountService` / `AssetService` / `CurrencyService` → real
+//! `HoldingTransactionUseCase` → `AccountService` / `AssetService` → real
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
 use folioneer_lib::context::account::{

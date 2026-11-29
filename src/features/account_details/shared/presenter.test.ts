@@ -1392,7 +1392,6 @@ describe("share exchange form messages (#521)", () => {
     cash_realized: 19_070_000,
     value_received: 31_500_000,
     spin_off_percentage: null,
-    operation_group_id: null,
     value_rate: 1_000_000,
     spin_off: false,
     note: null,

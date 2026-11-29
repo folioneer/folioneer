@@ -26,7 +26,9 @@ Figures follow TRX-024. Every amount is in the account's currency unless said ot
 | `operation_group_id` | Optional: shared by the lines of one operation recorded together — a Fraction and its split, free shares or exchange (FRA-012). |
 | `note`               | Optional free text.                                                                                                             |
 
-`operation_group_id` is a field of every transaction: none unless the line was recorded as part of a group (FRA-024).
+`operation_group_id` is a field of every transaction: none unless the line was recorded as part of a group (FRA-013, FRA-024).
+
+> A Fraction's `exchange_rate` is fixed at one and its `fees` at zero: neither is typed (FRA-010, FRA-030).
 
 ---
 
@@ -74,7 +76,7 @@ Figures follow TRX-024. Every amount is in the account's currency unless said ot
 
 ## Cross-amendments
 
-Amended in their own spec: TXL-060, TRX-021, ACD-043, EXP-020, EXP-026, EXP-031, EXP-032, SYN-038 (this PR); the others, which name a sale where a Fraction counts as one, with the group's recording (#525's second PR).
+Amended in their own spec: TXL-060, AGT-070, TRX-021, ACD-043, EXP-020, EXP-026, EXP-031, EXP-032, SYN-038 (this PR); the others, which name a sale where a Fraction counts as one, with the group's recording (#525's second PR).
 
 - **TRX-031, TRX-034** — a Fraction is corrected and removed as a transaction (FRA-030, FRA-040).
 - **SEL-012, SEL-021, SEL-024, SEL-032, SEL-033, ACD-043, TRX-030** — a Fraction takes units as a sale and counts in the holding's realized result (FRA-011, FRA-020, FRA-021).
