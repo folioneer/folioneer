@@ -1,5 +1,6 @@
-import { microPerUnit, microToFieldDecimal, quantityToFieldDecimal } from "@/lib/microUnits";
+import { microToFieldDecimal, quantityToFieldDecimal } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
+import { shareExchangeAveragePriceMicro } from "../shared/presenter";
 import { ShareExchangeModal } from "./ShareExchangeModal";
 import { useShareExchangeEdit } from "./useShareExchangeEdit";
 
@@ -43,7 +44,7 @@ export function ShareExchangeEditModal({
         assetReference: given?.reference ?? "",
         assetCurrency: given?.currency ?? "",
         heldQuantity,
-        averagePriceMicro: microPerUnit(exchange.cost_given, exchange.quantity_given),
+        averagePriceMicro: shareExchangeAveragePriceMicro(exchange),
         accountName: account?.name ?? "",
         accountCurrency: account?.currency ?? "",
       }}

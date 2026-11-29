@@ -940,6 +940,14 @@ export function transferAveragePriceMicro(transfer: TransferView): number {
 }
 
 /**
+ * SHX-030 — an exchange's average price as its edit form shows it: the cost given up over the
+ * quantity given up, as the transfer's is (TRF-057).
+ */
+export function shareExchangeAveragePriceMicro(exchange: ShareExchangeView): number {
+  return microPerUnit(exchange.cost_given, exchange.quantity_given);
+}
+
+/**
  * WOF-058 — the average price a recorded write-off left at: the cost it took out over its
  * quantity, micro-units, rounded down; 0 for no quantity.
  */
