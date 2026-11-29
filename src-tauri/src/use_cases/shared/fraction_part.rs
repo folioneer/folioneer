@@ -8,6 +8,7 @@ use specta::Type;
 
 /// FRA-024 — the fraction sold with a split, free shares or a share exchange.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
 pub struct FractionPartDTO {
     /// The fraction, below one share, as decimal text.
     pub quantity: String,

@@ -5357,20 +5357,8 @@ fn join_with_fraction(
     fraction: FractionPart,
 ) -> Result<(Vec<Transaction>, Transaction), AccountError> {
     let operation_group_id = Uuid::new_v4().to_string();
-    let paid_on = fraction.date.unwrap_or(date.clone());
-    // FRA-024B — paid on or after its operation's date (owner, 2026-11-29).
-    if paid_on < date {
-        return Err(AccountError::FractionBeforeItsOperation);
-    }
     let sold = account
-        .record_fraction(
-            asset_id,
-            paid_on,
-            fraction.quantity,
-            fraction.cash,
-            Some(operation_group_id.clone()),
-            None,
-        )
+        .record_fraction_of_operation(asset_id, &date, fraction, &operation_group_id)
         .map_err(to_holding_tx_error)?
         .clone();
     account.join_group(&ids, &operation_group_id);

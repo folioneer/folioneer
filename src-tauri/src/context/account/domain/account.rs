@@ -1,7 +1,7 @@
 use super::cost_basis::{CarriedLot, CostBasis, LotTake, MICRO};
 use super::country::CostBasisMethod;
 use super::fee_schedule::{FeeCatchUpPosition, FeeSchedule};
-use super::fraction::FractionView;
+use super::fraction::{FractionPart, FractionView};
 use super::holding::{Holding, HoldingAsOfReconstruction, HoldingSnapshot, StockSplitPosition};
 use super::holding_note::HoldingNote;
 use super::journal::CashEffect;
@@ -618,6 +618,30 @@ impl Account {
             None, // realized_pnl computed below
         )?;
         self.place_sale(tx)
+    }
+
+    /// FRA-024 / FRA-024B — the Fraction of an operation dated `operation_date`, in its group
+    /// `operation_group_id`: paid on its own date or the operation's, never before it (owner,
+    /// 2026-11-29), and with no note.
+    pub fn record_fraction_of_operation(
+        &mut self,
+        asset_id: String,
+        operation_date: &str,
+        fraction: FractionPart,
+        operation_group_id: &str,
+    ) -> Result<&Transaction> {
+        let paid_on = fraction.date.unwrap_or_else(|| operation_date.to_string());
+        if paid_on.as_str() < operation_date {
+            return Err(AccountError::FractionBeforeItsOperation.into());
+        }
+        self.record_fraction(
+            asset_id,
+            paid_on,
+            fraction.quantity,
+            fraction.cash,
+            Some(operation_group_id.to_string()),
+            None,
+        )
     }
 
     /// SEL-020 to SEL-024 — places a sale or a Fraction (FRA-020, FRA-021): its asset replayed
