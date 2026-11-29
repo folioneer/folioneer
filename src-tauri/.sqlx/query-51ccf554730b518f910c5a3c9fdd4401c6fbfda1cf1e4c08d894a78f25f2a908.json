@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price,\n                  exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id,\n                  added_deposit AS \"added_deposit: bool\", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage\n           FROM transactions WHERE account_id = ?\n           ORDER BY date ASC, created_at ASC, id ASC",
+  "query": "SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS \"added_deposit: bool\", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id FROM transactions WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -112,6 +112,11 @@
         "name": "spin_off_percentage",
         "ordinal": 21,
         "type_info": "Integer"
+      },
+      {
+        "name": "operation_group_id",
+        "ordinal": 22,
+        "type_info": "Text"
       }
     ],
     "parameters": {
@@ -139,8 +144,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "ac60a9596301d940e1790003ed22012e70c524aba075a45be0935415c3a4b8ea"
+  "hash": "51ccf554730b518f910c5a3c9fdd4401c6fbfda1cf1e4c08d894a78f25f2a908"
 }

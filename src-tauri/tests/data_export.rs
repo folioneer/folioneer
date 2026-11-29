@@ -313,7 +313,7 @@ async fn exp_032_the_json_file_holds_every_table() {
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
     assert_eq!(value["format"], "folioneer-export");
-    assert_eq!(value["version"], 5);
+    assert_eq!(value["version"], 6);
     assert_eq!(value["accounts"].as_array().map(Vec::len), Some(2));
     assert_eq!(value["transactions"].as_array().map(Vec::len), Some(8));
     let deposit = &value["transactions"][0];
@@ -577,7 +577,7 @@ async fn exp_031_an_account_s_holder_is_exported_in_both_formats() {
         .expect("exported");
     let written = read(Path::new(&json.written_to));
     let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
-    assert_eq!(value["version"], 5);
+    assert_eq!(value["version"], 6);
     assert_eq!(value["accounts"][0]["name"], "Joint");
     assert_eq!(value["accounts"][0]["holder"], "Alice, Bob");
     assert_eq!(value["accounts"][1]["holder"], serde_json::Value::Null);
@@ -627,7 +627,7 @@ async fn exp_027_the_exchange_rates_are_exported() {
         .expect("exported");
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
-    assert_eq!(value["version"], 5);
+    assert_eq!(value["version"], 6);
     let rates: Vec<(String, String, String, String)> = value["rates"]
         .as_array()
         .expect("rates")
@@ -964,7 +964,7 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
     let header = read(&Path::new(&csv.written_to).join("transactions.csv"));
     assert!(
         header.lines().next().expect("a header").contains(
-            ",transfer_id,share_exchange_id,value_received,spin_off_percentage,added_deposit,"
+            ",transfer_id,share_exchange_id,value_received,spin_off_percentage,operation_group_id,added_deposit,"
         ),
         "the three columns after transfer_id (SHX-053)"
     );
@@ -1050,4 +1050,79 @@ async fn exp_031_a_spin_off_is_exported_with_its_percentage() {
     assert_eq!(lots.len(), 1);
     assert_eq!(lots[0]["quantity_taken"], "0");
     assert_eq!(lots[0]["cost_taken"], "62.5");
+}
+
+// FRA-051 / EXP-031 / EXP-026 — a Fraction is exported as a sale: its fraction, unit price,
+// the cash credited and its realized result, its operation group, and under FIFO the lot it
+// took.
+#[tokio::test]
+async fn fra_051_a_fraction_is_exported_as_a_sale() {
+    let p = portfolio().await;
+    let acme = asset(&p, "Acme World", "ACM", "FR0000000010").await;
+    let fifo = p
+        .accounts
+        .create_classified(
+            "Depot".into(),
+            String::new(),
+            "EUR".into(),
+            false,
+            Some("DE".into()),
+            None,
+        )
+        .await
+        .expect("account")
+        .id;
+    let r = &p.recording;
+    r.record_deposit(&fifo, "2024-01-02".into(), micro(100_000), None)
+        .await
+        .expect("deposit");
+    r.buy_holding(
+        &fifo,
+        acme.clone(),
+        "2024-02-01".into(),
+        from_surface(micro(10)),
+        micro(100),
+        micro(1),
+        0,
+        None,
+        None,
+    )
+    .await
+    .expect("buy");
+    r.record_fraction(
+        &fifo,
+        acme.clone(),
+        "2024-04-01".into(),
+        from_surface(micro(1)) / 2,
+        micro(80),
+        Some("g".into()),
+        None,
+    )
+    .await
+    .expect("a fraction");
+    let out = tempfile::tempdir().expect("folder");
+    let report = p
+        .export
+        .export(ExportFormat::Json, out.path())
+        .await
+        .expect("exported");
+    let value: serde_json::Value =
+        serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
+    let fraction = value["transactions"]
+        .as_array()
+        .expect("transactions")
+        .iter()
+        .find(|t| t["type"] == "Fraction")
+        .expect("the fraction");
+    assert_eq!(fraction["quantity"], "0.5");
+    assert_eq!(fraction["unit_price"], "160");
+    assert_eq!(fraction["total_amount"], "80");
+    assert_eq!(fraction["realized_pnl"], "30");
+    assert_eq!(fraction["operation_group_id"], "g");
+    assert!(fraction["exchange_rate"].is_null() && fraction["fees"].is_null());
+    let lots = value["lots"].as_array().expect("lots");
+    assert_eq!(lots.len(), 1);
+    assert_eq!(lots[0]["transaction_id"], fraction["id"]);
+    assert_eq!(lots[0]["quantity_taken"], "0.5");
+    assert_eq!(lots[0]["cost_taken"], "50");
 }

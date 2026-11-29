@@ -79,6 +79,7 @@ const FAKE_TX: Transaction = {
   share_exchange_id: null,
   value_received: null,
   spin_off_percentage: null,
+  operation_group_id: null,
 };
 
 describe("EditTransactionModal", () => {

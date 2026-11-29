@@ -292,7 +292,9 @@ pub(crate) fn reference_rate_dates(
         .iter()
         .filter(|transaction| match transaction.transaction_type {
             TransactionType::Deposit | TransactionType::Withdrawal => asset_scope.is_none(),
-            TransactionType::Purchase | TransactionType::Sell => asset_scope.is_some(),
+            TransactionType::Purchase | TransactionType::Sell | TransactionType::Fraction => {
+                asset_scope.is_some()
+            }
             TransactionType::OpeningBalance | TransactionType::Dividend => true,
             // PRF-076 — free shares and interest are earned, no flow.
             // SPL-050 — a split is not a flow and needs no rate.
@@ -446,7 +448,7 @@ impl ConvertedAccount {
                     // PRF-076 — free shares and interest are earned, no flow.
                     // SPL-050 — a split is not a flow.
                     TransactionType::Purchase
-                    | TransactionType::Sell
+                    | TransactionType::Sell | TransactionType::Fraction
                     | TransactionType::FreeShares
                     | TransactionType::Interest
                     | TransactionType::ManagementFee
@@ -478,7 +480,7 @@ impl ConvertedAccount {
                             transaction_date_rate,
                         );
                     }
-                    TransactionType::Sell => {
+                    TransactionType::Sell | TransactionType::Fraction => {
                         cash_flow -=
                             convert_or_zero(transaction.total_amount, transaction_date_rate);
                     }

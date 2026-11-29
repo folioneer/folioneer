@@ -75,6 +75,7 @@ Once assigned, a rule number never changes; a removed rule leaves its number vac
 | SHX     | Share Exchange              | A merger or acquisition exchanging one asset for another, or a spin-off keeping it: the cost basis moves, a cash part takes its share of the cost and realizes the rest                          | active  |
 | PFL     | Profile                     | A set of accounts, each account in one, isolated like a shared login; assets and prices shared                                                                                                   | active  |
 | EXP     | Data export                 | Every account, asset, transaction and price written as CSV or JSON, a documented format the account import reads back                                                                            | active  |
+| FRA     | Fraction                    | A fraction of a share the broker sold for cash after a split, free shares or an exchange: a sale of the fraction, loosely grouped with its operation                                             | active  |
 
 ---
 

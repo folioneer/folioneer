@@ -424,6 +424,8 @@ fn changes_taken(kind: TransactionType) -> &'static [&'static str] {
         TransactionType::Purchase | TransactionType::Sell => {
             &["quantity", "price", "total", "fees", "rate"]
         }
+        // FRA-030 — a Fraction takes neither fees nor a rate.
+        TransactionType::Fraction => &["quantity", "price", "total"],
         TransactionType::OpeningBalance => &["quantity", "total"],
         TransactionType::Deposit | TransactionType::Withdrawal => &["amount"],
         TransactionType::Dividend => &["amount", "rate"],
@@ -596,9 +598,10 @@ fn change_fields(
             .unwrap_or(stored.quantity),
     };
     let (unit_price, total) = match kind {
-        TransactionType::Purchase | TransactionType::Sell | TransactionType::OpeningBalance => {
-            price_and_total(stored, c)
-        }
+        TransactionType::Purchase
+        | TransactionType::Sell
+        | TransactionType::Fraction
+        | TransactionType::OpeningBalance => price_and_total(stored, c),
         _ => (stored.unit_price, None),
     };
     Ok(CorrectionFields {
@@ -2206,6 +2209,11 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         AccountError::SpinOffPercentageWithoutSpinOff => {
             "only a spin-off takes a percentage of the cost".to_string()
         }
+        AccountError::FractionNotBelowOneShare => "a fraction is below one share".to_string(),
+        AccountError::FractionWithFeesOrRate => {
+            "a fraction is credited in the account's currency, with no fees".to_string()
+        }
+        AccountError::OperationGroupNotFound => "the operation no longer has any line".to_string(),
         AccountError::ShareExchangeKindChanged => {
             "a spin-off cannot become an exchange that gives up shares, nor the reverse".to_string()
         }

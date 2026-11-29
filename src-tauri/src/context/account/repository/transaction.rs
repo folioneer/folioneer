@@ -40,6 +40,7 @@ struct TransactionRow {
     share_exchange_id: Option<String>,
     value_received: Option<i64>,
     spin_off_percentage: Option<i64>,
+    operation_group_id: Option<String>,
 }
 
 /// CBM-024 — the lots a stored side carries: none when the column is empty.
@@ -98,7 +99,8 @@ impl TryFrom<TransactionRow> for Transaction {
         .with_own_figures(row.split_factor, row.dividend_amount)
         .with_carried_lots(carried_lots_of(row.carried_lots.as_deref())?)
         .with_share_exchange(row.share_exchange_id, row.value_received)
-        .with_spin_off_percentage(row.spin_off_percentage))
+        .with_spin_off_percentage(row.spin_off_percentage)
+        .with_operation_group_id(row.operation_group_id))
     }
 }
 
@@ -187,7 +189,7 @@ impl TransactionRepository for SqliteTransactionRepository {
     async fn get_by_id(&self, id: &str) -> Result<Option<Transaction>> {
         let row = sqlx::query_as!(
             TransactionRow,
-            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage FROM transactions WHERE id = ?"#,
+            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id FROM transactions WHERE id = ?"#,
             id
         )
         .fetch_optional(&self.pool)
@@ -204,7 +206,7 @@ impl TransactionRepository for SqliteTransactionRepository {
     ) -> Result<Vec<Transaction>> {
         let rows = sqlx::query_as!(
             TransactionRow,
-            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage
+            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
                FROM transactions
                WHERE account_id = ? AND asset_id = ?
                ORDER BY date ASC, created_at ASC, id ASC"#,
@@ -228,7 +230,7 @@ impl TransactionRepository for SqliteTransactionRepository {
     async fn get_all_for_account(&self, account_id: &str) -> Result<Vec<Transaction>> {
         let rows = sqlx::query_as!(
             TransactionRow,
-            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage
+            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
                FROM transactions
                WHERE account_id = ?
                ORDER BY date ASC, created_at ASC, id ASC"#,

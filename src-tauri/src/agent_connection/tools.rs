@@ -701,6 +701,7 @@ impl AgentTools {
                     "exchange_rate": transaction.exchange_rate,
                     "note": transaction.note,
                     "write_off_reason": transaction.write_off_reason,
+                    "operation_group_id": transaction.operation_group_id,
                     "recorded_by": recorded_by,
                 })
             })

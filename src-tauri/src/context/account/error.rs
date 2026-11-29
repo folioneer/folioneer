@@ -173,6 +173,15 @@ pub enum AccountError {
     /// (SHX-030B).
     #[error("A spin-off stays a spin-off and an exchange an exchange")]
     ShareExchangeKindChanged,
+    /// A Fraction of one share or more (FRA-010).
+    #[error("A fraction is below one share")]
+    FractionNotBelowOneShare,
+    /// A Fraction corrected with fees or a rate other than one (FRA-030).
+    #[error("A fraction is credited in the account's currency, with no fees")]
+    FractionWithFeesOrRate,
+    /// No line carries the operation group any more (FRA-041).
+    #[error("Operation group not found")]
+    OperationGroupNotFound,
     /// No transaction with the given ID exists within this account.
     #[error("Transaction not found")]
     TransactionNotFound,

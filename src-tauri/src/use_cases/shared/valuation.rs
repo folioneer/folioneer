@@ -482,6 +482,7 @@ pub(crate) fn end_value_as_of(
             // SHX-021 — a share exchange's cash part credits what was paid.
             TransactionType::Deposit
             | TransactionType::Sell
+            | TransactionType::Fraction
             | TransactionType::Dividend
             | TransactionType::ShareExchangeCash => {
                 cash_balance += transaction.total_amount as i128;
@@ -526,6 +527,7 @@ pub(crate) fn end_value_as_of(
             }
             // FEE-046/050 — a management fee reduces the position quantity like a sell.
             TransactionType::Sell
+            | TransactionType::Fraction
             | TransactionType::ManagementFee
             | TransactionType::WriteOff
             | TransactionType::TransferOut
@@ -637,7 +639,7 @@ pub(crate) fn external_cash_flows(transactions: &[Transaction]) -> Vec<DatedFlow
             TransactionType::Withdrawal | TransactionType::TransferOut => -transaction.total_amount,
             // SPL-050 — a split is not a flow.
             TransactionType::Purchase
-            | TransactionType::Sell
+            | TransactionType::Sell | TransactionType::Fraction
             | TransactionType::Dividend
             | TransactionType::FreeShares
             | TransactionType::ManagementFee
@@ -681,7 +683,7 @@ pub(crate) fn external_cash_flows_windowed(
             TransactionType::Withdrawal => -transaction.total_amount,
             // SPL-050 — a split is not a flow.
             TransactionType::Purchase
-            | TransactionType::Sell
+            | TransactionType::Sell | TransactionType::Fraction
             | TransactionType::Dividend
             | TransactionType::FreeShares
             | TransactionType::ManagementFee
@@ -897,6 +899,7 @@ pub(crate) fn position_flows(asset_transactions: &[&Transaction]) -> PositionFlo
                 amount: share_exchange_flow_value(transaction),
             }),
             TransactionType::Sell
+            | TransactionType::Fraction
             | TransactionType::TransferOut
             | TransactionType::ShareExchangeGiven
             | TransactionType::ShareExchangeCash => trades.push(DatedFlow {
@@ -967,6 +970,7 @@ pub(crate) fn position_flows_windowed(
                 ),
             }),
             TransactionType::Sell
+            | TransactionType::Fraction
             | TransactionType::ShareExchangeGiven
             | TransactionType::ShareExchangeCash => trades.push(DatedFlow {
                 date,
@@ -1188,6 +1192,7 @@ pub(crate) fn holding_close_date_as_of(
             | TransactionType::TransferIn
             | TransactionType::ShareExchangeReceived => quantity += transaction.quantity as i128,
             TransactionType::Sell
+            | TransactionType::Fraction
             | TransactionType::Withdrawal
             | TransactionType::ManagementFee
             | TransactionType::WriteOff

@@ -1740,6 +1740,75 @@ async fn agt_053_the_owner_removes_everything_a_session_recorded() {
     assert_eq!(bench.connections.key_of(granted.session_id + 100), None);
 }
 
+// FRA-050 — the journal and an agent's list give a line's operation group.
+#[tokio::test]
+async fn fra_050_a_line_s_operation_group_is_read() {
+    use crate::context::account::JournalFilter;
+
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let call = |tool: &'static str, arguments: Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move { tools.call(granted, tool, &arguments).await }
+    };
+    call(
+        "record_deposit",
+        json!({ "account": "PEA", "amount": 2000, "date": "2019-01-15" }),
+    )
+    .await
+    .expect("deposited");
+    let bought = call(
+        "record_purchase",
+        json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 100, "date": "2019-03-01" }),
+    )
+    .await
+    .expect("bought");
+    let account = bench.accounts.get_all().await.expect("accounts").remove(0);
+    let asset_id = bench
+        .accounts
+        .get_account_journal(&account.id, &JournalFilter::default())
+        .await
+        .expect("journal")
+        .rows
+        .into_iter()
+        .find(|row| row.transaction.id == recorded_id(&bought))
+        .expect("the purchase")
+        .transaction
+        .asset_id;
+    bench
+        .recorder
+        .record_fraction(
+            &account.id,
+            asset_id,
+            "2019-06-01".to_string(),
+            500_000,
+            30_000_000,
+            Some("g".to_string()),
+            None,
+        )
+        .await
+        .expect("a fraction");
+
+    let listed = call(
+        "list_transactions",
+        json!({ "account": "PEA", "transaction_type": "fraction" }),
+    )
+    .await
+    .expect("listed");
+    assert_eq!(listed["total"], 1);
+    assert_eq!(listed["transactions"][0]["operation_group_id"], "g");
+    let journal = bench
+        .accounts
+        .get_account_journal(&account.id, &JournalFilter::default())
+        .await
+        .expect("journal");
+    assert!(journal
+        .rows
+        .iter()
+        .any(|row| row.transaction.operation_group_id.as_deref() == Some("g")));
+}
+
 // AGT-065 — a session records a write-off through the window's rules (WOF): at its cost
 // without cash, its reason kept, refused as the window refuses it, previewed, marked,
 // counted, corrected and cancelled like any recording.

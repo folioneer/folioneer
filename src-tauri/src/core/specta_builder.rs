@@ -232,6 +232,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             holding_transaction::open_holding,
             holding_transaction::buy_holding,
             holding_transaction::sell_holding,
+            holding_transaction::record_fraction,
+            holding_transaction::remove_operation_group,
             holding_transaction::validate_transaction_draft,
             holding_transaction::validate_opening_balance_draft,
             holding_transaction::validate_stock_split_draft,

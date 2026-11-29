@@ -14,7 +14,7 @@ use crate::shared::domain::quantity::{quantity_text, scaled_text};
 /// EXP-032 — the format's name and version, in the JSON file and in `format.json`.
 pub const FORMAT_NAME: &str = "folioneer-export";
 /// EXP-032 — raised by any change to the format.
-pub const FORMAT_VERSION: u32 = 5;
+pub const FORMAT_VERSION: u32 = 6;
 /// EXP-011C — the characters of an account's name kept in its file name.
 const FILE_NAME_LENGTH: usize = 64;
 
@@ -60,7 +60,8 @@ pub struct Fills {
 /// EXP-031 — the figures each type fills.
 pub fn fills(kind: TransactionType) -> Fills {
     use TransactionType::*;
-    let trade = matches!(kind, Purchase | Sell);
+    // FRA-051 — a Fraction fills its figures as a sale does.
+    let trade = matches!(kind, Purchase | Sell | Fraction);
     // SHX-050 — a share exchange's parts fill what a transfer's sides do; its cash part its
     // realized result too.
     let transfer = matches!(
@@ -69,12 +70,13 @@ pub fn fills(kind: TransactionType) -> Fills {
     );
     Fills {
         unit_price: trade || transfer || kind == OpeningBalance,
-        exchange_rate: trade || transfer || kind == Dividend,
-        fees: trade,
+        // FRA-051 — a Fraction's fixed rate and fees are typed by no one: left empty.
+        exchange_rate: (trade && kind != Fraction) || transfer || kind == Dividend,
+        fees: trade && kind != Fraction,
         total_amount: trade
             || transfer
             || matches!(kind, OpeningBalance | Deposit | Withdrawal | Dividend),
-        realized_pnl: matches!(kind, Sell | WriteOff | ShareExchangeCash),
+        realized_pnl: matches!(kind, Sell | Fraction | WriteOff | ShareExchangeCash),
     }
 }
 
@@ -255,6 +257,8 @@ pub fn import_mapper_file(date: &str) -> serde_json::Result<Vec<u8>> {
         "ShareExchangeGiven",
         "ShareExchangeReceived",
         "ShareExchangeCash",
+        // FRA-051 — a Fraction is left out of an import (EXP-051).
+        "Fraction",
     ];
     let operation_types = imported
         .into_iter()
@@ -395,7 +399,7 @@ mod tests {
         );
         let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
         assert_eq!(value["format"], "folioneer-export");
-        assert_eq!(value["version"], 5);
+        assert_eq!(value["version"], 6);
         assert_eq!(value["exported_at"], "2026-11-07T10:00:00Z");
         assert_eq!(
             value["t"][0],
@@ -462,12 +466,13 @@ mod tests {
             .expect("valid");
         assert_eq!(mapper.info.provider, "Folioneer export 2026-11-07");
         assert!(mapper.asset_matches.is_empty());
-        assert_eq!(mapper.operation_types.len(), 16);
+        assert_eq!(mapper.operation_types.len(), 17);
         // EXP-051 — a share exchange's three types are not imported.
         for kind in [
             "ShareExchangeGiven",
             "ShareExchangeReceived",
             "ShareExchangeCash",
+            "Fraction",
         ] {
             let mapped = mapper
                 .operation_types

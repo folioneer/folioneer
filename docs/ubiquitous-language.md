@@ -157,6 +157,18 @@ A share exchange that keeps the asset given up: another company's shares are dis
 
 > Status: confirmed
 
+### Operation
+
+An action triggered by the user (a purchase, a sale) or by a third party (a dividend, a split, free shares, a share exchange); usually one line of the journal, it can be a group of lines recorded together, which share `operation_group_id` — loose metadata that recording and removing the whole group follow and that constrains nothing else (FRA-012, FRA-024, FRA-041) (owner, 2026-11-29, #525).
+
+> Status: confirmed
+
+### Fraction
+
+A fraction of a share the broker sold for cash after a split, free shares or a share exchange: a sale of the fraction, its cost leaving as a sale's and the cash minus that cost realized; recorded alongside its operation, sharing its `operation_group_id` (FRA-010 to FRA-051) (owner, 2026-11-29, #525).
+
+> Status: confirmed
+
 ### Reported split
 
 A split the price provider reports for an asset, with its date and its split factor (new :
@@ -312,6 +324,7 @@ An asset that breaks a rule of its kind, or is the same as another, because it e
 | `ShareExchangeGiven`    | The given side of a share exchange; quantity and cost basis fall at cost, no cash, nothing realized (SHX-020); on a spin-off, no quantity, the cost moved only (SHX-020A) | confirmed |
 | `ShareExchangeReceived` | The received side of a share exchange; quantity enters at the cost given up less the cash part's share (SHX-022)                                                          | confirmed |
 | `ShareExchangeCash`     | The cash part of a share exchange, on the asset given up; cash in, its share of the cost realized against it (SHX-021)                                                    | confirmed |
+| `Fraction`              | A fraction of a share sold for cash after its operation; units and cost leave as a sale's, the rest realized (FRA-020, FRA-021)                                           | confirmed |
 
 ### Total-Entry Mode
 

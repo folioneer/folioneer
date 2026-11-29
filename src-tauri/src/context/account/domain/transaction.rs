@@ -71,6 +71,10 @@ pub enum TransactionType {
     /// The cash part of a share exchange, on the asset given up: the cash paid credits the
     /// account and realizes what exceeds its share of the cost given up (SHX-021).
     ShareExchangeCash,
+    /// A fraction of a share the broker sold for cash after its operation: the fraction
+    /// leaves at its cost as a sale's quantity, the cash credited, the rest realized
+    /// (FRA-020, FRA-021).
+    Fraction,
 }
 
 /// Why a write-off's quantity left the holding (WOF entity).
@@ -183,6 +187,11 @@ pub struct Transaction {
     /// spin-off given none, and on a change written before data format 22 (SYN-038).
     #[serde(default)]
     pub spin_off_percentage: Option<i64>,
+    /// FRA-012 / FRA-024 — the operation group this line is in, shared by the lines of one
+    /// operation; `None` in no group, as on a change written before data format 23 (SYN-038).
+    /// Loose metadata: nothing is refused by it (FRA-012).
+    #[serde(default)]
+    pub operation_group_id: Option<String>,
 }
 
 /// A transaction as a surface reads it: its fields, with `quantity` as decimal text
@@ -233,6 +242,8 @@ pub struct TransactionView {
     /// SHX-010B — on a spin-off's given side, the percentage of the original's cost moved
     /// (millionths of a percent).
     pub spin_off_percentage: Option<i64>,
+    /// FRA-050 — the operation group this line was recorded with, if any.
+    pub operation_group_id: Option<String>,
 }
 
 impl From<&Transaction> for TransactionView {
@@ -259,6 +270,7 @@ impl From<&Transaction> for TransactionView {
             share_exchange_id: transaction.share_exchange_id.clone(),
             value_received: transaction.value_received,
             spin_off_percentage: transaction.spin_off_percentage,
+            operation_group_id: transaction.operation_group_id.clone(),
         }
     }
 }
@@ -319,6 +331,7 @@ impl Transaction {
             share_exchange_id: None,
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         }
         .with_figure_in_its_field())
     }
@@ -373,6 +386,7 @@ impl Transaction {
             share_exchange_id: None,
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         }
         .with_figure_in_its_field())
     }
@@ -530,6 +544,7 @@ impl Transaction {
             share_exchange_id: None,
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         })
     }
 
@@ -606,6 +621,7 @@ impl Transaction {
             share_exchange_id: None,
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         })
     }
 
@@ -672,6 +688,7 @@ impl Transaction {
             share_exchange_id: None,
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         })
     }
 
@@ -755,6 +772,7 @@ impl Transaction {
             share_exchange_id: None,
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         })
     }
 
@@ -815,6 +833,7 @@ impl Transaction {
             share_exchange_id: None,
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         })
     }
 
@@ -869,6 +888,7 @@ impl Transaction {
             share_exchange_id: None,
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         })
     }
 
@@ -1001,6 +1021,12 @@ impl Transaction {
     ) -> Self {
         self.share_exchange_id = share_exchange_id;
         self.value_received = value_received;
+        self
+    }
+
+    /// FRA-024 — the operation group this transaction was stored with.
+    pub fn with_operation_group_id(mut self, operation_group_id: Option<String>) -> Self {
+        self.operation_group_id = operation_group_id;
         self
     }
 
@@ -1137,6 +1163,7 @@ impl Transaction {
             share_exchange_id: None,
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         }
     }
 

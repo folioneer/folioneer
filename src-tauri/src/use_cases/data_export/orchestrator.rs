@@ -96,6 +96,7 @@ const TRANSACTION_COLUMNS: &[&str] = &[
     "share_exchange_id",
     "value_received",
     "spin_off_percentage",
+    "operation_group_id",
     "added_deposit",
     "note",
     "entered_at",
@@ -626,6 +627,8 @@ fn transaction_row(
                 .filter(|_| kind == ShareExchangeGiven)
                 .map(money),
         ),
+        // FRA-051 — the operation group a line was recorded with.
+        Cell::Text(transaction.operation_group_id.clone()),
         Cell::Flag(transaction.added_deposit),
         Cell::Text(transaction.note.clone()),
         Cell::Text(entered_at),

@@ -35,6 +35,7 @@ const openingBalanceTx = {
   share_exchange_id: null,
   value_received: null,
   spin_off_percentage: null,
+  operation_group_id: null,
 };
 
 describe("toTransactionRow — OpeningBalance", () => {
@@ -81,6 +82,7 @@ describe("toTransactionRow — cash transactions (CSH-101)", () => {
     share_exchange_id: null,
     value_received: null,
     spin_off_percentage: null,
+    operation_group_id: null,
   };
   const withdrawalTx = { ...depositTx, transaction_type: "Withdrawal" as const, id: "tx-wd" };
 
@@ -128,6 +130,7 @@ describe("toTransactionRow — FreeShares (FSD-022/050)", () => {
     share_exchange_id: null,
     value_received: null,
     spin_off_percentage: null,
+    operation_group_id: null,
   };
 
   // FSD-050 — type field carries "FreeShares" so the component can build the i18n key
@@ -183,6 +186,7 @@ describe("toTransactionRow — WriteOff (WOF-057)", () => {
         share_exchange_id: null,
         value_received: null,
         spin_off_percentage: null,
+        operation_group_id: null,
       },
       "Bitcoin",
       "Wallet",
@@ -215,6 +219,7 @@ describe("toTransactionRow — WriteOff (WOF-057)", () => {
         share_exchange_id: null,
         value_received: null,
         spin_off_percentage: null,
+        operation_group_id: null,
       },
       "Apple",
       "Wallet",
@@ -247,6 +252,7 @@ const splitTx = (factorMicros: number) => ({
   share_exchange_id: null,
   value_received: null,
   spin_off_percentage: null,
+  operation_group_id: null,
 });
 
 describe("toTransactionRow — a quantity's decimals (TXL-025)", () => {
@@ -297,6 +303,7 @@ describe("toTransactionRow — Dividend (DIV-023)", () => {
       share_exchange_id: null,
       value_received: null,
       spin_off_percentage: null,
+      operation_group_id: null,
     };
     expect(toTransactionRow(dividend, "Asset", "Account").quantity).toBe("2,500");
   });
@@ -312,6 +319,7 @@ describe("toTransactionRow — Dividend (DIV-023)", () => {
       share_exchange_id: null,
       value_received: null,
       spin_off_percentage: null,
+      operation_group_id: null,
       realized_pnl: null,
     };
     const row = toTransactionRow(dividend, "Asset", "Account");
@@ -551,6 +559,7 @@ describe("toTransactionRow — a share exchange's parts", () => {
         total_amount: 444 * MICRO,
         value_received: 250 * MICRO,
         spin_off_percentage: null,
+        operation_group_id: null,
       }),
       "New Co",
       "Depot",
