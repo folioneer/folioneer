@@ -100,14 +100,13 @@ No E2E screenshot yet: a transfer from a holding row, and in the journals.
 
 ## share-exchange-form
 
-No E2E screenshot yet: a merger or an acquisition from a holding row, corrected and removed
-from the journals, each part naming the asset on its other side.
+No E2E screenshot yet: a merger, an acquisition or a spin-off from a holding row, corrected and
+removed from the journals, each part naming the asset on its other side.
 
 - Mocks: #521 `521/` (the row's action, the form with and without a cash part, the journals,
-  the delete confirmation; the spin-off and cash for a fraction shown there are #524's and
-  #525's).
-- Rules: SHX-010 to SHX-012 (what the form refuses), SHX-030, SHX-040, SHX-050, SHX-052 (the
-  summary).
+  the delete confirmation, the spin-off of #524; the cash for a fraction shown there is #525's).
+- Rules: SHX-010 to SHX-012, SHX-010B, SHX-012A (what the form refuses), SHX-030, SHX-030A,
+  SHX-030B, SHX-040, SHX-040A, SHX-050, SHX-052, SHX-052A (the summary and the journal).
 
 ## write-off-form
 

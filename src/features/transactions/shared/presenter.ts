@@ -136,6 +136,8 @@ export interface TransactionRowViewModel {
    * journal; null or undefined for any other row.
    */
   shareExchangeAsset?: { id: string; name: string } | null;
+  /** SHX-052A / #524 — a part of a spin-off, read with the journal. */
+  shareExchangeSpinOff?: boolean;
   date: string;
   /** Formatted quantity string (3 decimal places). */
   quantity: string;
@@ -293,6 +295,11 @@ export function transferLineKey(row: TransactionRowViewModel): string | null {
  */
 export function shareExchangeLineKey(row: TransactionRowViewModel): string | null {
   if (!row.shareExchangeAsset) return null;
+  if (row.shareExchangeSpinOff) {
+    // #524 — a spin-off's parts.
+    if (row.type === "ShareExchangeGiven") return "share_exchange.line_spin_off_given";
+    if (row.type === "ShareExchangeReceived") return "share_exchange.line_spin_off_received";
+  }
   switch (row.type) {
     case "ShareExchangeGiven":
       return "share_exchange.line_given";
@@ -306,11 +313,26 @@ export function shareExchangeLineKey(row: TransactionRowViewModel): string | nul
 }
 
 /**
+ * #524 — the key of a row's type: a spin-off's parts read as a spin-off, every other row by
+ * its type.
+ */
+export function transactionTypeKey(row: TransactionRowViewModel): string {
+  if (row.shareExchangeSpinOff && row.type === "ShareExchangeGiven") {
+    return "transaction.type_spinoffgiven";
+  }
+  if (row.shareExchangeSpinOff && row.type === "ShareExchangeReceived") {
+    return "transaction.type_spinoffreceived";
+  }
+  return `transaction.type_${row.type.toLowerCase()}`;
+}
+
+/**
  * TRF-057 / SHX-040 / TXL-040 — the confirmation of a deletion: a part of a transfer or of a
  * share exchange removes it whole.
  */
 export function deleteConfirmKey(row: TransactionRowViewModel | undefined): string {
   if (row?.transferAccount) return "transfer.delete_confirm_message";
+  if (row?.shareExchangeSpinOff) return "share_exchange.delete_confirm_spin_off";
   if (row?.type.startsWith("ShareExchange")) return "share_exchange.delete_confirm_message";
   return "transaction.delete_confirm_message";
 }

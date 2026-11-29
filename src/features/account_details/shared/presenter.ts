@@ -852,14 +852,15 @@ export function shareExchangeErrorToI18n(
         },
         onQuantity: false,
       };
-    // PartOfShareExchange answers a part corrected alone (SHX-031), never this form; the
-    // spin-off's refusals (SHX-010B, SHX-030B) need the spin-off's form, which sends none yet.
-    case "PartOfShareExchange":
+    // SHX-010B / SHX-030B — the spin-off's refusals.
     case "SpinOffPercentageOutOfRange":
     case "SpinOffWithCash":
     case "SpinOffWithQuantityGiven":
     case "SpinOffPercentageWithoutSpinOff":
     case "ShareExchangeKindChanged":
+      return { message: { key: `share_exchange.error_${err.code}` }, onQuantity: false };
+    // PartOfShareExchange answers a part corrected alone (SHX-031), never this form.
+    case "PartOfShareExchange":
     case "NegativeQuantity":
     case "NegativeAveragePrice":
       return { message: { key: "error.Unknown" }, onQuantity: false };
@@ -880,6 +881,21 @@ export function shareExchangeSummary(
   currency: string,
 ): I18nMessage[] {
   const money = (micros: number) => microToFormatted(micros, 2);
+  // SHX-020A / SHX-022A — a spin-off keeps the original and moves the cost it gave.
+  if (view.spin_off) {
+    return [
+      {
+        key: "share_exchange.summary_spin_off",
+        vars: {
+          received: formatQuantity(view.quantity_received),
+          receivedReference,
+          moved: money(view.cost_given),
+          currency,
+          givenReference,
+        },
+      },
+    ];
+  }
   const moved: I18nMessage = {
     key:
       view.cash_credited === null

@@ -979,6 +979,7 @@ struct JournalRow {
     recorded_by: Option<AgentRecording>,    // None when this computer holds no mark: the owner's own, or one an agent recorded on another computer (AGT-045)
     transfer_account_id: Option<String>,    // a part of a transfer: the transfer's other account; None otherwise, and for a part left alone (TRF-062)
     share_exchange_asset_id: Option<String>, // a part of a share exchange: the asset on its other side; None otherwise (SHX-050)
+    share_exchange_spin_off: bool,  // SHX-052A — true on both parts of a spin-off; false otherwise
 }
 struct AgentRecording {
     agent: String,              // the agent's name, cleaned (AGT-037)
@@ -1025,7 +1026,7 @@ struct AccountJournal {
 
 ## Changelog
 
-- 2026-11-29 — #524 (SHX-010B to SHX-053): a spin-off — `ShareExchangeDTO` and `CorrectShareExchangeDTO` gain `spin_off` and `spin_off_percentage`, `ShareExchangeView` gains `spin_off` and `spin_off_percentage`, `Transaction` gains `spin_off_percentage`; `AccountError` gains `SpinOffPercentageOutOfRange`, `SpinOffWithCash`, `SpinOffWithQuantityGiven`, `SpinOffPercentageWithoutSpinOff` and `ShareExchangeKindChanged`. Data format version 22 (SYN-038).
+- 2026-11-29 — #524 (SHX-010B to SHX-053): a spin-off — `ShareExchangeDTO` and `CorrectShareExchangeDTO` gain `spin_off` and `spin_off_percentage`, `ShareExchangeView` gains `spin_off` and `spin_off_percentage`, `Transaction` gains `spin_off_percentage`; `AccountError` gains `SpinOffPercentageOutOfRange`, `SpinOffWithCash`, `SpinOffWithQuantityGiven`, `SpinOffPercentageWithoutSpinOff` and `ShareExchangeKindChanged`. Data format version 22 (SYN-038). `JournalRow` gains `share_exchange_spin_off`, true on both parts of a spin-off (SHX-052A).
 - 2026-11-29 — #521 (SHX-010, SHX-030, SHX-040, SHX-050, SHX-052): `record_share_exchange`, `preview_share_exchange` (`ShareExchangeDTO`), `correct_share_exchange` (`CorrectShareExchangeDTO`) and `get_share_exchange`, all `ShareExchangeError`; `ShareExchangeView` is returned to the window.
 - 2026-11-29 — #411 (ACC-006A): `delete_account` deletes the account and everything it holds together, none of it on a failure midway; its signature and errors are unchanged.
 - 2026-11-28 — #779 (SYN-034, SPL-011): a split's factor past a trillion is refused with `AmountOutOfRange` (`validate_stock_split_draft`, `record_split`, `correct_transaction`); any write whose replay computes a figure past the limit is refused with `AmountOutOfRange` or `UnitPriceOutOfRange`, whatever its row lists (the note beside CFR-042's); the split rows name `UnitPriceOutOfRange`.

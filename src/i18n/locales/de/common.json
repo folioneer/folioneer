@@ -657,7 +657,9 @@
     "type_shareexchangereceived": "Umtausch (Zugang)",
     "type_shareexchangecash": "Barausgleich (Umtausch)",
     "added_deposit": "Hinzugefügte Einzahlung",
-    "added_deposit_hint": "Von einem Kontoimport hinzugefügt, um einen Kauf zu finanzieren"
+    "added_deposit_hint": "Von einem Kontoimport hinzugefügt, um einen Kauf zu finanzieren",
+    "type_spinoffgiven": "Abspaltung (Kosten übertragen)",
+    "type_spinoffreceived": "Abspaltung (erhalten)"
   },
   "account_details": {
     "title": "Kontodetails",
@@ -1512,6 +1514,22 @@
     "delete_confirm_message": "Dies löscht den ganzen Umtausch bei beiden Anlagen: das Abgegebene, das Erhaltene und einen etwaigen Barausgleich.",
     "error_PartOfShareExchange": "Diese Zeile gehört zu einem Aktienumtausch: den Umtausch korrigieren.",
     "action_correct": "Umtausch korrigieren",
-    "corrected": "Aktienumtausch korrigiert."
+    "corrected": "Aktienumtausch korrigiert.",
+    "kind_label": "Was das Unternehmen getan hat",
+    "kind_exchange": "Diese Aktien gegen eine andere Anlage getauscht (Fusion, Übernahme)",
+    "kind_spin_off": "Aktien einer anderen Anlage zugeteilt, diese behalten (Abspaltung)",
+    "form_percentage_label": "Übertragener Kostenanteil (%)",
+    "percentage_hint": "Der vom Unternehmen veröffentlichte Prozentsatz. Leer gelassen kosten die erhaltenen Aktien nichts.",
+    "action_record_spin_off": "Abspaltung erfassen",
+    "summary_spin_off": "{{received}} {{receivedReference}} zu Kosten von {{moved}} {{currency}} erhalten, übertragen von {{givenReference}}, das alle Aktien behält. Nichts realisiert.",
+    "line_spin_off_given": "Kosten übertragen auf {{asset}} →",
+    "line_spin_off_received": "← Abgespalten von {{asset}}",
+    "error_SpinOffPercentageOutOfRange": "Der Prozentsatz ist größer als 0, höchstens 100, mit höchstens vier Dezimalstellen.",
+    "error_SpinOffWithCash": "Eine Abspaltung hat keinen Barausgleich.",
+    "error_SpinOffWithQuantityGiven": "Eine Abspaltung gibt keine Aktien ab.",
+    "error_SpinOffPercentageWithoutSpinOff": "Nur eine Abspaltung nimmt einen Prozentsatz der Kosten.",
+    "error_ShareExchangeKindChanged": "Eine Abspaltung bleibt eine Abspaltung, ein Umtausch ein Umtausch: löschen und das andere erfassen.",
+    "recorded_spin_off": "Abspaltung erfasst.",
+    "delete_confirm_spin_off": "Dies löscht die ganze Abspaltung: die erhaltenen Aktien gehen, und die ursprüngliche Anlage erhält ihre Kosten zurück."
   }
 }

@@ -31,6 +31,8 @@ export function useTransactionList() {
   const [transferAccounts, setTransferAccounts] = useState<Map<string, string>>(new Map());
   // SHX-050 — the asset on the other side of each part of a share exchange, by transaction.
   const [exchangeAssets, setExchangeAssets] = useState<Map<string, string>>(new Map());
+  // #524 — the parts of spin-offs, by transaction.
+  const [spinOffParts, setSpinOffParts] = useState<Set<string>>(new Set());
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
   const [transactionError, setTransactionError] = useState<I18nMessage | null>(null);
 
@@ -88,6 +90,13 @@ export function useTransactionList() {
             new Map(
               res.data.rows.flatMap((row) =>
                 row.transfer_account_id ? [[row.transaction.id, row.transfer_account_id]] : [],
+              ),
+            ),
+          );
+          setSpinOffParts(
+            new Set(
+              res.data.rows.flatMap((row) =>
+                row.share_exchange_spin_off ? [row.transaction.id] : [],
               ),
             ),
           );
@@ -223,9 +232,10 @@ export function useTransactionList() {
           other ? { id: other.id, name: other.name } : null,
         ),
         shareExchangeAsset: exchanged ? { id: exchanged.id, name: exchanged.name } : null,
+        shareExchangeSpinOff: spinOffParts.has(tx.id),
       };
     });
-  }, [transactions, transferAccounts, exchangeAssets, assets, accounts]);
+  }, [transactions, transferAccounts, exchangeAssets, spinOffParts, assets, accounts]);
 
   const sortedTransactions = rows;
 

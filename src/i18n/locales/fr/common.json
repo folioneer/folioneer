@@ -657,7 +657,9 @@
     "type_shareexchangereceived": "Échange de titres (reçus)",
     "type_shareexchangecash": "Soulte d'échange",
     "added_deposit": "Dépôt ajouté",
-    "added_deposit_hint": "Ajouté par un import de compte pour financer un achat"
+    "added_deposit_hint": "Ajouté par un import de compte pour financer un achat",
+    "type_spinoffgiven": "Scission (coût transféré)",
+    "type_spinoffreceived": "Scission (reçus)"
   },
   "account_details": {
     "title": "Détails du compte",
@@ -1512,6 +1514,22 @@
     "delete_confirm_message": "Ceci supprime tout l'échange, des deux actifs : ce qui a été remis, ce qui a été reçu et l'éventuelle soulte.",
     "error_PartOfShareExchange": "Cette ligne fait partie d'un échange de titres : corrigez l'échange.",
     "action_correct": "Corriger l'échange",
-    "corrected": "Échange de titres corrigé."
+    "corrected": "Échange de titres corrigé.",
+    "kind_label": "Ce qu'a fait la société",
+    "kind_exchange": "Ces titres échangés contre un autre actif (fusion, acquisition)",
+    "kind_spin_off": "Titres d'un autre actif distribués, ceux-ci gardés (scission)",
+    "form_percentage_label": "Part du coût transférée (%)",
+    "percentage_hint": "Le pourcentage publié par la société. Laissé vide, les titres reçus ne coûtent rien.",
+    "action_record_spin_off": "Enregistrer la scission",
+    "summary_spin_off": "{{received}} {{receivedReference}} reçus pour un coût de {{moved}} {{currency}}, transféré de {{givenReference}}, qui garde tous ses titres. Aucun résultat réalisé.",
+    "line_spin_off_given": "Coût transféré à {{asset}} →",
+    "line_spin_off_received": "← Issu de la scission de {{asset}}",
+    "error_SpinOffPercentageOutOfRange": "Le pourcentage est supérieur à 0, au plus 100, avec au plus quatre décimales.",
+    "error_SpinOffWithCash": "Une scission n'a pas de soulte.",
+    "error_SpinOffWithQuantityGiven": "Une scission ne remet aucun titre.",
+    "error_SpinOffPercentageWithoutSpinOff": "Seule une scission prend un pourcentage du coût.",
+    "error_ShareExchangeKindChanged": "Une scission reste une scission, un échange un échange : supprimez-le et enregistrez l'autre.",
+    "recorded_spin_off": "Scission enregistrée.",
+    "delete_confirm_spin_off": "Ceci supprime toute la scission : les titres reçus partent, et l'actif d'origine reprend son coût."
   }
 }

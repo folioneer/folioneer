@@ -113,7 +113,7 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 **SHX-052 — Previewed as one (backend)**: An exchange that has not been recorded is read as recording it would make it: its account, its two assets, its date and note, its quantities, the cost given up, the cost the shares received keep, the cash paid with its rate, the cash credited, the cash part's share of the cost and its realized result (SHX-021), and the value of the shares received with its rate — a value taken by default (SHX-011A) read as the value used, each rate as the rate used: the one given, one within a currency, or the stored one (SHX-010, SHX-011) —, not its lots. Its identity is made for the preview and never stored. It is checked as a recording is (SHX-010 to SHX-012), refused with the same errors, and writes and publishes nothing.
 
-**SHX-052A — A spin-off read and previewed (backend)**: A spin-off is read as one (SHX-050) and previewed (SHX-052) as an exchange is, checked as SHX-010B and SHX-012A say; its read and its preview carry its percentage, and its quantity given none.
+**SHX-052A — A spin-off read and previewed (backend)**: A spin-off is read as one (SHX-050) and previewed (SHX-052) as an exchange is, checked as SHX-010B and SHX-012A say; its read and its preview carry its percentage, and its quantity given none. Each row of an account journal that is a part of a spin-off says so, on both its parts (as SHX-050).
 
 **SHX-053 — A spin-off synced and exported (backend)**: `spin_off_percentage` is synced with the given side in data format version 22 (SYN-038). It is written in the data export's transactions table, the format's version 5 (EXP-031, EXP-032); the lots of a spin-off's given side are written as an exchange's given side's, each with no units taken and the cost it gave (EXP-026).
 
@@ -138,7 +138,7 @@ The rules below are amended by the core's pull requests, each in its own spec, a
 - **EXP-020, EXP-026, EXP-026A, EXP-031, EXP-032** — the transactions table gains `spin_off_percentage`, the format's version is 5, and a spin-off's given side's lots carry no units taken and the cost each gave (SHX-053).
 - **CBM-020, CBM-022 (a), CBM-034** — a spin-off's given side lowers each lot's cost, as its lots are read, and keeps its units; the asset received gets the lots SHX-023A says (SHX-020A, SHX-023A).
 - **ROC-025, CBM-028, CBM-033** — a given side counts as a transfer out does, and a change of method re-costs an exchange (SHX-020, SHX-025).
-- **TXL-060's journal rows** — a part's row names the asset on its other side, as a transfer's names its other account (SHX-050, TRF-062).
+- **TXL-060's journal rows** — a part's row names the asset on its other side, as a transfer's names its other account, and says whether it is a part of a spin-off (SHX-050, SHX-052A, TRF-062).
 - **AGT-046, AGT-050, AGT-072, AGT-077, AGT-080** — an AI agent previews a share exchange as its parts and its account before and after, not as SHX-052's read as one (#521), and records one (AGT-065B), never corrects a part alone nor asks to remove one, and the rules it is told name its convention.
 
 ---

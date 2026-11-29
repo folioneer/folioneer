@@ -7,6 +7,7 @@ import {
   addQuantities,
   compareQuantities,
   decimalToMicro,
+  decimalToNumber,
   decimalToQuantity,
   isPositiveQuantity,
 } from "@/lib/microUnits";
@@ -53,6 +54,10 @@ export interface ShareExchangeEditMode {
   /** The quantity given up as decimal text, counted back into what is held. */
   initialGivenQuantity: string;
   initialNote: string;
+  /** SHX-030B — a spin-off stays one. */
+  initialSpinOff: boolean;
+  /** SHX-030A — the spin-off's percentage as a field decimal; empty without one. */
+  initialPercentage: string;
 }
 
 interface UseShareExchangeProps {
@@ -74,6 +79,10 @@ export interface ShareExchangeFormData {
   cash: string;
   cashRate: string;
   note: string;
+  /** SHX-010B — a spin-off: the original kept. */
+  spinOff: boolean;
+  /** SHX-010B — the percentage of the original's cost moved, in percent. */
+  percentage: string;
 }
 
 /** A figure typed in a field, in micro-units; null when it is no positive figure. */
@@ -94,6 +103,15 @@ function positiveQuantity(value: string): string | null {
 function optionalMicro(value: string): number | null | undefined {
   if (value.trim() === "") return null;
   return positiveMicro(value) ?? undefined;
+}
+
+/**
+ * SHX-010B / F32 — a spin-off's percentage as typed, in millionths of a percent, for the core
+ * to judge; null when empty, undefined when no figure.
+ */
+function typedPercentage(value: string): number | null | undefined {
+  if (value.trim() === "") return null;
+  return Number.isFinite(decimalToNumber(value)) ? decimalToMicro(value) : undefined;
 }
 
 export function useShareExchange({
@@ -118,6 +136,8 @@ export function useShareExchange({
     cash: editMode?.initialCash ?? "",
     cashRate: editMode?.initialCashRate ?? "",
     note: editMode?.initialNote ?? "",
+    spinOff: editMode?.initialSpinOff ?? false,
+    percentage: editMode?.initialPercentage ?? "",
   }));
   const [refusal, setRefusal] = useState<TransferRefusal | null>(null);
   // SHX-030 — a correction's value, filled from the exchange, follows a moved date until typed.
@@ -133,19 +153,24 @@ export function useShareExchange({
   const heldQuantity = addQuantities(target.heldQuantity, editMode?.initialGivenQuantity ?? "0");
   const given = useMemo(() => positiveQuantity(formData.given), [formData.given]);
   const received = useMemo(() => positiveQuantity(formData.received), [formData.received]);
-  const overHolding = given !== null && compareQuantities(given, heldQuantity) > 0;
+  const overHolding =
+    !formData.spinOff && given !== null && compareQuantities(given, heldQuantity) > 0;
 
   // The figures as the core takes them (SHX-010, SHX-011); null while one is missing or wrong.
   const dto = useMemo<ShareExchangeDTO | null>(() => {
-    if (assetReceived === null || given === null || received === null || overHolding) return null;
+    // SHX-010B — a spin-off gives up nothing: its quantity given is not asked.
+    if (assetReceived === null || received === null || overHolding) return null;
+    if (!formData.spinOff && given === null) return null;
+    const percentage = formData.spinOff ? typedPercentage(formData.percentage) : null;
+    if (percentage === undefined) return null;
     if (validateDate(formData.date) !== null) return null;
     const value = optionalMicro(formData.value);
     const valueRate = valueBetweenCurrencies ? optionalMicro(formData.valueRate) : null;
-    const cash = formData.hasCash ? positiveMicro(formData.cash) : null;
-    const cashRate =
-      formData.hasCash && cashBetweenCurrencies ? optionalMicro(formData.cashRate) : null;
+    const withCash = formData.hasCash && !formData.spinOff;
+    const cash = withCash ? positiveMicro(formData.cash) : null;
+    const cashRate = withCash && cashBetweenCurrencies ? optionalMicro(formData.cashRate) : null;
     if (value === undefined || valueRate === undefined || cashRate === undefined) return null;
-    if (formData.hasCash && cash === null) return null;
+    if (withCash && cash === null) return null;
     // F32 — a missing rate, or a rate without its value, is sent as typed: the core refuses it
     // (SHX-010, SHX-011) and the preview says why.
     return {
@@ -153,16 +178,15 @@ export function useShareExchange({
       asset_given_id: target.assetId,
       asset_received_id: assetReceived.id,
       date: formData.date,
-      quantity_given: given,
+      quantity_given: formData.spinOff ? "" : (given ?? ""),
       quantity_received: received,
       cash_paid: cash,
       cash_rate: cashRate,
       value_received: value,
       value_rate: valueRate,
       note: formData.note || null,
-      // SHX-010B — the window records no spin-off yet: an exchange gives up its shares.
-      spin_off: false,
-      spin_off_percentage: null,
+      spin_off: formData.spinOff,
+      spin_off_percentage: percentage,
     };
   }, [
     accountId,
@@ -243,8 +267,8 @@ export function useShareExchange({
               value_received: dto.value_received,
               value_rate: dto.value_rate,
               note: dto.note,
-              spin_off: false,
-              spin_off_percentage: null,
+              spin_off: dto.spin_off,
+              spin_off_percentage: dto.spin_off_percentage,
             })
           : await accountDetailsGateway.recordShareExchange(dto);
         if (result.status === "error") {
@@ -261,7 +285,13 @@ export function useShareExchange({
         }
         if (!editMode) setLastOperationDate(accountId, formData.date);
         showSnackbar(
-          t(editMode ? "share_exchange.corrected" : "share_exchange.recorded"),
+          t(
+            editMode
+              ? "share_exchange.corrected"
+              : formData.spinOff
+                ? "share_exchange.recorded_spin_off"
+                : "share_exchange.recorded",
+          ),
           "success",
         );
         onSubmitSuccess?.();
@@ -276,6 +306,7 @@ export function useShareExchange({
       editMode,
       target.assetReference,
       formData.date,
+      formData.spinOff,
       t,
       i18n.language,
       showSnackbar,
@@ -290,6 +321,11 @@ export function useShareExchange({
     cashBetweenCurrencies,
     heldQuantity,
     overHolding,
+    // A percentage typed that is no figure: the core's bounds come with the preview (SHX-010B).
+    percentageUnreadable:
+      formData.spinOff &&
+      formData.percentage.trim() !== "" &&
+      typedPercentage(formData.percentage) === undefined,
     preview: preview.data,
     refusal: shownRefusal,
     isSubmitting,

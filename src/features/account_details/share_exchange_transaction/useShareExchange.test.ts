@@ -88,6 +88,8 @@ const editMode: ShareExchangeEditMode = {
   initialCashRate: "",
   initialGivenQuantity: "120",
   initialNote: "Merger",
+  initialSpinOff: false,
+  initialPercentage: "",
 };
 
 describe("useShareExchange (#521, window.md § share-exchange-form)", () => {
@@ -242,6 +244,79 @@ describe("useShareExchange (#521, window.md § share-exchange-form)", () => {
     act(() => typed.current.handleChange("value", "32"));
     act(() => typed.current.handleChange("date", "2026-06-16"));
     expect(typed.current.formData.value).toBe("32");
+  });
+
+  // SHX-010B — a percentage typed that is no figure says so under its field.
+  it("says when a spin-off's percentage is no figure", () => {
+    const { result } = setup();
+    act(() => {
+      result.current.handleChange("spinOff", true);
+      result.current.handleChange("percentage", "abc");
+    });
+    expect(result.current.percentageUnreadable).toBe(true);
+    act(() => result.current.handleChange("percentage", "12.5"));
+    expect(result.current.percentageUnreadable).toBe(false);
+  });
+
+  // SHX-010B / #524 — a spin-off gives up nothing and has no cash part: it sends its
+  // percentage, in millionths of a percent.
+  it("records a spin-off with its percentage, no quantity given and no cash", async () => {
+    mockRecord.mockResolvedValue({ status: "ok", data: [] });
+    const { result } = setup();
+    fill(result);
+    act(() => {
+      result.current.handleChange("spinOff", true);
+      result.current.handleChange("given", "999");
+      result.current.handleChange("hasCash", true);
+      result.current.handleChange("cash", "240");
+      result.current.handleChange("percentage", "12.5");
+    });
+    expect(result.current.overHolding).toBe(false);
+    await waitFor(() => expect(result.current.isFormValid).toBe(true));
+    await act(() => result.current.handleSubmit(fakeSubmit));
+    expect(mockShowSnackbar).toHaveBeenCalledWith("share_exchange.recorded_spin_off", "success");
+    expect(mockRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spin_off: true,
+        spin_off_percentage: 12_500_000,
+        quantity_given: "",
+        cash_paid: null,
+      }),
+    );
+  });
+
+  // SHX-030A / SHX-030B — a spin-off is corrected as one, its kind kept, its percentage
+  // changed or removed.
+  it("corrects a spin-off with its kind and a removed percentage", async () => {
+    mockCorrect.mockResolvedValue({ status: "ok", data: [] });
+    const { result } = setup({
+      ...editMode,
+      initialGiven: "0",
+      initialCash: "",
+      initialSpinOff: true,
+      initialPercentage: "12.500",
+    });
+    expect(result.current.formData.spinOff).toBe(true);
+    act(() => result.current.handleChange("percentage", ""));
+    await act(() => result.current.handleSubmit(fakeSubmit));
+    expect(mockCorrect).toHaveBeenCalledWith(
+      expect.objectContaining({ spin_off: true, spin_off_percentage: null, quantity_given: "" }),
+    );
+  });
+
+  // SHX-010B / F32 — a percentage out of bounds is sent for the core to refuse.
+  it("sends a spin-off's percentage as typed for the core to judge", async () => {
+    const { result } = setup();
+    fill(result);
+    act(() => {
+      result.current.handleChange("spinOff", true);
+      result.current.handleChange("percentage", "0");
+    });
+    await waitFor(() =>
+      expect(mockPreview).toHaveBeenLastCalledWith(
+        expect.objectContaining({ spin_off: true, spin_off_percentage: 0 }),
+      ),
+    );
   });
 
   // SHX-030 — a correction is filled from the exchange, counts its given side back into what

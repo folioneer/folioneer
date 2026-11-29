@@ -61,6 +61,7 @@ const JOURNAL: AccountJournal = {
       },
       transfer_account_id: null,
       share_exchange_asset_id: null,
+      share_exchange_spin_off: false,
     },
     {
       transaction: tx({ id: "a", asset_id: "asset-1", date: "2024-01-01" }),
@@ -70,6 +71,7 @@ const JOURNAL: AccountJournal = {
       recorded_by: null,
       transfer_account_id: null,
       share_exchange_asset_id: null,
+      share_exchange_spin_off: false,
     },
   ],
   asset_ids: ["asset-1", "asset-2"],
@@ -188,6 +190,7 @@ describe("useAccountJournal", () => {
             transaction: tx({ id: "out", transaction_type: "TransferOut", transfer_id: "trf-1" }),
             transfer_account_id: "account-2",
             share_exchange_asset_id: null,
+            share_exchange_spin_off: false,
           },
         ],
       },
@@ -217,6 +220,7 @@ describe("useAccountJournal", () => {
             }),
             transfer_account_id: null,
             share_exchange_asset_id: "asset-2",
+            share_exchange_spin_off: false,
           },
         ],
       },
@@ -228,6 +232,7 @@ describe("useAccountJournal", () => {
       id: "asset-2",
       name: "Google",
     });
+    expect(result.current.filteredSortedRows[0]?.shareExchangeSpinOff).toBe(false);
   });
 
   // TXL-061 — the filter choices are the assets and types the journal lists
