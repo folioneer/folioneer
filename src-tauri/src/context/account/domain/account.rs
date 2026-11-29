@@ -1998,6 +1998,21 @@ impl Account {
                 &fraction.asset_id,
                 &fraction.date,
             )),
+            // FRA-024A — what its operation brings in: free shares' or an exchange's whole
+            // entitlement, read from the group's other lines; none for a split.
+            brought_in: fraction.operation_group_id.as_ref().and_then(|group| {
+                self.transactions
+                    .iter()
+                    .find(|line| {
+                        line.operation_group_id.as_ref() == Some(group)
+                            && matches!(
+                                line.transaction_type,
+                                TransactionType::FreeShares
+                                    | TransactionType::ShareExchangeReceived
+                            )
+                    })
+                    .map(|line| text(line.quantity))
+            }),
         }
     }
 

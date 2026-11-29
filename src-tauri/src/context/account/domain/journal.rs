@@ -86,6 +86,8 @@ pub struct JournalOperation {
     pub asset_id: String,
     /// Its first line's date.
     pub date: String,
+    /// SHX-052A — its first line is a part of a spin-off.
+    pub spin_off: bool,
 }
 
 /// The account journal of one account, filtered (TXL-060).
@@ -133,6 +135,12 @@ impl AccountJournal {
                 _ => {}
             }
         }
+        // SHX-052A — a part of a spin-off, for its row and for the operation it begins.
+        let spin_off_part = |line: &Transaction| {
+            line.share_exchange_id
+                .as_ref()
+                .is_some_and(|id| spin_offs.contains(id))
+        };
         // FRA-052 — each group's lines and its first line, in the replay order.
         let mut groups: HashMap<String, JournalOperation> = HashMap::new();
         for line in &transactions {
@@ -147,6 +155,7 @@ impl AccountJournal {
                     transaction_type: line.transaction_type,
                     asset_id: line.asset_id.clone(),
                     date: line.date.clone(),
+                    spin_off: spin_off_part(line),
                 });
         }
         let mut balance: i128 = 0;
@@ -186,10 +195,7 @@ impl AccountJournal {
                 }),
                 recorded_by: None,
                 transfer_account_id: None,
-                share_exchange_spin_off: transaction
-                    .share_exchange_id
-                    .as_ref()
-                    .is_some_and(|id| spin_offs.contains(id)),
+                share_exchange_spin_off: spin_off_part(&transaction),
                 share_exchange_asset_id: transaction
                     .share_exchange_id
                     .as_ref()
@@ -285,6 +291,7 @@ mod tests {
             transaction_type: TransactionType::Purchase,
             asset_id: "dlt".into(),
             date: "2026-06-15".into(),
+            spin_off: false,
         };
         assert_eq!(operation("fraction"), Some(shared.clone()));
         assert_eq!(operation("bought"), Some(shared.clone()));
@@ -302,6 +309,43 @@ mod tests {
         );
         assert_eq!(only_fractions.rows.len(), 1);
         assert_eq!(only_fractions.rows[0].operation, Some(shared));
+    }
+
+    // FRA-052 / SHX-052A — a spin-off recorded with its Fraction: every line of the group names
+    // an operation that is a spin-off; an exchange's group names one that is not.
+    #[test]
+    fn fra_052_a_spin_offs_operation_says_so() {
+        let operation_of = |spin_off: bool| {
+            let entry = crate::context::account::ShareExchangeEntry {
+                asset_given_id: "old".into(),
+                asset_received_id: "new".into(),
+                given_currency: "EUR".into(),
+                received_currency: "EUR".into(),
+                date: "2024-06-01".into(),
+                quantity_given: if spin_off { 0 } else { 1_000_000_000 },
+                quantity_received: 400_000_000,
+                cash_paid: None,
+                value_received: None,
+                value_rate: 1_000_000,
+                note: None,
+                spin_off,
+                spin_off_percentage: None,
+                fraction: None,
+            };
+            let lines: Vec<Transaction> = Transaction::share_exchange_parts("s", "acc", entry)
+                .expect("parts")
+                .into_iter()
+                .map(|part| part.with_operation_group_id(Some("g".into())))
+                .collect();
+            let journal = AccountJournal::from_transactions(lines, &JournalFilter::default());
+            journal
+                .rows
+                .iter()
+                .map(|row| row.operation.as_ref().map(|operation| operation.spin_off))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(operation_of(true), vec![Some(true), Some(true)]);
+        assert_eq!(operation_of(false), vec![Some(false), Some(false)]);
     }
 
     // SHX-052A / #524 — both parts of a spin-off say so in the journal; an exchange's do not.

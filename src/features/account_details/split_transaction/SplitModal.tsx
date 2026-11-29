@@ -7,6 +7,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { FractionFields } from "../shared/fraction/FractionFields";
 import type { SplitTarget } from "../shared/types";
 import type { SplitEditMode } from "./useSplitTransaction";
 import { useSplitTransaction } from "./useSplitTransaction";
@@ -20,6 +21,8 @@ interface SplitModalProps {
   onSubmitSuccess: () => void;
   /** Present when correcting an existing split (SPL-030); the asset is locked. */
   editMode?: SplitEditMode;
+  /** The account's currency: a fraction's cash (FRA-024). */
+  accountCurrency?: string;
 }
 
 export function SplitModal({
@@ -29,8 +32,9 @@ export function SplitModal({
   target,
   onSubmitSuccess,
   editMode,
+  accountCurrency = "",
 }: SplitModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   useEffect(() => {
     logger.info("[SplitModal] mounted");
@@ -39,6 +43,9 @@ export function SplitModal({
   const {
     formData,
     preview,
+    fraction,
+    handleFractionChange,
+    fractionSummary,
     ratioError,
     error,
     isSubmitting,
@@ -166,6 +173,16 @@ export function SplitModal({
                 })}
               </p>
             )}
+
+            {/* FRA-024 — a fraction sold for cash with the split */}
+            <FractionFields
+              idPrefix="split-trx"
+              assetLabel={assetName}
+              accountCurrency={accountCurrency}
+              data={fraction}
+              onChange={handleFractionChange}
+              summary={fractionSummary(assetName, accountCurrency, i18n.language)}
+            />
 
             {/* SPL-040 — post-split price record (best-effort on submit) */}
             <label className="flex items-center gap-3 cursor-pointer group">

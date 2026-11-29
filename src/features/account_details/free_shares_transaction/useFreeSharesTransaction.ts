@@ -1,12 +1,20 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { FractionView, FreeSharesDTO, FreeSharesError } from "@/bindings";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
 import { decimalToQuantity, isPositiveQuantity } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
+import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
-import { freeSharesErrorToI18n } from "../shared/presenter";
+import { useFractionPart } from "../shared/fraction/useFractionPart";
+import {
+  fractionRefusalToI18n,
+  fractionSoldMessage,
+  freeSharesErrorToI18n,
+  freeSharesWithFractionMessage,
+} from "../shared/presenter";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
 
 /** A holding the free shares can be attributed to — active, non-cash (FSD-011/020). */
@@ -26,6 +34,9 @@ export interface FreeSharesEditMode {
   initialQuantity?: string;
   initialNote?: string;
 }
+
+/** A figure as typed: digits, an optional point and sign. */
+const FIGURE = /^[+-]?(\d+\.?\d*|\.\d+)$/;
 
 interface UseFreeSharesTransactionProps {
   accountId: string;
@@ -59,16 +70,50 @@ export function useFreeSharesTransaction({
   }));
   const [error, setError] = useState<I18nMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // FRA-024 — a fraction sold for cash with them, when recording (a correction carries none).
+  const fraction = useFractionPart(formData.date);
+  const withFraction = !editMode && fraction.data.sold;
 
-  // FSD-021 — asset selected, quantity strictly positive, date valid.
-  const isFormValid = useMemo(
+  // FSD-021 — asset selected, quantity strictly positive, date valid; with a fraction, the
+  // shares delivered may be none (FRA-024A).
+  // F32 — with a fraction, any figure typed is sent: the core judges none or a negative.
+  const quantityTyped = withFraction
+    ? FIGURE.test(formData.quantity.trim())
+    : validateAmount(formData.quantity) === null &&
+      isPositiveQuantity(decimalToQuantity(formData.quantity));
+  const fieldsValid =
+    formData.assetId !== "" && quantityTyped && validateDate(formData.date) === null;
+
+  // FRA-025 — the core previews the Fraction: its cost, its result.
+  const previewRequest = useMemo<FreeSharesDTO | null>(
     () =>
-      formData.assetId !== "" &&
-      validateAmount(formData.quantity) === null &&
-      isPositiveQuantity(decimalToQuantity(formData.quantity)) &&
-      validateDate(formData.date) === null,
-    [formData.assetId, formData.quantity, formData.date],
+      withFraction && fieldsValid && fraction.dto
+        ? {
+            account_id: accountId,
+            asset_id: formData.assetId,
+            date: formData.date,
+            quantity: decimalToQuantity(formData.quantity),
+            note: null,
+            fraction: fraction.dto,
+          }
+        : null,
+    [withFraction, fieldsValid, fraction.dto, accountId, formData],
   );
+  const logFailure = useCallback(
+    (cause: unknown) => logger.error("[useFreeSharesTransaction] preview failed", { error: cause }),
+    [],
+  );
+  const preview = useLatestCheck<FreeSharesDTO, FractionView | null, FreeSharesError>(
+    previewRequest,
+    accountDetailsGateway.previewFreeSharesFraction,
+    logFailure,
+  );
+  const previewRefusal = preview.error
+    ? fractionRefusalToI18n(preview.error, freeSharesErrorToI18n)
+    : null;
+
+  const isFormValid =
+    fieldsValid && (!withFraction || (fraction.dto != null && preview.data != null));
 
   const handleChange = useCallback(
     (field: keyof FreeSharesFormData, value: string) => {
@@ -82,7 +127,9 @@ export function useFreeSharesTransaction({
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      const quantityErr = validateAmount(formData.quantity);
+      // FRA-024 — with a fraction, recording follows the core's preview.
+      if (withFraction && preview.data == null) return;
+      const quantityErr = withFraction ? null : validateAmount(formData.quantity);
       const dateErr = validateDate(formData.date);
       const validationError =
         formData.assetId === "" ? { key: "error.AssetNotHeld" } : (quantityErr ?? dateErr);
@@ -116,14 +163,15 @@ export function useFreeSharesTransaction({
               date: formData.date,
               quantity,
               note,
-              fraction: null,
+              fraction: withFraction ? (fraction.dto ?? null) : null,
             });
 
         if (result.status === "error") {
           logger.error("[useFreeSharesTransaction] recordFreeShares failed", {
             error: result.error,
           });
-          setError(freeSharesErrorToI18n(result.error));
+          // An oversell says both quantities (FRA-024).
+          setError(fractionRefusalToI18n(result.error, freeSharesErrorToI18n));
           return;
         }
         if (!editMode) setLastOperationDate(accountId, formData.date);
@@ -133,12 +181,44 @@ export function useFreeSharesTransaction({
         setIsSubmitting(false);
       }
     },
-    [accountId, formData, editMode, t, showSnackbar, onSubmitSuccess],
+    [
+      accountId,
+      formData,
+      editMode,
+      withFraction,
+      fraction.dto,
+      preview.data,
+      t,
+      showSnackbar,
+      onSubmitSuccess,
+    ],
+  );
+
+  /** FRA-025 — the summary lines, for the asset named `asset`. */
+  const fractionSummary = useCallback(
+    (asset: string, currency: string, locale: string): string[] => {
+      const view = preview.data;
+      if (!withFraction || !view) return [];
+      return [
+        freeSharesWithFractionMessage(
+          decimalToQuantity(formData.quantity),
+          view,
+          asset,
+          formData.date,
+          locale,
+        ),
+        fractionSoldMessage(view, asset, currency, locale),
+      ].map((m) => t(m.key, m.vars));
+    },
+    [preview.data, withFraction, formData.quantity, formData.date, t],
   );
 
   return {
     formData,
-    error,
+    fraction: fraction.data,
+    handleFractionChange: fraction.handleChange,
+    fractionSummary,
+    error: error ?? previewRefusal,
     isSubmitting,
     isFormValid,
     isAssetLocked,

@@ -7,6 +7,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { FractionFields } from "../shared/fraction/FractionFields";
 import type { FreeSharesEditMode, FreeSharesHolding } from "./useFreeSharesTransaction";
 import { useFreeSharesTransaction } from "./useFreeSharesTransaction";
 
@@ -19,6 +20,8 @@ interface FreeSharesModalProps {
   onSubmitSuccess: () => void;
   /** Present when correcting an existing distribution (FSD-040); the asset is locked. */
   editMode?: FreeSharesEditMode;
+  /** The account's currency: a fraction's cash (FRA-024). */
+  accountCurrency?: string;
 }
 
 export function FreeSharesModal({
@@ -28,15 +31,27 @@ export function FreeSharesModal({
   heldAssets,
   onSubmitSuccess,
   editMode,
+  accountCurrency = "",
 }: FreeSharesModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   useEffect(() => {
     logger.info("[FreeSharesModal] mounted");
   }, []);
 
-  const { formData, error, isSubmitting, isFormValid, isAssetLocked, handleChange, handleSubmit } =
-    useFreeSharesTransaction({ accountId, onSubmitSuccess, editMode });
+  const {
+    formData,
+    fraction,
+    handleFractionChange,
+    fractionSummary,
+    error,
+    isSubmitting,
+    isFormValid,
+    isAssetLocked,
+    handleChange,
+    handleSubmit,
+  } = useFreeSharesTransaction({ accountId, onSubmitSuccess, editMode });
+  const assetName = heldAssets.find((a) => a.assetId === formData.assetId)?.assetName ?? "";
 
   const assetOptions = useMemo(
     () => [
@@ -108,12 +123,28 @@ export function FreeSharesModal({
         <CalcField
           id="free-shares-quantity"
           data-testid="free-shares-quantity"
-          label={t("free_shares.form_quantity_label")}
+          label={t(
+            editMode
+              ? "free_shares.form_quantity_label"
+              : "free_shares.form_quantity_delivered_label",
+          )}
           value={formData.quantity}
           onValueChange={(v) => handleChange("quantity", v)}
           placeholder={t("free_shares.form_quantity_placeholder")}
           required
         />
+
+        {/* FRA-024 — a fraction sold for cash, recorded with them; not on a correction */}
+        {!editMode && formData.assetId !== "" && (
+          <FractionFields
+            idPrefix="free-shares"
+            assetLabel={assetName}
+            accountCurrency={accountCurrency}
+            data={fraction}
+            onChange={handleFractionChange}
+            summary={fractionSummary(assetName, accountCurrency, i18n.language)}
+          />
+        )}
 
         <TextareaField
           id="free-shares-note"

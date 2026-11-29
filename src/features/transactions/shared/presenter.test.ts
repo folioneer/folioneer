@@ -594,6 +594,7 @@ describe("rowOperation (FRA-052)", () => {
     transaction_type: "FreeShares" as const,
     asset_id: "dlt",
     date: "2026-06-15",
+    spin_off: false,
   };
 
   it("names a line's operation by its first line's asset", () => {
@@ -603,6 +604,7 @@ describe("rowOperation (FRA-052)", () => {
       type: "FreeShares",
       assetName: "Delta Chemicals",
       date: "2026-06-15",
+      spinOff: false,
     });
     expect(rowOperation("g", { ...shared, asset_id: "gone" }, assets)?.assetName).toBe("gone");
   });

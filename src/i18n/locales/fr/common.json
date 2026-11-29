@@ -921,7 +921,8 @@
     "form_quantity_label": "Quantité d'actions gratuites",
     "form_quantity_placeholder": "0",
     "action_record": "Enregistrer les actions gratuites",
-    "recorded": "Actions gratuites enregistrées."
+    "recorded": "Actions gratuites enregistrées.",
+    "form_quantity_delivered_label": "Actions gratuites livrées"
   },
   "write_off": {
     "modal_title": "Sortie sans contrepartie",
@@ -1428,7 +1429,8 @@
     "ProfileNotEmpty": "Ce profil contient encore des comptes.",
     "DefaultProfileKept": "Le profil par défaut ne peut pas être supprimé.",
     "TransferAcrossProfiles": "Un transfert relie ce compte à un compte d'un autre profil : annulez d'abord le transfert.",
-    "AccountOutsideProfileInUse": "Ce compte appartient à un autre profil."
+    "AccountOutsideProfileInUse": "Ce compte appartient à un autre profil.",
+    "FractionBeforeItsOperation": "Un rompu est versé le jour de son opération ou après."
   },
   "price_freshness": {
     "label": "Prix",
@@ -1539,5 +1541,16 @@
     "error_ShareExchangeKindChanged": "Une scission reste une scission, un échange un échange : supprimez-le et enregistrez l'autre.",
     "recorded_spin_off": "Scission enregistrée.",
     "delete_confirm_spin_off": "Ceci supprime toute la scission : les titres reçus partent, et l'actif d'origine reprend son coût."
+  },
+  "fraction": {
+    "sold_label": "Un rompu a été vendu",
+    "quantity_label": "Rompu de {{asset}}",
+    "cash_label": "Montant versé ({{currency}})",
+    "paid_on_label": "Versé le",
+    "paid_on_help": "Le jour où le courtier l'a versé : la date de l'opération sauf changement.",
+    "summary_sold": "{{quantity}} {{asset}} vendu le {{date}} pour {{cash}} {{currency}}, à un coût de {{cost}} {{currency}} : {{realized}} {{currency}} réalisés.",
+    "summary_held": "{{held}} {{asset}} détenus.",
+    "summary_free_shares": "{{total}} {{asset}} gratuites enregistrées le {{date}} : les {{delivered}} livrées et le rompu de {{fraction}} vendu.",
+    "figure_placeholder": "0"
   }
 }

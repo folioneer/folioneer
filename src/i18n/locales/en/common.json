@@ -921,7 +921,8 @@
     "form_quantity_label": "Quantity of free shares",
     "form_quantity_placeholder": "0",
     "action_record": "Record free shares",
-    "recorded": "Free shares recorded."
+    "recorded": "Free shares recorded.",
+    "form_quantity_delivered_label": "Free shares delivered"
   },
   "write_off": {
     "modal_title": "Write off",
@@ -1428,7 +1429,8 @@
     "ProfileNotEmpty": "This profile still holds accounts.",
     "DefaultProfileKept": "The default profile cannot be deleted.",
     "TransferAcrossProfiles": "A transfer links this account to an account of another profile: cancel the transfer first.",
-    "AccountOutsideProfileInUse": "This account belongs to another profile."
+    "AccountOutsideProfileInUse": "This account belongs to another profile.",
+    "FractionBeforeItsOperation": "A fraction is paid on or after its operation's date."
   },
   "price_freshness": {
     "label": "Prices",
@@ -1539,5 +1541,16 @@
     "error_ShareExchangeKindChanged": "A spin-off stays a spin-off, and an exchange an exchange: delete it and record the other.",
     "recorded_spin_off": "Spin-off recorded.",
     "delete_confirm_spin_off": "This removes the whole spin-off: the shares received go, and the original takes its cost back."
+  },
+  "fraction": {
+    "sold_label": "A fraction was sold for cash",
+    "quantity_label": "Fraction of {{asset}}",
+    "cash_label": "Cash paid for it ({{currency}})",
+    "paid_on_label": "Paid on",
+    "paid_on_help": "The day the broker paid it: the operation's date unless changed.",
+    "summary_sold": "{{quantity}} {{asset}} sold on {{date}} for {{cash}} {{currency}}, at a cost of {{cost}} {{currency}}: {{realized}} {{currency}} realized.",
+    "summary_held": "{{held}} {{asset}} held.",
+    "summary_free_shares": "{{total}} {{asset}} free shares recorded on {{date}}: the {{delivered}} delivered and the {{fraction}} sold.",
+    "figure_placeholder": "0"
   }
 }

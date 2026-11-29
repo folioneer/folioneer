@@ -15,6 +15,7 @@ import type {
   Event,
   FeeSchedule,
   FetchAccountAssetPricesError,
+  FractionView,
   FreeSharesDTO,
   FreeSharesError,
   HoldingLots,
@@ -127,6 +128,13 @@ export const accountDetailsGateway = {
     return commands.recordFreeShares(dto);
   },
 
+  // FRA-025 — the Fraction recording free shares with it would make, nothing written.
+  async previewFreeSharesFraction(
+    dto: FreeSharesDTO,
+  ): Promise<Result<FractionView | null, FreeSharesError>> {
+    return commands.previewFreeSharesFraction(dto);
+  },
+
   async recordWriteOff(dto: WriteOffDTO): Promise<Result<Transaction, WriteOffError>> {
     return commands.recordWriteOff(dto);
   },
@@ -190,6 +198,13 @@ export const accountDetailsGateway = {
   // SPL-010/020 — record a stock split rescaling a held position at its date.
   async recordSplit(dto: RecordSplitDTO): Promise<Result<Transaction, SplitError>> {
     return commands.recordSplit(dto);
+  },
+
+  // FRA-025 — the Fraction recording a split with it would make, nothing written.
+  async previewSplitFraction(
+    dto: RecordSplitDTO,
+  ): Promise<Result<FractionView | null, SplitError>> {
+    return commands.previewSplitFraction(dto);
   },
 
   // INT-023/024 — record a zero-cost interest credit on a held asset or the cash line.

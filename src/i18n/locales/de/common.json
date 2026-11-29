@@ -921,7 +921,8 @@
     "form_quantity_label": "Anzahl der Gratisaktien",
     "form_quantity_placeholder": "0",
     "action_record": "Gratisaktien erfassen",
-    "recorded": "Gratisaktien erfasst."
+    "recorded": "Gratisaktien erfasst.",
+    "form_quantity_delivered_label": "Gelieferte Gratisaktien"
   },
   "write_off": {
     "modal_title": "Abschreiben",
@@ -1428,7 +1429,8 @@
     "ProfileNotEmpty": "Dieses Profil enthält noch Konten.",
     "DefaultProfileKept": "Das Standardprofil kann nicht gelöscht werden.",
     "TransferAcrossProfiles": "Eine Übertragung verbindet dieses Konto mit einem Konto eines anderen Profils: Stornieren Sie zuerst die Übertragung.",
-    "AccountOutsideProfileInUse": "Dieses Konto gehört zu einem anderen Profil."
+    "AccountOutsideProfileInUse": "Dieses Konto gehört zu einem anderen Profil.",
+    "FractionBeforeItsOperation": "Eine Spitze wird am Tag ihres Vorgangs oder danach gezahlt."
   },
   "price_freshness": {
     "label": "Kurse",
@@ -1539,5 +1541,16 @@
     "error_ShareExchangeKindChanged": "Eine Abspaltung bleibt eine Abspaltung, ein Umtausch ein Umtausch: löschen und das andere erfassen.",
     "recorded_spin_off": "Abspaltung erfasst.",
     "delete_confirm_spin_off": "Dies löscht die ganze Abspaltung: die erhaltenen Aktien gehen, und die ursprüngliche Anlage erhält ihre Kosten zurück."
+  },
+  "fraction": {
+    "sold_label": "Eine Spitze wurde gegen Bargeld verkauft",
+    "quantity_label": "Spitze von {{asset}}",
+    "cash_label": "Dafür gezahlt ({{currency}})",
+    "paid_on_label": "Gezahlt am",
+    "paid_on_help": "Der Tag, an dem der Broker gezahlt hat: das Datum des Vorgangs, sofern nicht geändert.",
+    "summary_sold": "{{quantity}} {{asset}} am {{date}} für {{cash}} {{currency}} verkauft, zu Kosten von {{cost}} {{currency}}: {{realized}} {{currency}} realisiert.",
+    "summary_held": "{{held}} {{asset}} gehalten.",
+    "summary_free_shares": "{{total}} {{asset}} Gratisaktien am {{date}} erfasst: die {{delivered}} gelieferten und die verkaufte Spitze von {{fraction}}.",
+    "figure_placeholder": "0"
   }
 }

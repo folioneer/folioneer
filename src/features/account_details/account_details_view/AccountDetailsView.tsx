@@ -637,6 +637,7 @@ export function AccountDetailsView() {
           onClose={view.handleFreeSharesClose}
           accountId={accountId}
           heldAssets={view.activeNonCashHoldings}
+          accountCurrency={view.accountCurrency}
           onSubmitSuccess={view.handleFreeSharesSuccess}
         />
       )}
@@ -670,6 +671,7 @@ export function AccountDetailsView() {
           onClose={view.handleSplitClose}
           accountId={accountId}
           target={view.splitTarget}
+          accountCurrency={view.accountCurrency}
           onSubmitSuccess={view.handleSplitSuccess}
         />
       )}

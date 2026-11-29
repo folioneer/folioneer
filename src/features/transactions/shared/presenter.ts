@@ -128,6 +128,8 @@ export interface RowOperation {
   type: string;
   assetName: string;
   date: string;
+  /** SHX-052A — the first line is a part of a spin-off, named as the journal names it. */
+  spinOff: boolean;
 }
 
 /** Display-ready shape for a transaction row. */
@@ -336,7 +338,9 @@ export function shareExchangeLineKey(row: TransactionRowViewModel): string | nul
  * #524 — the key of a row's type: a spin-off's parts read as a spin-off, every other row by
  * its type.
  */
-export function transactionTypeKey(row: TransactionRowViewModel): string {
+export function transactionTypeKey(
+  row: Pick<TransactionRowViewModel, "type" | "shareExchangeSpinOff">,
+): string {
   if (row.shareExchangeSpinOff && row.type === "ShareExchangeGiven") {
     return "transaction.type_spinoffgiven";
   }
@@ -357,7 +361,8 @@ export function operationDeleteMessage(
 ): I18nMessage & { typeKey: string } {
   return {
     key: "transaction.delete_operation_message",
-    typeKey: `transaction.type_${operation.type.toLowerCase()}`,
+    // SHX-052A — named as the journal names its first line.
+    typeKey: transactionTypeKey({ type: operation.type, shareExchangeSpinOff: operation.spinOff }),
     vars: {
       lines: String(operation.lines),
       asset: operation.assetName,
@@ -390,5 +395,6 @@ export function rowOperation(
     type: operation.transaction_type,
     assetName: assets.find((a) => a.id === operation.asset_id)?.name ?? operation.asset_id,
     date: operation.date,
+    spinOff: operation.spin_off,
   };
 }
