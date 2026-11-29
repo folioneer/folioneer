@@ -210,6 +210,39 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
     expect(archived.container.querySelector("#action-transfer-asset-1")).toBeNull();
   });
 
+  // #521 (window.md § share-exchange-form) — the exchange action, after Transfer, with its
+  // tooltip; none on an archived asset.
+  it("opens the share exchange form from the holding's row", () => {
+    const onShareExchange = vi.fn();
+    const row = () => (
+      <table>
+        <tbody>
+          <HoldingRow
+            row={baseRow}
+            accountId="account-1"
+            onBuy={vi.fn()}
+            onSell={vi.fn()}
+            onShareExchange={onShareExchange}
+            onPriceHistory={vi.fn()}
+          />
+        </tbody>
+      </table>
+    );
+    const accounts = [{ id: "account-1", name: "Broker", currency: "EUR" }] as never;
+    useAppStore.setState({ assets: [], accounts });
+    const live = render(row());
+    const action = live.container.querySelector("#action-share-exchange-asset-1") as Element;
+    expect(action.getAttribute("aria-label")).toBe("share_exchange.action");
+    fireEvent.click(action);
+    expect(onShareExchange).toHaveBeenCalledWith(
+      expect.objectContaining({ assetId: "asset-1", accountCurrency: "EUR" }),
+    );
+    live.unmount();
+    useAppStore.setState({ assets: [{ id: "asset-1", is_archived: true } as Asset], accounts });
+    const archived = render(row());
+    expect(archived.container.querySelector("#action-share-exchange-asset-1")).toBeNull();
+  });
+
   // WOF-059 — the lost part of the realized P&L shows under it only when there is one.
   it("shows the lost amount under the realized P&L when there is one", () => {
     const none = renderInTable(baseRow);

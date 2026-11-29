@@ -1,8 +1,10 @@
 import type {
   AccountDetailsResponse,
   AccountError,
+  Asset,
   AssetError,
   AssetPrice,
+  CorrectShareExchangeDTO,
   CorrectTransferDTO,
   CorrectWriteOffDTO,
   CreateFeeScheduleDTO,
@@ -33,6 +35,9 @@ import type {
   RecordInterestDTO,
   RecordSplitDTO,
   Result,
+  ShareExchangeDTO,
+  ShareExchangeError,
+  ShareExchangeView,
   SplitError,
   StockSplitDraft,
   StockSplitPreview,
@@ -149,6 +154,31 @@ export const accountDetailsGateway = {
     date: string,
   ): Promise<Result<number | null, TransferError>> {
     return commands.getTransferRate(fromAccountId, toAccountId, date);
+  },
+
+  // #521 (window.md § share-exchange-form) — the window's share exchange: recorded, previewed
+  // (SHX-052) and corrected.
+  async recordShareExchange(
+    dto: ShareExchangeDTO,
+  ): Promise<Result<Transaction[], ShareExchangeError>> {
+    return commands.recordShareExchange(dto);
+  },
+
+  async previewShareExchange(
+    dto: ShareExchangeDTO,
+  ): Promise<Result<ShareExchangeView, ShareExchangeError>> {
+    return commands.previewShareExchange(dto);
+  },
+
+  async correctShareExchange(
+    dto: CorrectShareExchangeDTO,
+  ): Promise<Result<Transaction[], ShareExchangeError>> {
+    return commands.correctShareExchange(dto);
+  },
+
+  // #521 — the assets a share exchange can bring in, as the core lists them (no Cash Asset).
+  async getNonCashAssets(): Promise<Result<Asset[], AssetError>> {
+    return commands.getNonCashAssets();
   },
 
   // SPL-010/020 — record a stock split rescaling a held position at its date.

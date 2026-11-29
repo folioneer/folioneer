@@ -1474,5 +1474,37 @@
       "partial": "unvollständig",
       "partial_hint": "Ein Konto dieses Profils ließ sich nicht in die Referenzwährung umrechnen; der Wert lässt es aus."
     }
+  },
+  "share_exchange": {
+    "action": "Aktien umtauschen",
+    "modal_title": "Aktienumtausch erfassen",
+    "edit_title": "Aktienumtausch korrigieren",
+    "action_record": "Umtausch erfassen",
+    "recorded": "Aktienumtausch erfasst.",
+    "asset_option": "{{name}} ({{reference}}) — {{currency}}",
+    "form_asset_received_label": "Erhaltene Anlage",
+    "asset_received_hint": "Nicht in der Liste? Namen eingeben, um sie anzulegen.",
+    "form_given_label": "Abgegebene Menge",
+    "form_received_label": "Erhaltene Menge",
+    "form_value_label": "Wert einer erhaltenen Aktie ({{currency}})",
+    "form_rate_label": "Wechselkurs {{from}} → {{to}}",
+    "form_has_cash_label": "Mit den Aktien wurde ein Barausgleich gezahlt",
+    "form_cash_label": "Gezahlter Barausgleich ({{currency}})",
+    "value_default": "Leer gelassen: der am {{date}} erfasste Kurs von {{reference}}, {{value}} {{currency}}.",
+    "value_none": "Für {{reference}} ist am {{date}} kein Kurs erfasst: ohne Wert zählt die Performance der Position stattdessen die abgegebenen Kosten.",
+    "summary_moved": "{{given}} {{givenReference}} zu Kosten von {{cost}} {{currency}} abgegeben → {{received}} {{receivedReference}} erhalten, die {{kept}} {{currency}} behalten.",
+    "summary_moved_nothing_realized": "{{given}} {{givenReference}} zu Kosten von {{cost}} {{currency}} abgegeben → {{received}} {{receivedReference}} erhalten, die {{kept}} {{currency}} behalten. Nichts realisiert.",
+    "summary_cash": "Der gutgeschriebene Barausgleich von {{cash}} {{currency}} nimmt {{share}} {{currency}} der Kosten: {{realized}} {{currency}} realisiert.",
+    "error_ArchivedAsset": "Eine Anlage des Umtauschs ist archiviert: zum Erfassen dearchivieren.",
+    "error_ShareExchangeOfCash": "Bargeld wird nicht umgetauscht: eine Aktie oder einen Fonds wählen.",
+    "error_ShareExchangeSameAsset": "Eine andere zu erhaltende Anlage wählen.",
+    "error_ShareExchangeRateNotOne": "Gleiche Währung: der Kurs ist eins.",
+    "error_ShareExchangeRateWithoutCash": "Ein Kurs wurde für einen Barausgleich angegeben, den der Umtausch nicht hat.",
+    "error_ShareExchangeRateWithoutValue": "Ein Kurs wurde für einen Wert angegeben, den der Umtausch nicht hat.",
+    "error_ShareExchangeValueMissing": "Mit Barausgleich wird der Wert einer erhaltenen Aktie benötigt: eingeben.",
+    "error_ShareExchangeCashConvertsToNothing": "Der Barausgleich ergibt zu diesem Kurs nichts.",
+    "error_ShareExchangeValueConvertsToNothing": "Der Wert der erhaltenen Aktien ergibt zu diesem Kurs nichts.",
+    "error_ShareExchangeNotFound": "Dieser Umtausch hat seine Seiten nicht mehr: den Rest löschen.",
+    "error_ShareExchangeRateMissing": "Für dieses Datum ist kein Kurs {{from}} → {{to}} gespeichert: einen eingeben."
   }
 }
