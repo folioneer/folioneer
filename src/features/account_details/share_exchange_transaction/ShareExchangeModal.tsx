@@ -147,7 +147,7 @@ export function ShareExchangeModal({
         loading={isSubmitting}
         disabled={isSubmitting || !isFormValid}
       >
-        {t("share_exchange.action_record")}
+        {t(editMode ? "share_exchange.action_correct" : "share_exchange.action_record")}
       </Button>
     </div>
   );

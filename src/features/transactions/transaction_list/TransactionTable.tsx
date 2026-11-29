@@ -3,7 +3,11 @@ import { useTranslation } from "react-i18next";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { SortIcon } from "@/ui/components/SortIcon";
 import { formatIsoDateNumeric, formatIsoDateTime } from "@/ui/format/date";
-import { type TransactionRowViewModel, transferLineKey } from "../shared/presenter";
+import {
+  shareExchangeLineKey,
+  type TransactionRowViewModel,
+  transferLineKey,
+} from "../shared/presenter";
 
 interface TransactionTableProps {
   /** Already-sorted rows to render. */
@@ -101,6 +105,7 @@ export function TransactionTable({
                   {/* WOF-057 — a write-off reads with its reason */}
                   {row.writeOffReason && ` · ${t(`write_off.short_reason_${row.writeOffReason}`)}`}
                   <TransferLine row={row} onOpenAccount={onOpenAccount} />
+                  <ShareExchangeLine row={row} />
                 </td>
                 {showAssetColumn && (
                   <td id={`txl-asset-${row.id}`} className="m3-td">
@@ -248,5 +253,20 @@ function TransferLine({
     >
       {t(key, { account: name })}
     </button>
+  );
+}
+
+/**
+ * #521 (window.md § share-exchange-form) — under a part of a share exchange's type, the asset
+ * on its other side (SHX-050), drawn from the exchange and never stored as a note.
+ */
+function ShareExchangeLine({ row }: { row: TransactionRowViewModel }) {
+  const { t } = useTranslation();
+  const key = shareExchangeLineKey(row);
+  if (!key || !row.shareExchangeAsset) return null;
+  return (
+    <span id={`txl-share-exchange-${row.id}`} className="block text-xs text-m3-primary">
+      {t(key, { asset: row.shareExchangeAsset.name })}
+    </span>
   );
 }

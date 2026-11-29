@@ -139,6 +139,7 @@ export function useAccountJournal() {
         const asset = assets.find((a) => a.id === tx.asset_id);
         const account = accounts.find((a) => a.id === tx.account_id);
         const other = accounts.find((a) => a.id === row.transfer_account_id);
+        const exchanged = assets.find((a) => a.id === row.share_exchange_asset_id);
         return {
           ...toTransactionRow(
             tx,
@@ -146,6 +147,7 @@ export function useAccountJournal() {
             account?.name ?? tx.account_id,
             other ? { id: other.id, name: other.name } : null,
           ),
+          shareExchangeAsset: exchanged ? { id: exchanged.id, name: exchanged.name } : null,
           ...toCashStatementCells({
             debitMicros: row.cash_out,
             creditMicros: row.cash_in,

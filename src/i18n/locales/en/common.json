@@ -1505,6 +1505,13 @@
     "error_ShareExchangeCashConvertsToNothing": "The cash paid converts to nothing at this rate.",
     "error_ShareExchangeValueConvertsToNothing": "The value of the shares received converts to nothing at this rate.",
     "error_ShareExchangeNotFound": "This exchange no longer has its sides: delete what is left of it.",
-    "error_ShareExchangeRateMissing": "No {{from}} → {{to}} rate is stored for this date: type one."
+    "error_ShareExchangeRateMissing": "No {{from}} → {{to}} rate is stored for this date: type one.",
+    "line_given": "Exchanged for {{asset}} →",
+    "line_cash": "Cash with the exchange for {{asset}} →",
+    "line_received": "← Received for {{asset}}",
+    "delete_confirm_message": "This removes the whole exchange, from both assets: what was given up, what was received and any cash paid.",
+    "error_PartOfShareExchange": "This is part of a share exchange: correct the exchange.",
+    "action_correct": "Correct the exchange",
+    "corrected": "Share exchange corrected."
   }
 }

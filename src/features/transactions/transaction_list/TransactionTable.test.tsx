@@ -100,6 +100,29 @@ describe("TransactionTable", () => {
     expect(onOpenAccount).toHaveBeenCalledWith("acc-2");
   });
 
+  // #521 (window.md § share-exchange-form) — each part of a share exchange names the asset on
+  // its other side.
+  it("names the asset on the other side under each part of a share exchange", () => {
+    const other = { id: "asset-2", name: "Beta Group" };
+    render(
+      <TransactionTable
+        rows={[
+          row({ id: "given", type: "ShareExchangeGiven", shareExchangeAsset: other }),
+          row({ id: "received", type: "ShareExchangeReceived", shareExchangeAsset: other }),
+          row({ id: "plain", type: "Purchase", shareExchangeAsset: null }),
+        ]}
+        {...baseProps}
+      />,
+    );
+    expect(document.querySelector("#txl-share-exchange-given")?.textContent).toBe(
+      "share_exchange.line_given",
+    );
+    expect(document.querySelector("#txl-share-exchange-received")?.textContent).toBe(
+      "share_exchange.line_received",
+    );
+    expect(document.querySelector("#txl-share-exchange-plain")).toBeNull();
+  });
+
   it("hides the Asset column by default", () => {
     render(<TransactionTable rows={[row()]} {...baseProps} />);
     expect(screen.queryByText("transaction.column_asset")).not.toBeInTheDocument();

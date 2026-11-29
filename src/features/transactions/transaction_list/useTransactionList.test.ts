@@ -30,12 +30,13 @@ const journalOf = async (
   return {
     status: "ok",
     data: {
-      rows: ordered.map((transaction: { transfer_id?: string }) => ({
+      rows: ordered.map((transaction: { transfer_id?: string; share_exchange_id?: string }) => ({
         transaction,
         cash_out: null,
         cash_in: null,
         cash_balance: 0,
         transfer_account_id: transaction.transfer_id ? "account-2" : null,
+        share_exchange_asset_id: transaction.share_exchange_id ? "asset-2" : null,
       })),
       asset_ids: [],
       transaction_types: [],
@@ -127,6 +128,26 @@ describe("useTransactionList", () => {
     const [out, purchase] = result.current.sortedTransactions;
     expect(out?.transferAccount).toEqual({ id: "account-2", name: "Other Account" });
     expect(purchase?.transferAccount).toBeNull();
+  });
+
+  // SHX-050 / #521 — a part of a share exchange carries the asset on its other side
+  it("names the asset on the other side of a part of a share exchange", async () => {
+    mockGetTransactions.mockResolvedValue({
+      status: "ok",
+      data: [
+        makeTx("tx-1", "2024-01-01"),
+        {
+          ...makeTx("tx-2", "2024-03-01"),
+          transaction_type: "ShareExchangeGiven",
+          share_exchange_id: "shx-1",
+        },
+      ],
+    });
+    const { result } = renderHook(() => useTransactionList());
+    await act(async () => {});
+    const [given, purchase] = result.current.sortedTransactions;
+    expect(given?.shareExchangeAsset).toEqual({ id: "asset-2", name: "Google" });
+    expect(purchase?.shareExchangeAsset).toBeNull();
   });
 
   // Default sort is descending — most recent first (TXL-024)

@@ -157,7 +157,7 @@ export const accountDetailsGateway = {
   },
 
   // #521 (window.md § share-exchange-form) — the window's share exchange: recorded, previewed
-  // (SHX-052) and corrected.
+  // (SHX-052), corrected and read as one (SHX-050).
   async recordShareExchange(
     dto: ShareExchangeDTO,
   ): Promise<Result<Transaction[], ShareExchangeError>> {
@@ -174,6 +174,12 @@ export const accountDetailsGateway = {
     dto: CorrectShareExchangeDTO,
   ): Promise<Result<Transaction[], ShareExchangeError>> {
     return commands.correctShareExchange(dto);
+  },
+
+  async getShareExchange(
+    shareExchangeId: string,
+  ): Promise<Result<ShareExchangeView, ShareExchangeError>> {
+    return commands.getShareExchange(shareExchangeId);
   },
 
   // #521 — the assets a share exchange can bring in, as the core lists them (no Cash Asset).

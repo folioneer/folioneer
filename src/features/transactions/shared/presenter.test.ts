@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Transaction } from "@/bindings";
 import {
   deleteConfirmKey,
+  shareExchangeLineKey,
   toTransactionRow,
   transactionDraftErrorToI18n,
   transactionLoadErrorToI18n,
@@ -460,6 +461,48 @@ describe("toTransactionRow — parts of a transfer (TRF-056, TRF-057)", () => {
     expect(deleteConfirmKey(part("TransferIn", "trf-1"))).toBe("transfer.delete_confirm_message");
     expect(deleteConfirmKey(part("WriteOff", null))).toBe("transaction.delete_confirm_message");
     expect(deleteConfirmKey(undefined)).toBe("transaction.delete_confirm_message");
+  });
+});
+
+// #521 (window.md § share-exchange-form) — under each part, the asset on its other side; deleting
+// a part warns that the whole exchange goes.
+describe("a share exchange's parts in a journal (#521)", () => {
+  const other = { id: "asset-2", name: "Beta Group" };
+  const part = (type: string, asset: { id: string; name: string } | null = other) => ({
+    ...toTransactionRow(
+      { ...openingBalanceTx, transaction_type: type } as never,
+      "Alpha",
+      "Broker",
+    ),
+    shareExchangeAsset: asset,
+  });
+
+  it("names the asset on the other side of each part, and none elsewhere", () => {
+    expect(shareExchangeLineKey(part("ShareExchangeGiven"))).toBe("share_exchange.line_given");
+    expect(shareExchangeLineKey(part("ShareExchangeCash"))).toBe("share_exchange.line_cash");
+    expect(shareExchangeLineKey(part("ShareExchangeReceived"))).toBe(
+      "share_exchange.line_received",
+    );
+    expect(shareExchangeLineKey(part("Purchase", null))).toBeNull();
+  });
+
+  it("warns that deleting a part removes the whole exchange", () => {
+    expect(deleteConfirmKey(part("ShareExchangeCash"))).toBe(
+      "share_exchange.delete_confirm_message",
+    );
+    // The other asset not read yet: the part still warns that the whole exchange goes.
+    expect(deleteConfirmKey(part("ShareExchangeGiven", null))).toBe(
+      "share_exchange.delete_confirm_message",
+    );
+  });
+
+  it("maps a part corrected or removed alone to the exchange's message", () => {
+    expect(transactionMutationErrorToI18n({ code: "PartOfShareExchange" })).toEqual({
+      key: "share_exchange.error_PartOfShareExchange",
+    });
+    expect(transactionMutationErrorToI18n({ code: "ShareExchangeNotFound" })).toEqual({
+      key: "share_exchange.error_ShareExchangeNotFound",
+    });
   });
 });
 
