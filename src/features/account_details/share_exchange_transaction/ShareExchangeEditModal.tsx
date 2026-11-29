@@ -73,6 +73,8 @@ export function ShareExchangeEditModal({
         initialCashRate: field(exchange.cash_rate),
         initialGivenQuantity: exchange.quantity_given,
         initialNote: exchange.note ?? "",
+        initialSpinOff: exchange.spin_off,
+        initialPercentage: field(exchange.spin_off_percentage),
       }}
     />
   );

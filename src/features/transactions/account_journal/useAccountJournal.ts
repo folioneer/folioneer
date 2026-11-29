@@ -148,6 +148,7 @@ export function useAccountJournal() {
             other ? { id: other.id, name: other.name } : null,
           ),
           shareExchangeAsset: exchanged ? { id: exchanged.id, name: exchanged.name } : null,
+          shareExchangeSpinOff: row.share_exchange_spin_off,
           ...toCashStatementCells({
             debitMicros: row.cash_out,
             creditMicros: row.cash_in,

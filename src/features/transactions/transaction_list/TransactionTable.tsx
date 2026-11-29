@@ -6,6 +6,7 @@ import { formatIsoDateNumeric, formatIsoDateTime } from "@/ui/format/date";
 import {
   shareExchangeLineKey,
   type TransactionRowViewModel,
+  transactionTypeKey,
   transferLineKey,
 } from "../shared/presenter";
 
@@ -93,6 +94,9 @@ export function TransactionTable({
               row.type === "Split" ||
               row.type === "Interest" ||
               row.type === "WriteOff";
+            // SHX-020A — a spin-off's given side has no quantity and no unit price.
+            const spinOffGiven =
+              row.shareExchangeSpinOff === true && row.type === "ShareExchangeGiven";
             const moneyDash = (
               <span className="text-m3-on-surface-variant">
                 {t("account_details.pnl_placeholder")}
@@ -111,7 +115,7 @@ export function TransactionTable({
                 }}
               >
                 <td id={`txl-type-${row.id}`} className="m3-td">
-                  {t(`transaction.type_${row.type.toLowerCase()}`)}
+                  {t(transactionTypeKey(row))}
                   {/* WOF-057 — a write-off reads with its reason */}
                   {row.writeOffReason && ` · ${t(`write_off.short_reason_${row.writeOffReason}`)}`}
                   <TransferLine row={row} onOpenAccount={onOpenAccount} />
@@ -126,10 +130,10 @@ export function TransactionTable({
                   {formatIsoDateNumeric(row.date, i18n.language)}
                 </td>
                 <td id={`txl-qty-${row.id}`} className="m3-td text-right tabular-nums">
-                  {row.quantity}
+                  {spinOffGiven ? moneyDash : row.quantity}
                 </td>
                 <td id={`txl-unit-price-${row.id}`} className="m3-td text-right tabular-nums">
-                  {isQuantityOnly ? moneyDash : row.unitPrice}
+                  {isQuantityOnly || spinOffGiven ? moneyDash : row.unitPrice}
                 </td>
                 <td className="m3-td text-right tabular-nums">{row.exchangeRate}</td>
                 <td className="m3-td text-right tabular-nums">{row.fees}</td>

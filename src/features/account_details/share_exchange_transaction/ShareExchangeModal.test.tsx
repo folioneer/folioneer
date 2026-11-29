@@ -84,6 +84,8 @@ const editMode = {
   initialCashRate: "",
   initialGivenQuantity: "120",
   initialNote: "",
+  initialSpinOff: false,
+  initialPercentage: "",
 };
 
 // #521 (window.md § share-exchange-form) — the form of the validated mocks.
@@ -145,6 +147,34 @@ describe("ShareExchangeModal (#521)", () => {
     );
     expect(document.querySelector("#share-exchange-value-hint")?.textContent).toBe(
       "share_exchange.value_default",
+    );
+  });
+
+  // #524 — a spin-off asks the percentage, not the quantity given up nor a cash part.
+  it("asks a spin-off's percentage in place of the quantity given and the cash", () => {
+    render(<ShareExchangeModal {...props} />);
+    fireEvent.click(document.querySelector("#share-exchange-kind-spin-off") as Element);
+    expect(document.querySelector("#share-exchange-percentage")).not.toBeNull();
+    expect(document.querySelector("#share-exchange-given")).toBeNull();
+    expect(document.querySelector("#share-exchange-has-cash")).toBeNull();
+    expect(screen.getByText("share_exchange.action_record_spin_off")).toBeInTheDocument();
+  });
+
+  // SHX-012A — a spin-off's refusal for lack of units shows below the form: it has no
+  // quantity given to sit under.
+  it("shows a spin-off's refusal for lack of units below the form", async () => {
+    mockPreview.mockResolvedValue({ status: "error", error: { code: "ClosedPosition" } });
+    const user = userEvent.setup();
+    render(<ShareExchangeModal {...props} />);
+    await user.click(document.querySelector("#share-exchange-kind-spin-off") as Element);
+    await user.type(document.querySelector("#share-exchange-asset-received") as Element, "s");
+    await user.click(await screen.findByRole("option", { name: "share_exchange.asset_option" }));
+    await user.type(document.querySelector("#share-exchange-received") as Element, "40");
+    await user.tab();
+    await waitFor(() =>
+      expect(document.querySelector("#share-exchange-error")?.textContent).toBe(
+        "transaction.error_none_held_on",
+      ),
     );
   });
 

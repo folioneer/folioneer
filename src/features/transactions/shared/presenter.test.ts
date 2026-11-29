@@ -7,6 +7,7 @@ import {
   transactionDraftErrorToI18n,
   transactionLoadErrorToI18n,
   transactionMutationErrorToI18n,
+  transactionTypeKey,
   transferLineKey,
 } from "./presenter";
 
@@ -492,6 +493,20 @@ describe("a share exchange's parts in a journal (#521)", () => {
       "share_exchange.line_received",
     );
     expect(shareExchangeLineKey(part("Purchase", null))).toBeNull();
+  });
+
+  // #524 — a spin-off's parts read as a spin-off, type and line.
+  it("names a spin-off's parts as such", () => {
+    const given = { ...part("ShareExchangeGiven"), shareExchangeSpinOff: true };
+    const received = { ...part("ShareExchangeReceived"), shareExchangeSpinOff: true };
+    expect(transactionTypeKey(given)).toBe("transaction.type_spinoffgiven");
+    expect(transactionTypeKey(received)).toBe("transaction.type_spinoffreceived");
+    expect(transactionTypeKey(part("ShareExchangeGiven"))).toBe(
+      "transaction.type_shareexchangegiven",
+    );
+    expect(shareExchangeLineKey(given)).toBe("share_exchange.line_spin_off_given");
+    expect(shareExchangeLineKey(received)).toBe("share_exchange.line_spin_off_received");
+    expect(deleteConfirmKey(given)).toBe("share_exchange.delete_confirm_spin_off");
   });
 
   it("warns that deleting a part removes the whole exchange", () => {

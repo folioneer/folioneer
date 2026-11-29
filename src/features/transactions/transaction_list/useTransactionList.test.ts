@@ -37,6 +37,7 @@ const journalOf = async (
         cash_balance: 0,
         transfer_account_id: transaction.transfer_id ? "account-2" : null,
         share_exchange_asset_id: transaction.share_exchange_id ? "asset-2" : null,
+        share_exchange_spin_off: false,
       })),
       asset_ids: [],
       transaction_types: [],
@@ -147,6 +148,7 @@ describe("useTransactionList", () => {
     await act(async () => {});
     const [given, purchase] = result.current.sortedTransactions;
     expect(given?.shareExchangeAsset).toEqual({ id: "asset-2", name: "Google" });
+    expect(given?.shareExchangeSpinOff).toBe(false);
     expect(purchase?.shareExchangeAsset).toBeNull();
   });
 

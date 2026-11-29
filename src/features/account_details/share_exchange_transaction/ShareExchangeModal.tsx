@@ -33,8 +33,8 @@ interface ShareExchangeModalProps {
 }
 
 /**
- * window.md § share-exchange-form (#521's mocks) — a merger or an acquisition recorded from
- * the holding given up: the asset and the quantities received, the value of a share received
+ * window.md § share-exchange-form (#521's mocks) — a merger or an acquisition, or a spin-off
+ * keeping the original and moving the percentage of its cost (#524), recorded from the holding: the asset and the quantities received, the value of a share received
  * (the price of the date by default, SHX-011A), an optional cash part, and the core's summary
  * of what moves (SHX-052). The same form corrects an exchange, its assets locked (SHX-030).
  */
@@ -62,6 +62,7 @@ export function ShareExchangeModal({
     cashBetweenCurrencies,
     heldQuantity,
     overHolding,
+    percentageUnreadable,
     preview,
     refusal,
     isSubmitting,
@@ -147,7 +148,13 @@ export function ShareExchangeModal({
         loading={isSubmitting}
         disabled={isSubmitting || !isFormValid}
       >
-        {t(editMode ? "share_exchange.action_correct" : "share_exchange.action_record")}
+        {t(
+          editMode
+            ? "share_exchange.action_correct"
+            : formData.spinOff
+              ? "share_exchange.action_record_spin_off"
+              : "share_exchange.action_record",
+        )}
       </Button>
     </div>
   );
@@ -172,6 +179,32 @@ export function ShareExchangeModal({
             account: target.accountName,
           })}
         </p>
+
+        {/* #524 — what the company did: an exchange, or a spin-off keeping the original. */}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="m3-input-label">{t("share_exchange.kind_label")}</legend>
+          {(["exchange", "spin-off"] as const).map((kind) => (
+            <label
+              key={kind}
+              className="flex items-center gap-3 text-sm text-m3-on-surface cursor-pointer"
+            >
+              <input
+                type="radio"
+                id={`share-exchange-kind-${kind}`}
+                name="share-exchange-kind"
+                className="accent-m3-primary w-4 h-4"
+                checked={formData.spinOff === (kind === "spin-off")}
+                onChange={() => handleChange("spinOff", kind === "spin-off")}
+                disabled={!!editMode}
+              />
+              {t(
+                kind === "spin-off"
+                  ? "share_exchange.kind_spin_off"
+                  : "share_exchange.kind_exchange",
+              )}
+            </label>
+          ))}
+        </fieldset>
 
         <DateField
           id="share-exchange-date"
@@ -202,14 +235,28 @@ export function ShareExchangeModal({
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <CalcField
-            id="share-exchange-given"
-            label={t("share_exchange.form_given_label")}
-            value={formData.given}
-            onValueChange={(v) => handleChange("given", v)}
-            error={givenError}
-            required
-          />
+          {formData.spinOff ? (
+            <CalcField
+              id="share-exchange-percentage"
+              label={t("share_exchange.form_percentage_label")}
+              value={formData.percentage}
+              onValueChange={(v) => handleChange("percentage", v)}
+              error={
+                percentageUnreadable
+                  ? t("share_exchange.error_SpinOffPercentageOutOfRange")
+                  : undefined
+              }
+            />
+          ) : (
+            <CalcField
+              id="share-exchange-given"
+              label={t("share_exchange.form_given_label")}
+              value={formData.given}
+              onValueChange={(v) => handleChange("given", v)}
+              error={givenError}
+              required
+            />
+          )}
           <CalcField
             id="share-exchange-received"
             label={t("share_exchange.form_received_label")}
@@ -218,6 +265,15 @@ export function ShareExchangeModal({
             required
           />
         </div>
+
+        {formData.spinOff && (
+          <p
+            id="share-exchange-percentage-hint"
+            className="text-xs text-m3-on-surface-variant -mt-2"
+          >
+            {t("share_exchange.percentage_hint")}
+          </p>
+        )}
 
         <div className="flex flex-col gap-1">
           <CalcField
@@ -246,13 +302,15 @@ export function ShareExchangeModal({
           />
         )}
 
-        <CheckboxField
-          id="share-exchange-has-cash"
-          label={t("share_exchange.form_has_cash_label")}
-          checked={formData.hasCash}
-          onChange={(checked) => handleChange("hasCash", checked)}
-        />
-        {formData.hasCash && (
+        {!formData.spinOff && (
+          <CheckboxField
+            id="share-exchange-has-cash"
+            label={t("share_exchange.form_has_cash_label")}
+            checked={formData.hasCash}
+            onChange={(checked) => handleChange("hasCash", checked)}
+          />
+        )}
+        {formData.hasCash && !formData.spinOff && (
           <div className="grid grid-cols-2 gap-4">
             <CalcField
               id="share-exchange-cash"
@@ -301,7 +359,8 @@ export function ShareExchangeModal({
           placeholder={t("transaction.form_note_placeholder")}
         />
 
-        {refusal && !refusal.onQuantity && (
+        {/* A refusal for lack of units has no quantity given to sit under on a spin-off. */}
+        {refusal && (!refusal.onQuantity || formData.spinOff) && (
           <p id="share-exchange-error" role="alert" className="text-sm text-m3-error">
             {t(refusal.message.key, refusal.message.vars)}
           </p>

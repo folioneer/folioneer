@@ -1484,6 +1484,33 @@ describe("share exchange form messages (#521)", () => {
     ).toBe(50_000_000);
   });
 
+  // #524 — a spin-off's summary: what is received, at the cost moved; nothing realized.
+  it("summarizes a spin-off in one line", () => {
+    const lines = shareExchangeSummary(
+      {
+        ...view,
+        spin_off: true,
+        quantity_given: "0",
+        cash_paid: null,
+        cash_rate: null,
+        cash_credited: null,
+        cash_share: null,
+        cash_realized: null,
+        spin_off_percentage: 12_500_000,
+      },
+      "ALP",
+      "NEW",
+      "EUR",
+    );
+    expect(lines.map((l) => l.key)).toEqual(["share_exchange.summary_spin_off"]);
+    expect(lines[0]?.vars).toEqual(
+      expect.objectContaining({ givenReference: "ALP", receivedReference: "NEW", currency: "EUR" }),
+    );
+    expect(
+      shareExchangeErrorToI18n({ code: "SpinOffWithCash" }, "ALP", "2026-06-15", "en").message,
+    ).toEqual({ key: "share_exchange.error_SpinOffWithCash" });
+  });
+
   // SHX-011A — the price of the date the core took, or none recorded.
   it("says which price an empty value takes", () => {
     expect(shareExchangeValueHint(null, "BET", "2026-06-15", "EUR", "en")).toBeNull();

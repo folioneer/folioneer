@@ -657,7 +657,9 @@
     "type_shareexchangereceived": "Share exchange (received)",
     "type_shareexchangecash": "Share exchange (cash)",
     "added_deposit": "Added deposit",
-    "added_deposit_hint": "Added by an account import to fund a purchase"
+    "added_deposit_hint": "Added by an account import to fund a purchase",
+    "type_spinoffgiven": "Spin-off (cost moved)",
+    "type_spinoffreceived": "Spin-off (received)"
   },
   "account_details": {
     "title": "Account Details",
@@ -1512,6 +1514,22 @@
     "delete_confirm_message": "This removes the whole exchange, from both assets: what was given up, what was received and any cash paid.",
     "error_PartOfShareExchange": "This is part of a share exchange: correct the exchange.",
     "action_correct": "Correct the exchange",
-    "corrected": "Share exchange corrected."
+    "corrected": "Share exchange corrected.",
+    "kind_label": "What the company did",
+    "kind_exchange": "Exchanged these shares for another asset (merger, acquisition)",
+    "kind_spin_off": "Distributed shares of another asset, these kept (spin-off)",
+    "form_percentage_label": "Share of the cost moved (%)",
+    "percentage_hint": "The percentage the company published. Left empty, the shares received cost nothing.",
+    "action_record_spin_off": "Record the spin-off",
+    "summary_spin_off": "{{received}} {{receivedReference}} received at a cost of {{moved}} {{currency}}, moved from {{givenReference}}, which keeps every share. Nothing realized.",
+    "line_spin_off_given": "Cost moved to {{asset}} →",
+    "line_spin_off_received": "← Spun off from {{asset}}",
+    "error_SpinOffPercentageOutOfRange": "The percentage is above 0, at most 100, with at most four decimals.",
+    "error_SpinOffWithCash": "A spin-off has no cash part.",
+    "error_SpinOffWithQuantityGiven": "A spin-off gives up no shares.",
+    "error_SpinOffPercentageWithoutSpinOff": "Only a spin-off takes a percentage of the cost.",
+    "error_ShareExchangeKindChanged": "A spin-off stays a spin-off, and an exchange an exchange: delete it and record the other.",
+    "recorded_spin_off": "Spin-off recorded.",
+    "delete_confirm_spin_off": "This removes the whole spin-off: the shares received go, and the original takes its cost back."
   }
 }

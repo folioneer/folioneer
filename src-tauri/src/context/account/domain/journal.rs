@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::{Account, AgentRecording, Transaction, TransactionType, TransactionView};
 
@@ -68,6 +68,8 @@ pub struct JournalRow {
     /// received on the given side and the cash part, the asset given up on the received side;
     /// none otherwise.
     pub share_exchange_asset_id: Option<String>,
+    /// SHX-052A — true on both parts of a spin-off; false otherwise.
+    pub share_exchange_spin_off: bool,
 }
 
 /// The account journal of one account, filtered (TXL-060).
@@ -99,10 +101,15 @@ impl AccountJournal {
         let has_transactions = !transactions.is_empty();
         // SHX-050 — each exchange's two assets, read from its parts in this account.
         let mut exchange_assets: HashMap<String, (Option<String>, Option<String>)> = HashMap::new();
+        // SHX-052A — the exchanges that are spin-offs, read from their given sides.
+        let mut spin_offs: HashSet<String> = HashSet::new();
         for part in &transactions {
             let Some(id) = &part.share_exchange_id else {
                 continue;
             };
+            if part.is_spin_off_given() {
+                spin_offs.insert(id.clone());
+            }
             let assets = exchange_assets.entry(id.clone()).or_default();
             match part.transaction_type {
                 TransactionType::ShareExchangeGiven => assets.0 = Some(part.asset_id.clone()),
@@ -140,6 +147,10 @@ impl AccountJournal {
                 }),
                 recorded_by: None,
                 transfer_account_id: None,
+                share_exchange_spin_off: transaction
+                    .share_exchange_id
+                    .as_ref()
+                    .is_some_and(|id| spin_offs.contains(id)),
                 share_exchange_asset_id: transaction
                     .share_exchange_id
                     .as_ref()
@@ -185,6 +196,34 @@ impl JournalFilter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // SHX-052A / #524 — both parts of a spin-off say so in the journal; an exchange's do not.
+    #[test]
+    fn shx_052a_a_spin_offs_parts_say_so() {
+        let entry = |spin_off: bool| crate::context::account::ShareExchangeEntry {
+            asset_given_id: "old".into(),
+            asset_received_id: "new".into(),
+            given_currency: "EUR".into(),
+            received_currency: "EUR".into(),
+            date: "2024-06-01".into(),
+            quantity_given: if spin_off { 0 } else { 1_000_000_000 },
+            quantity_received: 400_000_000,
+            cash_paid: None,
+            value_received: None,
+            value_rate: 1_000_000,
+            note: None,
+            spin_off,
+            spin_off_percentage: spin_off.then_some(25_000_000),
+        };
+        let spun = Transaction::share_exchange_parts("s", "acc", entry(true)).expect("parts");
+        let journal = AccountJournal::from_transactions(spun, &JournalFilter::default());
+        assert_eq!(journal.rows.len(), 2);
+        assert!(journal.rows.iter().all(|row| row.share_exchange_spin_off));
+        let exchanged = Transaction::share_exchange_parts("x", "acc", entry(false)).expect("parts");
+        let journal = AccountJournal::from_transactions(exchanged, &JournalFilter::default());
+        assert_eq!(journal.rows.len(), 2);
+        assert!(journal.rows.iter().all(|row| !row.share_exchange_spin_off));
+    }
 
     // SHX-050 — each part of a share exchange names the asset on its other side, and carries
     // its link and the value of the shares received.
