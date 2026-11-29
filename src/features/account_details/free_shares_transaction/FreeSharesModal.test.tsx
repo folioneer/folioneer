@@ -45,6 +45,9 @@ const makeHookReturn = (overrides: Record<string, unknown> = {}) => ({
   isAssetLocked: false,
   handleChange: vi.fn(),
   handleSubmit: vi.fn(),
+  fraction: { sold: false, quantity: "", cash: "", paidOn: "" },
+  handleFractionChange: vi.fn(),
+  fractionSummary: () => [],
   ...overrides,
 });
 
@@ -217,5 +220,33 @@ describe("FreeSharesModal (FSD-020/021/025)", () => {
     await userEvent.click(cancelButton);
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // FRA-024 / FRA-031 — a fraction sold for cash is offered when recording free shares of a
+  // chosen asset, never on a correction.
+  it("offers a fraction when recording, not when correcting", () => {
+    const chosen = makeHookReturn({
+      formData: { assetId: "asset-equity-1", date: TODAY, quantity: "4", note: "" },
+    });
+    mockUseFreeSharesTransaction.mockReturnValue(chosen);
+    const { container, unmount } = render(
+      <FreeSharesModal {...BASE_PROPS} accountCurrency="EUR" />,
+    );
+    expect(container.querySelector("#free-shares-fraction-sold")).not.toBeNull();
+    expect(screen.getByText("free_shares.form_quantity_delivered_label")).toBeInTheDocument();
+    unmount();
+
+    const correcting = render(
+      <FreeSharesModal
+        {...BASE_PROPS}
+        editMode={{
+          transactionId: "tx-1",
+          lockedAssetId: "asset-equity-1",
+          lockedAssetName: "Apple Inc",
+        }}
+      />,
+    );
+    expect(correcting.container.querySelector("#free-shares-fraction-sold")).toBeNull();
+    expect(screen.getByText("free_shares.form_quantity_label")).toBeInTheDocument();
   });
 });

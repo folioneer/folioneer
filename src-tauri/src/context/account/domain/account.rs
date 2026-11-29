@@ -1998,6 +1998,7 @@ impl Account {
                 &fraction.asset_id,
                 &fraction.date,
             )),
+            brought_in: None,
         }
     }
 

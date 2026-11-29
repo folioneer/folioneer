@@ -51,6 +51,7 @@ const operation = {
   type: "FreeShares",
   assetName: "Delta Chemicals",
   date: "2026-06-15",
+  spinOff: false,
 };
 
 function renderDialog(deleting: TransactionRowViewModel) {
@@ -120,6 +121,13 @@ describe("DeleteTransactionDialog (TXL-040, FRA-041, FRA-052)", () => {
     finish({ error: null });
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
     expect(mockRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it("names a spin-off's operation as the journal names it (SHX-052A)", () => {
+    renderDialog(row({ operation: { ...operation, type: "ShareExchangeGiven", spinOff: true } }));
+    expect(screen.getByText(/transaction.delete_operation_message/).textContent).toContain(
+      '"operation":"transaction.type_spinoffgiven"',
+    );
   });
 
   it("says why a deletion was refused", async () => {

@@ -518,6 +518,7 @@ struct FractionView {
     cost: i64,                 // micros: the cost of the fraction taken (FRA-021)
     realized_pnl: i64,         // micros: cash minus cost
     held_after: String,        // decimal text: what is held of the asset on its date once it is replayed
+    brought_in: Option<String>, // FRA-024A — decimal text: what its operation brings in, free shares' or an exchange's whole entitlement; None for a split
 }
 
 // A quantity that leaves a holding without proceeds (WOF-020). No amount, no unit price, no
@@ -1025,6 +1026,7 @@ struct JournalOperation {
     transaction_type: TransactionType,
     asset_id: String,
     date: String,
+    spin_off: bool,                 // FRA-052 — its oldest line is a part of a spin-off (SHX-052A)
 }
 struct AgentRecording {
     agent: String,              // the agent's name, cleaned (AGT-037)
@@ -1071,6 +1073,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-11-30 — #525 (FRA-052, SHX-052A, FRA-024A): `JournalOperation` gains `spin_off`; `FractionView` gains `brought_in`. No command changed.
 - 2026-11-29 — #525 (FRA-052): `JournalRow` gains `operation` (`JournalOperation`). No command changed.
 - 2026-11-29 — #525 (FRA-013, FRA-024 to FRA-025, FRA-031): `FreeSharesDTO`, `RecordSplitDTO` and `ShareExchangeDTO` gain `fraction` (`FractionPartDTO`), recorded with the operation in one group; `preview_free_shares_fraction` and `preview_split_fraction` (`FractionView`); `ShareExchangeView` gains `fraction`; `AccountError` gains `FractionBeforeItsOperation`. A corrected exchange keeps its group.
 - 2026-11-29 — #525 (FRA-010 to FRA-051 but FRA-024, the group's recording, next PR): `record_fraction` (`FractionDTO`) and `remove_operation_group`; `TransactionType` gains `Fraction`, `Transaction` gains `operation_group_id`; `AccountError` gains `FractionNotBelowOneShare`, `FractionWithFeesOrRate` and `OperationGroupNotFound`. Data format version 23 (SYN-038).

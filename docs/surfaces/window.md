@@ -47,8 +47,11 @@ No E2E screenshot yet: the create and edit dialogs of an account.
 
 ## account-details-split
 
-- Mocks: #529 `529/` (the provider's split notice).
-- Rules: SPL-040, SPL-060, SPL-061, SPL-064.
+- Mocks: #529 `529/` (the provider's split notice); #525 `525/` (a fraction sold for cash,
+  its summary).
+- Rules: SPL-040, SPL-060, SPL-061, SPL-064; FRA-024, FRA-024B, FRA-025, FRA-031 (the
+  fraction sold with the split, on its own date, previewed; a correction carries no
+  fraction).
 
 ## account-details-management-fee
 
@@ -83,8 +86,10 @@ No E2E screenshot yet: the create and edit dialogs of an account.
 
 ## free-shares-transactions
 
-- Mocks: none yet.
-- Rules: FSD-020, FSD-021, FSD-025, FSD-026, FSD-040, FSD-041, FSD-050, FSD-051.
+- Mocks: #525 `525/` (the shares delivered, a fraction sold for cash, the summary).
+- Rules: FSD-020, FSD-021, FSD-025, FSD-026, FSD-040, FSD-041, FSD-050, FSD-051; FRA-024,
+  FRA-024A, FRA-024B, FRA-025, FRA-031 (the shares delivered and the fraction sold with
+  them, previewed; a correction carries no fraction).
 
 ## open-balance-form
 

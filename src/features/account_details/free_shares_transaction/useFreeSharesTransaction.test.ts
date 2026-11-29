@@ -5,16 +5,20 @@ import { todayIso } from "@/ui/format/date";
 import { useFreeSharesTransaction } from "./useFreeSharesTransaction";
 
 // ── Hoisted mocks ──────────────────────────────────────────────────────────────
-const { mockRecordFreeShares, mockCorrectTransaction, mockShowSnackbar } = vi.hoisted(() => ({
-  mockRecordFreeShares: vi.fn(),
-  mockCorrectTransaction: vi.fn(),
-  mockShowSnackbar: vi.fn(),
-}));
+const { mockRecordFreeShares, mockCorrectTransaction, mockShowSnackbar, mockPreview } = vi.hoisted(
+  () => ({
+    mockRecordFreeShares: vi.fn(),
+    mockCorrectTransaction: vi.fn(),
+    mockShowSnackbar: vi.fn(),
+    mockPreview: vi.fn(),
+  }),
+);
 
 vi.mock("../gateway", () => ({
   accountDetailsGateway: {
     recordFreeShares: mockRecordFreeShares,
     correctTransaction: mockCorrectTransaction,
+    previewFreeSharesFraction: mockPreview,
   },
 }));
 
@@ -28,7 +32,8 @@ vi.mock("@/lib/logger", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, vars?: Record<string, string>) =>
+      vars ? `${key} ${JSON.stringify(vars)}` : key,
     i18n: { language: "en" },
   }),
 }));
@@ -318,5 +323,78 @@ describe("useFreeSharesTransaction (FSD-020/021/025)", () => {
     );
     // The create path must NOT be used in edit mode.
     expect(mockRecordFreeShares).not.toHaveBeenCalled();
+  });
+
+  // FRA-024 / FRA-025 — the shares delivered with a fraction sold for cash: the core
+  // previews the Fraction, the form says what is recorded, then records both at once.
+  describe("with a fraction sold for cash (FRA-024)", () => {
+    const view = {
+      quantity: "0.4",
+      date: "2026-06-19",
+      cash: 18_200_000,
+      cost: 18_180_000,
+      realized_pnl: 20_000,
+      held_after: "4.4",
+      brought_in: "4.4",
+    };
+
+    it("previews the Fraction, then records it with the shares delivered", async () => {
+      mockPreview.mockResolvedValue({ status: "ok", data: view });
+      mockRecordFreeShares.mockResolvedValue({ status: "ok", data: {} });
+      const { result } = renderHook(() => useFreeSharesTransaction(BASE_PROPS));
+      act(() => {
+        result.current.handleChange("assetId", "asset-equity-1");
+        result.current.handleChange("date", "2026-06-15");
+        result.current.handleChange("quantity", "4");
+        result.current.handleFractionChange("sold", true);
+      });
+      expect(result.current.isFormValid).toBe(false);
+      act(() => {
+        result.current.handleFractionChange("quantity", "0.4");
+        result.current.handleFractionChange("cash", "18.2");
+        result.current.handleFractionChange("paidOn", "2026-06-19");
+      });
+      await vi.waitFor(() => expect(result.current.isFormValid).toBe(true));
+      expect(mockPreview).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          quantity: "4",
+          fraction: { quantity: "0.4", cash: 18_200_000, date: "2026-06-19" },
+        }),
+      );
+      const [recorded, sold] = result.current.fractionSummary("Delta", "EUR", "en-US");
+      expect(recorded).toMatch(/"total":"4[.,]4"/);
+      expect(sold).toMatch(/"cost":"18[.,]18"/);
+
+      await act(async () => {
+        await result.current.handleSubmit(fakeSubmit);
+      });
+      expect(mockRecordFreeShares).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quantity: "4",
+          fraction: { quantity: "0.4", cash: 18_200_000, date: "2026-06-19" },
+        }),
+      );
+    });
+
+    it("says why the core refuses it, and records nothing", async () => {
+      mockPreview.mockResolvedValue({
+        status: "error",
+        error: { code: "Oversell", available: "0.2", requested: "0.4" },
+      });
+      const { result } = renderHook(() => useFreeSharesTransaction(BASE_PROPS));
+      act(() => {
+        result.current.handleChange("assetId", "asset-equity-1");
+        result.current.handleChange("quantity", "0");
+        result.current.handleFractionChange("sold", true);
+        result.current.handleFractionChange("quantity", "0.4");
+        result.current.handleFractionChange("cash", "18.2");
+      });
+      await vi.waitFor(() => expect(result.current.error?.key).toBe("error.Oversell"));
+      expect(result.current.isFormValid).toBe(false);
+      await act(async () => {
+        await result.current.handleSubmit(fakeSubmit);
+      });
+      expect(mockRecordFreeShares).not.toHaveBeenCalled();
+    });
   });
 });

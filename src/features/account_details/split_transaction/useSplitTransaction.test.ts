@@ -11,8 +11,10 @@ const {
   mockRecordAssetPrice,
   mockShowSnackbar,
   mockValidateStockSplitDraft,
+  mockPreviewFraction,
 } = vi.hoisted(() => ({
   mockValidateStockSplitDraft: vi.fn(),
+  mockPreviewFraction: vi.fn(),
   mockRecordSplit: vi.fn(),
   mockCorrectTransaction: vi.fn(),
   mockRecordAssetPrice: vi.fn(),
@@ -25,6 +27,7 @@ vi.mock("../gateway", () => ({
     correctTransaction: mockCorrectTransaction,
     recordAssetPrice: mockRecordAssetPrice,
     validateStockSplitDraft: mockValidateStockSplitDraft,
+    previewSplitFraction: mockPreviewFraction,
   },
 }));
 
@@ -412,5 +415,70 @@ describe("useSplitTransaction — edit mode (SPL-030)", () => {
     await act(async () => result.current.handleSubmit(fakeSubmit));
 
     expect(mockCorrectTransaction).not.toHaveBeenCalled();
+  });
+});
+
+// FRA-024 / FRA-025 — a split with a fraction sold for cash: once the split checks out, the
+// core previews the Fraction, and recording sends both.
+describe("useSplitTransaction — with a fraction sold for cash (FRA-024)", () => {
+  beforeEach(resetMocks);
+
+  it("previews the Fraction, then records it with the split", async () => {
+    mockPreviewFraction.mockResolvedValue({
+      status: "ok",
+      data: {
+        quantity: "0.5",
+        date: TODAY,
+        cash: 9_800_000,
+        cost: 10_000_000,
+        realized_pnl: -200_000,
+        held_after: "67",
+        brought_in: null,
+      },
+    });
+    mockRecordSplit.mockResolvedValue({ status: "ok", data: {} });
+    const { result } = renderHook(() => useSplitTransaction(BASE_PROPS));
+    act(() => {
+      result.current.handleFractionChange("sold", true);
+      result.current.handleFractionChange("quantity", "0.5");
+      result.current.handleFractionChange("cash", "9.8");
+    });
+    await waitFor(() => expect(result.current.isFormValid).toBe(true));
+    expect(mockPreviewFraction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        factor: 2_000_000,
+        fraction: { quantity: "0.5", cash: 9_800_000, date: null },
+      }),
+    );
+    expect(result.current.fractionSummary("GAM", "EUR", "en-US")).toEqual([
+      "fraction.summary_sold fraction.summary_held",
+    ]);
+
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+    expect(mockRecordSplit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        factor: 2_000_000,
+        fraction: { quantity: "0.5", cash: 9_800_000, date: null },
+      }),
+    );
+  });
+
+  it("is not saved while the Fraction is refused", async () => {
+    mockPreviewFraction.mockResolvedValue(problem("FractionBeforeItsOperation"));
+    const { result } = renderHook(() => useSplitTransaction(BASE_PROPS));
+    act(() => {
+      result.current.handleFractionChange("sold", true);
+      result.current.handleFractionChange("quantity", "0.5");
+      result.current.handleFractionChange("cash", "9.8");
+      result.current.handleFractionChange("paidOn", "2000-01-01");
+    });
+    await waitFor(() => expect(result.current.error?.key).toBe("error.FractionBeforeItsOperation"));
+    expect(result.current.isFormValid).toBe(false);
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+    expect(mockRecordSplit).not.toHaveBeenCalled();
   });
 });

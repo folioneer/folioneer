@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { StockSplitDraft } from "@/bindings";
+import type { FractionView, RecordSplitDTO, SplitError, StockSplitDraft } from "@/bindings";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
 import {
@@ -15,7 +15,14 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
-import { splitErrorToI18n, transactionDraftErrorToI18n } from "../shared/presenter";
+import { useFractionPart } from "../shared/fraction/useFractionPart";
+import {
+  fractionHeldMessage,
+  fractionRefusalToI18n,
+  fractionSoldMessage,
+  splitErrorToI18n,
+  transactionDraftErrorToI18n,
+} from "../shared/presenter";
 import type { SplitTarget } from "../shared/types";
 
 /** Edit-mode context (SPL-030): the split being corrected; the asset is immutable. */
@@ -169,8 +176,41 @@ export function useSplitTransaction({
   // unchecked (and the derived field empty) when it carries none. Absent in edit mode.
   const recordPrice = !isEditMode && (recordPriceChoice ?? priceAfterSplit !== null);
 
-  const isFormValid = check.data !== null;
   const factorMicro = check.data?.factor ?? null;
+
+  // FRA-024 — a fraction sold for cash with the split, when recording (a correction carries none).
+  const fraction = useFractionPart(formData.date);
+  const withFraction = !isEditMode && fraction.data.sold;
+  // FRA-025 — the core previews the Fraction once the split itself checks out.
+  const fractionRequest = useMemo<RecordSplitDTO | null>(
+    () =>
+      withFraction && factorMicro !== null && fraction.dto
+        ? {
+            account_id: accountId,
+            asset_id: target.assetId,
+            date: formData.date,
+            factor: factorMicro,
+            note: null,
+            fraction: fraction.dto,
+          }
+        : null,
+    [withFraction, factorMicro, fraction.dto, accountId, target.assetId, formData.date],
+  );
+  const logFractionFailure = useCallback(
+    (cause: unknown) => logger.error("Failed to preview the split's fraction", { error: cause }),
+    [],
+  );
+  const fractionCheck = useLatestCheck<RecordSplitDTO, FractionView | null, SplitError>(
+    fractionRequest,
+    accountDetailsGateway.previewSplitFraction,
+    logFractionFailure,
+  );
+  const fractionRefusal = fractionCheck.error
+    ? fractionRefusalToI18n(fractionCheck.error, splitErrorToI18n)
+    : null;
+
+  const isFormValid =
+    check.data !== null && (!withFraction || (fraction.dto != null && fractionCheck.data != null));
 
   const handleChange = useCallback((field: keyof SplitFormData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -185,6 +225,7 @@ export function useSplitTransaction({
       e.preventDefault();
       // Saving follows the check: without a clean answer there is nothing to record.
       if (factorMicro === null) return;
+      if (withFraction && fractionCheck.data == null) return;
 
       setError(null);
       setIsSubmitting(true);
@@ -210,12 +251,13 @@ export function useSplitTransaction({
               date: formData.date,
               factor: factorMicro,
               note,
-              fraction: null,
+              fraction: withFraction ? (fraction.dto ?? null) : null,
             });
 
         if (result.status === "error") {
           logger.error("[useSplitTransaction] recordSplit failed", { error: result.error });
-          setError(splitErrorToI18n(result.error));
+          // An oversell says both quantities (FRA-024).
+          setError(fractionRefusalToI18n(result.error, splitErrorToI18n));
           return;
         }
 
@@ -240,6 +282,9 @@ export function useSplitTransaction({
       target.assetId,
       formData,
       factorMicro,
+      withFraction,
+      fraction.dto,
+      fractionCheck.data,
       recordPrice,
       priceInput,
       editMode,
@@ -249,11 +294,26 @@ export function useSplitTransaction({
     ],
   );
 
+  /** FRA-025 — the Fraction's summary lines, for the asset named `asset`. */
+  const fractionSummary = useCallback(
+    (asset: string, currency: string, locale: string): string[] => {
+      const view = fractionCheck.data;
+      if (!withFraction || !view) return [];
+      const sold = fractionSoldMessage(view, asset, currency, locale);
+      const held = fractionHeldMessage(view, asset);
+      return [`${t(sold.key, sold.vars)} ${t(held.key, held.vars)}`];
+    },
+    [fractionCheck.data, withFraction, t],
+  );
+
   return {
     formData,
     preview,
+    fraction: fraction.data,
+    handleFractionChange: fraction.handleChange,
+    fractionSummary,
     ratioError,
-    error: error ?? problemMessage,
+    error: error ?? problemMessage ?? fractionRefusal,
     isSubmitting,
     isFormValid,
     isEditMode,

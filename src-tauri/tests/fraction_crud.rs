@@ -557,6 +557,7 @@ async fn fra_025_a_split_with_its_fraction_is_previewed_then_recorded() {
     assert_eq!(preview.cash, micro(20));
     assert_eq!(preview.cost + preview.realized_pnl, micro(20));
     assert_eq!(preview.held_after, "14.5");
+    assert_eq!(preview.brought_in, None, "a split's factor gives it");
     assert_eq!(
         holding(&ctx, &account, &a).await.0,
         units(10),
@@ -711,6 +712,11 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
         .expect("the fraction alone");
     assert_eq!(preview.held_after, "10");
     assert_eq!(
+        preview.brought_in.as_deref(),
+        Some("0.5"),
+        "the fraction alone"
+    );
+    assert_eq!(
         holding(&ctx, &account, &a).await.0,
         units(10),
         "a preview writes nothing"
@@ -795,4 +801,62 @@ async fn fra_040_removing_its_operation_leaves_the_fraction() {
         .find(|t| t.id == lines[1].id)
         .expect("the Fraction stays");
     assert_eq!(fraction.operation_group_id, lines[1].operation_group_id);
+}
+
+// FRA-031 — correcting the operation of a group never changes its Fraction, and keeps its group.
+#[tokio::test]
+async fn fra_031_its_operation_corrected_leaves_the_fraction() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let lines = ctx
+        .recording
+        .record_split_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            1_500_000,
+            None,
+            part(half(), micro(20), None),
+        )
+        .await
+        .expect("recorded");
+
+    let corrected = ctx
+        .account_service
+        .correct_transaction(
+            &account,
+            &lines[0].id,
+            "2024-06-01".to_string(),
+            2_000_000,
+            0,
+            1_000_000,
+            0,
+            None,
+            Some("corrected".to_string()),
+        )
+        .await
+        .expect("the split corrected");
+    assert_eq!(corrected.operation_group_id, lines[0].operation_group_id);
+
+    let left = ctx
+        .account_service
+        .get_all_transactions_for_account(&account)
+        .await
+        .expect("read");
+    let fraction = left
+        .iter()
+        .find(|t| t.id == lines[1].id)
+        .expect("the Fraction stays");
+    assert_eq!(
+        (
+            fraction.quantity,
+            fraction.total_amount,
+            &fraction.operation_group_id
+        ),
+        (
+            lines[1].quantity,
+            lines[1].total_amount,
+            &lines[1].operation_group_id
+        )
+    );
 }

@@ -1737,6 +1737,7 @@ async fn fra_024_an_exchange_is_recorded_with_its_fraction() {
         (micro(50), -micro(10))
     );
     assert_eq!(fraction.held_after, "4.5");
+    assert_eq!(fraction.brought_in.as_deref(), Some("5"));
 
     let mut rx = ctx.bus.subscribe();
     let lines = ctx

@@ -1829,7 +1829,10 @@ impl AccountService {
         let fraction = parts
             .iter()
             .find(|line| line.transaction_type == TransactionType::Fraction)
-            .map(|line| account.fraction_view(line));
+            .map(|line| FractionView {
+                brought_in: brought_in(&parts),
+                ..account.fraction_view(line)
+            });
         let parts = parts
             .into_iter()
             .filter(|line| line.transaction_type != TransactionType::Fraction)
@@ -1868,10 +1871,13 @@ impl AccountService {
         operation: FractionOperation,
         fraction: FractionPart,
     ) -> Result<FractionView, AccountError> {
-        let (account, (_, sold)) = self
+        let (account, (lines, sold)) = self
             .stage_with_fraction(account_id, operation, fraction)
             .await?;
-        Ok(account.fraction_view(&sold))
+        Ok(FractionView {
+            brought_in: brought_in(&lines),
+            ..account.fraction_view(&sold)
+        })
     }
 
     /// FRA-024 / FRA-024A — the account with `operation` and its Fraction placed, and their
@@ -5333,6 +5339,20 @@ fn judge_step(account: &mut Account, op: RecordingOp, fund: bool) -> RecordingJu
         },
         Err(_) => RecordingJudgment::Refused(refusal),
     }
+}
+
+/// FRA-024A — what an operation's lines bring in with its Fraction: free shares' or an
+/// exchange's shares received, the whole entitlement; none for a split.
+fn brought_in(lines: &[Transaction]) -> Option<String> {
+    lines
+        .iter()
+        .find(|line| {
+            matches!(
+                line.transaction_type,
+                TransactionType::FreeShares | TransactionType::ShareExchangeReceived
+            )
+        })
+        .map(|line| crate::shared::domain::quantity::quantity_text(&line.asset_id, line.quantity))
 }
 
 /// FRA-024A — the whole entitlement: what was delivered — none at all, or more — and the

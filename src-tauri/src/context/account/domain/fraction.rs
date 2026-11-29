@@ -30,4 +30,7 @@ pub struct FractionView {
     /// What the account holds of the asset on the Fraction's date once it is replayed, as
     /// decimal text (TRX-024B).
     pub held_after: String,
+    /// FRA-024A — what its operation brings in, as decimal text: free shares' and an
+    /// exchange's whole entitlement; none for a split, whose factor gives it.
+    pub brought_in: Option<String>,
 }

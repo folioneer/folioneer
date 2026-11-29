@@ -5,6 +5,7 @@ import type {
   AssetPriceSource,
   ClosedHoldingDetail,
   DividendError,
+  FractionView,
   FreeSharesError,
   HoldingDetail,
   HoldingInconsistency,
@@ -1004,4 +1005,77 @@ export function takeOutRefusal(
     default:
       return null;
   }
+}
+
+/**
+ * FRA-025 — the core's preview of a Fraction recorded with its operation: the fraction sold,
+ * on its date, for its cash, at its cost, and what it realizes.
+ */
+export function fractionSoldMessage(
+  view: FractionView,
+  asset: string,
+  currency: string,
+  locale: string,
+): I18nMessage {
+  return {
+    key: "fraction.summary_sold",
+    vars: {
+      quantity: formatQuantity(view.quantity),
+      asset,
+      date: formatIsoDateNumeric(view.date, locale),
+      cash: microToFormatted(view.cash, 2),
+      cost: microToFormatted(view.cost, 2),
+      realized: microToFormatted(view.realized_pnl, 2),
+      currency,
+    },
+  };
+}
+
+/** FRA-025 — what is held of the asset once the Fraction is replayed. */
+export function fractionHeldMessage(view: FractionView, asset: string): I18nMessage {
+  return {
+    key: "fraction.summary_held",
+    vars: { held: formatQuantity(view.held_after), asset },
+  };
+}
+
+/**
+ * FRA-024A — free shares recorded with their Fraction: the whole entitlement, what was
+ * delivered and the fraction sold.
+ */
+export function freeSharesWithFractionMessage(
+  delivered: string,
+  view: FractionView,
+  asset: string,
+  date: string,
+  locale: string,
+): I18nMessage {
+  return {
+    key: "fraction.summary_free_shares",
+    vars: {
+      // FRA-024A — the whole entitlement is the core's.
+      total: formatQuantity(view.brought_in ?? view.quantity),
+      delivered: formatQuantity(delivered),
+      fraction: formatQuantity(view.quantity),
+      asset,
+      date: formatIsoDateNumeric(date, locale),
+    },
+  };
+}
+
+/** FRA-024 — a refusal of an operation with its Fraction: an oversell says both quantities. */
+export function fractionRefusalToI18n<E extends FreeSharesError | SplitError>(
+  err: E,
+  otherwise: (err: E) => I18nMessage,
+): I18nMessage {
+  if (err.code === "Oversell") {
+    return {
+      key: "error.Oversell",
+      vars: {
+        available: formatQuantity(err.available, 6),
+        requested: formatQuantity(err.requested, 6),
+      },
+    };
+  }
+  return otherwise(err);
 }

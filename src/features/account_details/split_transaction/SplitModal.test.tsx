@@ -57,6 +57,9 @@ const makeHookReturn = (overrides: Record<string, unknown> = {}) => ({
   handlePriceChange: vi.fn(),
   handleChange: vi.fn(),
   handleSubmit: vi.fn(),
+  fraction: { sold: false, quantity: "", cash: "", paidOn: "" },
+  handleFractionChange: vi.fn(),
+  fractionSummary: () => [],
   ...overrides,
 });
 
@@ -205,5 +208,11 @@ describe("SplitModal (SPL-061/040)", () => {
     expect(screen.queryByTestId("split-trx-ratio-old")).not.toBeInTheDocument();
     expect(screen.queryByTestId("split-trx-record-price")).not.toBeInTheDocument();
     expect(screen.queryByTestId("split-trx-price")).not.toBeInTheDocument();
+  });
+
+  // FRA-024 — a fraction sold for cash is offered when recording a split.
+  it("offers a fraction when recording a split", () => {
+    const { container } = render(<SplitModal {...BASE_PROPS} accountCurrency="EUR" />);
+    expect(container.querySelector("#split-trx-fraction-sold")).not.toBeNull();
   });
 });

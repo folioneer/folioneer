@@ -82,7 +82,7 @@ Figures follow TRX-024. Every amount is in the account's currency unless said ot
 
 **FRA-051 — Synced and exported (backend)**: The new type and `operation_group_id` are synced in data format version 23 (SYN-038) and written in the data export: the type among its types (EXP-020), `operation_group_id` in the transactions table, the format's version 6 (EXP-031, EXP-032), a Fraction's lots as a sale's (EXP-026); an account import leaves the type not imported (EXP-051).
 
-**FRA-052 — An operation's lines read together (backend)**: In the account journal (TXL-060), a line whose operation group holds several lines of its account gives that operation: how many lines of the account carry its group, whatever the filter, and the type, asset and date of its oldest line, by date then in the order entered, whatever the order shown, so that a removal can name the whole operation (FRA-041); a line alone, or alone in its group, gives none.
+**FRA-052 — An operation's lines read together (backend)**: In the account journal (TXL-060), a line whose operation group holds several lines of its account gives that operation: how many lines of the account carry its group, whatever the filter, and the type, asset and date of its oldest line, by date then in the order entered, whatever the order shown, and whether its oldest line is a part of a spin-off (SHX-052A), so that a removal can name the whole operation (FRA-041); a line alone, or alone in its group, gives none.
 
 ---
 
