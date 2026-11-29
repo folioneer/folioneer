@@ -52,6 +52,7 @@ use crate::use_cases::rate_refresh::RateRefreshUseCase;
 use crate::use_cases::scheduled_fetch::{
     ScheduledFetchOrchestrator, SqliteScheduledFetchRepository,
 };
+use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::shared::chosen_price_provider::{choice_file, ChosenPriceProvider};
 use crate::use_cases::shared::price_fetch_failures::{
     PriceFetchFailureRepository, SqlitePriceFetchFailureRepository,
@@ -306,6 +307,11 @@ pub fn run() {
                     asset_service.clone(),
                     Arc::clone(&currency_service),
                 );
+                let share_exchange_uc = ShareExchangeUseCase::new(
+                    account_service.clone(),
+                    asset_service.clone(),
+                    Arc::clone(&currency_service),
+                );
 
                 // The first-device publish reads and ranks the whole portfolio through the
                 // owning contexts' services (B24); a join and a run write through them.
@@ -369,6 +375,7 @@ pub fn run() {
                 app_handle.manage(account_creation_uc);
                 app_handle.manage(holding_transaction_uc);
                 app_handle.manage(transfer_uc);
+                app_handle.manage(share_exchange_uc);
                 app_handle.manage(csv_import_uc);
                 app_handle.manage(fee_generation_uc);
 

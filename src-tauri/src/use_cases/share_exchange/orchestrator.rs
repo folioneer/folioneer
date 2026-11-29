@@ -140,6 +140,26 @@ impl ShareExchangeUseCase {
             .await?)
     }
 
+    /// SHX-052 — the share exchange `record_share_exchange` would make of the account, read as
+    /// one, with the same checks, value and rates; nothing written or published.
+    pub async fn preview_share_exchange_view(
+        &self,
+        account_id: &str,
+        request: ShareExchangeRequest,
+    ) -> Result<ShareExchangeView, ShareExchangeError> {
+        let preview = self.preview_share_exchange(account_id, request).await?;
+        preview
+            .parts
+            .first()
+            .and_then(|part| part.share_exchange_id.as_deref())
+            .and_then(|id| ShareExchangeView::from_parts(id, &preview.parts))
+            // As `share_exchange_view` reads one without a side (SHX-050).
+            .ok_or_else(|| {
+                tracing::error!(target: BACKEND, account_id = %account_id, "share exchange preview: parts without a given or a received side");
+                AccountError::ShareExchangeNotFound.into()
+            })
+    }
+
     /// SHX-030 — corrects the share exchange `share_exchange_id` as one, its assets kept: the
     /// value and the rates resolved again, a date moved with no value reading the price of
     /// the new date (SHX-011A).

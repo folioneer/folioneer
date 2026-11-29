@@ -292,6 +292,9 @@ pub struct ShareExchangeView {
     pub cash_rate: Option<i64>,
     /// The cash credited, in the account's currency; none without a cash part.
     pub cash_credited: Option<i64>,
+    /// The cash part's share of the cost given up, in the account's currency (SHX-021); none
+    /// without cash.
+    pub cash_share: Option<i64>,
     /// The cash part's realized result, in the account's currency; none without cash.
     pub cash_realized: Option<i64>,
     /// The value of one share received, in the received asset's currency (micro-units).
@@ -328,6 +331,8 @@ impl ShareExchangeView {
             cash_paid: cash.map(|c| c.unit_price),
             cash_rate: cash.map(|c| c.exchange_rate),
             cash_credited: cash.map(|c| c.total_amount),
+            // SHX-021 / SHX-022 — the cash part took what the received side does not keep.
+            cash_share: cash.map(|_| given.total_amount - received.total_amount),
             cash_realized: cash.and_then(|c| c.realized_pnl),
             value_received: received.value_received,
             value_rate: received.exchange_rate,

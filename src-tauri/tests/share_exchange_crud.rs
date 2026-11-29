@@ -1165,3 +1165,94 @@ async fn shx_030_what_a_correction_refuses_and_announces() {
         "{short:?}"
     );
 }
+
+// SHX-052 — an exchange not recorded reads as one as recording it would make it, the price
+// recorded on the date taken as its value, with nothing written.
+#[tokio::test]
+async fn shx_052_an_exchange_previews_as_one_with_nothing_written() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    ctx.asset_service
+        .record_asset_price_in_micros(&b, "2024-06-01", micro(200))
+        .await
+        .unwrap();
+    let with_cash = ShareExchangeRequest {
+        cash_paid: Some(micro(100)),
+        ..request(&a, &b, 10, 4)
+    };
+    let cash_before = holding(&ctx, &account, CASH).await.0;
+    let mut rx = ctx.bus.subscribe();
+
+    let view = ctx
+        .exchange
+        .preview_share_exchange_view(&account, with_cash)
+        .await
+        .expect("previewed");
+
+    assert_eq!(view.account_id, account);
+    assert_eq!(view.asset_given_id, a);
+    assert_eq!(view.asset_received_id, b);
+    assert_eq!(view.date, "2024-06-01");
+    assert_eq!(view.note.as_deref(), Some("Merger"));
+    assert_eq!(view.quantity_given, units(10));
+    assert_eq!(view.quantity_received, units(4));
+    assert_eq!(view.cost_given, micro(500));
+    assert_eq!(
+        view.value_received,
+        Some(micro(200)),
+        "the price of the date"
+    );
+    assert_eq!(view.value_rate, 1_000_000, "one within a currency");
+    assert_eq!(view.cash_paid, Some(micro(100)));
+    assert_eq!(view.cash_rate, Some(1_000_000));
+    assert_eq!(view.cash_credited, Some(micro(100)));
+    // value 4 × 200 = 800; share = floor(500 × 100 ÷ 900) = 55.555555; realized 44.444445.
+    assert_eq!(view.cash_share, Some(55_555_555));
+    assert_eq!(view.cash_realized, Some(44_444_445));
+    assert_eq!(view.cost_received, 444_444_445);
+    assert_eq!(
+        holding(&ctx, &account, &a).await.0,
+        units(10),
+        "nothing written"
+    );
+    assert_eq!(holding(&ctx, &account, &b).await.0, 0);
+    assert_eq!(holding(&ctx, &account, CASH).await.0, cash_before);
+    assert!(
+        !rx.drain().contains(&Event::TransactionUpdated),
+        "nothing published"
+    );
+}
+
+// SHX-052 — a preview is refused as the recording would be, with the same errors (SHX-010,
+// SHX-012).
+#[tokio::test]
+async fn shx_052_a_preview_is_refused_as_the_recording() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+
+    let refused = ctx
+        .exchange
+        .preview_share_exchange_view(&account, request(&a, &a, 10, 4))
+        .await;
+
+    assert!(
+        matches!(
+            refused,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeSameAsset
+            ))
+        ),
+        "{refused:?}"
+    );
+    let over = ctx
+        .exchange
+        .preview_share_exchange_view(&account, request(&a, &b, 11, 4))
+        .await;
+    assert!(
+        matches!(
+            over,
+            Err(ShareExchangeError::Account(AccountError::Oversell { .. }))
+        ),
+        "{over:?}"
+    );
+}

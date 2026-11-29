@@ -88,9 +88,11 @@ What the exchange stores and gives, whatever convention computes from them (#845
 
 ### Extensions (050–059)
 
-**SHX-050 — Read as one, and its raw values (backend)**: An exchange is read as one from its identity: its account, its two assets, its quantities, the cost given up, the cash paid with its rate, the value of the shares received with its rate, and its date and note (as TRF-060). Each row of an account journal that is a part of an exchange carries the asset on its other side — the asset received on the given side and the cash part, the asset given up on the received side (as TRF-062). Wherever a transaction is read — the account journal, an AI agent's reads, the data export — an exchange's parts give its raw values (#845).
+**SHX-050 — Read as one, and its raw values (backend)**: An exchange is read as one from its identity: its account, its two assets, its quantities, the cost given up, the cost the shares received keep, the cash paid with its rate, the cash credited, the cash part's share of the cost and its realized result (SHX-021), the value of the shares received with its rate, and its date and note (as TRF-060). Each row of an account journal that is a part of an exchange carries the asset on its other side — the asset received on the given side and the cash part, the asset given up on the received side (as TRF-062). Wherever a transaction is read — the account journal, an AI agent's reads, the data export — an exchange's parts give its raw values (#845).
 
 **SHX-051 — Synced as its parts (backend)**: An exchange is synced as its parts, the new types, `value_received` and `share_exchange_id` in data format version 21 (SYN-038). Two computers correcting one exchange at once are resolved as a transfer's parts are (CFR-012, TRF-032).
+
+**SHX-052 — Previewed as one (backend)**: An exchange that has not been recorded is read as recording it would make it: its account, its two assets, its date and note, its quantities, the cost given up, the cost the shares received keep, the cash paid with its rate, the cash credited, the cash part's share of the cost and its realized result (SHX-021), and the value of the shares received with its rate — a value taken by default (SHX-011A) read as the value used, each rate as the rate used: the one given, one within a currency, or the stored one (SHX-010, SHX-011) —, not its lots. Its identity is made for the preview and never stored. It is checked as a recording is (SHX-010 to SHX-012), refused with the same errors, and writes and publishes nothing.
 
 ---
 
@@ -111,7 +113,7 @@ The rules below are amended by the core's pull requests, each in its own spec, a
 - **SYN-038** — version 21 ships the exchange's types, `value_received` and `share_exchange_id` (SHX-051).
 - **ROC-025, CBM-028, CBM-033** — a given side counts as a transfer out does, and a change of method re-costs an exchange (SHX-020, SHX-025).
 - **TXL-060's journal rows** — a part's row names the asset on its other side, as a transfer's names its other account (SHX-050, TRF-062).
-- **AGT-046, AGT-050, AGT-072, AGT-077, AGT-080** — an AI agent previews and records a share exchange (AGT-065B), never corrects a part alone nor asks to remove one, and the rules it is told name its convention.
+- **AGT-046, AGT-050, AGT-072, AGT-077, AGT-080** — an AI agent previews a share exchange as its parts and its account before and after, not as SHX-052's read as one (#521), and records one (AGT-065B), never corrects a part alone nor asks to remove one, and the rules it is told name its convention.
 
 ---
 

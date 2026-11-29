@@ -7,7 +7,8 @@ use crate::{
         archive_asset, asset_price_fetch, asset_web_lookup, capabilities, csv_import, data_export,
         delete_asset, fee_generation, global_performance, holding_transaction, portfolio_sync,
         price_fetch_failures, price_freshness, price_history_backfill, price_provider_choice,
-        rate_history_backfill, rate_refresh, scheduled_fetch, transfer, update_checker,
+        rate_history_backfill, rate_refresh, scheduled_fetch, share_exchange, transfer,
+        update_checker,
     },
 };
 
@@ -247,6 +248,10 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             transfer::cancel_transfer,
             transfer::get_transfer,
             transfer::get_transfer_rate,
+            share_exchange::record_share_exchange,
+            share_exchange::preview_share_exchange,
+            share_exchange::correct_share_exchange,
+            share_exchange::get_share_exchange,
             holding_transaction::record_split,
             holding_transaction::record_management_fee,
             holding_transaction::preview_management_fee,
