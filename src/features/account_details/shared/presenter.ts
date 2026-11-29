@@ -14,6 +14,8 @@ import type {
   PriceFetchFailure,
   PriceHistoryBackfillError,
   PriceHistoryBackfillOutcome,
+  ShareExchangeError,
+  ShareExchangeView,
   SplitError,
   Transaction,
   TransactionDraftError,
@@ -799,6 +801,134 @@ export function transferErrorToI18n(
     default:
       return { message: { key: `error.${err.code}` }, onQuantity: false };
   }
+}
+
+/**
+ * F27 / window.md § share-exchange-form — maps a refused share exchange, previewed, recorded
+ * or corrected, to its message. A refusal for lack of units shows under the quantity given up
+ * with the wording of SEL-046; the codes the form never meets fall back to the generic
+ * message for their code.
+ */
+export function shareExchangeErrorToI18n(
+  err: ShareExchangeError,
+  reference: string,
+  isoDate: string,
+  locale: string,
+): TransferRefusal {
+  const takenOut = takeOutRefusal(err, reference, isoDate, locale);
+  if (takenOut) return { message: takenOut, onQuantity: true };
+  switch (err.code) {
+    case "QuantityNotPositive":
+    case "QuantityOutOfRange":
+      return { message: { key: `error.${err.code}` }, onQuantity: true };
+    case "ArchivedAsset":
+    case "ShareExchangeOfCash":
+    case "ShareExchangeSameAsset":
+    case "ShareExchangeRateNotOne":
+    case "ShareExchangeRateWithoutCash":
+    case "ShareExchangeRateWithoutValue":
+    case "ShareExchangeValueMissing":
+    case "ShareExchangeCashConvertsToNothing":
+    case "ShareExchangeValueConvertsToNothing":
+    case "ShareExchangeNotFound":
+      return { message: { key: `share_exchange.error_${err.code}` }, onQuantity: false };
+    // SHX-030 / CSH-080 — a correction that would leave a later debit short of cash.
+    case "InsufficientCash":
+      return {
+        message: {
+          key: "cash.insufficient_cash_inline",
+          vars: {
+            balance: microToFormatted(err.current_balance_micros, 2),
+            currency: err.currency,
+          },
+        },
+        onQuantity: false,
+      };
+    case "ShareExchangeRateMissing":
+      return {
+        message: {
+          key: "share_exchange.error_ShareExchangeRateMissing",
+          vars: { from: err.from_currency, to: err.to_currency },
+        },
+        onQuantity: false,
+      };
+    // PartOfShareExchange answers a part corrected alone (SHX-031), never this form.
+    case "PartOfShareExchange":
+    case "NegativeQuantity":
+    case "NegativeAveragePrice":
+      return { message: { key: "error.Unknown" }, onQuantity: false };
+    default:
+      return { message: { key: `error.${err.code}` }, onQuantity: false };
+  }
+}
+
+/**
+ * SHX-052 — the lines of a share exchange's summary, from the core's preview: what is given
+ * up and at what cost, what is received and the cost it keeps, and what the cash part
+ * realizes. Figures in the account's currency.
+ */
+export function shareExchangeSummary(
+  view: ShareExchangeView,
+  givenReference: string,
+  receivedReference: string,
+  currency: string,
+): I18nMessage[] {
+  const money = (micros: number) => microToFormatted(micros, 2);
+  const moved: I18nMessage = {
+    key:
+      view.cash_credited === null
+        ? "share_exchange.summary_moved_nothing_realized"
+        : "share_exchange.summary_moved",
+    vars: {
+      given: formatQuantity(view.quantity_given),
+      givenReference,
+      cost: money(view.cost_given),
+      received: formatQuantity(view.quantity_received),
+      receivedReference,
+      kept: money(view.cost_received),
+      currency,
+    },
+  };
+  if (view.cash_credited === null) return [moved];
+  return [
+    moved,
+    {
+      key: "share_exchange.summary_cash",
+      vars: {
+        cash: money(view.cash_credited),
+        share: money(view.cash_share ?? 0),
+        realized: money(view.cash_realized ?? 0),
+        currency,
+      },
+    },
+  ];
+}
+
+/**
+ * SHX-011A — the line under an empty value of the shares received: the price recorded on the
+ * date the core took, or that none is recorded; null while the preview is not there.
+ */
+export function shareExchangeValueHint(
+  view: ShareExchangeView | null,
+  receivedReference: string,
+  isoDate: string,
+  currency: string,
+  locale: string,
+): I18nMessage | null {
+  if (view === null) return null;
+  const date = formatIsoDateNumeric(isoDate, locale);
+  if (view.value_received === null) {
+    return { key: "share_exchange.value_none", vars: { reference: receivedReference, date } };
+  }
+  return {
+    key: "share_exchange.value_default",
+    vars: {
+      reference: receivedReference,
+      date,
+      value: microToFormattedPrice(view.value_received),
+      currency,
+    },
+  };
 }
 
 /**

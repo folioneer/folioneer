@@ -16,6 +16,7 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { formatIsoDateNumeric, todayIso } from "@/ui/format/date";
 import { accountDetailsGateway, useCachedAssets } from "../gateway";
 import { toLotsTarget } from "../holding_lots/presenter";
+import type { ShareExchangeTarget } from "../share_exchange_transaction/useShareExchange";
 import {
   priceHistoryBackfillErrorToI18n,
   priceHistoryBackfillOutcomeToMessage,
@@ -103,6 +104,7 @@ export function useAccountDetailsView(accountId: string) {
   const [splitTarget, setSplitTarget] = useState<SplitTarget | null>(null);
   const [writeOffTarget, setWriteOffTarget] = useState<WriteOffTarget | null>(null);
   const [transferTarget, setTransferTarget] = useState<TransferTarget | null>(null);
+  const [shareExchangeTarget, setShareExchangeTarget] = useState<ShareExchangeTarget | null>(null);
   const [holdingNoteTarget, setHoldingNoteTarget] = useState<HoldingNoteTarget | null>(null);
   const [lotsTarget, setLotsTarget] = useState<HoldingLotsTarget | null>(null);
 
@@ -302,6 +304,25 @@ export function useAccountDetailsView(accountId: string) {
   const handleTransferClose = useCallback(() => setTransferTarget(null), []);
   const handleTransferSuccess = useCallback(() => {
     setTransferTarget(null);
+    data.retry();
+  }, [data]);
+
+  // #521 (window.md § share-exchange-form) — the share exchange form, opened per holding from
+  // its row action.
+  const handleShareExchangeOpen = useCallback(
+    (target: TransferTarget) => {
+      if (isAsOf) return;
+      const asset = cachedAssets.find((a) => a.id === target.assetId);
+      setShareExchangeTarget({
+        ...target,
+        assetCurrency: asset?.currency ?? target.accountCurrency,
+      });
+    },
+    [isAsOf, cachedAssets],
+  );
+  const handleShareExchangeClose = useCallback(() => setShareExchangeTarget(null), []);
+  const handleShareExchangeSuccess = useCallback(() => {
+    setShareExchangeTarget(null);
     data.retry();
   }, [data]);
 
@@ -515,6 +536,7 @@ export function useAccountDetailsView(accountId: string) {
     writeOffTarget,
     transferTarget,
     transferDestinations,
+    shareExchangeTarget,
     holdingNoteTarget,
     lotsTarget,
     showsLots,
@@ -564,6 +586,9 @@ export function useAccountDetailsView(accountId: string) {
     handleTransferOpen,
     handleTransferClose,
     handleTransferSuccess,
+    handleShareExchangeOpen,
+    handleShareExchangeClose,
+    handleShareExchangeSuccess,
     handleHoldingNoteOpen,
     handleHoldingNoteClose,
     handleLotsOpen,

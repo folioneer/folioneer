@@ -15,6 +15,7 @@ import {
   Percent,
   Plus,
   RefreshCw,
+  Replace,
   Scissors,
   ScrollText,
   StickyNote,
@@ -52,6 +53,8 @@ type HoldingRowProps = {
   onWriteOff?: (target: WriteOffTarget) => void;
   /** TRF-050 — open the transfer form for this holding. */
   onTransfer?: (target: TransferTarget) => void;
+  /** #521 (window.md § share-exchange-form) — open the share exchange form for this holding. */
+  onShareExchange?: (target: TransferTarget) => void;
   onPriceHistory: (assetId: string) => void;
   /** Cash variant — open Deposit modal (CSH-091). */
   onDeposit?: () => void;
@@ -87,6 +90,7 @@ export function HoldingRow({
   onSell,
   onWriteOff,
   onTransfer,
+  onShareExchange,
   onPriceHistory,
   onDeposit,
   onWithdraw,
@@ -154,6 +158,17 @@ export function HoldingRow({
       accountCurrency: sendingAccount?.currency ?? "",
     });
   }, [onTransfer, row, sendingAccount]);
+  const handleShareExchange = useCallback(() => {
+    onShareExchange?.({
+      assetId: row.assetId,
+      assetName: row.assetName,
+      assetReference: row.assetReference,
+      heldQuantity: row.heldQuantity,
+      averagePriceMicro: row.averagePriceMicro,
+      accountName: sendingAccount?.name ?? "",
+      accountCurrency: sendingAccount?.currency ?? "",
+    });
+  }, [onShareExchange, row, sendingAccount]);
 
   const handleViewTransactions = useCallback(() => {
     navigate({
@@ -365,6 +380,17 @@ export function HoldingRow({
                   id={`action-transfer-${row.assetId}`}
                   aria-label={t("transaction.action_transfer")}
                   onClick={handleTransfer}
+                />
+              )}
+              {/* #521 — Exchange action, after Transfer (non-cash active rows; hidden for archived assets) */}
+              {onShareExchange && !isArchived && (
+                <IconButton
+                  icon={<Replace size={16} />}
+                  size="sm"
+                  tooltip
+                  id={`action-share-exchange-${row.assetId}`}
+                  aria-label={t("share_exchange.action")}
+                  onClick={handleShareExchange}
                 />
               )}
               {/* SPL-061 — Split action (non-cash active rows; hidden for archived assets) */}

@@ -1474,5 +1474,37 @@
       "partial": "partial",
       "partial_hint": "An account of this profile could not be converted to the reference currency, so the value leaves it out."
     }
+  },
+  "share_exchange": {
+    "action": "Exchange shares",
+    "modal_title": "Record a share exchange",
+    "edit_title": "Correct the share exchange",
+    "action_record": "Record the exchange",
+    "recorded": "Share exchange recorded.",
+    "asset_option": "{{name}} ({{reference}}) — {{currency}}",
+    "form_asset_received_label": "Asset received",
+    "asset_received_hint": "Not in the list? Type its name to create it.",
+    "form_given_label": "Quantity given up",
+    "form_received_label": "Quantity received",
+    "form_value_label": "Value of one share received ({{currency}})",
+    "form_rate_label": "Exchange rate {{from}} → {{to}}",
+    "form_has_cash_label": "Cash was paid with the shares (balancing amount)",
+    "form_cash_label": "Cash paid ({{currency}})",
+    "value_default": "Left empty: the price of {{reference}} recorded on {{date}}, {{value}} {{currency}}.",
+    "value_none": "No price of {{reference}} is recorded on {{date}}: without a value, the position's performance counts the cost given up instead.",
+    "summary_moved": "{{given}} {{givenReference}} given up at a cost of {{cost}} {{currency}} → {{received}} {{receivedReference}} received, keeping {{kept}} {{currency}}.",
+    "summary_moved_nothing_realized": "{{given}} {{givenReference}} given up at a cost of {{cost}} {{currency}} → {{received}} {{receivedReference}} received, keeping {{kept}} {{currency}}. Nothing realized.",
+    "summary_cash": "Cash credited {{cash}} {{currency}} takes {{share}} {{currency}} of the cost: {{realized}} {{currency}} realized.",
+    "error_ArchivedAsset": "An asset of the exchange is archived: unarchive it to record the exchange.",
+    "error_ShareExchangeOfCash": "Cash is not exchanged: choose a share or a fund.",
+    "error_ShareExchangeSameAsset": "Choose another asset to receive.",
+    "error_ShareExchangeRateNotOne": "Both share a currency: the rate is one.",
+    "error_ShareExchangeRateWithoutCash": "A rate was given for a cash part the exchange does not have.",
+    "error_ShareExchangeRateWithoutValue": "A rate was given for a value the exchange does not have.",
+    "error_ShareExchangeValueMissing": "With cash paid, the value of a share received is needed: type it.",
+    "error_ShareExchangeCashConvertsToNothing": "The cash paid converts to nothing at this rate.",
+    "error_ShareExchangeValueConvertsToNothing": "The value of the shares received converts to nothing at this rate.",
+    "error_ShareExchangeNotFound": "This exchange no longer has its sides: delete what is left of it.",
+    "error_ShareExchangeRateMissing": "No {{from}} → {{to}} rate is stored for this date: type one."
   }
 }

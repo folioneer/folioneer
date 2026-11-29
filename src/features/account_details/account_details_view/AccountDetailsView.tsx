@@ -40,6 +40,7 @@ import { OpenBalanceModal } from "../open_balance/OpenBalanceModal";
 import { PriceHistoryModal } from "../price_history/PriceHistoryModal";
 import { useRefreshAccountPrices } from "../refresh_prices/useRefreshAccountPrices";
 import { SellTransactionModal } from "../sell_transaction/SellTransactionModal";
+import { ShareExchangeModal } from "../share_exchange_transaction/ShareExchangeModal";
 import { PINNED_ACTIONS_HEADER, PINNED_ASSET_HEADER } from "../shared/pinnedColumns";
 import { performanceColumnKey } from "../shared/presenter";
 import { SplitModal } from "../split_transaction/SplitModal";
@@ -387,6 +388,7 @@ export function AccountDetailsView() {
                         onSell={view.handleSellOpen}
                         onWriteOff={view.handleWriteOffOpen}
                         onTransfer={view.handleTransferOpen}
+                        onShareExchange={view.handleShareExchangeOpen}
                         onPriceHistory={view.handlePriceHistory}
                         onDeposit={view.handleDepositOpen}
                         onWithdraw={view.handleWithdrawalOpen}
@@ -692,6 +694,17 @@ export function AccountDetailsView() {
           target={view.transferTarget}
           destinations={view.transferDestinations}
           onSubmitSuccess={view.handleTransferSuccess}
+        />
+      )}
+
+      {/* #521 (window.md § share-exchange-form) — share exchange form for a specific holding */}
+      {view.shareExchangeTarget && (
+        <ShareExchangeModal
+          isOpen
+          onClose={view.handleShareExchangeClose}
+          accountId={accountId}
+          target={view.shareExchangeTarget}
+          onSubmitSuccess={view.handleShareExchangeSuccess}
         />
       )}
 
