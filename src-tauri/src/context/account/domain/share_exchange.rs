@@ -138,6 +138,8 @@ pub struct ShareExchangeEntry {
     /// SHX-010B — a spin-off's percentage of the original's cost moved, in millionths of a
     /// percent; none moves nothing.
     pub spin_off_percentage: Option<i64>,
+    /// FRA-024 — the fraction of the shares received sold for cash, recorded with the exchange.
+    pub fraction: Option<super::fraction::FractionPart>,
 }
 
 /// SHX-010B — 100 %, in millionths of a percent.
@@ -316,6 +318,8 @@ impl Transaction {
     /// SHX-030 — this fresh part with the identity of the stored part of its type, when there
     /// is one: a correction keeps each part's id and the moment it was entered.
     pub fn keeping_the_identity_of(mut self, stored: &[Transaction]) -> Self {
+        // FRA-031 — every part, a cash part the correction adds included, keeps the group.
+        self.operation_group_id = stored.iter().find_map(|t| t.operation_group_id.clone());
         if let Some(part) = stored
             .iter()
             .find(|t| t.transaction_type == self.transaction_type)
@@ -374,6 +378,8 @@ pub struct ShareExchangeView {
     /// SHX-052A — a spin-off's percentage (millionths of a percent); none on an exchange that
     /// gives up shares, and on a spin-off given none.
     pub spin_off_percentage: Option<i64>,
+    /// FRA-025 — in a preview, the Fraction recorded with it; none when it is read (SHX-050).
+    pub fraction: Option<super::fraction::FractionView>,
 }
 
 impl ShareExchangeView {
@@ -410,6 +416,7 @@ impl ShareExchangeView {
             note: given.note.clone(),
             spin_off: given.is_spin_off_given(),
             spin_off_percentage: given.spin_off_percentage,
+            fraction: None,
         })
     }
 }
@@ -512,6 +519,7 @@ mod tests {
             note: None,
             spin_off: false,
             spin_off_percentage: None,
+            fraction: None,
         }
     }
 

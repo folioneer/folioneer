@@ -179,6 +179,9 @@ pub enum AccountError {
     /// A Fraction corrected with fees or a rate other than one (FRA-030).
     #[error("A fraction is credited in the account's currency, with no fees")]
     FractionWithFeesOrRate,
+    /// A Fraction recorded with its operation dated before it (FRA-024B).
+    #[error("A fraction is paid on or after its operation's date")]
+    FractionBeforeItsOperation,
     /// No line carries the operation group any more (FRA-041).
     #[error("Operation group not found")]
     OperationGroupNotFound,

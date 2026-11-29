@@ -6,9 +6,9 @@ use super::error::{
 };
 use super::shared::ensure_cash_asset;
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, EnteredAmount, ManagementFeeRemoval,
-    RecordingOp, RecordingPreview, StockSplitPosition, TradeOp, Transaction, TransactionType,
-    WriteOffReason,
+    Account, AccountError, AccountServiceContract, EnteredAmount, FractionOperation, FractionPart,
+    FractionView, ManagementFeeRemoval, RecordingOp, RecordingPreview, StockSplitPosition, TradeOp,
+    Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
@@ -925,6 +925,64 @@ impl HoldingTransactionUseCase {
             .map_err(FreeSharesError::Account)
     }
 
+    /// FRA-024 — records free shares, `delivered` as the broker delivered them, with their
+    /// Fraction in one write; checked as free shares are (FSD-011).
+    pub async fn record_free_shares_with_fraction(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        delivered: i64,
+        note: Option<String>,
+        fraction: FractionPart,
+    ) -> Result<Vec<Transaction>, FreeSharesError> {
+        self.ensure_distributing(account_id, &asset_id).await?;
+        // FRA-024 — its Fraction checked as one recorded alone (FRA-010, SEL-037).
+        self.ensure_sellable(account_id, &asset_id).await?;
+        self.ensure_cash_for(account_id, "record_free_shares_with_fraction")
+            .await?;
+        self.account_service
+            .record_with_fraction(
+                account_id,
+                FractionOperation::FreeShares {
+                    asset_id,
+                    date,
+                    delivered,
+                    note,
+                },
+                fraction,
+            )
+            .await
+            .map_err(FreeSharesError::Account)
+    }
+
+    /// FRA-025 — the Fraction `record_free_shares_with_fraction` would make, nothing written.
+    pub async fn preview_free_shares_with_fraction(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        delivered: i64,
+        fraction: FractionPart,
+    ) -> Result<FractionView, FreeSharesError> {
+        self.ensure_distributing(account_id, &asset_id).await?;
+        // FRA-024 — its Fraction checked as one recorded alone (FRA-010, SEL-037).
+        self.ensure_sellable(account_id, &asset_id).await?;
+        self.account_service
+            .preview_with_fraction(
+                account_id,
+                FractionOperation::FreeShares {
+                    asset_id,
+                    date,
+                    delivered,
+                    note: None,
+                },
+                fraction,
+            )
+            .await
+            .map_err(FreeSharesError::Account)
+    }
+
     /// Records a write-off of a held asset (WOF-010/020): the asset exists and is not
     /// archived here; the account, the Cash Asset, what is held on the date and the replay
     /// are the account BC's. Returns `WriteOffError`.
@@ -1031,6 +1089,64 @@ impl HoldingTransactionUseCase {
         // split wire as `SplitError::Account`.
         self.account_service
             .record_split(account_id, asset_id, date, factor, note)
+            .await
+            .map_err(SplitError::Account)
+    }
+
+    /// FRA-024 — records a split with its Fraction in one write; checked as a split is
+    /// (SPL-012).
+    pub async fn record_split_with_fraction(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        factor: i64,
+        note: Option<String>,
+        fraction: FractionPart,
+    ) -> Result<Vec<Transaction>, SplitError> {
+        self.ensure_splittable(account_id, &asset_id).await?;
+        // FRA-024 — its Fraction checked as one recorded alone (FRA-010, SEL-037).
+        self.ensure_sellable(account_id, &asset_id).await?;
+        self.ensure_cash_for(account_id, "record_split_with_fraction")
+            .await?;
+        self.account_service
+            .record_with_fraction(
+                account_id,
+                FractionOperation::Split {
+                    asset_id,
+                    date,
+                    factor,
+                    note,
+                },
+                fraction,
+            )
+            .await
+            .map_err(SplitError::Account)
+    }
+
+    /// FRA-025 — the Fraction `record_split_with_fraction` would make, nothing written.
+    pub async fn preview_split_with_fraction(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        factor: i64,
+        fraction: FractionPart,
+    ) -> Result<FractionView, SplitError> {
+        self.ensure_splittable(account_id, &asset_id).await?;
+        // FRA-024 — its Fraction checked as one recorded alone (FRA-010, SEL-037).
+        self.ensure_sellable(account_id, &asset_id).await?;
+        self.account_service
+            .preview_with_fraction(
+                account_id,
+                FractionOperation::Split {
+                    asset_id,
+                    date,
+                    factor,
+                    note: None,
+                },
+                fraction,
+            )
             .await
             .map_err(SplitError::Account)
     }

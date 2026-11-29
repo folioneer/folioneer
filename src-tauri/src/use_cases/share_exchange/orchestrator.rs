@@ -1,7 +1,7 @@
 use super::error::{ShareExchangeError, ShareExchangeTask};
 use crate::context::account::{
-    AccountError, AccountServiceContract, AgentRecording, ShareExchangeEntry, ShareExchangePreview,
-    ShareExchangeView, Transaction, RATE_OF_ONE,
+    AccountError, AccountServiceContract, AgentRecording, FractionPart, ShareExchangeEntry,
+    ShareExchangePreview, ShareExchangeView, Transaction, RATE_OF_ONE,
 };
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
@@ -39,6 +39,8 @@ pub struct ShareExchangeRequest {
     /// SHX-010B — a spin-off's percentage of the original's cost moved (millionths of a
     /// percent); none moves nothing.
     pub spin_off_percentage: Option<i64>,
+    /// FRA-024 — the fraction of the shares received sold for cash, recorded with it.
+    pub fraction: Option<FractionPart>,
 }
 
 /// What a share exchange is corrected with (SHX-030): everything but its assets, as
@@ -163,6 +165,11 @@ impl ShareExchangeUseCase {
             .first()
             .and_then(|part| part.share_exchange_id.as_deref())
             .and_then(|id| ShareExchangeView::from_parts(id, &preview.parts))
+            // FRA-025 — with the Fraction recorded with it.
+            .map(|view| ShareExchangeView {
+                fraction: preview.fraction.clone(),
+                ..view
+            })
             // As `share_exchange_view` reads one without a side (SHX-050).
             .ok_or_else(|| {
                 tracing::error!(target: BACKEND, account_id = %account_id, "share exchange preview: parts without a given or a received side");
@@ -195,6 +202,8 @@ impl ShareExchangeUseCase {
             note: correction.note,
             spin_off: correction.spin_off,
             spin_off_percentage: correction.spin_off_percentage,
+            // FRA-031 — a correction carries no Fraction: one is corrected on its own.
+            fraction: None,
         };
         let entry = self.entry(&stored.account_id, request).await?;
         Ok(self
@@ -309,6 +318,7 @@ impl ShareExchangeUseCase {
             note: request.note,
             spin_off: request.spin_off,
             spin_off_percentage: request.spin_off_percentage,
+            fraction: request.fraction,
         })
     }
 

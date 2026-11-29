@@ -210,6 +210,7 @@ export function useSplitTransaction({
               date: formData.date,
               factor: factorMicro,
               note,
+              fraction: null,
             });
 
         if (result.status === "error") {

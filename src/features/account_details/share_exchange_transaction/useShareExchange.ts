@@ -187,6 +187,7 @@ export function useShareExchange({
       note: formData.note || null,
       spin_off: formData.spinOff,
       spin_off_percentage: percentage,
+      fraction: null,
     };
   }, [
     accountId,

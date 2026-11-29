@@ -1129,6 +1129,7 @@ async fn shx_051_a_share_exchange_is_the_other_devices() {
                 note: Some("Merger".into()),
                 spin_off: false,
                 spin_off_percentage: None,
+                fraction: None,
             },
         )
         .await

@@ -1,0 +1,33 @@
+//! The Fraction recorded with its operation (FRA-024, FRA-025).
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+/// FRA-024 — the fraction given with a split, free shares or a share exchange.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FractionPart {
+    /// The fraction sold, below one share (FRA-010).
+    pub quantity: i64,
+    /// The cash credited, in the account's currency (micro-units).
+    pub cash: i64,
+    /// The day it was paid; the operation's date when none.
+    pub date: Option<String>,
+}
+
+/// FRA-025 — a Fraction as recording it with its operation would make it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct FractionView {
+    /// The fraction sold, as decimal text (TRX-024B).
+    pub quantity: String,
+    /// The day it was paid.
+    pub date: String,
+    /// The cash credited, in the account's currency (micro-units).
+    pub cash: i64,
+    /// The cost of the fraction taken (FRA-021), in the account's currency (micro-units).
+    pub cost: i64,
+    /// The cash credited minus that cost (micro-units).
+    pub realized_pnl: i64,
+    /// What the account holds of the asset on the Fraction's date once it is replayed, as
+    /// decimal text (TRX-024B).
+    pub held_after: String,
+}

@@ -890,6 +890,30 @@ async recordFraction(dto: FractionDTO) : Promise<Result<Transaction, AccountErro
 }
 },
 /**
+ * FRA-025 — the Fraction recording these free shares would make, nothing written; none
+ * without a fraction.
+ */
+async previewFreeSharesFraction(dto: FreeSharesDTO) : Promise<Result<FractionView | null, FreeSharesError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_free_shares_fraction", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * FRA-025 — the Fraction recording this split would make, nothing written; none without a
+ * fraction.
+ */
+async previewSplitFraction(dto: RecordSplitDTO) : Promise<Result<FractionView | null, SplitError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_split_fraction", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Removes every line of an account's operation group, in one write (FRA-041).
  */
 async removeOperationGroup(accountId: string, operationGroupId: string) : Promise<Result<null, AccountError>> {
@@ -1599,9 +1623,9 @@ event: "event"
 
 /** user-defined constants **/
 
+export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
-export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 
 /** user-defined types **/
 
@@ -1922,6 +1946,10 @@ export type AccountError =
  * A Fraction corrected with fees or a rate other than one (FRA-030).
  */
 { code: "FractionWithFeesOrRate" } | 
+/**
+ * A Fraction recorded with its operation dated before it (FRA-024B).
+ */
+{ code: "FractionBeforeItsOperation" } | 
 /**
  * No line carries the operation group any more (FRA-041).
  */
@@ -4268,6 +4296,51 @@ operation_group_id: string | null;
  */
 note: string | null }
 /**
+ * FRA-024 — the fraction sold with a split, free shares or a share exchange.
+ */
+export type FractionPartDTO = { 
+/**
+ * The fraction, below one share, as decimal text.
+ */
+quantity: string; 
+/**
+ * The cash credited, in the account's currency (micro-units).
+ */
+cash: number; 
+/**
+ * The day it was paid (YYYY-MM-DD); `null` takes the operation's date.
+ */
+date: string | null }
+/**
+ * FRA-025 — a Fraction as recording it with its operation would make it.
+ */
+export type FractionView = { 
+/**
+ * The fraction sold, as decimal text (TRX-024B).
+ */
+quantity: string; 
+/**
+ * The day it was paid.
+ */
+date: string; 
+/**
+ * The cash credited, in the account's currency (micro-units).
+ */
+cash: number; 
+/**
+ * The cost of the fraction taken (FRA-021), in the account's currency (micro-units).
+ */
+cost: number; 
+/**
+ * The cash credited minus that cost (micro-units).
+ */
+realized_pnl: number; 
+/**
+ * What the account holds of the asset on the Fraction's date once it is replayed, as
+ * decimal text (TRX-024B).
+ */
+held_after: string }
+/**
  * Parameters for recording a zero-cost free-share distribution from a held
  * distributing asset (FSD-020). No amount, no unit price, no exchange rate,
  * no fees — no money changes hands.
@@ -4286,13 +4359,18 @@ asset_id: string;
  */
 date: string; 
 /**
- * Number of free shares received (decimal text, strictly positive, FSD-021).
+ * Number of free shares received (decimal text, strictly positive, FSD-021); with a
+ * fraction, those delivered (FRA-024A).
  */
 quantity: string; 
 /**
  * Optional user note.
  */
-note: string | null }
+note: string | null; 
+/**
+ * FRA-024 — the fraction sold for cash, recorded with them; `null` without.
+ */
+fraction: FractionPartDTO | null }
 /**
  * Use-case composite for the **record free shares** failure surface.
  * 
@@ -6046,7 +6124,11 @@ factor: number;
 /**
  * Optional user note.
  */
-note: string | null }
+note: string | null; 
+/**
+ * FRA-024 — the fraction sold for cash, recorded with the split; `null` without.
+ */
+fraction: FractionPartDTO | null }
 /**
  * FXR-127 — the reference currency, with every ISO 4217 code it may be set to, in code order.
  */
@@ -6499,7 +6581,12 @@ spin_off: boolean;
  * SHX-010B — a spin-off's percentage of the original's cost (millionths of a percent);
  * `null` moves nothing.
  */
-spin_off_percentage: number | null }
+spin_off_percentage: number | null; 
+/**
+ * FRA-024 — the fraction of the shares received sold for cash, recorded with the
+ * exchange; `quantity_received` is then what was delivered (FRA-024A). `null` without.
+ */
+fraction: FractionPartDTO | null }
 /**
  * Use-case composite for the share exchange failure surface.
  * 
@@ -6614,7 +6701,11 @@ spin_off: boolean;
  * SHX-052A — a spin-off's percentage (millionths of a percent); none on an exchange that
  * gives up shares, and on a spin-off given none.
  */
-spin_off_percentage: number | null }
+spin_off_percentage: number | null; 
+/**
+ * FRA-025 — in a preview, the Fraction recorded with it; none when it is read (SHX-050).
+ */
+fraction: FractionView | null }
 /**
  * A value of a transaction the owner is shown, as a change request names what it moves
  * (AGT-088).

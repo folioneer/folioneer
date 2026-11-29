@@ -1,6 +1,7 @@
 use super::cost_basis::{CarriedLot, CostBasis, LotTake, MICRO};
 use super::country::CostBasisMethod;
 use super::fee_schedule::{FeeCatchUpPosition, FeeSchedule};
+use super::fraction::FractionView;
 use super::holding::{Holding, HoldingAsOfReconstruction, HoldingSnapshot, StockSplitPosition};
 use super::holding_note::HoldingNote;
 use super::journal::CashEffect;
@@ -10,7 +11,7 @@ use super::transaction::{
 };
 use super::wrapper::{all_wrappers, country_well_formed, wrapper_known, PORTFOLIO_COUNTRY};
 use crate::context::account::error::AccountError;
-use crate::shared::domain::quantity::QUANTITY_UNIT;
+use crate::shared::domain::quantity::{quantity_text, QUANTITY_UNIT};
 use crate::shared::domain::{Rank, RecordKind, SyncedChild, SyncedRecord};
 use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::{anyhow, Result};
@@ -1939,6 +1940,41 @@ impl Account {
             self.upsert_holding_in_memory(holding);
         }
         Ok(())
+    }
+
+    /// FRA-024 — puts the lines `ids`, entered in this unit of work, in the operation group
+    /// `operation_group_id`, as held and as they will be written.
+    pub fn join_group(&mut self, ids: &[String], operation_group_id: &str) {
+        let joining = |t: &mut Transaction| {
+            if ids.contains(&t.id) {
+                t.operation_group_id = Some(operation_group_id.to_string());
+            }
+        };
+        self.transactions.iter_mut().for_each(joining);
+        for change in &mut self.pending_changes {
+            if let AccountChange::TransactionInserted(t) = change {
+                joining(t);
+            }
+        }
+    }
+
+    /// FRA-025 — the Fraction `fraction` of this account read as its preview: its cost, its
+    /// result and what is held of its asset after it on its date.
+    pub fn fraction_view(&self, fraction: &Transaction) -> FractionView {
+        let realized_pnl = fraction.realized_pnl.unwrap_or(0);
+        let text = |quantity| quantity_text(&fraction.asset_id, quantity);
+        FractionView {
+            quantity: text(fraction.quantity),
+            date: fraction.date.clone(),
+            cash: fraction.total_amount,
+            cost: fraction.total_amount - realized_pnl,
+            realized_pnl,
+            held_after: text(Self::quantity_held_as_of(
+                &self.transactions,
+                &fraction.asset_id,
+                &fraction.date,
+            )),
+        }
     }
 
     /// FRA-041 — removes, in one write, every line of the account carrying the operation group

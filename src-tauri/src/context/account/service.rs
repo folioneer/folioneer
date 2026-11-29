@@ -1,11 +1,11 @@
 use super::domain::{
     generated_deduction_id, implied_cost_basis, Account, AccountJournal, AccountRepository,
     AgentRecording, CostBasisMethod, EnteredAmount, FeeCatchUpPosition, FeeCatchUpRepository,
-    FeeSchedule, FeeScheduleRepository, Holding, HoldingLot, HoldingNote, HoldingNoteRepository,
-    HoldingRepository, HoldingSnapshot, ImpliedCostBasis, JournalFilter, ManagementFeeRemoval,
-    SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
-    ThresholdDirection, Transaction, TransactionRepository, TransactionType, TransferView,
-    WriteOffReason,
+    FeeSchedule, FeeScheduleRepository, FractionPart, FractionView, Holding, HoldingLot,
+    HoldingNote, HoldingNoteRepository, HoldingRepository, HoldingSnapshot, ImpliedCostBasis,
+    JournalFilter, ManagementFeeRemoval, SessionRecording, ShareExchangeEntry, ShareExchangeView,
+    StockSplitPosition, ThresholdDirection, Transaction, TransactionRepository, TransactionType,
+    TransferView, WriteOffReason,
 };
 use super::error::AccountError;
 use crate::context::account::domain::{default_profile_id, Profile};
@@ -146,6 +146,33 @@ pub struct TransferPreview {
     pub receiving_after: Vec<Transaction>,
 }
 
+/// FRA-024 — an operation recorded with its Fraction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FractionOperation {
+    /// A split of `asset_id` by `factor` (SPL-010): its factor gives the whole entitlement.
+    Split {
+        /// The split asset.
+        asset_id: String,
+        /// The date.
+        date: String,
+        /// The factor (micro-units).
+        factor: i64,
+        /// The note.
+        note: Option<String>,
+    },
+    /// Free shares of `asset_id`, as delivered (FSD-021, FRA-024A).
+    FreeShares {
+        /// The distributing asset.
+        asset_id: String,
+        /// The date.
+        date: String,
+        /// The shares delivered, the fraction left out.
+        delivered: i64,
+        /// The note.
+        note: Option<String>,
+    },
+}
+
 /// What recording a share exchange would make of its account, nothing written (AGT-072).
 #[derive(Debug, Clone)]
 pub struct ShareExchangePreview {
@@ -155,6 +182,8 @@ pub struct ShareExchangePreview {
     pub before: Vec<Transaction>,
     /// The account's transactions with it.
     pub after: Vec<Transaction>,
+    /// FRA-025 — the Fraction recorded with it, as recording would make it.
+    pub fraction: Option<FractionView>,
 }
 
 /// What a recording would make of the account, nothing written (AGT-072).
@@ -1797,29 +1826,129 @@ impl AccountService {
         entry: ShareExchangeEntry,
     ) -> Result<ShareExchangePreview, AccountError> {
         let (account, parts, before) = self.stage_share_exchange(account_id, entry).await?;
+        let fraction = parts
+            .iter()
+            .find(|line| line.transaction_type == TransactionType::Fraction)
+            .map(|line| account.fraction_view(line));
+        let parts = parts
+            .into_iter()
+            .filter(|line| line.transaction_type != TransactionType::Fraction)
+            .collect();
         Ok(ShareExchangePreview {
             parts,
             before,
             after: account.transactions,
+            fraction,
         })
     }
 
-    /// The account with a new share exchange placed from `entry`, its parts, and the account's
-    /// transactions before it; nothing written.
+    /// FRA-024 — records `operation` and `fraction` in one write, in one new operation group,
+    /// publishing `TransactionUpdated` once (FRA-023); returns the operation's line, then the
+    /// Fraction.
+    pub async fn record_with_fraction(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+    ) -> Result<Vec<Transaction>, AccountError> {
+        info!(target: BACKEND, account_id = %account_id, "record_with_fraction");
+        let (mut account, (mut lines, sold)) = self
+            .stage_with_fraction(account_id, operation, fraction)
+            .await?;
+        save_account(&*self.account_repo, &mut account).await?;
+        self.emit_transaction_updated();
+        lines.push(sold);
+        Ok(lines)
+    }
+
+    /// FRA-025 — the Fraction recording `operation` with `fraction` would make, nothing written.
+    pub async fn preview_with_fraction(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+    ) -> Result<FractionView, AccountError> {
+        let (account, (_, sold)) = self
+            .stage_with_fraction(account_id, operation, fraction)
+            .await?;
+        Ok(account.fraction_view(&sold))
+    }
+
+    /// FRA-024 / FRA-024A — the account with `operation` and its Fraction placed, and their
+    /// lines; nothing written.
+    async fn stage_with_fraction(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+    ) -> Result<(Account, (Vec<Transaction>, Transaction)), AccountError> {
+        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let (op, asset_id) = match operation {
+            FractionOperation::Split {
+                asset_id,
+                date,
+                factor,
+                note,
+            } => (
+                RecordingOp::Split {
+                    asset_id: asset_id.clone(),
+                    date,
+                    factor,
+                    note,
+                },
+                asset_id,
+            ),
+            FractionOperation::FreeShares {
+                asset_id,
+                date,
+                delivered,
+                note,
+            } => (
+                RecordingOp::FreeShares {
+                    asset_id: asset_id.clone(),
+                    date,
+                    // FRA-024A — the whole entitlement: what was delivered and the fraction.
+                    quantity: entitlement(delivered, &fraction)?,
+                    note,
+                },
+                asset_id,
+            ),
+        };
+        let line = apply(&mut account, op)?;
+        let lines = join_with_fraction(&mut account, vec![line.id], asset_id, line.date, fraction)?;
+        Ok((account, lines))
+    }
+
+    /// The account with a new share exchange placed from `entry`, its lines — its parts, then
+    /// the Fraction recorded with it (FRA-024) —, and the account's transactions before it;
+    /// nothing written.
     async fn stage_share_exchange(
         &self,
         account_id: &str,
-        entry: ShareExchangeEntry,
+        mut entry: ShareExchangeEntry,
     ) -> Result<(Account, Vec<Transaction>, Vec<Transaction>), AccountError> {
         let share_exchange_id = Uuid::new_v4().to_string();
         let mut account = load_account(&*self.account_repo, account_id).await?;
         account.ensure_share_exchange_rates(&entry)?;
         let before = account.transactions.clone();
+        let fraction = entry.fraction.take();
+        if let Some(fraction) = &fraction {
+            // FRA-024A — the shares received: what was delivered and the fraction.
+            entry.quantity_received = entitlement(entry.quantity_received, fraction)?;
+        }
+        let (asset_received_id, date) = (entry.asset_received_id.clone(), entry.date.clone());
         let parts = Transaction::share_exchange_parts(&share_exchange_id, account_id, entry)?;
         let placed = account
             .place_share_exchange(&share_exchange_id, parts)
             .map_err(to_holding_tx_error)?;
-        Ok((account, placed, before))
+        let Some(fraction) = fraction else {
+            return Ok((account, placed, before));
+        };
+        let ids: Vec<String> = placed.iter().map(|part| part.id.clone()).collect();
+        let (mut lines, sold) =
+            join_with_fraction(&mut account, ids, asset_received_id, date, fraction)?;
+        lines.push(sold);
+        Ok((account, lines, before))
     }
 
     /// Places a new share exchange and writes it, its parts marked with `mark` when an agent
@@ -3662,6 +3791,20 @@ pub trait AccountServiceContract: Send + Sync {
     ) -> StdResult<Vec<Transaction>, AccountError>;
     /// Removes every part of a transfer together (TRF-040).
     async fn cancel_transfer(&self, transfer_id: &str) -> StdResult<(), AccountError>;
+    /// See [`AccountService::record_with_fraction`].
+    async fn record_with_fraction(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+    ) -> StdResult<Vec<Transaction>, AccountError>;
+    /// See [`AccountService::preview_with_fraction`].
+    async fn preview_with_fraction(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+    ) -> StdResult<FractionView, AccountError>;
     /// See [`AccountService::record_share_exchange`].
     async fn record_share_exchange(
         &self,
@@ -4422,6 +4565,24 @@ impl AccountServiceContract for AccountService {
         AccountService::cancel_transfer(self, transfer_id).await
     }
 
+    async fn record_with_fraction(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+    ) -> StdResult<Vec<Transaction>, AccountError> {
+        AccountService::record_with_fraction(self, account_id, operation, fraction).await
+    }
+
+    async fn preview_with_fraction(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+    ) -> StdResult<FractionView, AccountError> {
+        AccountService::preview_with_fraction(self, account_id, operation, fraction).await
+    }
+
     async fn record_share_exchange(
         &self,
         account_id: &str,
@@ -5172,6 +5333,52 @@ fn judge_step(account: &mut Account, op: RecordingOp, fund: bool) -> RecordingJu
         },
         Err(_) => RecordingJudgment::Refused(refusal),
     }
+}
+
+/// FRA-024A — the whole entitlement: what was delivered — none at all, or more — and the
+/// fraction; a negative quantity delivered is refused.
+fn entitlement(delivered: i64, fraction: &FractionPart) -> Result<i64, AccountError> {
+    if delivered < 0 {
+        return Err(AccountError::QuantityNotPositive);
+    }
+    delivered
+        .checked_add(fraction.quantity)
+        .ok_or(AccountError::QuantityOutOfRange)
+}
+
+/// FRA-024 / FRA-024B — records `fraction` of `asset_id` after the operation's lines `ids`,
+/// on its own date or the operation's `date`, and puts them all in one new operation group;
+/// returns the operation's lines and the Fraction, as held.
+fn join_with_fraction(
+    account: &mut Account,
+    ids: Vec<String>,
+    asset_id: String,
+    date: String,
+    fraction: FractionPart,
+) -> Result<(Vec<Transaction>, Transaction), AccountError> {
+    let operation_group_id = Uuid::new_v4().to_string();
+    let paid_on = fraction.date.unwrap_or(date.clone());
+    // FRA-024B — paid on or after its operation's date (owner, 2026-11-29).
+    if paid_on < date {
+        return Err(AccountError::FractionBeforeItsOperation);
+    }
+    let sold = account
+        .record_fraction(
+            asset_id,
+            paid_on,
+            fraction.quantity,
+            fraction.cash,
+            Some(operation_group_id.clone()),
+            None,
+        )
+        .map_err(to_holding_tx_error)?
+        .clone();
+    account.join_group(&ids, &operation_group_id);
+    let lines = ids
+        .iter()
+        .filter_map(|id| account.transactions.iter().find(|t| &t.id == id).cloned())
+        .collect();
+    Ok((lines, sold))
 }
 
 /// A recording applied to `account` in memory — what recording saves and

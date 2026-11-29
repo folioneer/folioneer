@@ -214,6 +214,7 @@ mod tests {
             note: None,
             spin_off,
             spin_off_percentage: spin_off.then_some(25_000_000),
+            fraction: None,
         };
         let spun = Transaction::share_exchange_parts("s", "acc", entry(true)).expect("parts");
         let journal = AccountJournal::from_transactions(spun, &JournalFilter::default());
@@ -243,6 +244,7 @@ mod tests {
             note: None,
             spin_off: false,
             spin_off_percentage: None,
+            fraction: None,
         };
         let parts = Transaction::share_exchange_parts("x", "acc", entry).expect("parts");
         let journal = AccountJournal::from_transactions(parts.clone(), &JournalFilter::default());

@@ -7,7 +7,7 @@
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
 use folioneer_lib::context::account::{
-    AccountError, AccountService, CostBasisMethod, SqliteAccountRepository,
+    AccountError, AccountService, CostBasisMethod, FractionPart, SqliteAccountRepository,
     SqliteHoldingRepository, SqliteTransactionRepository, TransactionType,
 };
 use folioneer_lib::context::asset::{
@@ -171,6 +171,7 @@ fn request(
         note: Some("Merger".to_string()),
         spin_off: false,
         spin_off_percentage: None,
+        fraction: None,
     }
 }
 
@@ -1680,4 +1681,106 @@ async fn shx_052a_a_spin_off_previews_as_one() {
         ),
         "{before_held:?}"
     );
+}
+
+// FRA-024 / FRA-024A / FRA-025 — an exchange with its Fraction: previewed, then recorded in
+// one group; the shares received are those delivered and the fraction, sold at their cost.
+#[tokio::test]
+async fn fra_024_an_exchange_is_recorded_with_its_fraction() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let with_fraction = || {
+        let mut merger = request(&a, &b, 10, 0);
+        merger.quantity_received = units(9) / 2;
+        merger.fraction = Some(FractionPart {
+            quantity: units(1) / 2,
+            cash: micro(40),
+            date: None,
+        });
+        merger
+    };
+
+    // FRA-024C — a fraction of one share or more refuses the exchange too.
+    let mut whole = with_fraction();
+    if let Some(fraction) = whole.fraction.as_mut() {
+        fraction.quantity = units(1);
+    }
+    let refused = ctx.exchange.record_share_exchange(&account, whole).await;
+    assert!(
+        matches!(
+            refused,
+            Err(ShareExchangeError::Account(
+                AccountError::FractionNotBelowOneShare
+            ))
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(
+        holding(&ctx, &account, &a).await.0,
+        units(10),
+        "nothing written"
+    );
+
+    let view = ctx
+        .exchange
+        .preview_share_exchange_view(&account, with_fraction())
+        .await
+        .expect("previewed");
+    assert_eq!(
+        view.quantity_received,
+        units(5),
+        "delivered and the fraction"
+    );
+    let fraction = view.fraction.expect("the fraction");
+    assert_eq!(
+        (fraction.cost, fraction.realized_pnl),
+        (micro(50), -micro(10))
+    );
+    assert_eq!(fraction.held_after, "4.5");
+
+    let mut rx = ctx.bus.subscribe();
+    let lines = ctx
+        .exchange
+        .record_share_exchange(&account, with_fraction())
+        .await
+        .expect("recorded");
+    assert_eq!(lines.len(), 3, "given, received, Fraction");
+    let updated = rx
+        .drain()
+        .into_iter()
+        .filter(|e| *e == Event::TransactionUpdated)
+        .count();
+    assert_eq!(updated, 1, "FRA-023 — announced once");
+    assert!(lines.iter().all(|line| line.operation_group_id.is_some()
+        && line.operation_group_id == lines[0].operation_group_id));
+    assert_eq!(lines[2].transaction_type, TransactionType::Fraction);
+    assert_eq!(
+        holding(&ctx, &account, &b).await,
+        (units(9) / 2, micro(100), -micro(10))
+    );
+
+    // FRA-031 — corrected, with a cash part added, every part keeps the group.
+    let corrected = ctx
+        .exchange
+        .correct_share_exchange(
+            lines[0].share_exchange_id.as_deref().expect("an exchange"),
+            ShareExchangeCorrection {
+                date: "2024-06-01".to_string(),
+                quantity_given: units(10),
+                quantity_received: units(5),
+                cash_paid: Some(micro(20)),
+                cash_rate: None,
+                value_received: Some(micro(100)),
+                value_rate: None,
+                note: None,
+                spin_off: false,
+                spin_off_percentage: None,
+            },
+        )
+        .await
+        .expect("corrected");
+    assert_eq!(corrected.len(), 3, "given, received, cash");
+    assert!(corrected
+        .iter()
+        .all(|part| part.operation_group_id == lines[0].operation_group_id));
 }

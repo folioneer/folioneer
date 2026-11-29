@@ -551,6 +551,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "2026-06-12",
       quantity: "5",
       note: null,
+      fraction: null,
     };
     const mockTransaction: Transaction = {
       id: "tx-fsd-1",
@@ -592,6 +593,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "2026-06-12",
       quantity: "5",
       note: null,
+      fraction: null,
     };
     const err = { code: "AccountNotFound", account_id: "no-such" };
     mockInvoke.mockRejectedValue(err);
@@ -610,6 +612,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "2026-06-12",
       quantity: "5",
       note: null,
+      fraction: null,
     };
     const err = { code: "AssetNotFound" };
     mockInvoke.mockRejectedValue(err);
@@ -627,6 +630,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "2026-06-12",
       quantity: "5",
       note: null,
+      fraction: null,
     };
     const err = { code: "AssetNotHeld" };
     mockInvoke.mockRejectedValue(err);
@@ -644,6 +648,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "2026-06-12",
       quantity: "5",
       note: null,
+      fraction: null,
     };
     const err = { code: "FreeSharesOnCashAsset" };
     mockInvoke.mockRejectedValue(err);
@@ -661,6 +666,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "2026-06-12",
       quantity: "0",
       note: null,
+      fraction: null,
     };
     const err = { code: "QuantityNotPositive" };
     mockInvoke.mockRejectedValue(err);
@@ -678,6 +684,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "not-a-date",
       quantity: "5",
       note: null,
+      fraction: null,
     };
     const err = { code: "InvalidDate" };
     mockInvoke.mockRejectedValue(err);
@@ -695,6 +702,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "2099-12-31",
       quantity: "5",
       note: null,
+      fraction: null,
     };
     const err = { code: "DateInFuture" };
     mockInvoke.mockRejectedValue(err);
@@ -712,6 +720,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "1899-12-31",
       quantity: "5",
       note: null,
+      fraction: null,
     };
     const err = { code: "DateTooOld" };
     mockInvoke.mockRejectedValue(err);
@@ -729,6 +738,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       date: "2026-06-12",
       quantity: "5",
       note: null,
+      fraction: null,
     };
     const err = { code: "DatabaseError" };
     mockInvoke.mockRejectedValue(err);

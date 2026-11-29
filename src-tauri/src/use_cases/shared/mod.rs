@@ -13,6 +13,9 @@ pub mod account_summaries;
 /// The External provider this computer chose (MKT-214), which every fetching use case goes
 /// through and whose choice `price_provider_choice` changes.
 pub mod chosen_price_provider;
+/// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
+/// `holding_transaction` and `share_exchange`.
+pub mod fraction_part;
 /// The cross-account performance aggregation in the reference currency (GPF-012–041), read by
 /// `global_performance` and `profile_overview`.
 pub mod global_performance;

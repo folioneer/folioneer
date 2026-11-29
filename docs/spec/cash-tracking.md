@@ -156,7 +156,7 @@ The asset-mutation commands (`update_asset`, `archive_asset`, `unarchive_asset`,
 
 **CSH-043 — Purchase delete returns cash (backend)**: Deleting a Purchase (TRX-034) triggers replay; cash holding rises by the deleted total. Always safe — never violates CSH-080.
 
-**CSH-050 — Sell credits cash (backend)**: Recording a Sell via `sell_holding` (SEL-024) — in addition to its existing effect on the sold asset's holding — credits the account's always-present Cash Holding by `total_amount` (CSH-012). A share exchange's cash part credits it the same way, by its `total_amount` (SHX-021).
+**CSH-050 — Sell credits cash (backend)**: Recording a Sell via `sell_holding` (SEL-024) — in addition to its existing effect on the sold asset's holding — credits the account's always-present Cash Holding by `total_amount` (CSH-012). A share exchange's cash part credits it the same way, by its `total_amount` (SHX-021). A Fraction credits its cash so (FRA-020).
 
 **CSH-051 — Sell delete and edit replay (backend)**: Edits and deletes of Sell transactions (SEL-031, SEL-033) trigger the same chronological replay across both the sold-asset holding and the Cash Holding. A delete that would leave any later Purchase in violation of CSH-080 is rejected with `InsufficientCash`, mirroring CSH-024.
 
@@ -170,7 +170,7 @@ The asset-mutation commands (`update_asset`, `archive_asset`, `unarchive_asset`,
 
 ### Insufficient Cash Guard (080–089)
 
-**CSH-080 — Insufficient cash guard (backend)**: A transaction (or replay step during edit/delete) that would leave the Cash Holding's `quantity` strictly negative is rejected with the structured error `InsufficientCash { current_balance_micros: i64, currency: String }`. The payload's `current_balance_micros` carries the cash holding's balance **at the point of rejection** (i.e. before the rejected mutation would have applied) so the frontend can display it directly without a follow-up fetch. The same variant is shared by `record_withdrawal`, `buy_holding`, `correct_transaction`, and `cancel_transaction` error enums; it is **not** present on `record_deposit` or `sell_holding` (those only credit cash). Atomicity is provided by the existing Unit-of-Work (ADR-006).
+**CSH-080 — Insufficient cash guard (backend)**: A transaction (or replay step during edit/delete) that would leave the Cash Holding's `quantity` strictly negative is rejected with the structured error `InsufficientCash { current_balance_micros: i64, currency: String }`. The payload's `current_balance_micros` carries the cash holding's balance **at the point of rejection** (i.e. before the rejected mutation would have applied) so the frontend can display it directly without a follow-up fetch. The same variant is shared by `record_withdrawal`, `buy_holding`, `correct_transaction`, and `cancel_transaction` error enums; it is **not** present on `record_deposit` or `sell_holding` (those only credit cash). Atomicity is provided by the existing Unit-of-Work (ADR-006). A Fraction's correction and removal are guarded as a sale's (FRA-030, FRA-040).
 
 **CSH-081 — Insufficient cash error display (frontend)**: When the backend returns `InsufficientCash { current_balance_micros, currency }`, the form (Deposit form is exempt — it doesn't trigger this; Withdrawal, Buy, Sell-via-edit, or any Edit modal that hits the guard) displays an inline error: "Not enough cash in this account. Current balance: {presenter.formatAmount(current_balance_micros, currency)}." The submit button stays enabled so the user can amend the amount.
 
