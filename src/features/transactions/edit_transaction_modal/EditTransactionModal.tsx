@@ -218,7 +218,7 @@ export function EditTransactionModal({
 
           {/* Fees + Total Amount (fees hidden for OpeningBalance — TRX-051) */}
           {!isOpeningBalance && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className={`grid gap-4 ${isFraction ? "grid-cols-1" : "grid-cols-2"}`}>
               {!isFraction && (
                 <CalcField
                   id="edit-trx-fees"

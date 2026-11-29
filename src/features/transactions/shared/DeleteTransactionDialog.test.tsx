@@ -113,6 +113,9 @@ describe("DeleteTransactionDialog (TXL-040, FRA-041, FRA-052)", () => {
     mockRemove.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     renderDialog(row({ operation }));
     fireEvent.click(screen.getByTestId("journal-delete-confirm"));
+    await waitFor(() =>
+      expect(screen.getByTestId("journal-delete-confirm").hasAttribute("disabled")).toBe(true),
+    );
     fireEvent.click(screen.getByTestId("journal-delete-confirm"));
     finish({ error: null });
     await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());

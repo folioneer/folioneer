@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { formatIsoDateNumeric } from "@/ui/format/date";
@@ -33,13 +33,16 @@ export function useDeleteTransactionDialog({
   const { cancelTransaction, removeOperationGroup } = useTransactions();
   const operation = row?.operation ?? null;
   const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   const settle = useCallback(
     async (deleting: () => Promise<{ error: I18nMessage | null }>) => {
       if (pending.current) return;
       pending.current = true;
+      setBusy(true);
       const { error } = await deleting().finally(() => {
         pending.current = false;
+        setBusy(false);
       });
       onClose();
       if (error) {
@@ -67,6 +70,7 @@ export function useDeleteTransactionDialog({
     : null;
 
   return {
+    busy,
     isOpen: !!row,
     message: named
       ? t(named.key, { ...named.vars, operation: t(named.typeKey) })

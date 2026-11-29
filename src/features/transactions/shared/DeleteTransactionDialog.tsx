@@ -26,7 +26,7 @@ export function DeleteTransactionDialog({
   onDeleted,
 }: DeleteTransactionDialogProps) {
   const { t } = useTranslation();
-  const { isOpen, message, confirmLabel, onConfirm, secondary } = useDeleteTransactionDialog({
+  const { busy, isOpen, message, confirmLabel, onConfirm, secondary } = useDeleteTransactionDialog({
     row,
     accountId,
     onClose,
@@ -45,6 +45,7 @@ export function DeleteTransactionDialog({
       variant="danger"
       confirmId={confirmId}
       secondary={secondary}
+      busy={busy}
     />
   );
 }
