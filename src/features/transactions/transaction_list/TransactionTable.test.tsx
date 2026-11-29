@@ -123,6 +123,29 @@ describe("TransactionTable", () => {
     expect(document.querySelector("#txl-share-exchange-plain")).toBeNull();
   });
 
+  // #972 — a double-click on a row opens its correction, as the pencil does; one on a control
+  // inside the row keeps that control's action.
+  it("opens a row's correction on a double-click, but not from a control inside it", () => {
+    const onEditTransaction = vi.fn();
+    const onOpenAccount = vi.fn();
+    render(
+      <TransactionTable
+        rows={[
+          row({ id: "out", type: "TransferOut", transferAccount: { id: "acc-2", name: "Wallet" } }),
+        ]}
+        {...baseProps}
+        onEditTransaction={onEditTransaction}
+        onOpenAccount={onOpenAccount}
+      />,
+    );
+    fireEvent.doubleClick(document.querySelector("#txl-qty-out") as Element);
+    expect(onEditTransaction).toHaveBeenCalledWith("out");
+    onEditTransaction.mockClear();
+    fireEvent.doubleClick(document.querySelector("#txl-transfer-out") as Element);
+    fireEvent.doubleClick(document.querySelector("#txl-delete-out") as Element);
+    expect(onEditTransaction).not.toHaveBeenCalled();
+  });
+
   it("hides the Asset column by default", () => {
     render(<TransactionTable rows={[row()]} {...baseProps} />);
     expect(screen.queryByText("transaction.column_asset")).not.toBeInTheDocument();

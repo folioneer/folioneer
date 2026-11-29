@@ -99,7 +99,17 @@ export function TransactionTable({
               </span>
             );
             return (
-              <tr key={row.id} id={`txl-row-${row.id}`} className="m3-tr">
+              <tr
+                key={row.id}
+                id={`txl-row-${row.id}`}
+                className="m3-tr"
+                // #972 — a double-click opens the row's correction, as its pencil does; one on a
+                // control inside the row (the transfer's account, an action) keeps its own.
+                onDoubleClick={(e) => {
+                  if ((e.target as Element).closest("button, a")) return;
+                  onEditTransaction(row.id);
+                }}
+              >
                 <td id={`txl-type-${row.id}`} className="m3-td">
                   {t(`transaction.type_${row.type.toLowerCase()}`)}
                   {/* WOF-057 — a write-off reads with its reason */}
