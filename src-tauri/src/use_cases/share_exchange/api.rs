@@ -5,6 +5,7 @@ use super::error::ShareExchangeError;
 use super::orchestrator::{ShareExchangeCorrection, ShareExchangeRequest, ShareExchangeUseCase};
 use crate::context::account::{AccountError, ShareExchangeView, TransactionView};
 use crate::shared::domain::quantity::stored_non_cash_quantity;
+use crate::use_cases::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
@@ -42,6 +43,9 @@ pub struct ShareExchangeDTO {
     /// SHX-010B — a spin-off's percentage of the original's cost (millionths of a percent);
     /// `null` moves nothing.
     pub spin_off_percentage: Option<i64>,
+    /// FRA-024 — the fraction of the shares received sold for cash, recorded with the
+    /// exchange; `quantity_received` is then what was delivered (FRA-024A). `null` without.
+    pub fraction: Option<FractionPartDTO>,
 }
 
 /// Parameters for correcting a share exchange (SHX-030); its account and assets are fixed.
@@ -87,6 +91,11 @@ fn given_quantity(spin_off: bool, text: &str) -> Result<i64, ShareExchangeError>
 }
 
 fn request_of(dto: ShareExchangeDTO) -> Result<(String, ShareExchangeRequest), ShareExchangeError> {
+    let fraction = dto
+        .fraction
+        .as_ref()
+        .map(|fraction| fraction.read(&dto.asset_received_id))
+        .transpose()?;
     let request = ShareExchangeRequest {
         asset_given_id: dto.asset_given_id,
         asset_received_id: dto.asset_received_id,
@@ -100,6 +109,7 @@ fn request_of(dto: ShareExchangeDTO) -> Result<(String, ShareExchangeRequest), S
         note: dto.note,
         spin_off: dto.spin_off,
         spin_off_percentage: dto.spin_off_percentage,
+        fraction,
     };
     Ok((dto.account_id, request))
 }
@@ -244,6 +254,7 @@ mod tests {
             note: None,
             spin_off: false,
             spin_off_percentage: None,
+            fraction: None,
         }
     }
 

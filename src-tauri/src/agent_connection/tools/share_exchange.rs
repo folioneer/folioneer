@@ -144,6 +144,7 @@ impl AgentTools {
             note: typed.note,
             spin_off: false,
             spin_off_percentage: None,
+            fraction: None,
         };
         Ok((given, received, request))
     }

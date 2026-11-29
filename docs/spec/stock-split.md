@@ -14,7 +14,7 @@ SPL reuses the TRX `Transaction` entity with a new `TransactionType::Split` vari
 
 ### Recording
 
-**SPL-010 — Split transaction (backend)**: A new `TransactionType::Split` variant is introduced. `record_split` records a `Split` transaction on a held position `(account_id, asset_id)` at a date, carrying the split factor micro-scaled in `split_factor` (20-for-1 → `20_000_000`; 1-for-10 reverse → `100_000`; 3-for-2 → `1_500_000`); the money fields are zero per the entity note (a split moves no money and has no FX leg), so the `Split` factory bypasses the generic money validation exactly as `FreeShares` / `Interest` / `ManagementFee` do. Date bounds are the shared transaction date validation (not in the future, TRX-046-style). An optional note is allowed.
+**SPL-010 — Split transaction (backend)**: A new `TransactionType::Split` variant is introduced. `record_split` records a `Split` transaction on a held position `(account_id, asset_id)` at a date, carrying the split factor micro-scaled in `split_factor` (20-for-1 → `20_000_000`; 1-for-10 reverse → `100_000`; 3-for-2 → `1_500_000`); the money fields are zero per the entity note (a split moves no money and has no FX leg), so the `Split` factory bypasses the generic money validation exactly as `FreeShares` / `Interest` / `ManagementFee` do. Date bounds are the shared transaction date validation (not in the future, TRX-046-style). An optional note is allowed. A split given with a fraction is recorded with its Fraction (FRA-024).
 
 **SPL-011 — Factor validation (backend)**: The factor must be strictly positive (`SplitFactorNotPositive`) and different from ×1 (`SplitFactorIsOne` — a no-op split is a data-entry error), and no larger than a trillion, what every device reads (SYN-034), refused with a specific error. Each bound is checked wherever a split is built.
 
@@ -30,7 +30,7 @@ SPL reuses the TRX `Transaction` entity with a new `TransactionType::Split` vari
 
 ### Corrections
 
-**SPL-030 — Correction and deletion (backend)**: `correct_transaction` on a `Split` row may change the date, the factor (validated per SPL-011), and the note — the money fields are ignored. A split is deleted via the existing `cancel_transaction` command, replaying the holding without it. Both paths re-run the SPL-012 eligibility, the SPL-021 collapse guard, and the cascading oversell validation.
+**SPL-030 — Correction and deletion (backend)**: `correct_transaction` on a `Split` row may change the date, the factor (validated per SPL-011), and the note — the money fields are ignored. A split is deleted via the existing `cancel_transaction` command, replaying the holding without it. Both paths re-run the SPL-012 eligibility, the SPL-021 collapse guard, and the cascading oversell validation. Corrected, a split keeps its `operation_group_id` and never changes its Fraction (FRA-030, FRA-031).
 
 ### Valuation continuity
 

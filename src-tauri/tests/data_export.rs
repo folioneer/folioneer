@@ -846,6 +846,7 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
                 note: None,
                 spin_off: false,
                 spin_off_percentage: None,
+                fraction: None,
             },
         )
         .await
@@ -1012,6 +1013,7 @@ async fn exp_031_a_spin_off_is_exported_with_its_percentage() {
                 note: None,
                 spin_off: true,
                 spin_off_percentage: Some(12_500_000),
+                fraction: None,
             },
         )
         .await

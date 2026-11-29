@@ -55,7 +55,7 @@ One list, each value stored or computed. Stored, and synced (ROC-051): `received
 
 **ROC-024 — In performance (backend)**: (a) A return of capital is no flow of the account: the cash it credits moves value from the holding to the cash and lands in the period's P&L (PRF-073), never in its dividends. (b) In a position's performance it is an outflow of the position at the cash credited (ACD-056, PRF-083, PRF-084), and so in the portfolio's asset scope (GPF-030, GPF-040).
 
-**ROC-025 — Later transactions (backend)**: A later sale, write-off or transfer out takes the lowered cost; an earlier one is unchanged. A share exchange's given side counts as a transfer out does (SHX-020).
+**ROC-025 — Later transactions (backend)**: A later sale, write-off or transfer out takes the lowered cost; an earlier one is unchanged. A share exchange's given side counts as a transfer out does (SHX-020). A Fraction counts here as a sale does (FRA-011).
 
 ### Updates and Status Changes (030–039)
 

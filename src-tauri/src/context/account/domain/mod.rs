@@ -3,6 +3,7 @@ mod cost_basis;
 /// What differs by country, one file per country (ADR-025).
 pub mod country;
 mod fee_schedule;
+mod fraction;
 mod holding;
 mod holding_note;
 mod journal;
@@ -17,6 +18,7 @@ pub use account::*;
 pub use cost_basis::CarriedLot;
 pub use country::{rules_of, CostBasisMethod, CountryRules, COUNTRY_RULES};
 pub use fee_schedule::*;
+pub use fraction::*;
 pub use holding::*;
 pub use holding_note::*;
 pub use journal::*;

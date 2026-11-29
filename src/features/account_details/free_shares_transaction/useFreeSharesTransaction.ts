@@ -116,6 +116,7 @@ export function useFreeSharesTransaction({
               date: formData.date,
               quantity,
               note,
+              fraction: null,
             });
 
         if (result.status === "error") {

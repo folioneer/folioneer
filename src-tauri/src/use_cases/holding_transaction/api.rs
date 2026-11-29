@@ -8,11 +8,13 @@ use super::{
     TransactionPreview,
 };
 use crate::context::account::{
-    AccountError, EnteredAmount, ManagementFeeRemoval, TransactionView, WriteOffReason,
+    AccountError, EnteredAmount, FractionView, ManagementFeeRemoval, TransactionView,
+    WriteOffReason,
 };
 use crate::shared::domain::quantity::{
     read_scaled, stored_non_cash_quantity, stored_quantity, MONEY_DECIMALS,
 };
+pub use crate::use_cases::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
@@ -398,10 +400,13 @@ pub struct FreeSharesDTO {
     pub asset_id: String,
     /// Business date the shares were received (YYYY-MM-DD, FSD-021).
     pub date: String,
-    /// Number of free shares received (decimal text, strictly positive, FSD-021).
+    /// Number of free shares received (decimal text, strictly positive, FSD-021); with a
+    /// fraction, those delivered (FRA-024A).
     pub quantity: String,
     /// Optional user note.
     pub note: Option<String>,
+    /// FRA-024 — the fraction sold for cash, recorded with them; `null` without.
+    pub fraction: Option<FractionPartDTO>,
 }
 
 /// Records a zero-cost free-share distribution attributed to a held asset (FSD-022).
@@ -412,9 +417,58 @@ pub async fn record_free_shares(
     dto: FreeSharesDTO,
 ) -> Result<TransactionView, super::error::FreeSharesError> {
     let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
-    uc.record_free_shares(&dto.account_id, dto.asset_id, dto.date, quantity, dto.note)
-        .await
-        .map(|transaction| TransactionView::from(&transaction))
+    let Some(fraction) = &dto.fraction else {
+        return uc
+            .record_free_shares(&dto.account_id, dto.asset_id, dto.date, quantity, dto.note)
+            .await
+            .map(|transaction| TransactionView::from(&transaction));
+    };
+    let fraction = fraction.read(&dto.asset_id)?;
+    let lines = uc
+        .record_free_shares_with_fraction(
+            &dto.account_id,
+            dto.asset_id,
+            dto.date,
+            quantity,
+            dto.note,
+            fraction,
+        )
+        .await?;
+    first_line(&lines).map_err(Into::into)
+}
+
+/// FRA-025 — the Fraction recording these free shares would make, nothing written; none
+/// without a fraction.
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_free_shares_fraction(
+    uc: State<'_, HoldingTransactionUseCase>,
+    dto: FreeSharesDTO,
+) -> Result<Option<FractionView>, super::error::FreeSharesError> {
+    let Some(fraction) = &dto.fraction else {
+        return Ok(None);
+    };
+    let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
+    let fraction = fraction.read(&dto.asset_id)?;
+    uc.preview_free_shares_with_fraction(
+        &dto.account_id,
+        dto.asset_id,
+        dto.date,
+        quantity,
+        fraction,
+    )
+    .await
+    .map(Some)
+}
+
+/// The operation's line of a group recorded with its Fraction (FRA-024).
+fn first_line(
+    lines: &[crate::context::account::Transaction],
+) -> Result<TransactionView, AccountError> {
+    lines.first().map(TransactionView::from).ok_or_else(|| {
+        tracing::error!(target: crate::core::logger::BACKEND, "BUG: a group recorded without its operation's line");
+        AccountError::DatabaseError
+    })
 }
 
 // =============================================================================
@@ -512,6 +566,8 @@ pub struct RecordSplitDTO {
     pub factor: i64,
     /// Optional user note.
     pub note: Option<String>,
+    /// FRA-024 — the fraction sold for cash, recorded with the split; `null` without.
+    pub fraction: Option<FractionPartDTO>,
 }
 
 /// Records a stock split rescaling a held position at its date (SPL-010/020).
@@ -521,15 +577,53 @@ pub async fn record_split(
     uc: State<'_, HoldingTransactionUseCase>,
     dto: RecordSplitDTO,
 ) -> Result<TransactionView, super::error::SplitError> {
-    uc.record_split(
+    let Some(fraction) = &dto.fraction else {
+        return uc
+            .record_split(
+                &dto.account_id,
+                dto.asset_id,
+                dto.date,
+                dto.factor,
+                dto.note,
+            )
+            .await
+            .map(|transaction| TransactionView::from(&transaction));
+    };
+    let fraction = fraction.read(&dto.asset_id)?;
+    let lines = uc
+        .record_split_with_fraction(
+            &dto.account_id,
+            dto.asset_id,
+            dto.date,
+            dto.factor,
+            dto.note,
+            fraction,
+        )
+        .await?;
+    first_line(&lines).map_err(Into::into)
+}
+
+/// FRA-025 — the Fraction recording this split would make, nothing written; none without a
+/// fraction.
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_split_fraction(
+    uc: State<'_, HoldingTransactionUseCase>,
+    dto: RecordSplitDTO,
+) -> Result<Option<FractionView>, super::error::SplitError> {
+    let Some(fraction) = &dto.fraction else {
+        return Ok(None);
+    };
+    let fraction = fraction.read(&dto.asset_id)?;
+    uc.preview_split_with_fraction(
         &dto.account_id,
         dto.asset_id,
         dto.date,
         dto.factor,
-        dto.note,
+        fraction,
     )
     .await
-    .map(|transaction| TransactionView::from(&transaction))
+    .map(Some)
 }
 
 // =============================================================================

@@ -71,6 +71,7 @@ const view: ShareExchangeView = {
   cash_realized: null,
   value_received: 31_500_000,
   spin_off_percentage: null,
+  fraction: null,
   value_rate: 1_000_000,
   spin_off: false,
   note: null,
@@ -141,6 +142,7 @@ describe("useShareExchange (#521, window.md § share-exchange-form)", () => {
       cash_rate: null,
       value_received: null,
       spin_off_percentage: null,
+      fraction: null,
       value_rate: null,
       note: null,
       spin_off: false,
@@ -279,6 +281,7 @@ describe("useShareExchange (#521, window.md § share-exchange-form)", () => {
       expect.objectContaining({
         spin_off: true,
         spin_off_percentage: 12_500_000,
+        fraction: null,
         quantity_given: "",
         cash_paid: null,
       }),

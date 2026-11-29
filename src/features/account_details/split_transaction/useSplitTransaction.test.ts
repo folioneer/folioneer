@@ -229,6 +229,7 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
       date: TODAY,
       factor: 333_333,
       note: "Reverse split",
+      fraction: null,
     });
     expect(mockShowSnackbar).toHaveBeenCalledWith("split.recorded", "success");
     expect(BASE_PROPS.onSubmitSuccess).toHaveBeenCalledTimes(1);

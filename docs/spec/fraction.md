@@ -42,7 +42,7 @@ Figures follow TRX-024. Every amount is in the account's currency unless said ot
 
 **FRA-012 — A loose group (backend)**: `operation_group_id` groups lines only: a line carries any text or none, an empty text included, a group holds any lines of the account, and nothing is refused because of it.
 
-**FRA-013 — A Fraction joins a group (backend)**: Recorded alone, a Fraction carries the `operation_group_id` it is given, else none — one recorded days after its split joins that split's group when given its id; the other types take a group only when recorded with their Fraction (FRA-024).
+**FRA-013 — A Fraction joins a group (backend)**: Recorded alone, a Fraction carries the `operation_group_id` it is given, else none — one recorded days after its split joins that split's group when given its id; the other types take a group only when recorded with their Fraction (FRA-024), and a share exchange's cash part a correction adds takes its exchange's (FRA-031).
 
 ### Creation (020–029)
 
@@ -52,13 +52,23 @@ Figures follow TRX-024. Every amount is in the account's currency unless said ot
 
 **FRA-022 — In the performance (backend)**: A Fraction counts as a sale does in an account's, a position's and the portfolio's performance (PRF-030, PRF-070, PRF-083, PRF-084, ACD-056, GPF-030, GPF-040).
 
-**FRA-023 — Announced (backend)**: Recording, correcting and removing a Fraction each publish `TransactionUpdated` once; so do recording and removing a group (FRA-024, FRA-041).
+**FRA-023 — Announced (backend)**: Recording, correcting and removing a Fraction each publish `TransactionUpdated` once; so do recording and removing a group (FRA-024, FRA-041), once for the whole group.
 
-**FRA-024 — A group recorded as one (backend)**: A split, free shares or a share exchange and its Fraction are recorded together in one write, sharing one new `operation_group_id` — every part of a share exchange carrying it —, each checked as its own rules say on the history with the lines before it in the group — the operation's lines entered before the Fraction, so that on the same date the Fraction is replayed after them (TRX-036), and a Fraction dated before its operation is checked on the history at its date; one refusal refuses all, nothing written.
+**FRA-024 — A group recorded as one (backend)**: A split, free shares or a share exchange — a spin-off included — given with a fraction — the fraction, the cash credited and, optionally, the day it was paid, the operation's date when none is given — is recorded with its Fraction in one write, every line sharing one new `operation_group_id`, every part of a share exchange included; the Fraction carries no note — none can be given with it. The Fraction is checked as FRA-010 and FRA-011 say (FRA-024B).
+
+**FRA-024A — What the operation brings in (backend)**: Free shares and a share exchange's shares received are given as delivered; the line recorded brings in what was delivered and the fraction — the whole entitlement — and the Fraction sells the fraction of the asset brought in: the distributing asset, the asset received. A split's factor already gives the whole entitlement; its Fraction sells the fraction of the split asset. None may be delivered — the fraction alone is then the entitlement, which the operation's own rules check (FSD-021, SHX-010, SHX-010B) —; a negative quantity delivered is rejected with a specific error. A split's fraction is not checked against what its factor leaves: the broker's statement is the reference.
+
+**FRA-024B — The order of its checks (backend)**: Each line of the group is checked as its own rules say on the history with the lines before it in the group — the operation's lines entered before the Fraction, so that on the same date the Fraction is replayed after them (TRX-036); a Fraction dated before its operation is rejected with a specific error (owner, 2026-11-29).
+
+**FRA-024C — All or nothing (backend)**: One refusal refuses the whole group, with the refusal's own error; nothing is written.
+
+**FRA-025 — Previewed (backend)**: A split, free shares or a share exchange given with a fraction can be previewed before it is recorded, nothing written or published: for a split and free shares, the Fraction alone; for a share exchange, its read (SHX-052) and the Fraction. The Fraction's preview gives its fraction, date, cash credited, cost (FRA-021), realized result and what is held of its asset on its date once it is replayed; the preview is refused as recording the group would be (FRA-024B, FRA-024C).
 
 ### Updates and Status Changes (030–039)
 
 **FRA-030 — Corrected on its own (backend)**: Its date, fraction, cash credited and note are corrected through the transactions' modification (TRX-031), checked again as FRA-010 and FRA-011 say on the history without it — an archived asset excepted, as for a sale's correction (SEL-030) —, with the same errors and a sale's replay guards (SEL-032, CSH-080); fees or a rate other than one are rejected with a specific error. A corrected line keeps the `operation_group_id` it was recorded with.
+
+**FRA-031 — Its operation corrected (backend)**: Correcting the operation of a group never changes its Fraction: free shares' quantity and an exchange's shares received are corrected as recorded — the whole entitlement —, a split's factor as it is; a corrected share exchange keeps its parts' group, a cash part the correction adds included (SHX-030). FRA-024B's order is not checked again on a correction of either line.
 
 ### Deletion (040–049)
 
@@ -76,17 +86,20 @@ Figures follow TRX-024. Every amount is in the account's currency unless said ot
 
 ## Cross-amendments
 
-Amended in their own spec: TXL-060, AGT-070, TRX-021, ACD-043, EXP-020, EXP-026, EXP-031, EXP-032, SYN-038 (this PR); the others, which name a sale where a Fraction counts as one, with the group's recording (#525's second PR).
+Each rule below is amended in its own spec, a sentence naming the Fraction.
 
 - **TRX-031, TRX-034** — a Fraction is corrected and removed as a transaction (FRA-030, FRA-040).
 - **SEL-012, SEL-021, SEL-024, SEL-032, SEL-033, ACD-043, TRX-030** — a Fraction takes units as a sale and counts in the holding's realized result (FRA-011, FRA-020, FRA-021).
 - **TRF-012, WOF-012, FEE-027, FEE-047, FSD-041, SHX-012, SHX-040, ROC-025** — a later Fraction counts as a sale does (FRA-011).
 - **TRX-020, TRX-021** — a Fraction's unit price is in the account's currency, at a rate of one (FRA entity).
-- **SPL-010, SPL-030, FSD-021, FSD-040, SHX-010, SHX-030** — a split, free shares and a share exchange recorded with a Fraction carry its `operation_group_id`; a correction keeps it (FRA-024).
+- **SPL-010, FSD-021, SHX-010, SHX-010B** — recorded with a Fraction in one group, free shares and the shares received as delivered (FRA-024, FRA-024A).
+- **SPL-030, FSD-040, SHX-030** — corrected, the operation keeps its group and never changes its Fraction (FRA-030, FRA-031).
+- **SHX-052, SHX-052A** — previewed with its Fraction (FRA-025).
 - **CBM-022** — a Fraction takes its units from the oldest lots first (FRA-021).
 - **CBM-028, CBM-030, CBM-033, TRF-030, TRF-040, WOF-032** — a Fraction is re-costed on a change of method and left short by no later or removed change, as a sale (FRA-011, FRA-021).
-- **TXL-060, AGT-070** — a row gives its `operation_group_id` (FRA-050).
-- **CSH-050, CSH-080, TXL-060** — a Fraction credits cash (FRA-020).
+- **AGT-070** — a row gives its `operation_group_id` (FRA-050); TXL-060 too, below.
+- **CSH-050, TXL-060** — a Fraction credits cash (FRA-020); TXL-060's rows give its `operation_group_id` (FRA-050).
+- **CSH-080** — a Fraction's correction and removal are guarded as a sale's (FRA-030, FRA-040).
 - **PRF-030, PRF-070, PRF-083, PRF-084, ACD-056, GPF-030, GPF-040** — a Fraction counts as a sale (FRA-022).
 - **SYN-038** — version 23 ships the type and `operation_group_id` (FRA-051).
 - **EXP-020, EXP-026, EXP-031, EXP-032, EXP-051** — the type, the column, the lots, version 6, not imported (FRA-051).
@@ -102,4 +115,5 @@ Amended in their own spec: TXL-060, AGT-070, TRX-021, ACD-043, EXP-020, EXP-026,
 - [x] Recording a group? — In one coherent write, all or nothing (owner, 2026-11-29: lines are created and removed either one by one or as a coherent block).
 - [x] Does a Fraction end an unrecorded-split warning (MKT-231)? — No: the split or the free shares recorded with the whole entitlement do (owner, 2026-11-29).
 - [ ] A transfer in a group? — No recording gives a transfer's side a group yet; to settle before one does (TRF-040 removes both sides).
+- [x] A Fraction recorded with its operation, dated before it? — Refused; recorded or corrected on its own, any date (owner, 2026-11-29, #525).
 - [x] The cash's currency? — The account's, as the broker credits it (agent's choice, #525: the statement's figure, no rate to type).

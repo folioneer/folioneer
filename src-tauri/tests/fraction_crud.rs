@@ -7,7 +7,7 @@
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
 use folioneer_lib::context::account::{
-    AccountError, AccountService, CostBasisMethod, SqliteAccountRepository,
+    AccountError, AccountService, CostBasisMethod, FractionPart, SqliteAccountRepository,
     SqliteHoldingRepository, SqliteTransactionRepository, TransactionType,
 };
 use folioneer_lib::context::asset::{
@@ -15,7 +15,9 @@ use folioneer_lib::context::asset::{
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
-use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::holding_transaction::{
+    FreeSharesError, HoldingTransactionUseCase, SplitError,
+};
 use std::sync::Arc;
 
 const CASH: &str = "system-cash-eur";
@@ -477,4 +479,285 @@ async fn fra_023_a_removal_is_announced_once() {
             .count(),
         1
     );
+}
+
+fn part(quantity: i64, cash: i64, date: Option<&str>) -> FractionPart {
+    FractionPart {
+        quantity,
+        cash,
+        date: date.map(str::to_string),
+    }
+}
+
+// FRA-024 / FRA-024A / FRA-023 — free shares and their Fraction are recorded in one write in
+// one new group: the whole entitlement brought in, the fraction sold from it as a sale under
+// FIFO, announced once.
+#[tokio::test]
+async fn fra_024_free_shares_are_recorded_with_their_fraction() {
+    let ctx = build_ctx().await;
+    let a = asset(&ctx, "AAA").await;
+    let account = account(&ctx, CostBasisMethod::Fifo).await;
+    buy(&ctx, &account, &a, "2024-01-15", 10, 50).await;
+    let mut rx = ctx.bus.subscribe();
+
+    let lines = ctx
+        .recording
+        .record_free_shares_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            units(1),
+            None,
+            part(half(), micro(30), Some("2024-06-05")),
+        )
+        .await
+        .expect("recorded");
+
+    assert_eq!(lines.len(), 2);
+    let (free, sold) = (&lines[0], &lines[1]);
+    assert_eq!(free.transaction_type, TransactionType::FreeShares);
+    assert_eq!(free.quantity, units(1) + half(), "the whole entitlement");
+    assert_eq!(sold.transaction_type, TransactionType::Fraction);
+    assert_eq!(sold.date, "2024-06-05");
+    assert_eq!(
+        sold.realized_pnl,
+        Some(micro(5)),
+        "30 for half a share of the oldest lot"
+    );
+    assert!(free.operation_group_id.is_some());
+    assert_eq!(free.operation_group_id, sold.operation_group_id);
+    assert_eq!(holding(&ctx, &account, &a).await.0, units(11));
+    let updated = rx
+        .drain()
+        .into_iter()
+        .filter(|e| *e == Event::TransactionUpdated)
+        .count();
+    assert_eq!(updated, 1);
+}
+
+// FRA-024 / FRA-025 — a split with its Fraction: previewed with nothing written, then
+// recorded in one group, the Fraction on the split's date when none is given.
+#[tokio::test]
+async fn fra_025_a_split_with_its_fraction_is_previewed_then_recorded() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let preview = ctx
+        .recording
+        .preview_split_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            1_500_000,
+            part(half(), micro(20), None),
+        )
+        .await
+        .expect("previewed");
+    assert_eq!(preview.quantity, "0.5");
+    assert_eq!(preview.date, "2024-06-01");
+    assert_eq!(preview.cash, micro(20));
+    assert_eq!(preview.cost + preview.realized_pnl, micro(20));
+    assert_eq!(preview.held_after, "14.5");
+    assert_eq!(
+        holding(&ctx, &account, &a).await.0,
+        units(10),
+        "nothing written"
+    );
+
+    let lines = ctx
+        .recording
+        .record_split_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            1_500_000,
+            None,
+            part(half(), micro(20), None),
+        )
+        .await
+        .expect("recorded");
+    assert_eq!(lines[0].transaction_type, TransactionType::Split);
+    assert_eq!(lines[1].realized_pnl, Some(preview.realized_pnl));
+    assert_eq!(lines[0].operation_group_id, lines[1].operation_group_id);
+    assert_eq!(holding(&ctx, &account, &a).await.0, units(15) - half());
+}
+
+// FRA-024C — a refused Fraction refuses its operation too: nothing written.
+#[tokio::test]
+async fn fra_024c_one_refusal_refuses_the_group() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let split = ctx
+        .recording
+        .record_split_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            1_500_000,
+            None,
+            part(units(1), micro(20), None),
+        )
+        .await;
+    assert!(
+        matches!(
+            split,
+            Err(SplitError::Account(AccountError::FractionNotBelowOneShare))
+        ),
+        "{split:?}"
+    );
+    let free = ctx
+        .recording
+        .record_free_shares_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            units(1),
+            None,
+            part(half(), 0, None),
+        )
+        .await;
+    assert!(
+        matches!(
+            free,
+            Err(FreeSharesError::Account(
+                AccountError::TotalAmountNotPositive
+            ))
+        ),
+        "{free:?}"
+    );
+    assert_eq!(holding(&ctx, &account, &a).await.0, units(10));
+}
+
+// FRA-024B / FRA-024A / FRA-010 / FRA-025 — refused as the group's checks say, previews
+// included, nothing written: a Fraction paid before its operation (owner, 2026-11-29), a
+// negative quantity delivered, an archived asset. None delivered, the fraction alone, is
+// accepted.
+#[tokio::test]
+async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let before = ctx
+        .recording
+        .record_split_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            1_500_000,
+            None,
+            part(half(), micro(20), Some("2024-05-31")),
+        )
+        .await;
+    assert!(
+        matches!(
+            before,
+            Err(SplitError::Account(
+                AccountError::FractionBeforeItsOperation
+            ))
+        ),
+        "{before:?}"
+    );
+    let previewed = ctx
+        .recording
+        .preview_free_shares_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            units(1),
+            part(half(), micro(20), Some("2024-05-31")),
+        )
+        .await;
+    assert!(
+        matches!(
+            previewed,
+            Err(FreeSharesError::Account(
+                AccountError::FractionBeforeItsOperation
+            ))
+        ),
+        "{previewed:?}"
+    );
+    let negative = ctx
+        .recording
+        .record_free_shares_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            -half(),
+            None,
+            part(half() + half() / 2, micro(20), None),
+        )
+        .await;
+    assert!(
+        matches!(
+            negative,
+            Err(FreeSharesError::Account(AccountError::QuantityNotPositive))
+        ),
+        "{negative:?}"
+    );
+    assert_eq!(
+        holding(&ctx, &account, &a).await.0,
+        units(10),
+        "nothing written"
+    );
+
+    let preview = ctx
+        .recording
+        .preview_free_shares_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            0,
+            part(half(), micro(20), None),
+        )
+        .await
+        .expect("the fraction alone");
+    assert_eq!(preview.held_after, "10");
+    assert_eq!(
+        holding(&ctx, &account, &a).await.0,
+        units(10),
+        "a preview writes nothing"
+    );
+
+    ctx.asset_service.archive_asset(&a).await.expect("archived");
+    let archived = ctx
+        .recording
+        .record_split_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            1_500_000,
+            None,
+            part(half(), micro(20), None),
+        )
+        .await;
+    assert!(
+        matches!(
+            archived,
+            Err(SplitError::Account(AccountError::ArchivedAssetSell))
+        ),
+        "{archived:?}"
+    );
+}
+
+// FRA-024 / FRA-041 — the group is written with its lines: removing it removes both.
+#[tokio::test]
+async fn fra_024_the_group_is_written() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let lines = ctx
+        .recording
+        .record_split_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            1_500_000,
+            None,
+            part(half(), micro(20), None),
+        )
+        .await
+        .expect("recorded");
+    let group = lines[0].operation_group_id.clone().expect("a group");
+    ctx.recording
+        .remove_operation_group(&account, &group)
+        .await
+        .expect("removed");
+    assert_eq!(holding(&ctx, &account, &a).await, (units(10), micro(50), 0));
 }

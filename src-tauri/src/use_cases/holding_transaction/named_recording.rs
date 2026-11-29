@@ -2213,6 +2213,9 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         AccountError::FractionWithFeesOrRate => {
             "a fraction is credited in the account's currency, with no fees".to_string()
         }
+        AccountError::FractionBeforeItsOperation => {
+            "a fraction is paid on or after its operation's date".to_string()
+        }
         AccountError::OperationGroupNotFound => "the operation no longer has any line".to_string(),
         AccountError::ShareExchangeKindChanged => {
             "a spin-off cannot become an exchange that gives up shares, nor the reverse".to_string()
