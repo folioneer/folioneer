@@ -151,6 +151,12 @@ A merger or an acquisition giving the shares of one asset for another's within o
 
 > Status: confirmed
 
+### Spin-off
+
+A share exchange that keeps the asset given up: another company's shares are distributed to its holders, and the percentage of its cost the company published — `spin_off_percentage`, none when none was given — moves to the shares received, nothing realized (SHX-010B to SHX-053). In French: « scission »; in German: « Abspaltung » (owner, 2026-11-29, #524).
+
+> Status: confirmed
+
 ### Reported split
 
 A split the price provider reports for an asset, with its date and its split factor (new :
@@ -289,23 +295,23 @@ An asset that breaks a rule of its kind, or is the same as another, because it e
 
 ## Transaction Types
 
-| Name                    | Intent                                                                                                                   | Status    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------- |
-| `Purchase`              | A regular buy transaction — quantity, unit price, exchange rate, fees                                                    | confirmed |
-| `Sell`                  | A regular sell transaction — quantity, unit price, exchange rate, fees, realized P&L                                     | confirmed |
-| `OpeningBalance`        | A position seed entry — quantity and total cost paid directly, no fee breakdown                                          | confirmed |
-| `Deposit`               | A cash inflow from outside the application's tracked world (CSH-022)                                                     | confirmed |
-| `Withdrawal`            | A cash outflow to outside the application's tracked world (CSH-032)                                                      | confirmed |
-| `Dividend`              | Cash income paid by a held asset; credits cash, attributed to the paying asset (DIV-023)                                 | confirmed |
-| `FreeShares`            | Shares of a held asset received at no cost (bonus issue); quantity rises, cost basis unchanged (FSD-022)                 | confirmed |
-| `ManagementFee`         | A fee paid by removing shares of a held asset; quantity falls, cost basis unchanged, no cash (FEE-022)                   | confirmed |
-| `Interest`              | Capitalized interest credited at no cost to a fund line or the cash line; quantity rises, cost basis unchanged (INT-024) | confirmed |
-| `WriteOff`              | A quantity of a held asset leaving without proceeds; quantity and cost basis fall at cost, no cash (WOF-020)             | confirmed |
-| `TransferOut`           | The sending part of a transfer; quantity and cost basis fall at cost, no cash (TRF-020)                                  | confirmed |
-| `TransferIn`            | The receiving part of a transfer; quantity enters at the cost moved, converted at the rate, no cash (TRF-020, TRF-022)   | confirmed |
-| `ShareExchangeGiven`    | The given side of a share exchange; quantity and cost basis fall at cost, no cash, nothing realized (SHX-020)            | confirmed |
-| `ShareExchangeReceived` | The received side of a share exchange; quantity enters at the cost given up less the cash part's share (SHX-022)         | confirmed |
-| `ShareExchangeCash`     | The cash part of a share exchange, on the asset given up; cash in, its share of the cost realized against it (SHX-021)   | confirmed |
+| Name                    | Intent                                                                                                                                                                    | Status    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `Purchase`              | A regular buy transaction — quantity, unit price, exchange rate, fees                                                                                                     | confirmed |
+| `Sell`                  | A regular sell transaction — quantity, unit price, exchange rate, fees, realized P&L                                                                                      | confirmed |
+| `OpeningBalance`        | A position seed entry — quantity and total cost paid directly, no fee breakdown                                                                                           | confirmed |
+| `Deposit`               | A cash inflow from outside the application's tracked world (CSH-022)                                                                                                      | confirmed |
+| `Withdrawal`            | A cash outflow to outside the application's tracked world (CSH-032)                                                                                                       | confirmed |
+| `Dividend`              | Cash income paid by a held asset; credits cash, attributed to the paying asset (DIV-023)                                                                                  | confirmed |
+| `FreeShares`            | Shares of a held asset received at no cost (bonus issue); quantity rises, cost basis unchanged (FSD-022)                                                                  | confirmed |
+| `ManagementFee`         | A fee paid by removing shares of a held asset; quantity falls, cost basis unchanged, no cash (FEE-022)                                                                    | confirmed |
+| `Interest`              | Capitalized interest credited at no cost to a fund line or the cash line; quantity rises, cost basis unchanged (INT-024)                                                  | confirmed |
+| `WriteOff`              | A quantity of a held asset leaving without proceeds; quantity and cost basis fall at cost, no cash (WOF-020)                                                              | confirmed |
+| `TransferOut`           | The sending part of a transfer; quantity and cost basis fall at cost, no cash (TRF-020)                                                                                   | confirmed |
+| `TransferIn`            | The receiving part of a transfer; quantity enters at the cost moved, converted at the rate, no cash (TRF-020, TRF-022)                                                    | confirmed |
+| `ShareExchangeGiven`    | The given side of a share exchange; quantity and cost basis fall at cost, no cash, nothing realized (SHX-020); on a spin-off, no quantity, the cost moved only (SHX-020A) | confirmed |
+| `ShareExchangeReceived` | The received side of a share exchange; quantity enters at the cost given up less the cash part's share (SHX-022)                                                          | confirmed |
+| `ShareExchangeCash`     | The cash part of a share exchange, on the asset given up; cash in, its share of the cost realized against it (SHX-021)                                                    | confirmed |
 
 ### Total-Entry Mode
 

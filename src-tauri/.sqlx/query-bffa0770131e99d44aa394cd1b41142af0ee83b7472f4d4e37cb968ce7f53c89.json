@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS \"added_deposit: bool\", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received FROM transactions WHERE id = ?",
+  "query": "SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price,\n                              exchange_rate, fees, total_amount, note, realized_pnl, created_at,\n                              write_off_reason, transfer_id, added_deposit AS \"added_deposit: bool\",\n                              split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage,\n                              sync_logical_timestamp, sync_origin, sync_device_id\n                       FROM transactions WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -107,6 +107,26 @@
         "name": "value_received",
         "ordinal": 20,
         "type_info": "Integer"
+      },
+      {
+        "name": "spin_off_percentage",
+        "ordinal": 21,
+        "type_info": "Integer"
+      },
+      {
+        "name": "sync_logical_timestamp",
+        "ordinal": 22,
+        "type_info": "Text"
+      },
+      {
+        "name": "sync_origin",
+        "ordinal": 23,
+        "type_info": "Text"
+      },
+      {
+        "name": "sync_device_id",
+        "ordinal": 24,
+        "type_info": "Text"
       }
     ],
     "parameters": {
@@ -133,8 +153,12 @@
       true,
       true,
       true,
+      true,
+      true,
+      true,
+      true,
       true
     ]
   },
-  "hash": "a8b349e50ebe6c0abd2983d602d2a965155ed5903eb66d8973088efe97f1b7aa"
+  "hash": "bffa0770131e99d44aa394cd1b41142af0ee83b7472f4d4e37cb968ce7f53c89"
 }

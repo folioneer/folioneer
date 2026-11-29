@@ -80,6 +80,7 @@ const baseTransaction: Transaction = {
   dividend_amount: null,
   share_exchange_id: null,
   value_received: null,
+  spin_off_percentage: null,
 };
 
 // unit_price=0, fees=5 → totalMicro=5*MICRO > 0, passes validation; used for MKT-061

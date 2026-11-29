@@ -142,6 +142,8 @@ impl AgentTools {
             value_received: typed.value,
             value_rate: typed.value_rate,
             note: typed.note,
+            spin_off: false,
+            spin_off_percentage: None,
         };
         Ok((given, received, request))
     }

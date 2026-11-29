@@ -2122,6 +2122,8 @@ pub(crate) mod test_fixtures {
             value_received: Some(200_000_000),
             value_rate: 1_000_000,
             note: None,
+            spin_off: false,
+            spin_off_percentage: None,
         };
         let mut parts = Transaction::share_exchange_parts("x", "acc", entry).expect("parts");
         for part in &mut parts {

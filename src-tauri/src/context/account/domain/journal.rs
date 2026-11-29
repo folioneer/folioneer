@@ -202,6 +202,8 @@ mod tests {
             value_received: Some(200_000_000),
             value_rate: 1_000_000,
             note: None,
+            spin_off: false,
+            spin_off_percentage: None,
         };
         let parts = Transaction::share_exchange_parts("x", "acc", entry).expect("parts");
         let journal = AccountJournal::from_transactions(parts.clone(), &JournalFilter::default());

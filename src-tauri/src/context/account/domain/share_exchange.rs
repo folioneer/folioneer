@@ -133,6 +133,46 @@ pub struct ShareExchangeEntry {
     pub value_rate: i64,
     /// Free text carried by every part.
     pub note: Option<String>,
+    /// SHX-010B — a spin-off: the original is kept and no quantity is given up.
+    pub spin_off: bool,
+    /// SHX-010B — a spin-off's percentage of the original's cost moved, in millionths of a
+    /// percent; none moves nothing.
+    pub spin_off_percentage: Option<i64>,
+}
+
+/// SHX-010B — 100 %, in millionths of a percent.
+const HUNDRED_PERCENT: i64 = 100_000_000;
+
+/// SHX-023A — the lots a spin-off brings under FIFO: one for each lot of the original, its
+/// date and whether it came at no cost kept, `floor(its units × quantity received ÷ quantity
+/// held)` units and the cost it gave (`given`, the given side's lots, each with its units held
+/// and the cost it gave); what the roundings leave over goes to the most recent lot, so the
+/// lots add up to the quantity received and the cost moved.
+pub fn lots_of_a_spin_off(
+    given: &[CarriedLot],
+    quantity_received: i64,
+    cost_moved: i64,
+) -> Vec<CarriedLot> {
+    let held: i128 = given.iter().map(|lot| lot.quantity as i128).sum();
+    if held <= 0 {
+        return Vec::new();
+    }
+    let mut lots: Vec<CarriedLot> = given
+        .iter()
+        .map(|lot| CarriedLot {
+            acquired_on: lot.acquired_on.clone(),
+            quantity: (lot.quantity as i128 * quantity_received as i128 / held) as i64,
+            cost: lot.cost,
+            free: lot.free,
+        })
+        .collect();
+    let units: i64 = lots.iter().map(|lot| lot.quantity).sum();
+    let cost: i64 = lots.iter().map(|lot| lot.cost).sum();
+    if let Some(last) = lots.last_mut() {
+        last.quantity += quantity_received - units;
+        last.cost += cost_moved - cost;
+    }
+    lots
 }
 
 impl Transaction {
@@ -146,7 +186,26 @@ impl Transaction {
         entry: ShareExchangeEntry,
     ) -> Result<Vec<Transaction>, AccountError> {
         Transaction::validate_date(&entry.date)?;
-        Transaction::ensure_quantity(entry.quantity_given)?;
+        if entry.spin_off {
+            // SHX-010B — a spin-off gives up nothing, has no cash part, and its percentage is
+            // above 0, at most 100, with at most four decimals.
+            if entry.quantity_given != 0 {
+                return Err(AccountError::SpinOffWithQuantityGiven);
+            }
+            if entry.cash_paid.is_some() {
+                return Err(AccountError::SpinOffWithCash);
+            }
+            if let Some(percentage) = entry.spin_off_percentage {
+                if percentage <= 0 || percentage > HUNDRED_PERCENT || percentage % 100 != 0 {
+                    return Err(AccountError::SpinOffPercentageOutOfRange);
+                }
+            }
+        } else {
+            if entry.spin_off_percentage.is_some() {
+                return Err(AccountError::SpinOffPercentageWithoutSpinOff);
+            }
+            Transaction::ensure_quantity(entry.quantity_given)?;
+        }
         Transaction::ensure_quantity(entry.quantity_received)?;
         if entry.asset_given_id == entry.asset_received_id {
             return Err(AccountError::ShareExchangeSameAsset);
@@ -221,6 +280,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: Some(share_exchange_id.to_string()),
             value_received: None,
+            spin_off_percentage: None,
         };
         let mut received = part(
             TransactionType::ShareExchangeReceived,
@@ -229,14 +289,19 @@ impl Transaction {
         );
         received.exchange_rate = entry.value_rate;
         received.value_received = entry.value_received;
-        let mut parts = vec![
-            part(
-                TransactionType::ShareExchangeGiven,
-                &entry.asset_given_id,
-                entry.quantity_given,
-            ),
-            received,
-        ];
+        let mut given = part(
+            TransactionType::ShareExchangeGiven,
+            &entry.asset_given_id,
+            if entry.spin_off {
+                0
+            } else {
+                entry.quantity_given
+            },
+        );
+        if entry.spin_off {
+            given.spin_off_percentage = entry.spin_off_percentage;
+        }
+        let mut parts = vec![given, received];
         if let Some((paid, rate, credited)) = cash {
             let mut cash = part(TransactionType::ShareExchangeCash, &entry.asset_given_id, 0);
             cash.unit_price = paid;
@@ -303,6 +368,11 @@ pub struct ShareExchangeView {
     pub value_rate: i64,
     /// The exchange's note.
     pub note: Option<String>,
+    /// SHX-052A — whether this is a spin-off (its given side gives up no quantity).
+    pub spin_off: bool,
+    /// SHX-052A — a spin-off's percentage (millionths of a percent); none on an exchange that
+    /// gives up shares, and on a spin-off given none.
+    pub spin_off_percentage: Option<i64>,
 }
 
 impl ShareExchangeView {
@@ -337,6 +407,8 @@ impl ShareExchangeView {
             value_received: received.value_received,
             value_rate: received.exchange_rate,
             note: given.note.clone(),
+            spin_off: given.is_spin_off_given(),
+            spin_off_percentage: given.spin_off_percentage,
         })
     }
 }
@@ -344,6 +416,21 @@ impl ShareExchangeView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // SHX-023A — the roundings of a spin-off's lots go to the most recent lot, units and cost.
+    #[test]
+    fn shx_023a_the_roundings_go_to_the_most_recent_lot() {
+        let given = [
+            lot("2024-01-01", 100_000_000, 100 * EUR),
+            lot("2024-02-01", 200_000_000, 201 * EUR),
+        ];
+        // 3 held, 2 received: 0.666… and 1.333… units, rounded down, the leftover last.
+        let lots = lots_of_a_spin_off(&given, 200_000_000, 301 * EUR + 1);
+        assert_eq!(lots[0].quantity, 66_666_666);
+        assert_eq!(lots.iter().map(|l| l.quantity).sum::<i64>(), 200_000_000);
+        assert_eq!(lots.iter().map(|l| l.cost).sum::<i64>(), 301 * EUR + 1);
+        assert_eq!(lots[1].acquired_on, "2024-02-01");
+    }
 
     const EUR: i64 = 1_000_000;
 
@@ -422,6 +509,8 @@ mod tests {
             value_received,
             value_rate: EUR,
             note: None,
+            spin_off: false,
+            spin_off_percentage: None,
         }
     }
 

@@ -169,6 +169,8 @@ fn request(
         value_received: None,
         value_rate: None,
         note: Some("Merger".to_string()),
+        spin_off: false,
+        spin_off_percentage: None,
     }
 }
 
@@ -952,6 +954,8 @@ fn correction(quantity_given: i64, quantity_received: i64) -> ShareExchangeCorre
         value_received: None,
         value_rate: None,
         note: Some("Merger".to_string()),
+        spin_off: false,
+        spin_off_percentage: None,
     }
 }
 
@@ -1254,5 +1258,426 @@ async fn shx_052_a_preview_is_refused_as_the_recording() {
             Err(ShareExchangeError::Account(AccountError::Oversell { .. }))
         ),
         "{over:?}"
+    );
+}
+
+/// A spin-off of `a` bringing `received` of `b`, with `percentage` (in percent) of its cost.
+fn spin_off(a: &str, b: &str, received: i64, percentage: Option<i64>) -> ShareExchangeRequest {
+    ShareExchangeRequest {
+        spin_off: true,
+        spin_off_percentage: percentage.map(|p| p * 1_000_000),
+        quantity_given: 0,
+        ..request(a, b, 1, received)
+    }
+}
+
+// SHX-010B / SHX-020A / SHX-022A — a spin-off keeps every share of the original, moves the
+// percentage of its cost to the shares received, and realizes nothing.
+#[tokio::test]
+async fn shx_020a_a_spin_off_moves_the_percentage_of_the_cost() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let cash_before = holding(&ctx, &account, CASH).await.0;
+
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, spin_off(&a, &b, 4, Some(25)))
+        .await
+        .expect("recorded");
+
+    assert_eq!(parts.len(), 2);
+    assert_eq!(
+        holding(&ctx, &account, &a).await,
+        (units(10), micro(375) / 10, 0),
+        "10 kept, at 375 of the 500"
+    );
+    assert_eq!(
+        holding(&ctx, &account, &b).await,
+        (units(4), micro(125) / 4, 0)
+    );
+    assert_eq!(holding(&ctx, &account, CASH).await.0, cash_before);
+}
+
+// SHX-010B — without a percentage the shares received cost nothing (owner, 2026-10-18).
+#[tokio::test]
+async fn shx_010b_without_a_percentage_the_shares_received_cost_nothing() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+
+    ctx.exchange
+        .record_share_exchange(&account, spin_off(&a, &b, 4, None))
+        .await
+        .expect("recorded");
+
+    assert_eq!(holding(&ctx, &account, &a).await, (units(10), micro(50), 0));
+    assert_eq!(holding(&ctx, &account, &b).await, (units(4), 0, 0));
+}
+
+// SHX-010B — a percentage not above 0, above 100 or with five decimals, and a cash part, are
+// refused, nothing written.
+#[tokio::test]
+async fn shx_010b_a_spin_off_out_of_its_bounds_is_refused() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    for percentage in [0, 100_000_001, 12_345_678] {
+        let refused = ctx
+            .exchange
+            .record_share_exchange(
+                &account,
+                ShareExchangeRequest {
+                    spin_off_percentage: Some(percentage),
+                    ..spin_off(&a, &b, 4, None)
+                },
+            )
+            .await;
+        assert!(
+            matches!(
+                refused,
+                Err(ShareExchangeError::Account(
+                    AccountError::SpinOffPercentageOutOfRange
+                ))
+            ),
+            "{percentage}: {refused:?}"
+        );
+    }
+    let with_cash = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                cash_paid: Some(micro(10)),
+                value_received: Some(micro(20)),
+                ..spin_off(&a, &b, 4, Some(10))
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            with_cash,
+            Err(ShareExchangeError::Account(AccountError::SpinOffWithCash))
+        ),
+        "{with_cash:?}"
+    );
+    assert_eq!(holding(&ctx, &account, &b).await.0, 0, "nothing written");
+}
+
+// SHX-012A — the original is held on a spin-off's date, and a later sale that would leave it
+// not held there is refused.
+#[tokio::test]
+async fn shx_012a_the_original_stays_held_on_a_spin_offs_date() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let before = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                date: "2024-01-10".to_string(),
+                ..spin_off(&a, &b, 4, Some(25))
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            before,
+            Err(ShareExchangeError::Account(AccountError::ClosedPosition))
+        ),
+        "{before:?}"
+    );
+
+    ctx.exchange
+        .record_share_exchange(&account, spin_off(&a, &b, 4, Some(25)))
+        .await
+        .expect("recorded");
+    let backdated = ctx
+        .recording
+        .sell_holding(
+            &account,
+            a.clone(),
+            "2024-03-01".to_string(),
+            units(10),
+            micro(60),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await;
+    assert!(
+        matches!(backdated, Err(AccountError::CascadingOversell)),
+        "{backdated:?}"
+    );
+}
+
+// SHX-020A / SHX-023A — under FIFO each lot gives its percentage and keeps its units; the
+// shares received get one lot for each, with its date, in proportion to the units held.
+#[tokio::test]
+async fn shx_023a_under_fifo_the_shares_received_get_a_lot_for_each_lot() {
+    let ctx = build_ctx().await;
+    let a = asset(&ctx, "AAA").await;
+    let b = asset(&ctx, "BBB").await;
+    let account = account(&ctx, CostBasisMethod::Fifo).await;
+    buy(&ctx, &account, &a, "2024-01-10", 2, 100).await;
+    buy(&ctx, &account, &a, "2024-02-10", 3, 200).await;
+
+    ctx.exchange
+        .record_share_exchange(&account, spin_off(&a, &b, 10, Some(50)))
+        .await
+        .expect("recorded");
+
+    let lots_of = |asset: String| {
+        let ctx = &ctx;
+        let account = account.clone();
+        async move {
+            ctx.account_service
+                .holding_lots(&account, &asset)
+                .await
+                .expect("lots")
+                .lots
+                .into_iter()
+                .map(|lot| (lot.acquired_on, lot.quantity, lot.cost))
+                .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(
+        lots_of(a.clone()).await,
+        vec![
+            ("2024-01-10".to_string(), "2".to_string(), micro(100)),
+            ("2024-02-10".to_string(), "3".to_string(), micro(300)),
+        ],
+        "every unit kept, half of each lot's cost given"
+    );
+    assert_eq!(
+        lots_of(b.clone()).await,
+        vec![
+            ("2024-01-10".to_string(), "4".to_string(), micro(100)),
+            ("2024-02-10".to_string(), "6".to_string(), micro(300)),
+        ]
+    );
+}
+
+// SHX-030A / SHX-030B / SHX-040A / SHX-052A — a spin-off is read with its percentage,
+// corrected as one, never into an exchange that gives up shares, and cancelled as one.
+#[tokio::test]
+async fn shx_030a_a_spin_off_is_corrected_read_and_cancelled_as_one() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, spin_off(&a, &b, 4, Some(25)))
+        .await
+        .expect("recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+
+    let view = ctx.exchange.get_share_exchange(&id).await.expect("read");
+    assert_eq!(view.quantity_given, 0);
+    assert_eq!(view.spin_off_percentage, Some(25_000_000));
+
+    let spin_off_correction = |percentage: Option<i64>| ShareExchangeCorrection {
+        spin_off: true,
+        spin_off_percentage: percentage,
+        quantity_given: 0,
+        ..correction(1, 4)
+    };
+    ctx.exchange
+        .correct_share_exchange(&id, spin_off_correction(Some(40_000_000)))
+        .await
+        .expect("corrected");
+    assert_eq!(holding(&ctx, &account, &b).await.1, micro(200) / 4);
+
+    let into_exchange = ctx
+        .exchange
+        .correct_share_exchange(&id, correction(10, 4))
+        .await;
+    assert!(
+        matches!(
+            into_exchange,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeKindChanged
+            ))
+        ),
+        "{into_exchange:?}"
+    );
+
+    ctx.exchange
+        .cancel_share_exchange(&id)
+        .await
+        .expect("cancelled");
+    assert_eq!(holding(&ctx, &account, &a).await, (units(10), micro(50), 0));
+    assert_eq!(holding(&ctx, &account, &b).await.0, 0);
+}
+
+// SHX-010B — a quantity given to a spin-off, and a percentage given to an exchange that gives
+// up shares, are each refused: the core never drops what it was sent.
+#[tokio::test]
+async fn shx_010b_inconsistent_figures_are_refused() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let with_quantity = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                quantity_given: units(5),
+                ..spin_off(&a, &b, 4, Some(25))
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            with_quantity,
+            Err(ShareExchangeError::Account(
+                AccountError::SpinOffWithQuantityGiven
+            ))
+        ),
+        "{with_quantity:?}"
+    );
+    let with_percentage = ctx
+        .exchange
+        .record_share_exchange(
+            &account,
+            ShareExchangeRequest {
+                spin_off_percentage: Some(25_000_000),
+                ..request(&a, &b, 10, 4)
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            with_percentage,
+            Err(ShareExchangeError::Account(
+                AccountError::SpinOffPercentageWithoutSpinOff
+            ))
+        ),
+        "{with_percentage:?}"
+    );
+}
+
+// SHX-030B — an exchange is not corrected into a spin-off, and a spin-off takes no cash part
+// on correction; SHX-030A — removing the percentage leaves the shares received at no cost.
+#[tokio::test]
+async fn shx_030b_a_correction_keeps_the_kind_and_the_percentage_can_go() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let exchange = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 5, 2))
+        .await
+        .expect("an exchange");
+    let exchange_id = exchange[0].share_exchange_id.clone().expect("linked");
+    let into_spin_off = ctx
+        .exchange
+        .correct_share_exchange(
+            &exchange_id,
+            ShareExchangeCorrection {
+                spin_off: true,
+                quantity_given: 0,
+                ..correction(5, 2)
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            into_spin_off,
+            Err(ShareExchangeError::Account(
+                AccountError::ShareExchangeKindChanged
+            ))
+        ),
+        "{into_spin_off:?}"
+    );
+
+    let c = asset(&ctx, "CCC").await;
+    let spun = ctx
+        .exchange
+        .record_share_exchange(&account, spin_off(&a, &c, 3, Some(20)))
+        .await
+        .expect("a spin-off");
+    let spin_id = spun[0].share_exchange_id.clone().expect("linked");
+    let with_cash = ctx
+        .exchange
+        .correct_share_exchange(
+            &spin_id,
+            ShareExchangeCorrection {
+                spin_off: true,
+                quantity_given: 0,
+                cash_paid: Some(micro(5)),
+                value_received: Some(micro(10)),
+                ..correction(1, 3)
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            with_cash,
+            Err(ShareExchangeError::Account(AccountError::SpinOffWithCash))
+        ),
+        "{with_cash:?}"
+    );
+    ctx.exchange
+        .correct_share_exchange(
+            &spin_id,
+            ShareExchangeCorrection {
+                spin_off: true,
+                quantity_given: 0,
+                spin_off_percentage: None,
+                ..correction(1, 3)
+            },
+        )
+        .await
+        .expect("percentage removed");
+    assert_eq!(holding(&ctx, &account, &c).await, (units(3), 0, 0));
+}
+
+// SHX-029A / SHX-025 — a purchase of the original backdated before a spin-off re-costs it:
+// the shares received keep the percentage of the new cost.
+#[tokio::test]
+async fn shx_029a_a_spin_off_follows_the_original() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    ctx.exchange
+        .record_share_exchange(&account, spin_off(&a, &b, 4, Some(50)))
+        .await
+        .expect("recorded");
+    assert_eq!(holding(&ctx, &account, &b).await.1, micro(250) / 4);
+
+    buy(&ctx, &account, &a, "2024-02-01", 10, 70).await;
+
+    // (500 + 700) × 50 % = 600 for 4.
+    assert_eq!(holding(&ctx, &account, &b).await.1, micro(600) / 4);
+}
+
+// SHX-052A — a spin-off previews as one, its percentage carried and nothing written, and is
+// refused as its recording would be.
+#[tokio::test]
+async fn shx_052a_a_spin_off_previews_as_one() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let view = ctx
+        .exchange
+        .preview_share_exchange_view(&account, spin_off(&a, &b, 4, Some(25)))
+        .await
+        .expect("previewed");
+    assert!(view.spin_off);
+    assert_eq!(view.quantity_given, 0);
+    assert_eq!(view.spin_off_percentage, Some(25_000_000));
+    assert_eq!(view.cost_received, micro(125));
+    assert_eq!(holding(&ctx, &account, &b).await.0, 0, "nothing written");
+
+    let before_held = ctx
+        .exchange
+        .preview_share_exchange_view(
+            &account,
+            ShareExchangeRequest {
+                date: "2024-01-10".to_string(),
+                ..spin_off(&a, &b, 4, Some(25))
+            },
+        )
+        .await;
+    assert!(
+        matches!(
+            before_held,
+            Err(ShareExchangeError::Account(AccountError::ClosedPosition))
+        ),
+        "{before_held:?}"
     );
 }

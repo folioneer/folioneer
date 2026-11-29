@@ -70,7 +70,9 @@ const view: ShareExchangeView = {
   cash_share: null,
   cash_realized: null,
   value_received: 31_500_000,
+  spin_off_percentage: null,
   value_rate: 1_000_000,
+  spin_off: false,
   note: null,
 };
 
@@ -136,8 +138,10 @@ describe("useShareExchange (#521, window.md § share-exchange-form)", () => {
       cash_paid: null,
       cash_rate: null,
       value_received: null,
+      spin_off_percentage: null,
       value_rate: null,
       note: null,
+      spin_off: false,
     });
     expect(result.current.isFormValid).toBe(true);
   });
@@ -258,8 +262,10 @@ describe("useShareExchange (#521, window.md § share-exchange-form)", () => {
       cash_paid: 240_000_000,
       cash_rate: null,
       value_received: null,
+      spin_off_percentage: null,
       value_rate: null,
       note: "Merger",
+      spin_off: false,
     });
     expect(mockShowSnackbar).toHaveBeenCalledWith("share_exchange.corrected", "success");
   });

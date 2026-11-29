@@ -104,6 +104,7 @@ struct TransactionRow {
     /// SHX entity — the share exchange a part belongs to, and a received side's value.
     share_exchange_id: Option<String>,
     value_received: Option<i64>,
+    spin_off_percentage: Option<i64>,
 }
 
 impl TryFrom<TransactionRow> for Transaction {
@@ -141,7 +142,8 @@ impl TryFrom<TransactionRow> for Transaction {
         .with_added_deposit(row.added_deposit)
         .with_own_figures(row.split_factor, row.dividend_amount)
         .with_carried_lots(carried_lots_of(row.carried_lots.as_deref())?)
-        .with_share_exchange(row.share_exchange_id, row.value_received))
+        .with_share_exchange(row.share_exchange_id, row.value_received)
+        .with_spin_off_percentage(row.spin_off_percentage))
     }
 }
 
@@ -350,13 +352,13 @@ impl SqliteAccountRepository {
                                total_amount = ?, note = ?, realized_pnl = ?, write_off_reason = ?,
                                transfer_id = ?, added_deposit = ?, split_factor = ?,
                                dividend_amount = ?, carried_lots = ?, share_exchange_id = ?,
-                               value_received = ?
+                               value_received = ?, spin_off_percentage = ?
                            WHERE id = ?"#,
                         tx.account_id, tx.asset_id, tx_type, tx.date, tx.quantity,
                         tx.unit_price, tx.exchange_rate, tx.fees, tx.total_amount,
                         tx.note, tx.realized_pnl, write_off_reason, tx.transfer_id,
                         tx.added_deposit, tx.split_factor, tx.dividend_amount, carried_lots,
-                        tx.share_exchange_id, tx.value_received,
+                        tx.share_exchange_id, tx.value_received, tx.spin_off_percentage,
                         tx.id
                     )
                     .execute(&mut *conn)
@@ -602,8 +604,8 @@ async fn insert_transaction(conn: &mut SqliteConnection, tx: &Transaction) -> Re
         r#"INSERT INTO transactions (id, account_id, asset_id, transaction_type, date, quantity,
                unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at,
                write_off_reason, transfer_id, added_deposit, split_factor, dividend_amount,
-               carried_lots, share_exchange_id, value_received)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
+               carried_lots, share_exchange_id, value_received, spin_off_percentage)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
         tx.id,
         tx.account_id,
         tx.asset_id,
@@ -624,7 +626,8 @@ async fn insert_transaction(conn: &mut SqliteConnection, tx: &Transaction) -> Re
         tx.dividend_amount,
         carried_lots,
         tx.share_exchange_id,
-        tx.value_received
+        tx.value_received,
+        tx.spin_off_percentage
     )
     .execute(conn)
     .await
@@ -665,7 +668,7 @@ async fn load_aggregate_on(conn: &mut SqliteConnection, id: &str) -> Result<Opti
         TransactionRow,
         r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price,
                   exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id,
-                  added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received
+                  added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage
            FROM transactions WHERE account_id = ?
            ORDER BY date ASC, created_at ASC, id ASC"#,
         id
@@ -1062,7 +1065,7 @@ impl AccountRepository for SqliteAccountRepository {
                     r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price,
                               exchange_rate, fees, total_amount, note, realized_pnl, created_at,
                               write_off_reason, transfer_id, added_deposit AS "added_deposit: bool",
-                              split_factor, dividend_amount, carried_lots, share_exchange_id, value_received,
+                              split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage,
                               sync_logical_timestamp, sync_origin, sync_device_id
                        FROM transactions WHERE id = ?"#,
                     identity
@@ -1098,6 +1101,7 @@ impl AccountRepository for SqliteAccountRepository {
                         carried_lots: row.carried_lots,
                         share_exchange_id: row.share_exchange_id,
                         value_received: row.value_received,
+                        spin_off_percentage: row.spin_off_percentage,
                     })?;
                     Ok(SyncedRecord {
                         rank,

@@ -1577,8 +1577,8 @@ event: "event"
 
 /** user-defined constants **/
 
-export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
+export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
 
 /** user-defined types **/
@@ -1870,6 +1870,28 @@ export type AccountError =
  * No share exchange with the given id exists (SHX-040, SHX-050).
  */
 { code: "ShareExchangeNotFound" } | 
+/**
+ * A spin-off's percentage not above 0, above 100 or with more than four decimals
+ * (SHX-010B).
+ */
+{ code: "SpinOffPercentageOutOfRange" } | 
+/**
+ * A spin-off given a cash part (SHX-010B).
+ */
+{ code: "SpinOffWithCash" } | 
+/**
+ * A spin-off given a quantity given up (SHX-010B).
+ */
+{ code: "SpinOffWithQuantityGiven" } | 
+/**
+ * A spin-off's percentage given to an exchange that gives up shares (SHX-010B).
+ */
+{ code: "SpinOffPercentageWithoutSpinOff" } | 
+/**
+ * A correction turning a spin-off into an exchange that gives up shares, or the reverse
+ * (SHX-030B).
+ */
+{ code: "ShareExchangeKindChanged" } | 
 /**
  * No transaction with the given ID exists within this account.
  */
@@ -3128,7 +3150,15 @@ value_rate: number | null;
 /**
  * Corrected note.
  */
-note: string | null }
+note: string | null; 
+/**
+ * SHX-030B — whether the exchange corrected is a spin-off; it cannot change.
+ */
+spin_off: boolean; 
+/**
+ * SHX-030A — a spin-off's corrected percentage (millionths of a percent); `null` removes it.
+ */
+spin_off_percentage: number | null }
 /**
  * Parameters for correcting an existing transaction.
  * `asset_id` is immutable — taken from the existing transaction.
@@ -6390,7 +6420,16 @@ value_rate: number | null;
 /**
  * Optional note, carried by every part.
  */
-note: string | null }
+note: string | null; 
+/**
+ * SHX-010B — a spin-off: the original kept, `quantity_given` none or 0, else refused.
+ */
+spin_off: boolean; 
+/**
+ * SHX-010B — a spin-off's percentage of the original's cost (millionths of a percent);
+ * `null` moves nothing.
+ */
+spin_off_percentage: number | null }
 /**
  * Use-case composite for the share exchange failure surface.
  * 
@@ -6496,7 +6535,16 @@ value_rate: number;
 /**
  * The exchange's note.
  */
-note: string | null }
+note: string | null; 
+/**
+ * SHX-052A — whether this is a spin-off (its given side gives up no quantity).
+ */
+spin_off: boolean; 
+/**
+ * SHX-052A — a spin-off's percentage (millionths of a percent); none on an exchange that
+ * gives up shares, and on a spin-off given none.
+ */
+spin_off_percentage: number | null }
 /**
  * A value of a transaction the owner is shown, as a change request names what it moves
  * (AGT-088).
@@ -7082,7 +7130,12 @@ share_exchange_id: string | null;
 /**
  * SHX-011 — on a received side, the value of one share received (micro-units).
  */
-value_received: number | null }
+value_received: number | null; 
+/**
+ * SHX-010B — on a spin-off's given side, the percentage of the original's cost moved
+ * (millionths of a percent).
+ */
+spin_off_percentage: number | null }
 /**
  * A transaction draft as the window sends it: the quantity as decimal text (TRX-024B); a
  * dividend's draft carries its amount there, which is money (TRX-062).

@@ -37,6 +37,11 @@ pub struct ShareExchangeDTO {
     pub value_rate: Option<i64>,
     /// Optional note, carried by every part.
     pub note: Option<String>,
+    /// SHX-010B — a spin-off: the original kept, `quantity_given` none or 0, else refused.
+    pub spin_off: bool,
+    /// SHX-010B — a spin-off's percentage of the original's cost (millionths of a percent);
+    /// `null` moves nothing.
+    pub spin_off_percentage: Option<i64>,
 }
 
 /// Parameters for correcting a share exchange (SHX-030); its account and assets are fixed.
@@ -60,6 +65,10 @@ pub struct CorrectShareExchangeDTO {
     pub value_rate: Option<i64>,
     /// Corrected note.
     pub note: Option<String>,
+    /// SHX-030B — whether the exchange corrected is a spin-off; it cannot change.
+    pub spin_off: bool,
+    /// SHX-030A — a spin-off's corrected percentage (millionths of a percent); `null` removes it.
+    pub spin_off_percentage: Option<i64>,
 }
 
 /// TRX-024B — a quantity the window sent as decimal text, as stored.
@@ -67,18 +76,30 @@ fn read_quantity(text: &str) -> Result<i64, ShareExchangeError> {
     stored_non_cash_quantity(text).map_err(|error| AccountError::from(error).into())
 }
 
+/// SHX-010B — a spin-off gives up no quantity: none sent reads as 0, and anything else is
+/// read for the core to refuse.
+fn given_quantity(spin_off: bool, text: &str) -> Result<i64, ShareExchangeError> {
+    if spin_off && text.trim().is_empty() {
+        Ok(0)
+    } else {
+        read_quantity(text)
+    }
+}
+
 fn request_of(dto: ShareExchangeDTO) -> Result<(String, ShareExchangeRequest), ShareExchangeError> {
     let request = ShareExchangeRequest {
         asset_given_id: dto.asset_given_id,
         asset_received_id: dto.asset_received_id,
         date: dto.date,
-        quantity_given: read_quantity(&dto.quantity_given)?,
+        quantity_given: given_quantity(dto.spin_off, &dto.quantity_given)?,
         quantity_received: read_quantity(&dto.quantity_received)?,
         cash_paid: dto.cash_paid,
         cash_rate: dto.cash_rate,
         value_received: dto.value_received,
         value_rate: dto.value_rate,
         note: dto.note,
+        spin_off: dto.spin_off,
+        spin_off_percentage: dto.spin_off_percentage,
     };
     Ok((dto.account_id, request))
 }
@@ -107,13 +128,15 @@ async fn correct(
 ) -> Result<Vec<TransactionView>, ShareExchangeError> {
     let correction = ShareExchangeCorrection {
         date: dto.date,
-        quantity_given: read_quantity(&dto.quantity_given)?,
+        quantity_given: given_quantity(dto.spin_off, &dto.quantity_given)?,
         quantity_received: read_quantity(&dto.quantity_received)?,
         cash_paid: dto.cash_paid,
         cash_rate: dto.cash_rate,
         value_received: dto.value_received,
         value_rate: dto.value_rate,
         note: dto.note,
+        spin_off: dto.spin_off,
+        spin_off_percentage: dto.spin_off_percentage,
     };
     uc.correct_share_exchange(&dto.share_exchange_id, correction)
         .await
@@ -219,6 +242,8 @@ mod tests {
             value_received: None,
             value_rate: None,
             note: None,
+            spin_off: false,
+            spin_off_percentage: None,
         }
     }
 
@@ -278,6 +303,8 @@ mod tests {
             value_received: None,
             value_rate: None,
             note: None,
+            spin_off: false,
+            spin_off_percentage: None,
         };
         assert!(matches!(
             correct(&uc, correction("ten")).await,

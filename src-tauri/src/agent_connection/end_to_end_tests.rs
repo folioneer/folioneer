@@ -3587,6 +3587,8 @@ async fn agt_065b_a_part_the_owner_typed_is_not_asked_about() {
             value_received: None,
             value_rate: None,
             note: None,
+            spin_off: false,
+            spin_off_percentage: None,
         },
     )
     .await

@@ -292,6 +292,55 @@ impl CostBasis {
         }
     }
 
+    /// SHX-020A — a spin-off's given side: no unit leaves, and `floor(cost × percentage ÷ 100)`
+    /// of the cost moves, `percentage` in millionths of a percent. Under FIFO each lot gives
+    /// `floor(its cost × percentage ÷ 100)` and keeps its units, what the cost moved leaves
+    /// over taken from the most recent lot, a lot's cost stopping at 0 and the rest taken from
+    /// the next most recent; `last_takes` holds each lot with its units and the cost it gave.
+    pub(crate) fn lower(&mut self, percentage: i64) -> Taken {
+        const HUNDRED_PERCENT: i128 = 100_000_000;
+        // A percentage synced from elsewhere is held to its bounds (SHX-010B): never a cost
+        // gained, never more than the whole cost moved.
+        let percentage = percentage.clamp(0, HUNDRED_PERCENT as i64);
+        let average_before = self.average_price().unwrap_or(0);
+        let moved = (self.cost / QUANTITY_UNIT) * percentage as i128 / HUNDRED_PERCENT;
+        self.last_takes.clear();
+        if self.fifo() {
+            let mut gives: Vec<i128> = self
+                .lots
+                .iter()
+                .map(|lot| (lot.cost / QUANTITY_UNIT) * percentage as i128 / HUNDRED_PERCENT)
+                .collect();
+            let mut left = moved - gives.iter().sum::<i128>();
+            for (give, lot) in gives.iter_mut().zip(&self.lots).rev() {
+                if left <= 0 {
+                    break;
+                }
+                let room = (lot.cost / QUANTITY_UNIT - *give).max(0);
+                let more = left.min(room);
+                *give += more;
+                left -= more;
+            }
+            for (lot, give) in self.lots.iter_mut().zip(&gives) {
+                lot.cost -= give * QUANTITY_UNIT;
+                // CBM-034 — the lot shows the cost it now carries, as a split rescales its
+                // units.
+                lot.acquired_cost = (lot.acquired_cost - give * QUANTITY_UNIT).max(0);
+                self.last_takes.push(LotTake {
+                    acquired_on: lot.acquired_on.clone(),
+                    quantity: lot.quantity,
+                    cost: give * QUANTITY_UNIT,
+                    free: lot.free,
+                });
+            }
+        }
+        self.cost -= moved * QUANTITY_UNIT;
+        Taken {
+            average_before,
+            cost: saturate(moved),
+        }
+    }
+
     /// The lots held, oldest first; empty under the weighted average.
     #[cfg(test)]
     pub(crate) fn lots(&self) -> &[Lot] {
@@ -314,6 +363,58 @@ impl CostBasis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // SHX-020A — under the weighted average a spin-off moves the percentage of the cost and
+    // keeps every unit.
+    #[test]
+    fn shx_020a_the_average_keeps_its_units_and_gives_its_percentage() {
+        let mut basis = CostBasis::new(CostBasisMethod::WeightedAverage);
+        basis.acquire("2024-01-01", 120 * QUANTITY_UNIT as i64, 5_424_000_000);
+        let taken = basis.lower(12_500_000);
+        assert_eq!(taken.cost, 678_000_000);
+        assert_eq!(basis.quantity(), 120 * QUANTITY_UNIT);
+        assert_eq!(basis.average_price(), Some(39_550_000));
+        assert!(basis.last_takes().is_empty());
+    }
+
+    // SHX-020A — under FIFO each lot gives its percentage and keeps its units; the leftover
+    // of the roundings comes from the most recent lot.
+    #[test]
+    fn shx_020a_each_lot_gives_its_percentage_the_leftover_from_the_most_recent() {
+        let mut basis = CostBasis::new(CostBasisMethod::Fifo);
+        basis.acquire("2024-01-01", QUANTITY_UNIT as i64, 1_000_001);
+        basis.acquire("2024-02-01", QUANTITY_UNIT as i64, 1_000_001);
+        let taken = basis.lower(50_000_000);
+        // 2 000 002 × 50 % = 1 000 001; each lot gives 500 000, the most recent one more.
+        assert_eq!(taken.cost, 1_000_001);
+        let gives: Vec<i128> = basis
+            .last_takes()
+            .iter()
+            .map(|t| t.cost / QUANTITY_UNIT)
+            .collect();
+        assert_eq!(gives, vec![500_000, 500_001]);
+        assert!(basis
+            .last_takes()
+            .iter()
+            .all(|t| t.quantity == QUANTITY_UNIT));
+        assert_eq!(basis.quantity(), 2 * QUANTITY_UNIT);
+    }
+
+    // SHX-020A — a lot at no cost gives nothing: the leftover comes from the next most recent.
+    #[test]
+    fn shx_020a_a_lot_at_no_cost_stops_at_zero() {
+        let mut basis = CostBasis::new(CostBasisMethod::Fifo);
+        basis.acquire("2024-01-01", QUANTITY_UNIT as i64, 3);
+        basis.acquire_free("2024-02-01", QUANTITY_UNIT as i64);
+        let taken = basis.lower(100_000_000);
+        assert_eq!(taken.cost, 3);
+        let gives: Vec<i128> = basis
+            .last_takes()
+            .iter()
+            .map(|t| t.cost / QUANTITY_UNIT)
+            .collect();
+        assert_eq!(gives, vec![3, 0]);
+    }
     use crate::shared::domain::quantity::from_surface;
     use CostBasisMethod::*;
 

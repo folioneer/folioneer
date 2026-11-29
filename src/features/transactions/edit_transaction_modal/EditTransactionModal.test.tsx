@@ -78,6 +78,7 @@ const FAKE_TX: Transaction = {
   dividend_amount: null,
   share_exchange_id: null,
   value_received: null,
+  spin_off_percentage: null,
 };
 
 describe("EditTransactionModal", () => {

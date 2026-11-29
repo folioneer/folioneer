@@ -58,7 +58,9 @@ const view = {
   cash_share: null,
   cash_realized: null,
   value_received: 31_500_000,
+  spin_off_percentage: null,
   value_rate: 1_000_000,
+  spin_off: false,
   note: null,
 };
 
