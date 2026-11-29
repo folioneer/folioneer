@@ -201,6 +201,35 @@ describe("useAccountJournal", () => {
     });
   });
 
+  // SHX-050 / #521 — a part of a share exchange carries the asset on its other side
+  it("names the asset on the other side of a part of a share exchange", async () => {
+    mockGetJournal.mockResolvedValue({
+      status: "ok",
+      data: {
+        ...JOURNAL,
+        rows: [
+          {
+            ...JOURNAL.rows[1],
+            transaction: tx({
+              id: "given",
+              transaction_type: "ShareExchangeGiven",
+              share_exchange_id: "shx-1",
+            }),
+            transfer_account_id: null,
+            share_exchange_asset_id: "asset-2",
+          },
+        ],
+      },
+    });
+    const { result } = renderHook(() => useAccountJournal());
+    await act(async () => {});
+
+    expect(result.current.filteredSortedRows[0]?.shareExchangeAsset).toEqual({
+      id: "asset-2",
+      name: "Google",
+    });
+  });
+
   // TXL-061 — the filter choices are the assets and types the journal lists
   it("offers the assets and types the journal lists", async () => {
     const { result } = renderHook(() => useAccountJournal());

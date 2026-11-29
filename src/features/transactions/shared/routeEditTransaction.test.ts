@@ -76,6 +76,23 @@ describe("routeEditTransaction", () => {
     expect(openGeneric).not.toHaveBeenCalled();
   });
 
+  // SHX-030 / #521 — any part of a share exchange opens the exchange's form for the whole one.
+  it("routes any part of a share exchange to the exchange's form (SHX-030)", () => {
+    const openGeneric = vi.fn();
+    for (const type of [
+      "ShareExchangeGiven",
+      "ShareExchangeReceived",
+      "ShareExchangeCash",
+    ] as const) {
+      routeEditTransaction(navigate, { ...tx(type), share_exchange_id: "shx-1" }, openGeneric);
+      expect(patchModalSearch).toHaveBeenLastCalledWith(navigate, {
+        modal: "edit-share-exchange",
+        editShareExchangeId: "shx-1",
+      });
+    }
+    expect(openGeneric).not.toHaveBeenCalled();
+  });
+
   it("routes ManagementFee to the management-fee edit modal (FEE-063)", () => {
     routeEditTransaction(navigate, tx("ManagementFee"), vi.fn());
     expect(patchModalSearch).toHaveBeenCalledWith(

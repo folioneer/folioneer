@@ -120,6 +120,8 @@ export function useShareExchange({
     note: editMode?.initialNote ?? "",
   }));
   const [refusal, setRefusal] = useState<TransferRefusal | null>(null);
+  // SHX-030 — a correction's value, filled from the exchange, follows a moved date until typed.
+  const [valueTyped, setValueTyped] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const assetReceived = receivable.find((a) => a.id === formData.assetReceivedId) ?? null;
@@ -206,9 +208,18 @@ export function useShareExchange({
   const handleChange = useCallback(
     <K extends keyof ShareExchangeFormData>(field: K, value: ShareExchangeFormData[K]) => {
       if (field !== "note") setRefusal(null);
-      setFormData((prev) => ({ ...prev, [field]: value }));
+      if (field === "value" || field === "valueRate") setValueTyped(true);
+      setFormData((prev) => {
+        const next = { ...prev, [field]: value };
+        // SHX-030 / SHX-011A — a date moved with no value typed reads the new date's price.
+        if (field === "date" && editMode && !valueTyped) {
+          next.value = "";
+          next.valueRate = "";
+        }
+        return next;
+      });
     },
-    [],
+    [editMode, valueTyped],
   );
 
   const handleSubmit = useCallback(
@@ -244,7 +255,10 @@ export function useShareExchange({
           return;
         }
         if (!editMode) setLastOperationDate(accountId, formData.date);
-        showSnackbar(t("share_exchange.recorded"), "success");
+        showSnackbar(
+          t(editMode ? "share_exchange.corrected" : "share_exchange.recorded"),
+          "success",
+        );
         onSubmitSuccess?.();
       } finally {
         setIsSubmitting(false);

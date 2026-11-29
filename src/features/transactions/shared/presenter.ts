@@ -71,6 +71,10 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
     case "ArchivedAssetSell":
     case "InvalidTotalCost":
       return { key: `error.${err.code}` };
+    // SHX-031 / SHX-040 — a part of a share exchange is corrected and removed as the exchange.
+    case "PartOfShareExchange":
+    case "ShareExchangeNotFound":
+      return { key: `share_exchange.error_${err.code}` };
     default:
       return { key: "error.Unknown" };
   }
@@ -127,6 +131,11 @@ export interface TransactionRowViewModel {
    * null for any other row and for a part left alone (TRF-041).
    */
   transferAccount: { id: string; name: string } | null;
+  /**
+   * SHX-050 / #521 — for a part of a share exchange, the asset on its other side, read with the
+   * journal; null or undefined for any other row.
+   */
+  shareExchangeAsset?: { id: string; name: string } | null;
   date: string;
   /** Formatted quantity string (3 decimal places). */
   quantity: string;
@@ -278,9 +287,30 @@ export function transferLineKey(row: TransactionRowViewModel): string | null {
   }
 }
 
-/** TRF-057 / TXL-040 — the confirmation of a deletion: a part of a transfer removes it whole. */
+/**
+ * #521 (window.md § share-exchange-form) — the line under a part of a share exchange's type,
+ * naming the asset on its other side (SHX-050); null for any other row.
+ */
+export function shareExchangeLineKey(row: TransactionRowViewModel): string | null {
+  if (!row.shareExchangeAsset) return null;
+  switch (row.type) {
+    case "ShareExchangeGiven":
+      return "share_exchange.line_given";
+    case "ShareExchangeCash":
+      return "share_exchange.line_cash";
+    case "ShareExchangeReceived":
+      return "share_exchange.line_received";
+    default:
+      return null;
+  }
+}
+
+/**
+ * TRF-057 / SHX-040 / TXL-040 — the confirmation of a deletion: a part of a transfer or of a
+ * share exchange removes it whole.
+ */
 export function deleteConfirmKey(row: TransactionRowViewModel | undefined): string {
-  return row?.transferAccount
-    ? "transfer.delete_confirm_message"
-    : "transaction.delete_confirm_message";
+  if (row?.transferAccount) return "transfer.delete_confirm_message";
+  if (row?.type.startsWith("ShareExchange")) return "share_exchange.delete_confirm_message";
+  return "transaction.delete_confirm_message";
 }

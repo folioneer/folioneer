@@ -29,6 +29,8 @@ export function useTransactionList() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   // TRF-062 — each part of a transfer's other account, by transaction id, from the journal.
   const [transferAccounts, setTransferAccounts] = useState<Map<string, string>>(new Map());
+  // SHX-050 — the asset on the other side of each part of a share exchange, by transaction.
+  const [exchangeAssets, setExchangeAssets] = useState<Map<string, string>>(new Map());
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
   const [transactionError, setTransactionError] = useState<I18nMessage | null>(null);
 
@@ -86,6 +88,15 @@ export function useTransactionList() {
             new Map(
               res.data.rows.flatMap((row) =>
                 row.transfer_account_id ? [[row.transaction.id, row.transfer_account_id]] : [],
+              ),
+            ),
+          );
+          setExchangeAssets(
+            new Map(
+              res.data.rows.flatMap((row) =>
+                row.share_exchange_asset_id
+                  ? [[row.transaction.id, row.share_exchange_asset_id]]
+                  : [],
               ),
             ),
           );
@@ -203,14 +214,18 @@ export function useTransactionList() {
       const asset = assets.find((a) => a.id === tx.asset_id);
       const account = accounts.find((a) => a.id === tx.account_id);
       const other = accounts.find((a) => a.id === transferAccounts.get(tx.id));
-      return toTransactionRow(
-        tx,
-        asset?.name ?? tx.asset_id,
-        account?.name ?? tx.account_id,
-        other ? { id: other.id, name: other.name } : null,
-      );
+      const exchanged = assets.find((a) => a.id === exchangeAssets.get(tx.id));
+      return {
+        ...toTransactionRow(
+          tx,
+          asset?.name ?? tx.asset_id,
+          account?.name ?? tx.account_id,
+          other ? { id: other.id, name: other.name } : null,
+        ),
+        shareExchangeAsset: exchanged ? { id: exchanged.id, name: exchanged.name } : null,
+      };
     });
-  }, [transactions, transferAccounts, assets, accounts]);
+  }, [transactions, transferAccounts, exchangeAssets, assets, accounts]);
 
   const sortedTransactions = rows;
 

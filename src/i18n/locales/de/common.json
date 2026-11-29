@@ -1505,6 +1505,13 @@
     "error_ShareExchangeCashConvertsToNothing": "Der Barausgleich ergibt zu diesem Kurs nichts.",
     "error_ShareExchangeValueConvertsToNothing": "Der Wert der erhaltenen Aktien ergibt zu diesem Kurs nichts.",
     "error_ShareExchangeNotFound": "Dieser Umtausch hat seine Seiten nicht mehr: den Rest löschen.",
-    "error_ShareExchangeRateMissing": "Für dieses Datum ist kein Kurs {{from}} → {{to}} gespeichert: einen eingeben."
+    "error_ShareExchangeRateMissing": "Für dieses Datum ist kein Kurs {{from}} → {{to}} gespeichert: einen eingeben.",
+    "line_given": "Umgetauscht gegen {{asset}} →",
+    "line_cash": "Barausgleich des Umtauschs gegen {{asset}} →",
+    "line_received": "← Erhalten für {{asset}}",
+    "delete_confirm_message": "Dies löscht den ganzen Umtausch bei beiden Anlagen: das Abgegebene, das Erhaltene und einen etwaigen Barausgleich.",
+    "error_PartOfShareExchange": "Diese Zeile gehört zu einem Aktienumtausch: den Umtausch korrigieren.",
+    "action_correct": "Umtausch korrigieren",
+    "corrected": "Aktienumtausch korrigiert."
   }
 }

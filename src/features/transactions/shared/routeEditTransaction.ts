@@ -8,7 +8,7 @@ import { patchModalSearch } from "@/lib/modalSearch";
  * CSH-018 / FSD-040 / FEE-063 / SPL-030 / INT-040 / DIV-040 / WOF-058); everything else opens the generic
  * edit modal through `openGenericModal`.
  * Any part of a transfer, its fee in kind included, opens the transfer form for the whole
- * transfer (TRF-057).
+ * transfer (TRF-057); any part of a share exchange, its form for the whole exchange (SHX-030).
  * Shared by the per-asset and account-wide journals so the branching lives in one place.
  */
 export function routeEditTransaction(
@@ -18,6 +18,13 @@ export function routeEditTransaction(
 ): void {
   if (raw.transfer_id) {
     patchModalSearch(navigate, { modal: "edit-transfer", editTransferId: raw.transfer_id });
+    return;
+  }
+  if (raw.share_exchange_id) {
+    patchModalSearch(navigate, {
+      modal: "edit-share-exchange",
+      editShareExchangeId: raw.share_exchange_id,
+    });
     return;
   }
   switch (raw.transaction_type) {

@@ -24,6 +24,7 @@ import {
   priceHistoryBackfillOutcomeToMessage,
   priceRefreshBlockedErrorToI18n,
   selectPerformanceCell,
+  shareExchangeAveragePriceMicro,
   shareExchangeErrorToI18n,
   shareExchangeSummary,
   shareExchangeValueHint,
@@ -1472,6 +1473,13 @@ describe("share exchange form messages (#521)", () => {
       "EUR",
     );
     expect(plain.map((l) => l.key)).toEqual(["share_exchange.summary_moved_nothing_realized"]);
+  });
+
+  // SHX-030 — the correction's average price: the cost given up over the quantity given up.
+  it("gives an exchange's average price as its form shows it", () => {
+    expect(
+      shareExchangeAveragePriceMicro({ ...view, cost_given: 5_000_000_000, quantity_given: "100" }),
+    ).toBe(50_000_000);
   });
 
   // SHX-011A — the price of the date the core took, or none recorded.

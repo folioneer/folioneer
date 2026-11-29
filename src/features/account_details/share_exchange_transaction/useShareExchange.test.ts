@@ -228,6 +228,18 @@ describe("useShareExchange (#521, window.md § share-exchange-form)", () => {
     expect(onSubmitSuccess).not.toHaveBeenCalled();
   });
 
+  // SHX-030 / SHX-011A — a moved date reads the new date's price unless a value was typed.
+  it("lets a correction's moved date read the new date's price", () => {
+    const filled = { ...editMode, initialValue: "31.500", initialValueRate: "1.000" };
+    const { result } = setup(filled);
+    act(() => result.current.handleChange("date", "2026-06-16"));
+    expect(result.current.formData.value).toBe("");
+    const typed = setup(filled).result;
+    act(() => typed.current.handleChange("value", "32"));
+    act(() => typed.current.handleChange("date", "2026-06-16"));
+    expect(typed.current.formData.value).toBe("32");
+  });
+
   // SHX-030 — a correction is filled from the exchange, counts its given side back into what
   // is held, is not previewed, and is sent as one.
   it("corrects the exchange as one, without a preview", async () => {
@@ -249,5 +261,6 @@ describe("useShareExchange (#521, window.md § share-exchange-form)", () => {
       value_rate: null,
       note: "Merger",
     });
+    expect(mockShowSnackbar).toHaveBeenCalledWith("share_exchange.corrected", "success");
   });
 });

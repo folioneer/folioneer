@@ -1505,6 +1505,13 @@
     "error_ShareExchangeCashConvertsToNothing": "La soulte ne vaut rien une fois convertie à ce taux.",
     "error_ShareExchangeValueConvertsToNothing": "La valeur des titres reçus ne vaut rien une fois convertie à ce taux.",
     "error_ShareExchangeNotFound": "Cet échange n'a plus ses deux côtés : supprimez ce qu'il en reste.",
-    "error_ShareExchangeRateMissing": "Aucun taux {{from}} → {{to}} n'est enregistré à cette date : saisissez-en un."
+    "error_ShareExchangeRateMissing": "Aucun taux {{from}} → {{to}} n'est enregistré à cette date : saisissez-en un.",
+    "line_given": "Échangé contre {{asset}} →",
+    "line_cash": "Soulte de l'échange contre {{asset}} →",
+    "line_received": "← Reçu pour {{asset}}",
+    "delete_confirm_message": "Ceci supprime tout l'échange, des deux actifs : ce qui a été remis, ce qui a été reçu et l'éventuelle soulte.",
+    "error_PartOfShareExchange": "Cette ligne fait partie d'un échange de titres : corrigez l'échange.",
+    "action_correct": "Corriger l'échange",
+    "corrected": "Échange de titres corrigé."
   }
 }

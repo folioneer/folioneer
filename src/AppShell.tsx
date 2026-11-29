@@ -11,6 +11,7 @@ import { FreeSharesEditModalMount } from "@/features/shell/FreeSharesEditModalMo
 import { InterestEditModalMount } from "@/features/shell/InterestEditModalMount";
 import { MainLayout } from "@/features/shell/MainLayout";
 import { ManagementFeeEditModalMount } from "@/features/shell/ManagementFeeEditModalMount";
+import { ShareExchangeEditModalMount } from "@/features/shell/ShareExchangeEditModalMount";
 import { SplitEditModalMount } from "@/features/shell/SplitEditModalMount";
 import { TransferEditModalMount } from "@/features/shell/TransferEditModalMount";
 import { UnpricedPricesModalMount } from "@/features/shell/UnpricedPricesModalMount";
@@ -39,6 +40,7 @@ export function AppShell() {
       <SplitEditModalMount />
       <WriteOffEditModalMount />
       <TransferEditModalMount />
+      <ShareExchangeEditModalMount />
       <UnpricedPricesModalMount />
       <AddTransactionModalMount />
       <WhatsNewDialogMount />

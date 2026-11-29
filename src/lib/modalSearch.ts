@@ -17,6 +17,8 @@ export type ModalSearchParams = {
   editTxAssetId?: string;
   /** Transfer edit (TRF-057): the transfer corrected as one (`modal=edit-transfer`). */
   editTransferId?: string;
+  /** Share exchange edit (SHX-030): the exchange corrected as one (`modal=edit-share-exchange`). */
+  editShareExchangeId?: string;
   /** Record-FX-rate shortcut (FXR-012): the directed pair to pre-fill (`modal=record-fx-rate`). */
   fxFrom?: string;
   fxTo?: string;
