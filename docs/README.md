@@ -25,6 +25,7 @@ The home wins: a spec over anything about business behaviour, a surface's descri
 
 - A business behaviour → a spec rule (and the vocabulary if a new word appears).
 - What a surface shows, asks or answers → its description (`surfaces/`; for the window, its mock, listed in `window.md`).
+- A screen's wording → its mock and the locale files (`i18n-rules.md`), never the glossary, which holds the domain terms the code is named after.
 - How to write code, tests, strings or commits → the matching `*-rules.md`, with an ID where it can be checked.
 - A technical choice costly to reverse → an ADR with its guard (the gate of `adr/README.md`); code organisation and a domain decision are never an ADR.
 - A deliberate deviation from a rule → next to that rule, or in `ddd-divergences.md` when it is a DDD textbook deviation.

@@ -38,7 +38,7 @@ All locale files must carry the same key set. A key present in one locale but mi
 
 A language is a data change, made in this order (owner, 2026-10-17):
 
-1. **An agent translates** `en/common.json` into `{locale}/common.json`, every key as the sections above require; the confirmed terms of `docs/ubiquitous-language.md` keep one translation throughout.
+1. **An agent translates** `en/common.json` into `{locale}/common.json`, every key as the sections above require; a domain term of `docs/ubiquitous-language.md` that a screen shows keeps one translation throughout; the labels themselves are the locale files'.
 2. The language joins:
    - `SUPPORTED_LANGS` and the resources in `src/i18n/config.ts`;
    - `LANGUAGE_OPTIONS` in `SettingsDialog.tsx` and the `LanguageChoice` type in `useSettings.ts`, with a `settings.language_{locale}` label in every language;
