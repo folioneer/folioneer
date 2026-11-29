@@ -70,6 +70,22 @@ pub struct JournalRow {
     pub share_exchange_asset_id: Option<String>,
     /// SHX-052A — true on both parts of a spin-off; false otherwise.
     pub share_exchange_spin_off: bool,
+    /// FRA-052 — for a line whose operation group holds several lines of the account, that
+    /// operation; none otherwise.
+    pub operation: Option<JournalOperation>,
+}
+
+/// FRA-052 — the operation a journal line shares with other lines of its account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct JournalOperation {
+    /// How many lines of the account carry its group.
+    pub lines: u32,
+    /// Its first line's type: the operation itself (FRA-024B).
+    pub transaction_type: TransactionType,
+    /// Its first line's asset.
+    pub asset_id: String,
+    /// Its first line's date.
+    pub date: String,
 }
 
 /// The account journal of one account, filtered (TXL-060).
@@ -117,6 +133,22 @@ impl AccountJournal {
                 _ => {}
             }
         }
+        // FRA-052 — each group's lines and its first line, in the replay order.
+        let mut groups: HashMap<String, JournalOperation> = HashMap::new();
+        for line in &transactions {
+            let Some(id) = &line.operation_group_id else {
+                continue;
+            };
+            groups
+                .entry(id.clone())
+                .and_modify(|operation| operation.lines += 1)
+                .or_insert_with(|| JournalOperation {
+                    lines: 1,
+                    transaction_type: line.transaction_type,
+                    asset_id: line.asset_id.clone(),
+                    date: line.date.clone(),
+                });
+        }
         let mut balance: i128 = 0;
         let mut rows = Vec::with_capacity(transactions.len());
         for transaction in transactions {
@@ -136,7 +168,14 @@ impl AccountJournal {
                 CashEffect::Out(amount) => (Some(amount), None),
                 CashEffect::None => (None, None),
             };
+            let operation = transaction
+                .operation_group_id
+                .as_ref()
+                .and_then(|id| groups.get(id))
+                .filter(|operation| operation.lines > 1)
+                .cloned();
             rows.push(JournalRow {
+                operation,
                 transaction: TransactionView::from(&transaction),
                 cash_out,
                 cash_in,
@@ -196,6 +235,74 @@ impl JournalFilter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // FRA-052 — a line whose group holds several lines names that operation from its first
+    // line; a line alone, or alone in its group, names none.
+    #[test]
+    fn fra_052_a_line_names_the_operation_it_shares() {
+        let line = |id: &str, kind: TransactionType, date: &str, group: Option<&str>| {
+            let mut line = Transaction::new(
+                "acc".into(),
+                "dlt".into(),
+                kind,
+                date.into(),
+                40_000_000,
+                45_500_000,
+                1_000_000,
+                0,
+                18_200_000,
+                None,
+                None,
+            )
+            .expect("a line")
+            .with_operation_group_id(group.map(str::to_string));
+            line.id = id.into();
+            line
+        };
+        let lines = vec![
+            line(
+                "fraction",
+                TransactionType::Fraction,
+                "2026-06-19",
+                Some("g"),
+            ),
+            line("bought", TransactionType::Purchase, "2026-06-15", Some("g")),
+            line("alone", TransactionType::Sell, "2026-06-20", Some("h")),
+            line("none", TransactionType::Sell, "2026-06-21", None),
+        ];
+        let journal = AccountJournal::from_transactions(lines.clone(), &JournalFilter::default());
+        let operation = |id: &str| {
+            journal
+                .rows
+                .iter()
+                .find(|row| row.transaction.id == id)
+                .expect("a row")
+                .operation
+                .clone()
+        };
+        let shared = JournalOperation {
+            lines: 2,
+            transaction_type: TransactionType::Purchase,
+            asset_id: "dlt".into(),
+            date: "2026-06-15".into(),
+        };
+        assert_eq!(operation("fraction"), Some(shared.clone()));
+        assert_eq!(operation("bought"), Some(shared.clone()));
+        assert_eq!(operation("alone"), None);
+        assert_eq!(operation("none"), None);
+
+        // Whatever the filter and the order shown: counted over the account, first line oldest.
+        let only_fractions = AccountJournal::from_transactions(
+            lines,
+            &JournalFilter {
+                transaction_type: Some(TransactionType::Fraction),
+                newest_first: true,
+                ..JournalFilter::default()
+            },
+        );
+        assert_eq!(only_fractions.rows.len(), 1);
+        assert_eq!(only_fractions.rows[0].operation, Some(shared));
+    }
 
     // SHX-052A / #524 — both parts of a spin-off say so in the journal; an exchange's do not.
     #[test]

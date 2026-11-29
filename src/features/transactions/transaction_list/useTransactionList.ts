@@ -1,12 +1,12 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Transaction } from "@/bindings";
+import type { JournalOperation, Transaction } from "@/bindings";
 import { accountMutationErrorToI18n } from "@/features/accounts/shared/presenter";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
-import { type TransactionRowViewModel, toTransactionRow } from "../shared/presenter";
+import { rowOperation, type TransactionRowViewModel, toTransactionRow } from "../shared/presenter";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 
@@ -33,6 +33,8 @@ export function useTransactionList() {
   const [exchangeAssets, setExchangeAssets] = useState<Map<string, string>>(new Map());
   // #524 — the parts of spin-offs, by transaction.
   const [spinOffParts, setSpinOffParts] = useState<Set<string>>(new Set());
+  // FRA-052 — the operation each line shares with other lines, by transaction.
+  const [operations, setOperations] = useState<Map<string, JournalOperation>>(new Map());
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
   const [transactionError, setTransactionError] = useState<I18nMessage | null>(null);
 
@@ -90,6 +92,13 @@ export function useTransactionList() {
             new Map(
               res.data.rows.flatMap((row) =>
                 row.transfer_account_id ? [[row.transaction.id, row.transfer_account_id]] : [],
+              ),
+            ),
+          );
+          setOperations(
+            new Map(
+              res.data.rows.flatMap((row) =>
+                row.operation ? [[row.transaction.id, row.operation]] : [],
               ),
             ),
           );
@@ -233,9 +242,10 @@ export function useTransactionList() {
         ),
         shareExchangeAsset: exchanged ? { id: exchanged.id, name: exchanged.name } : null,
         shareExchangeSpinOff: spinOffParts.has(tx.id),
+        operation: rowOperation(tx.operation_group_id, operations.get(tx.id), assets),
       };
     });
-  }, [transactions, transferAccounts, exchangeAssets, spinOffParts, assets, accounts]);
+  }, [transactions, transferAccounts, exchangeAssets, spinOffParts, operations, assets, accounts]);
 
   const sortedTransactions = rows;
 

@@ -265,6 +265,17 @@ describe("transactionGateway", () => {
     expect(result).toEqual({ status: "error", error: err });
   });
 
+  // FRA-041 — removes every line of an operation group.
+  it("removeOperationGroup sends the account and the group", async () => {
+    mockInvoke.mockResolvedValue(null);
+    const result = await transactionGateway.removeOperationGroup("acc-1", "g-1");
+    expect(result).toEqual({ status: "ok", data: null });
+    expect(mockInvoke).toHaveBeenCalledWith("remove_operation_group", {
+      accountId: "acc-1",
+      operationGroupId: "g-1",
+    });
+  });
+
   // ── getTransactions ──────────────────────────────────────────────────────────
 
   it("getTransactions returns list on success", async () => {

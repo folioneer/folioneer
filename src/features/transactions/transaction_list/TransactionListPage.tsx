@@ -6,13 +6,10 @@ import type { Transaction } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { Button } from "@/ui/components/button/Button";
 import { SelectField } from "@/ui/components/field/SelectField";
-import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
-import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { AddTransactionModal } from "../add_transaction/AddTransactionModal";
 import { EditTransactionModal } from "../edit_transaction_modal/EditTransactionModal";
-import { deleteConfirmKey } from "../shared/presenter";
+import { DeleteTransactionDialog } from "../shared/DeleteTransactionDialog";
 import { routeEditTransaction } from "../shared/routeEditTransaction";
-import { useTransactions } from "../useTransactions";
 import { TransactionTable } from "./TransactionTable";
 import { useTransactionList } from "./useTransactionList";
 
@@ -29,8 +26,6 @@ export function TransactionListPage() {
   useEffect(() => {
     logger.info("[TransactionListPage] mounted");
   }, []);
-  const showSnackbar = useSnackbar();
-  const { cancelTransaction } = useTransactions();
 
   const {
     selectedAccountId,
@@ -84,28 +79,6 @@ export function TransactionListPage() {
     },
     [navigate, selectedAccountId, selectedAssetId],
   );
-
-  const handleConfirmDelete = useCallback(async () => {
-    if (!deletingTransactionId) return;
-    const accountId = transactionById.get(deletingTransactionId)?.account_id ?? selectedAccountId;
-    const { error } = await cancelTransaction(deletingTransactionId, accountId);
-    setDeletingTransactionId(null);
-    if (error) {
-      // CSH-081 — a refusal says why, with its own message.
-      showSnackbar(t(error.key, error.vars), "error");
-    } else {
-      showSnackbar(t("transaction.success_deleted"), "success");
-      await handleDeleteSuccess();
-    }
-  }, [
-    deletingTransactionId,
-    transactionById,
-    selectedAccountId,
-    cancelTransaction,
-    showSnackbar,
-    t,
-    handleDeleteSuccess,
-  ]);
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-hidden py-2 px-2">
@@ -216,18 +189,12 @@ export function TransactionListPage() {
       )}
 
       {/* Delete confirmation */}
-      <ConfirmationDialog
-        isOpen={!!deletingTransactionId}
-        onCancel={() => setDeletingTransactionId(null)}
-        onConfirm={handleConfirmDelete}
-        title={t("transaction.delete_confirm_title")}
-        message={t(
-          deleteConfirmKey(sortedTransactions.find((row) => row.id === deletingTransactionId)),
-        )}
-        confirmLabel={t("action.confirm")}
-        cancelLabel={t("action.cancel")}
-        variant="danger"
+      <DeleteTransactionDialog
+        row={sortedTransactions.find((row) => row.id === deletingTransactionId)}
+        accountId={selectedAccountId}
         confirmId="txl-delete-confirm"
+        onClose={() => setDeletingTransactionId(null)}
+        onDeleted={handleDeleteSuccess}
       />
 
       {/* Add transaction modal — empty state CTA */}

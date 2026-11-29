@@ -1,26 +1,21 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { SelectField } from "@/ui/components/field/SelectField";
-import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
-import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { EditTransactionModal } from "../edit_transaction_modal/EditTransactionModal";
-import { deleteConfirmKey } from "../shared/presenter";
+import { DeleteTransactionDialog } from "../shared/DeleteTransactionDialog";
 import { routeEditTransaction } from "../shared/routeEditTransaction";
 import { TransactionTable } from "../transaction_list/TransactionTable";
-import { useTransactions } from "../useTransactions";
 import { useAccountJournal } from "./useAccountJournal";
 
 export function AccountJournalPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const showSnackbar = useSnackbar();
-  const { cancelTransaction } = useTransactions();
 
   const {
     accountId,
@@ -46,28 +41,6 @@ export function AccountJournalPage() {
   useEffect(() => {
     logger.info("[AccountJournalPage] mounted");
   }, []);
-
-  const handleConfirmDelete = useCallback(async () => {
-    if (!deletingTransactionId) return;
-    const txAccountId = transactionById.get(deletingTransactionId)?.account_id ?? accountId;
-    const { error: deleteError } = await cancelTransaction(deletingTransactionId, txAccountId);
-    setDeletingTransactionId(null);
-    if (deleteError) {
-      // CSH-080 / DIV-045 — a refused cancellation says why, with its own message.
-      showSnackbar(t(deleteError.key, deleteError.vars), "error");
-    } else {
-      showSnackbar(t("transaction.success_deleted"), "success");
-      await refresh();
-    }
-  }, [
-    deletingTransactionId,
-    transactionById,
-    accountId,
-    cancelTransaction,
-    showSnackbar,
-    t,
-    refresh,
-  ]);
 
   const allOption = { label: t("transaction.filter_all"), value: "" };
 
@@ -194,18 +167,12 @@ export function AccountJournalPage() {
       )}
 
       {/* Delete confirmation */}
-      <ConfirmationDialog
-        isOpen={!!deletingTransactionId}
-        onCancel={() => setDeletingTransactionId(null)}
-        onConfirm={handleConfirmDelete}
-        title={t("transaction.delete_confirm_title")}
-        message={t(
-          deleteConfirmKey(filteredSortedRows.find((row) => row.id === deletingTransactionId)),
-        )}
-        confirmLabel={t("action.confirm")}
-        cancelLabel={t("action.cancel")}
-        variant="danger"
+      <DeleteTransactionDialog
+        row={filteredSortedRows.find((row) => row.id === deletingTransactionId)}
+        accountId={accountId}
         confirmId="journal-delete-confirm"
+        onClose={() => setDeletingTransactionId(null)}
+        onDeleted={refresh}
       />
     </div>
   );

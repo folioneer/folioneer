@@ -1,5 +1,6 @@
 import type {
   AccountError,
+  JournalOperation,
   OpenHoldingError,
   Transaction,
   TransactionDraftError,
@@ -70,6 +71,10 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
     case "TradeOnCashAsset":
     case "ArchivedAssetSell":
     case "InvalidTotalCost":
+    // FRA-030 / FRA-041 — a Fraction corrected out of its bounds; a group already gone.
+    case "FractionNotBelowOneShare":
+    case "FractionWithFeesOrRate":
+    case "OperationGroupNotFound":
       return { key: `error.${err.code}` };
     // SHX-031 / SHX-040 — a part of a share exchange is corrected and removed as the exchange.
     case "PartOfShareExchange":
@@ -115,6 +120,16 @@ export function transactionLoadErrorToI18n(err: AccountError): I18nMessage {
   }
 }
 
+/** FRA-052 — the operation a journal line shares, as the delete dialog names it. */
+export interface RowOperation {
+  groupId: string;
+  lines: number;
+  /** The operation's first line: its type, asset name and date. */
+  type: string;
+  assetName: string;
+  date: string;
+}
+
 /** Display-ready shape for a transaction row. */
 export interface TransactionRowViewModel {
   id: string;
@@ -138,6 +153,11 @@ export interface TransactionRowViewModel {
   shareExchangeAsset?: { id: string; name: string } | null;
   /** SHX-052A / #524 — a part of a spin-off, read with the journal. */
   shareExchangeSpinOff?: boolean;
+  /**
+   * FRA-052 / #525 — the operation this line shares with other lines, read with the journal;
+   * null or undefined for a line alone.
+   */
+  operation?: RowOperation | null;
   date: string;
   /** Formatted quantity string (3 decimal places). */
   quantity: string;
@@ -327,6 +347,26 @@ export function transactionTypeKey(row: TransactionRowViewModel): string {
 }
 
 /**
+ * FRA-041 / FRA-052 — a line of an operation of several lines: the dialog offers the line or
+ * the whole operation, the operation named by its first line — its type's label, translated
+ * by the caller as `operation`, which also formats the date.
+ */
+export function operationDeleteMessage(
+  operation: RowOperation,
+  formattedDate: string,
+): I18nMessage & { typeKey: string } {
+  return {
+    key: "transaction.delete_operation_message",
+    typeKey: `transaction.type_${operation.type.toLowerCase()}`,
+    vars: {
+      lines: String(operation.lines),
+      asset: operation.assetName,
+      date: formattedDate,
+    },
+  };
+}
+
+/**
  * TRF-057 / SHX-040 / TXL-040 — the confirmation of a deletion: a part of a transfer or of a
  * share exchange removes it whole.
  */
@@ -335,4 +375,20 @@ export function deleteConfirmKey(row: TransactionRowViewModel | undefined): stri
   if (row?.shareExchangeSpinOff) return "share_exchange.delete_confirm_spin_off";
   if (row?.type.startsWith("ShareExchange")) return "share_exchange.delete_confirm_message";
   return "transaction.delete_confirm_message";
+}
+
+/** FRA-052 — a line's operation as the delete dialog names it; none for a line alone. */
+export function rowOperation(
+  groupId: string | null,
+  operation: JournalOperation | undefined,
+  assets: { id: string; name: string }[],
+): RowOperation | null {
+  if (!groupId || !operation) return null;
+  return {
+    groupId,
+    lines: operation.lines,
+    type: operation.transaction_type,
+    assetName: assets.find((a) => a.id === operation.asset_id)?.name ?? operation.asset_id,
+    date: operation.date,
+  };
 }

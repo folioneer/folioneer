@@ -10,12 +10,14 @@ const {
   mockCorrectTransaction,
   mockCancelTransaction,
   mockGetTransactions,
+  mockRemoveOperationGroup,
 } = vi.hoisted(() => ({
   mockBuyHolding: vi.fn(),
   mockSellHolding: vi.fn(),
   mockCorrectTransaction: vi.fn(),
   mockCancelTransaction: vi.fn(),
   mockGetTransactions: vi.fn(),
+  mockRemoveOperationGroup: vi.fn(),
 }));
 
 vi.mock("./gateway", () => ({
@@ -25,6 +27,7 @@ vi.mock("./gateway", () => ({
     correctTransaction: mockCorrectTransaction,
     cancelTransaction: mockCancelTransaction,
     getTransactions: mockGetTransactions,
+    removeOperationGroup: mockRemoveOperationGroup,
   },
 }));
 
@@ -279,6 +282,28 @@ describe("useTransactions", () => {
       ret = await result.current.cancelTransaction("tx-1", "acc-1");
     });
     expect(ret.error).toEqual({ key: "error.TransactionNotFound" });
+  });
+
+  // FRA-041 — the whole operation: its refusal says why; a failure is unknown.
+  it("removeOperationGroup maps its outcome", async () => {
+    const { result } = renderHook(() => useTransactions());
+    const outcome = async () => {
+      let ret: { error: I18nMessage | null } = { error: { key: "sentinel" } };
+      await act(async () => {
+        ret = await result.current.removeOperationGroup("acc-1", "g-1");
+      });
+      return ret.error;
+    };
+    mockRemoveOperationGroup.mockResolvedValue({ status: "ok", data: null });
+    expect(await outcome()).toBeNull();
+    expect(mockRemoveOperationGroup).toHaveBeenCalledWith("acc-1", "g-1");
+    mockRemoveOperationGroup.mockResolvedValue({
+      status: "error",
+      error: { code: "OperationGroupNotFound" },
+    });
+    expect(await outcome()).toEqual({ key: "error.OperationGroupNotFound" });
+    mockRemoveOperationGroup.mockRejectedValue(new Error("down"));
+    expect(await outcome()).toEqual({ key: "error.Unknown" });
   });
 
   // ── getTransactions ───────────────────────────────────────────────────────────

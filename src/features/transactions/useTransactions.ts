@@ -69,6 +69,20 @@ export function useTransactions() {
     }
   }, []);
 
+  // FRA-041 — the whole operation, every line carrying its group.
+  const removeOperationGroup = useCallback(async (accountId: string, groupId: string) => {
+    try {
+      const res = await transactionGateway.removeOperationGroup(accountId, groupId);
+      if (res.status === "ok") {
+        return { error: null };
+      }
+      return { error: transactionMutationErrorToI18n(res.error) };
+    } catch (e) {
+      logger.error("Failed to remove the operation", { error: e });
+      return { error: UNKNOWN_ERROR };
+    }
+  }, []);
+
   const getTransactions = useCallback(
     async (accountId: string, assetId: string): Promise<Transaction[]> => {
       try {
@@ -91,6 +105,7 @@ export function useTransactions() {
     sellHolding,
     correctTransaction,
     cancelTransaction,
+    removeOperationGroup,
     getTransactions,
   };
 }

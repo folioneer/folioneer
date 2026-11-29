@@ -114,4 +114,31 @@ describe("EditTransactionModal", () => {
     const itemIds = combobox.getAttribute("data-item-ids")?.split(",") ?? [];
     expect(itemIds).toEqual(["asset-stock-1", "asset-bond-1"]);
   });
+
+  // FRA-030 — a Fraction's rate and fees are not typed: neither is asked, and its cash is the
+  // total it was corrected by.
+  it("asks a Fraction neither a rate nor fees", async () => {
+    const { useEditTransactionModal } = await import("./useEditTransactionModal");
+    const base = vi.mocked(useEditTransactionModal).getMockImplementation();
+    vi.mocked(useEditTransactionModal).mockImplementation((props) => ({
+      ...(base?.(props) as ReturnType<typeof useEditTransactionModal>),
+      isFraction: true,
+      isTotalEntryEligible: true,
+      isTotalMode: true,
+      entryMode: "total",
+      totalAmountInput: "10",
+      handleTotalAmountChange: vi.fn(),
+      handleEntryModeChange: vi.fn(),
+    }));
+    const { container } = render(
+      <EditTransactionModal
+        isOpen
+        onClose={() => {}}
+        transaction={{ ...FAKE_TX, transaction_type: "Fraction" }}
+      />,
+    );
+    expect(container.querySelector("#edit-trx-exchange-rate")).toBeNull();
+    expect(container.querySelector("#edit-trx-fees")).toBeNull();
+    expect(container.querySelector("#edit-trx-total")).not.toBeNull();
+  });
 });

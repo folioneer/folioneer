@@ -82,6 +82,8 @@ Figures follow TRX-024. Every amount is in the account's currency unless said ot
 
 **FRA-051 — Synced and exported (backend)**: The new type and `operation_group_id` are synced in data format version 23 (SYN-038) and written in the data export: the type among its types (EXP-020), `operation_group_id` in the transactions table, the format's version 6 (EXP-031, EXP-032), a Fraction's lots as a sale's (EXP-026); an account import leaves the type not imported (EXP-051).
 
+**FRA-052 — An operation's lines read together (backend)**: In the account journal (TXL-060), a line whose operation group holds several lines of its account gives that operation: how many lines of the account carry its group, whatever the filter, and the type, asset and date of its oldest line, by date then in the order entered, whatever the order shown, so that a removal can name the whole operation (FRA-041); a line alone, or alone in its group, gives none.
+
 ---
 
 ## Cross-amendments
@@ -98,7 +100,7 @@ Each rule below is amended in its own spec, a sentence naming the Fraction.
 - **CBM-022** — a Fraction takes its units from the oldest lots first (FRA-021).
 - **CBM-028, CBM-030, CBM-033, TRF-030, TRF-040, WOF-032** — a Fraction is re-costed on a change of method and left short by no later or removed change, as a sale (FRA-011, FRA-021).
 - **AGT-070** — a row gives its `operation_group_id` (FRA-050); TXL-060 too, below.
-- **CSH-050, TXL-060** — a Fraction credits cash (FRA-020); TXL-060's rows give its `operation_group_id` (FRA-050).
+- **CSH-050, TXL-060** — a Fraction credits cash (FRA-020); TXL-060's rows give its `operation_group_id` and the operation they share (FRA-050, FRA-052).
 - **CSH-080** — a Fraction's correction and removal are guarded as a sale's (FRA-030, FRA-040).
 - **PRF-030, PRF-070, PRF-083, PRF-084, ACD-056, GPF-030, GPF-040** — a Fraction counts as a sale (FRA-022).
 - **SYN-038** — version 23 ships the type and `operation_group_id` (FRA-051).

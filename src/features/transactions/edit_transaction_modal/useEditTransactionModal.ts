@@ -41,7 +41,9 @@ export function useEditTransactionModal({
   const { correctTransaction } = useTransactions();
 
   const isOpeningBalance = transaction.transaction_type === "OpeningBalance";
-  const isSell = transaction.transaction_type === "Sell";
+  // FRA-030 — a Fraction is corrected as a sale is: its fraction, its cash as the total.
+  const isFraction = transaction.transaction_type === "Fraction";
+  const isSell = transaction.transaction_type === "Sell" || isFraction;
   // TRX-061 / SEL-051 — total-entry correction is offered only for the two
   // securities trades whose total decomposes into a derived unit price.
   const isTotalEntryEligible = transaction.transaction_type === "Purchase" || isSell;
@@ -69,8 +71,11 @@ export function useEditTransactionModal({
   // The user can manually opt in per-edit; the prior price record is independent (MKT-059).
   const [recordPrice, setRecordPrice] = useState<boolean>(false);
   // TRX-061 / SEL-051 — entry mode: unit price typed (default) or all-in total typed.
-  const [entryMode, setEntryMode] = useState<TransactionEntryMode>("price");
-  const [totalAmountInput, setTotalAmountInput] = useState("");
+  // FRA-030 — a Fraction's cash is the broker's figure: typed as its total, kept as it is.
+  const [entryMode, setEntryMode] = useState<TransactionEntryMode>(isFraction ? "total" : "price");
+  const [totalAmountInput, setTotalAmountInput] = useState(() =>
+    isFraction ? microToFieldDecimal(transaction.total_amount) : "",
+  );
 
   const isTotalMode = isTotalEntryEligible && entryMode === "total";
 
@@ -293,6 +298,7 @@ export function useEditTransactionModal({
   );
 
   return {
+    isFraction,
     formData,
     /** Total amount formatted for display. For OpeningBalance, equals total cost (TRX-051). */
     totalAmountDisplay: microToFormatted(totalMicro),

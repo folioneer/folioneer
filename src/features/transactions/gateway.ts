@@ -42,6 +42,14 @@ export const transactionGateway = {
     return await commands.cancelTransaction({ account_id: accountId, transaction_id: id });
   },
 
+  // FRA-041 — removes every line of an operation group, in one write.
+  async removeOperationGroup(
+    accountId: string,
+    operationGroupId: string,
+  ): Promise<Result<null, AccountError>> {
+    return await commands.removeOperationGroup(accountId, operationGroupId);
+  },
+
   async validateTransactionDraft(
     draft: TransactionDraft,
   ): Promise<Result<TransactionPreview, TransactionDraftError>> {

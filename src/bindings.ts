@@ -1623,9 +1623,9 @@ event: "event"
 
 /** user-defined constants **/
 
+export const DEFAULT_PROFILE_ID = "default-profile" as const;
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
-export const DEFAULT_PROFILE_ID = "default-profile" as const;
 
 /** user-defined types **/
 
@@ -4945,6 +4945,26 @@ amount_max: number | null;
  */
 newest_first: boolean }
 /**
+ * FRA-052 — the operation a journal line shares with other lines of its account.
+ */
+export type JournalOperation = { 
+/**
+ * How many lines of the account carry its group.
+ */
+lines: number; 
+/**
+ * Its first line's type: the operation itself (FRA-024B).
+ */
+transaction_type: TransactionType; 
+/**
+ * Its first line's asset.
+ */
+asset_id: string; 
+/**
+ * Its first line's date.
+ */
+date: string }
+/**
  * One transaction of the account journal with its cash columns.
  */
 export type JournalRow = { 
@@ -4983,7 +5003,12 @@ share_exchange_asset_id: string | null;
 /**
  * SHX-052A — true on both parts of a spin-off; false otherwise.
  */
-share_exchange_spin_off: boolean }
+share_exchange_spin_off: boolean; 
+/**
+ * FRA-052 — for a line whose operation group holds several lines of the account, that
+ * operation; none otherwise.
+ */
+operation: JournalOperation | null }
 /**
  * The rule an asset to settle breaks (AST-035): one of what its kind forbids (AST-031), or
  * being the same as another asset (AST-032).
