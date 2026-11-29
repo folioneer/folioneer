@@ -761,3 +761,38 @@ async fn fra_024_the_group_is_written() {
         .expect("removed");
     assert_eq!(holding(&ctx, &account, &a).await, (units(10), micro(50), 0));
 }
+
+// FRA-040 — removing another line of its group leaves the Fraction in place.
+#[tokio::test]
+async fn fra_040_removing_its_operation_leaves_the_fraction() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let lines = ctx
+        .recording
+        .record_free_shares_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            units(1),
+            None,
+            part(half(), micro(20), None),
+        )
+        .await
+        .expect("recorded");
+
+    ctx.account_service
+        .cancel_transaction(&account, &lines[0].id)
+        .await
+        .expect("the free shares removed");
+
+    let left = ctx
+        .account_service
+        .get_all_transactions_for_account(&account)
+        .await
+        .expect("read");
+    let fraction = left
+        .iter()
+        .find(|t| t.id == lines[1].id)
+        .expect("the Fraction stays");
+    assert_eq!(fraction.operation_group_id, lines[1].operation_group_id);
+}

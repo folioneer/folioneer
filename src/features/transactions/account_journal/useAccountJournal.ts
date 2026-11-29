@@ -8,6 +8,7 @@ import { useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
 import {
+  rowOperation,
   type TransactionRowViewModel,
   toCashStatementCells,
   toTransactionRow,
@@ -149,6 +150,7 @@ export function useAccountJournal() {
           ),
           shareExchangeAsset: exchanged ? { id: exchanged.id, name: exchanged.name } : null,
           shareExchangeSpinOff: row.share_exchange_spin_off,
+          operation: rowOperation(tx.operation_group_id, row.operation ?? undefined, assets),
           ...toCashStatementCells({
             debitMicros: row.cash_out,
             creditMicros: row.cash_in,

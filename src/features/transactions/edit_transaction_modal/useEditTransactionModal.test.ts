@@ -457,6 +457,46 @@ describe("useEditTransactionModal", () => {
       await waitFor(() => expect(ob.result.current.isFormValid).toBe(true));
     });
 
+    // FRA-030 — a Fraction is corrected as a sale is, by its cash: opened in total mode with
+    // the cash credited, which a note-only correction sends back as it was.
+    it("corrects a Fraction by its cash, kept as it was", async () => {
+      mockCorrectTransaction.mockResolvedValue({ data: { id: "tx-fraction" }, error: null });
+      const { result } = renderHook(() =>
+        useEditTransactionModal({
+          referenceOf,
+          transaction: {
+            ...baseTransaction,
+            id: "tx-fraction",
+            transaction_type: "Fraction",
+            quantity: "0.3",
+            unit_price: 33_333_333,
+            total_amount: 10 * MICRO,
+          },
+        }),
+      );
+      expect(result.current.isFraction).toBe(true);
+      expect(result.current.isTotalMode).toBe(true);
+      expect(result.current.totalAmountInput).toBe("10.000");
+      await waitFor(() => expect(result.current.isFormValid).toBe(true));
+      expect(mockValidateDraft).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "Sell", correcting: "tx-fraction" }),
+      );
+      act(() => result.current.handleChange("note", "paid by the broker"));
+      await act(async () => {
+        await result.current.handleSubmit(fakeSubmit);
+      });
+      expect(mockCorrectTransaction).toHaveBeenCalledWith(
+        "tx-fraction",
+        "account-1",
+        expect.objectContaining({
+          total_amount: 10 * MICRO,
+          exchange_rate: MICRO,
+          fees: 0,
+          note: "paid by the broker",
+        }),
+      );
+    });
+
     // TRX-066 — a corrected opening balance sends what is typed to its draft check: the
     // amount field as its total cost, and none while that field is empty.
     it("TRX-066: a corrected opening balance follows its draft check", async () => {

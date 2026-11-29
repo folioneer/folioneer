@@ -108,6 +108,14 @@ removed from the journals, each part naming the asset on its other side.
 - Rules: SHX-010 to SHX-012, SHX-010B, SHX-012A (what the form refuses), SHX-030, SHX-030A,
   SHX-030B, SHX-040, SHX-040A, SHX-050, SHX-052, SHX-052A (the summary and the journal).
 
+## fraction-in-the-journal
+
+No E2E screenshot yet: a Fraction in the journals, corrected as a sale, and a line of an
+operation of several lines deleted alone or with its whole operation.
+
+- Mocks: #525 `525/` (the journal, the delete confirmation).
+- Rules: FRA-020 (the cash it brings in), FRA-030, FRA-040, FRA-041, FRA-052.
+
 ## write-off-form
 
 No E2E screenshot yet: a removal without proceeds.

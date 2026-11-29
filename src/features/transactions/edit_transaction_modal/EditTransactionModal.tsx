@@ -59,6 +59,7 @@ export function EditTransactionModal({
     recordPrice,
     setRecordPrice,
     isTotalEntryEligible,
+    isFraction,
     isTotalMode,
     entryMode,
     handleEntryModeChange,
@@ -78,8 +79,10 @@ export function EditTransactionModal({
   const isOpeningBalance = transaction.transaction_type === "OpeningBalance";
   const selectedAsset = assets.find((a) => a.id === formData.assetId);
   const selectedAccount = accounts.find((a) => a.id === formData.accountId);
+  // FRA-030 — a Fraction's rate (one) and fees (none) are not typed.
   const showExchangeRate =
     !isOpeningBalance &&
+    !isFraction &&
     (selectedAsset && selectedAccount ? selectedAsset.currency !== selectedAccount.currency : true);
 
   const accountOptions = accounts.map((a) => ({ label: a.name, value: a.id }));
@@ -193,7 +196,7 @@ export function EditTransactionModal({
           </div>
 
           {/* TRX-061 / SEL-051 — entry mode: type the unit price or the broker's all-in total */}
-          {isTotalEntryEligible && (
+          {isTotalEntryEligible && !isFraction && (
             <EntryModeToggle
               idPrefix="edit-trx"
               value={entryMode}
@@ -216,14 +219,16 @@ export function EditTransactionModal({
           {/* Fees + Total Amount (fees hidden for OpeningBalance — TRX-051) */}
           {!isOpeningBalance && (
             <div className="grid grid-cols-2 gap-4">
-              <CalcField
-                id="edit-trx-fees"
-                label={t("transaction.form_fees_label")}
-                value={formData.fees}
-                onValueChange={(v) => handleChange("fees", v)}
-                placeholder={t("transaction.form_fees_placeholder")}
-                error={messageText(t, fieldErrors.fees)}
-              />
+              {!isFraction && (
+                <CalcField
+                  id="edit-trx-fees"
+                  label={t("transaction.form_fees_label")}
+                  value={formData.fees}
+                  onValueChange={(v) => handleChange("fees", v)}
+                  placeholder={t("transaction.form_fees_placeholder")}
+                  error={messageText(t, fieldErrors.fees)}
+                />
+              )}
               {isTotalMode ? (
                 // TRX-061 / SEL-051 — the typed all-in total is ground truth
                 <CalcField

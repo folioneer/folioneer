@@ -1017,6 +1017,14 @@ struct JournalRow {
     transfer_account_id: Option<String>,    // a part of a transfer: the transfer's other account; None otherwise, and for a part left alone (TRF-062)
     share_exchange_asset_id: Option<String>, // a part of a share exchange: the asset on its other side; None otherwise (SHX-050)
     share_exchange_spin_off: bool,  // SHX-052A — true on both parts of a spin-off; false otherwise
+    operation: Option<JournalOperation>, // FRA-052 — the operation a line shares with other lines of its account; None for a line in no group or alone in its group
+}
+// FRA-052 — an operation group's lines, named by its first line oldest first (date, then order entered), whatever newest_first.
+struct JournalOperation {
+    lines: u32,                     // how many lines of the account carry its group, whatever the filter
+    transaction_type: TransactionType,
+    asset_id: String,
+    date: String,
 }
 struct AgentRecording {
     agent: String,              // the agent's name, cleaned (AGT-037)
@@ -1063,6 +1071,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-11-29 — #525 (FRA-052): `JournalRow` gains `operation` (`JournalOperation`). No command changed.
 - 2026-11-29 — #525 (FRA-013, FRA-024 to FRA-025, FRA-031): `FreeSharesDTO`, `RecordSplitDTO` and `ShareExchangeDTO` gain `fraction` (`FractionPartDTO`), recorded with the operation in one group; `preview_free_shares_fraction` and `preview_split_fraction` (`FractionView`); `ShareExchangeView` gains `fraction`; `AccountError` gains `FractionBeforeItsOperation`. A corrected exchange keeps its group.
 - 2026-11-29 — #525 (FRA-010 to FRA-051 but FRA-024, the group's recording, next PR): `record_fraction` (`FractionDTO`) and `remove_operation_group`; `TransactionType` gains `Fraction`, `Transaction` gains `operation_group_id`; `AccountError` gains `FractionNotBelowOneShare`, `FractionWithFeesOrRate` and `OperationGroupNotFound`. Data format version 23 (SYN-038).
 - 2026-11-29 — #524 (SHX-010B to SHX-053): a spin-off — `ShareExchangeDTO` and `CorrectShareExchangeDTO` gain `spin_off` and `spin_off_percentage`, `ShareExchangeView` gains `spin_off` and `spin_off_percentage`, `Transaction` gains `spin_off_percentage`; `AccountError` gains `SpinOffPercentageOutOfRange`, `SpinOffWithCash`, `SpinOffWithQuantityGiven`, `SpinOffPercentageWithoutSpinOff` and `ShareExchangeKindChanged`. Data format version 22 (SYN-038). `JournalRow` gains `share_exchange_spin_off`, true on both parts of a spin-off (SHX-052A).

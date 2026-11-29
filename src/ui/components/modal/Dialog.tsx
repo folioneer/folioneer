@@ -100,6 +100,8 @@ interface ConfirmationDialogProps {
   confirmId?: string;
   /** Why the confirmed action was refused, told beside the actions (`{confirmId}-error`). */
   error?: string | null;
+  /** A second way to confirm, between cancelling and confirming (`{confirmId}-secondary`). */
+  secondary?: { label: string; onClick: () => void };
 }
 
 export function ConfirmationDialog({
@@ -113,13 +115,24 @@ export function ConfirmationDialog({
   variant = "default",
   confirmId,
   error,
+  secondary,
 }: ConfirmationDialogProps) {
   const actions = (
-    <div className="flex w-full items-center justify-end gap-3">
+    <div className="flex w-full flex-wrap items-center justify-end gap-3">
       <FormProblem idPrefix={confirmId ?? "confirmation"} error={error ?? undefined} />
       <Button variant="ghost" onClick={onCancel}>
         {cancelLabel}
       </Button>
+      {secondary && (
+        <Button
+          variant="secondary"
+          id={confirmId ? `${confirmId}-secondary` : undefined}
+          data-testid={confirmId ? `${confirmId}-secondary` : undefined}
+          onClick={secondary.onClick}
+        >
+          {secondary.label}
+        </Button>
+      )}
       <Button
         variant={variant === "danger" ? "danger" : "primary"}
         id={confirmId}

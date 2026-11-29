@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Transaction } from "@/bindings";
 import {
   deleteConfirmKey,
+  rowOperation,
   shareExchangeLineKey,
   toTransactionRow,
   transactionDraftErrorToI18n,
@@ -583,5 +584,41 @@ describe("toTransactionRow — a share exchange's parts", () => {
     expect(cash.type).toBe("ShareExchangeCash");
     expect(cash.realizedPnlRaw).toBe(44 * MICRO);
     expect(cash.transferAccount).toBeNull();
+  });
+});
+
+describe("rowOperation (FRA-052)", () => {
+  const assets = [{ id: "dlt", name: "Delta Chemicals" }];
+  const shared = {
+    lines: 2,
+    transaction_type: "FreeShares" as const,
+    asset_id: "dlt",
+    date: "2026-06-15",
+  };
+
+  it("names a line's operation by its first line's asset", () => {
+    expect(rowOperation("g", shared, assets)).toEqual({
+      groupId: "g",
+      lines: 2,
+      type: "FreeShares",
+      assetName: "Delta Chemicals",
+      date: "2026-06-15",
+    });
+    expect(rowOperation("g", { ...shared, asset_id: "gone" }, assets)?.assetName).toBe("gone");
+  });
+
+  it("gives none for a line alone", () => {
+    expect(rowOperation(null, shared, assets)).toBeNull();
+    expect(rowOperation("g", undefined, assets)).toBeNull();
+  });
+});
+
+describe("transactionMutationErrorToI18n — the Fraction (FRA-030, FRA-041)", () => {
+  it.each([
+    "FractionNotBelowOneShare",
+    "FractionWithFeesOrRate",
+    "OperationGroupNotFound",
+  ] as const)("says %s with its own message", (code) => {
+    expect(transactionMutationErrorToI18n({ code })).toEqual({ key: `error.${code}` });
   });
 });
