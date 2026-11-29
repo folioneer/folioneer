@@ -40,5 +40,6 @@ struct ExportReport {
 
 ## Changelog
 
+- 2026-11-29 — #524 (SHX-053, EXP-026, EXP-031, EXP-032): the export's format version 5: the transactions table gains `spin_off_percentage`. No command changed.
 - 2026-11-28 — #960 (SHX-050, EXP-020, EXP-022, EXP-026, EXP-031, EXP-032, EXP-051): the export's format version 4: the transactions table gains `share_exchange_id` and `value_received` and a share exchange's three types, its given side's lots are in `lots`, and the mapper leaves the three types not imported. No command changed.
 - 2026-11-07 — #509 (EXP): `export_portfolio` with `ExportFormat` and `ExportReport`; errors `FolderUnavailable`, `WriteFailed`, `DatabaseError`.

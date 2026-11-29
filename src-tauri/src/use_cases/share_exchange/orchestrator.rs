@@ -34,6 +34,11 @@ pub struct ShareExchangeRequest {
     pub value_rate: Option<i64>,
     /// Note carried by every part.
     pub note: Option<String>,
+    /// SHX-010B — a spin-off: the original kept, `quantity_given` none or 0, else refused.
+    pub spin_off: bool,
+    /// SHX-010B — a spin-off's percentage of the original's cost moved (millionths of a
+    /// percent); none moves nothing.
+    pub spin_off_percentage: Option<i64>,
 }
 
 /// What a share exchange is corrected with (SHX-030): everything but its assets, as
@@ -56,6 +61,11 @@ pub struct ShareExchangeCorrection {
     pub value_rate: Option<i64>,
     /// Note carried by every part.
     pub note: Option<String>,
+    /// SHX-010B — a spin-off: the original kept, `quantity_given` none or 0, else refused.
+    pub spin_off: bool,
+    /// SHX-010B — a spin-off's percentage of the original's cost moved (millionths of a
+    /// percent); none moves nothing.
+    pub spin_off_percentage: Option<i64>,
 }
 
 /// Why an agent's share exchange was not recorded and marked (AGT-049).
@@ -183,6 +193,8 @@ impl ShareExchangeUseCase {
             value_received: correction.value_received,
             value_rate: correction.value_rate,
             note: correction.note,
+            spin_off: correction.spin_off,
+            spin_off_percentage: correction.spin_off_percentage,
         };
         let entry = self.entry(&stored.account_id, request).await?;
         Ok(self
@@ -225,6 +237,10 @@ impl ShareExchangeUseCase {
         let given = self.exchangeable(&request.asset_given_id).await?;
         let received = self.exchangeable(&request.asset_received_id).await?;
         let currency = self.currency_of(account_id).await?;
+        // SHX-010B — a spin-off's cash part is refused before any rate is looked up for it.
+        if request.spin_off && request.cash_paid.is_some() {
+            return Err(AccountError::SpinOffWithCash.into());
+        }
         let cash_paid = match request.cash_paid {
             // SHX-010 — a rate for a cash part the exchange does not have is refused.
             None if request.cash_rate.is_some() => {
@@ -291,6 +307,8 @@ impl ShareExchangeUseCase {
             value_received,
             value_rate,
             note: request.note,
+            spin_off: request.spin_off,
+            spin_off_percentage: request.spin_off_percentage,
         })
     }
 

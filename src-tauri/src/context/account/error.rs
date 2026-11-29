@@ -156,6 +156,23 @@ pub enum AccountError {
     /// No share exchange with the given id exists (SHX-040, SHX-050).
     #[error("Share exchange not found")]
     ShareExchangeNotFound,
+    /// A spin-off's percentage not above 0, above 100 or with more than four decimals
+    /// (SHX-010B).
+    #[error("A spin-off's percentage is above 0, at most 100, with at most four decimals")]
+    SpinOffPercentageOutOfRange,
+    /// A spin-off given a cash part (SHX-010B).
+    #[error("A spin-off has no cash part")]
+    SpinOffWithCash,
+    /// A spin-off given a quantity given up (SHX-010B).
+    #[error("A spin-off gives up no shares")]
+    SpinOffWithQuantityGiven,
+    /// A spin-off's percentage given to an exchange that gives up shares (SHX-010B).
+    #[error("Only a spin-off takes a percentage of the cost")]
+    SpinOffPercentageWithoutSpinOff,
+    /// A correction turning a spin-off into an exchange that gives up shares, or the reverse
+    /// (SHX-030B).
+    #[error("A spin-off stays a spin-off and an exchange an exchange")]
+    ShareExchangeKindChanged,
     /// No transaction with the given ID exists within this account.
     #[error("Transaction not found")]
     TransactionNotFound,

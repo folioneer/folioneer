@@ -1740,6 +1740,16 @@ impl Account {
         if given.asset_id == received_asset {
             return Err(AccountError::ShareExchangeSameAsset.into());
         }
+        // SHX-030B — a correction keeps the exchange's kind: a spin-off stays a spin-off.
+        if let Some(stored) = self
+            .share_exchange_parts(share_exchange_id)
+            .into_iter()
+            .find(|t| t.transaction_type == TransactionType::ShareExchangeGiven)
+        {
+            if stored.is_spin_off_given() != given.is_spin_off_given() {
+                return Err(AccountError::ShareExchangeKindChanged.into());
+            }
+        }
         let before = self.transactions.clone();
         let previous: Vec<String> = self
             .share_exchange_parts(share_exchange_id)
@@ -1754,7 +1764,14 @@ impl Account {
             .cloned()
             .collect();
         let held = Self::quantity_held_as_of(&others, &given.asset_id, &given.date);
-        Self::ensure_held(held, given.quantity)?;
+        if given.is_spin_off_given() {
+            // SHX-012A — the original is held on a spin-off's date.
+            if held <= 0 {
+                return Err(AccountError::ClosedPosition.into());
+            }
+        } else {
+            Self::ensure_held(held, given.quantity)?;
+        }
         let unheld_given = self.dividends_before_holding(&given.asset_id);
         let unheld_received = self.dividends_before_holding(&received_asset);
         self.transactions
@@ -1933,13 +1950,18 @@ impl Account {
             cash.as_ref().map(|c| c.total_amount),
             value,
         );
-        let lots_received = super::share_exchange::lots_received(
-            &taken,
-            given.quantity,
-            received.quantity,
-            cost_given,
-            figures.cost_received,
-        );
+        let lots_received = if given.is_spin_off_given() {
+            // SHX-023A — a spin-off: one lot for each lot of the original.
+            super::share_exchange::lots_of_a_spin_off(&taken, received.quantity, cost_given)
+        } else {
+            super::share_exchange::lots_received(
+                &taken,
+                given.quantity,
+                received.quantity,
+                cost_given,
+                figures.cost_received,
+            )
+        };
 
         let mut updated = Vec::new();
         for tx in self
@@ -2501,6 +2523,33 @@ impl Account {
                 // leave at their cost (CBM-022), the cost moved kept in the map under the id;
                 // they realize nothing and, leaving nothing held, close the position as a sale
                 // does.
+                // SHX-020A / SHX-012A — a spin-off's given side takes no units and moves the
+                // percentage of the cost, lot by lot under FIFO; the original must still be
+                // held at its date. It closes nothing.
+                TransactionType::ShareExchangeGiven if t.is_spin_off_given() => {
+                    if enforced && basis.quantity() <= 0 {
+                        return Err(AccountError::CascadingOversell.into());
+                    }
+                    let taken = basis.lower(t.spin_off_percentage.unwrap_or(0));
+                    if !basis.last_takes().is_empty() {
+                        // EXP-026 / SHX-053 — the export's lots: no units taken, the cost
+                        // given; the lots carried keep the units held for SHX-023A.
+                        let exported = basis
+                            .last_takes()
+                            .iter()
+                            .map(|take| LotTake {
+                                quantity: 0,
+                                ..take.clone()
+                            })
+                            .collect();
+                        takes.insert(t.id.clone(), exported);
+                        carried.insert(
+                            t.id.clone(),
+                            CarriedLot::taken(basis.last_takes(), taken.cost),
+                        );
+                    }
+                    pnl_map.insert(t.id.clone(), taken.cost);
+                }
                 TransactionType::TransferOut | TransactionType::ShareExchangeGiven => {
                     if beyond(&basis, t) {
                         return Err(AccountError::CascadingOversell.into());

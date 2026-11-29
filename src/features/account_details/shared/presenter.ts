@@ -852,8 +852,14 @@ export function shareExchangeErrorToI18n(
         },
         onQuantity: false,
       };
-    // PartOfShareExchange answers a part corrected alone (SHX-031), never this form.
+    // PartOfShareExchange answers a part corrected alone (SHX-031), never this form; the
+    // spin-off's refusals (SHX-010B, SHX-030B) need the spin-off's form, which sends none yet.
     case "PartOfShareExchange":
+    case "SpinOffPercentageOutOfRange":
+    case "SpinOffWithCash":
+    case "SpinOffWithQuantityGiven":
+    case "SpinOffPercentageWithoutSpinOff":
+    case "ShareExchangeKindChanged":
     case "NegativeQuantity":
     case "NegativeAveragePrice":
       return { message: { key: "error.Unknown" }, onQuantity: false };

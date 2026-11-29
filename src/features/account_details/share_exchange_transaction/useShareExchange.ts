@@ -160,6 +160,9 @@ export function useShareExchange({
       value_received: value,
       value_rate: valueRate,
       note: formData.note || null,
+      // SHX-010B — the window records no spin-off yet: an exchange gives up its shares.
+      spin_off: false,
+      spin_off_percentage: null,
     };
   }, [
     accountId,
@@ -240,6 +243,8 @@ export function useShareExchange({
               value_received: dto.value_received,
               value_rate: dto.value_rate,
               note: dto.note,
+              spin_off: false,
+              spin_off_percentage: null,
             })
           : await accountDetailsGateway.recordShareExchange(dto);
         if (result.status === "error") {

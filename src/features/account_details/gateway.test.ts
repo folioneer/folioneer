@@ -63,6 +63,7 @@ describe("accountDetailsGateway — openHolding", () => {
       dividend_amount: null,
       share_exchange_id: null,
       value_received: null,
+      spin_off_percentage: null,
     };
     // bindings.ts wraps the TAURI_INVOKE result in { status: "ok", data: ... }
     mockInvoke.mockResolvedValue(mockTransaction);
@@ -282,6 +283,7 @@ describe("accountDetailsGateway — recordDeposit (CSH-022)", () => {
       dividend_amount: null,
       share_exchange_id: null,
       value_received: null,
+      spin_off_percentage: null,
     };
     mockInvoke.mockResolvedValue(mockTransaction);
 
@@ -414,6 +416,7 @@ describe("accountDetailsGateway — recordWithdrawal (CSH-032)", () => {
       dividend_amount: null,
       share_exchange_id: null,
       value_received: null,
+      spin_off_percentage: null,
     };
     mockInvoke.mockResolvedValue(mockTransaction);
 
@@ -567,6 +570,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       dividend_amount: null,
       share_exchange_id: null,
       value_received: null,
+      spin_off_percentage: null,
     };
     mockInvoke.mockResolvedValue(mockTransaction);
 
@@ -767,6 +771,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       dividend_amount: null,
       share_exchange_id: null,
       value_received: null,
+      spin_off_percentage: null,
     };
     mockInvoke.mockResolvedValue(mockTransaction);
 

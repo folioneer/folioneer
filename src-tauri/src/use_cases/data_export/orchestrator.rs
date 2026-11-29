@@ -95,6 +95,7 @@ const TRANSACTION_COLUMNS: &[&str] = &[
     "transfer_id",
     "share_exchange_id",
     "value_received",
+    "spin_off_percentage",
     "added_deposit",
     "note",
     "entered_at",
@@ -616,6 +617,13 @@ fn transaction_row(
             transaction
                 .value_received
                 .filter(|_| kind == ShareExchangeReceived)
+                .map(money),
+        ),
+        // SHX-053 — a spin-off's percentage, in percent, on its given side.
+        figure(
+            transaction
+                .spin_off_percentage
+                .filter(|_| kind == ShareExchangeGiven)
                 .map(money),
         ),
         Cell::Flag(transaction.added_deposit),

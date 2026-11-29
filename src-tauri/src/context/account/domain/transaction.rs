@@ -178,6 +178,11 @@ pub struct Transaction {
     /// date in the received asset's currency (micro-units); `None` on every other transaction.
     #[serde(default)]
     pub value_received: Option<i64>,
+    /// SHX-010B — on a spin-off's given side, the percentage of the original's cost the
+    /// company published, in millionths of a percent; `None` on every other transaction, on a
+    /// spin-off given none, and on a change written before data format 22 (SYN-038).
+    #[serde(default)]
+    pub spin_off_percentage: Option<i64>,
 }
 
 /// A transaction as a surface reads it: its fields, with `quantity` as decimal text
@@ -225,6 +230,9 @@ pub struct TransactionView {
     pub share_exchange_id: Option<String>,
     /// SHX-011 — on a received side, the value of one share received (micro-units).
     pub value_received: Option<i64>,
+    /// SHX-010B — on a spin-off's given side, the percentage of the original's cost moved
+    /// (millionths of a percent).
+    pub spin_off_percentage: Option<i64>,
 }
 
 impl From<&Transaction> for TransactionView {
@@ -250,6 +258,7 @@ impl From<&Transaction> for TransactionView {
             dividend_amount: transaction.dividend_amount,
             share_exchange_id: transaction.share_exchange_id.clone(),
             value_received: transaction.value_received,
+            spin_off_percentage: transaction.spin_off_percentage,
         }
     }
 }
@@ -309,6 +318,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
+            spin_off_percentage: None,
         }
         .with_figure_in_its_field())
     }
@@ -362,6 +372,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
+            spin_off_percentage: None,
         }
         .with_figure_in_its_field())
     }
@@ -518,6 +529,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
+            spin_off_percentage: None,
         })
     }
 
@@ -593,6 +605,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
+            spin_off_percentage: None,
         })
     }
 
@@ -658,6 +671,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
+            spin_off_percentage: None,
         })
     }
 
@@ -740,6 +754,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
+            spin_off_percentage: None,
         })
     }
 
@@ -799,6 +814,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
+            spin_off_percentage: None,
         })
     }
 
@@ -852,6 +868,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
+            spin_off_percentage: None,
         })
     }
 
@@ -987,6 +1004,18 @@ impl Transaction {
         self
     }
 
+    /// SHX-010B — the spin-off percentage this transaction was stored with (its given side's).
+    pub fn with_spin_off_percentage(mut self, spin_off_percentage: Option<i64>) -> Self {
+        self.spin_off_percentage = spin_off_percentage;
+        self
+    }
+
+    /// SHX entity — whether this is a spin-off's given side: a given side with no quantity,
+    /// which no other given side can be (SHX-010 refuses a quantity given of 0).
+    pub fn is_spin_off_given(&self) -> bool {
+        self.transaction_type == TransactionType::ShareExchangeGiven && self.quantity == 0
+    }
+
     /// Whether this transaction is a part of a share exchange (SHX entity).
     pub fn is_share_exchange_part(&self) -> bool {
         self.share_exchange_id.is_some()
@@ -1107,6 +1136,7 @@ impl Transaction {
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
+            spin_off_percentage: None,
         }
     }
 

@@ -313,7 +313,7 @@ async fn exp_032_the_json_file_holds_every_table() {
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
     assert_eq!(value["format"], "folioneer-export");
-    assert_eq!(value["version"], 4);
+    assert_eq!(value["version"], 5);
     assert_eq!(value["accounts"].as_array().map(Vec::len), Some(2));
     assert_eq!(value["transactions"].as_array().map(Vec::len), Some(8));
     let deposit = &value["transactions"][0];
@@ -577,7 +577,7 @@ async fn exp_031_an_account_s_holder_is_exported_in_both_formats() {
         .expect("exported");
     let written = read(Path::new(&json.written_to));
     let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
-    assert_eq!(value["version"], 4);
+    assert_eq!(value["version"], 5);
     assert_eq!(value["accounts"][0]["name"], "Joint");
     assert_eq!(value["accounts"][0]["holder"], "Alice, Bob");
     assert_eq!(value["accounts"][1]["holder"], serde_json::Value::Null);
@@ -627,7 +627,7 @@ async fn exp_027_the_exchange_rates_are_exported() {
         .expect("exported");
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
-    assert_eq!(value["version"], 4);
+    assert_eq!(value["version"], 5);
     let rates: Vec<(String, String, String, String)> = value["rates"]
         .as_array()
         .expect("rates")
@@ -844,6 +844,8 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
                 value_received: Some(micro(250)),
                 value_rate: Some(800_000),
                 note: None,
+                spin_off: false,
+                spin_off_percentage: None,
             },
         )
         .await
@@ -961,11 +963,91 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
         .expect("exported");
     let header = read(&Path::new(&csv.written_to).join("transactions.csv"));
     assert!(
-        header
-            .lines()
-            .next()
-            .expect("a header")
-            .contains(",transfer_id,share_exchange_id,value_received,added_deposit,"),
-        "the two columns after transfer_id"
+        header.lines().next().expect("a header").contains(
+            ",transfer_id,share_exchange_id,value_received,spin_off_percentage,added_deposit,"
+        ),
+        "the three columns after transfer_id (SHX-053)"
     );
+}
+
+// SHX-053 / EXP-031 — a spin-off's percentage is exported on its given side, in percent, and
+// on no other part.
+#[tokio::test]
+async fn exp_031_a_spin_off_is_exported_with_its_percentage() {
+    use folioneer_lib::use_cases::share_exchange::{ShareExchangeRequest, ShareExchangeUseCase};
+    let p = portfolio().await;
+    let old = asset(&p, "Old Co", "OLD", "FR0000120073").await;
+    let new = asset(&p, "New Co", "NEW", "US0378331005").await;
+    let depot = p
+        .accounts
+        .create_classified(
+            "Depot".into(),
+            String::new(),
+            "EUR".into(),
+            false,
+            Some("DE".into()),
+            None,
+        )
+        .await
+        .expect("account")
+        .id;
+    p.recording
+        .record_deposit(&depot, "2024-01-02".into(), micro(10_000), None)
+        .await
+        .expect("deposit");
+    buy(&p, &depot, &old, "2024-02-01", 10, 50, 0).await;
+    ShareExchangeUseCase::new(p.accounts.clone(), p.assets.clone(), p.currencies.clone())
+        .record_share_exchange(
+            &depot,
+            ShareExchangeRequest {
+                asset_given_id: old,
+                asset_received_id: new,
+                date: "2024-06-01".into(),
+                quantity_given: 0,
+                quantity_received: from_surface(micro(4)),
+                cash_paid: None,
+                cash_rate: None,
+                value_received: None,
+                value_rate: None,
+                note: None,
+                spin_off: true,
+                spin_off_percentage: Some(12_500_000),
+            },
+        )
+        .await
+        .expect("spun off");
+    let out = tempfile::tempdir().expect("folder");
+    let report = p
+        .export
+        .export(ExportFormat::Json, out.path())
+        .await
+        .expect("exported");
+    let value: serde_json::Value =
+        serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
+    let transactions = value["transactions"].as_array().expect("transactions");
+    let of = |kind: &str| {
+        transactions
+            .iter()
+            .find(|t| t["type"] == kind)
+            .unwrap_or_else(|| panic!("no {kind}"))
+            .clone()
+    };
+    let given = of("ShareExchangeGiven");
+    assert_eq!(given["spin_off_percentage"], "12.5");
+    assert_eq!(given["quantity"], "0");
+    assert_eq!(given["total_amount"], "62.5");
+    assert_eq!(
+        of("ShareExchangeReceived")["spin_off_percentage"],
+        serde_json::Value::Null
+    );
+    // EXP-026 — its given side's lot: no units taken, the cost it gave.
+    let lots: Vec<&serde_json::Value> = value["lots"]
+        .as_array()
+        .expect("lots")
+        .iter()
+        .filter(|lot| lot["transaction_id"] == given["id"])
+        .collect();
+    assert_eq!(lots.len(), 1);
+    assert_eq!(lots[0]["quantity_taken"], "0");
+    assert_eq!(lots[0]["cost_taken"], "62.5");
 }

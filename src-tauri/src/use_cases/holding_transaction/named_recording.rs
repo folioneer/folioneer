@@ -2197,6 +2197,18 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
             "the value of the shares received converts to nothing".to_string()
         }
         AccountError::ShareExchangeNotFound => "the share exchange no longer exists".to_string(),
+        AccountError::SpinOffPercentageOutOfRange => {
+            "the spin-off's percentage is above 0, at most 100, with at most four decimals"
+                .to_string()
+        }
+        AccountError::SpinOffWithCash => "a spin-off has no cash part".to_string(),
+        AccountError::SpinOffWithQuantityGiven => "a spin-off gives up no shares".to_string(),
+        AccountError::SpinOffPercentageWithoutSpinOff => {
+            "only a spin-off takes a percentage of the cost".to_string()
+        }
+        AccountError::ShareExchangeKindChanged => {
+            "a spin-off cannot become an exchange that gives up shares, nor the reverse".to_string()
+        }
         AccountError::ShareExchangeRateWithoutValue => {
             "a share exchange without a value of the shares received takes no rate for it"
                 .to_string()
