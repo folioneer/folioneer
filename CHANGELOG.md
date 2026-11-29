@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0] - 2026-11-29
+
+### Added
+
+- [agent] an AI agent records a merger or an acquisition, the cost moving to the shares received
+
+### Fixed
+
+- [account] deleting an account removes it and everything it holds at once, or nothing
+- [price] a fetched price or rate past a trillion is skipped, and a figure computed past it refused
+- [sync] a change from another computer left waiting since an earlier update is applied at the next sync
+- [sync] saving a change while a sync applies another computer's changes no longer fails either side
+
 ## [0.23.0] - 2026-11-28
 
 ### Added
