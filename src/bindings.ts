@@ -879,6 +879,28 @@ async sellHolding(dto: SellHoldingDTO) : Promise<Result<Transaction, AccountErro
 }
 },
 /**
+ * Records a Fraction: the fraction sold for its cash, as a sale's quantity leaves (FRA-020).
+ */
+async recordFraction(dto: FractionDTO) : Promise<Result<Transaction, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("record_fraction", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Removes every line of an account's operation group, in one write (FRA-041).
+ */
+async removeOperationGroup(accountId: string, operationGroupId: string) : Promise<Result<null, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_operation_group", { accountId, operationGroupId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Checks a transaction draft without writing anything (TRX-062): the unit price and total
  * recording it would store, or the first problem as a code the form displays.
  */
@@ -1892,6 +1914,18 @@ export type AccountError =
  * (SHX-030B).
  */
 { code: "ShareExchangeKindChanged" } | 
+/**
+ * A Fraction of one share or more (FRA-010).
+ */
+{ code: "FractionNotBelowOneShare" } | 
+/**
+ * A Fraction corrected with fees or a rate other than one (FRA-030).
+ */
+{ code: "FractionWithFeesOrRate" } | 
+/**
+ * No line carries the operation group any more (FRA-041).
+ */
+{ code: "OperationGroupNotFound" } | 
 /**
  * No transaction with the given ID exists within this account.
  */
@@ -4202,6 +4236,38 @@ export type FolderProblem =
  */
 "IoFailure"
 /**
+ * Parameters for recording a Fraction (FRA-010).
+ */
+export type FractionDTO = { 
+/**
+ * Account where the fraction was sold.
+ */
+account_id: string; 
+/**
+ * The asset whose fraction was sold.
+ */
+asset_id: string; 
+/**
+ * The day it was paid (YYYY-MM-DD).
+ */
+date: string; 
+/**
+ * The fraction, below one share, as decimal text.
+ */
+quantity: string; 
+/**
+ * The cash credited, in the account's currency (micro-units).
+ */
+cash: number; 
+/**
+ * The operation group it was recorded with, if any (FRA-012).
+ */
+operation_group_id: string | null; 
+/**
+ * Optional user note.
+ */
+note: string | null }
+/**
  * Parameters for recording a zero-cost free-share distribution from a held
  * distributing asset (FSD-020). No amount, no unit price, no exchange rate,
  * no fees — no money changes hands.
@@ -4837,7 +4903,7 @@ transfer_account_id: string | null;
  */
 share_exchange_asset_id: string | null; 
 /**
- * SHX-052A — whether this row is a part of a spin-off (#524's journal labels).
+ * SHX-052A — true on both parts of a spin-off; false otherwise.
  */
 share_exchange_spin_off: boolean }
 /**
@@ -7139,7 +7205,11 @@ value_received: number | null;
  * SHX-010B — on a spin-off's given side, the percentage of the original's cost moved
  * (millionths of a percent).
  */
-spin_off_percentage: number | null }
+spin_off_percentage: number | null; 
+/**
+ * FRA-050 — the operation group this line was recorded with, if any.
+ */
+operation_group_id: string | null }
 /**
  * A transaction draft as the window sends it: the quantity as decimal text (TRX-024B); a
  * dividend's draft carries its amount there, which is money (TRX-062).
@@ -7359,7 +7429,13 @@ export type TransactionType =
  * The cash part of a share exchange, on the asset given up: the cash paid credits the
  * account and realizes what exceeds its share of the cost given up (SHX-021).
  */
-"ShareExchangeCash"
+"ShareExchangeCash" | 
+/**
+ * A fraction of a share the broker sold for cash after its operation: the fraction
+ * leaves at its cost as a sale's quantity, the cash credited, the rest realized
+ * (FRA-020, FRA-021).
+ */
+"Fraction"
 /**
  * Parameters for recording a transfer (TRF-011).
  */

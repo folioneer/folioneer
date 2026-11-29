@@ -165,6 +165,7 @@ const editWithdrawal = {
   share_exchange_id: null,
   value_received: null,
   spin_off_percentage: null,
+  operation_group_id: null,
 } as const;
 
 describe("useWithdrawalTransaction — edit mode (CSH-111)", () => {

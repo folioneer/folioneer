@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE transactions SET account_id = ?, asset_id = ?, transaction_type = ?,\n                               date = ?, quantity = ?, unit_price = ?, exchange_rate = ?, fees = ?,\n                               total_amount = ?, note = ?, realized_pnl = ?, write_off_reason = ?,\n                               transfer_id = ?, added_deposit = ?, split_factor = ?,\n                               dividend_amount = ?, carried_lots = ?, share_exchange_id = ?,\n                               value_received = ?, spin_off_percentage = ?, operation_group_id = ?\n                           WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 22
+    },
+    "nullable": []
+  },
+  "hash": "59e5f861548069d932fbeb902c0a4c2ebfbe6c95ae510a640cb7a725f21a2931"
+}

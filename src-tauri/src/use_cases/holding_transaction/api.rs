@@ -95,6 +95,25 @@ pub struct SellHoldingDTO {
     pub note: Option<String>,
 }
 
+/// Parameters for recording a Fraction (FRA-010).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct FractionDTO {
+    /// Account where the fraction was sold.
+    pub account_id: String,
+    /// The asset whose fraction was sold.
+    pub asset_id: String,
+    /// The day it was paid (YYYY-MM-DD).
+    pub date: String,
+    /// The fraction, below one share, as decimal text.
+    pub quantity: String,
+    /// The cash credited, in the account's currency (micro-units).
+    pub cash: i64,
+    /// The operation group it was recorded with, if any (FRA-012).
+    pub operation_group_id: Option<String>,
+    /// Optional user note.
+    pub note: Option<String>,
+}
+
 /// Parameters for correcting an existing transaction.
 /// `asset_id` is immutable — taken from the existing transaction.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -198,6 +217,39 @@ pub async fn sell_holding(
     )
     .await
     .map(|transaction| TransactionView::from(&transaction))
+}
+
+/// Records a Fraction: the fraction sold for its cash, as a sale's quantity leaves (FRA-020).
+#[tauri::command]
+#[specta::specta]
+pub async fn record_fraction(
+    uc: State<'_, HoldingTransactionUseCase>,
+    dto: FractionDTO,
+) -> Result<TransactionView, AccountError> {
+    let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
+    uc.record_fraction(
+        &dto.account_id,
+        dto.asset_id,
+        dto.date,
+        quantity,
+        dto.cash,
+        dto.operation_group_id,
+        dto.note,
+    )
+    .await
+    .map(|transaction| TransactionView::from(&transaction))
+}
+
+/// Removes every line of an account's operation group, in one write (FRA-041).
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_operation_group(
+    uc: State<'_, HoldingTransactionUseCase>,
+    account_id: String,
+    operation_group_id: String,
+) -> Result<(), AccountError> {
+    uc.remove_operation_group(&account_id, &operation_group_id)
+        .await
 }
 
 /// Corrects an existing transaction and recalculates the affected holding

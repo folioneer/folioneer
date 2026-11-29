@@ -715,6 +715,45 @@ impl HoldingTransactionUseCase {
             .await
     }
 
+    /// FRA-010 to FRA-023 — records a Fraction; an archived asset is refused as a sale's is
+    /// (SEL-037).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn record_fraction(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        quantity: i64,
+        cash: i64,
+        operation_group_id: Option<String>,
+        note: Option<String>,
+    ) -> Result<Transaction, AccountError> {
+        self.ensure_sellable(account_id, &asset_id).await?;
+        self.ensure_cash_for(account_id, "record_fraction").await?;
+        self.account_service
+            .record_fraction(
+                account_id,
+                asset_id,
+                date,
+                quantity,
+                cash,
+                operation_group_id,
+                note,
+            )
+            .await
+    }
+
+    /// FRA-041 — removes every line of an account's operation group, in one write.
+    pub async fn remove_operation_group(
+        &self,
+        account_id: &str,
+        operation_group_id: &str,
+    ) -> Result<(), AccountError> {
+        self.account_service
+            .remove_operation_group(account_id, operation_group_id)
+            .await
+    }
+
     /// TRX-024B — a quantity a surface sent as decimal text to correct `transaction_id`, as
     /// stored; a transaction that does not exist is refused by the correction, as it was.
     pub async fn stored_correction_quantity(

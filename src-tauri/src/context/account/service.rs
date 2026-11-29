@@ -1064,6 +1064,46 @@ impl AccountService {
         Ok(tx)
     }
 
+    /// FRA-010 to FRA-023 — records a Fraction: the fraction sold for `cash` credited, as a
+    /// sale's quantity leaves, optionally in an operation group.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn record_fraction(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        quantity: i64,
+        cash: i64,
+        operation_group_id: Option<String>,
+        note: Option<String>,
+    ) -> Result<Transaction, AccountError> {
+        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "record_fraction");
+        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let tx = account
+            .record_fraction(asset_id, date, quantity, cash, operation_group_id, note)
+            .map_err(to_holding_tx_error)?
+            .clone();
+        save_account(&*self.account_repo, &mut account).await?;
+        self.emit_transaction_updated();
+        Ok(tx)
+    }
+
+    /// FRA-041 — removes every line of the account in the operation group, in one write.
+    pub async fn remove_operation_group(
+        &self,
+        account_id: &str,
+        operation_group_id: &str,
+    ) -> Result<(), AccountError> {
+        info!(target: BACKEND, account_id = %account_id, operation_group_id = %operation_group_id, "remove_operation_group");
+        let mut account = load_account(&*self.account_repo, account_id).await?;
+        account
+            .remove_operation_group(operation_group_id)
+            .map_err(to_holding_tx_error)?;
+        save_account(&*self.account_repo, &mut account).await?;
+        self.emit_transaction_updated();
+        Ok(())
+    }
+
     /// Corrects an existing transaction and recalculates the affected holding
     /// (TRX-031, SEL-031, TRX-061, SEL-051).
     ///
@@ -3430,6 +3470,24 @@ pub trait AccountServiceContract: Send + Sync {
         total_amount: Option<i64>,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError>;
+    /// See [`AccountService::record_fraction`].
+    #[allow(clippy::too_many_arguments)]
+    async fn record_fraction(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        quantity: i64,
+        cash: i64,
+        operation_group_id: Option<String>,
+        note: Option<String>,
+    ) -> StdResult<Transaction, AccountError>;
+    /// See [`AccountService::remove_operation_group`].
+    async fn remove_operation_group(
+        &self,
+        account_id: &str,
+        operation_group_id: &str,
+    ) -> StdResult<(), AccountError>;
     /// Corrects an existing transaction and recalculates the affected holding
     /// (TRX-031, SEL-031, TRX-061, SEL-051).
     #[allow(clippy::too_many_arguments)]
@@ -4027,6 +4085,37 @@ impl AccountServiceContract for AccountService {
             note,
         )
         .await
+    }
+
+    async fn record_fraction(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        quantity: i64,
+        cash: i64,
+        operation_group_id: Option<String>,
+        note: Option<String>,
+    ) -> StdResult<Transaction, AccountError> {
+        AccountService::record_fraction(
+            self,
+            account_id,
+            asset_id,
+            date,
+            quantity,
+            cash,
+            operation_group_id,
+            note,
+        )
+        .await
+    }
+
+    async fn remove_operation_group(
+        &self,
+        account_id: &str,
+        operation_group_id: &str,
+    ) -> StdResult<(), AccountError> {
+        AccountService::remove_operation_group(self, account_id, operation_group_id).await
     }
 
     async fn sell_holding(

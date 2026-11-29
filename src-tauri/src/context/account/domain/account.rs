@@ -616,6 +616,13 @@ impl Account {
             note,
             None, // realized_pnl computed below
         )?;
+        self.place_sale(tx)
+    }
+
+    /// SEL-020 to SEL-024 — places a sale or a Fraction (FRA-020, FRA-021): its asset replayed
+    /// with the realized result attached, and the cash credited.
+    fn place_sale(&mut self, tx: Transaction) -> Result<&Transaction> {
+        let asset_id = tx.asset_id.clone();
         self.transactions.push(tx);
 
         let pair_txs: Vec<&Transaction> = self
@@ -647,6 +654,47 @@ impl Account {
         self.transactions
             .last()
             .ok_or_else(|| anyhow!("BUG: tx list empty after push in account {}", self.id))
+    }
+
+    /// FRA-010 / FRA-011 / FRA-020 — a Fraction: `quantity`, below one share, sold for `cash`
+    /// credited in the account's currency, as a sale's quantity leaves (no fees, a rate of
+    /// one), optionally in the operation group `operation_group_id` (FRA-012).
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_fraction(
+        &mut self,
+        asset_id: String,
+        date: String,
+        quantity: i64,
+        cash: i64,
+        operation_group_id: Option<String>,
+        note: Option<String>,
+    ) -> Result<&Transaction> {
+        Self::ensure_tradable(&asset_id)?;
+        if quantity <= 0 {
+            return Err(AccountError::QuantityNotPositive.into());
+        }
+        if quantity >= QUANTITY_UNIT as i64 {
+            return Err(AccountError::FractionNotBelowOneShare.into());
+        }
+        let held = Self::quantity_held_as_of(&self.transactions, &asset_id, &date);
+        Self::ensure_held(held, quantity)?;
+        let (unit_price, total_amount) =
+            Self::derive_sell_from_total(cash, quantity, super::share_exchange::RATE_OF_ONE, 0)?;
+        let tx = Transaction::new(
+            self.id.clone(),
+            asset_id,
+            TransactionType::Fraction,
+            date,
+            quantity,
+            unit_price,
+            super::share_exchange::RATE_OF_ONE,
+            0,
+            total_amount,
+            note,
+            None,
+        )?
+        .with_operation_group_id(operation_group_id);
+        self.place_sale(tx)
     }
 
     /// Corrects the fields of an existing transaction and recalculates the affected holding
@@ -696,6 +744,17 @@ impl Account {
         let created_at = existing.created_at.clone();
         // IMP-051A — a corrected deposit stays an added deposit.
         let added_deposit = existing.added_deposit;
+        // FRA-030 — a corrected line keeps the operation group it was recorded with.
+        let operation_group_id = existing.operation_group_id.clone();
+        // FRA-030 — a corrected Fraction stays below one share, at a rate of one, with no fees.
+        if tx_type == TransactionType::Fraction {
+            if quantity >= QUANTITY_UNIT as i64 {
+                return Err(AccountError::FractionNotBelowOneShare.into());
+            }
+            if exchange_rate != super::share_exchange::RATE_OF_ONE || fees != 0 {
+                return Err(AccountError::FractionWithFeesOrRate.into());
+            }
+        }
 
         let updated_tx = if tx_type == TransactionType::FreeShares {
             // FSD-040 — the zero-cost convention carries total_amount = 0, which the
@@ -772,14 +831,14 @@ impl Account {
                 }
                 // SEL-051 — the typed net proceeds are ground truth: stored
                 // verbatim, unit price derived from them (same validation as SEL-050).
-                (TransactionType::Sell, Some(total)) => {
+                (TransactionType::Sell | TransactionType::Fraction, Some(total)) => {
                     Self::derive_sell_from_total(total, quantity, exchange_rate, fees)?
                 }
                 (TransactionType::Purchase, None) => (
                     unit_price,
                     Self::compute_purchase_total(quantity, unit_price, exchange_rate, fees),
                 ),
-                (TransactionType::Sell, None) => (
+                (TransactionType::Sell | TransactionType::Fraction, None) => (
                     unit_price,
                     Self::compute_sell_total(quantity, unit_price, exchange_rate, fees),
                 ),
@@ -836,7 +895,10 @@ impl Account {
             .with_added_deposit(added_deposit)
         };
 
-        self.splice_correction(tx_id, updated_tx)
+        self.splice_correction(
+            tx_id,
+            updated_tx.with_operation_group_id(operation_group_id),
+        )
     }
 
     /// Puts a corrected transaction in the place of the one it corrects and replays what it
@@ -847,7 +909,10 @@ impl Account {
 
         // SEL-030 / WOF-030 — a sale or a write-off is refused as its recording is, against
         // what was held just before it in the replay order, itself left out.
-        if matches!(tx_type, TransactionType::Sell | TransactionType::WriteOff) {
+        if matches!(
+            tx_type,
+            TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff
+        ) {
             let before: Vec<Transaction> = self
                 .transactions
                 .iter()
@@ -916,7 +981,7 @@ impl Account {
             {
                 if matches!(
                     tx.transaction_type,
-                    TransactionType::Sell | TransactionType::WriteOff
+                    TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff
                 ) {
                     tx.realized_pnl = pnl_map.get(&tx.id).copied();
                     if tx.id != tx_id {
@@ -1021,7 +1086,9 @@ impl Account {
                 t.asset_id == asset_id
                     && matches!(
                         t.transaction_type,
-                        TransactionType::Sell | TransactionType::WriteOff
+                        TransactionType::Sell
+                            | TransactionType::Fraction
+                            | TransactionType::WriteOff
                     )
             }) {
                 tx.realized_pnl = pnl_map.get(&tx.id).copied();
@@ -1606,7 +1673,7 @@ impl Account {
             .filter(|t| t.asset_id == asset_id && t.transfer_id.as_deref() != Some(transfer_id))
         {
             let changed = match tx.transaction_type {
-                TransactionType::Sell | TransactionType::WriteOff => {
+                TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff => {
                     let pnl = pnl_map.get(&tx.id).copied();
                     let changed = tx.realized_pnl != pnl;
                     tx.realized_pnl = pnl;
@@ -1839,6 +1906,75 @@ impl Account {
             .collect();
         self.transactions
             .retain(|t| t.share_exchange_id.as_deref() != Some(share_exchange_id));
+        let settled = (|| -> Result<Vec<Holding>> {
+            let mut holdings = Vec::new();
+            for (asset, already) in &unheld {
+                self.ensure_dividends_follow_holding(asset, already)?;
+                let pair_txs: Vec<&Transaction> = self
+                    .transactions
+                    .iter()
+                    .filter(|t| &t.asset_id == asset)
+                    .collect();
+                let (holding, pnl_map) = self.recalculate_holding(asset, &pair_txs)?;
+                self.refresh_leaving(asset, &pnl_map, "");
+                holdings.push(holding);
+            }
+            self.replay_cash_holding()?;
+            Ok(holdings)
+        })();
+        let holdings = match settled {
+            Ok(holdings) => holdings,
+            Err(e) => {
+                self.transactions = before;
+                return Err(e);
+            }
+        };
+        for part in parts {
+            self.pending_changes
+                .push(AccountChange::TransactionDeleted(part.id));
+        }
+        for holding in holdings {
+            self.pending_changes
+                .push(AccountChange::HoldingUpserted(holding.clone()));
+            self.upsert_holding_in_memory(holding);
+        }
+        Ok(())
+    }
+
+    /// FRA-041 — removes, in one write, every line of the account carrying the operation group
+    /// `operation_group_id` (a share exchange among them with all its parts), its holdings and
+    /// the cash replayed once with the invariants enforced on the history without the whole
+    /// group; a refusal leaves the account as it was. A group no line carries is rejected.
+    pub fn remove_operation_group(&mut self, operation_group_id: &str) -> Result<()> {
+        let exchanges: BTreeSet<String> = self
+            .transactions
+            .iter()
+            .filter(|t| t.operation_group_id.as_deref() == Some(operation_group_id))
+            .filter_map(|t| t.share_exchange_id.clone())
+            .collect();
+        let leaving = |t: &Transaction| {
+            t.operation_group_id.as_deref() == Some(operation_group_id)
+                || t.share_exchange_id
+                    .as_ref()
+                    .is_some_and(|id| exchanges.contains(id))
+        };
+        let parts: Vec<Transaction> = self
+            .transactions
+            .iter()
+            .filter(|t| leaving(t))
+            .cloned()
+            .collect();
+        if parts.is_empty() {
+            return Err(AccountError::OperationGroupNotFound.into());
+        }
+        let assets: BTreeSet<String> = parts.iter().map(|t| t.asset_id.clone()).collect();
+        let before = self.transactions.clone();
+        let unheld: Vec<(String, BTreeSet<String>)> = assets
+            .iter()
+            .map(|asset| (asset.clone(), self.dividends_before_holding(asset)))
+            .collect();
+        let ids: BTreeSet<String> = parts.iter().map(|t| t.id.clone()).collect();
+        self.transactions.retain(|t| !ids.contains(&t.id));
         let settled = (|| -> Result<Vec<Holding>> {
             let mut holdings = Vec::new();
             for (asset, already) in &unheld {
@@ -2181,7 +2317,7 @@ impl Account {
             t.asset_id == asset_id
                 && matches!(
                     t.transaction_type,
-                    TransactionType::Sell | TransactionType::WriteOff
+                    TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff
                 )
         }) {
             let realized_pnl = pnl_map.get(&tx.id).copied();
@@ -2568,7 +2704,7 @@ impl Account {
                 }
                 // SEL-024, WOF-020/021, CBM-022 — a sale realizes its proceeds minus the cost
                 // of what it took; a write-off is a sale with no proceeds.
-                TransactionType::Sell | TransactionType::WriteOff => {
+                TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff => {
                     if beyond(&basis, t) {
                         return Err(AccountError::CascadingOversell.into());
                     }
@@ -2915,6 +3051,7 @@ impl Account {
             // SHX-021 — a share exchange's cash part credits what was paid.
             TransactionType::Deposit
             | TransactionType::Sell
+            | TransactionType::Fraction
             | TransactionType::Dividend
             | TransactionType::ShareExchangeCash => CashEffect::In(transaction.total_amount),
             TransactionType::Withdrawal | TransactionType::Purchase => {
@@ -3043,7 +3180,10 @@ impl Account {
         if quantity <= 0 {
             return Err(AccountError::QuantityNotPositive);
         }
-        let sell = transaction_type == TransactionType::Sell;
+        let sell = matches!(
+            transaction_type,
+            TransactionType::Sell | TransactionType::Fraction
+        );
         let (exchange_rate, fees) = match entered {
             EnteredAmount::UnitPrice {
                 exchange_rate,

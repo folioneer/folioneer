@@ -2407,6 +2407,7 @@ fn written_values_of_every_synced_enum() -> serde_json::Value {
             TransactionType::Interest, TransactionType::WriteOff, TransactionType::TransferOut,
             TransactionType::TransferIn, TransactionType::ShareExchangeGiven,
             TransactionType::ShareExchangeReceived, TransactionType::ShareExchangeCash,
+            TransactionType::Fraction,
         ]),
         "WriteOffReason": written_values!(folioneer_lib::context::account::WriteOffReason, [
             folioneer_lib::context::account::WriteOffReason::NetworkFee,

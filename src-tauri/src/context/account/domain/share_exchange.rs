@@ -281,6 +281,7 @@ impl Transaction {
             share_exchange_id: Some(share_exchange_id.to_string()),
             value_received: None,
             spin_off_percentage: None,
+            operation_group_id: None,
         };
         let mut received = part(
             TransactionType::ShareExchangeReceived,

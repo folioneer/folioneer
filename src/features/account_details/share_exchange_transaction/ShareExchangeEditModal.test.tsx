@@ -65,6 +65,7 @@ const exchange = {
   cash_realized: 19_740_000,
   value_received: null,
   spin_off_percentage: null,
+  operation_group_id: null,
   value_rate: 1_000_000,
   spin_off: false,
   note: null,

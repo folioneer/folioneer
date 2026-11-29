@@ -523,6 +523,7 @@ fn period_bridge(
             // SHX-026 — an exchange moves value between two holdings of the account.
             TransactionType::Purchase
             | TransactionType::Sell
+            | TransactionType::Fraction
             | TransactionType::FreeShares
             | TransactionType::Interest
             | TransactionType::ManagementFee
@@ -756,7 +757,9 @@ fn holding_period_bridge(
                     account_currency,
                 ) as i128;
             }
-            TransactionType::Sell => cash_flow -= transaction.total_amount as i128,
+            TransactionType::Sell | TransactionType::Fraction => {
+                cash_flow -= transaction.total_amount as i128
+            }
             // SHX-027 — a share exchange's parts are flows of their positions at the value of
             // the shares received (the given side valued by `position_transactions`), and the
             // cash part at the cash credited, as a sale's proceeds.
@@ -1038,6 +1041,39 @@ mod period_bridge_tests {
         );
         let new = bridge(&position_transactions(&parts, "new"), true);
         assert_eq!((new.cash_flow, new.asset_flow), (0, 800_000_000));
+    }
+
+    // FRA-022 — a Fraction counts as a sale: no flow of the account, and its cash a flow out
+    // of its position.
+    #[test]
+    fn a_fraction_counts_as_a_sale_in_the_bridges() {
+        let fraction = Transaction::new(
+            "acc".to_string(),
+            "stock".to_string(),
+            TransactionType::Fraction,
+            "2024-06-01".to_string(),
+            500_000,
+            60_000_000,
+            1_000_000,
+            0,
+            30_000_000,
+            None,
+            None,
+        )
+        .expect("a fraction");
+        let span = (day("2024-01-01"), day("2024-12-31"));
+        let none = (&HashMap::new(), &RateMap::new());
+        let account = period_bridge(
+            std::slice::from_ref(&fraction),
+            none.0,
+            none.1,
+            "EUR",
+            span.0,
+            span.1,
+        );
+        assert_eq!((account.cash_flow, account.asset_flow), (0, 0));
+        let position = holding_period_bridge(&[fraction], none.0, none.1, "EUR", span.0, span.1);
+        assert_eq!((position.cash_flow, position.asset_flow), (-30_000_000, 0));
     }
 
     // PRF-084 / PRF-076 — a position's free shares and interest are earned, no flow
