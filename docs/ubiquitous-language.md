@@ -4,14 +4,15 @@ The authoritative dictionary of domain terms for this project.
 
 > ⚠️ **Every addition or change to this document MUST be individually reviewed and validated
 > by the user before it is considered confirmed.** Agents may propose additions (using status
-> `confirmed`) but MUST NOT mark any term or entry as `confirmed` without explicit user approval.
+> `proposed`) but MUST NOT mark any term or entry as `confirmed` without explicit user approval.
 
 **Rules:**
 
 - All terms MUST be agreed with the user before use in code, tests, or docs.
 - The AI agent MUST NOT invent or assume domain terms — propose and wait for confirmation.
-- Terms marked `confirmed` are proposals awaiting user validation.
-- Once confirmed, the term MUST be used consistently everywhere (code, comments, specs, UI).
+- Terms marked `proposed` await the user's validation; `confirmed` terms are validated.
+- Once confirmed, the term MUST be used consistently everywhere (code, comments, specs, logs).
+- An entry is a term of the domain's ubiquitous language, in the DDD sense: a name the code is built from — a type, a method, a variable, a table. A word a screen shows is not one: the screens' wording belongs to their mocks and the locale files (owner, 2026-11-29).
 
 ---
 
