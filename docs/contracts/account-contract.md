@@ -188,6 +188,23 @@
 | `get_transfer`      | `transfer_id: String`                                          | `TransferView`     | `TransferNotFound` (TRF-060 — unknown, or left without a side), `DatabaseError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `get_transfer_rate` | `from_account_id: String, to_account_id: String, date: String` | `Option<i64>`      | `AccountNotFound { account_id }` (TRF-061), `InvalidDate`, `DateInFuture`, `DateTooOld` (TRF-011), `DatabaseError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
+### Share Exchange
+
+> `record_share_exchange` gives one asset for another within an account, the cost moving to the
+> shares received and nothing realized but on a cash part (SHX-020 to SHX-024); it returns every
+> part. `preview_share_exchange` reads the exchange as recording it would make it, with the same
+> checks and errors, nothing written (SHX-052). `correct_share_exchange` acts on all the parts at once (SHX-030), and the window removes an
+> exchange through `cancel_transaction` on any of its parts (SHX-040); `get_share_exchange`
+> reads an exchange as one from its parts (SHX-050). Their error `ShareExchangeError` is
+> `AccountError` plus the use case's `AssetNotFound`, `ArchivedAsset` and `ShareExchangeOfCash`.
+
+| Command                  | Args                        | Return              | Errors                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | --------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `record_share_exchange`  | `ShareExchangeDTO`          | `Vec<Transaction>`  | `AccountNotFound { account_id }`, `AssetNotFound`, `ArchivedAsset`, `ShareExchangeOfCash`, `ShareExchangeSameAsset` (SHX-010), `QuantityOutOfRange` (TRX-024C), `QuantityNotPositive` (TRX-024G — also a text that is no figure), `InvalidDate`, `DateInFuture`, `DateTooOld`, `TotalAmountNotPositive` (SHX-010 — a cash paid not positive), `ExchangeRateNotPositive` (SHX-010, SHX-011), `UnitPriceNegative` (SHX-011 — a value not positive), `ShareExchangeRateNotOne`, `ShareExchangeRateMissing { from_currency, to_currency }`, `ShareExchangeRateWithoutCash`, `ShareExchangeCashConvertsToNothing` (SHX-010, SHX-010A), `ShareExchangeRateWithoutValue`, `ShareExchangeValueMissing`, `ShareExchangeValueConvertsToNothing` (SHX-011, SHX-011B), `ClosedPosition`, `Oversell { available, requested }`, `CascadingOversell` (SHX-012), `SplitCollapsesPosition`, `UnitPriceOutOfRange` (SYN-034), `AmountOutOfRange` (TRX-020), `DatabaseError`                                                                                                                                                  |
+| `preview_share_exchange` | `ShareExchangeDTO`          | `ShareExchangeView` | `AccountNotFound { account_id }`, `AssetNotFound`, `ArchivedAsset`, `ShareExchangeOfCash`, `ShareExchangeSameAsset` (SHX-010), `QuantityOutOfRange` (TRX-024C), `QuantityNotPositive` (TRX-024G — also a text that is no figure), `InvalidDate`, `DateInFuture`, `DateTooOld`, `TotalAmountNotPositive` (SHX-010 — a cash paid not positive), `ExchangeRateNotPositive` (SHX-010, SHX-011), `UnitPriceNegative` (SHX-011 — a value not positive), `ShareExchangeRateNotOne`, `ShareExchangeRateMissing { from_currency, to_currency }`, `ShareExchangeRateWithoutCash`, `ShareExchangeCashConvertsToNothing` (SHX-010, SHX-010A), `ShareExchangeRateWithoutValue`, `ShareExchangeValueMissing`, `ShareExchangeValueConvertsToNothing` (SHX-011, SHX-011B), `ClosedPosition`, `Oversell { available, requested }`, `CascadingOversell` (SHX-012), `SplitCollapsesPosition`, `UnitPriceOutOfRange` (SYN-034), `AmountOutOfRange` (TRX-020), `ShareExchangeNotFound` (SHX-050 — a preview left without a side), `DatabaseError`                                                                               |
+| `correct_share_exchange` | `CorrectShareExchangeDTO`   | `Vec<Transaction>`  | `ShareExchangeNotFound` (SHX-030), `DividendBeforeHolding` (DIV-045), `InsufficientCash { current_balance_micros, currency }` (CSH-080), `AccountNotFound { account_id }`, `AssetNotFound`, `ArchivedAsset`, `ShareExchangeOfCash` (SHX-010 — the stored assets checked again), `QuantityOutOfRange` (TRX-024C), `QuantityNotPositive` (TRX-024G — also a text that is no figure), `InvalidDate`, `DateInFuture`, `DateTooOld`, `TotalAmountNotPositive` (SHX-010 — a cash paid not positive), `ExchangeRateNotPositive` (SHX-010, SHX-011), `UnitPriceNegative` (SHX-011 — a value not positive), `ShareExchangeRateNotOne`, `ShareExchangeRateMissing { from_currency, to_currency }`, `ShareExchangeRateWithoutCash`, `ShareExchangeCashConvertsToNothing` (SHX-010, SHX-010A), `ShareExchangeRateWithoutValue`, `ShareExchangeValueMissing`, `ShareExchangeValueConvertsToNothing` (SHX-011, SHX-011B), `ClosedPosition`, `Oversell { available, requested }`, `CascadingOversell` (SHX-012), `SplitCollapsesPosition`, `UnitPriceOutOfRange` (SYN-034), `AmountOutOfRange` (TRX-020), `DatabaseError` |
+| `get_share_exchange`     | `share_exchange_id: String` | `ShareExchangeView` | `ShareExchangeNotFound` (SHX-050 — unknown, or left without a side), `DatabaseError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
 ### Interest Credit
 
 > `record_interest` records a zero-cost quantity credit attributed to the **credited asset** —
@@ -515,6 +532,55 @@ struct CorrectTransferDTO {
     quantity_sent: String,
     quantity_received: String,
     exchange_rate: Option<i64>,  // None takes the stored rate of the date again
+    note: Option<String>,
+}
+
+// Parameters for recording or previewing a share exchange (SHX-010, SHX-011, SHX-052).
+struct ShareExchangeDTO {
+    account_id: String,
+    asset_given_id: String,
+    asset_received_id: String,          // another asset (SHX-010)
+    date: String,                       // ISO date YYYY-MM-DD; TRX-020 bounds
+    quantity_given: String,             // decimal text; strictly positive
+    quantity_received: String,          // decimal text; strictly positive
+    cash_paid: Option<i64>,             // micros, the given asset's currency; None = no cash part
+    cash_rate: Option<i64>,             // micros, to the account's currency; None = one within a currency
+    value_received: Option<i64>,        // micros per share received, its currency; None = the price recorded on the date (SHX-011A)
+    value_rate: Option<i64>,            // micros, to the account's currency; None = one within a currency, else the stored rate of the date
+    note: Option<String>,
+}
+
+// The corrected fields of a share exchange (SHX-030); its account and assets are fixed.
+struct CorrectShareExchangeDTO {
+    share_exchange_id: String,
+    date: String,
+    quantity_given: String,
+    quantity_received: String,
+    cash_paid: Option<i64>,             // None takes the cash part away
+    cash_rate: Option<i64>, // micros, to the account's currency; None = one within a currency
+    value_received: Option<i64>,        // None takes the price recorded on the date again
+    value_rate: Option<i64>, // micros, to the account's currency; None = one within a currency, else the stored rate of the date
+    note: Option<String>,
+}
+
+// A share exchange read as one from its parts (SHX-050), or as it would be recorded (SHX-052).
+struct ShareExchangeView {
+    share_exchange_id: String,          // a preview's is made for it and never stored: no command takes it
+    account_id: String,
+    asset_given_id: String,
+    asset_received_id: String,
+    date: String,
+    quantity_given: String,             // decimal text
+    quantity_received: String,          // decimal text
+    cost_given: i64,                    // micro-units, account currency: the cost given up
+    cost_received: i64,                 // micro-units: the cost the shares received keep
+    cash_paid: Option<i64>, // micros, the given asset's currency; None without a cash part
+    cash_rate: Option<i64>, // micros, the rate used; None without a cash part
+    cash_credited: Option<i64>,         // micro-units, account currency; None without a cash part
+    cash_share: Option<i64>, // micro-units: the cash part's share of the cost given up (SHX-021); None without a cash part
+    cash_realized: Option<i64>,         // micro-units: the cash part's realized result (SHX-021); None without a cash part
+    value_received: Option<i64>, // micros per share received, its currency; the value used; None: no value (SHX-011A)
+    value_rate: i64, // micros, the rate used
     note: Option<String>,
 }
 
@@ -951,6 +1017,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-11-29 — #521 (SHX-010, SHX-030, SHX-040, SHX-050, SHX-052): `record_share_exchange`, `preview_share_exchange` (`ShareExchangeDTO`), `correct_share_exchange` (`CorrectShareExchangeDTO`) and `get_share_exchange`, all `ShareExchangeError`; `ShareExchangeView` is returned to the window.
 - 2026-11-29 — #411 (ACC-006A): `delete_account` deletes the account and everything it holds together, none of it on a failure midway; its signature and errors are unchanged.
 - 2026-11-28 — #779 (SYN-034, SPL-011): a split's factor past a trillion is refused with `AmountOutOfRange` (`validate_stock_split_draft`, `record_split`, `correct_transaction`); any write whose replay computes a figure past the limit is refused with `AmountOutOfRange` or `UnitPriceOutOfRange`, whatever its row lists (the note beside CFR-042's); the split rows name `UnitPriceOutOfRange`.
 - 2026-11-28 — #522 (SHX-011): `AccountError` gains `ShareExchangeRateWithoutValue`, a rate given for a value of the shares received the exchange does not have. No command changed.

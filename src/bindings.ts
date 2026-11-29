@@ -1061,6 +1061,50 @@ async getTransferRate(fromAccountId: string, toAccountId: string, date: string) 
 }
 },
 /**
+ * Records a share exchange as one operation (SHX-010 to SHX-029); returns its parts.
+ */
+async recordShareExchange(dto: ShareExchangeDTO) : Promise<Result<Transaction[], ShareExchangeError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("record_share_exchange", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A share exchange read as one as recording it would make it, nothing written (SHX-052).
+ */
+async previewShareExchange(dto: ShareExchangeDTO) : Promise<Result<ShareExchangeView, ShareExchangeError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_share_exchange", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Corrects a share exchange as one operation (SHX-030); returns its parts.
+ */
+async correctShareExchange(dto: CorrectShareExchangeDTO) : Promise<Result<Transaction[], ShareExchangeError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("correct_share_exchange", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A share exchange read as one from its parts (SHX-050).
+ */
+async getShareExchange(shareExchangeId: string) : Promise<Result<ShareExchangeView, ShareExchangeError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_share_exchange", { shareExchangeId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Records a stock split rescaling a held position at its date (SPL-010/020).
  */
 async recordSplit(dto: RecordSplitDTO) : Promise<Result<Transaction, SplitError>> {
@@ -1533,8 +1577,8 @@ event: "event"
 
 /** user-defined constants **/
 
-export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
+export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
 
 /** user-defined types **/
@@ -3045,6 +3089,46 @@ export type ConflictNoticeKind =
  * Two records ended up sharing the same display name.
  */
 "DuplicateName"
+/**
+ * Parameters for correcting a share exchange (SHX-030); its account and assets are fixed.
+ */
+export type CorrectShareExchangeDTO = { 
+/**
+ * The share exchange corrected.
+ */
+share_exchange_id: string; 
+/**
+ * Corrected business date (YYYY-MM-DD).
+ */
+date: string; 
+/**
+ * Corrected quantity given up (decimal text).
+ */
+quantity_given: string; 
+/**
+ * Corrected quantity received (decimal text).
+ */
+quantity_received: string; 
+/**
+ * Corrected cash paid (micros); `null` takes the cash part away.
+ */
+cash_paid: number | null; 
+/**
+ * Corrected rate of the cash paid (micros).
+ */
+cash_rate: number | null; 
+/**
+ * Corrected value of one share received (micros); `null` takes the price of the date.
+ */
+value_received: number | null; 
+/**
+ * Corrected rate of that value (micros).
+ */
+value_rate: number | null; 
+/**
+ * Corrected note.
+ */
+note: string | null }
 /**
  * Parameters for correcting an existing transaction.
  * `asset_id` is immutable — taken from the existing transaction.
@@ -6256,6 +6340,163 @@ removed: number;
  * How many could not be: a transaction recorded since depends on each of them.
  */
 kept: number }
+/**
+ * Parameters for recording or previewing a share exchange (SHX-010, SHX-011).
+ */
+export type ShareExchangeDTO = { 
+/**
+ * The account holding the asset given up.
+ */
+account_id: string; 
+/**
+ * The asset given up.
+ */
+asset_given_id: string; 
+/**
+ * The asset received — another one (SHX-010).
+ */
+asset_received_id: string; 
+/**
+ * Business date (YYYY-MM-DD).
+ */
+date: string; 
+/**
+ * Quantity given up (decimal text, strictly positive, TRX-024B).
+ */
+quantity_given: string; 
+/**
+ * Quantity received (decimal text, strictly positive, TRX-024B).
+ */
+quantity_received: string; 
+/**
+ * Cash paid with the exchange, in the given asset's currency (micros); `null` without.
+ */
+cash_paid: number | null; 
+/**
+ * Rate of the cash paid to the account's currency (micros); `null` takes one between the
+ * same currencies.
+ */
+cash_rate: number | null; 
+/**
+ * Value of one share received, in the received asset's currency (micros); `null` takes
+ * the price recorded on the date (SHX-011A).
+ */
+value_received: number | null; 
+/**
+ * Rate of that value to the account's currency (micros); `null` takes one between the
+ * same currencies, else the stored rate of the date (SHX-011).
+ */
+value_rate: number | null; 
+/**
+ * Optional note, carried by every part.
+ */
+note: string | null }
+/**
+ * Use-case composite for the share exchange failure surface.
+ * 
+ * - `AccountError` — every account-BC rejection (lookup, infrastructure, the figures and
+ * rates SHX-010/011, the replay guards SHX-012/040).
+ * - `ShareExchangeTask` — use-case-owned (this file), the cross-BC asset checks.
+ */
+export type ShareExchangeError = 
+/**
+ * Account-BC rejection.
+ */
+AccountError | 
+/**
+ * Use-case-layer rejection (cross-BC asset checks).
+ */
+ShareExchangeTask
+/**
+ * Application-layer rejections of a share exchange — the cross-BC asset checks performed by
+ * the orchestrator before delegating to the account context (SHX-010).
+ */
+export type ShareExchangeTask = 
+/**
+ * No asset exists with the requested ID (SHX-010).
+ */
+{ code: "AssetNotFound" } | 
+/**
+ * An asset of the exchange is archived (SHX-010, as SEL-037).
+ */
+{ code: "ArchivedAsset" } | 
+/**
+ * An asset of the exchange is a Cash Asset (SHX-010).
+ */
+{ code: "ShareExchangeOfCash" }
+/**
+ * A share exchange read as one from its parts (SHX-050): it is not stored on its own.
+ */
+export type ShareExchangeView = { 
+/**
+ * Identifies the operation.
+ */
+share_exchange_id: string; 
+/**
+ * The account holding both assets.
+ */
+account_id: string; 
+/**
+ * The asset given up.
+ */
+asset_given_id: string; 
+/**
+ * The asset received.
+ */
+asset_received_id: string; 
+/**
+ * The day of the exchange.
+ */
+date: string; 
+/**
+ * The quantity given up (TRX-024).
+ */
+quantity_given: string; 
+/**
+ * The quantity received (TRX-024).
+ */
+quantity_received: string; 
+/**
+ * The cost given up, in the account's currency (micro-units).
+ */
+cost_given: number; 
+/**
+ * The cost the shares received keep, in the account's currency (micro-units).
+ */
+cost_received: number; 
+/**
+ * The cash paid, in the given asset's currency (micro-units); none without a cash part.
+ */
+cash_paid: number | null; 
+/**
+ * The rate of the cash paid to the account's currency (micros); none without cash.
+ */
+cash_rate: number | null; 
+/**
+ * The cash credited, in the account's currency; none without a cash part.
+ */
+cash_credited: number | null; 
+/**
+ * The cash part's share of the cost given up, in the account's currency (SHX-021); none
+ * without cash.
+ */
+cash_share: number | null; 
+/**
+ * The cash part's realized result, in the account's currency; none without cash.
+ */
+cash_realized: number | null; 
+/**
+ * The value of one share received, in the received asset's currency (micro-units).
+ */
+value_received: number | null; 
+/**
+ * The rate of that value to the account's currency (micros).
+ */
+value_rate: number; 
+/**
+ * The exchange's note.
+ */
+note: string | null }
 /**
  * A value of a transaction the owner is shown, as a change request names what it moves
  * (AGT-088).

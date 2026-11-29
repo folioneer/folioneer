@@ -196,6 +196,7 @@ The mark of a transaction an AI agent recorded (AGT-045) reaches the window in t
 
 ## Changelog
 
+- 2026-11-29 — #521: the window's own `record_share_exchange` is a Tauri command of the account contract, as `record_transfer` is beside the tool of AGT-065A; the tool `record_share_exchange` (AGT-065B) is unchanged and still no Tauri command. No command, type or error changes here.
 - 2026-11-28 — #522: the tool `record_share_exchange` (AGT-065B) is no Tauri command; its parts reach the window as `AgentSession.recordings` and `transactions_recorded` count them. No command, type or error changes.
 - 2026-11-28 — #888 (AGT-106): `get_performance` reads an account's or the portfolio's performance by period, the read of `get_global_performance`, its opening balance named by name and reference; `describe_rules` states how a return is computed. No Tauri command changed.
 - 2026-11-28 — #887 (AGT-103–105): `get_rate`, `list_rates` and `record_rate` read and record a currency rate; a rate an agent records carries the source `Agent` (FXR-103). No Tauri command changed.
