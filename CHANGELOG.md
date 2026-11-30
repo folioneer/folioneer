@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0] - 2026-11-30
+
+### Added
+
+- [agent] an agent records the fraction sold with a split or free shares, or on its own
+- [agent] an agent records a spin-off and the fraction sold with a share exchange
+- [transaction] a share exchange is recorded with the fraction sold for cash
+- [transaction] free shares and a split are recorded with the fraction sold for cash
+- [transaction] a fraction sold for cash shows in the journal, its operation deleted whole or line by line
+- [transaction] a split, free shares or an exchange is recorded with the fraction sold for cash
+- [transaction] a fraction of a share sold for cash is recorded, corrected and removed with its operation
+- [transaction] a spin-off is recorded from the holding's row, its shares kept and part of its cost moved
+- [transaction] a double-click on a journal line opens its correction
+- [transaction] a merger is corrected and removed from the journal, each of its lines naming the other asset
+- [transaction] a merger or an acquisition is recorded from the holding's row, its cost going to the shares received
+
 ## [0.24.0] - 2026-11-29
 
 ### Added
