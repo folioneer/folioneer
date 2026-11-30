@@ -6,9 +6,9 @@ use super::error::{
 };
 use super::shared::ensure_cash_asset;
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, EnteredAmount, FractionOperation, FractionPart,
-    FractionView, ManagementFeeRemoval, RecordingOp, RecordingPreview, StockSplitPosition, TradeOp,
-    Transaction, TransactionType, WriteOffReason,
+    Account, AccountError, AccountServiceContract, AgentRecording, EnteredAmount, FractionEntry,
+    FractionOperation, FractionPart, FractionView, ManagementFeeRemoval, RecordingOp,
+    RecordingPreview, StockSplitPosition, TradeOp, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
@@ -956,6 +956,42 @@ impl HoldingTransactionUseCase {
             .map_err(FreeSharesError::Account)
     }
 
+    /// AGT-063A — `record_free_shares_with_fraction` as an AI agent's, every line marked in the
+    /// same write (AGT-045, AGT-049).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the operation's figures, its fraction and the agent's mark, as the window's path takes them"
+    )]
+    pub async fn record_free_shares_with_fraction_by_agent(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        delivered: i64,
+        note: Option<String>,
+        fraction: FractionPart,
+        mark: &AgentRecording,
+    ) -> Result<Vec<Transaction>, FreeSharesError> {
+        self.ensure_distributing(account_id, &asset_id).await?;
+        self.ensure_sellable(account_id, &asset_id).await?;
+        self.ensure_cash_for(account_id, "record_free_shares_with_fraction_by_agent")
+            .await?;
+        self.account_service
+            .record_with_fraction_by_agent(
+                account_id,
+                FractionOperation::FreeShares {
+                    asset_id,
+                    date,
+                    delivered,
+                    note,
+                },
+                fraction,
+                mark,
+            )
+            .await
+            .map_err(FreeSharesError::Account)
+    }
+
     /// FRA-025 — the Fraction `record_free_shares_with_fraction` would make, nothing written.
     pub async fn preview_free_shares_with_fraction(
         &self,
@@ -1122,6 +1158,71 @@ impl HoldingTransactionUseCase {
             )
             .await
             .map_err(SplitError::Account)
+    }
+
+    /// AGT-063A — `record_split_with_fraction` as an AI agent's, every line marked in the same
+    /// write (AGT-045, AGT-049).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the operation's figures, its fraction and the agent's mark, as the window's path takes them"
+    )]
+    pub async fn record_split_with_fraction_by_agent(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: String,
+        factor: i64,
+        note: Option<String>,
+        fraction: FractionPart,
+        mark: &AgentRecording,
+    ) -> Result<Vec<Transaction>, SplitError> {
+        self.ensure_splittable(account_id, &asset_id).await?;
+        self.ensure_sellable(account_id, &asset_id).await?;
+        self.ensure_cash_for(account_id, "record_split_with_fraction_by_agent")
+            .await?;
+        self.account_service
+            .record_with_fraction_by_agent(
+                account_id,
+                FractionOperation::Split {
+                    asset_id,
+                    date,
+                    factor,
+                    note,
+                },
+                fraction,
+                mark,
+            )
+            .await
+            .map_err(SplitError::Account)
+    }
+
+    /// AGT-065D — a Fraction on its own as an AI agent's, checked as `record_fraction` is
+    /// (SEL-037), its mark written with it (AGT-045, AGT-049).
+    pub async fn record_fraction_by_agent(
+        &self,
+        account_id: &str,
+        entry: FractionEntry,
+        mark: &AgentRecording,
+    ) -> Result<Transaction, AccountError> {
+        self.ensure_sellable(account_id, &entry.asset_id).await?;
+        self.ensure_cash_for(account_id, "record_fraction_by_agent")
+            .await?;
+        self.account_service
+            .record_fraction_by_agent(account_id, entry, mark)
+            .await
+    }
+
+    /// AGT-072 — the Fraction `record_fraction_by_agent` would record, nothing written.
+    pub async fn preview_fraction(
+        &self,
+        account_id: &str,
+        entry: FractionEntry,
+    ) -> Result<FractionView, AccountError> {
+        self.ensure_sellable(account_id, &entry.asset_id).await?;
+        self.ensure_cash_for(account_id, "preview_fraction").await?;
+        self.account_service
+            .preview_fraction(account_id, entry)
+            .await
     }
 
     /// FRA-025 — the Fraction `record_split_with_fraction` would make, nothing written.

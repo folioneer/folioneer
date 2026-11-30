@@ -3438,6 +3438,146 @@ async fn agt_077_the_rules_stated_are_the_ones_applied() {
     }
 }
 
+// AGT-063A / AGT-065D / #884 — a session records free shares and a split with the fraction
+// sold for cash, each line marked and counted, and a Fraction on its own joining an operation;
+// each previewed first; a group past the session's limit is refused.
+#[tokio::test]
+async fn agt_063a_a_session_records_a_fraction_with_its_operation_and_alone() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let call = |tool: &'static str, arguments: Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move { tools.call(granted, tool, &arguments).await }
+    };
+    call(
+        "record_deposit",
+        json!({ "account": "PEA", "amount": 2000, "date": "2019-01-15" }),
+    )
+    .await
+    .expect("deposited");
+    call(
+        "record_purchase",
+        json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 100, "date": "2019-03-01" }),
+    )
+    .await
+    .expect("bought");
+
+    // Free shares: 1 delivered, 0.5 sold for 30.
+    let free = json!({ "account": "PEA", "asset": "CW8", "quantity": 1, "date": "2019-04-01",
+        "fraction": { "quantity": "0.5", "cash": "30" } });
+    let previewed = call(
+        "preview_recording",
+        json!({ "tool": "record_free_shares", "arguments": free.clone() }),
+    )
+    .await
+    .expect("previewed");
+    assert_eq!(previewed["fraction"]["brought_in"], "1.5");
+    let recorded = call("record_free_shares", free).await.expect("recorded");
+    let lines = recorded["transactions"].as_array().expect("lines");
+    assert_eq!(
+        (&lines[0]["transaction_type"], &lines[1]["transaction_type"]),
+        (&json!("FreeShares"), &json!("Fraction"))
+    );
+    assert_eq!(
+        lines[0]["operation_group_id"],
+        lines[1]["operation_group_id"]
+    );
+
+    // A split 3 for 2, 0.5 sold for 20; then, days later, a Fraction joining it alone.
+    let split = call(
+        "record_split",
+        json!({ "account": "PEA", "asset": "CW8", "new": 3, "old": 2, "date": "2019-05-01",
+            "fraction": { "quantity": "0.5", "cash": "20" } }),
+    )
+    .await
+    .expect("a split with its fraction");
+    let group = split["transactions"][0]["operation_group_id"].clone();
+    assert!(group.is_string());
+    let alone = json!({ "account": "PEA", "asset": "CW8", "quantity": "0.25", "cash": "8",
+        "date": "2019-05-08", "operation_group_id": group.clone() });
+    let previewed = call(
+        "preview_recording",
+        json!({ "tool": "record_fraction", "arguments": alone.clone() }),
+    )
+    .await
+    .expect("previewed");
+    assert_eq!(previewed["fraction"]["quantity"], "0.25");
+    let joined = call("record_fraction", alone)
+        .await
+        .expect("recorded alone");
+    assert_eq!(joined["transaction"]["operation_group_id"], group);
+
+    let told = bench.connections.sessions().remove(0);
+    assert_eq!(
+        told.recordings, 7,
+        "the deposit, the purchase, two groups of two and one"
+    );
+
+    // A split previewed with its fraction; free shares with none delivered.
+    let previewed = call(
+        "preview_recording",
+        json!({ "tool": "record_split", "arguments": { "account": "PEA", "asset": "CW8",
+            "new": 2, "old": 1, "date": "2019-06-01", "fraction": { "quantity": "0.5", "cash": "10" } } }),
+    )
+    .await
+    .expect("a split previewed");
+    assert!(
+        previewed["fraction"]["brought_in"].is_null(),
+        "a split's factor gives it"
+    );
+    let previewed = call(
+        "preview_recording",
+        json!({ "tool": "record_free_shares", "arguments": { "account": "PEA", "asset": "CW8",
+            "quantity": 0, "date": "2019-06-01", "fraction": { "quantity": "0.5", "cash": "10" } } }),
+    )
+    .await
+    .expect("the fraction alone delivered");
+    assert_eq!(previewed["fraction"]["brought_in"], "0.5");
+
+    // AGT-063A / AGT-065D — each line is corrected and cancelled on its own, as the agent's.
+    let joined_id = joined["transaction"]["id"]
+        .as_str()
+        .expect("an id")
+        .to_string();
+    let corrected = call(
+        "correct_recording",
+        json!({ "transaction": joined_id.clone(), "total": "9" }),
+    )
+    .await
+    .expect("the Fraction alone corrected");
+    assert_eq!(corrected["transaction"]["total_amount"], "9");
+    for line in [
+        joined_id,
+        split["transactions"][1]["id"]
+            .as_str()
+            .expect("an id")
+            .to_string(),
+        lines[1]["id"].as_str().expect("an id").to_string(),
+        lines[0]["id"].as_str().expect("an id").to_string(),
+    ] {
+        call("cancel_recording", json!({ "transaction": line }))
+            .await
+            .expect("cancelled alone");
+    }
+
+    // A group of two does not fit in one place.
+    for _ in 7..super::connections::MAX_RECORDINGS - 1 {
+        granted.count_recording();
+    }
+    assert_eq!(
+        call(
+            "record_free_shares",
+            json!({ "account": "PEA", "asset": "CW8", "quantity": 1,
+                "fraction": { "quantity": "0.5", "cash": "30" } }),
+        )
+        .await
+        .expect_err("refused")
+        .code,
+        "SessionLimitReached"
+    );
+}
+
 // AGT-053 / AGT-065C — the owner's removal of a session's recordings counts each part of an
 // exchange and its Fraction removed, though the first removal of a part takes the others.
 #[tokio::test]
@@ -3946,6 +4086,47 @@ async fn agt_065b_a_share_exchange_fits_within_the_limit() {
 
 // AGT-049 / AGT-065B — a share exchange whose parts cannot be marked is not recorded: the
 // parts and their marks are one write.
+// AGT-049 / AGT-063A / AGT-065D — free shares with their fraction, and a Fraction on its own,
+// whose marks cannot be written are not recorded.
+#[tokio::test]
+async fn agt_063a_a_fraction_that_cannot_be_marked_is_not_recorded() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    ready_to_exchange(&bench, &granted).await;
+    sqlx::query("DROP TABLE agent_recordings")
+        .execute(&bench.pool)
+        .await
+        .expect("the marks cannot be written");
+
+    for (tool, arguments) in [
+        (
+            "record_free_shares",
+            json!({ "account": "PEA", "asset": "CW8", "quantity": 1, "date": "2019-06-01",
+                "fraction": { "quantity": "0.5", "cash": "30" } }),
+        ),
+        (
+            "record_fraction",
+            json!({ "account": "PEA", "asset": "CW8", "quantity": "0.5", "cash": "30",
+                "date": "2019-06-01" }),
+        ),
+    ] {
+        let refused = bench
+            .tools
+            .call(&granted, tool, &arguments)
+            .await
+            .expect_err("not marked");
+        assert_eq!(refused.code, "NotRecorded", "{tool}");
+    }
+    let written: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM transactions WHERE transaction_type IN ('Fraction', 'FreeShares')",
+    )
+    .fetch_one(&bench.pool)
+    .await
+    .expect("count");
+    assert_eq!(written, 0, "nothing is written");
+}
+
 #[tokio::test]
 async fn agt_065b_a_share_exchange_that_cannot_be_marked_is_not_recorded() {
     let data_dir = tempfile::tempdir().expect("tempdir");

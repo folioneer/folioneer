@@ -34,3 +34,20 @@ pub struct FractionView {
     /// exchange's whole entitlement; none for a split, whose factor gives it.
     pub brought_in: Option<String>,
 }
+
+/// FRA-010 / FRA-013 — a Fraction recorded on its own, as a surface sends it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FractionEntry {
+    /// The asset whose fraction was sold.
+    pub asset_id: String,
+    /// The day it was paid.
+    pub date: String,
+    /// The fraction sold, below one share (quantity units).
+    pub quantity: i64,
+    /// The cash credited, in the account's currency (micro-units).
+    pub cash: i64,
+    /// The operation group it joins, if any (FRA-013).
+    pub operation_group_id: Option<String>,
+    /// Optional note.
+    pub note: Option<String>,
+}

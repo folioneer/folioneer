@@ -270,7 +270,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "record_split",
             title: "Record a split",
             only_reads: false,
-            description: "Record a stock split, or a reverse split, of an asset held in an account: `new` shares for every `old` shares held (2 and 1 for a 2-for-1 split, 1 and 10 for a 1-for-10 reverse split). The quantity held is rescaled from that date, its cost is unchanged and no cash moves. It records no price: record the price after the split with record_price, or the price from before it values the new quantity. The recording follows the application's rules and is marked as recorded by this agent.",
+            description: "Record a stock split, or a reverse split, of an asset held in an account: `new` shares for every `old` shares held (2 and 1 for a 2-for-1 split, 1 and 10 for a 1-for-10 reverse split). The quantity held is rescaled from that date, its cost is unchanged and no cash moves; a fraction left by the split and sold for cash (fraction) is recorded with it. It records no price: record the price after the split with record_price, or the price from before it values the new quantity. The recording follows the application's rules and is marked as recorded by this agent.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -279,7 +279,18 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     "new": { "type": ["string", "integer"], "description": "Shares after the split, for every `old` shares before: a whole number above zero." },
                     "old": { "type": ["string", "integer"], "description": "Shares before the split: a whole number above zero." },
                     "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
-                    "note": { "type": "string", "description": "A note kept with the transaction." }
+                    "note": { "type": "string", "description": "A note kept with the transaction." },
+                    "fraction": {
+                        "type": "object",
+                        "description": "A fraction of a share sold for cash with it: recorded as its own line, a sale of the fraction at its cost, in one operation.",
+                        "properties": {
+                            "quantity": { "type": ["string", "number"], "description": "The fraction, below one share." },
+                            "cash": { "type": ["string", "number"], "description": "The cash credited for it, in the account's currency." },
+                            "date": { "type": "string", "description": "The day it was paid, YYYY-MM-DD, on or after the operation. Default: its date." }
+                        },
+                        "required": ["quantity", "cash"],
+                        "additionalProperties": false
+                    }
                 },
                 "required": ["account", "asset", "new", "old"],
                 "additionalProperties": false
@@ -289,15 +300,26 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "record_free_shares",
             title: "Record free shares",
             only_reads: false,
-            description: "Record shares of an asset held in an account received at no cost — a bonus issue, a dividend paid in shares: the quantity held rises, its cost is unchanged and no cash moves. The recording follows the application's rules and is marked as recorded by this agent.",
+            description: "Record shares of an asset held in an account received at no cost — a bonus issue, a dividend paid in shares: the quantity held rises, its cost is unchanged and no cash moves. With a fraction sold for cash (fraction), quantity is the shares delivered, none included, and the fraction is recorded with them. The recording follows the application's rules and is marked as recorded by this agent.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "account": { "type": "string", "description": "The account's name, as list_accounts gives it." },
                     "asset": { "type": "string", "description": "The asset's name, reference or ISIN, or REFERENCE@EXCHANGE when a reference is shared." },
-                    "quantity": { "type": ["string", "number"], "description": "How many shares were received." },
+                    "quantity": { "type": ["string", "number"], "description": "How many shares were received; with fraction, those delivered, the fraction not included." },
                     "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
-                    "note": { "type": "string", "description": "A note kept with the transaction." }
+                    "note": { "type": "string", "description": "A note kept with the transaction." },
+                    "fraction": {
+                        "type": "object",
+                        "description": "A fraction of a share sold for cash with it: recorded as its own line, a sale of the fraction at its cost, in one operation.",
+                        "properties": {
+                            "quantity": { "type": ["string", "number"], "description": "The fraction, below one share." },
+                            "cash": { "type": ["string", "number"], "description": "The cash credited for it, in the account's currency." },
+                            "date": { "type": "string", "description": "The day it was paid, YYYY-MM-DD, on or after the operation. Default: its date." }
+                        },
+                        "required": ["quantity", "cash"],
+                        "additionalProperties": false
+                    }
                 },
                 "required": ["account", "asset", "quantity"],
                 "additionalProperties": false
@@ -340,6 +362,26 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     "note": { "type": "string", "description": "A note kept with each part of the transfer." }
                 },
                 "required": ["from", "to", "asset", "quantity"],
+                "additionalProperties": false
+            }),
+        },
+        ToolDefinition {
+            name: "record_fraction",
+            title: "Record a fraction sold for cash",
+            only_reads: false,
+            description: "Record a fraction of a share of an asset held in an account, sold for cash by the broker after a split, free shares or an exchange: the fraction leaves at its cost, the cash is credited in the account's currency and the rest is realized. Give operation_group_id, as list_transactions shows it, to join the operation it came from; record it with record_split, record_free_shares or record_share_exchange (fraction) when recording the operation itself. The recording follows the application's rules and is marked as recorded by this agent.",
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "account": { "type": "string", "description": "The account's name, as list_accounts gives it." },
+                    "asset": { "type": "string", "description": "The asset's name, reference or ISIN, or REFERENCE@EXCHANGE when a reference is shared." },
+                    "quantity": { "type": ["string", "number"], "description": "The fraction sold, below one share." },
+                    "cash": { "type": ["string", "number"], "description": "The cash credited for it, in the account's currency." },
+                    "date": { "type": "string", "description": "The day it was paid, YYYY-MM-DD, today or earlier. Default: today." },
+                    "operation_group_id": { "type": "string", "description": "The operation it joins, as list_transactions gives it. Default: none." },
+                    "note": { "type": "string", "description": "A note kept with the transaction." }
+                },
+                "required": ["account", "asset", "quantity", "cash"],
                 "additionalProperties": false
             }),
         },
@@ -517,7 +559,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "preview_recording",
             title: "Preview a recording",
             only_reads: true,
-            description: "Preview what a recording, a correction or a price would do, writing nothing: give tool, one of record_purchase, record_sale, record_opening_balance, record_split, record_deposit, record_withdrawal, record_dividend, record_free_shares, record_write_off, record_transfer, record_share_exchange, record_price, correct_recording, and arguments, the object that tool takes. Answered with the refusal the real call would give, or with the transaction as it would be recorded and the account on the evening of its date without it (before) and with it (after): each asset held, by reference and name, with its quantity and average price, and the cash. A transfer is answered with its parts and both accounts, from and to, each before and after. A share exchange is answered with its parts and its account before and after. A price is answered with the price it would replace at that date, or null. Read the account today with list_holdings once it is recorded.",
+            description: "Preview what a recording, a correction or a price would do, writing nothing: give tool, one of record_purchase, record_sale, record_opening_balance, record_split, record_deposit, record_withdrawal, record_dividend, record_free_shares, record_write_off, record_transfer, record_share_exchange, record_price, record_fraction, correct_recording, and arguments, the object that tool takes. A Fraction — record_fraction, or record_split or record_free_shares given a fraction — is answered with the Fraction as it would be recorded: its fraction, date, cash, cost, realized result, what is held after it and what its operation brings in. Otherwise answered with the refusal the real call would give, or with the transaction as it would be recorded and the account on the evening of its date without it (before) and with it (after): each asset held, by reference and name, with its quantity and average price, and the cash. A transfer is answered with its parts and both accounts, from and to, each before and after. A share exchange is answered with its parts and its account before and after. A price is answered with the price it would replace at that date, or null. Read the account today with list_holdings once it is recorded.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
