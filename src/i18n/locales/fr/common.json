@@ -1540,7 +1540,8 @@
     "error_SpinOffPercentageWithoutSpinOff": "Seule une scission prend un pourcentage du coût.",
     "error_ShareExchangeKindChanged": "Une scission reste une scission, un échange un échange : supprimez-le et enregistrez l'autre.",
     "recorded_spin_off": "Scission enregistrée.",
-    "delete_confirm_spin_off": "Ceci supprime toute la scission : les titres reçus partent, et l'actif d'origine reprend son coût."
+    "delete_confirm_spin_off": "Ceci supprime toute la scission : les titres reçus partent, et l'actif d'origine reprend son coût.",
+    "form_received_delivered_label": "Actions livrées"
   },
   "fraction": {
     "sold_label": "Un rompu a été vendu",

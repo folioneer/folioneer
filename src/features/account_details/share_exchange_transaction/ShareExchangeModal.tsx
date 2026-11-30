@@ -10,7 +10,12 @@ import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { DateField } from "@/ui/components/field/DateField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
-import { shareExchangeSummary, shareExchangeValueHint } from "../shared/presenter";
+import { FractionFields } from "../shared/fraction/FractionFields";
+import {
+  fractionSoldMessage,
+  shareExchangeSummary,
+  shareExchangeValueHint,
+} from "../shared/presenter";
 import { useReceivableAssets } from "./useReceivableAssets";
 import {
   type ReceivableAsset,
@@ -57,6 +62,9 @@ export function ShareExchangeModal({
 
   const {
     formData,
+    fraction,
+    handleFractionChange,
+    withFraction,
     assetReceived,
     valueBetweenCurrencies,
     cashBetweenCurrencies,
@@ -106,7 +114,8 @@ export function ShareExchangeModal({
   const held = formatQuantity(heldQuantity);
   const givenError = overHolding
     ? t("transfer.error_over_holding", { held, reference: target.assetReference })
-    : refusal?.onQuantity
+    : // FRA-024 — with a fraction, a quantity refused may be the fraction's: told below.
+      refusal?.onQuantity && !withFraction
       ? t(refusal.message.key, refusal.message.vars)
       : undefined;
   const receivedReference = assetReceived?.reference ?? "";
@@ -122,12 +131,25 @@ export function ShareExchangeModal({
       : null;
   const summary =
     preview && refusal === null
-      ? shareExchangeSummary(
-          preview,
-          target.assetReference,
-          receivedReference,
-          target.accountCurrency,
-        )
+      ? [
+          ...shareExchangeSummary(
+            preview,
+            target.assetReference,
+            receivedReference,
+            target.accountCurrency,
+          ),
+          // FRA-025 — the Fraction recorded with it.
+          ...(preview.fraction
+            ? [
+                fractionSoldMessage(
+                  preview.fraction,
+                  receivedReference,
+                  target.accountCurrency,
+                  i18n.language,
+                ),
+              ]
+            : []),
+        ]
       : [];
 
   const footer = (
@@ -259,7 +281,11 @@ export function ShareExchangeModal({
           )}
           <CalcField
             id="share-exchange-received"
-            label={t("share_exchange.form_received_label")}
+            label={t(
+              withFraction
+                ? "share_exchange.form_received_delivered_label"
+                : "share_exchange.form_received_label",
+            )}
             value={formData.received}
             onValueChange={(v) => handleChange("received", v)}
             required
@@ -334,6 +360,17 @@ export function ShareExchangeModal({
           </div>
         )}
 
+        {/* FRA-024 — a fraction of the shares received sold for cash; not on a correction */}
+        {!editMode && assetReceived && (
+          <FractionFields
+            idPrefix="share-exchange"
+            assetLabel={receivedReference}
+            accountCurrency={target.accountCurrency}
+            data={fraction}
+            onChange={handleFractionChange}
+          />
+        )}
+
         {summary.length > 0 && (
           <div
             id="share-exchange-summary"
@@ -360,7 +397,7 @@ export function ShareExchangeModal({
         />
 
         {/* A refusal for lack of units has no quantity given to sit under on a spin-off. */}
-        {refusal && (!refusal.onQuantity || formData.spinOff) && (
+        {refusal && (!refusal.onQuantity || formData.spinOff || withFraction) && (
           <p id="share-exchange-error" role="alert" className="text-sm text-m3-error">
             {t(refusal.message.key, refusal.message.vars)}
           </p>

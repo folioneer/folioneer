@@ -14,6 +14,7 @@ import {
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
+import { useFractionPart } from "../shared/fraction/useFractionPart";
 import { shareExchangeErrorToI18n, type TransferRefusal } from "../shared/presenter";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
 
@@ -92,6 +93,9 @@ function positiveMicro(value: string): number | null {
   return micro > 0 ? micro : null;
 }
 
+/** A figure as typed: digits, an optional point and sign. */
+const FIGURE = /^[+-]?(\d+\.?\d*|\.\d+)$/;
+
 /** A quantity typed in a field; null when it is no positive figure. */
 function positiveQuantity(value: string): string | null {
   if (validateAmount(value) !== null) return null;
@@ -143,8 +147,12 @@ export function useShareExchange({
   // SHX-030 — a correction's value, filled from the exchange, follows a moved date until typed.
   const [valueTyped, setValueTyped] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // FRA-024 — a fraction of the shares received sold for cash, when recording (a correction
+  // carries none, FRA-031); the shares received are then those delivered (FRA-024A).
+  const fraction = useFractionPart(formData.date);
 
   const assetReceived = receivable.find((a) => a.id === formData.assetReceivedId) ?? null;
+  const withFraction = !editMode && assetReceived !== null && fraction.data.sold;
   const valueBetweenCurrencies =
     assetReceived !== null && assetReceived.currency !== target.accountCurrency;
   const cashBetweenCurrencies = target.assetCurrency !== target.accountCurrency;
@@ -152,7 +160,17 @@ export function useShareExchange({
   // When correcting, the quantity the exchange gave up counts back into what is held.
   const heldQuantity = addQuantities(target.heldQuantity, editMode?.initialGivenQuantity ?? "0");
   const given = useMemo(() => positiveQuantity(formData.given), [formData.given]);
-  const received = useMemo(() => positiveQuantity(formData.received), [formData.received]);
+  // FRA-024A — with a fraction, the shares delivered may be none: any figure is sent, the
+  // core judging a negative one (F32).
+  const received = useMemo(
+    () =>
+      withFraction
+        ? FIGURE.test(formData.received.trim())
+          ? decimalToQuantity(formData.received)
+          : null
+        : positiveQuantity(formData.received),
+    [withFraction, formData.received],
+  );
   const overHolding =
     !formData.spinOff && given !== null && compareQuantities(given, heldQuantity) > 0;
 
@@ -171,6 +189,7 @@ export function useShareExchange({
     const cashRate = withCash && cashBetweenCurrencies ? optionalMicro(formData.cashRate) : null;
     if (value === undefined || valueRate === undefined || cashRate === undefined) return null;
     if (withCash && cash === null) return null;
+    if (withFraction && fraction.dto === undefined) return null;
     // F32 — a missing rate, or a rate without its value, is sent as typed: the core refuses it
     // (SHX-010, SHX-011) and the preview says why.
     return {
@@ -187,9 +206,11 @@ export function useShareExchange({
       note: formData.note || null,
       spin_off: formData.spinOff,
       spin_off_percentage: percentage,
-      fraction: null,
+      fraction: withFraction ? (fraction.dto ?? null) : null,
     };
   }, [
+    withFraction,
+    fraction.dto,
     accountId,
     target.assetId,
     assetReceived,
@@ -317,6 +338,9 @@ export function useShareExchange({
 
   return {
     formData,
+    fraction: fraction.data,
+    handleFractionChange: fraction.handleChange,
+    withFraction,
     assetReceived,
     valueBetweenCurrencies,
     cashBetweenCurrencies,

@@ -1785,3 +1785,51 @@ async fn fra_024_an_exchange_is_recorded_with_its_fraction() {
         .iter()
         .all(|part| part.operation_group_id == lines[0].operation_group_id));
 }
+
+// FRA-024A / FRA-024B — an exchange with its Fraction: none delivered, the fraction alone, is
+// recorded; a Fraction paid before the exchange refuses it, nothing written.
+#[tokio::test]
+async fn fra_024b_an_exchange_s_fraction_on_its_bounds() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let mut before = request(&a, &b, 10, 0);
+    before.quantity_received = units(1);
+    before.fraction = Some(FractionPart {
+        quantity: units(1) / 2,
+        cash: micro(40),
+        date: Some("2024-05-31".to_string()),
+    });
+    let refused = ctx.exchange.record_share_exchange(&account, before).await;
+    assert!(
+        matches!(
+            refused,
+            Err(ShareExchangeError::Account(
+                AccountError::FractionBeforeItsOperation
+            ))
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(
+        holding(&ctx, &account, &a).await.0,
+        units(10),
+        "nothing written"
+    );
+
+    let mut only_cash = request(&a, &b, 10, 0);
+    only_cash.fraction = Some(FractionPart {
+        quantity: units(1) / 2,
+        cash: micro(40),
+        date: None,
+    });
+    let lines = ctx
+        .exchange
+        .record_share_exchange(&account, only_cash)
+        .await
+        .expect("recorded");
+    assert_eq!(
+        lines[1].quantity,
+        units(1) / 2,
+        "received: the fraction alone"
+    );
+    assert_eq!(holding(&ctx, &account, &b).await.0, 0, "sold at once");
+}
