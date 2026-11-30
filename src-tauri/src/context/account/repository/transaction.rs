@@ -364,7 +364,8 @@ impl TransactionRepository for SqliteTransactionRepository {
         use sqlx::Row;
         let rows = sqlx::query(
             "SELECT t.id AS transaction_id, t.account_id AS account_id,
-                    t.transfer_id IS NOT NULL AS transfer_part
+                    (t.transfer_id IS NOT NULL OR t.share_exchange_id IS NOT NULL)
+                        AS removed_with_its_parts
              FROM agent_recordings r
              JOIN transactions t ON t.id = r.transaction_id
              WHERE r.session = ?
@@ -379,7 +380,7 @@ impl TransactionRepository for SqliteTransactionRepository {
                 Ok(SessionRecording {
                     transaction_id: row.try_get("transaction_id")?,
                     account_id: row.try_get("account_id")?,
-                    transfer_part: row.try_get("transfer_part")?,
+                    removed_with_its_parts: row.try_get("removed_with_its_parts")?,
                 })
             })
             .collect()

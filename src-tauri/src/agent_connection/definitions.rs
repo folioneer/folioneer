@@ -347,23 +347,36 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "record_share_exchange",
             title: "Record a share exchange",
             only_reads: false,
-            description: "Record a merger or an acquisition that gave the shares of one asset for another's within one account: the shares given up leave at their cost, and the shares received keep that cost, under FIFO with the lots and dates of the shares given up; nothing is realized. With cash paid as well, the cash is credited and takes its share of the cost, cost × cash ÷ (cash + value of the shares received), realizing the rest; the value is the one given, or else the price recorded on that date. The parts follow the application's rules and are marked as recorded by this agent; cancel_recording on any of them removes the whole exchange, and a part is not corrected: cancel it and record the exchange again.",
+            description: "Record a merger or an acquisition that gave the shares of one asset for another's within one account: the shares given up leave at their cost, and the shares received keep that cost, under FIFO with the lots and dates of the shares given up; nothing is realized. With cash paid as well, the cash is credited and takes its share of the cost, cost × cash ÷ (cash + value of the shares received), realizing the rest; the value is the one given, or else the price recorded on that date. The parts follow the application's rules and are marked as recorded by this agent; cancel_recording on any of them removes the whole exchange, and a part is not corrected: cancel it and record the exchange again. A spin-off (spin_off true) keeps the shares of the original and gives up none: the shares received take spin_off_percentage of the original's cost, the percentage the company published, or nothing without one; it has no cash part. A fraction of the shares received sold for cash (fraction) is recorded with the exchange as its own line, a sale of the fraction at its cost, in one operation: quantity_received is then the shares delivered, the fraction not included. While the Fraction stands, a part of the exchange is not cancelled: cancel the Fraction first.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "account": { "type": "string", "description": "The account's name, as list_accounts gives it." },
                     "given": { "type": "string", "description": "The asset given up: its name, reference or ISIN, or REFERENCE@EXCHANGE when a reference is shared." },
                     "received": { "type": "string", "description": "The asset received, found the same way; add it with add_asset first if the portfolio lacks it." },
-                    "quantity_given": { "type": ["string", "number"], "description": "How many shares were given up." },
-                    "quantity_received": { "type": ["string", "number"], "description": "How many shares were received." },
+                    "quantity_given": { "type": ["string", "number"], "description": "How many shares were given up; none on a spin-off." },
+                    "quantity_received": { "type": ["string", "number"], "description": "How many shares were received; with fraction, those delivered, the fraction not included." },
                     "cash": { "type": ["string", "number"], "description": "The cash paid with the exchange, in the given asset's currency. Default: none." },
                     "cash_rate": { "type": ["string", "number"], "description": "Units of the account's currency for one unit of the given asset's, for the cash paid; give none when they share a currency." },
                     "value": { "type": ["string", "number"], "description": "The value of one share received on the date, in the received asset's currency. Default: the price recorded that day; needed with cash when there is none." },
                     "value_rate": { "type": ["string", "number"], "description": "Units of the account's currency for one unit of the received asset's. Default: the rate stored for that date; give none when they share a currency." },
                     "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
-                    "note": { "type": "string", "description": "A note kept with each part of the exchange." }
+                    "note": { "type": "string", "description": "A note kept with each part of the exchange." },
+                    "spin_off": { "type": "boolean", "description": "A spin-off: the original kept, no quantity given up. Default: false." },
+                    "spin_off_percentage": { "type": ["string", "number"], "description": "A spin-off's percentage of the original's cost moved to the shares received, as the company published it (25.5 for 25.5 %). Default: none, the shares received cost nothing." },
+                    "fraction": {
+                        "type": "object",
+                        "description": "A fraction of the shares received sold for cash: recorded with the exchange as a sale of the fraction.",
+                        "properties": {
+                            "quantity": { "type": ["string", "number"], "description": "The fraction, below one share." },
+                            "cash": { "type": ["string", "number"], "description": "The cash credited for it, in the account's currency." },
+                            "date": { "type": "string", "description": "The day it was paid, YYYY-MM-DD, on or after the exchange. Default: the exchange's date." }
+                        },
+                        "required": ["quantity", "cash"],
+                        "additionalProperties": false
+                    }
                 },
-                "required": ["account", "given", "received", "quantity_given", "quantity_received"],
+                "required": ["account", "given", "received", "quantity_received"],
                 "additionalProperties": false
             }),
         },

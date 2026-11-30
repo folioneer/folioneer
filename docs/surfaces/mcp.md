@@ -73,14 +73,20 @@ recording's (AGT-044). `correct_recording` and `cancel_recording` answer
 
 ## record_share_exchange
 
-AGT-065B. Title: "Record a share exchange". Input: `account`, `given` and `received`, the
+AGT-065B, AGT-065C. Title: "Record a share exchange". Input: `account`, `given` and `received`, the
 account and the two assets named as a recording names them (AGT-044); `quantity_given` and
 `quantity_received`; `cash`, the cash paid in the given asset's currency, and `cash_rate`,
 units of the account's currency for one of the given asset's; `value`, the value of one share
 received on the date in the received asset's currency, and `value_rate`, units of the
-account's currency for one of the received asset's; `date` and `note` — all but the first five
-optional. Answer: `{"status": "recorded", "transactions", "account", "currency", "given",
-"received"}` — the parts — the given side, the cash part when there is one, and the received side —, each a transaction as a recording answers it (AGT-044), with its id, its link to the exchange and, on the received side, `value_received`; the account's name and currency; the two assets' references. Previewed (AGT-072): `{"status": "previewed", "transactions", "account", "currency", "given", "received", "date", "before", "after"}` — the parts with no id and no link, the account's name and currency, the two assets' references, the date, and the account on its evening without the exchange and with it.
+account's currency for one of the received asset's; `date` and `note`; `spin_off`, true for a
+spin-off, with `spin_off_percentage`, the percentage of the original's cost the company
+published (`25.5`), `quantity_given` then omitted; `fraction`, `{"quantity", "cash", "date"}`,
+a fraction of the shares received sold for cash — `cash` the cash credited in the account's
+currency, `date` the day it was paid, the exchange's when omitted, never before it —,
+`quantity_received` then the shares delivered, the fraction not included — all but `account`,
+`given`, `received` and `quantity_received` optional. `InvalidArguments`: `spin_off` not a
+boolean, `fraction` not an object; `MissingArgument`: `quantity_given` without `spin_off`. Answer: `{"status": "recorded", "transactions", "account", "currency", "given",
+"received"}` — the parts — the given side, the cash part when there is one, and the received side —, then the Fraction when one was given, each a transaction as a recording answers it (AGT-044), with its id and its `operation_group_id` — the parts with their link to the exchange, on the received side `value_received`, on a spin-off's given side `spin_off_percentage`; the Fraction with no link to the exchange —; the account's name and currency; the two assets' references. Previewed (AGT-072): `{"status": "previewed", "transactions", "account", "currency", "given", "received", "date", "before", "after"}` — the parts with no id, no link and no operation group, the account's name and currency, the two assets' references, the date, `fraction` — `{"quantity", "date", "cash", "cost", "realized_pnl", "held_after", "brought_in"}`, the Fraction it would record (FRA-025), `brought_in` the whole entitlement the exchange brings in (FRA-024A), or `null` —, and the account on the exchange's evening without it and with it, a Fraction paid later not yet in it.
 
 ## request_transfer_replacement
 
