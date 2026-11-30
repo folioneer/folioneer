@@ -5,7 +5,7 @@
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object; a variant with fields carries them beside `code`, as `TransactionNotRemoved { reason }` does. The FE matches on `code`.
 >
-> This contract covers the commands between the window and the core. The bridge, the channel and the tools (AGT-010–021, AGT-037, AGT-038, AGT-040–044, AGT-046–051, AGT-060–063, AGT-065A, AGT-065B, AGT-070, AGT-071, AGT-075, AGT-076, AGT-077, AGT-080, AGT-087, AGT-090, AGT-093, AGT-100–106) and the tools of AGT-064 and AGT-068 are not Tauri commands — what the window shows of an added asset is `AgentSession.assets_added` and `last_asset` here, of a created account `accounts_added` and `last_account`; what an AI agent, the bridge and the application exchange — the tools' refusal codes included — is described by the spec.
+> This contract covers the commands between the window and the core. The bridge, the channel and the tools (AGT-010–021, AGT-037, AGT-038, AGT-040–044, AGT-046–051, AGT-060–063, AGT-063A, AGT-065A, AGT-065B, AGT-065C, AGT-065D, AGT-070, AGT-071, AGT-075, AGT-076, AGT-077, AGT-080, AGT-087, AGT-090, AGT-093, AGT-100–106) and the tools of AGT-064 and AGT-068 are not Tauri commands — what the window shows of an added asset is `AgentSession.assets_added` and `last_asset` here, of a created account `accounts_added` and `last_account`; what an AI agent, the bridge and the application exchange — the tools' refusal codes included — is described by the spec.
 
 ---
 
@@ -196,6 +196,7 @@ The mark of a transaction an AI agent recorded (AGT-045) reaches the window in t
 
 ## Changelog
 
+- 2026-11-30 — #884: the tool `record_fraction` (AGT-065D), the `fraction` of `record_split` and `record_free_shares` (AGT-063A) and the spin-off and `fraction` of `record_share_exchange` (AGT-065C) are no Tauri command; their lines reach the window as `AgentSession.recordings` and `transactions_recorded` count them. No command, type or error changes.
 - 2026-11-29 — #521: the window's own `record_share_exchange` is a Tauri command of the account contract, as `record_transfer` is beside the tool of AGT-065A; the tool `record_share_exchange` (AGT-065B) is unchanged and still no Tauri command. No command, type or error changes here.
 - 2026-11-28 — #522: the tool `record_share_exchange` (AGT-065B) is no Tauri command; its parts reach the window as `AgentSession.recordings` and `transactions_recorded` count them. No command, type or error changes.
 - 2026-11-28 — #888 (AGT-106): `get_performance` reads an account's or the portfolio's performance by period, the read of `get_global_performance`, its opening balance named by name and reference; `describe_rules` states how a return is computed. No Tauri command changed.

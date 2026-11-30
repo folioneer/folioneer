@@ -36,10 +36,10 @@ pub use named_listing::{
 };
 pub use named_recording::{
     code_of, decimal, decimal_to_micro, refusal_from_account, AccountAsOf, AsShown, CashAmount,
-    Change, ChangeAsked, Correction, CorrectionFields, DividendAmount, FreeShares, HeldAsOf,
-    InterestCredit, ManagementFee, Previewed, PriceAt, Recorded, RecordedPrice, Recording, Refusal,
-    SessionRecordings, SessionRemoval, StockSplit, Target, Trade, TradeAmount, TypedTransaction,
-    WriteOff,
+    Change, ChangeAsked, Correction, CorrectionFields, DividendAmount, FractionByName, FreeShares,
+    HeldAsOf, InterestCredit, ManagementFee, Previewed, PriceAt, Recorded, RecordedLines,
+    RecordedPrice, Recording, Refusal, SessionRecordings, SessionRemoval, StockSplit, Target,
+    Trade, TradeAmount, TypedTransaction, WriteOff,
 };
 pub use orchestrator::{
     DraftKind, HoldingTransactionUseCase, NamedTarget, OpeningBalanceDraft, OpeningBalancePreview,

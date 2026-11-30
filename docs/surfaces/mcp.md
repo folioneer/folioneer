@@ -71,6 +71,27 @@ currency, `date` and `note`, each optional. The refusals are the recording's, am
 recording's (AGT-044). `correct_recording` and `cancel_recording` answer
 `DividendBeforeHolding` for the refusals of DIV-040 and DIV-045.
 
+## record_split, record_free_shares — with a fraction
+
+AGT-063A. Input, beside the tool's own: `fraction`, `{"quantity", "cash", "date"}`, a fraction
+sold for cash — `cash` the cash credited in the account's currency, `date` the day it was
+paid, the operation's when omitted, never before it; with free shares, `quantity` is then the
+shares delivered, the fraction not included, 0 allowed. `InvalidArguments`: `fraction` not
+an object. Answer: `{"status": "recorded", "transactions", "account", "currency", "asset"}` —
+the operation's line, then the Fraction, each with its `operation_group_id`. Previewed
+(AGT-072): `{"status": "previewed", "fraction", "account", "currency", "asset"}`, `fraction`
+as `record_share_exchange`'s preview gives it.
+
+## record_fraction
+
+AGT-065D. Title: "Record a fraction sold for cash". Input: `account` and `asset`, named as a
+recording names them (AGT-044); `quantity`, the fraction, below one share; `cash`, the cash
+credited in the account's currency; `date`, the day it was paid, today when omitted;
+`operation_group_id`, the
+operation it joins, as `list_transactions` gives it; `note` — all but the first four
+optional. Answer: `{"status": "recorded", "transaction", "account", "currency", "asset"}`.
+Previewed (AGT-072): `{"status": "previewed", "fraction", "account", "currency", "asset"}`.
+
 ## record_share_exchange
 
 AGT-065B, AGT-065C. Title: "Record a share exchange". Input: `account`, `given` and `received`, the

@@ -36,7 +36,10 @@ use super::connections::{
     MAX_RECORDINGS,
 };
 use super::{definitions, wire};
+use crate::context::account::FractionPart;
 
+/// AGT-063A / AGT-065D — a fraction sold for cash an agent records.
+mod fraction;
 /// AGT-090 — the replacement of four transactions the owner typed with a transfer.
 mod replacement;
 /// AGT-065B — a share exchange an agent records.
@@ -271,8 +274,15 @@ impl AgentTools {
             | "record_write_off" => {
                 let recording =
                     previewable(tool, arguments).unwrap_or_else(|| unreachable_recording(tool))?;
+                // AGT-063A — a split or free shares with a fraction sold for cash.
+                if let Some(fraction) = with_fraction(tool, arguments)? {
+                    return self
+                        .record_with_fraction(granted, recording, fraction)
+                        .await;
+                }
                 self.record(granted, recording).await
             }
+            "record_fraction" => self.record_fraction(granted, arguments).await,
             "record_interest" | "record_management_fee" => {
                 let recording = interest_or_fee(tool, arguments)?;
                 self.record(granted, recording).await
@@ -1062,6 +1072,14 @@ impl AgentTools {
         if tool == "record_share_exchange" {
             return self.preview_share_exchange(inner).await;
         }
+        if tool == "record_fraction" {
+            return self.preview_fraction(inner).await;
+        }
+        if let Some(fraction) = with_fraction(tool, inner)? {
+            let recording =
+                previewable(tool, inner).unwrap_or_else(|| unreachable_recording(tool))?;
+            return self.preview_with_fraction(recording, fraction).await;
+        }
         if tool == "record_price" {
             let previewed = self
                 .recorder
@@ -1374,8 +1392,17 @@ fn not_a_date(name: &str) -> Refusal {
     }
 }
 
+/// AGT-063A — the fraction a split or free shares were given with, none for any other tool.
+fn with_fraction(tool: &str, arguments: &Value) -> Result<Option<FractionPart>, Refusal> {
+    if matches!(tool, "record_split" | "record_free_shares") {
+        share_exchange::fraction_of(arguments)
+    } else {
+        Ok(None)
+    }
+}
+
 /// AGT-072 — the calls `preview_recording` previews.
-const PREVIEWED: [&str; 13] = [
+const PREVIEWED: [&str; 14] = [
     "record_purchase",
     "record_sale",
     "record_opening_balance",
@@ -1388,6 +1415,7 @@ const PREVIEWED: [&str; 13] = [
     "record_transfer",
     "record_share_exchange",
     "record_price",
+    "record_fraction",
     "correct_recording",
 ];
 

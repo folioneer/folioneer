@@ -198,7 +198,7 @@ fn share_exchange_of(arguments: &Value) -> Result<TypedShareExchange, Refusal> {
 
 /// FRA-024 — the fraction sold for cash with the exchange: its quantity, the cash credited and
 /// the day it was paid, read as a recording's (AGT-048).
-fn fraction_of(arguments: &Value) -> Result<Option<FractionPart>, Refusal> {
+pub(super) fn fraction_of(arguments: &Value) -> Result<Option<FractionPart>, Refusal> {
     match arguments.get("fraction") {
         None | Some(Value::Null) => Ok(None),
         Some(fraction @ Value::Object(_)) => Ok(Some(FractionPart {
@@ -226,7 +226,7 @@ fn within_fraction(refusal: Refusal, field: &str) -> Refusal {
 }
 
 /// FRA-025 — the Fraction a preview would record, its figures as decimals.
-fn fraction_shown(fraction: &FractionView) -> Value {
+pub(super) fn fraction_shown(fraction: &FractionView) -> Value {
     serde_json::json!({
         "quantity": fraction.quantity,
         "date": fraction.date,

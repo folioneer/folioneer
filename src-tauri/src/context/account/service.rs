@@ -1,11 +1,11 @@
 use super::domain::{
     generated_deduction_id, implied_cost_basis, Account, AccountJournal, AccountRepository,
     AgentRecording, CostBasisMethod, EnteredAmount, FeeCatchUpPosition, FeeCatchUpRepository,
-    FeeSchedule, FeeScheduleRepository, FractionPart, FractionView, Holding, HoldingLot,
-    HoldingNote, HoldingNoteRepository, HoldingRepository, HoldingSnapshot, ImpliedCostBasis,
-    JournalFilter, ManagementFeeRemoval, SessionRecording, ShareExchangeEntry, ShareExchangeView,
-    StockSplitPosition, ThresholdDirection, Transaction, TransactionRepository, TransactionType,
-    TransferView, WriteOffReason,
+    FeeSchedule, FeeScheduleRepository, FractionEntry, FractionPart, FractionView, Holding,
+    HoldingLot, HoldingNote, HoldingNoteRepository, HoldingRepository, HoldingSnapshot,
+    ImpliedCostBasis, JournalFilter, ManagementFeeRemoval, SessionRecording, ShareExchangeEntry,
+    ShareExchangeView, StockSplitPosition, ThresholdDirection, Transaction, TransactionRepository,
+    TransactionType, TransferView, WriteOffReason,
 };
 use super::error::AccountError;
 use crate::context::account::domain::{default_profile_id, Profile};
@@ -1117,6 +1117,34 @@ impl AccountService {
         Ok(tx)
     }
 
+    /// AGT-065D / AGT-045 — records a Fraction on its own as an agent's, its mark written with
+    /// it: when the mark cannot be written, nothing is (AGT-049).
+    pub async fn record_fraction_by_agent(
+        &self,
+        account_id: &str,
+        entry: FractionEntry,
+        mark: &AgentRecording,
+    ) -> Result<Transaction, AccountError> {
+        info!(target: BACKEND, account_id = %account_id, "record_fraction_by_agent");
+        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let sold = place_fraction(&mut account, entry)?;
+        let ids = [sold.id.clone()];
+        save_accounts_marked(&*self.account_repo, &mut [&mut account], Some((&ids, mark))).await?;
+        self.emit_transaction_updated();
+        Ok(sold)
+    }
+
+    /// AGT-072 / FRA-025 — the Fraction `entry` would record, nothing written.
+    pub async fn preview_fraction(
+        &self,
+        account_id: &str,
+        entry: FractionEntry,
+    ) -> Result<FractionView, AccountError> {
+        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let sold = place_fraction(&mut account, entry)?;
+        Ok(account.fraction_view(&sold))
+    }
+
     /// FRA-041 — removes every line of the account in the operation group, in one write.
     pub async fn remove_operation_group(
         &self,
@@ -1858,6 +1886,26 @@ impl AccountService {
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         lines.push(sold);
+        Ok(lines)
+    }
+
+    /// AGT-063A / AGT-045 — records `operation` and `fraction` as an agent's, every line marked
+    /// in the same write: when a mark cannot be written, nothing is (AGT-049).
+    pub async fn record_with_fraction_by_agent(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+        mark: &AgentRecording,
+    ) -> Result<Vec<Transaction>, AccountError> {
+        info!(target: BACKEND, account_id = %account_id, "record_with_fraction_by_agent");
+        let (mut account, (mut lines, sold)) = self
+            .stage_with_fraction(account_id, operation, fraction)
+            .await?;
+        lines.push(sold);
+        let ids: Vec<String> = lines.iter().map(|line| line.id.clone()).collect();
+        save_accounts_marked(&*self.account_repo, &mut [&mut account], Some((&ids, mark))).await?;
+        self.emit_transaction_updated();
         Ok(lines)
     }
 
@@ -3798,6 +3846,27 @@ pub trait AccountServiceContract: Send + Sync {
         operation: FractionOperation,
         fraction: FractionPart,
     ) -> StdResult<Vec<Transaction>, AccountError>;
+    /// See [`AccountService::record_with_fraction_by_agent`].
+    async fn record_with_fraction_by_agent(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+        mark: &AgentRecording,
+    ) -> StdResult<Vec<Transaction>, AccountError>;
+    /// See [`AccountService::record_fraction_by_agent`].
+    async fn record_fraction_by_agent(
+        &self,
+        account_id: &str,
+        entry: FractionEntry,
+        mark: &AgentRecording,
+    ) -> StdResult<Transaction, AccountError>;
+    /// See [`AccountService::preview_fraction`].
+    async fn preview_fraction(
+        &self,
+        account_id: &str,
+        entry: FractionEntry,
+    ) -> StdResult<FractionView, AccountError>;
     /// See [`AccountService::preview_with_fraction`].
     async fn preview_with_fraction(
         &self,
@@ -4574,6 +4643,34 @@ impl AccountServiceContract for AccountService {
         AccountService::record_with_fraction(self, account_id, operation, fraction).await
     }
 
+    async fn record_with_fraction_by_agent(
+        &self,
+        account_id: &str,
+        operation: FractionOperation,
+        fraction: FractionPart,
+        mark: &AgentRecording,
+    ) -> StdResult<Vec<Transaction>, AccountError> {
+        AccountService::record_with_fraction_by_agent(self, account_id, operation, fraction, mark)
+            .await
+    }
+
+    async fn record_fraction_by_agent(
+        &self,
+        account_id: &str,
+        entry: FractionEntry,
+        mark: &AgentRecording,
+    ) -> StdResult<Transaction, AccountError> {
+        AccountService::record_fraction_by_agent(self, account_id, entry, mark).await
+    }
+
+    async fn preview_fraction(
+        &self,
+        account_id: &str,
+        entry: FractionEntry,
+    ) -> StdResult<FractionView, AccountError> {
+        AccountService::preview_fraction(self, account_id, entry).await
+    }
+
     async fn preview_with_fraction(
         &self,
         account_id: &str,
@@ -5344,6 +5441,24 @@ fn entitlement(delivered: i64, fraction: &FractionPart) -> Result<i64, AccountEr
     delivered
         .checked_add(fraction.quantity)
         .ok_or(AccountError::QuantityOutOfRange)
+}
+
+/// FRA-010 / FRA-013 — `entry` placed on `account`, in memory.
+fn place_fraction(
+    account: &mut Account,
+    entry: FractionEntry,
+) -> Result<Transaction, AccountError> {
+    account
+        .record_fraction(
+            entry.asset_id,
+            entry.date,
+            entry.quantity,
+            entry.cash,
+            entry.operation_group_id,
+            entry.note,
+        )
+        .map_err(to_holding_tx_error)
+        .cloned()
 }
 
 /// FRA-024 / FRA-024B — records `fraction` of `asset_id` after the operation's lines `ids`,
