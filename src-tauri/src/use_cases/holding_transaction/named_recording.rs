@@ -1055,10 +1055,14 @@ impl HoldingTransactionUseCase {
                     .await
                 {
                     Ok(()) => removed += 1,
-                    // Gone already: removed with the transfer it was a part of (TRF-040),
-                    // or meanwhile, by the agent or by the owner.
-                    Err(AccountError::TransactionNotFound | AccountError::TransferNotFound) => {
-                        if recording.transfer_part {
+                    // Gone already: removed with the transfer or the share exchange it was a
+                    // part of (TRF-040, SHX-040), or meanwhile, by the agent or by the owner.
+                    Err(
+                        AccountError::TransactionNotFound
+                        | AccountError::TransferNotFound
+                        | AccountError::ShareExchangeNotFound,
+                    ) => {
+                        if recording.removed_with_its_parts {
                             removed += 1;
                         }
                     }

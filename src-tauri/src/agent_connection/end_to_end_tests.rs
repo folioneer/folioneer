@@ -3438,6 +3438,211 @@ async fn agt_077_the_rules_stated_are_the_ones_applied() {
     }
 }
 
+// AGT-053 / AGT-065C — the owner's removal of a session's recordings counts each part of an
+// exchange and its Fraction removed, though the first removal of a part takes the others.
+#[tokio::test]
+async fn agt_053_an_exchange_and_its_fraction_count_as_removed() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let call = |tool: &'static str, arguments: Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move { tools.call(granted, tool, &arguments).await }
+    };
+    call(
+        "record_deposit",
+        json!({ "account": "PEA", "amount": 2000, "date": "2019-01-15" }),
+    )
+    .await
+    .expect("deposited");
+    call(
+        "record_purchase",
+        json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 100, "date": "2019-03-01" }),
+    )
+    .await
+    .expect("bought");
+    call(
+        "add_asset",
+        json!({ "name": "MERGED", "reference": "MERGED", "currency": "EUR", "kind": "Custom" }),
+    )
+    .await
+    .expect("the asset received");
+    call(
+        "record_share_exchange",
+        json!({ "account": "PEA", "given": "CW8", "received": "MERGED", "quantity_given": 10,
+            "quantity_received": 4, "date": "2019-06-01", "cash": 100, "value": 200,
+            "fraction": { "quantity": "0.5", "cash": "30" } }),
+    )
+    .await
+    .expect("recorded");
+
+    let removal = bench
+        .recorder
+        .remove_recorded_in_session(&granted.key)
+        .await
+        .expect("removed");
+    assert_eq!(
+        (removal.removed, removal.kept),
+        (6, 0),
+        "the deposit, the purchase, the three parts and the Fraction"
+    );
+}
+
+// AGT-065C / #884 — a session records a spin-off with the percentage of the original's cost
+// the company published, and an exchange with the fraction of the shares received sold for
+// cash: previewed, then recorded, every line marked and counted.
+#[tokio::test]
+async fn agt_065c_a_session_records_a_spin_off_and_a_fraction() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let call = |tool: &'static str, arguments: Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move { tools.call(granted, tool, &arguments).await }
+    };
+    call(
+        "record_deposit",
+        json!({ "account": "PEA", "amount": 2000, "date": "2019-01-15" }),
+    )
+    .await
+    .expect("deposited");
+    call(
+        "record_purchase",
+        json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 100, "date": "2019-03-01" }),
+    )
+    .await
+    .expect("bought");
+    for reference in ["SPUN", "MERGED"] {
+        call(
+            "add_asset",
+            json!({ "name": reference, "reference": reference, "currency": "EUR", "kind": "Custom" }),
+        )
+        .await
+        .expect("an asset received");
+    }
+
+    // A spin-off: CW8 kept, SPUN received at 25 % of its cost.
+    let spun = call(
+        "record_share_exchange",
+        json!({ "account": "PEA", "given": "CW8", "received": "SPUN", "quantity_received": 2,
+            "spin_off": true, "spin_off_percentage": "25", "date": "2019-05-01" }),
+    )
+    .await
+    .expect("a spin-off");
+    let received = spun["transactions"]
+        .as_array()
+        .expect("parts")
+        .iter()
+        .find(|part| part["transaction_type"] == "ShareExchangeReceived")
+        .expect("the shares received")
+        .clone();
+    assert_eq!(received["total_amount"], "250", "25 % of 1000");
+    assert_eq!(
+        call(
+            "record_share_exchange",
+            json!({ "account": "PEA", "given": "CW8", "received": "SPUN", "quantity_received": 2,
+                "spin_off": "yes" }),
+        )
+        .await
+        .expect_err("refused")
+        .code,
+        "InvalidArguments"
+    );
+    for (extra, code) in [
+        (json!({ "fraction": "0.5" }), "InvalidArguments"),
+        (
+            json!({ "fraction": { "quantity": "0.5" } }),
+            "MissingArgument",
+        ),
+        (
+            json!({ "spin_off": true, "quantity_given": 3 }),
+            "SpinOffWithQuantityGiven",
+        ),
+    ] {
+        let mut arguments = json!({ "account": "PEA", "given": "CW8", "received": "SPUN",
+            "quantity_given": null, "quantity_received": 2, "spin_off": true, "date": "2019-05-02" });
+        if extra.get("spin_off").is_none() {
+            arguments["spin_off"] = json!(false);
+            arguments["quantity_given"] = json!(10);
+        }
+        for (key, value) in extra.as_object().expect("an object") {
+            arguments[key] = value.clone();
+        }
+        assert_eq!(
+            call("record_share_exchange", arguments.clone())
+                .await
+                .expect_err("refused")
+                .code,
+            code,
+            "{arguments}"
+        );
+    }
+
+    // An exchange with a fraction: 4 MERGED delivered, 0.5 sold for 30.
+    let exchange = json!({ "account": "PEA", "given": "CW8", "received": "MERGED",
+        "quantity_given": 10, "quantity_received": 4, "date": "2019-06-01",
+        "fraction": { "quantity": "0.5", "cash": "30" } });
+    let previewed = call(
+        "preview_recording",
+        json!({ "tool": "record_share_exchange", "arguments": exchange.clone() }),
+    )
+    .await
+    .expect("previewed");
+    assert_eq!(previewed["fraction"]["quantity"], "0.5");
+    assert_eq!(previewed["fraction"]["brought_in"], "4.5");
+    assert_eq!(previewed["fraction"]["held_after"], "4");
+
+    let recorded = call("record_share_exchange", exchange)
+        .await
+        .expect("recorded");
+    let lines = recorded["transactions"].as_array().expect("lines");
+    assert_eq!(lines.len(), 3, "given, received, Fraction");
+    assert_eq!(
+        lines[1]["quantity"], "4.5",
+        "the whole entitlement received"
+    );
+    // AGT-065C / SHX-040 — while its Fraction stands, a part is not cancelled: the Fraction
+    // sold what the exchange brought in.
+    let given_id = lines[0]["id"].as_str().expect("an id").to_string();
+    assert!(call("cancel_recording", json!({ "transaction": given_id }))
+        .await
+        .is_err());
+    assert_eq!(lines[2]["transaction_type"], "Fraction");
+    assert!(lines[0]["operation_group_id"].is_string());
+    assert!(lines
+        .iter()
+        .all(|line| line["operation_group_id"] == lines[0]["operation_group_id"]));
+    let told = bench.connections.sessions().remove(0);
+    assert_eq!(
+        told.recordings, 7,
+        "the deposit, the purchase, the spin-off's two parts and the exchange's three lines"
+    );
+    assert_eq!(
+        told.last_recording.as_ref().map(|last| last.kind),
+        Some(crate::context::account::TransactionType::Fraction),
+        "the session's last recording is the Fraction, recorded last"
+    );
+    // AGT-065C — its Fraction is corrected and cancelled alone.
+    let fraction_id = lines[2]["id"].as_str().expect("an id").to_string();
+    let corrected = call(
+        "correct_recording",
+        json!({ "transaction": fraction_id, "total": "35" }),
+    )
+    .await
+    .expect("corrected");
+    assert_eq!(corrected["transaction"]["total_amount"], "35");
+    call("cancel_recording", json!({ "transaction": fraction_id }))
+        .await
+        .expect("cancelled");
+    let left = call(
+        "list_transactions",
+        json!({ "account": "PEA", "transaction_type": "ShareExchangeReceived" }),
+    )
+    .await
+    .expect("listed");
+    assert_eq!(left["total"], 2, "both exchanges' received sides stay");
+}
+
 // AGT-065B — a session records a share exchange: refused as the window refuses it, previewed
 // on its account, each part marked and counted, never corrected part by part, and cancelled
 // whole.
@@ -3713,6 +3918,20 @@ async fn agt_065b_a_share_exchange_fits_within_the_limit() {
             )
             .await
             .expect_err("three parts do not fit in two places")
+            .code,
+        "SessionLimitReached"
+    );
+    // AGT-065C — a Fraction takes a place as a part does.
+    assert_eq!(
+        bench
+            .tools
+            .call(
+                &granted,
+                "record_share_exchange",
+                &exchange(json!({ "fraction": { "quantity": "0.5", "cash": "30" } }))
+            )
+            .await
+            .expect_err("two parts and a Fraction do not fit in two places")
             .code,
         "SessionLimitReached"
     );

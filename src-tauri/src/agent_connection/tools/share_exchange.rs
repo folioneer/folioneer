@@ -5,15 +5,15 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::context::account::{AgentRecording, TransactionView};
+use crate::context::account::{AgentRecording, FractionPart, FractionView, TransactionView};
 use crate::core::BACKEND;
-use crate::use_cases::holding_transaction::{code_of, refusal_from_account, NamedTarget};
+use crate::use_cases::holding_transaction::{code_of, decimal, refusal_from_account, NamedTarget};
 use crate::use_cases::share_exchange::{
     AgentShareExchangeError, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
 };
 
 use super::{
-    as_json, figure, note, optional_text, portfolio_unreadable, required_quantity,
+    amount, as_json, figure, note, optional_text, portfolio_unreadable, required_quantity,
     session_limit_reached, text, today, AgentTools, Granted, Refusal,
 };
 
@@ -30,6 +30,12 @@ struct TypedShareExchange {
     value: Option<i64>,
     value_rate: Option<i64>,
     note: Option<String>,
+    /// SHX-010B — a spin-off: the original kept, no quantity given up.
+    spin_off: bool,
+    /// SHX-010B — a spin-off's percentage of the original's cost (millionths of a percent).
+    spin_off_percentage: Option<i64>,
+    /// FRA-024 — a fraction of the shares received sold for cash, recorded with it.
+    fraction: Option<FractionPart>,
 }
 
 impl AgentTools {
@@ -41,8 +47,9 @@ impl AgentTools {
         arguments: &Value,
     ) -> Result<Value, Refusal> {
         let typed = share_exchange_of(arguments)?;
-        // AGT-047 — each part takes a place of the limit: the two sides and a cash part.
-        let part_count = if typed.cash.is_some() { 3 } else { 2 };
+        // AGT-047 — each line takes a place of the limit: the two sides, a cash part and a
+        // Fraction (FRA-024).
+        let part_count = 2 + u32::from(typed.cash.is_some()) + u32::from(typed.fraction.is_some());
         if !granted.may_record(part_count) {
             return Err(session_limit_reached());
         }
@@ -95,10 +102,11 @@ impl AgentTools {
             .await
             .map_err(|error| refusal_from_share_exchange(&error))?;
         let shown: Vec<_> = previewed.parts.iter().map(TransactionView::from).collect();
+        let fraction = previewed.fraction.as_ref().map(fraction_shown);
         let mut parts = serde_json::to_value(&shown).map_err(|_| portfolio_unreadable())?;
         if let Some(parts) = parts.as_array_mut() {
             for part in parts {
-                for field in ["id", "share_exchange_id"] {
+                for field in ["id", "share_exchange_id", "operation_group_id"] {
                     if let Some(value) = part.get_mut(field) {
                         *value = Value::Null;
                     }
@@ -113,6 +121,7 @@ impl AgentTools {
             "given": given.asset_reference,
             "received": received.asset_reference,
             "date": date,
+            "fraction": fraction,
             "before": self.recorder.account_as_of(&given.account_id, &previewed.before, &date).await,
             "after": self.recorder.account_as_of(&given.account_id, &previewed.after, &date).await,
         }))
@@ -142,9 +151,9 @@ impl AgentTools {
             value_received: typed.value,
             value_rate: typed.value_rate,
             note: typed.note,
-            spin_off: false,
-            spin_off_percentage: None,
-            fraction: None,
+            spin_off: typed.spin_off,
+            spin_off_percentage: typed.spin_off_percentage,
+            fraction: typed.fraction,
         };
         Ok((given, received, request))
     }
@@ -152,18 +161,80 @@ impl AgentTools {
 
 /// AGT-065B — a share exchange read as `record_share_exchange` reads it.
 fn share_exchange_of(arguments: &Value) -> Result<TypedShareExchange, Refusal> {
+    let spin_off = match arguments.get("spin_off") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(spin_off)) => *spin_off,
+        Some(_) => {
+            return Err(Refusal {
+                code: "InvalidArguments".to_string(),
+                message: "spin_off is true or false".to_string(),
+            })
+        }
+    };
     Ok(TypedShareExchange {
+        spin_off,
+        spin_off_percentage: figure(arguments, "spin_off_percentage")?,
+        fraction: fraction_of(arguments)?,
         account: text(arguments, "account")?.to_string(),
         given: text(arguments, "given")?.to_string(),
         received: text(arguments, "received")?.to_string(),
         date: optional_text(arguments, "date")?,
-        quantity_given: required_quantity(arguments, "quantity_given")?,
+        // SHX-010B — a spin-off gives up nothing: none sent reads as 0.
+        quantity_given: if spin_off
+            && matches!(arguments.get("quantity_given"), None | Some(Value::Null))
+        {
+            0
+        } else {
+            required_quantity(arguments, "quantity_given")?
+        },
         quantity_received: required_quantity(arguments, "quantity_received")?,
         cash: figure(arguments, "cash")?,
         cash_rate: figure(arguments, "cash_rate")?,
         value: figure(arguments, "value")?,
         value_rate: figure(arguments, "value_rate")?,
         note: note(arguments)?,
+    })
+}
+
+/// FRA-024 — the fraction sold for cash with the exchange: its quantity, the cash credited and
+/// the day it was paid, read as a recording's (AGT-048).
+fn fraction_of(arguments: &Value) -> Result<Option<FractionPart>, Refusal> {
+    match arguments.get("fraction") {
+        None | Some(Value::Null) => Ok(None),
+        Some(fraction @ Value::Object(_)) => Ok(Some(FractionPart {
+            quantity: required_quantity(fraction, "quantity")
+                .map_err(|refusal| within_fraction(refusal, "quantity"))?,
+            cash: amount(fraction, "cash").map_err(|refusal| within_fraction(refusal, "cash"))?,
+            date: optional_text(fraction, "date")
+                .map_err(|refusal| within_fraction(refusal, "date"))?,
+        })),
+        Some(_) => Err(Refusal {
+            code: "InvalidArguments".to_string(),
+            message: "fraction is an object: quantity, cash and an optional date".to_string(),
+        }),
+    }
+}
+
+/// A refusal of a field of `fraction`, named as `fraction.{field}`.
+fn within_fraction(refusal: Refusal, field: &str) -> Refusal {
+    Refusal {
+        code: refusal.code,
+        message: refusal
+            .message
+            .replacen(field, &format!("fraction.{field}"), 1),
+    }
+}
+
+/// FRA-025 — the Fraction a preview would record, its figures as decimals.
+fn fraction_shown(fraction: &FractionView) -> Value {
+    serde_json::json!({
+        "quantity": fraction.quantity,
+        "date": fraction.date,
+        "cash": decimal(fraction.cash),
+        "cost": decimal(fraction.cost),
+        "realized_pnl": decimal(fraction.realized_pnl),
+        "held_after": fraction.held_after,
+        "brought_in": fraction.brought_in,
     })
 }
 

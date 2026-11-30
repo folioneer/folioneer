@@ -1279,7 +1279,7 @@ fn without_exponent(number: &str) -> String {
     format!("{sign}{plain}")
 }
 
-fn amount(arguments: &Value, name: &str) -> Result<i64, Refusal> {
+pub(super) fn amount(arguments: &Value, name: &str) -> Result<i64, Refusal> {
     figure(arguments, name)?.ok_or_else(|| Refusal {
         code: "MissingArgument".to_string(),
         message: format!("{name} is missing"),
