@@ -1540,7 +1540,8 @@
     "error_SpinOffPercentageWithoutSpinOff": "Nur eine Abspaltung nimmt einen Prozentsatz der Kosten.",
     "error_ShareExchangeKindChanged": "Eine Abspaltung bleibt eine Abspaltung, ein Umtausch ein Umtausch: löschen und das andere erfassen.",
     "recorded_spin_off": "Abspaltung erfasst.",
-    "delete_confirm_spin_off": "Dies löscht die ganze Abspaltung: die erhaltenen Aktien gehen, und die ursprüngliche Anlage erhält ihre Kosten zurück."
+    "delete_confirm_spin_off": "Dies löscht die ganze Abspaltung: die erhaltenen Aktien gehen, und die ursprüngliche Anlage erhält ihre Kosten zurück.",
+    "form_received_delivered_label": "Gelieferte Aktien"
   },
   "fraction": {
     "sold_label": "Eine Spitze wurde gegen Bargeld verkauft",

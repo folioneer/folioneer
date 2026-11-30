@@ -1540,7 +1540,8 @@
     "error_SpinOffPercentageWithoutSpinOff": "Only a spin-off takes a percentage of the cost.",
     "error_ShareExchangeKindChanged": "A spin-off stays a spin-off, and an exchange an exchange: delete it and record the other.",
     "recorded_spin_off": "Spin-off recorded.",
-    "delete_confirm_spin_off": "This removes the whole spin-off: the shares received go, and the original takes its cost back."
+    "delete_confirm_spin_off": "This removes the whole spin-off: the shares received go, and the original takes its cost back.",
+    "form_received_delivered_label": "Shares delivered"
   },
   "fraction": {
     "sold_label": "A fraction was sold for cash",

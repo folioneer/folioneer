@@ -63,6 +63,7 @@ const view = {
   value_rate: 1_000_000,
   spin_off: false,
   note: null,
+  fraction: null,
 };
 
 const props = {
@@ -149,6 +150,106 @@ describe("ShareExchangeModal (#521)", () => {
     expect(document.querySelector("#share-exchange-value-hint")?.textContent).toBe(
       "share_exchange.value_default",
     );
+  });
+
+  // FRA-024 / FRA-025 — a fraction of the shares received sold for cash: the received
+  // quantity is then those delivered, and the summary says what the Fraction realizes.
+  it("records a fraction of the shares received sold for cash", async () => {
+    mockPreview.mockResolvedValue({
+      status: "ok",
+      data: {
+        ...view,
+        fraction: {
+          quantity: "0.5",
+          date: "2026-06-15",
+          cash: 9_800_000,
+          cost: 10_000_000,
+          realized_pnl: -200_000,
+          held_after: "179",
+          brought_in: "179.5",
+        },
+      },
+    });
+    const user = userEvent.setup();
+    render(<ShareExchangeModal {...props} />);
+    expect(document.querySelector("#share-exchange-fraction-sold")).toBeNull();
+    await user.type(document.querySelector("#share-exchange-asset-received") as Element, "s");
+    await user.click(await screen.findByRole("option", { name: "share_exchange.asset_option" }));
+    await user.type(document.querySelector("#share-exchange-received") as Element, "179");
+    await user.click(document.querySelector("#share-exchange-fraction-sold") as Element);
+    expect(screen.getByText("share_exchange.form_received_delivered_label")).toBeInTheDocument();
+    // The display locale of these tests reads a comma as the decimal mark (NUM-011).
+    await user.type(document.querySelector("#share-exchange-fraction-quantity") as Element, "0,5");
+    await user.type(document.querySelector("#share-exchange-fraction-cash") as Element, "9,8");
+    await user.tab();
+    await waitFor(() =>
+      expect(document.querySelector("#share-exchange-summary")?.textContent).toContain(
+        "fraction.summary_sold",
+      ),
+    );
+    expect(mockPreview).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        quantity_received: "179",
+        fraction: { quantity: "0.5", cash: 9_800_000, date: null },
+      }),
+    );
+  });
+
+  // FRA-024A / FRA-024 — none delivered, the fraction alone: recorded with the exchange; a
+  // refusal of the Fraction is told under the form.
+  it("records an exchange that delivered only cash for a fraction", async () => {
+    mockRecord.mockReset();
+    mockRecord.mockResolvedValue({ status: "ok", data: [] });
+    const user = userEvent.setup();
+    render(<ShareExchangeModal {...props} />);
+    await user.type(document.querySelector("#share-exchange-asset-received") as Element, "s");
+    await user.click(await screen.findByRole("option", { name: "share_exchange.asset_option" }));
+    await user.click(document.querySelector("#share-exchange-fraction-sold") as Element);
+    await user.type(document.querySelector("#share-exchange-received") as Element, "0");
+    await user.type(document.querySelector("#share-exchange-fraction-quantity") as Element, "0,5");
+    await user.type(document.querySelector("#share-exchange-fraction-cash") as Element, "9,8");
+    await user.tab();
+    const submit = document.querySelector("#share-exchange-submit") as HTMLButtonElement;
+    await waitFor(() => expect(submit.disabled).toBe(false));
+    await user.click(submit);
+    await waitFor(() =>
+      expect(mockRecord).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quantity_received: "0",
+          fraction: { quantity: "0.5", cash: 9_800_000, date: null },
+        }),
+      ),
+    );
+  });
+
+  it("tells a refusal of the Fraction under the form", async () => {
+    mockPreview.mockResolvedValue({
+      status: "error",
+      error: { code: "FractionBeforeItsOperation" },
+    });
+    const user = userEvent.setup();
+    render(<ShareExchangeModal {...props} />);
+    await user.type(document.querySelector("#share-exchange-asset-received") as Element, "s");
+    await user.click(await screen.findByRole("option", { name: "share_exchange.asset_option" }));
+    await user.type(document.querySelector("#share-exchange-received") as Element, "179");
+    await user.click(document.querySelector("#share-exchange-fraction-sold") as Element);
+    await user.type(document.querySelector("#share-exchange-fraction-quantity") as Element, "0,5");
+    await user.type(document.querySelector("#share-exchange-fraction-cash") as Element, "9,8");
+    await user.tab();
+    await waitFor(() =>
+      expect(document.querySelector("#share-exchange-error")?.textContent).toBeTruthy(),
+    );
+  });
+
+  it("offers no fraction on a correction (FRA-031)", () => {
+    render(
+      <ShareExchangeModal
+        {...props}
+        receivable={[{ id: "asset-bet", name: "Beta Group", reference: "BET", currency: "USD" }]}
+        editMode={editMode}
+      />,
+    );
+    expect(document.querySelector("#share-exchange-fraction-sold")).toBeNull();
   });
 
   // #524 — a spin-off asks the percentage, not the quantity given up nor a cash part.
