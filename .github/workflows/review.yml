@@ -32,7 +32,7 @@ permissions:
 env:
   # The daneel release the reviewers, their protocol and helpers come from. A pull
   # request moves it; the prompts of that pull request's own review are then the new ones.
-  DANEEL_REF: app--v0.11.3
+  DANEEL_REF: app--v0.17.0
 
 jobs:
   lanes:
