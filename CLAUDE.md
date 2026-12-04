@@ -10,7 +10,7 @@ After cloning: `git config core.hooksPath .githooks`. The hooks block commits to
 
 ## Who decides what
 
-- The **owner** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes, validates a domain term of the glossary, and publishes **releases**.
+- The **owner** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes and a **spec** change before its branch exists, validates a domain term of the glossary, and publishes **releases**.
 - The **agent** files the issues of every kind (GitHub, the folioneer Project — no commit touches the backlog), does the task end to end and merges on green. No pull request waits for the owner.
 - The **harness** (`just harness` locally, `--coverage` before a first push; the required checks in CI) proves the code.
 
@@ -22,7 +22,7 @@ What the owner is told rests on what was read. A statement that the code does or
 
 1. **Authority follows the task.** Given a task (a chat request, `/app:run-entry`, a queued issue), the agent branches (`{type}/{slug}`, the issue number leading the slug: `feat/412-wrapper-ceilings`) off a fresh `main`, commits, pushes, opens the PR (`Closes #412`) and runs `merge.py` on green without asking. In an open-ended chat, ask once for the task, not per step. Always forbidden: committing or pushing to `main`; force-pushing, except `merge.py` pushing the task's own branch with lease once it folded its fixups or rebased it; bypassing a hook (`--no-verify`); publishing a release; editing a released changelog line; and touching the live portfolio database (`~/.local/share/com.folioneer.desktop/` and `~/.local/share/com.phileggel.vault-compass/` are read-only reference data). The agent cuts a release up to its draft, the `v*` tag included (`method.md` § 5).
 2. **Always use `just`** when a recipe exists; never the native command (`cargo build`, `npm install`, `sqlx migrate`).
-3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`. Docs-only changes too. The task's Done when is the plan. Anything the user sees changing goes through the design gate first (`/app:design-proposal`, `loop.md` § 2).
+3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`. Docs-only changes too. The task's Done when is the plan. Both gates (`/app:design-proposal`, `/app:spec-proposal`) run at the batch's start (`loop.md` § 2).
 4. **Only prescribed agents.** Launch only the agents this file, a skill, `loop.md` or `docs/workflow.md` names. Implementation and review fixes are done by the main agent — never a general-purpose "implementer" or "fix" agent.
 
 ## Per-task discipline (in priority order)
@@ -32,7 +32,7 @@ What the owner is told rests on what was read. A statement that the code does or
 3. **Boyscout** — small mechanical fixes inside the files already edited ship in the same PR. Known dead code is removed in the same commit. No transition comments: code and docs describe what is, not what was.
 4. **Coverage when a real gap surfaces** — add a focused test; the floors in `coverage-gates.json` only rise.
 5. **Challenge reviewer returns** — every finding graded (a)/(b)/(c), the PR comment posted before the merge (`loop.md` § 5).
-6. **PR size** — one story per pull request; about 400 hand-written lines per reviewer lane, a split above about 800 (`loop.md` § 7).
+6. **PR size** — one story per pull request, whatever its size (`loop.md` § 7).
 
 ## Opening and closing a piece of work
 
@@ -40,7 +40,7 @@ What the owner is told rests on what was read. A statement that the code does or
 
     **Task**     — the issue (ticket #123) or the request, in one line
     **Scope**    — the commit type and the layers (backend / frontend / E2E / docs / CI)
-    **Design**   — none, validated, or needed (then the mocks come before anything else)
+    **Design**   — the design and the spec: none, validated, or needed (their gates run at the batch's start)
     **Touching** — the paths, so the reviewer lanes are known before the diff exists
 
 **Closing brief** — the last message (`loop.md` § 1, step 10): (1) what changed for whoever reads this next — for `feat` / `fix`, what a user notices, or "nothing — internal"; otherwise what can now be done or trusted; (2) what the project accumulated — tests added and the coverage or golden figure that moved, or the guarantee a harness change buys and how we know it can fail (you watched it go red). What is still owed becomes a `task` issue.
@@ -49,7 +49,7 @@ What the owner is told rests on what was read. A statement that the code does or
 
 - **Workflow**: `/app:run-entry` runs one task end to end (`loop.md` § 1); `just run-entry` does it headless. `/flow:plan-batch` proposes the batch; the owner approves it in chat. `/app:run-batch` runs it.
 - **Before implementing**, read the rules for the layers touched (`.claude/rules/` brings them in when a matching file is read; a new file triggers nothing, so this list is the fallback) — backend (`backend-rules`, `error-model`, `backend-patterns`), frontend (`frontend-rules`, `i18n-rules`, `visual-proof-rules`), E2E (`e2e-rules`), any test (`test-rules`), commits (`commit-rules`), a spec, contract or ADR (the `README.md` of `docs/spec/`, `docs/contracts/`, `docs/adr/`). When a rule changes, its doc changes in the same PR.
-- **Source docs** change in the task's PR: the spec (the core's behaviour only), a surface's description (`docs/surfaces/`), the contract, an ADR only for a hard technical choice (a functional decision goes in the spec, a domain term in the glossary, a screen's wording in its mocks and the locale files), `ARCHITECTURE.md` for a new module; a failure worth teaching goes beside the rule or the code it explains.
+- **Source docs** change in the task's PR: the spec (the core's behaviour only, as its gate accepted it), a surface's description (`docs/surfaces/`), the contract, an ADR only for a hard technical choice (a functional decision goes in the spec, a domain term in the glossary, a screen's wording in its mocks and the locale files), `ARCHITECTURE.md` for a new module; a failure worth teaching goes beside the rule or the code it explains.
 - **Vocabulary**: `docs/ubiquitous-language.md` — confirmed domain terms (what one is: its header) in code, specs, comments and logs; never extend a discrepant one. Give it to every reviewer you launch, with the branch and the spec — never a description of the change.
 - **Skills, agents, scripts and hooks**: the plugins' are in each plugin's `README.md`; what this project adds, [`docs/agentic-setup.md`](docs/agentic-setup.md) says what it is for and what it must never do; a new one gets its line there in the same PR. The plugins read this project's part from `.claude/daneel.json`.
 - **Agents**: the reviewer lanes `bash <app>/scripts/branch.sh files | bash <app>/scripts/review-lanes.sh` prints, again on the fixes until no 🔴 (`loop.md` § 5); `app:adr-reviewer` when an ADR changes; `app:spec-checker` once when the code of a branch that touches or names a spec is finished; before every batch end, the release sweep (`loop.md` § Release sweep) with `app:spec-checker` on every spec the batch touched (`docs/workflow.md` § Ending a batch).

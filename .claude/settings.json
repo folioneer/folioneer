@@ -109,7 +109,7 @@
       "source": {
         "source": "github",
         "repo": "phileggel/daneel",
-        "ref": "app--v0.11.3"
+        "ref": "app--v0.17.0"
       }
     }
   }
