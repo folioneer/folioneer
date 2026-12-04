@@ -97,7 +97,8 @@
       "Bash(gh release edit *)",
       "Bash(gh api *releases*)",
       "Bash(*just*publish-release*)",
-      "Bash(*publish-release.sh*)"
+      "Bash(*publish-release.sh*)",
+      "Edit(/docs/spec/**)"
     ]
   },
   "enabledPlugins": {

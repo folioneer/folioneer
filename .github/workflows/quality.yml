@@ -205,6 +205,15 @@ jobs:
         with:
           # The scope step diffs against the base branch.
           fetch-depth: 0
+      - name: Check the spec out at its folder
+        # AGT-077's test reads every spec rule an agent is told: the spec is a repository
+        # of its own, private (`spec-proposal.repo`), read with a read-only deploy key.
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        with:
+          repository: folioneer/folioneer-spec
+          ssh-key: ${{ secrets.SPEC_REPO_KEY }}
+          path: docs/spec
+          persist-credentials: false
       - name: Which layers the change touches
         # A pull request pays coverage only for a layer it changed (the same
         # rule as `just harness`); a push to main measures both. Lint, types
@@ -313,6 +322,15 @@ jobs:
         with:
           # The scope step diffs against the base branch.
           fetch-depth: 0
+      - name: Check the spec out at its folder
+        # AGT-077's test reads every spec rule an agent is told: the spec is a repository
+        # of its own, private (`spec-proposal.repo`), read with a read-only deploy key.
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        with:
+          repository: folioneer/folioneer-spec
+          ssh-key: ${{ secrets.SPEC_REPO_KEY }}
+          path: docs/spec
+          persist-credentials: false
       - name: Whether the change touches the Rust code
         # The same rule as the backend job: a pull request that leaves `src-tauri/`
         # alone compiles nothing here; a push to main always does, and warms the cache.

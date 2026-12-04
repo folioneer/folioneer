@@ -47,3 +47,5 @@ ENV/
 .venv
 # cargo-mutants output (just mutants)
 mutants.out/
+# The spec: a clone of folioneer/folioneer-spec (`spec-proposal.repo`)
+/docs/spec/
