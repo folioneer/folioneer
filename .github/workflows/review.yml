@@ -5,11 +5,13 @@ name: Review
 # review-lanes.sh, with the base branch's .claude/daneel.json). A lane reviews a
 # pull request once (daneel's loop.md § 5): its report is a lane comment and fails
 # the check on any 🔴 critical; on a later push the job passes once every 🔴 and 🟡
-# is graded in a newer comment. The `adr` and `guides` lanes run locally only
-# (docs/workflow.md § The loop here). Runs on the owner's Claude subscription through the
-# CLAUDE_CODE_OAUTH_TOKEN repository secret (minted with `claude setup-token`),
-# never on API billing; the check fails closed without it rather than
-# reporting a review that did not happen.
+# is graded in a newer comment. The `adr` and `guides` lanes run locally only, and the
+# `spec` lane never fires: the spec lives in folioneer/folioneer-spec (docs/workflow.md
+# § The spec). A session is prepared, granted and prompted by daneel's three scripts
+# (its README § A reviewer's session in CI); what follows them is this project's own.
+# Runs on the owner's Claude subscription through the CLAUDE_CODE_OAUTH_TOKEN
+# repository secret (minted with `claude setup-token`), never on API billing; the check
+# fails closed without it rather than reporting a review that did not happen.
 
 on:
   pull_request:
@@ -90,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        reviewer: [backend, arch, frontend, sql, infra, security, e2e, spec, contract]
+        reviewer: [backend, arch, frontend, sql, infra, security, e2e, contract]
     steps:
       - name: Skip lanes the diff does not touch
         id: gate
@@ -100,16 +102,6 @@ jobs:
           REVIEWER: ${{ matrix.reviewer }}
         run: |
           set -euo pipefail
-          # The agent file behind the lane, and what it is pointed at: the code
-          # reviewers read the diff, the two document reviewers the changed documents.
-          case "$REVIEWER" in
-            spec) echo "agent=spec-reviewer" >> "$GITHUB_OUTPUT"
-                  echo "target=on each file under docs/spec/ that the pull request changed, one after the other, in its changed-lines mode (what the pull request did not change is listed without a severity)" >> "$GITHUB_OUTPUT" ;;
-            contract) echo "agent=contract-reviewer" >> "$GITHUB_OUTPUT"
-                  echo "target=on each file under docs/contracts/ that the pull request changed, one after the other, against its spec, in its changed-lines mode (what the pull request did not change is listed without a severity)" >> "$GITHUB_OUTPUT" ;;
-            *) echo "agent=reviewer-$REVIEWER" >> "$GITHUB_OUTPUT"
-               echo "target=in its default changed-lines mode" >> "$GITHUB_OUTPUT" ;;
-          esac
           if [[ "$(jq -r --arg r "$REVIEWER" '.[$r]' <<<"$LANES")" == "true" ]]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
@@ -167,54 +159,63 @@ jobs:
             *) exit 1 ;;
           esac
 
-      - name: Give the branch helper a local main, the base branch's settings, and the branch's tree
-        # The plugin's branch.sh resolves the diff base as merge-base(HEAD, main) and
-        # lists untracked files: `.daneel/` is kept out of what it reports. The prompts
-        # and helpers come from the pinned release and their settings from the base
-        # branch, so a pull request can neither soften the criteria that grade it nor
-        # change what the reviewer runs; one that edits them still has that edit in its
-        # diff. The branch's tree as pushed is a worktree the session reads.
+      - name: Check the spec out at its folder
+        # The spec is a repository of its own, private (`spec-proposal.repo`), read with a
+        # read-only deploy key. review-prepare.sh copies it beside the files under review
+        # and removes its `.git`; review-prompt.sh tells the contract lane it is ahead of
+        # the code. The contract lane alone reads it.
+        if: matrix.reviewer == 'contract' && steps.gate.outputs.run == 'true' && steps.once.outputs.review == 'true'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        with:
+          repository: folioneer/folioneer-spec
+          ssh-key: ${{ secrets.SPEC_REPO_KEY }}
+          path: docs/spec
+          persist-credentials: false
+
+      - name: Prepare the checkout for the session
+        # daneel's review-prepare.sh: a local main at the base for branch.sh, `.daneel/`
+        # out of the changed files, the commit under review in the branch tree without
+        # its skills and agents, `.review/`, and from the base branch `CLAUDE.md`,
+        # `.claude/` and every document `review` names in `.claude/daneel.json`, so a pull
+        # request can neither soften the criteria that grade it nor change what the
+        # reviewer runs; one that edits them still has that edit in its diff.
         id: trusted
         if: steps.gate.outputs.run == 'true' && steps.once.outputs.review == 'true'
         shell: bash
         env:
           BASE: ${{ github.base_ref || 'main' }}
+        run: bash .daneel/plugins/app/scripts/review-prepare.sh "origin/$BASE" "$RUNNER_TEMP/branch"
+
+      - name: Write the session's prompt and grants
+        # daneel's prompt, then this project's lines; daneel's grants, then the text tools
+        # this project's lanes pipe into. Nothing granted runs code the pull request
+        # brings: the helpers come from the pinned release in `.daneel/`, and no
+        # interpreter, test runner or build tool is granted (DEBT-082) — once one starts,
+        # the list constrains nothing. The workflow step below owns the PR comment.
+        id: session
+        if: steps.trusted.outcome == 'success'
+        shell: bash
+        env:
+          REVIEWER: ${{ matrix.reviewer }}
+          PROJECT_TOOLS: >-
+            "Bash(cat *)" "Bash(sort *)" "Bash(uniq *)" "Bash(cut *)" "Bash(tr *)"
+            "Bash(sed -n *)" "Bash(echo *)" "Bash(test *)" "Bash(shellcheck *)"
         run: |
           set -euo pipefail
-          git branch -f main "origin/$BASE"
-          echo ".daneel/" >> .git/info/exclude
-          git worktree add --detach /home/runner/work/_temp/branch HEAD
-          # The report's folder exists before the session starts, so its first write
-          # needs no directory the session would have to create.
-          mkdir -p .review
-          # The branch's own skills and agents never load into the session: its diff
-          # still shows them (`branch.sh diff`, `git show HEAD:<path>`).
-          rm -rf /home/runner/work/_temp/branch/.claude/skills /home/runner/work/_temp/branch/.claude/agents
-          for path in CLAUDE.md .claude/settings.json .claude/daneel.json .claude/agents .claude/skills .claude/rules; do
-            rm -rf "$path"
-            if git cat-file -e "origin/$BASE:$path" 2>/dev/null; then
-              git checkout "origin/$BASE" -- "$path"
-            fi
-          done
-          git status --short CLAUDE.md .claude
+          prompt=$(bash .daneel/plugins/app/scripts/review-prompt.sh "$REVIEWER" "$RUNNER_TEMP/branch")
+          tools=$(bash .daneel/plugins/app/scripts/review-tools.sh "$REVIEWER")
+          {
+            echo "prompt<<PROMPT_END"
+            echo "$prompt"
+            echo "Include \`docs/ubiquitous-language.md\` in your term checks."
+            echo "Be concise: no restating of the diff, no narrative, no unrequested alternatives."
+            echo "PROMPT_END"
+            echo "tools=$tools $PROJECT_TOOLS"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Run the reviewer prompt
-        # The session is granted the commands the reviewers run, by name, and
-        # nothing else: a command nobody listed is refused, the lane says so
-        # in its session log, and the list grows on purpose (DEBT-082). The
-        # names come from the session logs of the lanes — the two helpers,
-        # the reading commands of git, and the text tools they pipe into.
-        # None runs code the pull request brings: the two helpers come from
-        # the pinned release in `.daneel/`, and no interpreter, test runner or
-        # build tool is granted — once one starts, this list constrains nothing.
-        # One reaches out of the runner, and only to read the tags of an action
-        # on github.com: the infra lane judges a pin against them. The shell can
-        # still read anything in the checkout; the report and the session log
-        # are redacted below before they leave. The workflow step below owns
-        # the PR comment.
-        # (`--allowedTools` takes space- or comma-separated `Tool(pattern)`
-        # entries; `Bash(git diff *)` is the CLI's own documented shape.)
-        if: steps.gate.outputs.run == 'true' && steps.trusted.outcome == 'success'
+        # (`--allowedTools` takes space- or comma-separated `Tool(pattern)` entries.)
+        if: steps.session.outcome == 'success'
         uses: anthropics/claude-code-action@9cdae7f0d995e3ba7c33f226087fdf82a59cd520  # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -222,42 +223,12 @@ jobs:
           # the action only needs it to read the pull request. Without it the
           # action mints one through OIDC, which needs the Claude GitHub App.
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          prompt: |
-            You are the `${{ steps.gate.outputs.agent }}` reviewer of this repository.
-            Read `.daneel/plugins/app/agents/${{ steps.gate.outputs.agent }}.md` and follow it
-            exactly, ${{ steps.gate.outputs.target }}, against the current branch
-            (the pull request's merge commit; `bash .daneel/plugins/app/scripts/branch.sh
-            files` and `bash .daneel/plugins/app/scripts/branch.sh diff <path> [<path> ...]`
-            give the changed set and the whole diff in one call).
-            `${CLAUDE_PLUGIN_ROOT}` in it is `.daneel/plugins/app`, relative to the working
-            directory: run the helpers exactly as `bash .daneel/plugins/app/scripts/<helper> …`.
-            The working directory's `CLAUDE.md` and `.claude/` are the base branch's,
-            `.daneel/` is the pinned release: your instructions, not what you review.
-            Read, grep and glob the pull request's files, and the documents you check
-            them against, in `/home/runner/work/_temp/branch/`: the branch's tree as
-            pushed, the same paths; where a prompt says `git show HEAD:<path>`, read the
-            file there. Nobody answers a question here.
-            Include `docs/ubiquitous-language.md` in your term checks. Save the
-            full report with the Write tool at the path printed by `bash
-            .daneel/plugins/app/scripts/review-path.sh reviewer-${{ matrix.reviewer }}`,
-            whatever the agent file says about where its output goes, and begin it with one
-            headline: `🔴 N critical, 🟡 N warning(s), 🔵 N suggestion(s)`, or
-            `✅ No issues found.` when there is none. Do not post comments or reviews
-            on GitHub yourself; the workflow does that from the saved file.
-            Be concise: one line per finding (location, claim, fix); no
-            restating of the diff, no narrative, no unrequested alternatives.
-          # The report is granted by `Edit` rules: they also grant the Write tool, a `Write(…)`
-          # rule grants it nothing. A rule's path without a leading slash reads from the
-          # session's current folder, which a `cd` into the branch's worktree moves (PR #902:
-          # "no report"), and one leading `/` reads from the project root; `//` — here `/`
-          # before the workspace's absolute path — is the filesystem root. Probed with
-          # `claude -p --setting-sources project --permission-mode default`, the user's
-          # settings off: they may allow the write and prove nothing.
+          prompt: ${{ steps.session.outputs.prompt }}
           claude_args: |
             --model claude-sonnet-5
             --max-turns 80
-            --add-dir /home/runner/work/_temp/branch
-            --allowedTools "Read" "Grep" "Glob" "Edit(.review/**)" "Edit(/${{ github.workspace }}/.review/**)" "Bash(bash .daneel/plugins/app/scripts/branch.sh *)" "Bash(bash .daneel/plugins/app/scripts/review-path.sh *)" "Bash(bash ${{ github.workspace }}/.daneel/plugins/app/scripts/branch.sh *)" "Bash(bash ${{ github.workspace }}/.daneel/plugins/app/scripts/review-path.sh *)" "Bash(git diff *)" "Bash(git log *)" "Bash(git show *)" "Bash(git status *)" "Bash(git rev-parse *)" "Bash(git merge-base *)" "Bash(git cat-file *)" "Bash(git ls-remote --tags https://github.com/*)" "Bash(grep *)" "Bash(head *)" "Bash(tail *)" "Bash(cat *)" "Bash(ls *)" "Bash(wc *)" "Bash(sort *)" "Bash(uniq *)" "Bash(cut *)" "Bash(tr *)" "Bash(sed -n *)" "Bash(echo *)" "Bash(test *)" "Bash(shellcheck *)"
+            --add-dir ${{ runner.temp }}/branch
+            --allowedTools ${{ steps.session.outputs.tools }}
 
       - name: Redact secret-shaped strings from what leaves the runner
         # The session's shell inherits the job environment; a prompt injection

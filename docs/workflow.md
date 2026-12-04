@@ -9,7 +9,7 @@ rule.
 - **The Project** is github.com/orgs/folioneer/projects/1 (`plan-batch` in
   `.claude/daneel.json`). An old `TODO-NNN`, `DEBT-NNN` or `FLOW-NNN` is found by
   searching the issues for `Migrated from <id>`. A spec rule is `TRIGRAM-NNN`; the scheme
-  and the registered trigrams live in [`spec/README.md`](spec/README.md).
+  and the registered trigrams live in `docs/spec/README.md`.
 - **A roadmap stage** (MVP, Phase 2, Phase 3) is a milestone.
 - **A drifting document** (`loop.md` § 6) is a `task` gated "when next touched", alone
   only when it blocks something.
@@ -26,9 +26,8 @@ rule.
   request closes the pull request.
 - **Evidence**: beside `/app:visual-proof`, the E2E run in CI captures the real
   application and links its screenshots from the pull request.
-- **CI reviewers**: the code lanes, and `spec` and `contract` on a changed spec or contract
-  (`app:spec-reviewer`, `app:contract-reviewer`, in their changed-lines mode); `guides` and
-  `adr` run locally only.
+- **CI reviewers**: the code lanes, and `contract` on a changed contract; `guides` and
+  `adr` run locally only, and `spec` never fires (§ The spec).
 - **The gold here**: logic in Rust, the frontend renders (`docs/frontend-rules.md` F32,
   guarded by A12); the backend layout (`backend-rules.md` B0, B37–B43), the frontend
   layout (`frontend-rules.md` F0, F26–F28; the remaining crossings frozen in
@@ -44,10 +43,23 @@ state to capture (owner, 2026-10-24). Once validated, the mocks are the window's
 description: no spec restates them (`docs/surfaces/README.md`), and the task's pull request
 adds their issue and folder under their screen in `docs/surfaces/window.md`.
 
+## The spec
+
+The spec lives in `folioneer/folioneer-spec`, private (owner, 2026-12-04;
+`spec-proposal.repo`); `docs/spec` is a clone of it on each computer, which git ignores and
+the agent never edits (a deny line in `.claude/settings.json`). A change goes through
+`/app:spec-proposal` (daneel's `README.md` § A spec in its own repository). CI checks it
+out where it is read: the review's contract lane, and the Rust tests in Quality and the
+mutation sweep (`agt_077_the_rules_stated_are_the_ones_applied` reads it). A new computer clones it at `docs/spec`
+(`gh repo clone folioneer/folioneer-spec docs/spec`). A PR from a fork gets no spec, and
+its Quality fails: the tests that read the spec are never skipped.
+
 ## Ending a batch
 
-- **The release sweep** runs `app:spec-checker` on every spec the batch touched
-  (`git diff --name-only <tag>...HEAD -- docs/spec/`).
+- **The release sweep** runs `app:spec-checker` on every spec the batch's items named in
+  their Spec field or its repository changed since the last batch end: `git -C docs/spec
+pull`, then `git -C docs/spec log --name-only --format= --since="$(git log -1
+--format=%cI <the last v* or batch/* tag>)"`.
 - **A batch with a `feat` or `fix`** (`/app:run-batch` Step 4): a `just release-check`
   failure is fixed in a pull request of its own before the release; the `v*` tag starts
   `release.yml`, which builds the draft; the owner publishes it

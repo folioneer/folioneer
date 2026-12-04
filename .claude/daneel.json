@@ -77,6 +77,9 @@
   "design-proposal": {
     "repo": "folioneer/folioneer-design"
   },
+  "spec-proposal": {
+    "repo": "folioneer/folioneer-spec"
+  },
   "visual-proof": {
     "vite_preview_port": 1422,
     "vite_preview_host": "127.0.0.1",

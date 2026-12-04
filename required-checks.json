@@ -15,7 +15,6 @@
     "reviewer-infra",
     "reviewer-security",
     "reviewer-e2e",
-    "reviewer-spec",
     "reviewer-contract"
   ]
 }
