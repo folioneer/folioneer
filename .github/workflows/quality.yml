@@ -214,6 +214,12 @@ jobs:
           ssh-key: ${{ secrets.SPEC_REPO_KEY }}
           path: docs/spec
           persist-credentials: false
+      - name: Say which spec commit was read
+        # The spec is read at its head: a push there can turn an unrelated pull request
+        # red, and the job summary names the commit this run read.
+        shell: bash
+        run: |
+          echo "spec: \`$(git -C docs/spec rev-parse HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Which layers the change touches
         # A pull request pays coverage only for a layer it changed (the same
         # rule as `just harness`); a push to main measures both. Lint, types
@@ -322,15 +328,6 @@ jobs:
         with:
           # The scope step diffs against the base branch.
           fetch-depth: 0
-      - name: Check the spec out at its folder
-        # AGT-077's test reads every spec rule an agent is told: the spec is a repository
-        # of its own, private (`spec-proposal.repo`), read with a read-only deploy key.
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
-        with:
-          repository: folioneer/folioneer-spec
-          ssh-key: ${{ secrets.SPEC_REPO_KEY }}
-          path: docs/spec
-          persist-credentials: false
       - name: Whether the change touches the Rust code
         # The same rule as the backend job: a pull request that leaves `src-tauri/`
         # alone compiles nothing here; a push to main always does, and warms the cache.
@@ -348,6 +345,22 @@ jobs:
           fi
           echo "scope=$scope"
           echo "backend=$([[ "$scope" == backend || "$scope" == both ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Check the spec out at its folder
+        # AGT-077's test reads every spec rule an agent is told: the spec is a repository
+        # of its own, private (`spec-proposal.repo`), read with a read-only deploy key.
+        if: steps.scope.outputs.backend == 'true'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        with:
+          repository: folioneer/folioneer-spec
+          ssh-key: ${{ secrets.SPEC_REPO_KEY }}
+          path: docs/spec
+          persist-credentials: false
+      - name: Say which spec commit was read
+        # As in the backend job.
+        if: steps.scope.outputs.backend == 'true'
+        shell: bash
+        run: |
+          echo "spec: \`$(git -C docs/spec rev-parse HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Setup Rust
         # The version and its components: rust-toolchain.toml.
         if: steps.scope.outputs.backend == 'true'

@@ -27,7 +27,7 @@ rule.
 - **Evidence**: beside `/app:visual-proof`, the E2E run in CI captures the real
   application and links its screenshots from the pull request.
 - **CI reviewers**: the code lanes, and `contract` on a changed contract; `guides` and
-  `adr` run locally only, and `spec` never fires (§ The spec).
+  `adr` run locally only; for `spec`, see § The spec.
 - **The gold here**: logic in Rust, the frontend renders (`docs/frontend-rules.md` F32,
   guarded by A12); the backend layout (`backend-rules.md` B0, B37–B43), the frontend
   layout (`frontend-rules.md` F0, F26–F28; the remaining crossings frozen in
@@ -48,18 +48,23 @@ adds their issue and folder under their screen in `docs/surfaces/window.md`.
 The spec lives in `folioneer/folioneer-spec`, private (owner, 2026-12-04;
 `spec-proposal.repo`); `docs/spec` is a clone of it on each computer, which git ignores and
 the agent never edits (a deny line in `.claude/settings.json`). A change goes through
-`/app:spec-proposal` (daneel's `README.md` § A spec in its own repository). CI checks it
-out where it is read: the review's contract lane, and the Rust tests in Quality and the
-mutation sweep (`agt_077_the_rules_stated_are_the_ones_applied` reads it). A new computer clones it at `docs/spec`
-(`gh repo clone folioneer/folioneer-spec docs/spec`). A PR from a fork gets no spec, and
-its Quality fails: the tests that read the spec are never skipped.
+`/app:spec-proposal` (`app`'s `README.md` § A spec in its own repository). No spec file is
+in this repository, so the review's `spec` lane never fires; a workflow that reads the spec
+checks it out (its step "Check the spec out at its folder"). A new computer clones it at
+`docs/spec` (`gh repo clone folioneer/folioneer-spec docs/spec`). A PR from a fork gets no
+spec, and its Quality fails: the tests that read the spec are never skipped.
+
+Only the spec repository is private (owner, 2026-12-05): a rule may be quoted in a commit,
+a contract, a test or a review comment, and the folder's earlier commits stay in this
+repository's history.
 
 ## Ending a batch
 
 - **The release sweep** runs `app:spec-checker` on every spec the batch's items named in
   their Spec field or its repository changed since the last batch end: `git -C docs/spec
 pull`, then `git -C docs/spec log --name-only --format= --since="$(git log -1
---format=%cI <the last v* or batch/* tag>)"`.
+--format=%cI <tag>)"`, `<tag>` from `git describe --tags --abbrev=0 --match 'v*' --match
+'batch/*'`.
 - **A batch with a `feat` or `fix`** (`/app:run-batch` Step 4): a `just release-check`
   failure is fixed in a pull request of its own before the release; the `v*` tag starts
   `release.yml`, which builds the draft; the owner publishes it
