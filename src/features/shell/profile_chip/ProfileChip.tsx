@@ -1,16 +1,17 @@
 import { Check, ChevronDown, Pencil, Plus, User } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ManageProfilesDialog, ProfileNameDialog } from "@/features/profiles";
 import { logger } from "@/lib/logger";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
-import { chipProfileName } from "./presenter";
+import { chipProfileName, menuItemForKey } from "./presenter";
 import { useProfileChip } from "./useProfileChip";
 
 /**
  * PFL-012 / PFL-032 — the profile in use, at the header's far right, always shown (#767,
- * the validated mock): shell chrome, hosting the profiles feature's dialogs (F26, F31). With one profile its menu adds one; with several it switches and
- * opens the Profiles dialog. Listens through `useProfileChip`.
+ * the validated mock): shell chrome, hosting the profiles feature's dialogs (F26, F31). With
+ * one profile its menu adds one; with several it switches and opens the Profiles dialog.
+ * Listens through `useProfileChip`.
  */
 export function ProfileChip() {
   const { t } = useTranslation();
@@ -51,6 +52,20 @@ export function ProfileChip() {
     }
     wasOpen.current = menuOpen;
   }, [menuOpen]);
+
+  // Keyboard: Escape closes the menu; the arrow keys, Home and End move between its items.
+  const handleMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      closeMenu();
+      return;
+    }
+    const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const target = menuItemForKey(e.key, at, items.length);
+    if (target === null) return;
+    e.preventDefault();
+    items[target]?.focus();
+  };
 
   const defaultName = t("profile.default_name");
   const inUseName = chipProfileName(inUse, defaultName);
@@ -96,9 +111,7 @@ export function ProfileChip() {
             id="profile-chip-menu"
             role="menu"
             tabIndex={-1}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") closeMenu();
-            }}
+            onKeyDown={handleMenuKey}
             className="
               absolute right-0 top-full mt-2 min-w-56 py-2
               rounded-2xl bg-m3-surface-container text-m3-on-surface shadow-elevation-3 z-50
