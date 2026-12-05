@@ -159,13 +159,13 @@ A share exchange that keeps the asset given up: another company's shares are dis
 
 ### Operation
 
-An action triggered by the user (a purchase, a sale) or by a third party (a dividend, a split, free shares, a share exchange); usually one line of the journal, it can be a group of lines recorded together, which share `operation_group_id` — loose metadata that recording and removing the whole group follow and that constrains nothing else (FRA-012, FRA-024, FRA-041) (owner, 2026-11-29, #525).
+An action triggered by the user (a purchase, a sale) or by a third party (a dividend, a split, free shares, a share exchange); usually one line of the journal, it can be a group of lines recorded together, which share `operation_group_id` — loose metadata that recording and removing the whole group follow and that constrains nothing else; an operation recorded without one takes it when a Fraction names it (FRA-012, FRA-013B, FRA-024, FRA-041) (owner, 2026-11-29, #525; 2026-12-05, #993).
 
 > Status: confirmed
 
 ### Fraction
 
-A fraction of a share the broker sold for cash after a split, free shares or a share exchange: a sale of the fraction, its cost leaving as a sale's and the cash minus that cost realized; recorded alongside its operation, sharing its `operation_group_id` (FRA-010 to FRA-051) (owner, 2026-11-29, #525).
+A fraction of a share the broker sold for cash after a split, free shares or a share exchange: a sale of the fraction, its cost leaving as a sale's and the cash minus that cost realized; recorded alongside its operation, or alone naming it (FRA-013A), sharing its `operation_group_id` (FRA-010 to FRA-051) (owner, 2026-11-29, #525; 2026-12-05, #993).
 
 > Status: confirmed
 

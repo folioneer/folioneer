@@ -8,8 +8,8 @@ use super::{
     TransactionPreview,
 };
 use crate::context::account::{
-    AccountError, EnteredAmount, FractionView, ManagementFeeRemoval, TransactionView,
-    WriteOffReason,
+    AccountError, EnteredAmount, FractionEntry, FractionView, ManagementFeeRemoval,
+    TransactionView, WriteOffReason,
 };
 use crate::shared::domain::quantity::{
     read_scaled, stored_non_cash_quantity, stored_quantity, MONEY_DECIMALS,
@@ -97,7 +97,7 @@ pub struct SellHoldingDTO {
     pub note: Option<String>,
 }
 
-/// Parameters for recording a Fraction (FRA-010).
+/// Parameters for recording or previewing a Fraction alone (FRA-010, FRA-025A).
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct FractionDTO {
     /// Account where the fraction was sold.
@@ -112,8 +112,29 @@ pub struct FractionDTO {
     pub cash: i64,
     /// The operation group it was recorded with, if any (FRA-012).
     pub operation_group_id: Option<String>,
+    /// The operation it names instead of a group, if any: that transaction's id (FRA-013A).
+    pub operation_id: Option<String>,
     /// Optional user note.
     pub note: Option<String>,
+}
+
+impl FractionDTO {
+    /// The Fraction as the core takes it, its quantity read from its decimal text.
+    fn read(self) -> Result<(String, FractionEntry), AccountError> {
+        let quantity = read_quantity(&self.asset_id, &self.quantity)?;
+        Ok((
+            self.account_id,
+            FractionEntry {
+                asset_id: self.asset_id,
+                date: self.date,
+                quantity,
+                cash: self.cash,
+                operation_group_id: self.operation_group_id,
+                operation_id: self.operation_id,
+                note: self.note,
+            },
+        ))
+    }
 }
 
 /// Parameters for correcting an existing transaction.
@@ -228,18 +249,35 @@ pub async fn record_fraction(
     uc: State<'_, HoldingTransactionUseCase>,
     dto: FractionDTO,
 ) -> Result<TransactionView, AccountError> {
-    let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
-    uc.record_fraction(
-        &dto.account_id,
-        dto.asset_id,
-        dto.date,
-        quantity,
-        dto.cash,
-        dto.operation_group_id,
-        dto.note,
-    )
-    .await
-    .map(|transaction| TransactionView::from(&transaction))
+    let (account_id, entry) = dto.read()?;
+    uc.record_fraction(&account_id, entry)
+        .await
+        .map(|transaction| TransactionView::from(&transaction))
+}
+
+/// FRA-025A — the Fraction recording `dto` alone would make, nothing written.
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_fraction(
+    uc: State<'_, HoldingTransactionUseCase>,
+    dto: FractionDTO,
+) -> Result<FractionView, AccountError> {
+    let (account_id, entry) = dto.read()?;
+    uc.preview_fraction(&account_id, entry).await
+}
+
+/// FRA-013A — the operations a Fraction of the asset recorded alone may name in the account,
+/// newest first.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_fraction_operations(
+    uc: State<'_, HoldingTransactionUseCase>,
+    account_id: String,
+    asset_id: String,
+) -> Result<Vec<TransactionView>, AccountError> {
+    uc.fraction_operations(&account_id, &asset_id)
+        .await
+        .map(|operations| operations.iter().map(TransactionView::from).collect())
 }
 
 /// Removes every line of an account's operation group, in one write (FRA-041).

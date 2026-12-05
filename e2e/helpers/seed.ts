@@ -192,6 +192,47 @@ export async function seedBuy(
 }
 
 /**
+ * Records a split via IPC (`record_split`), without a fraction sold, and returns its
+ * line's id — the operation a later Fraction may name (FRA-013A).
+ *
+ * @param accountId   - account holding the asset
+ * @param assetId     - the split asset (must be held, SPL-012)
+ * @param date        - ISO 8601 date string (e.g. "2020-09-10")
+ * @param factorMicro - the split factor in micros (2-for-1 → 2_000_000)
+ */
+export async function seedSplit(
+  accountId: string,
+  assetId: string,
+  date: string,
+  factorMicro: number,
+): Promise<string> {
+  const result = (await browser.executeAsync(
+    (accId: string, astId: string, d: string, factor: number, done: (r: unknown) => void) => {
+      // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
+      window.__TAURI_INTERNALS__
+        .invoke("record_split", {
+          dto: {
+            account_id: accId,
+            asset_id: astId,
+            date: d,
+            factor,
+            note: null,
+            fraction: null,
+          },
+        })
+        .then(done)
+        .catch((err: unknown) => done({ __error: String(err) }));
+    },
+    accountId,
+    assetId,
+    date,
+    factorMicro,
+  )) as { id?: string; __error?: string };
+  assert.ok(result.id, `seedSplit failed: ${JSON.stringify(result)}`);
+  return result.id;
+}
+
+/**
  * Records a cash dividend via IPC (`record_dividend`). Used so dividend E2E can
  * exercise the happy path without driving the asset ComboboxField, which cannot
  * be automated in WebKitGTK (ADR 007 — docs/adr/007-e2e-combobox-boundary.md).

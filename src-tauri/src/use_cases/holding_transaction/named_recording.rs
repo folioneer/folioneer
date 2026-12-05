@@ -1639,6 +1639,7 @@ impl HoldingTransactionUseCase {
             quantity: typed.quantity,
             cash: typed.cash,
             operation_group_id: typed.operation_group_id,
+            operation_id: None,
             note: typed.note,
         };
         Ok((found, entry))
@@ -2457,6 +2458,22 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         }
         AccountError::FractionBeforeItsOperation => {
             "a fraction is paid on or after its operation's date".to_string()
+        }
+        AccountError::FractionGroupAndOperation => {
+            "a fraction names a group or its operation, not both".to_string()
+        }
+        AccountError::FractionOperationNotFound => {
+            "the operation the fraction names is not found".to_string()
+        }
+        AccountError::FractionOperationOfAnotherAccount => {
+            "the operation the fraction names is in another account".to_string()
+        }
+        AccountError::FractionOperationOfAnotherAsset => {
+            "the operation the fraction names is of another asset".to_string()
+        }
+        AccountError::FractionOperationOfAnotherType => {
+            "a fraction names a split, free shares or the shares a share exchange brought in"
+                .to_string()
         }
         AccountError::OperationGroupNotFound => "the operation no longer has any line".to_string(),
         AccountError::ShareExchangeKindChanged => {

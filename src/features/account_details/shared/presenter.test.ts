@@ -4,8 +4,9 @@ import type {
   AssetPriceSource,
   ClosedHoldingDetail,
   HoldingDetail,
+  Transaction,
 } from "@/bindings";
-import { microToFormatted } from "@/lib/microUnits";
+import { formatQuantity, microToFormatted, microToFormattedFactor } from "@/lib/microUnits";
 import {
   assetPriceMutationErrorToI18n,
   dividendDraftMessage,
@@ -13,6 +14,8 @@ import {
   formatFxStaleness,
   formatSource,
   formatStaleness,
+  fractionErrorToI18n,
+  fractionOperationLabel,
   freeSharesErrorToI18n,
   type HoldingRowViewModel,
   hasNoPeriodFigure,
@@ -1523,5 +1526,61 @@ describe("share exchange form messages (#521)", () => {
       shareExchangeValueHint({ ...view, value_received: null }, "BET", "2026-06-15", "EUR", "en")
         ?.key,
     ).toBe("share_exchange.value_none");
+  });
+});
+
+// FRA-013A — an operation a Fraction may name reads as what it is, its figure and its date.
+describe("fractionOperationLabel", () => {
+  const operation = (fields: Partial<Transaction>) =>
+    ({
+      id: "op-1",
+      date: "2026-06-12",
+      quantity: "1.5",
+      split_factor: null,
+      ...fields,
+    }) as Transaction;
+
+  it("names a split by its factor", () => {
+    expect(
+      fractionOperationLabel(
+        operation({ transaction_type: "Split", split_factor: 1_500_000 }),
+        "en",
+      ),
+    ).toEqual({
+      key: "fraction.operation_split",
+      vars: { factor: microToFormattedFactor(1_500_000), date: "6/12/2026" },
+    });
+  });
+
+  it("names free shares and a share exchange's received side by their quantity", () => {
+    expect(
+      fractionOperationLabel(operation({ transaction_type: "FreeShares", quantity: "3" }), "en"),
+    ).toEqual({
+      key: "fraction.operation_free_shares",
+      vars: { quantity: formatQuantity("3"), date: "6/12/2026" },
+    });
+    expect(
+      fractionOperationLabel(
+        operation({ transaction_type: "ShareExchangeReceived", quantity: "4.5" }),
+        "en",
+      ),
+    ).toEqual({
+      key: "fraction.operation_share_exchange",
+      vars: { quantity: formatQuantity("4.5"), date: "6/12/2026" },
+    });
+  });
+});
+
+// FRA-011 / FRA-013A — a Fraction recorded alone refused: both quantities of an oversell,
+// else the refusal's own sentence.
+describe("fractionErrorToI18n", () => {
+  it("says both quantities of an oversell and names any other refusal", () => {
+    expect(fractionErrorToI18n({ code: "Oversell", available: "0.25", requested: "0.5" })).toEqual({
+      key: "error.Oversell",
+      vars: { available: formatQuantity("0.25", 6), requested: formatQuantity("0.5", 6) },
+    });
+    expect(fractionErrorToI18n({ code: "FractionOperationOfAnotherAsset" })).toEqual({
+      key: "error.FractionOperationOfAnotherAsset",
+    });
   });
 });

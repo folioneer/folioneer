@@ -28,8 +28,8 @@ No E2E screenshot yet: the create and edit dialogs of an account.
 
 ## account-details-holdings
 
-- Mocks: #864 `864/` (the header's Global Value, as of a date), #734 `734/` (the
-  header), #712 `712/` (row actions and hints), #551 `551/` (a removal on the row),
+- Mocks: #993 `993/` (the row's fraction action), #864 `864/` (the header's Global
+  Value, as of a date), #734 `734/` (the header), #712 `712/` (row actions and hints), #551 `551/` (a removal on the row),
   #529 `529/` (a split the provider reports), #515 `515/` (a holding's lots).
 - Rules: ACD-010 to ACD-012, ACD-034 to ACD-042, ACD-047 to ACD-052A; HNO-041,
   HNO-042; FEE-074 to FEE-076.
@@ -52,6 +52,14 @@ No E2E screenshot yet: the create and edit dialogs of an account.
 - Rules: SPL-040, SPL-060, SPL-061, SPL-064; FRA-024, FRA-024B, FRA-025, FRA-031 (the
   fraction sold with the split, on its own date, previewed; a correction carries no
   fraction).
+
+## account-details-fraction
+
+- Mocks: #993 `993/` (the row's action, the form with the operation it belongs to and
+  its summary).
+- Rules: FRA-010, FRA-011, FRA-013, FRA-013A, FRA-025A (a fraction sold for cash recorded
+  on its own from its holding's row, naming its operation among those the core offers,
+  previewed; a refusal is the core's).
 
 ## account-details-management-fee
 

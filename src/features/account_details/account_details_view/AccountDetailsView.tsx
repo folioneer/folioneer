@@ -31,6 +31,7 @@ import { BuyTransactionModal } from "../buy_transaction/BuyTransactionModal";
 import { DepositTransactionModal } from "../deposit_transaction/DepositTransactionModal";
 import { DividendTransactionModal } from "../dividend_transaction/DividendTransactionModal";
 import { FeeScheduleModal } from "../fee_schedule/FeeScheduleModal";
+import { FractionModal } from "../fraction_transaction/FractionModal";
 import { FreeSharesModal } from "../free_shares_transaction/FreeSharesModal";
 import { HoldingLotsModal } from "../holding_lots/HoldingLotsModal";
 import { HoldingNoteModal } from "../holding_note/HoldingNoteModal";
@@ -403,6 +404,7 @@ export function AccountDetailsView() {
                           view.managementFeesEnabled ? view.handleFeeScheduleOpen : undefined
                         }
                         onSplit={view.handleSplitOpen}
+                        onFraction={view.handleFractionOpen}
                         onNote={view.handleHoldingNoteOpen}
                         onLots={view.showsLots ? view.handleLotsOpen : undefined}
                         showManagementFees={view.managementFeesEnabled}
@@ -673,6 +675,18 @@ export function AccountDetailsView() {
           target={view.splitTarget}
           accountCurrency={view.accountCurrency}
           onSubmitSuccess={view.handleSplitSuccess}
+        />
+      )}
+
+      {/* FRA-010 — a fraction sold for cash, recorded on its own (opened from its row action) */}
+      {view.fractionTarget && (
+        <FractionModal
+          isOpen
+          onClose={view.handleFractionClose}
+          accountId={accountId}
+          target={view.fractionTarget}
+          accountCurrency={view.accountCurrency}
+          onSubmitSuccess={view.handleFractionSuccess}
         />
       )}
 

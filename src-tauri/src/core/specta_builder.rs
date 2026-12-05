@@ -233,6 +233,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             holding_transaction::buy_holding,
             holding_transaction::sell_holding,
             holding_transaction::record_fraction,
+            holding_transaction::preview_fraction,
+            holding_transaction::get_fraction_operations,
             holding_transaction::preview_free_shares_fraction,
             holding_transaction::preview_split_fraction,
             holding_transaction::remove_operation_group,

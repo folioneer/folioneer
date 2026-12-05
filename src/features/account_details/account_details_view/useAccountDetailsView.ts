@@ -24,6 +24,7 @@ import {
   toPriceableAssets,
 } from "../shared/presenter";
 import type {
+  FractionTarget,
   HoldingLotsTarget,
   HoldingNoteTarget,
   ModalTarget,
@@ -102,6 +103,7 @@ export function useAccountDetailsView(accountId: string) {
     assetName: string;
   } | null>(null);
   const [splitTarget, setSplitTarget] = useState<SplitTarget | null>(null);
+  const [fractionTarget, setFractionTarget] = useState<FractionTarget | null>(null);
   const [writeOffTarget, setWriteOffTarget] = useState<WriteOffTarget | null>(null);
   const [transferTarget, setTransferTarget] = useState<TransferTarget | null>(null);
   const [shareExchangeTarget, setShareExchangeTarget] = useState<ShareExchangeTarget | null>(null);
@@ -271,6 +273,22 @@ export function useAccountDetailsView(accountId: string) {
   const handleSplitClose = useCallback(() => setSplitTarget(null), []);
   const handleSplitSuccess = useCallback(() => {
     setSplitTarget(null);
+    data.retry();
+  }, [data]);
+
+  // FRA-010 — the form of a fraction sold for cash, opened per holding from its row action.
+  const handleFractionOpen = useCallback(
+    (assetId: string) => {
+      if (isAsOf) return;
+      const holding = data.holdingDetails.find((h) => h.asset_id === assetId);
+      if (!holding) return;
+      setFractionTarget({ assetId: holding.asset_id, assetName: holding.asset_name });
+    },
+    [isAsOf, data.holdingDetails],
+  );
+  const handleFractionClose = useCallback(() => setFractionTarget(null), []);
+  const handleFractionSuccess = useCallback(() => {
+    setFractionTarget(null);
     data.retry();
   }, [data]);
 
@@ -533,6 +551,7 @@ export function useAccountDetailsView(accountId: string) {
     interestOpen,
     feeScheduleTarget,
     splitTarget,
+    fractionTarget,
     writeOffTarget,
     transferTarget,
     transferDestinations,
@@ -580,6 +599,9 @@ export function useAccountDetailsView(accountId: string) {
     handleSplitOpen,
     handleSplitClose,
     handleSplitSuccess,
+    handleFractionOpen,
+    handleFractionClose,
+    handleFractionSuccess,
     handleWriteOffOpen,
     handleWriteOffClose,
     handleWriteOffSuccess,

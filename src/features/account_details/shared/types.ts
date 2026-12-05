@@ -22,6 +22,12 @@ export type SplitTarget = {
   prefill?: { date: string; new: number; old: number };
 };
 
+/** The holding a Fraction recorded alone is sold from (FRA-010). */
+export type FractionTarget = {
+  assetId: string;
+  assetName: string;
+};
+
 /** The holding a note is pinned to; `existing` prefills the modal when a note is already stored (HNO-020/042). */
 export type HoldingNoteTarget = {
   assetId: string;

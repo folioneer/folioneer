@@ -18,6 +18,7 @@ import {
   Replace,
   Scissors,
   ScrollText,
+  Slice,
   StickyNote,
 } from "lucide-react";
 import { type KeyboardEvent, useCallback } from "react";
@@ -71,6 +72,8 @@ type HoldingRowProps = {
   /** SPL-061 — open the stock-split modal for this holding; MKT-233 — filled with an
    *  unrecorded split's date and ratio when one is given. */
   onSplit?: (assetId: string, prefill?: SplitTarget["prefill"]) => void;
+  /** FRA-010 — open the form of a fraction sold for cash, recorded on its own. */
+  onFraction?: (assetId: string) => void;
   /** HNO-042 — open the holding-note modal for this holding. */
   onNote?: (assetId: string) => void;
   /** #515 (the validated mock) — open this holding's lots; absent when the account has none. */
@@ -99,6 +102,7 @@ export function HoldingRow({
   isBackfillingPriceHistory = false,
   onManageFee,
   onSplit,
+  onFraction,
   onNote,
   onLots,
   showManagementFees = true,
@@ -213,6 +217,10 @@ export function HoldingRow({
   const handleSplit = useCallback(() => {
     onSplit?.(row.assetId);
   }, [onSplit, row.assetId]);
+
+  const handleFraction = useCallback(() => {
+    onFraction?.(row.assetId);
+  }, [onFraction, row.assetId]);
 
   const handleNote = useCallback(() => {
     onNote?.(row.assetId);
@@ -402,6 +410,17 @@ export function HoldingRow({
                   id={`action-split-${row.assetId}`}
                   aria-label={t("transaction.action_split")}
                   onClick={handleSplit}
+                />
+              )}
+              {/* FRA-010 — a fraction sold for cash, recorded on its own (as Split: non-cash active rows) */}
+              {onFraction && !isArchived && (
+                <IconButton
+                  icon={<Slice size={16} />}
+                  size="sm"
+                  tooltip
+                  id={`action-fraction-${row.assetId}`}
+                  aria-label={t("fraction.action")}
+                  onClick={handleFraction}
                 />
               )}
               {/* HNO-042 — Note action (non-cash rows, archived ones included) */}

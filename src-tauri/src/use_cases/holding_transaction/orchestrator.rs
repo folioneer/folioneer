@@ -715,31 +715,29 @@ impl HoldingTransactionUseCase {
             .await
     }
 
-    /// FRA-010 to FRA-023 — records a Fraction; an archived asset is refused as a sale's is
-    /// (SEL-037).
-    #[allow(clippy::too_many_arguments)]
+    /// FRA-010 to FRA-023 — records a Fraction alone, in a group or naming its operation
+    /// (FRA-013A); an archived asset is refused as a sale's is (SEL-037).
     pub async fn record_fraction(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: String,
-        quantity: i64,
-        cash: i64,
-        operation_group_id: Option<String>,
-        note: Option<String>,
+        entry: FractionEntry,
     ) -> Result<Transaction, AccountError> {
-        self.ensure_sellable(account_id, &asset_id).await?;
+        self.ensure_sellable(account_id, &entry.asset_id).await?;
         self.ensure_cash_for(account_id, "record_fraction").await?;
         self.account_service
-            .record_fraction(
-                account_id,
-                asset_id,
-                date,
-                quantity,
-                cash,
-                operation_group_id,
-                note,
-            )
+            .record_fraction(account_id, entry)
+            .await
+    }
+
+    /// FRA-013A — the operations a Fraction of `asset_id` recorded alone may name in the
+    /// account, newest first.
+    pub async fn fraction_operations(
+        &self,
+        account_id: &str,
+        asset_id: &str,
+    ) -> Result<Vec<Transaction>, AccountError> {
+        self.account_service
+            .fraction_operations(account_id, asset_id)
             .await
     }
 
@@ -1212,7 +1210,7 @@ impl HoldingTransactionUseCase {
             .await
     }
 
-    /// AGT-072 — the Fraction `record_fraction_by_agent` would record, nothing written.
+    /// FRA-025A / AGT-072 — the Fraction recording `entry` alone would make, nothing written.
     pub async fn preview_fraction(
         &self,
         account_id: &str,

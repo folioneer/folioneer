@@ -845,6 +845,27 @@ describe("useAccountDetailsView — split modal target (SPL-061)", () => {
     act(() => result.current.handleSplitSuccess());
     expect(result.current.splitTarget).toBeNull();
   });
+
+  // FRA-010 — the Fraction's form opens on the holding of its row, never in the as-of view.
+  it("handleFractionOpen targets the holding and its close and success clear it", async () => {
+    seedHoldings();
+    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+    await act(async () => {});
+
+    act(() => result.current.handleFractionOpen("asset-missing"));
+    expect(result.current.fractionTarget).toBeNull();
+    act(() => result.current.handleFractionOpen("asset-split"));
+    expect(result.current.fractionTarget).toEqual({
+      assetId: "asset-split",
+      assetName: "Alphabet Inc",
+    });
+    act(() => result.current.handleFractionClose());
+    expect(result.current.fractionTarget).toBeNull();
+
+    act(() => result.current.handleFractionOpen("asset-split"));
+    act(() => result.current.handleFractionSuccess());
+    expect(result.current.fractionTarget).toBeNull();
+  });
 });
 
 // ---------------------------------------------------------------------------

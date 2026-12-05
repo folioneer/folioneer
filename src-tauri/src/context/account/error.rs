@@ -182,6 +182,22 @@ pub enum AccountError {
     /// A Fraction recorded with its operation dated before it (FRA-024B).
     #[error("A fraction is paid on or after its operation's date")]
     FractionBeforeItsOperation,
+    /// A Fraction given both an operation group and the operation it names (FRA-013A).
+    #[error("A fraction names a group or its operation, not both")]
+    FractionGroupAndOperation,
+    /// The operation a Fraction names is no transaction (FRA-013A).
+    #[error("The operation the fraction names is not found")]
+    FractionOperationNotFound,
+    /// The operation a Fraction names is a line of another account (FRA-013A).
+    #[error("The operation the fraction names is in another account")]
+    FractionOperationOfAnotherAccount,
+    /// The operation a Fraction names is of another asset (FRA-013A).
+    #[error("The operation the fraction names is of another asset")]
+    FractionOperationOfAnotherAsset,
+    /// The line a Fraction names is no split, free shares or share exchange's received side
+    /// (FRA-013A).
+    #[error("A fraction names a split, free shares or the shares a share exchange brought in")]
+    FractionOperationOfAnotherType,
     /// No line carries the operation group any more (FRA-041).
     #[error("Operation group not found")]
     OperationGroupNotFound,

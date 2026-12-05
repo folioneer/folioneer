@@ -1430,7 +1430,12 @@
     "DefaultProfileKept": "Das Standardprofil kann nicht gelöscht werden.",
     "TransferAcrossProfiles": "Eine Übertragung verbindet dieses Konto mit einem Konto eines anderen Profils: Stornieren Sie zuerst die Übertragung.",
     "AccountOutsideProfileInUse": "Dieses Konto gehört zu einem anderen Profil.",
-    "FractionBeforeItsOperation": "Eine Spitze wird am Tag ihres Vorgangs oder danach gezahlt."
+    "FractionBeforeItsOperation": "Eine Spitze wird am Tag ihres Vorgangs oder danach gezahlt.",
+    "FractionGroupAndOperation": "Eine Spitze nennt eine Gruppe oder ihren Vorgang, nicht beides.",
+    "FractionOperationNotFound": "Diesen Vorgang gibt es nicht mehr.",
+    "FractionOperationOfAnotherAccount": "Dieser Vorgang liegt in einem anderen Konto.",
+    "FractionOperationOfAnotherAsset": "Dieser Vorgang betrifft einen anderen Vermögenswert.",
+    "FractionOperationOfAnotherType": "Eine Spitze gehört zu einem Aktiensplit, zu Gratisaktien oder zu einem Umtausch."
   },
   "price_freshness": {
     "label": "Kurse",
@@ -1552,6 +1557,16 @@
     "summary_sold": "{{quantity}} {{asset}} am {{date}} für {{cash}} {{currency}} verkauft, zu Kosten von {{cost}} {{currency}}: {{realized}} {{currency}} realisiert.",
     "summary_held": "{{held}} {{asset}} gehalten.",
     "summary_free_shares": "{{total}} {{asset}} Gratisaktien am {{date}} erfasst: die {{delivered}} gelieferten und die verkaufte Spitze von {{fraction}}.",
+    "action": "Eine gegen Bargeld verkaufte Spitze erfassen",
+    "modal_title": "Gegen Bargeld verkaufte Spitze",
+    "action_record": "Spitze erfassen",
+    "recorded": "Spitze erfasst",
+    "operation_label": "Vorgang, zu dem sie gehört",
+    "operation_none": "Keiner: eine Spitze für sich",
+    "operation_help": "Das Journal zeigt die Spitze und diesen Vorgang dann als einen und kann sie zusammen löschen.",
+    "operation_split": "Aktiensplit ×{{factor}} · {{date}}",
+    "operation_free_shares": "Gratisaktien, {{quantity}} · {{date}}",
+    "operation_share_exchange": "Umtausch, {{quantity}} erhalten · {{date}}",
     "figure_placeholder": "0"
   }
 }

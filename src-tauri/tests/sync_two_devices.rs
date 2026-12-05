@@ -1320,6 +1320,172 @@ async fn pfl_062_one_name_in_two_profiles_is_not_reported() {
     assert_eq!(report.notices_raised, 0);
 }
 
+/// Two devices that both hold ten AAPL split 3-for-2: the account, the asset and the split.
+async fn a_split_on_both_devices(
+    dir: &std::path::Path,
+) -> (
+    Ctx,
+    Ctx,
+    String,
+    String,
+    folioneer_lib::context::account::Transaction,
+) {
+    use folioneer_lib::shared::domain::quantity::from_surface;
+    let (desktop, laptop, account_id, _) = two_devices_sharing(dir).await;
+    let asset_id = desktop
+        .asset_service
+        .get_all_assets()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|asset| asset.reference == "AAPL")
+        .unwrap()
+        .id;
+    let accounts = &desktop.account_service;
+    accounts
+        .record_deposit(&account_id, "2026-01-02".into(), 10_000_000_000, None)
+        .await
+        .unwrap();
+    accounts
+        .buy_holding(
+            &account_id,
+            asset_id.clone(),
+            "2026-02-01".into(),
+            from_surface(10_000_000),
+            100_000_000,
+            1_000_000,
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    let split = accounts
+        .record_split(
+            &account_id,
+            asset_id.clone(),
+            "2026-03-01".into(),
+            1_500_000,
+            None,
+        )
+        .await
+        .unwrap();
+    desktop.orchestrator.sync_now().await.unwrap();
+    laptop.orchestrator.sync_now().await.unwrap();
+    (desktop, laptop, account_id, asset_id, split)
+}
+
+/// A Fraction of half a share that names `operation`.
+fn fraction_naming(
+    asset_id: &str,
+    operation: &str,
+) -> folioneer_lib::context::account::FractionEntry {
+    folioneer_lib::context::account::FractionEntry {
+        asset_id: asset_id.to_string(),
+        date: "2026-03-10".into(),
+        quantity: folioneer_lib::shared::domain::quantity::from_surface(500_000),
+        cash: 40_000_000,
+        operation_group_id: None,
+        operation_id: Some(operation.to_string()),
+        note: None,
+    }
+}
+
+// FRA-013C / FRA-051 — the group a Fraction gives the operation it names is a change to that
+// operation's line, the other device's as any other: both lines read in one group there.
+#[tokio::test]
+async fn fra_013c_the_group_a_fraction_gives_its_operation_is_the_other_devices() {
+    use folioneer_lib::context::account::TransactionType;
+    let dir = tempfile::tempdir().unwrap();
+    let (desktop, laptop, account_id, asset_id, split) = a_split_on_both_devices(dir.path()).await;
+
+    let sold = desktop
+        .account_service
+        .record_fraction(&account_id, fraction_naming(&asset_id, &split.id))
+        .await
+        .unwrap();
+    desktop.orchestrator.sync_now().await.unwrap();
+    laptop.orchestrator.sync_now().await.unwrap();
+
+    let group = sold.operation_group_id.expect("a group");
+    let on_laptop: Vec<TransactionType> = laptop
+        .account_service
+        .get_all_transactions_for_account(&account_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|line| line.operation_group_id.as_ref() == Some(&group))
+        .map(|line| line.transaction_type)
+        .collect();
+    assert_eq!(on_laptop.len(), 2, "{on_laptop:?}");
+    assert!(on_laptop.contains(&TransactionType::Split));
+    assert!(on_laptop.contains(&TransactionType::Fraction));
+}
+
+// FRA-013C / CFR-020 / CFR-060 — the other computer corrects the operation while a Fraction
+// names it here: the operation's line reads the same on both, whole, and the change that
+// lost is reported once.
+#[tokio::test]
+async fn fra_013c_a_concurrent_correction_of_the_operation_leaves_one_whole_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let (desktop, laptop, account_id, asset_id, split) = a_split_on_both_devices(dir.path()).await;
+
+    desktop
+        .account_service
+        .record_fraction(&account_id, fraction_naming(&asset_id, &split.id))
+        .await
+        .unwrap();
+    laptop
+        .account_service
+        .correct_transaction(
+            &account_id,
+            &split.id,
+            "2026-03-01".to_string(),
+            1_500_000,
+            0,
+            1_000_000,
+            0,
+            None,
+            Some("corrected on the laptop".to_string()),
+        )
+        .await
+        .unwrap();
+    desktop.orchestrator.sync_now().await.unwrap();
+    laptop.orchestrator.sync_now().await.unwrap();
+    desktop.orchestrator.sync_now().await.unwrap();
+    laptop.orchestrator.sync_now().await.unwrap();
+
+    let mut read = Vec::new();
+    let mut notices = 0;
+    for device in [&desktop, &laptop] {
+        let line = device
+            .account_service
+            .get_all_transactions_for_account(&account_id)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|line| line.id == split.id)
+            .expect("the split");
+        read.push((line.note, line.operation_group_id));
+        notices += device
+            .orchestrator
+            .get_sync_status()
+            .await
+            .unwrap()
+            .status
+            .notices
+            .len();
+    }
+    assert_eq!(read[0], read[1], "one line, whole, on both devices");
+    let (note, group) = &read[0];
+    assert_eq!(
+        note.is_some(),
+        group.is_none(),
+        "the correction's line or the grouped one, never a mix: {read:?}"
+    );
+    assert_eq!(notices, 1, "the change that lost is reported once");
+}
+
 // CBM-033 — a change of method on one device is the other's, which replays the account:
 // its sales re-realized and its holding at the new method's average price.
 #[tokio::test]
