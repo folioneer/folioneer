@@ -100,6 +100,36 @@ pub struct ManagementFeeRemoval {
     pub percent_micros: i64,
 }
 
+/// IMP-035A — a debit a day's recordings left in the ledger, as the day's cash judges it.
+#[derive(Debug, Clone)]
+pub struct DayDebit {
+    /// The transaction.
+    pub id: String,
+    /// The cash it takes out (micro-units).
+    pub amount: i64,
+    /// IMP-038 — whether a deposit may be added for it.
+    pub fundable: bool,
+}
+
+/// IMP-035A — what the cash makes of a debit it does not cover.
+#[derive(Debug, Clone)]
+pub enum CashRuling {
+    /// IMP-038 — it takes this deposit before it (micro-units).
+    Funded(i64),
+    /// CSH-080 — it is refused.
+    Refused(AccountError),
+}
+
+/// A cash movement as the replay orders it (CSH-082).
+struct CashStep<'a> {
+    date: &'a str,
+    /// Whether it takes cash out: a day's credits come first.
+    out: bool,
+    /// When it was entered; empty for a credit that is only supposed, which no order needs.
+    entered: &'a str,
+    effect: CashEffect,
+}
+
 /// Where an account stood before new transactions were tried on it (`Account::attempt`).
 struct RecordingMark {
     transactions: usize,
@@ -241,6 +271,11 @@ pub struct Account {
     #[serde(skip)]
     #[specta(skip)]
     pub(crate) pending_changes: Vec<AccountChange>,
+    /// IMP-035A — set while a day's rows are tried with the cash guard set aside
+    /// (`attempt_cash_aside`).
+    #[serde(skip)]
+    #[specta(skip)]
+    cash_aside: bool,
 }
 
 impl Account {
@@ -274,6 +309,7 @@ impl Account {
             holdings: Vec::new(),
             transactions: Vec::new(),
             pending_changes: Vec::new(),
+            cash_aside: false,
         })
     }
 
@@ -305,6 +341,7 @@ impl Account {
             holdings: Vec::new(),
             transactions: Vec::new(),
             pending_changes: Vec::new(),
+            cash_aside: false,
         })
     }
 
@@ -330,6 +367,7 @@ impl Account {
             holdings: Vec::new(),
             transactions: Vec::new(),
             pending_changes: Vec::new(),
+            cash_aside: false,
         }
     }
 
@@ -359,6 +397,7 @@ impl Account {
             holdings,
             transactions,
             pending_changes: Vec::new(),
+            cash_aside: false,
         }
     }
 
@@ -1343,16 +1382,75 @@ impl Account {
         recorded
     }
 
-    /// Whether this account would take new transactions, `record` as `attempt` limits it; it
-    /// is left as it was either way.
-    pub fn would_take<T>(
+    /// IMP-035A — a day's recordings tried together: `record` as `attempt` limits it, run with
+    /// the cash guard set aside, so a debit the day's cash does not cover yet is taken and the
+    /// Cash Holding may read below zero meanwhile. Refused by `record`, the account is left as
+    /// it was; `record` returns `Ok` only once `cash_shortfall` finds the ledger covered, or as
+    /// short as it was.
+    pub fn attempt_cash_aside<T, E>(
         &mut self,
-        record: impl FnOnce(&mut Self) -> StdResult<T, AccountError>,
-    ) -> bool {
+        record: impl FnOnce(&mut Self) -> StdResult<T, E>,
+    ) -> StdResult<T, E> {
         let mark = self.mark();
-        let taken = record(self).is_ok();
-        self.back_to(mark);
-        taken
+        self.cash_aside = true;
+        let recorded = record(self);
+        self.cash_aside = false;
+        if recorded.is_err() {
+            self.back_to(mark);
+        }
+        recorded
+    }
+
+    /// CSH-080 / IMP-035A — the refusal the cash guard gives this ledger, if any, the
+    /// transactions `left_out` not counted.
+    pub fn cash_shortfall(&self, left_out: &[String]) -> Option<AccountError> {
+        self.cash_replayed(Invariants::Enforced, left_out, None)
+            .err()
+    }
+
+    /// IMP-035A / IMP-038 — the cash's ruling on each of `debits`, a day's debits already in
+    /// this ledger, in the order given: each is judged with the day's credits, the debits
+    /// before it the cash covered and the deposits added for them. One the cash does not
+    /// cover takes on `date`, the day, the smallest deposit that covers it when one may be
+    /// added for it, and is refused otherwise (CSH-080); one it covers has no ruling.
+    pub fn rule_day_debits(&self, date: &str, debits: &[DayDebit]) -> Vec<Option<CashRuling>> {
+        let mut rulings = Vec::with_capacity(debits.len());
+        let mut refused: Vec<String> = Vec::new();
+        let mut added: i64 = 0;
+        for (position, debit) in debits.iter().enumerate() {
+            let later = debits.iter().skip(position + 1).map(|later| &later.id);
+            let left_out: Vec<String> = refused.iter().chain(later).cloned().collect();
+            let short = |funding: i64| {
+                let credited = Some((date, added.saturating_add(funding)));
+                self.cash_replayed(Invariants::Enforced, &left_out, credited)
+                    .err()
+            };
+            let ruling = match short(0) {
+                None => None,
+                Some(refusal) if !debit.fundable => Some(CashRuling::Refused(refusal)),
+                Some(_) => {
+                    // A deposit of its own amount covers it, the cash covering the ledger
+                    // without it: the smallest lies between none and that.
+                    let (mut low, mut high) = (0, debit.amount);
+                    while high - low > 1 {
+                        let middle = low + (high - low) / 2;
+                        if short(middle).is_none() {
+                            high = middle;
+                        } else {
+                            low = middle;
+                        }
+                    }
+                    Some(CashRuling::Funded(high))
+                }
+            };
+            match &ruling {
+                Some(CashRuling::Funded(funding)) => added = added.saturating_add(*funding),
+                Some(CashRuling::Refused(_)) => refused.push(debit.id.clone()),
+                None => {}
+            }
+            rulings.push(ruling);
+        }
+        rulings
     }
 
     /// Aggregate-root method: applies a pre-built Deposit transaction to this
@@ -1375,22 +1473,11 @@ impl Account {
 
     /// Aggregate-root method: applies a pre-built Withdrawal transaction to
     /// this account (CSH-032). The transaction must have been built via
-    /// `Transaction::new_withdrawal`. Enforces CSH-080 (insufficient cash)
-    /// before any mutation so a rejected transaction is never left in
+    /// `Transaction::new_withdrawal`. The cash replay judges it on its date
+    /// (CSH-031, CSH-082); a rejected transaction is never left in
     /// `self.transactions`. Withdrawals debit the account's always-present Cash
     /// Holding (CSH-012).
     pub fn apply_withdrawal(&mut self, tx: Transaction) -> StdResult<Transaction, AccountError> {
-        let current = self.cash_holding_quantity();
-        // Compare against `total_amount` to match `replay_cash_holding`'s deduction
-        // field. For cash withdrawals built via `Transaction::new_withdrawal` the
-        // two are equal, but a future caller wiring through `Transaction::new`
-        // directly would still see a consistent guard.
-        if current < tx.total_amount {
-            return Err(AccountError::InsufficientCash {
-                current_balance_micros: current,
-                currency: self.currency.clone(),
-            });
-        }
         self.transactions.push(tx.clone());
         self.pending_changes
             .push(AccountChange::TransactionInserted(tx.clone()));
@@ -2564,10 +2651,9 @@ impl Account {
     // the `cfg(test)` impl block at the bottom of this file). Production code
     // MUST go through the service.
 
-    /// Replays the cash holding from scratch over all cash-affecting transactions
-    /// (Deposit, Withdrawal, Purchase, Sell — OpeningBalance is excluded per CSH-060)
-    /// in `(date ASC, created_at ASC)` order. Validates running balance is never strictly
-    /// negative; raises `InsufficientCash` otherwise (CSH-080).
+    /// Replays the cash holding from scratch over every transaction that moves cash
+    /// (`cash_effect`; an opening balance moves none, CSH-060), in the order CSH-082 gives.
+    /// Raises `InsufficientCash` when a day would end below zero (CSH-080).
     ///
     /// On success, queues a `HoldingUpserted` change and updates `self.holdings` in
     /// memory. CSH-013: the Cash Holding is never deleted here — it persists at
@@ -2577,26 +2663,59 @@ impl Account {
     /// `InsufficientCash` is the only failure mode and callers benefit from knowing it
     /// statically.
     fn replay_cash_holding(&mut self) -> Result<(), AccountError> {
+        if self.cash_aside {
+            self.replay_cash_holding_tolerantly();
+            return Ok(());
+        }
         let running = self.replayed_cash_balance(Invariants::Enforced)?;
         self.upsert_cash_holding(running, Invariants::Enforced)
     }
 
-    /// The cash balance the ledger replays to, walking the cash-affecting transactions
-    /// chronologically. `Invariants::Enforced` raises `InsufficientCash` the moment the
-    /// running balance would go strictly negative (CSH-080); `Invariants::Tolerated` lets
-    /// it (CFR-042).
+    /// The cash balance the ledger replays to, walking the cash-affecting transactions day
+    /// by day, a day's credits before its debits (CSH-082). `Invariants::Enforced` raises
+    /// `InsufficientCash` at the debit a day's cash cannot cover (CSH-080);
+    /// `Invariants::Tolerated` lets it (CFR-042).
     fn replayed_cash_balance(&self, invariants: Invariants) -> Result<i64, AccountError> {
-        // Every transaction, in date order: `cash_effect` alone says which ones move cash.
-        let mut by_date: Vec<&Transaction> = self.transactions.iter().collect();
-        by_date.sort_by(|a, b| {
-            a.date
-                .cmp(&b.date)
-                .then_with(|| a.created_at.cmp(&b.created_at))
-        });
+        self.cash_replayed(invariants, &[], None)
+    }
+
+    /// `replayed_cash_balance` over the ledger without the transactions `left_out` and with
+    /// `added`, an amount credited on a date.
+    fn cash_replayed(
+        &self,
+        invariants: Invariants,
+        left_out: &[String],
+        added: Option<(&str, i64)>,
+    ) -> Result<i64, AccountError> {
+        // Every transaction that moves cash, `cash_effect` alone saying which, in date order
+        // and within a day the credits before the debits, each group in the order entered
+        // (CSH-082).
+        let mut by_day: Vec<CashStep> = self
+            .transactions
+            .iter()
+            .filter(|transaction| !left_out.contains(&transaction.id))
+            .map(|transaction| (transaction, Self::cash_effect(transaction)))
+            .filter(|(_, effect)| !matches!(effect, CashEffect::None))
+            .map(|(transaction, effect)| CashStep {
+                date: &transaction.date,
+                out: matches!(effect, CashEffect::Out(_)),
+                entered: &transaction.created_at,
+                effect,
+            })
+            .collect();
+        if let Some((date, amount)) = added {
+            by_day.push(CashStep {
+                date,
+                out: false,
+                entered: "",
+                effect: CashEffect::In(amount),
+            });
+        }
+        by_day.sort_by(|a, b| (a.date, a.out, a.entered).cmp(&(b.date, b.out, b.entered)));
 
         let mut running: i64 = 0;
-        for transaction in by_date {
-            match Self::cash_effect(transaction) {
+        for step in by_day {
+            match step.effect {
                 CashEffect::In(amount) => running = running.saturating_add(amount),
                 CashEffect::Out(amount) => {
                     if invariants == Invariants::Enforced && running < amount {
@@ -5958,23 +6077,118 @@ mod tests {
         assert_eq!(acc.holdings.len(), holdings);
     }
 
-    // IMP-038 — a funding probe leaves the account as it was, taken or not.
+    // IMP-035A — a day tried with the cash guard set aside takes a debit the cash does not
+    // cover, names it short, and leaves the account as it was once refused.
     #[test]
-    fn would_take_leaves_the_account_as_it_was_when_taken() {
+    fn imp_035a_a_day_tried_with_the_cash_aside_is_undone_when_refused() {
         let mut acc = cash_seeded_account();
         let transactions = acc.transactions.len();
-        let deposit = Transaction::new_deposit(
+        let before = acc.cash_holding_quantity();
+        let withdrawal = Transaction::new_withdrawal(
             acc.id.clone(),
             acc.cash_asset_id(),
             "2024-01-02".to_string(),
-            1_000_000,
+            before + 1_000_000,
             None,
         )
-        .expect("deposit");
-        let before = acc.cash_holding_quantity();
-        assert!(acc.would_take(|account| account.apply_deposit(deposit)));
+        .expect("withdrawal");
+
+        let tried: StdResult<(), bool> = acc.attempt_cash_aside(|account| {
+            let taken = account.apply_withdrawal(withdrawal).is_ok();
+            let short = account.cash_shortfall(&[]).is_some();
+            let covered = account
+                .cash_shortfall(&[account.transactions[transactions].id.clone()])
+                .is_none();
+            Err(taken && short && covered)
+        });
+
+        assert_eq!(tried, Err(true));
         assert_eq!(acc.cash_holding_quantity(), before);
         assert_eq!(acc.transactions.len(), transactions);
+    }
+
+    /// Withdrawals of `amounts` on 2024-03-01 put in `acc` with the cash guard set aside;
+    /// each as the day's cash judges it, with a deposit allowed or not.
+    fn day_debits(acc: &mut Account, amounts: &[(i64, bool)]) -> Vec<DayDebit> {
+        let tried: StdResult<Vec<DayDebit>, ()> = acc.attempt_cash_aside(|account| {
+            Ok(amounts
+                .iter()
+                .map(|(amount, fundable)| {
+                    let withdrawal = Transaction::new_withdrawal(
+                        account.id.clone(),
+                        account.cash_asset_id(),
+                        "2024-03-01".to_string(),
+                        *amount,
+                        None,
+                    )
+                    .unwrap();
+                    let taken = account.apply_withdrawal(withdrawal).unwrap();
+                    DayDebit {
+                        id: taken.id,
+                        amount: *amount,
+                        fundable: *fundable,
+                    }
+                })
+                .collect())
+        });
+        tried.unwrap()
+    }
+
+    // IMP-038 — each debit of a day takes the smallest deposit that covers it, counting
+    // the debits before it and the deposits added for them; one the cash covers takes none.
+    #[test]
+    fn imp_038_each_debit_takes_the_smallest_deposit_that_covers_it() {
+        let mut acc = base_account();
+        acc.record_deposit("2024-03-01".to_string(), micro(100), None)
+            .unwrap();
+        let debits = day_debits(
+            &mut acc,
+            &[(micro(60), true), (micro(70) + 1, true), (micro(5), true)],
+        );
+
+        let rulings = acc.rule_day_debits("2024-03-01", &debits);
+
+        assert!(
+            matches!(
+                rulings.as_slice(),
+                [
+                    None,
+                    Some(CashRuling::Funded(30_000_001)),
+                    Some(CashRuling::Funded(5_000_000)),
+                ]
+            ),
+            "{rulings:?}"
+        );
+    }
+
+    // IMP-035A / CSH-080 — a debit that takes no deposit is refused with the cash before
+    // it, and the debits after it are judged without it.
+    #[test]
+    fn imp_035a_a_debit_refused_leaves_its_cash_to_the_next() {
+        let mut acc = base_account();
+        acc.record_deposit("2024-03-01".to_string(), micro(100), None)
+            .unwrap();
+        let debits = day_debits(
+            &mut acc,
+            &[(micro(60), false), (micro(70), false), (micro(40), false)],
+        );
+
+        let rulings = acc.rule_day_debits("2024-03-01", &debits);
+
+        assert!(
+            matches!(
+                rulings.as_slice(),
+                [
+                    None,
+                    Some(CashRuling::Refused(AccountError::InsufficientCash {
+                        current_balance_micros: 40_000_000,
+                        ..
+                    })),
+                    None,
+                ]
+            ),
+            "{rulings:?}"
+        );
     }
 
     // CSH-012 — eager seed: a fresh account gains a 0-balance cash holding and an
@@ -6345,6 +6559,180 @@ mod tests {
             }
             other => panic!("expected InsufficientCash{{300_000_000, EUR}}, got: {other:?}"),
         }
+    }
+
+    /// A purchase of one unit of `asset` at `price` on `date`.
+    fn buy_one(acc: &mut Account, asset: &str, date: &str, price: i64) {
+        acc.buy_holding(
+            asset.to_string(),
+            date.to_string(),
+            from_surface(micro(1)),
+            price,
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .unwrap();
+    }
+
+    // CSH-082 — within a day every credit comes before every debit, whichever was entered
+    // first: a deposit entered after a purchase of its day funds it once the earlier
+    // deposit is removed.
+    #[test]
+    fn csh_082_a_days_deposit_entered_after_a_purchase_funds_it() {
+        let mut acc = base_account();
+        let first = acc
+            .record_deposit("2024-03-01".to_string(), micro(100), None)
+            .unwrap();
+        buy_one(&mut acc, "asset-1", "2024-03-01", micro(100));
+        acc.record_deposit("2024-03-01".to_string(), micro(100), None)
+            .unwrap();
+
+        acc.cancel_transaction(&first.id)
+            .expect("the day's later deposit funds the purchase");
+
+        assert_eq!(acc.cash_holding_quantity(), 0);
+    }
+
+    // CSH-082 — a sale's proceeds are a credit of their day: they fund a purchase entered
+    // before the sale.
+    #[test]
+    fn csh_082_a_days_sale_funds_a_purchase_entered_before_it() {
+        let mut acc = base_account();
+        acc.open_holding(
+            "asset-1".to_string(),
+            "2024-01-01".to_string(),
+            from_surface(micro(10)),
+            micro(1_000),
+        )
+        .unwrap();
+        let deposit = acc
+            .record_deposit("2024-03-01".to_string(), micro(100), None)
+            .unwrap();
+        buy_one(&mut acc, "asset-2", "2024-03-01", micro(100));
+        acc.sell_holding(
+            "asset-1".to_string(),
+            "2024-03-01".to_string(),
+            from_surface(micro(2)),
+            micro(150),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .unwrap();
+
+        acc.cancel_transaction(&deposit.id)
+            .expect("the day's sale funds the purchase");
+
+        assert_eq!(acc.cash_holding_quantity(), micro(200));
+    }
+
+    // CSH-080 / CSH-082 — the cash is short only when a day would end below zero; the
+    // refusal names the cash before the debit that cannot be covered, the day's credits in.
+    #[test]
+    fn csh_082_a_day_that_would_end_below_zero_is_refused() {
+        let mut acc = base_account();
+        let before = acc
+            .record_deposit("2024-03-01".to_string(), micro(200), None)
+            .unwrap();
+        acc.record_withdrawal("2024-03-02".to_string(), micro(120), None)
+            .unwrap();
+        acc.record_deposit("2024-03-02".to_string(), micro(50), None)
+            .unwrap();
+
+        let refused = acc.cancel_transaction(&before.id).unwrap_err();
+
+        assert!(
+            matches!(
+                refused.downcast_ref::<AccountError>(),
+                Some(AccountError::InsufficientCash {
+                    current_balance_micros: 50_000_000,
+                    ..
+                })
+            ),
+            "{refused:?}"
+        );
+        assert_eq!(acc.cash_holding_quantity(), micro(130));
+    }
+
+    // CSH-031 — a withdrawal is judged on its date: the cash a later deposit brings does
+    // not cover it.
+    #[test]
+    fn csh_031_a_withdrawal_dated_before_the_deposit_is_refused() {
+        let mut acc = base_account();
+        acc.record_deposit("2024-03-10".to_string(), micro(100), None)
+            .unwrap();
+
+        let refused = acc
+            .record_withdrawal("2024-03-05".to_string(), micro(50), None)
+            .unwrap_err();
+
+        assert!(
+            matches!(
+                refused,
+                AccountError::InsufficientCash {
+                    current_balance_micros: 0,
+                    ..
+                }
+            ),
+            "{refused:?}"
+        );
+        assert_eq!(acc.cash_holding_quantity(), micro(100));
+    }
+
+    // CSH-031 / CSH-080 — a withdrawal dated back that leaves a later day short is refused,
+    // with the cash before that day's debit.
+    #[test]
+    fn csh_031_a_withdrawal_dated_back_cannot_leave_a_later_day_short() {
+        let mut acc = base_account();
+        acc.record_deposit("2024-03-01".to_string(), micro(100), None)
+            .unwrap();
+        acc.record_withdrawal("2024-03-10".to_string(), micro(80), None)
+            .unwrap();
+
+        let refused = acc
+            .record_withdrawal("2024-03-05".to_string(), micro(50), None)
+            .unwrap_err();
+
+        assert!(
+            matches!(
+                refused,
+                AccountError::InsufficientCash {
+                    current_balance_micros: 50_000_000,
+                    ..
+                }
+            ),
+            "{refused:?}"
+        );
+        assert_eq!(acc.cash_holding_quantity(), micro(20));
+    }
+
+    // CSH-082A — a debit is judged with what is recorded: a purchase only a deposit of its
+    // day not yet recorded would fund is refused, and taken once the deposit is recorded.
+    #[test]
+    fn csh_082a_a_purchase_waits_for_the_deposit_of_its_day() {
+        let mut unfunded = base_account();
+        unfunded.seed_cash_holding();
+        let refused = unfunded.buy_holding(
+            "asset-1".to_string(),
+            "2024-03-01".to_string(),
+            from_surface(micro(1)),
+            micro(100),
+            micro(1),
+            0,
+            None,
+            None,
+        );
+        assert!(refused.is_err());
+
+        let mut acc = base_account();
+        acc.record_deposit("2024-03-01".to_string(), micro(100), None)
+            .unwrap();
+        buy_one(&mut acc, "asset-1", "2024-03-01", micro(100));
+
+        assert_eq!(acc.cash_holding_quantity(), 0);
     }
 
     // CSH-051 — Sell delete triggers replay across both the sold-asset holding
@@ -7870,6 +8258,36 @@ mod tests {
             matches!(err, AccountError::InsufficientCash { .. }),
             "{err:?}"
         );
+    }
+
+    // CFR-042 / CSH-082 — a merged day whose credit was entered after its debit is not
+    // overdrawn: the next recording replays under the guard and is taken.
+    #[test]
+    fn cfr_042_a_merged_day_whose_credit_was_entered_after_its_debit_is_consistent() {
+        let mut acc = base_account();
+        let withdrawal = Transaction::new_withdrawal(
+            acc.id.clone(),
+            "system-cash-eur".to_string(),
+            "2024-01-01".to_string(),
+            micro(100),
+            None,
+        )
+        .unwrap();
+        let mut deposit = Transaction::new_deposit(
+            acc.id.clone(),
+            "system-cash-eur".to_string(),
+            "2024-01-01".to_string(),
+            micro(100),
+            None,
+        )
+        .unwrap();
+        deposit.created_at = format!("{}9", withdrawal.created_at);
+        acc.apply_synced_transaction(withdrawal);
+        acc.apply_synced_transaction(deposit);
+        assert_eq!(acc.cash_holding_quantity(), 0);
+
+        acc.record_deposit("2024-02-01".to_string(), micro(10), None)
+            .expect("the ledger is consistent");
     }
 
     // FSD-040 — correct_transaction handles FreeShares type:

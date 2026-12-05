@@ -571,6 +571,37 @@ mod tests {
         );
     }
 
+    // TXL-060 / CSH-082B — the balance keeps the order entered: within a day whose credit
+    // was entered after its debit a row reads below zero, the day's last row never.
+    #[test]
+    fn txl_060_the_balance_keeps_the_order_entered_within_a_day() {
+        let day = vec![
+            tx(
+                "t1",
+                "system-cash-eur",
+                TransactionType::Withdrawal,
+                "2026-01-01",
+                "c1",
+                30 * M,
+                30 * M,
+            ),
+            tx(
+                "t2",
+                "system-cash-eur",
+                TransactionType::Deposit,
+                "2026-01-01",
+                "c2",
+                30 * M,
+                30 * M,
+            ),
+        ];
+
+        let journal = AccountJournal::from_transactions(day, &JournalFilter::default());
+
+        let balances: Vec<i64> = journal.rows.iter().map(|row| row.cash_balance).collect();
+        assert_eq!(balances, vec![-30 * M, 0]);
+    }
+
     // TXL-060 — the filter picks rows; the balance still runs over every transaction.
     #[test]
     fn txl_060_the_filter_keeps_rows_but_not_the_balance() {
