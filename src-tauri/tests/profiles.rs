@@ -604,12 +604,13 @@ async fn pfl_055_every_profile_has_its_own_figures() {
 }
 
 // PFL-055 / PRF-034 — a profile whose accounts started this year has a year-to-date
-// percentage: the current month row's, as an account's (ACC-024).
+// percentage: the current month row's, as an account's (ACC-024). A deposit weighs by the
+// days left after it (PRF-032): dated today, on 1 January, it gives no percentage yet.
 #[tokio::test]
 async fn pfl_055_a_profile_started_this_year_has_a_year_to_date_percentage() {
     let ctx = ctx().await;
     let today = chrono::Local::now().date_naive();
-    let start = today.with_day(1).expect("first of the month");
+    let start = today.with_ordinal(1).expect("first of the year");
     let id = account(&ctx, "PEA").await;
     ctx.recording
         .record_deposit(
@@ -629,7 +630,10 @@ async fn pfl_055_a_profile_started_this_year_has_a_year_to_date_percentage() {
     .read()
     .await
     .expect("overview");
-    assert_eq!(overview.rows[0].ytd_performance_pct, Some(0));
+    assert_eq!(
+        overview.rows[0].ytd_performance_pct,
+        (start < today).then_some(0)
+    );
 }
 
 // ACC-050 — a holder is trimmed, an empty one clears it, the same one signals nothing; an
