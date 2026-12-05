@@ -1,4 +1,4 @@
-"""Tests on the CI workflows' triggers (FLOW-012) — run with `just test-scripts`."""
+"""Tests on the CI workflows: their triggers (FLOW-012), the spec's checkout (#1002) — run with `just test-scripts`."""
 
 import re
 import unittest
@@ -37,6 +37,36 @@ class PullRequestTriggers(unittest.TestCase):
         self.assertIn("edited", pull_request_types(inline))
         self.assertIn("edited", pull_request_types(block))
         self.assertEqual(pull_request_types("on:\n  push:\n    branches: [main]\n"), [])
+
+
+def steps_of(job: str, workflow: str = "quality.yml") -> dict[str, str]:
+    """The steps of one job of a workflow, by name, in order: each with its own lines."""
+    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+    body = re.search(rf"^  {job}:\n(.*?)(?=^  [\w-]+:\n|\Z)", text, re.M | re.S).group(1)
+    blocks = re.split(r"^      - name: ", body, flags=re.M)[1:]
+    return {block.split("\n", 1)[0]: block for block in blocks}
+
+
+class SpecCheckout(unittest.TestCase):
+    SPEC = "Check the spec out at its folder"
+    SAID = "Say which spec commit was read"
+
+    # #1002 — a pull request that changes no Rust clones no spec on Windows.
+    def test_the_windows_job_checks_the_spec_out_only_past_its_gate(self):
+        steps = steps_of("windows")
+        names = list(steps)
+        self.assertLess(names.index("Whether the change touches the Rust code"), names.index(self.SPEC))
+        self.assertIn("if: steps.scope.outputs.backend == 'true'", steps[self.SPEC])
+        self.assertIn("if: steps.scope.outputs.backend == 'true'", steps[self.SAID])
+
+    # #1002 — a run that a spec push turned red names the spec commit it read.
+    def test_a_job_that_reads_the_spec_says_which_commit(self):
+        for job, workflow in (("backend", "quality.yml"), ("windows", "quality.yml"), ("mutants", "mutants.yml")):
+            steps = steps_of(job, workflow)
+            names = list(steps)
+            self.assertEqual(names.index(self.SAID), names.index(self.SPEC) + 1, job)
+            self.assertIn("git -C docs/spec rev-parse HEAD", steps[self.SAID], job)
+            self.assertIn("$GITHUB_STEP_SUMMARY", steps[self.SAID], job)
 
 
 if __name__ == "__main__":

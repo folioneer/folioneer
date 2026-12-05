@@ -46,6 +46,11 @@ jobs:
           ssh-key: ${{ secrets.SPEC_REPO_KEY }}
           path: docs/spec
           persist-credentials: false
+      - name: Say which spec commit was read
+        # The spec is read at its head: the job summary names the commit this shard read.
+        shell: bash
+        run: |
+          echo "spec: \`$(git -C docs/spec rev-parse HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
