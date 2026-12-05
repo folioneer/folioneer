@@ -38,6 +38,7 @@ import {
   selectPerformanceCell,
 } from "../shared/presenter";
 import type {
+  CashTransferTarget,
   ModalTarget,
   SellTarget,
   SplitTarget,
@@ -54,6 +55,8 @@ type HoldingRowProps = {
   onWriteOff?: (target: WriteOffTarget) => void;
   /** TRF-050 — open the transfer form for this holding. */
   onTransfer?: (target: TransferTarget) => void;
+  /** Cash variant — open the cash transfer form (window.md § cash-transfer-form). */
+  onTransferCash?: (target: CashTransferTarget) => void;
   /** #521 (window.md § share-exchange-form) — open the share exchange form for this holding. */
   onShareExchange?: (target: TransferTarget) => void;
   onPriceHistory: (assetId: string) => void;
@@ -93,6 +96,7 @@ export function HoldingRow({
   onSell,
   onWriteOff,
   onTransfer,
+  onTransferCash,
   onShareExchange,
   onPriceHistory,
   onDeposit,
@@ -162,6 +166,13 @@ export function HoldingRow({
       accountCurrency: sendingAccount?.currency ?? "",
     });
   }, [onTransfer, row, sendingAccount]);
+  const handleTransferCash = useCallback(() => {
+    onTransferCash?.({
+      heldCash: row.heldQuantity,
+      accountName: sendingAccount?.name ?? "",
+      accountCurrency: sendingAccount?.currency ?? "",
+    });
+  }, [onTransferCash, row.heldQuantity, sendingAccount]);
   const handleShareExchange = useCallback(() => {
     onShareExchange?.({
       assetId: row.assetId,
@@ -254,7 +265,7 @@ export function HoldingRow({
     [handleOpenAssetDetail],
   );
 
-  // CSH-091 — cash row variant: no Buy/Sell/Inspect, only Deposit/Withdraw.
+  // CSH-091 — cash row variant: no Buy/Sell/Inspect; Deposit, Withdraw and the cash transfer.
   if (row.isCash) {
     return (
       <tr className="group m3-tr">
@@ -283,6 +294,18 @@ export function HoldingRow({
                   onClick={onWithdraw}
                   disabled={!isPositiveQuantity(row.heldQuantity)}
                 />
+                {/* The cash transfer, after Withdraw, while another account exists and
+                    cash is held (window.md § cash-transfer-form). */}
+                {onTransferCash && hasOtherAccount && isPositiveQuantity(row.heldQuantity) && (
+                  <IconButton
+                    icon={<ArrowRightLeft size={16} />}
+                    size="sm"
+                    tooltip
+                    id={`action-transfer-cash-${row.assetId}`}
+                    aria-label={t("cash_transfer.modal_title")}
+                    onClick={handleTransferCash}
+                  />
+                )}
               </>
             )}
             {/* CSH-110 — view the cash transaction history (deposits/withdrawals) */}
@@ -302,7 +325,12 @@ export function HoldingRow({
             <span className="text-xs text-m3-on-surface-variant">{row.assetReference}</span>
           </div>
         </td>
-        <td className="m3-td text-right tabular-nums font-medium">{row.quantity}</td>
+        <td
+          id={`holding-cash-balance-${row.assetId}`}
+          className="m3-td text-right tabular-nums font-medium"
+        >
+          {row.quantity}
+        </td>
         <td className="m3-td" />
         <td className="m3-td" />
         <td className="m3-td" />

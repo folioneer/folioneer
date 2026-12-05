@@ -1081,3 +1081,40 @@ describe("accountDetailsGateway — a Fraction recorded alone (FRA-013A, FRA-025
     expect(mockInvoke).toHaveBeenLastCalledWith("record_fraction", { dto });
   });
 });
+
+describe("accountDetailsGateway — the cash transfer (window.md § cash-transfer-form)", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset();
+  });
+
+  const figures = { date: "2026-06-22", amount_micros: 1_000_000_000, exchange_rate: null };
+  const dto = { from_account_id: "acc-1", to_account_id: "acc-2", ...figures, note: null };
+  const correction = { transfer_id: "trf-1", ...figures, note: null };
+
+  it("previews and records a cash transfer as sent, and returns the core's refusal", async () => {
+    const preview = { amount_received_micros: 1_085_000_000, exchange_rate: 1_085_000 };
+    mockInvoke.mockResolvedValue(preview);
+    expect(await accountDetailsGateway.previewCashTransfer(dto)).toEqual({
+      status: "ok",
+      data: preview,
+    });
+    expect(mockInvoke).toHaveBeenCalledWith("preview_cash_transfer", { dto });
+
+    mockInvoke.mockRejectedValue({ code: "TransferToSameAccount" });
+    expect(await accountDetailsGateway.recordCashTransfer(dto)).toEqual({
+      status: "error",
+      error: { code: "TransferToSameAccount" },
+    });
+    expect(mockInvoke).toHaveBeenLastCalledWith("record_cash_transfer", { dto });
+  });
+
+  it("previews and saves a correction by its transfer", async () => {
+    mockInvoke.mockResolvedValue([]);
+    await accountDetailsGateway.previewCashTransferCorrection(correction);
+    expect(mockInvoke).toHaveBeenLastCalledWith("preview_cash_transfer_correction", {
+      dto: correction,
+    });
+    await accountDetailsGateway.correctCashTransfer(correction);
+    expect(mockInvoke).toHaveBeenLastCalledWith("correct_cash_transfer", { dto: correction });
+  });
+});

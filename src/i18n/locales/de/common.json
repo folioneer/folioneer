@@ -965,7 +965,7 @@
     "error_TransferToSameAccount": "Wählen Sie ein anderes Zielkonto.",
     "error_TransferReceivedAboveSent": "Die erhaltene Menge liegt über der gesendeten Menge.",
     "error_TransferRateNotOne": "Beide Konten haben dieselbe Währung: Der Kurs ist eins.",
-    "error_TransferOfCash": "Liquidität wird nicht übertragen: Erfassen Sie eine Auszahlung und eine Einzahlung.",
+    "error_TransferOfCash": "Liquidität wird über die Liquiditätszeile des Kontos übertragen.",
     "error_TransferNotFound": "Dieser Übertrag hat nicht mehr beide Seiten: Löschen Sie, was davon übrig ist.",
     "error_TransferRateMissing": "Für dieses Datum ist kein Kurs {{from}} → {{to}} gespeichert: Geben Sie einen ein.",
     "action_record": "Übertrag erfassen",
@@ -974,6 +974,13 @@
     "from_account": "← von {{account}}",
     "part_of_transfer_to": "Teil des Übertrags nach {{account}}",
     "delete_confirm_message": "Dies entfernt den ganzen Übertrag aus beiden Konten."
+  },
+  "cash_transfer": {
+    "modal_title": "Liquidität auf ein anderes Konto übertragen",
+    "held_line": "{{amount}} {{currency}} in {{account}}",
+    "form_amount_label": "Betrag ({{currency}})",
+    "summary": "Überträgt {{amount}} {{currency}} von {{from}} nach {{to}}. Es fließt kein Geld in das Portfolio hinein oder aus ihm heraus.",
+    "summary_converted": "Bucht {{amount}} {{currency}} aus {{from}} aus; {{to}} erhält {{received}} {{to_currency}} zum Kurs von {{rate}}. Es fließt kein Geld in das Portfolio hinein oder aus ihm heraus."
   },
   "interest": {
     "modal_title": "Zinsen erfassen",

@@ -38,6 +38,16 @@ pub struct CashTransferEntry {
     pub note: Option<String>,
 }
 
+/// TRF-072B — what a cash transfer, or its correction, would give the receiving account.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct CashTransferPreview {
+    /// The cash the receiving account would get, in its currency (micro-units).
+    pub amount_received_micros: i64,
+    /// The rate used (micros): the one given, else the stored rate of the date — one between
+    /// accounts of one currency.
+    pub exchange_rate: i64,
+}
+
 /// Why an agent's transfer was not recorded and marked (AGT-049).
 #[derive(Debug)]
 pub enum AgentTransferError {
@@ -222,6 +232,51 @@ impl TransferUseCase {
             .account_service
             .correct_cash_transfer(transfer_id, figures)
             .await?)
+    }
+
+    /// TRF-072B — what recording a cash transfer would give the receiving account, at the
+    /// rate recording would use and with its checks; nothing written, no Cash Asset seeded.
+    pub async fn preview_cash_transfer(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+        entry: CashTransferEntry,
+    ) -> Result<CashTransferPreview, TransferError> {
+        let figures = self
+            .cash_figures(from_account_id, to_account_id, entry)
+            .await?;
+        let exchange_rate = figures.exchange_rate;
+        let amount_received_micros = self
+            .account_service
+            .preview_cash_transfer(from_account_id, to_account_id, figures)
+            .await?;
+        Ok(CashTransferPreview {
+            amount_received_micros,
+            exchange_rate,
+        })
+    }
+
+    /// TRF-072B — what correcting the cash transfer `transfer_id` would give the receiving
+    /// account, at the rate the correction would use and with its checks; nothing written.
+    pub async fn preview_cash_transfer_correction(
+        &self,
+        transfer_id: &str,
+        entry: CashTransferEntry,
+    ) -> Result<CashTransferPreview, TransferError> {
+        let (from, to) = self
+            .account_service
+            .cash_transfer_accounts(transfer_id)
+            .await?;
+        let figures = self.cash_figures(&from, &to, entry).await?;
+        let exchange_rate = figures.exchange_rate;
+        let amount_received_micros = self
+            .account_service
+            .preview_cash_transfer_correction(transfer_id, figures)
+            .await?;
+        Ok(CashTransferPreview {
+            amount_received_micros,
+            exchange_rate,
+        })
     }
 
     /// The figures a cash transfer is placed from, its rate resolved (TRF-072).

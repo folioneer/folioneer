@@ -1129,6 +1129,30 @@ async correctCashTransfer(dto: CorrectCashTransferDTO) : Promise<Result<Transact
 }
 },
 /**
+ * What recording a cash transfer would give the receiving account, nothing written
+ * (TRF-072B).
+ */
+async previewCashTransfer(dto: CashTransferDTO) : Promise<Result<CashTransferPreview, TransferError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_cash_transfer", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * What correcting a cash transfer would give the receiving account, nothing written
+ * (TRF-072B).
+ */
+async previewCashTransferCorrection(dto: CorrectCashTransferDTO) : Promise<Result<CashTransferPreview, TransferError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_cash_transfer_correction", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * A transfer read as one from its parts (TRF-060).
  */
 async getTransfer(transferId: string) : Promise<Result<TransferView, TransferError>> {
@@ -3147,6 +3171,19 @@ exchange_rate: number | null;
  * Optional note, carried by both sides.
  */
 note: string | null }
+/**
+ * TRF-072B — what a cash transfer, or its correction, would give the receiving account.
+ */
+export type CashTransferPreview = { 
+/**
+ * The cash the receiving account would get, in its currency (micro-units).
+ */
+amount_received_micros: number; 
+/**
+ * The rate used (micros): the one given, else the stored rate of the date — one between
+ * accounts of one currency.
+ */
+exchange_rate: number }
 /**
  * An agent asking the owner to change a transaction the owner typed (AGT-087).
  */
