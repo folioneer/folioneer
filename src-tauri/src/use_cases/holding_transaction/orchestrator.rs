@@ -837,7 +837,8 @@ impl HoldingTransactionUseCase {
     }
 
     /// Records a Withdrawal from an account (CSH-032).
-    /// Raises InsufficientCash (CSH-080) when no Cash Holding exists or balance < amount.
+    /// Raises InsufficientCash (CSH-080) when the cash does not cover it on its date or
+    /// leaves a later day short (CSH-031).
     pub async fn record_withdrawal(
         &self,
         account_id: &str,

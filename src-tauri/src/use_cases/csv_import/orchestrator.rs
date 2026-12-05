@@ -426,8 +426,9 @@ impl CsvImportUseCase {
         Ok(prepared.judgments)
     }
 
-    /// IMP-035A — the steps judged in date order, within one day the inflows first, then each
-    /// in the file's order; then each row's status in the file's order.
+    /// IMP-035A — the steps put in the order the holdings are judged in: by date, within one
+    /// day the deposits and dividends first, then each in the file's order; the account
+    /// judges a day's cash apart. Then each row's status in the file's order.
     async fn judge(
         &self,
         account_id: &str,

@@ -1,11 +1,12 @@
 use super::domain::{
     generated_deduction_id, implied_cost_basis, Account, AccountJournal, AccountRepository,
-    AgentRecording, CostBasisMethod, EnteredAmount, FeeCatchUpPosition, FeeCatchUpRepository,
-    FeeSchedule, FeeScheduleRepository, FractionEntry, FractionPart, FractionView, Holding,
-    HoldingLot, HoldingNote, HoldingNoteRepository, HoldingRepository, HoldingSnapshot,
-    ImpliedCostBasis, JournalFilter, ManagementFeeRemoval, SessionRecording, ShareExchangeEntry,
-    ShareExchangeView, StockSplitPosition, ThresholdDirection, Transaction, TransactionRepository,
-    TransactionType, TransferView, WriteOffReason,
+    AgentRecording, CashEffect, CashRuling, CostBasisMethod, DayDebit, EnteredAmount,
+    FeeCatchUpPosition, FeeCatchUpRepository, FeeSchedule, FeeScheduleRepository, FractionEntry,
+    FractionPart, FractionView, Holding, HoldingLot, HoldingNote, HoldingNoteRepository,
+    HoldingRepository, HoldingSnapshot, ImpliedCostBasis, JournalFilter, ManagementFeeRemoval,
+    SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
+    ThresholdDirection, Transaction, TransactionRepository, TransactionType, TransferView,
+    WriteOffReason,
 };
 use super::error::AccountError;
 use crate::context::account::domain::{default_profile_id, Profile};
@@ -129,6 +130,21 @@ pub enum RecordingOp {
         /// The note.
         note: Option<String>,
     },
+}
+
+impl RecordingOp {
+    /// The date the recording is made on.
+    pub fn date(&self) -> &str {
+        match self {
+            Self::Buy(trade) | Self::Sell(trade) => &trade.date,
+            Self::Deposit { date, .. }
+            | Self::Withdrawal { date, .. }
+            | Self::Dividend { date, .. }
+            | Self::FreeShares { date, .. }
+            | Self::Split { date, .. }
+            | Self::WriteOff { date, .. } => date,
+        }
+    }
 }
 
 /// What a transfer would make of its two accounts, nothing written (AGT-065A, AGT-072).
@@ -1344,9 +1360,10 @@ impl AccountService {
     }
 
     /// IMP-035 — recording steps judged in order, as manual entry would judge each
-    /// typed after the ones accepted before it, nothing written: one matching a transaction
-    /// the account holds is already recorded (IMP-036), a purchase the cash cannot fund is
-    /// ready with the deposit it needs (IMP-038).
+    /// typed after the ones accepted before it, the cash of the steps of one date judged
+    /// together (IMP-035A), nothing written: one matching a transaction the account holds is
+    /// already recorded (IMP-036), a purchase the cash cannot fund is ready with the deposit
+    /// it needs (IMP-038).
     pub async fn judge_recordings(
         &self,
         account_id: &str,
@@ -1505,8 +1522,9 @@ impl AccountService {
     /// Records a Withdrawal (CSH-032) — cash outflow from the account.
     ///
     /// Application-layer composition mirroring `record_deposit`. Raises
-    /// `InsufficientCash` (CSH-080) when no Cash Holding exists or its balance
-    /// is below `amount` — the check lives inside `Account::apply_withdrawal`.
+    /// `InsufficientCash` (CSH-080) when the cash does not cover it on its date or leaves a
+    /// later day short (CSH-031, CSH-082) — the replay inside `Account::apply_withdrawal`
+    /// judges it.
     pub async fn record_withdrawal(
         &self,
         account_id: &str,
@@ -5382,7 +5400,8 @@ impl RecordedTransactions {
 
 /// IMP-035 / IMP-036 — each step judged in order on `account`, every one taken applied to
 /// it: already recorded when it matches a transaction the account held, each matched once.
-/// `fund`: a purchase the cash cannot fund is taken after the deposit it needs (IMP-038).
+/// The steps of one date are judged together (`judge_day`). `fund`: a purchase the cash
+/// cannot fund is taken after the deposit it needs (IMP-038).
 fn judge_all(
     account: &mut Account,
     steps: Vec<RecordingStep>,
@@ -5390,78 +5409,186 @@ fn judge_all(
 ) -> Vec<RecordingJudgment> {
     let mut recorded = RecordedTransactions::of(account);
     let cash_asset_id = account.cash_asset_id();
-    let mut judgments = Vec::with_capacity(steps.len());
-    for step in steps {
-        let already = recorded_key(&step.op, &cash_asset_id).is_some_and(|key| recorded.take(key));
-        if already {
-            judgments.push(RecordingJudgment::AlreadyRecorded);
-            continue;
-        }
-        if step.archived_sale {
-            judgments.push(RecordingJudgment::Refused(AccountError::ArchivedAssetSell));
-            continue;
-        }
-        if step.needs_held && !holds(account, &step.op) {
-            judgments.push(RecordingJudgment::NotHeld);
-            continue;
-        }
-        judgments.push(judge_step(account, step.op, fund));
-    }
-    judgments
+    let steps: Vec<DayStep> = steps
+        .into_iter()
+        .map(|step| {
+            let settled =
+                if recorded_key(&step.op, &cash_asset_id).is_some_and(|key| recorded.take(key)) {
+                    Some(RecordingJudgment::AlreadyRecorded)
+                } else if step.archived_sale {
+                    Some(RecordingJudgment::Refused(AccountError::ArchivedAssetSell))
+                } else {
+                    None
+                };
+            DayStep { step, settled }
+        })
+        .collect();
+    steps
+        .chunk_by(|a, b| a.step.op.date() == b.step.op.date())
+        .flat_map(|day| judge_day(account, day, fund))
+        .collect()
 }
 
-/// One step applied to `account` when manual entry takes it, which is otherwise left as it
-/// was; its judgment. A purchase the cash cannot fund takes, on its date, the smallest
-/// deposit that funds it (IMP-038): a deposit of its own total always does, the account
-/// having been funded without it.
-fn judge_step(account: &mut Account, op: RecordingOp, fund: bool) -> RecordingJudgment {
-    let refusal = match account.attempt(|account| apply(account, op.clone())) {
-        Ok(_) => return RecordingJudgment::Ready { funding: None },
-        Err(refusal) => refusal,
-    };
-    let (true, RecordingOp::Buy(trade), AccountError::InsufficientCash { .. }) =
-        (fund, &op, &refusal)
-    else {
-        return RecordingJudgment::Refused(refusal);
-    };
-    // IMP-051 — the deposit a purchase needs, dated with it and marked as added.
-    let funded = |funded: &mut Account, funding: i64| {
-        Transaction::new_deposit(
-            funded.id.clone(),
-            funded.cash_asset_id(),
-            trade.date.clone(),
-            funding,
-            None,
-        )
-        .map(|deposit| deposit.with_added_deposit(true))
-        .and_then(|deposit| funded.apply_deposit(deposit))
-        .and_then(|_| apply(funded, op.clone()))
-    };
-    let funds = |account: &mut Account, funding: i64| {
-        account.would_take(|account| funded(account, funding))
-    };
-    let total = trade
-        .total_amount
-        .or_else(|| recorded_key(&op, "").map(|key| key.total_amount))
-        .unwrap_or(0);
-    if !funds(account, total) {
-        return RecordingJudgment::Refused(refusal);
-    }
-    let (mut low, mut high) = (0, total);
-    while high - low > 1 {
-        let middle = low + (high - low) / 2;
-        if funds(account, middle) {
-            high = middle;
-        } else {
-            low = middle;
+/// A step with what no day's judgment changes of it: already recorded, or a sale of an
+/// archived asset.
+struct DayStep {
+    step: RecordingStep,
+    settled: Option<RecordingJudgment>,
+}
+
+/// IMP-035A — the steps of one date judged together, every one taken applied to `account`:
+/// the day is tried with the cash guard set aside, then its cash judged apart; each ruling
+/// the cash gives has the day tried again from where it began, until it gives none. A step
+/// is ruled once, so the tries end.
+fn judge_day(account: &mut Account, day: &[DayStep], fund: bool) -> Vec<RecordingJudgment> {
+    let mut rulings: Vec<Option<CashRuling>> = vec![None; day.len()];
+    loop {
+        let tried = account.attempt_cash_aside(|account| try_day(account, day, &rulings, fund));
+        match tried {
+            Ok(judgments) => return judgments,
+            Err(ruled) => {
+                for (step, ruling) in ruled {
+                    if let Some(slot) = rulings.get_mut(step) {
+                        *slot = Some(ruling);
+                    }
+                }
+            }
         }
     }
-    match account.attempt(|account| funded(account, high)) {
-        Ok(_) => RecordingJudgment::Ready {
-            funding: Some(high),
-        },
-        Err(_) => RecordingJudgment::Refused(refusal),
+}
+
+/// A transaction a step of the day recorded that moves cash.
+struct CashMove {
+    /// The step's place in its day.
+    step: usize,
+    /// The transaction.
+    id: String,
+    /// The cash it moves.
+    effect: CashEffect,
+    /// IMP-038 — whether a deposit may be added for it: a purchase the cash has not ruled on.
+    fundable: bool,
+}
+
+/// One try of a day's steps on `account`, the cash guard set aside, then the day's cash
+/// (IMP-035A, CSH-082): the judgments when the cash covers every debit taken, else the
+/// rulings of those it does not cover, by their step's place.
+fn try_day(
+    account: &mut Account,
+    day: &[DayStep],
+    rulings: &[Option<CashRuling>],
+    fund: bool,
+) -> StdResult<Vec<RecordingJudgment>, Vec<(usize, CashRuling)>> {
+    let (judgments, moves) = try_steps(account, day, rulings, fund);
+    let debits: Vec<(usize, DayDebit)> = moves
+        .iter()
+        .filter_map(|moved| match moved.effect {
+            CashEffect::Out(amount) => Some((
+                moved.step,
+                DayDebit {
+                    id: moved.id.clone(),
+                    amount,
+                    fundable: moved.fundable,
+                },
+            )),
+            _ => None,
+        })
+        .collect();
+    let (places, debits): (Vec<usize>, Vec<DayDebit>) = debits.into_iter().unzip();
+    let debit_ids: Vec<String> = debits.iter().map(|debit| debit.id.clone()).collect();
+    // The ledger short without the day's debits (CFR-042): no row of the day cures it, and
+    // each that moves cash is refused as manual entry refuses it.
+    if let Some(refusal) = account.cash_shortfall(&debit_ids) {
+        if moves.is_empty() {
+            return Ok(judgments);
+        }
+        return Err(moves
+            .iter()
+            .map(|moved| (moved.step, CashRuling::Refused(refusal.clone())))
+            .collect());
     }
+    let date = day.first().map_or("", |first| first.step.op.date());
+    let ruled: Vec<(usize, CashRuling)> = places
+        .into_iter()
+        .zip(account.rule_day_debits(date, &debits))
+        .filter_map(|(place, ruling)| ruling.map(|ruling| (place, ruling)))
+        .collect();
+    if ruled.is_empty() {
+        Ok(judgments)
+    } else {
+        Err(ruled)
+    }
+}
+
+/// A day's steps applied in their order to `account`, the cash guard set aside: the
+/// holdings judge each as manual entry would (IMP-035), `rulings` holding what the cash
+/// made of the tries before. Returns the judgments and the cash each step taken moves.
+fn try_steps(
+    account: &mut Account,
+    day: &[DayStep],
+    rulings: &[Option<CashRuling>],
+    fund: bool,
+) -> (Vec<RecordingJudgment>, Vec<CashMove>) {
+    let mut judgments = Vec::with_capacity(day.len());
+    let mut moves: Vec<CashMove> = Vec::new();
+    for (index, (DayStep { step, settled }, ruling)) in day.iter().zip(rulings).enumerate() {
+        let judgment = match (settled, ruling) {
+            (Some(judgment), _) => judgment.clone(),
+            // Before the cash's refusal: a purchase refused by an earlier try may leave a
+            // dividend's asset not held.
+            (None, _) if step.needs_held && !holds(account, &step.op) => RecordingJudgment::NotHeld,
+            (None, Some(CashRuling::Refused(refusal))) => {
+                RecordingJudgment::Refused(refusal.clone())
+            }
+            (None, ruling) => {
+                let funding = match ruling {
+                    Some(CashRuling::Funded(funding)) => Some(*funding),
+                    _ => None,
+                };
+                let taken = account.attempt(|account| {
+                    if let Some(funding) = funding {
+                        add_deposit(account, step.op.date(), funding)?;
+                    }
+                    apply(account, step.op.clone())
+                });
+                match taken {
+                    Ok(taken) => {
+                        let effect = Account::cash_effect(&taken);
+                        if effect != CashEffect::None {
+                            moves.push(CashMove {
+                                step: index,
+                                id: taken.id,
+                                effect,
+                                fundable: fund
+                                    && ruling.is_none()
+                                    && matches!(step.op, RecordingOp::Buy(_)),
+                            });
+                        }
+                        RecordingJudgment::Ready { funding }
+                    }
+                    Err(refusal) => RecordingJudgment::Refused(refusal),
+                }
+            }
+        };
+        judgments.push(judgment);
+    }
+    (judgments, moves)
+}
+
+/// IMP-051 — the deposit a purchase needs, on its date and marked as added.
+fn add_deposit(
+    account: &mut Account,
+    date: &str,
+    amount: i64,
+) -> StdResult<Transaction, AccountError> {
+    let deposit = Transaction::new_deposit(
+        account.id.clone(),
+        account.cash_asset_id(),
+        date.to_string(),
+        amount,
+        None,
+    )?
+    .with_added_deposit(true);
+    account.apply_deposit(deposit)
 }
 
 /// FRA-024A — the whole entitlement: what was delivered — none at all, or more — and the
@@ -6263,6 +6390,128 @@ mod tests {
 
     fn micro(v: i64) -> i64 {
         v * 1_000_000
+    }
+
+    /// A recording step with no condition of its own.
+    fn step(op: RecordingOp) -> RecordingStep {
+        RecordingStep {
+            op,
+            needs_held: false,
+            archived_sale: false,
+        }
+    }
+
+    /// An account a merge left overdrawn by 100 on 2024-01-01 (CFR-042).
+    fn overdrawn_account() -> Account {
+        let mut account =
+            Account::new("PEA".to_string(), String::new(), "EUR".to_string(), false).unwrap();
+        let withdrawal = Transaction::new_withdrawal(
+            account.id.clone(),
+            account.cash_asset_id(),
+            "2024-01-01".to_string(),
+            micro(100),
+            None,
+        )
+        .unwrap();
+        account.apply_synced_transaction(withdrawal);
+        account
+    }
+
+    fn deposit_on(date: &str, amount: i64) -> RecordingStep {
+        step(RecordingOp::Deposit {
+            date: date.to_string(),
+            amount,
+            note: None,
+        })
+    }
+
+    // CFR-042 / IMP-035 — on a ledger a merge left overdrawn, a day whose rows do not cure
+    // it has each row that moves cash refused, as manual entry refuses it; a row that moves
+    // none is judged by its holding alone.
+    #[test]
+    fn cfr_042_a_day_that_does_not_cure_an_overdrawn_ledger_is_refused() {
+        let mut account = overdrawn_account();
+        let steps = vec![
+            deposit_on("2024-02-01", micro(50)),
+            step(RecordingOp::Withdrawal {
+                date: "2024-02-01".to_string(),
+                amount: micro(10),
+                note: None,
+            }),
+            step(RecordingOp::Split {
+                asset_id: "asset-1".to_string(),
+                date: "2024-02-02".to_string(),
+                factor: micro(2),
+                note: None,
+            }),
+        ];
+
+        let judgments = judge_all(&mut account, steps, true);
+
+        assert!(
+            matches!(
+                judgments.as_slice(),
+                [
+                    RecordingJudgment::Refused(AccountError::InsufficientCash { .. }),
+                    RecordingJudgment::Refused(AccountError::InsufficientCash { .. }),
+                    RecordingJudgment::Refused(refusal),
+                ] if !matches!(refusal, AccountError::InsufficientCash { .. })
+            ),
+            "{judgments:?}"
+        );
+        assert_eq!(account.transactions.len(), 1, "nothing taken");
+        assert_eq!(account.cash_holding_quantity(), -micro(100));
+    }
+
+    // CFR-042 / IMP-035A / IMP-038 — a day's deposit that cures an overdrawn ledger is
+    // taken, and a purchase of that day takes only the deposit the day's cash leaves it.
+    #[test]
+    fn cfr_042_a_day_that_cures_an_overdrawn_ledger_is_taken() {
+        let mut account = overdrawn_account();
+        let steps = vec![
+            deposit_on("2024-01-01", micro(130)),
+            step(RecordingOp::Buy(TradeOp {
+                asset_id: "asset-1".to_string(),
+                date: "2024-01-01".to_string(),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            })),
+        ];
+
+        let judgments = judge_all(&mut account, steps, true);
+
+        assert!(
+            matches!(
+                judgments.as_slice(),
+                [
+                    RecordingJudgment::Ready { funding: None },
+                    RecordingJudgment::Ready {
+                        funding: Some(20_000_000)
+                    },
+                ]
+            ),
+            "{judgments:?}"
+        );
+        assert_eq!(account.cash_holding_quantity(), 0);
+        let added: Vec<&Transaction> = account
+            .transactions
+            .iter()
+            .filter(|transaction| transaction.added_deposit)
+            .collect();
+        assert_eq!(added.len(), 1);
+        let purchase = account
+            .transactions
+            .iter()
+            .position(|t| t.transaction_type == TransactionType::Purchase);
+        let deposit = account.transactions.iter().position(|t| t.added_deposit);
+        assert!(
+            deposit < purchase,
+            "IMP-051: the deposit is added before it"
+        );
     }
 
     // TRX-026 / TRX-030 — buy_holding persists transaction and updates holding VWAP
@@ -7277,12 +7526,9 @@ mod tests {
             .once()
             .returning(|_| {
                 // Seed both a Cash Holding AND a matching Deposit Transaction
-                // via `Account::restore_with_positions`. Both are required:
-                // `apply_withdrawal` first checks `cash_holding_quantity()` (which
-                // reads from `holdings`), then runs `replay_cash_holding()` (which
-                // rebuilds the running balance from `transactions`). A holding
-                // without a corresponding deposit would pass the snapshot check
-                // but trip the chronological replay.
+                // via `Account::restore_with_positions`: `apply_withdrawal` runs
+                // `replay_cash_holding()`, which rebuilds the running balance from
+                // `transactions`, so a holding without its deposit would be refused.
                 let acc = Account::new("Test".to_string(), String::new(), "EUR".to_string(), false)
                     .unwrap();
                 // CSH-080 only fails when current cash < requested amount. Seed

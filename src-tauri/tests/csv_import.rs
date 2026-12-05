@@ -842,8 +842,9 @@ async fn imp_036_each_transaction_matches_one_row() {
     ));
 }
 
-// IMP-035A — the order runs over dates whatever the file's, a sale is no inflow, and a
-// dividend on the day of a first purchase comes before it and is rejected (DIV-011).
+// IMP-035A — the order runs over dates whatever the file's, a purchase and a sale of one
+// asset on one day keep the file's order, and a dividend on the day of a first purchase
+// comes before it and is rejected (DIV-011).
 #[tokio::test]
 async fn imp_035a_the_order_of_a_days_rows() {
     let ctx = build_ctx().await;
@@ -991,6 +992,144 @@ async fn imp_038_each_funding_counts_what_came_before() {
     assert_eq!(confirmed.counts.ready, 3);
     let recorded = transactions(&ctx, &account_id).await;
     assert_eq!(deposits(&recorded).len(), 3, "the file's and the two added");
+}
+
+/// The funding a ready row shows; panics on any other status.
+fn funding_of(preview: &ImportPreview, line: u32) -> Option<i64> {
+    match status(preview, line) {
+        RowStatus::Ready { funding, .. } => *funding,
+        other => panic!("line {line}: {other:?}"),
+    }
+}
+
+// IMP-035A / CSH-082 — a day's cash is judged apart from the file's order: a sale of the day
+// funds a purchase written before it, the purchase of what that sale sells included, and no
+// deposit is added.
+#[tokio::test]
+async fn imp_035a_a_days_sale_funds_a_purchase_written_before_it() {
+    let ctx = build_ctx().await;
+    let account_id = english_portfolio(&ctx).await;
+    let rows = format!(
+        "{HEADER}2024-02-01,Deposit,,,,,,100.00,,EUR
+         2024-02-01,Buy,FR0000000002,BTP,Beta Power,1,100.00,100.00,0,EUR
+         2024-02-02,Buy,FR0000000010,ACM,Acme World,1,100.00,100.00,0,EUR
+         2024-02-02,Sell,FR0000000002,BTP,Beta Power,1,100.00,100.00,0,EUR
+         2024-02-03,Buy,FR0000000002,BTP,Beta Power,1,100.00,100.00,0,EUR
+         2024-02-03,Sell,FR0000000002,BTP,Beta Power,1,100.00,100.00,0,EUR
+         2024-02-03,Sell,FR0000000010,ACM,Acme World,1,100.00,100.00,0,EUR
+"
+    );
+    let file = picked(&ctx, &rows, false).await;
+    let previewed = preview(&ctx, &account_id, &file, &english_mapper()).await;
+    assert_eq!(funding_of(&previewed, 4), None, "funded by the day's sale");
+    assert_eq!(
+        funding_of(&previewed, 6),
+        None,
+        "funded by the day's sales, the sale of what it buys among them"
+    );
+    assert!(matches!(status(&previewed, 7), RowStatus::Ready { .. }));
+
+    let confirmed = confirm(&ctx, &account_id, &file, &english_mapper(), true).await;
+    assert_eq!(confirmed.counts.ready, 7);
+    let recorded = transactions(&ctx, &account_id).await;
+    assert_eq!(deposits(&recorded).len(), 1, "the file's only, none added");
+    let cash = ctx
+        .account_service
+        .get_holdings_for_account(&account_id)
+        .await
+        .expect("holdings")
+        .into_iter()
+        .find(|holding| holding.asset_id == "system-cash-eur")
+        .expect("the cash")
+        .quantity;
+    assert_eq!(cash, micro(100), "the last day's sale of the other asset");
+}
+
+// IMP-035A / IMP-038 — a deposit is added only for what the day's credits leave uncovered,
+// and a withdrawal counts the day's sale wherever the file writes it.
+#[tokio::test]
+async fn imp_038_a_deposit_covers_only_what_the_days_credits_leave() {
+    let ctx = build_ctx().await;
+    let account_id = english_portfolio(&ctx).await;
+    let rows = format!(
+        "{HEADER}2024-02-01,Deposit,,,,,,100.00,,EUR
+         2024-02-01,Buy,FR0000000002,BTP,Beta Power,1,100.00,100.00,0,EUR
+         2024-02-02,Withdrawal,,,,,,40.00,,EUR
+         2024-02-02,Buy,FR0000000010,ACM,Acme World,1,150.00,150.00,0,EUR
+         2024-02-02,Sell,FR0000000002,BTP,Beta Power,1,100.00,100.00,0,EUR
+         2024-02-03,Withdrawal,,,,,,5.00,,EUR
+"
+    );
+    let file = picked(&ctx, &rows, false).await;
+    let previewed = preview(&ctx, &account_id, &file, &english_mapper()).await;
+    assert!(
+        matches!(status(&previewed, 4), RowStatus::Ready { .. }),
+        "the withdrawal counts the day's sale: {:?}",
+        status(&previewed, 4)
+    );
+    assert_eq!(
+        funding_of(&previewed, 5),
+        Some(micro(90)),
+        "what the sale leaves after the withdrawal before it"
+    );
+    assert!(
+        matches!(
+            status(&previewed, 7),
+            RowStatus::Rejected {
+                reason: RowReason::ManualEntry {
+                    refusal: AccountError::InsufficientCash { .. }
+                },
+                ..
+            }
+        ),
+        "CSH-031: nothing is left the day after: {:?}",
+        status(&previewed, 7)
+    );
+
+    // Without the deposit the purchase is refused, the day's other rows standing.
+    let confirmed = confirm(&ctx, &account_id, &file, &english_mapper(), false).await;
+    assert!(matches!(
+        status(&confirmed, 5),
+        RowStatus::Rejected {
+            reason: RowReason::ManualEntry {
+                refusal: AccountError::InsufficientCash { .. }
+            },
+            ..
+        }
+    ));
+    assert!(matches!(status(&confirmed, 4), RowStatus::Ready { .. }));
+    assert!(matches!(status(&confirmed, 7), RowStatus::Ready { .. }));
+}
+
+// CSH-082 / TRX-012 — the case of #986: a deposit entered by hand after an imported purchase
+// of its day funds it when the day's sale is removed, as an import of the same rows would.
+#[tokio::test]
+async fn csh_082_a_deposit_entered_after_an_imported_purchase_of_its_day_funds_it() {
+    let ctx = build_ctx().await;
+    let account_id = english_portfolio(&ctx).await;
+    let rows = format!(
+        "{HEADER}2024-02-01,Deposit,,,,,,100.00,,EUR
+         2024-02-01,Buy,FR0000000002,BTP,Beta Power,1,100.00,100.00,0,EUR
+         2024-02-02,Sell,FR0000000002,BTP,Beta Power,1,100.00,100.00,0,EUR
+         2024-02-02,Buy,FR0000000010,ACM,Acme World,1,100.00,100.00,0,EUR
+"
+    );
+    let file = picked(&ctx, &rows, false).await;
+    confirm(&ctx, &account_id, &file, &english_mapper(), true).await;
+    ctx.recording
+        .record_deposit(&account_id, "2024-02-02".to_string(), micro(100), None)
+        .await
+        .expect("deposit");
+    let sale = transactions(&ctx, &account_id)
+        .await
+        .into_iter()
+        .find(|t| t.transaction_type == TransactionType::Sell)
+        .expect("the sale");
+
+    ctx.account_service
+        .cancel_transaction(&account_id, &sale.id)
+        .await
+        .expect("the day's deposit funds the purchase");
 }
 
 // IMP-050A — the Cash Asset already there, no `AssetUpdated` is raised.
