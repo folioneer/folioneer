@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.0] - 2026-12-05
+
+### Added
+
+- [transfer] cash is transferred to another account from the Cash row, as a movement inside the portfolio
+- [transaction] a fraction sold for cash is recorded on its own from its holding and joins its operation
+
+### Fixed
+
+- the profile menu answers the arrow keys, Home and End
+- [cash] a day's deposits, dividends and sales fund its purchases and withdrawals, in any order of entry
+
 ## [0.25.0] - 2026-11-30
 
 ### Added
