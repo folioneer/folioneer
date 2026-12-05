@@ -15,6 +15,7 @@ import type {
   Event,
   FeeSchedule,
   FetchAccountAssetPricesError,
+  FractionDTO,
   FractionView,
   FreeSharesDTO,
   FreeSharesError,
@@ -205,6 +206,24 @@ export const accountDetailsGateway = {
     dto: RecordSplitDTO,
   ): Promise<Result<FractionView | null, SplitError>> {
     return commands.previewSplitFraction(dto);
+  },
+
+  // FRA-013A — the operations a Fraction of the asset recorded alone may name, newest first.
+  async getFractionOperations(
+    accountId: string,
+    assetId: string,
+  ): Promise<Result<Transaction[], AccountError>> {
+    return commands.getFractionOperations(accountId, assetId);
+  },
+
+  // FRA-025A — the Fraction recording it alone would make, nothing written.
+  async previewFraction(dto: FractionDTO): Promise<Result<FractionView, AccountError>> {
+    return commands.previewFraction(dto);
+  },
+
+  // FRA-010 / FRA-013A — record a Fraction alone, in the group of the operation it names.
+  async recordFraction(dto: FractionDTO): Promise<Result<Transaction, AccountError>> {
+    return commands.recordFraction(dto);
   },
 
   // INT-023/024 — record a zero-cost interest credit on a held asset or the cash line.

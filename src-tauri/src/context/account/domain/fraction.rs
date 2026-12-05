@@ -14,7 +14,7 @@ pub struct FractionPart {
     pub date: Option<String>,
 }
 
-/// FRA-025 — a Fraction as recording it with its operation would make it.
+/// FRA-025 / FRA-025A — a Fraction as recording it, with its operation or alone, would make it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct FractionView {
     /// The fraction sold, as decimal text (TRX-024B).
@@ -31,7 +31,8 @@ pub struct FractionView {
     /// decimal text (TRX-024B).
     pub held_after: String,
     /// FRA-024A — what its operation brings in, as decimal text: free shares' and an
-    /// exchange's whole entitlement; none for a split, whose factor gives it.
+    /// exchange's whole entitlement of the Fraction's asset; none for a split, whose factor
+    /// gives it, and for a Fraction alone in no group.
     pub brought_in: Option<String>,
 }
 
@@ -48,6 +49,8 @@ pub struct FractionEntry {
     pub cash: i64,
     /// The operation group it joins, if any (FRA-013).
     pub operation_group_id: Option<String>,
+    /// The operation it names instead of a group, if any: that line's id (FRA-013A).
+    pub operation_id: Option<String>,
     /// Optional note.
     pub note: Option<String>,
 }

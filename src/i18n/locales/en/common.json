@@ -1430,7 +1430,12 @@
     "DefaultProfileKept": "The default profile cannot be deleted.",
     "TransferAcrossProfiles": "A transfer links this account to an account of another profile: cancel the transfer first.",
     "AccountOutsideProfileInUse": "This account belongs to another profile.",
-    "FractionBeforeItsOperation": "A fraction is paid on or after its operation's date."
+    "FractionBeforeItsOperation": "A fraction is paid on or after its operation's date.",
+    "FractionGroupAndOperation": "A fraction names a group or its operation, not both.",
+    "FractionOperationNotFound": "This operation no longer exists.",
+    "FractionOperationOfAnotherAccount": "This operation is in another account.",
+    "FractionOperationOfAnotherAsset": "This operation is of another asset.",
+    "FractionOperationOfAnotherType": "A fraction belongs to a split, free shares or a share exchange."
   },
   "price_freshness": {
     "label": "Prices",
@@ -1552,6 +1557,16 @@
     "summary_sold": "{{quantity}} {{asset}} sold on {{date}} for {{cash}} {{currency}}, at a cost of {{cost}} {{currency}}: {{realized}} {{currency}} realized.",
     "summary_held": "{{held}} {{asset}} held.",
     "summary_free_shares": "{{total}} {{asset}} free shares recorded on {{date}}: the {{delivered}} delivered and the {{fraction}} sold.",
+    "action": "Record a fraction sold for cash",
+    "modal_title": "Fraction sold for cash",
+    "action_record": "Record the fraction",
+    "recorded": "Fraction recorded",
+    "operation_label": "Operation it belongs to",
+    "operation_none": "None: a fraction on its own",
+    "operation_help": "The journal then shows the fraction and this operation as one, and can remove them together.",
+    "operation_split": "Split ×{{factor}} · {{date}}",
+    "operation_free_shares": "Free shares, {{quantity}} · {{date}}",
+    "operation_share_exchange": "Share exchange, {{quantity}} received · {{date}}",
     "figure_placeholder": "0"
   }
 }

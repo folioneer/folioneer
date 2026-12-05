@@ -1780,12 +1780,15 @@ async fn fra_050_a_line_s_operation_group_is_read() {
         .recorder
         .record_fraction(
             &account.id,
-            asset_id,
-            "2019-06-01".to_string(),
-            500_000,
-            30_000_000,
-            Some("g".to_string()),
-            None,
+            crate::context::account::FractionEntry {
+                asset_id,
+                date: "2019-06-01".to_string(),
+                quantity: 500_000,
+                cash: 30_000_000,
+                operation_group_id: Some("g".to_string()),
+                operation_id: None,
+                note: None,
+            },
         )
         .await
         .expect("a fraction");

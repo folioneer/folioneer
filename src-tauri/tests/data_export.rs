@@ -6,7 +6,8 @@
 //! (test-rules.md Tier 3). The portfolio is invented data.
 
 use folioneer_lib::context::account::{
-    AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
+    AccountService, FractionEntry, SqliteAccountRepository, SqliteHoldingRepository,
+    SqliteTransactionRepository,
 };
 use folioneer_lib::context::account_import::{
     AccountImportService, FsImportMapperStore, ImportMapperDraft, SqliteMapperChoiceRepository,
@@ -1093,12 +1094,15 @@ async fn fra_051_a_fraction_is_exported_as_a_sale() {
     .expect("buy");
     r.record_fraction(
         &fifo,
-        acme.clone(),
-        "2024-04-01".into(),
-        from_surface(micro(1)) / 2,
-        micro(80),
-        Some("g".into()),
-        None,
+        FractionEntry {
+            asset_id: acme.clone(),
+            date: "2024-04-01".into(),
+            quantity: from_surface(micro(1)) / 2,
+            cash: micro(80),
+            operation_group_id: Some("g".into()),
+            operation_id: None,
+            note: None,
+        },
     )
     .await
     .expect("a fraction");

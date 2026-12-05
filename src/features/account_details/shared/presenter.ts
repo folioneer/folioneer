@@ -32,6 +32,7 @@ import {
   isPositiveQuantity,
   microPerUnit,
   microToFormatted,
+  microToFormattedFactor,
   microToFormattedPrice,
 } from "@/lib/microUnits";
 import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
@@ -1061,6 +1062,37 @@ export function freeSharesWithFractionMessage(
       date: formatIsoDateNumeric(date, locale),
     },
   };
+}
+
+/**
+ * FRA-013A — an operation a Fraction may name, as its choice reads: what it is, its figure
+ * (a split's factor, the shares free shares or an exchange brought in) and its date.
+ */
+export function fractionOperationLabel(operation: Transaction, locale: string): I18nMessage {
+  const date = formatIsoDateNumeric(operation.date, locale);
+  if (operation.transaction_type === "Split") {
+    return {
+      key: "fraction.operation_split",
+      vars: {
+        factor: microToFormattedFactor(
+          operation.split_factor ?? decimalToMicro(operation.quantity),
+        ),
+        date,
+      },
+    };
+  }
+  return {
+    key:
+      operation.transaction_type === "FreeShares"
+        ? "fraction.operation_free_shares"
+        : "fraction.operation_share_exchange",
+    vars: { quantity: formatQuantity(operation.quantity), date },
+  };
+}
+
+/** F27 — a Fraction recorded alone refused: an oversell says both quantities (FRA-011). */
+export function fractionErrorToI18n(err: AccountError): I18nMessage {
+  return fractionRefusalToI18n(err, splitErrorToI18n);
 }
 
 /** FRA-024 — a refusal of an operation with its Fraction: an oversell says both quantities. */

@@ -1038,3 +1038,46 @@ describe("accountDetailsGateway — validateStockSplitDraft (SPL-062)", () => {
     });
   });
 });
+
+describe("accountDetailsGateway — a Fraction recorded alone (FRA-013A, FRA-025A)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const dto = {
+    account_id: "acc-1",
+    asset_id: "ast-1",
+    date: "2026-06-18",
+    quantity: "0.5",
+    cash: 12_400_000,
+    operation_group_id: null,
+    operation_id: "op-1",
+    note: null,
+  };
+
+  it("lists the operations of the holding by its account and its asset", async () => {
+    mockInvoke.mockResolvedValue([]);
+    expect(await accountDetailsGateway.getFractionOperations("acc-1", "ast-1")).toEqual({
+      status: "ok",
+      data: [],
+    });
+    expect(mockInvoke).toHaveBeenCalledWith("get_fraction_operations", {
+      accountId: "acc-1",
+      assetId: "ast-1",
+    });
+  });
+
+  it("previews and records the Fraction as sent, and returns the core's refusal", async () => {
+    mockInvoke.mockResolvedValue({ held_after: "39" });
+    expect(await accountDetailsGateway.previewFraction(dto)).toEqual({
+      status: "ok",
+      data: { held_after: "39" },
+    });
+    expect(mockInvoke).toHaveBeenCalledWith("preview_fraction", { dto });
+
+    mockInvoke.mockRejectedValue({ code: "FractionOperationNotFound" });
+    expect(await accountDetailsGateway.recordFraction(dto)).toEqual({
+      status: "error",
+      error: { code: "FractionOperationNotFound" },
+    });
+    expect(mockInvoke).toHaveBeenLastCalledWith("record_fraction", { dto });
+  });
+});

@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { CalcField } from "@/ui/components/field/CalcField";
 import { CheckboxField } from "@/ui/components/field/CheckboxField";
-import { DateField } from "@/ui/components/field/DateField";
+import { FractionFigures } from "./FractionFigures";
 import type { FractionFormData } from "./useFractionPart";
 
 interface FractionFieldsProps {
@@ -26,7 +25,7 @@ export function FractionFields({
   onChange,
   summary,
 }: FractionFieldsProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-3">
       <CheckboxField
@@ -37,33 +36,18 @@ export function FractionFields({
       />
       {data.sold && (
         <>
-          <div className="grid grid-cols-3 gap-4">
-            <CalcField
-              id={`${idPrefix}-fraction-quantity`}
-              label={t("fraction.quantity_label", { asset: assetLabel })}
-              value={data.quantity}
-              onValueChange={(v) => onChange("quantity", v)}
-              placeholder={t("fraction.figure_placeholder")}
-              required
-            />
-            <CalcField
-              id={`${idPrefix}-fraction-cash`}
-              label={t("fraction.cash_label", { currency: accountCurrency })}
-              value={data.cash}
-              onValueChange={(v) => onChange("cash", v)}
-              placeholder={t("fraction.figure_placeholder")}
-              required
-            />
-            <DateField
-              id={`${idPrefix}-fraction-paid-on`}
-              label={t("fraction.paid_on_label")}
-              value={data.paidOn}
-              onChange={(e) => onChange("paidOn", e.target.value)}
-              locale={i18n.language}
-              aria-describedby={`${idPrefix}-fraction-paid-on-help`}
-              required
-            />
-          </div>
+          <FractionFigures
+            idPrefix={idPrefix}
+            assetLabel={assetLabel}
+            accountCurrency={accountCurrency}
+            quantity={data.quantity}
+            cash={data.cash}
+            paidOn={data.paidOn}
+            onQuantityChange={(v) => onChange("quantity", v)}
+            onCashChange={(v) => onChange("cash", v)}
+            onPaidOnChange={(v) => onChange("paidOn", v)}
+            paidOnHelpId={`${idPrefix}-fraction-paid-on-help`}
+          />
           <p
             id={`${idPrefix}-fraction-paid-on-help`}
             className="-mt-1 text-xs text-m3-on-surface-variant"

@@ -7,8 +7,9 @@
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
 use folioneer_lib::context::account::{
-    AccountError, AccountService, CostBasisMethod, FractionPart, SqliteAccountRepository,
-    SqliteHoldingRepository, SqliteTransactionRepository, TransactionType,
+    AccountError, AccountService, CostBasisMethod, FractionEntry, FractionPart,
+    SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository, Transaction,
+    TransactionType,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
@@ -159,6 +160,18 @@ fn half() -> i64 {
     units(1) / 2
 }
 
+fn entry(asset: &str, date: &str, quantity: i64, cash: i64) -> FractionEntry {
+    FractionEntry {
+        asset_id: asset.to_string(),
+        date: date.to_string(),
+        quantity,
+        cash,
+        operation_group_id: None,
+        operation_id: None,
+        note: None,
+    }
+}
+
 async fn fraction(
     ctx: &Ctx,
     account: &str,
@@ -167,18 +180,50 @@ async fn fraction(
     quantity: i64,
     cash: i64,
     group: Option<&str>,
-) -> Result<folioneer_lib::context::account::Transaction, AccountError> {
+) -> Result<Transaction, AccountError> {
+    let entry = FractionEntry {
+        operation_group_id: group.map(str::to_string),
+        ..entry(asset, date, quantity, cash)
+    };
+    ctx.recording.record_fraction(account, entry).await
+}
+
+/// A Fraction of half a share for 30, recorded alone, that names `operation` (FRA-013A).
+fn naming(asset: &str, date: &str, operation: &str) -> FractionEntry {
+    FractionEntry {
+        operation_id: Some(operation.to_string()),
+        ..entry(asset, date, half(), micro(30))
+    }
+}
+
+/// A 3-for-2 split of `asset` on 2024-06-01, recorded without a fraction.
+async fn split(ctx: &Ctx, account: &str, asset: &str) -> Transaction {
     ctx.recording
-        .record_fraction(
+        .record_split(
             account,
             asset.to_string(),
-            date.to_string(),
-            quantity,
-            cash,
-            group.map(str::to_string),
+            "2024-06-01".to_string(),
+            1_500_000,
             None,
         )
         .await
+        .expect("split")
+}
+
+async fn lines(ctx: &Ctx, account: &str, asset: &str) -> Vec<Transaction> {
+    ctx.account_service
+        .get_transactions(account, asset)
+        .await
+        .expect("lines")
+}
+
+fn group_of(lines: &[Transaction], id: &str) -> Option<String> {
+    lines
+        .iter()
+        .find(|line| line.id == id)
+        .expect("the line")
+        .operation_group_id
+        .clone()
 }
 
 // FRA-020 / FRA-021 — a Fraction sells its fraction at the average price: the cash comes in,
@@ -859,4 +904,327 @@ async fn fra_031_its_operation_corrected_leaves_the_fraction() {
             &lines[1].operation_group_id
         )
     );
+}
+
+// FRA-013A / FRA-013B / FRA-023 — a Fraction recorded days after its split names it: the split,
+// which had no group, and the Fraction take one new group in the same write, announced once;
+// the group is then removed as one (FRA-041).
+#[tokio::test]
+async fn fra_013b_a_fraction_that_names_its_split_gives_both_one_group() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let split = split(&ctx, &account, &a).await;
+    assert_eq!(split.operation_group_id, None);
+    let mut rx = ctx.bus.subscribe();
+
+    let sold = ctx
+        .recording
+        .record_fraction(&account, naming(&a, "2024-06-18", &split.id))
+        .await
+        .expect("recorded");
+
+    let group = sold.operation_group_id.clone().expect("a group");
+    assert!(!group.is_empty());
+    let written = lines(&ctx, &account, &a).await;
+    assert_eq!(group_of(&written, &split.id), Some(group.clone()));
+    assert_eq!(group_of(&written, &sold.id), Some(group.clone()));
+    assert_eq!(holding(&ctx, &account, &a).await.0, units(15) - half());
+    let updated = rx
+        .drain()
+        .into_iter()
+        .filter(|e| *e == Event::TransactionUpdated)
+        .count();
+    assert_eq!(updated, 1, "once for the Fraction and the line it groups");
+
+    ctx.recording
+        .remove_operation_group(&account, &group)
+        .await
+        .expect("removed as one");
+    assert_eq!(holding(&ctx, &account, &a).await.0, units(10));
+}
+
+// FRA-013B — an operation that carries a group gives it to the Fraction that names it, which
+// is then removed alone, its operation staying (FRA-030, FRA-040).
+#[tokio::test]
+async fn fra_013b_a_fraction_takes_the_group_its_operation_carries() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let split = ctx
+        .recording
+        .record_split_with_fraction(
+            &account,
+            a.clone(),
+            "2024-06-01".to_string(),
+            1_500_000,
+            None,
+            part(half() / 2, micro(10), None),
+        )
+        .await
+        .expect("split with its fraction")
+        .into_iter()
+        .find(|line| line.transaction_type == TransactionType::Split)
+        .expect("the split");
+    let group = split.operation_group_id.clone().expect("its group");
+    let before = lines(&ctx, &account, &a).await.len();
+
+    let sold = ctx
+        .recording
+        .record_fraction(&account, naming(&a, "2024-06-18", &split.id))
+        .await
+        .expect("recorded");
+
+    assert_eq!(sold.operation_group_id, Some(group.clone()));
+    let grouped = lines(&ctx, &account, &a)
+        .await
+        .iter()
+        .filter(|line| line.operation_group_id.as_ref() == Some(&group))
+        .count();
+    assert_eq!(grouped, 3, "the split and both Fractions");
+
+    ctx.account_service
+        .cancel_transaction(&account, &sold.id)
+        .await
+        .expect("the Fraction removed alone");
+    let left = lines(&ctx, &account, &a).await;
+    assert_eq!(group_of(&left, &split.id), Some(group.clone()));
+    assert_eq!(left.len(), before, "the split and its own Fraction stay");
+    assert!(left.iter().all(|line| line.id != sold.id));
+}
+
+// FRA-013A — a Fraction that names an operation is checked as one recorded alone, at any
+// date: one paid before its operation's date is recorded (FRA-024B's order is not asked).
+#[tokio::test]
+async fn fra_013a_a_fraction_dated_before_the_operation_it_names_is_recorded() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let split = split(&ctx, &account, &a).await;
+
+    let sold = ctx
+        .recording
+        .record_fraction(&account, naming(&a, "2024-05-20", &split.id))
+        .await
+        .expect("recorded");
+
+    assert_eq!(sold.date, "2024-05-20");
+    assert!(sold.operation_group_id.is_some());
+}
+
+// FRA-013A — a group with an operation, and an operation that is unknown, of another account,
+// of another asset or no operation at all, are each refused with their own error; FRA-013B — a
+// Fraction refused leaves the operation's line as it was.
+#[tokio::test]
+async fn fra_013a_an_operation_that_cannot_be_named_is_refused() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    buy(&ctx, &account, &b, "2024-01-15", 10, 50).await;
+    let split_a = split(&ctx, &account, &a).await;
+    let split_b = split(&ctx, &account, &b).await;
+    let purchase = lines(&ctx, &account, &a)
+        .await
+        .into_iter()
+        .find(|line| line.transaction_type == TransactionType::Purchase)
+        .expect("the purchase");
+    let other = ctx
+        .account_service
+        .create("CTO".to_string(), String::new(), "EUR".to_string(), false)
+        .await
+        .expect("another account")
+        .id;
+    ctx.recording
+        .record_deposit(&other, "2024-01-01".to_string(), micro(10_000), None)
+        .await
+        .expect("deposit");
+    buy(&ctx, &other, &a, "2024-01-15", 10, 50).await;
+    let elsewhere = split(&ctx, &other, &a).await;
+
+    for group in ["g", ""] {
+        let both = FractionEntry {
+            operation_group_id: Some(group.to_string()),
+            ..naming(&a, "2024-06-18", &split_a.id)
+        };
+        let refused = ctx.recording.record_fraction(&account, both).await;
+        assert!(
+            matches!(refused, Err(AccountError::FractionGroupAndOperation)),
+            "{refused:?}"
+        );
+    }
+    let unknown = ctx
+        .recording
+        .record_fraction(&account, naming(&a, "2024-06-18", "no-such-line"))
+        .await;
+    assert!(
+        matches!(unknown, Err(AccountError::FractionOperationNotFound)),
+        "{unknown:?}"
+    );
+    let another_account = ctx
+        .recording
+        .record_fraction(&account, naming(&a, "2024-06-18", &elsewhere.id))
+        .await;
+    assert!(
+        matches!(
+            another_account,
+            Err(AccountError::FractionOperationOfAnotherAccount)
+        ),
+        "{another_account:?}"
+    );
+    let another_asset = ctx
+        .recording
+        .record_fraction(&account, naming(&a, "2024-06-18", &split_b.id))
+        .await;
+    assert!(
+        matches!(
+            another_asset,
+            Err(AccountError::FractionOperationOfAnotherAsset)
+        ),
+        "{another_asset:?}"
+    );
+    let no_operation = ctx
+        .recording
+        .record_fraction(&account, naming(&a, "2024-06-18", &purchase.id))
+        .await;
+    assert!(
+        matches!(
+            no_operation,
+            Err(AccountError::FractionOperationOfAnotherType)
+        ),
+        "{no_operation:?}"
+    );
+
+    // The Fraction itself refused (one share is no fraction): the split keeps no group.
+    let whole = FractionEntry {
+        quantity: units(1),
+        ..naming(&a, "2024-06-18", &split_a.id)
+    };
+    let refused = ctx.recording.record_fraction(&account, whole).await;
+    assert!(
+        matches!(refused, Err(AccountError::FractionNotBelowOneShare)),
+        "{refused:?}"
+    );
+    let written = lines(&ctx, &account, &a).await;
+    assert_eq!(group_of(&written, &split_a.id), None);
+    assert_eq!(written.len(), 2, "the purchase and the split, no Fraction");
+}
+
+// FRA-025A — a Fraction alone is previewed with the figures recording would give, nothing
+// written or announced and its operation given no group; refused as recording would be.
+#[tokio::test]
+async fn fra_025a_a_fraction_alone_is_previewed_and_writes_nothing() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+    let split = split(&ctx, &account, &a).await;
+    let mut rx = ctx.bus.subscribe();
+
+    let preview = ctx
+        .recording
+        .preview_fraction(&account, naming(&a, "2024-06-18", &split.id))
+        .await
+        .expect("previewed");
+
+    assert_eq!(preview.quantity, "0.5");
+    assert_eq!(preview.date, "2024-06-18");
+    assert_eq!(preview.cash, micro(30));
+    assert_eq!(preview.cost + preview.realized_pnl, micro(30));
+    assert_eq!(preview.held_after, "14.5");
+    assert!(rx.drain().is_empty(), "nothing announced");
+    let written = lines(&ctx, &account, &a).await;
+    assert_eq!(written.len(), 2, "nothing written");
+    assert_eq!(group_of(&written, &split.id), None);
+
+    let refused = ctx
+        .recording
+        .preview_fraction(&account, naming(&a, "2024-06-18", "no-such-line"))
+        .await;
+    assert!(
+        matches!(refused, Err(AccountError::FractionOperationNotFound)),
+        "{refused:?}"
+    );
+}
+
+// FRA-012 — the group of a Fraction recorded alone is any text, the empty one included, kept
+// as given.
+#[tokio::test]
+async fn fra_012_the_empty_text_is_a_group_as_any_other() {
+    let ctx = build_ctx().await;
+    let (account, a, _) = seed(&ctx).await;
+
+    let sold = fraction(
+        &ctx,
+        &account,
+        &a,
+        "2024-06-01",
+        half(),
+        micro(30),
+        Some(""),
+    )
+    .await
+    .expect("recorded");
+
+    assert_eq!(sold.operation_group_id.as_deref(), Some(""));
+}
+
+// FRA-024A / FRA-012 — the preview reads what the operation brings in from its own asset's
+// lines: a loose group that another asset's free shares carry brings nothing in.
+#[tokio::test]
+async fn fra_024a_a_loose_group_of_another_asset_brings_nothing_in() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    buy(&ctx, &account, &b, "2024-02-01", 10, 20).await;
+    let group = ctx
+        .recording
+        .record_free_shares_with_fraction(
+            &account,
+            b.clone(),
+            "2024-06-01".to_string(),
+            units(3),
+            None,
+            part(half(), micro(5), None),
+        )
+        .await
+        .expect("free shares of the other asset")[0]
+        .operation_group_id
+        .clone()
+        .expect("their group");
+
+    let mut loose = entry(&a, "2024-06-18", half(), micro(30));
+    loose.operation_group_id = Some(group);
+    let preview = ctx
+        .recording
+        .preview_fraction(&account, loose)
+        .await
+        .expect("previewed");
+
+    assert_eq!(preview.brought_in, None);
+}
+
+// FRA-013A — the operations a Fraction of an asset may name: its splits and free shares in
+// the account, newest first; never a line of another type or of another asset.
+#[tokio::test]
+async fn fra_013a_the_operations_a_fraction_may_name_are_listed() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    buy(&ctx, &account, &b, "2024-01-15", 10, 50).await;
+    let split_a = split(&ctx, &account, &a).await;
+    split(&ctx, &account, &b).await;
+    let free = ctx
+        .recording
+        .record_free_shares(
+            &account,
+            a.clone(),
+            "2024-07-01".to_string(),
+            units(1),
+            None,
+        )
+        .await
+        .expect("free shares");
+
+    let listed: Vec<String> = ctx
+        .recording
+        .fraction_operations(&account, &a)
+        .await
+        .expect("listed")
+        .into_iter()
+        .map(|line| line.id)
+        .collect();
+
+    assert_eq!(listed, vec![free.id, split_a.id]);
 }

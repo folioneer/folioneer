@@ -1217,6 +1217,65 @@ describe("HoldingRow — split action (SPL-061)", () => {
     expect(document.querySelector("#action-split-system-cash-eur")).toBeNull();
   });
 
+  // FRA-010 — a fraction sold for cash is recorded on its own from the row, where Split is.
+  it("renders the fraction button after Split and calls onFraction with the asset id", () => {
+    const onFraction = vi.fn();
+    render(
+      <table>
+        <tbody>
+          <HoldingRow
+            row={baseRow}
+            accountId="account-1"
+            onBuy={vi.fn()}
+            onSell={vi.fn()}
+            onPriceHistory={vi.fn()}
+            onSplit={vi.fn()}
+            onFraction={onFraction}
+          />
+        </tbody>
+      </table>,
+    );
+    const button = screen.getByRole("button", { name: "fraction.action" });
+    expect(button.id).toBe("action-fraction-asset-1");
+    expect(button.previousElementSibling?.id).toBe("action-split-asset-1");
+    fireEvent.click(button);
+    expect(onFraction).toHaveBeenCalledWith("asset-1");
+  });
+
+  it("hides the fraction button for an archived asset, the as-of view and the cash row", () => {
+    const renderWithFraction = (row: HoldingRowViewModel, readOnly = false) =>
+      render(
+        <table>
+          <tbody>
+            <HoldingRow
+              row={row}
+              accountId="account-1"
+              onBuy={vi.fn()}
+              onSell={vi.fn()}
+              onPriceHistory={vi.fn()}
+              onFraction={vi.fn()}
+              readOnly={readOnly}
+            />
+          </tbody>
+        </table>,
+      );
+    renderWithFraction(baseRow, true);
+    expect(document.querySelector("#action-fraction-asset-1")).toBeNull();
+    renderWithFraction({
+      ...baseRow,
+      assetId: "system-cash-eur",
+      assetReference: "EUR",
+      isCash: true,
+    });
+    expect(document.querySelector("#action-fraction-system-cash-eur")).toBeNull();
+    useAppStore.setState({
+      assets: [{ id: "asset-1", is_archived: true, currency: "USD" }] as unknown as Asset[],
+      accounts: [],
+    });
+    renderWithFraction(baseRow);
+    expect(document.querySelector("#action-fraction-asset-1")).toBeNull();
+  });
+
   // TODO-005 — the actions come first on the asset line, before the asset name, and
   // their buttons fill two rows.
   it("TODO-005 puts the asset line's actions in the first cell, before the asset, on two rows", () => {

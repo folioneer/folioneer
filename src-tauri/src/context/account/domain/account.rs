@@ -1,7 +1,7 @@
 use super::cost_basis::{CarriedLot, CostBasis, LotTake, MICRO};
 use super::country::CostBasisMethod;
 use super::fee_schedule::{FeeCatchUpPosition, FeeSchedule};
-use super::fraction::{FractionPart, FractionView};
+use super::fraction::{FractionEntry, FractionPart, FractionView};
 use super::holding::{Holding, HoldingAsOfReconstruction, HoldingSnapshot, StockSplitPosition};
 use super::holding_note::HoldingNote;
 use super::journal::CashEffect;
@@ -720,6 +720,98 @@ impl Account {
         )?
         .with_operation_group_id(operation_group_id);
         self.place_sale(tx)
+    }
+
+    /// FRA-013 / FRA-013A / FRA-013B — a Fraction recorded alone: in the group it is given, or
+    /// in that of the operation it names — a split, free shares or a share exchange's received
+    /// side, of its asset. An operation without a group takes a new one with the Fraction,
+    /// every part of a share exchange included.
+    pub fn record_fraction_alone(&mut self, entry: FractionEntry) -> Result<&Transaction> {
+        let FractionEntry {
+            asset_id,
+            date,
+            quantity,
+            cash,
+            operation_group_id,
+            operation_id,
+            note,
+        } = entry;
+        let Some(operation_id) = operation_id else {
+            return self.record_fraction(asset_id, date, quantity, cash, operation_group_id, note);
+        };
+        if operation_group_id.is_some() {
+            return Err(AccountError::FractionGroupAndOperation.into());
+        }
+        let operation = self
+            .transactions
+            .iter()
+            .find(|line| line.id == operation_id)
+            .ok_or(AccountError::FractionOperationNotFound)?;
+        if !Self::takes_a_fraction(operation.transaction_type) {
+            return Err(AccountError::FractionOperationOfAnotherType.into());
+        }
+        if operation.asset_id != asset_id {
+            return Err(AccountError::FractionOperationOfAnotherAsset.into());
+        }
+        let (group, ungrouped) = match &operation.operation_group_id {
+            Some(group) => (group.clone(), Vec::new()),
+            None => {
+                let lines = match &operation.share_exchange_id {
+                    Some(exchange) => self
+                        .share_exchange_parts(exchange)
+                        .into_iter()
+                        .map(|part| part.id.clone())
+                        .collect(),
+                    None => vec![operation.id.clone()],
+                };
+                (Uuid::new_v4().to_string(), lines)
+            }
+        };
+        let sold = self
+            .record_fraction(asset_id, date, quantity, cash, Some(group.clone()), note)?
+            .id
+            .clone();
+        self.give_group(&ungrouped, &group);
+        self.transactions
+            .iter()
+            .find(|line| line.id == sold)
+            .ok_or_else(|| anyhow!("BUG: fraction {} missing in account {}", sold, self.id))
+    }
+
+    /// FRA-013A — whether a line of this type is an operation a Fraction may name.
+    fn takes_a_fraction(kind: TransactionType) -> bool {
+        matches!(
+            kind,
+            TransactionType::Split
+                | TransactionType::FreeShares
+                | TransactionType::ShareExchangeReceived
+        )
+    }
+
+    /// FRA-013A — the operations a Fraction of `asset_id` recorded alone may name, newest
+    /// first: by date, then in the order entered.
+    pub fn fraction_operations(&self, asset_id: &str) -> Vec<&Transaction> {
+        let mut operations: Vec<&Transaction> = self
+            .transactions
+            .iter()
+            .filter(|line| {
+                line.asset_id == asset_id && Self::takes_a_fraction(line.transaction_type)
+            })
+            .collect();
+        operations.sort_by(|a, b| (&b.date, &b.created_at).cmp(&(&a.date, &a.created_at)));
+        operations
+    }
+
+    /// FRA-013B — puts the recorded lines `ids` in the operation group `operation_group_id`:
+    /// a change to each, written and synced as any other.
+    fn give_group(&mut self, ids: &[String], operation_group_id: &str) {
+        for line in &mut self.transactions {
+            if ids.contains(&line.id) {
+                line.operation_group_id = Some(operation_group_id.to_string());
+                self.pending_changes
+                    .push(AccountChange::TransactionUpdated(line.clone()));
+            }
+        }
     }
 
     /// Corrects the fields of an existing transaction and recalculates the affected holding
@@ -1999,12 +2091,13 @@ impl Account {
                 &fraction.date,
             )),
             // FRA-024A — what its operation brings in: free shares' or an exchange's whole
-            // entitlement, read from the group's other lines; none for a split.
+            // entitlement of its asset, read from the group's other lines; none for a split.
             brought_in: fraction.operation_group_id.as_ref().and_then(|group| {
                 self.transactions
                     .iter()
                     .find(|line| {
                         line.operation_group_id.as_ref() == Some(group)
+                            && line.asset_id == fraction.asset_id
                             && matches!(
                                 line.transaction_type,
                                 TransactionType::FreeShares

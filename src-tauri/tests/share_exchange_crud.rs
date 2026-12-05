@@ -7,8 +7,8 @@
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
 use folioneer_lib::context::account::{
-    AccountError, AccountService, CostBasisMethod, FractionPart, SqliteAccountRepository,
-    SqliteHoldingRepository, SqliteTransactionRepository, TransactionType,
+    AccountError, AccountService, CostBasisMethod, FractionEntry, FractionPart,
+    SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository, TransactionType,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
@@ -1832,4 +1832,86 @@ async fn fra_024b_an_exchange_s_fraction_on_its_bounds() {
         "received: the fraction alone"
     );
     assert_eq!(holding(&ctx, &account, &b).await.0, 0, "sold at once");
+}
+
+// FRA-013A / FRA-013B — a Fraction recorded after a share exchange names it through its
+// received side: every part of the exchange, the cash part included, and the Fraction take
+// one new group. The given side is no operation a Fraction names.
+#[tokio::test]
+async fn fra_013b_a_fraction_gives_every_part_of_its_exchange_one_group() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let mut merger = request(&a, &b, 10, 5);
+    merger.cash_paid = Some(micro(100));
+    merger.value_received = Some(micro(800));
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, merger)
+        .await
+        .expect("recorded");
+    assert_eq!(parts.len(), 3, "given, received, cash");
+    assert!(parts.iter().all(|part| part.operation_group_id.is_none()));
+    let id_of = |kind: TransactionType| {
+        parts
+            .iter()
+            .find(|part| part.transaction_type == kind)
+            .expect("the part")
+            .id
+            .clone()
+    };
+    let naming = |operation: String| FractionEntry {
+        asset_id: b.clone(),
+        date: "2024-06-18".to_string(),
+        quantity: units(1) / 2,
+        cash: micro(40),
+        operation_group_id: None,
+        operation_id: Some(operation),
+        note: None,
+    };
+
+    // FRA-013A — the list offers the received side for its asset, never the given side.
+    let offered: Vec<String> = ctx
+        .recording
+        .fraction_operations(&account, &b)
+        .await
+        .expect("listed")
+        .into_iter()
+        .map(|line| line.id)
+        .collect();
+    assert_eq!(offered, vec![id_of(TransactionType::ShareExchangeReceived)]);
+    let of_the_given = ctx
+        .recording
+        .fraction_operations(&account, &a)
+        .await
+        .expect("listed");
+    assert!(of_the_given.is_empty(), "{of_the_given:?}");
+
+    let given = ctx
+        .recording
+        .record_fraction(&account, naming(id_of(TransactionType::ShareExchangeGiven)))
+        .await;
+    assert!(
+        matches!(given, Err(AccountError::FractionOperationOfAnotherType)),
+        "{given:?}"
+    );
+
+    let sold = ctx
+        .recording
+        .record_fraction(
+            &account,
+            naming(id_of(TransactionType::ShareExchangeReceived)),
+        )
+        .await
+        .expect("recorded");
+
+    let group = sold.operation_group_id.expect("a group");
+    let grouped = ctx
+        .account_service
+        .get_all_transactions_for_account(&account)
+        .await
+        .expect("lines")
+        .into_iter()
+        .filter(|line| line.operation_group_id.as_ref() == Some(&group))
+        .count();
+    assert_eq!(grouped, 4, "the three parts and the Fraction");
 }

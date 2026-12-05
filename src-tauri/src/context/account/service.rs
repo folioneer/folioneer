@@ -1093,28 +1093,66 @@ impl AccountService {
         Ok(tx)
     }
 
-    /// FRA-010 to FRA-023 — records a Fraction: the fraction sold for `cash` credited, as a
-    /// sale's quantity leaves, optionally in an operation group.
-    #[allow(clippy::too_many_arguments)]
+    /// FRA-010 to FRA-023 — records a Fraction alone: the fraction sold for its cash credited,
+    /// as a sale's quantity leaves, optionally in an operation group or naming its operation
+    /// (FRA-013A), which takes a group with it (FRA-013B); announced once.
     pub async fn record_fraction(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: String,
-        quantity: i64,
-        cash: i64,
-        operation_group_id: Option<String>,
-        note: Option<String>,
+        entry: FractionEntry,
     ) -> Result<Transaction, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "record_fraction");
+        info!(target: BACKEND, account_id = %account_id, asset_id = %entry.asset_id, "record_fraction");
         let mut account = load_account(&*self.account_repo, account_id).await?;
-        let tx = account
-            .record_fraction(asset_id, date, quantity, cash, operation_group_id, note)
-            .map_err(to_holding_tx_error)?
-            .clone();
+        let tx = self.place_fraction(&mut account, entry).await?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
+    }
+
+    /// FRA-013A — the operations a Fraction of `asset_id` recorded alone may name in the
+    /// account, newest first.
+    pub async fn fraction_operations(
+        &self,
+        account_id: &str,
+        asset_id: &str,
+    ) -> Result<Vec<Transaction>, AccountError> {
+        let account = load_account(&*self.account_repo, account_id).await?;
+        Ok(account
+            .fraction_operations(asset_id)
+            .into_iter()
+            .cloned()
+            .collect())
+    }
+
+    /// FRA-010 / FRA-013 / FRA-013A — `entry` placed on `account`, in memory; an operation
+    /// the account does not hold is told from one no account holds.
+    async fn place_fraction(
+        &self,
+        account: &mut Account,
+        entry: FractionEntry,
+    ) -> Result<Transaction, AccountError> {
+        let named = entry.operation_id.clone();
+        let placed = account
+            .record_fraction_alone(entry)
+            .map_err(to_holding_tx_error)
+            .cloned();
+        match (placed, named) {
+            (Err(AccountError::FractionOperationNotFound), Some(operation_id)) => {
+                let elsewhere = self
+                    .transaction_repo
+                    .get_by_id(&operation_id)
+                    .await
+                    .map_err(|e| {
+                        tracing::error!(target: BACKEND, operation_id = %operation_id, err = ?e, "place_fraction: repository failure");
+                        AccountError::DatabaseError
+                    })?;
+                Err(match elsewhere {
+                    Some(_) => AccountError::FractionOperationOfAnotherAccount,
+                    None => AccountError::FractionOperationNotFound,
+                })
+            }
+            (placed, _) => placed,
+        }
     }
 
     /// AGT-065D / AGT-045 — records a Fraction on its own as an agent's, its mark written with
@@ -1127,21 +1165,22 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, "record_fraction_by_agent");
         let mut account = load_account(&*self.account_repo, account_id).await?;
-        let sold = place_fraction(&mut account, entry)?;
+        let sold = self.place_fraction(&mut account, entry).await?;
         let ids = [sold.id.clone()];
         save_accounts_marked(&*self.account_repo, &mut [&mut account], Some((&ids, mark))).await?;
         self.emit_transaction_updated();
         Ok(sold)
     }
 
-    /// AGT-072 / FRA-025 — the Fraction `entry` would record, nothing written.
+    /// AGT-072 / FRA-025A — the Fraction `entry` would record, nothing written: the operation
+    /// it names is given no group.
     pub async fn preview_fraction(
         &self,
         account_id: &str,
         entry: FractionEntry,
     ) -> Result<FractionView, AccountError> {
         let mut account = load_account(&*self.account_repo, account_id).await?;
-        let sold = place_fraction(&mut account, entry)?;
+        let sold = self.place_fraction(&mut account, entry).await?;
         Ok(account.fraction_view(&sold))
     }
 
@@ -3648,17 +3687,17 @@ pub trait AccountServiceContract: Send + Sync {
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError>;
     /// See [`AccountService::record_fraction`].
-    #[allow(clippy::too_many_arguments)]
     async fn record_fraction(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: String,
-        quantity: i64,
-        cash: i64,
-        operation_group_id: Option<String>,
-        note: Option<String>,
+        entry: FractionEntry,
     ) -> StdResult<Transaction, AccountError>;
+    /// See [`AccountService::fraction_operations`].
+    async fn fraction_operations(
+        &self,
+        account_id: &str,
+        asset_id: &str,
+    ) -> StdResult<Vec<Transaction>, AccountError>;
     /// See [`AccountService::remove_operation_group`].
     async fn remove_operation_group(
         &self,
@@ -4302,24 +4341,17 @@ impl AccountServiceContract for AccountService {
     async fn record_fraction(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: String,
-        quantity: i64,
-        cash: i64,
-        operation_group_id: Option<String>,
-        note: Option<String>,
+        entry: FractionEntry,
     ) -> StdResult<Transaction, AccountError> {
-        AccountService::record_fraction(
-            self,
-            account_id,
-            asset_id,
-            date,
-            quantity,
-            cash,
-            operation_group_id,
-            note,
-        )
-        .await
+        AccountService::record_fraction(self, account_id, entry).await
+    }
+
+    async fn fraction_operations(
+        &self,
+        account_id: &str,
+        asset_id: &str,
+    ) -> StdResult<Vec<Transaction>, AccountError> {
+        AccountService::fraction_operations(self, account_id, asset_id).await
     }
 
     async fn remove_operation_group(
@@ -5441,24 +5473,6 @@ fn entitlement(delivered: i64, fraction: &FractionPart) -> Result<i64, AccountEr
     delivered
         .checked_add(fraction.quantity)
         .ok_or(AccountError::QuantityOutOfRange)
-}
-
-/// FRA-010 / FRA-013 — `entry` placed on `account`, in memory.
-fn place_fraction(
-    account: &mut Account,
-    entry: FractionEntry,
-) -> Result<Transaction, AccountError> {
-    account
-        .record_fraction(
-            entry.asset_id,
-            entry.date,
-            entry.quantity,
-            entry.cash,
-            entry.operation_group_id,
-            entry.note,
-        )
-        .map_err(to_holding_tx_error)
-        .cloned()
 }
 
 /// FRA-024 / FRA-024B — records `fraction` of `asset_id` after the operation's lines `ids`,

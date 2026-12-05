@@ -1430,7 +1430,12 @@
     "DefaultProfileKept": "Le profil par défaut ne peut pas être supprimé.",
     "TransferAcrossProfiles": "Un transfert relie ce compte à un compte d'un autre profil : annulez d'abord le transfert.",
     "AccountOutsideProfileInUse": "Ce compte appartient à un autre profil.",
-    "FractionBeforeItsOperation": "Un rompu est versé le jour de son opération ou après."
+    "FractionBeforeItsOperation": "Un rompu est versé le jour de son opération ou après.",
+    "FractionGroupAndOperation": "Un rompu nomme un groupe ou son opération, pas les deux.",
+    "FractionOperationNotFound": "Cette opération n'existe plus.",
+    "FractionOperationOfAnotherAccount": "Cette opération est dans un autre compte.",
+    "FractionOperationOfAnotherAsset": "Cette opération porte sur un autre actif.",
+    "FractionOperationOfAnotherType": "Un rompu appartient à une division, à des actions gratuites ou à un échange de titres."
   },
   "price_freshness": {
     "label": "Prix",
@@ -1552,6 +1557,16 @@
     "summary_sold": "{{quantity}} {{asset}} vendu le {{date}} pour {{cash}} {{currency}}, à un coût de {{cost}} {{currency}} : {{realized}} {{currency}} réalisés.",
     "summary_held": "{{held}} {{asset}} détenus.",
     "summary_free_shares": "{{total}} {{asset}} gratuites enregistrées le {{date}} : les {{delivered}} livrées et le rompu de {{fraction}} vendu.",
+    "action": "Enregistrer un rompu vendu",
+    "modal_title": "Rompu vendu",
+    "action_record": "Enregistrer le rompu",
+    "recorded": "Rompu enregistré",
+    "operation_label": "Opération à laquelle il appartient",
+    "operation_none": "Aucune : un rompu seul",
+    "operation_help": "Le journal montre alors le rompu et cette opération comme une seule, et peut les supprimer ensemble.",
+    "operation_split": "Division ×{{factor}} · {{date}}",
+    "operation_free_shares": "Actions gratuites, {{quantity}} · {{date}}",
+    "operation_share_exchange": "Échange de titres, {{quantity}} reçus · {{date}}",
     "figure_placeholder": "0"
   }
 }

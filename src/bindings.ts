@@ -890,6 +890,29 @@ async recordFraction(dto: FractionDTO) : Promise<Result<Transaction, AccountErro
 }
 },
 /**
+ * FRA-025A — the Fraction recording `dto` alone would make, nothing written.
+ */
+async previewFraction(dto: FractionDTO) : Promise<Result<FractionView, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_fraction", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * FRA-013A — the operations a Fraction of the asset recorded alone may name in the account,
+ * newest first.
+ */
+async getFractionOperations(accountId: string, assetId: string) : Promise<Result<Transaction[], AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_fraction_operations", { accountId, assetId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * FRA-025 — the Fraction recording these free shares would make, nothing written; none
  * without a fraction.
  */
@@ -1950,6 +1973,27 @@ export type AccountError =
  * A Fraction recorded with its operation dated before it (FRA-024B).
  */
 { code: "FractionBeforeItsOperation" } | 
+/**
+ * A Fraction given both an operation group and the operation it names (FRA-013A).
+ */
+{ code: "FractionGroupAndOperation" } | 
+/**
+ * The operation a Fraction names is no transaction (FRA-013A).
+ */
+{ code: "FractionOperationNotFound" } | 
+/**
+ * The operation a Fraction names is a line of another account (FRA-013A).
+ */
+{ code: "FractionOperationOfAnotherAccount" } | 
+/**
+ * The operation a Fraction names is of another asset (FRA-013A).
+ */
+{ code: "FractionOperationOfAnotherAsset" } | 
+/**
+ * The line a Fraction names is no split, free shares or share exchange's received side
+ * (FRA-013A).
+ */
+{ code: "FractionOperationOfAnotherType" } | 
 /**
  * No line carries the operation group any more (FRA-041).
  */
@@ -4264,7 +4308,7 @@ export type FolderProblem =
  */
 "IoFailure"
 /**
- * Parameters for recording a Fraction (FRA-010).
+ * Parameters for recording or previewing a Fraction alone (FRA-010, FRA-025A).
  */
 export type FractionDTO = { 
 /**
@@ -4292,6 +4336,10 @@ cash: number;
  */
 operation_group_id: string | null; 
 /**
+ * The operation it names instead of a group, if any: that transaction's id (FRA-013A).
+ */
+operation_id: string | null; 
+/**
  * Optional user note.
  */
 note: string | null }
@@ -4312,7 +4360,7 @@ cash: number;
  */
 date: string | null }
 /**
- * FRA-025 — a Fraction as recording it with its operation would make it.
+ * FRA-025 / FRA-025A — a Fraction as recording it, with its operation or alone, would make it.
  */
 export type FractionView = { 
 /**
@@ -4342,7 +4390,8 @@ realized_pnl: number;
 held_after: string; 
 /**
  * FRA-024A — what its operation brings in, as decimal text: free shares' and an
- * exchange's whole entitlement; none for a split, whose factor gives it.
+ * exchange's whole entitlement of the Fraction's asset; none for a split, whose factor
+ * gives it, and for a Fraction alone in no group.
  */
 brought_in: string | null }
 /**
