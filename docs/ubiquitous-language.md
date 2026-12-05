@@ -288,22 +288,23 @@ An asset that breaks a rule of its kind, or is the same as another, because it e
 
 ## Aggregate Root Methods (Account)
 
-| Name                      | Intent                                                                                                  | Status    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- | --------- |
-| `buy_holding`             | Record a purchase of an asset into the account                                                          | confirmed |
-| `sell_holding`            | Record a sale of an asset from the account                                                              | confirmed |
-| `correct_transaction`     | Correct the fields of an existing transaction (cascades VWAP/P&L recalculation on the affected holding) | confirmed |
-| `cancel_transaction`      | Delete an existing transaction (cascades VWAP/P&L recalculation or holding removal)                     | confirmed |
-| `open_holding`            | Seed an existing position with a quantity and total cost at a given date, without full purchase history | confirmed |
-| `place_transfer_parts`    | Put a transfer's parts in this account, replayed and checked (TRF-020, TRF-030)                         | confirmed |
-| `remove_transfer_parts`   | Take a transfer's parts out of this account (TRF-040)                                                   | confirmed |
-| `restate_transfers_out`   | Re-read the cost of this account's transfers out after an earlier change (TRF-025)                      | confirmed |
-| `restate_share_exchanges` | Re-read the figures of this account's share exchanges after an earlier change (SHX-025)                 | confirmed |
-| `place_share_exchange`    | Place the parts of a share exchange in this account, checked and replayed (SHX-010 to SHX-023)          | confirmed |
-| `remove_share_exchange`   | Remove every part of a share exchange, its holdings and cash replayed (SHX-040)                         | confirmed |
-| `share_exchange_parts`    | The parts of a share exchange this account holds (SHX entity)                                           | confirmed |
-| `recost_transfer_in`      | Set a transfer in to the cost its transfer out now takes (TRF-025)                                      | confirmed |
-| `transfer_parts`          | The parts of a transfer this account holds (TRF entity)                                                 | confirmed |
+| Name                       | Intent                                                                                                  | Status    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- | --------- |
+| `buy_holding`              | Record a purchase of an asset into the account                                                          | confirmed |
+| `sell_holding`             | Record a sale of an asset from the account                                                              | confirmed |
+| `correct_transaction`      | Correct the fields of an existing transaction (cascades VWAP/P&L recalculation on the affected holding) | confirmed |
+| `cancel_transaction`       | Delete an existing transaction (cascades VWAP/P&L recalculation or holding removal)                     | confirmed |
+| `open_holding`             | Seed an existing position with a quantity and total cost at a given date, without full purchase history | confirmed |
+| `place_transfer_parts`     | Put a transfer's parts in this account, replayed and checked (TRF-020, TRF-030)                         | confirmed |
+| `remove_transfer_parts`    | Take a transfer's parts out of this account (TRF-040)                                                   | confirmed |
+| `place_cash_transfer_side` | Put a cash transfer's side in this account, its cash replayed and checked (TRF-072, TRF-074)            | proposed  |
+| `restate_transfers_out`    | Re-read the cost of this account's transfers out after an earlier change (TRF-025)                      | confirmed |
+| `restate_share_exchanges`  | Re-read the figures of this account's share exchanges after an earlier change (SHX-025)                 | confirmed |
+| `place_share_exchange`     | Place the parts of a share exchange in this account, checked and replayed (SHX-010 to SHX-023)          | confirmed |
+| `remove_share_exchange`    | Remove every part of a share exchange, its holdings and cash replayed (SHX-040)                         | confirmed |
+| `share_exchange_parts`     | The parts of a share exchange this account holds (SHX entity)                                           | confirmed |
+| `recost_transfer_in`       | Set a transfer in to the cost its transfer out now takes (TRF-025)                                      | confirmed |
+| `transfer_parts`           | The parts of a transfer this account holds (TRF entity)                                                 | confirmed |
 
 ## Transaction Types
 
