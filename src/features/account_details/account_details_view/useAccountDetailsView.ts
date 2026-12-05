@@ -24,6 +24,7 @@ import {
   toPriceableAssets,
 } from "../shared/presenter";
 import type {
+  CashTransferTarget,
   FractionTarget,
   HoldingLotsTarget,
   HoldingNoteTarget,
@@ -106,6 +107,7 @@ export function useAccountDetailsView(accountId: string) {
   const [fractionTarget, setFractionTarget] = useState<FractionTarget | null>(null);
   const [writeOffTarget, setWriteOffTarget] = useState<WriteOffTarget | null>(null);
   const [transferTarget, setTransferTarget] = useState<TransferTarget | null>(null);
+  const [cashTransferTarget, setCashTransferTarget] = useState<CashTransferTarget | null>(null);
   const [shareExchangeTarget, setShareExchangeTarget] = useState<ShareExchangeTarget | null>(null);
   const [holdingNoteTarget, setHoldingNoteTarget] = useState<HoldingNoteTarget | null>(null);
   const [lotsTarget, setLotsTarget] = useState<HoldingLotsTarget | null>(null);
@@ -322,6 +324,20 @@ export function useAccountDetailsView(accountId: string) {
   const handleTransferClose = useCallback(() => setTransferTarget(null), []);
   const handleTransferSuccess = useCallback(() => {
     setTransferTarget(null);
+    data.retry();
+  }, [data]);
+
+  // #619 (window.md § cash-transfer-form) — the cash transfer form, opened from the Cash row.
+  const handleCashTransferOpen = useCallback(
+    (target: CashTransferTarget) => {
+      if (isAsOf) return;
+      setCashTransferTarget(target);
+    },
+    [isAsOf],
+  );
+  const handleCashTransferClose = useCallback(() => setCashTransferTarget(null), []);
+  const handleCashTransferSuccess = useCallback(() => {
+    setCashTransferTarget(null);
     data.retry();
   }, [data]);
 
@@ -555,6 +571,7 @@ export function useAccountDetailsView(accountId: string) {
     writeOffTarget,
     transferTarget,
     transferDestinations,
+    cashTransferTarget,
     shareExchangeTarget,
     holdingNoteTarget,
     lotsTarget,
@@ -608,6 +625,9 @@ export function useAccountDetailsView(accountId: string) {
     handleTransferOpen,
     handleTransferClose,
     handleTransferSuccess,
+    handleCashTransferOpen,
+    handleCashTransferClose,
+    handleCashTransferSuccess,
     handleShareExchangeOpen,
     handleShareExchangeClose,
     handleShareExchangeSuccess,

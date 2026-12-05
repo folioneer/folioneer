@@ -896,7 +896,7 @@
     "withdrawal_recorded": "Retrait enregistré.",
     "withdrawal_updated": "Retrait mis à jour.",
     "withdrawal_deleted": "Retrait supprimé.",
-    "insufficient_cash_inline": "Trésorerie insuffisante. Solde disponible : {{balance}} {{currency}}."
+    "insufficient_cash_inline": "Liquidités insuffisantes. Solde disponible : {{balance}} {{currency}}."
   },
   "dividend": {
     "modal_title": "Enregistrer un dividende",
@@ -965,7 +965,7 @@
     "error_TransferToSameAccount": "Choisissez un autre compte vers lequel transférer.",
     "error_TransferReceivedAboveSent": "La quantité reçue dépasse la quantité envoyée.",
     "error_TransferRateNotOne": "Les deux comptes partagent une devise : le taux est un.",
-    "error_TransferOfCash": "Les espèces ne se transfèrent pas : enregistrez un retrait et un dépôt.",
+    "error_TransferOfCash": "Les liquidités se transfèrent par leur propre transfert, depuis la ligne des liquidités du compte.",
     "error_TransferNotFound": "Ce transfert n'a plus ses deux côtés : supprimez ce qu'il en reste.",
     "error_TransferRateMissing": "Aucun taux {{from}} → {{to}} n'est enregistré pour cette date : saisissez-en un.",
     "action_record": "Enregistrer le transfert",
@@ -974,6 +974,13 @@
     "from_account": "← depuis {{account}}",
     "part_of_transfer_to": "partie du transfert vers {{account}}",
     "delete_confirm_message": "Ceci supprime tout le transfert, des deux comptes."
+  },
+  "cash_transfer": {
+    "modal_title": "Transférer des liquidités vers un autre compte",
+    "held_line": "{{amount}} {{currency}} dans {{account}}",
+    "form_amount_label": "Montant ({{currency}})",
+    "summary": "Transfère {{amount}} {{currency}} de {{from}} vers {{to}}. Aucun argent n'entre dans le portefeuille ni n'en sort.",
+    "summary_converted": "Sort {{amount}} {{currency}} de {{from}} ; {{to}} reçoit {{received}} {{to_currency}} au taux de {{rate}}. Aucun argent n'entre dans le portefeuille ni n'en sort."
   },
   "interest": {
     "modal_title": "Enregistrer des intérêts",

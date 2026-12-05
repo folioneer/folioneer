@@ -965,7 +965,7 @@
     "error_TransferToSameAccount": "Choose another account to transfer to.",
     "error_TransferReceivedAboveSent": "The quantity received is above the quantity sent.",
     "error_TransferRateNotOne": "Both accounts share a currency: the rate is one.",
-    "error_TransferOfCash": "Cash is not transferred: record a withdrawal and a deposit.",
+    "error_TransferOfCash": "Cash is moved by a cash transfer, from the account's cash line.",
     "error_TransferNotFound": "This transfer no longer has both its sides: delete what is left of it.",
     "error_TransferRateMissing": "No {{from}} → {{to}} rate is stored for this date: type one.",
     "action_record": "Record the transfer",
@@ -974,6 +974,13 @@
     "from_account": "← from {{account}}",
     "part_of_transfer_to": "part of the transfer to {{account}}",
     "delete_confirm_message": "This removes the whole transfer, from both accounts."
+  },
+  "cash_transfer": {
+    "modal_title": "Transfer cash to another account",
+    "held_line": "{{amount}} {{currency}} in {{account}}",
+    "form_amount_label": "Amount ({{currency}})",
+    "summary": "Moves {{amount}} {{currency}} from {{from}} to {{to}}. No money enters or leaves the portfolio.",
+    "summary_converted": "Moves {{amount}} {{currency}} out of {{from}}; {{to}} receives {{received}} {{to_currency}} at {{rate}}. No money enters or leaves the portfolio."
   },
   "interest": {
     "modal_title": "Record interest",

@@ -797,6 +797,18 @@ export function transferErrorToI18n(
         },
         onQuantity: false,
       };
+    // TRF-073 / CSH-080 — a cash transfer that would leave an account short of cash.
+    case "InsufficientCash":
+      return {
+        message: {
+          key: "cash.insufficient_cash_inline",
+          vars: {
+            balance: microToFormatted(err.current_balance_micros, 2),
+            currency: err.currency,
+          },
+        },
+        onQuantity: false,
+      };
     case "NegativeQuantity":
     case "NegativeAveragePrice":
       return { message: { key: "error.Unknown" }, onQuantity: false };

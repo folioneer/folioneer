@@ -4,6 +4,9 @@ import type {
   Asset,
   AssetError,
   AssetPrice,
+  CashTransferDTO,
+  CashTransferPreview,
+  CorrectCashTransferDTO,
   CorrectShareExchangeDTO,
   CorrectTransferDTO,
   CorrectWriteOffDTO,
@@ -163,6 +166,30 @@ export const accountDetailsGateway = {
     date: string,
   ): Promise<Result<number | null, TransferError>> {
     return commands.getTransferRate(fromAccountId, toAccountId, date);
+  },
+
+  // #619 (window.md § cash-transfer-form) — the window's cash transfer: recorded, corrected
+  // and each previewed (TRF-072B).
+  async recordCashTransfer(dto: CashTransferDTO): Promise<Result<Transaction[], TransferError>> {
+    return commands.recordCashTransfer(dto);
+  },
+
+  async correctCashTransfer(
+    dto: CorrectCashTransferDTO,
+  ): Promise<Result<Transaction[], TransferError>> {
+    return commands.correctCashTransfer(dto);
+  },
+
+  async previewCashTransfer(
+    dto: CashTransferDTO,
+  ): Promise<Result<CashTransferPreview, TransferError>> {
+    return commands.previewCashTransfer(dto);
+  },
+
+  async previewCashTransferCorrection(
+    dto: CorrectCashTransferDTO,
+  ): Promise<Result<CashTransferPreview, TransferError>> {
+    return commands.previewCashTransferCorrection(dto);
   },
 
   // #521 (window.md § share-exchange-form) — the window's share exchange: recorded, previewed

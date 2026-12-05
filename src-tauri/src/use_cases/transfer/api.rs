@@ -2,7 +2,9 @@
 #![allow(clippy::unreachable)]
 
 use super::error::TransferError;
-use super::orchestrator::{CashTransferEntry, TransferFigures, TransferUseCase};
+use super::orchestrator::{
+    CashTransferEntry, CashTransferPreview, TransferFigures, TransferUseCase,
+};
 use crate::context::account::{AccountError, TransactionView, TransferView};
 use crate::shared::domain::quantity::stored_non_cash_quantity;
 use serde::{Deserialize, Serialize};
@@ -171,6 +173,47 @@ pub async fn correct_cash_transfer(
     )
     .await
     .map(|sides| sides.iter().map(TransactionView::from).collect())
+}
+
+/// What recording a cash transfer would give the receiving account, nothing written
+/// (TRF-072B).
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_cash_transfer(
+    uc: State<'_, TransferUseCase>,
+    dto: CashTransferDTO,
+) -> Result<CashTransferPreview, TransferError> {
+    uc.preview_cash_transfer(
+        &dto.from_account_id,
+        &dto.to_account_id,
+        CashTransferEntry {
+            date: dto.date,
+            amount: dto.amount_micros,
+            exchange_rate: dto.exchange_rate,
+            note: dto.note,
+        },
+    )
+    .await
+}
+
+/// What correcting a cash transfer would give the receiving account, nothing written
+/// (TRF-072B).
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_cash_transfer_correction(
+    uc: State<'_, TransferUseCase>,
+    dto: CorrectCashTransferDTO,
+) -> Result<CashTransferPreview, TransferError> {
+    uc.preview_cash_transfer_correction(
+        &dto.transfer_id,
+        CashTransferEntry {
+            date: dto.date,
+            amount: dto.amount_micros,
+            exchange_rate: dto.exchange_rate,
+            note: dto.note,
+        },
+    )
+    .await
 }
 
 /// Removes every part of a transfer together (TRF-040).

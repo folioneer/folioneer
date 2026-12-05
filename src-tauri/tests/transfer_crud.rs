@@ -2032,6 +2032,179 @@ async fn trf_077_a_cash_transfer_is_read_as_a_transfer() {
     );
 }
 
+// TRF-072B — the preview answers what the receiving account would get and the rate used,
+// is refused as recording would be, and writes and publishes nothing.
+#[tokio::test]
+async fn trf_072b_a_cash_transfer_is_previewed_and_nothing_written() {
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "USD").await;
+    let missing = ctx
+        .transfer
+        .preview_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        missing,
+        TransferError::Account(AccountError::TransferRateMissing { .. })
+    ));
+    ctx.currency_service
+        .record_currency_rate(
+            "EUR".to_string(),
+            "USD".to_string(),
+            "2024-02-20".to_string(),
+            1_100_000,
+        )
+        .await
+        .unwrap();
+    let mut events = ctx.bus.subscribe();
+
+    let stored = ctx
+        .transfer
+        .preview_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+    assert_eq!(
+        (stored.amount_received_micros, stored.exchange_rate),
+        (micro(330), 1_100_000)
+    );
+    let given = ctx
+        .transfer
+        .preview_cash_transfer(&from, &to, cash_entry("2024-03-01", 7, Some(1_500_000)))
+        .await
+        .unwrap();
+    assert_eq!(
+        (given.amount_received_micros, given.exchange_rate),
+        (10, 1_500_000),
+        "rounded down"
+    );
+
+    let short = ctx
+        .transfer
+        .preview_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(10_001), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        short,
+        TransferError::Account(AccountError::InsufficientCash { current_balance_micros, .. })
+            if current_balance_micros == micro(10_000)
+    ));
+    let same = ctx
+        .transfer
+        .preview_cash_transfer(&from, &from, cash_entry("2024-03-01", micro(1), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        same,
+        TransferError::Account(AccountError::TransferToSameAccount)
+    ));
+    assert!(events.drain().is_empty(), "nothing is published");
+    assert_eq!(journal_of(&ctx, &from).await.len(), 1, "nothing is written");
+    assert_eq!(journal_of(&ctx, &to).await.len(), 1, "nothing is written");
+}
+
+// TRF-072B / TRF-074 — a correction is previewed on the history without the transfer, and
+// is refused as correcting would be; the transfer stays as it was.
+#[tokio::test]
+async fn trf_072b_a_correction_is_previewed_on_the_history_without_it() {
+    let ctx = build_ctx().await;
+    let (from, to, asset) = seed(&ctx, "EUR").await;
+    let sides = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+    let transfer_id = sides[0].transfer_id.clone().unwrap();
+    let of_an_asset = ctx
+        .transfer
+        .record_transfer(&from, &to, asset, figures(micro(4), micro(4), None))
+        .await
+        .unwrap();
+    let mut events = ctx.bus.subscribe();
+
+    // 500 bought, 300 sent: 9 200 left, and 9 500 once the transfer is set aside.
+    let whole = ctx
+        .transfer
+        .preview_cash_transfer_correction(
+            &transfer_id,
+            cash_entry("2024-03-01", micro(9_500), None),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        (whole.amount_received_micros, whole.exchange_rate),
+        (micro(9_500), micro(1))
+    );
+    let as_new = ctx
+        .transfer
+        .preview_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(9_500), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        as_new,
+        TransferError::Account(AccountError::InsufficientCash { .. })
+    ));
+    let short = ctx
+        .transfer
+        .preview_cash_transfer_correction(
+            &transfer_id,
+            cash_entry("2024-03-01", micro(9_501), None),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        short,
+        TransferError::Account(AccountError::InsufficientCash { current_balance_micros, .. })
+            if current_balance_micros == micro(9_500)
+    ));
+    assert!(events.drain().is_empty(), "nothing is published");
+    // The receiving account spends what it received: a lower amount would leave it short.
+    ctx.recording
+        .record_withdrawal(&to, "2024-03-02".to_string(), micro(10_200), None)
+        .await
+        .unwrap();
+    let mut events = ctx.bus.subscribe();
+    let lowered = ctx
+        .transfer
+        .preview_cash_transfer_correction(&transfer_id, cash_entry("2024-03-01", micro(100), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        lowered,
+        TransferError::Account(AccountError::InsufficientCash { current_balance_micros, .. })
+            if current_balance_micros == micro(10_100)
+    ));
+    let unknown = ctx
+        .transfer
+        .preview_cash_transfer_correction("nothing", cash_entry("2024-03-01", micro(1), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        unknown,
+        TransferError::Account(AccountError::TransferNotFound)
+    ));
+    let refused = ctx
+        .transfer
+        .preview_cash_transfer_correction(
+            of_an_asset[0].transfer_id.as_deref().unwrap(),
+            cash_entry("2024-03-01", micro(1), None),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        refused,
+        TransferError::Account(AccountError::TransferNotFound)
+    ));
+
+    assert!(events.drain().is_empty(), "nothing is published");
+    let read = ctx.transfer.get_transfer(&transfer_id).await.unwrap();
+    assert_eq!(
+        read.quantity_sent,
+        micro(300),
+        "the transfer stays as it was"
+    );
+    assert_eq!(cash(&ctx, &from).await, micro(9_200));
+}
+
 // TRF-070 — a cash transfer moves no cost: a later write in the sending account re-costs
 // its transfers of assets (TRF-025), never a cash transfer's sides.
 #[tokio::test]

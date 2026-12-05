@@ -111,6 +111,16 @@ No E2E screenshot yet: a transfer from a holding row, and in the journals.
 - Mocks: #511 `511/` (the form, between currencies, the journals).
 - Rules: TRF-050 to TRF-057.
 
+## cash-transfer-form
+
+Cash moved to another account, from the Cash row's action after Withdraw (shown while the
+portfolio has another account and the account holds cash); corrected from either of its
+sides in a journal, in the same form — the mocks draw the row and the form only.
+
+- Mocks: #619 `619/` (the Cash row's action, the form, between currencies).
+- Rules: TRF-070 to TRF-075, TRF-072B (what the receiving account gets and every refusal,
+  previewed by the core), TRF-077.
+
 ## share-exchange-form
 
 No E2E screenshot yet: a merger, an acquisition or a spin-off from a holding row, corrected and

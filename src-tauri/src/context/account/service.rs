@@ -161,6 +161,13 @@ pub struct CashTransferFigures {
     pub note: Option<String>,
 }
 
+impl CashTransferFigures {
+    /// TRF-072 — what the receiving account gets: the amount at the rate, rounded down.
+    pub fn received(&self) -> i64 {
+        super::domain::converted_cost(self.amount, self.exchange_rate)
+    }
+}
+
 /// What a transfer would make of its two accounts, nothing written (AGT-065A, AGT-072).
 #[derive(Debug, Clone)]
 pub struct TransferPreview {
@@ -1906,6 +1913,38 @@ impl AccountService {
         Ok(sides)
     }
 
+    /// TRF-072B — what the receiving account would get from a cash transfer of `figures`,
+    /// with the checks of recording it (TRF-071 to TRF-073); nothing written or published.
+    /// The amount is `figures.received()`, which the staging places too: a preview and a
+    /// recording cannot differ.
+    pub async fn preview_cash_transfer(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+    ) -> Result<i64, AccountError> {
+        let received = figures.received();
+        let transfer_id = Uuid::new_v4().to_string();
+        self.stage_cash_transfer(&transfer_id, from_account_id, to_account_id, figures)
+            .await?;
+        Ok(received)
+    }
+
+    /// TRF-072B — what the receiving account would get once the cash transfer `transfer_id`
+    /// is corrected to `figures`, with the checks of correcting it (TRF-074); nothing written
+    /// or published.
+    pub async fn preview_cash_transfer_correction(
+        &self,
+        transfer_id: &str,
+        figures: CashTransferFigures,
+    ) -> Result<i64, AccountError> {
+        let received = figures.received();
+        let (from, to) = self.cash_transfer_accounts(transfer_id).await?;
+        self.stage_cash_transfer(transfer_id, &from, &to, figures)
+            .await?;
+        Ok(received)
+    }
+
     /// The sending and the receiving account of the cash transfer `transfer_id`; a transfer
     /// unknown, left without a side or of another asset is not found (TRF-074).
     pub async fn cash_transfer_accounts(
@@ -2496,6 +2535,7 @@ fn stage_cash_on(
     if sending.profile_id != receiving.profile_id {
         return Err(AccountError::TransferAcrossProfiles);
     }
+    let received_amount = figures.received();
     let CashTransferFigures {
         date,
         amount,
@@ -2529,7 +2569,7 @@ fn stage_cash_on(
     let received = side(
         &receiving,
         TransactionType::TransferIn,
-        super::domain::converted_cost(amount, exchange_rate),
+        received_amount,
         exchange_rate,
     )?;
     let sent = sending.place_cash_transfer_side(transfer_id, sent)?;
@@ -4067,6 +4107,19 @@ pub trait AccountServiceContract: Send + Sync {
         transfer_id: &str,
         figures: CashTransferFigures,
     ) -> StdResult<Vec<Transaction>, AccountError>;
+    /// See [`AccountService::preview_cash_transfer`].
+    async fn preview_cash_transfer(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+    ) -> StdResult<i64, AccountError>;
+    /// See [`AccountService::preview_cash_transfer_correction`].
+    async fn preview_cash_transfer_correction(
+        &self,
+        transfer_id: &str,
+        figures: CashTransferFigures,
+    ) -> StdResult<i64, AccountError>;
     /// See [`AccountService::cash_transfer_accounts`].
     async fn cash_transfer_accounts(
         &self,
@@ -4875,6 +4928,23 @@ impl AccountServiceContract for AccountService {
         figures: CashTransferFigures,
     ) -> StdResult<Vec<Transaction>, AccountError> {
         AccountService::correct_cash_transfer(self, transfer_id, figures).await
+    }
+
+    async fn preview_cash_transfer(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+    ) -> StdResult<i64, AccountError> {
+        AccountService::preview_cash_transfer(self, from_account_id, to_account_id, figures).await
+    }
+
+    async fn preview_cash_transfer_correction(
+        &self,
+        transfer_id: &str,
+        figures: CashTransferFigures,
+    ) -> StdResult<i64, AccountError> {
+        AccountService::preview_cash_transfer_correction(self, transfer_id, figures).await
     }
 
     async fn cash_transfer_accounts(

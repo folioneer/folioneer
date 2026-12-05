@@ -68,6 +68,15 @@ export type TransferTarget = WriteOffTarget & {
   accountCurrency: string;
 };
 
+/** The cash a cash transfer moves out of its account (#619, window.md § cash-transfer-form). */
+export interface CashTransferTarget {
+  /** Cash held today, decimal text. */
+  heldCash: string;
+  /** The sending account's name and currency. */
+  accountName: string;
+  accountCurrency: string;
+}
+
 /** An account a transfer can reach: another account of the portfolio (TRF-051). */
 export interface TransferDestination {
   id: string;

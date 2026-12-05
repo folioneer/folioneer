@@ -28,6 +28,7 @@ import { FAB } from "@/ui/components/fab/FAB";
 import { DateField } from "@/ui/components/field/DateField";
 import { AccountImportModal } from "../account_import/AccountImportModal";
 import { BuyTransactionModal } from "../buy_transaction/BuyTransactionModal";
+import { CashTransferModal } from "../cash_transfer_transaction/CashTransferModal";
 import { DepositTransactionModal } from "../deposit_transaction/DepositTransactionModal";
 import { DividendTransactionModal } from "../dividend_transaction/DividendTransactionModal";
 import { FeeScheduleModal } from "../fee_schedule/FeeScheduleModal";
@@ -389,6 +390,7 @@ export function AccountDetailsView() {
                         onSell={view.handleSellOpen}
                         onWriteOff={view.handleWriteOffOpen}
                         onTransfer={view.handleTransferOpen}
+                        onTransferCash={view.handleCashTransferOpen}
                         onShareExchange={view.handleShareExchangeOpen}
                         onPriceHistory={view.handlePriceHistory}
                         onDeposit={view.handleDepositOpen}
@@ -710,6 +712,18 @@ export function AccountDetailsView() {
           target={view.transferTarget}
           destinations={view.transferDestinations}
           onSubmitSuccess={view.handleTransferSuccess}
+        />
+      )}
+
+      {/* #619 (window.md § cash-transfer-form) — cash transfer form, opened from the Cash row */}
+      {view.cashTransferTarget && (
+        <CashTransferModal
+          isOpen
+          onClose={view.handleCashTransferClose}
+          accountId={accountId}
+          target={view.cashTransferTarget}
+          destinations={view.transferDestinations}
+          onSubmitSuccess={view.handleCashTransferSuccess}
         />
       )}
 

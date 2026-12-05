@@ -210,6 +210,53 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
     expect(archived.container.querySelector("#action-transfer-asset-1")).toBeNull();
   });
 
+  // window.md § cash-transfer-form — the Cash row's transfer action opens the form with the
+  // cash held and the sending account; with no other account, no cash held, or in the as-of
+  // view, there is none.
+  it("offers the cash transfer while another account exists and cash is held", () => {
+    const onTransferCash = vi.fn();
+    const cash = { ...baseRow, assetId: "system-cash-eur", isCash: true, heldQuantity: "500" };
+    const row = (held: string, readOnly = false) => (
+      <table>
+        <tbody>
+          <HoldingRow
+            row={{ ...cash, heldQuantity: held }}
+            accountId="account-1"
+            onBuy={vi.fn()}
+            onSell={vi.fn()}
+            onTransferCash={onTransferCash}
+            onPriceHistory={vi.fn()}
+            readOnly={readOnly}
+          />
+        </tbody>
+      </table>
+    );
+    const accounts = [
+      { id: "account-1", name: "Broker", currency: "EUR" },
+      { id: "account-2", name: "Savings", currency: "EUR" },
+    ] as never;
+    useAppStore.setState({ assets: [], accounts });
+    const live = render(row("500"));
+    fireEvent.click(
+      live.container.querySelector("#action-transfer-cash-system-cash-eur") as Element,
+    );
+    expect(onTransferCash).toHaveBeenCalledWith({
+      heldCash: "500",
+      accountName: "Broker",
+      accountCurrency: "EUR",
+    });
+    live.unmount();
+    const empty = render(row("0"));
+    expect(empty.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
+    empty.unmount();
+    const asOf = render(row("500", true));
+    expect(asOf.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
+    asOf.unmount();
+    useAppStore.setState({ assets: [], accounts: [accounts[0]] as never });
+    const alone = render(row("500"));
+    expect(alone.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
+  });
+
   // #521 (window.md § share-exchange-form) — the exchange action, after Transfer, with its
   // tooltip; none on an archived asset.
   it("opens the share exchange form from the holding's row", () => {

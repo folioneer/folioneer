@@ -47,6 +47,32 @@ vi.mock("./TransferModal", () => ({
   ),
 }));
 
+// Stub the cash form likewise.
+vi.mock("../cash_transfer_transaction/CashTransferModal", () => ({
+  CashTransferModal: ({
+    accountId,
+    target,
+    destinations,
+    editMode,
+  }: {
+    accountId: string;
+    target: { heldCash: string; accountName: string; accountCurrency: string };
+    destinations: { id: string }[];
+    editMode: {
+      transferId: string;
+      toAccountId: string;
+      initialAmount: string;
+      initialRate: string;
+    };
+  }) => (
+    <div data-testid="cash-transfer-form">
+      {accountId}:{target.heldCash}:{target.accountName}:{target.accountCurrency}:
+      {destinations.map((d) => d.id).join(",")}:{editMode.transferId}:{editMode.toAccountId}:
+      {editMode.initialAmount}:{editMode.initialRate}
+    </div>
+  ),
+}));
+
 // 0.2 BTC sent at a cost of 4,000: its average price is 20,000.
 const transfer = {
   transfer_id: "trf-1",
@@ -92,6 +118,25 @@ describe("TransferEditModal (TRF-057)", () => {
     expect(screen.getByTestId("transfer-form").textContent).toBe(
       "acc-exchange:0.3:21052631578:EUR:acc-usd:acc-usd:1.080:0.2",
     );
+  });
+
+  // TRF-074 — a cash transfer opens the cash form, with the cash its sending account holds
+  // today, its amount and its rate.
+  it("opens the cash form for a cash transfer", async () => {
+    mockGetTransfer.mockResolvedValue({
+      status: "ok",
+      data: { ...transfer, asset_id: "system-cash-eur", quantity_sent: "1000", cost: 0 },
+    });
+    mockGetAccountDetails.mockResolvedValue({
+      status: "ok",
+      data: { holdings: [{ asset_id: "system-cash-eur", quantity: "3250" }] },
+    });
+    render(<TransferEditModal {...props} />);
+    await waitFor(() => expect(screen.getByTestId("cash-transfer-form")).toBeInTheDocument());
+    expect(screen.getByTestId("cash-transfer-form").textContent).toBe(
+      "acc-exchange:3250:Exchange:EUR:acc-usd:trf-1:acc-usd:1000.000:1.080",
+    );
+    expect(screen.queryByTestId("transfer-form")).toBeNull();
   });
 
   // TRF-057 — nothing held once the transfer took it all.

@@ -345,3 +345,41 @@ export async function seedCurrencyRate(
     `seedCurrencyRate failed: ${JSON.stringify(result)}`,
   );
 }
+
+/**
+ * Records a cash transfer between two accounts of one currency (TRF-072) and returns the id
+ * of its transfer out, the side the sending account's journal shows.
+ */
+export async function seedCashTransfer(
+  fromAccountId: string,
+  toAccountId: string,
+  date: string,
+  amountMicros: number,
+): Promise<string> {
+  const result = (await browser.executeAsync(
+    (from: string, to: string, d: string, amt: number, done: (r: unknown) => void) => {
+      // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
+      window.__TAURI_INTERNALS__
+        .invoke("record_cash_transfer", {
+          dto: {
+            from_account_id: from,
+            to_account_id: to,
+            date: d,
+            amount_micros: amt,
+            exchange_rate: null,
+            note: null,
+          },
+        })
+        .then(done)
+        .catch((err: unknown) => done({ __error: String(err) }));
+    },
+    fromAccountId,
+    toAccountId,
+    date,
+    amountMicros,
+  )) as { id: string; transaction_type: string }[] | { __error: string };
+  assert.ok(Array.isArray(result), `seedCashTransfer failed: ${JSON.stringify(result)}`);
+  const out = result.find((side) => side.transaction_type === "TransferOut");
+  assert.ok(out, `seedCashTransfer returned no transfer out: ${JSON.stringify(result)}`);
+  return out.id;
+}
