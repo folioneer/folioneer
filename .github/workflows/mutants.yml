@@ -74,10 +74,13 @@ jobs:
         working-directory: src-tauri
         shell: bash
         # Scope and timeouts come from .cargo/mutants.toml. Exit 2 = missed
-        # mutants, 3 = timeouts: findings, not failures. Exit 4 = the unmutated
-        # suite fails, so the shard proved nothing and fails; anything else is
-        # a broken run. The runner's bash has -e, so the exit code is caught on
-        # the same line. Measured: ~40 s per mutant, 2–3.5 h per shard of 175.
+        # mutants, 3 = timeouts: findings, not failures; the shard then writes
+        # `measured` in its output, which the report counts. Exit 4 = the
+        # unmutated suite fails, so the shard proved nothing and fails; anything
+        # else is a broken run. Exit 4 and any other code write no `measured`,
+        # and the report names the shard.
+        # The runner's bash has -e, so the exit code is caught on the same line.
+        # Measured: ~40 s per mutant, 2–3.5 h per shard of 175.
         #
         # The test binaries run under an 8 GB address-space cap (cargo's runner
         # hook): a mutant that allocates without end then dies as a caught
@@ -91,7 +94,7 @@ jobs:
           set -u
           status=0
           cargo mutants --in-place --shard "${{ matrix.shard }}/${{ strategy.job-total }}" --output .. || status=$?
-          case "$status" in 0|2|3) exit 0 ;; *) exit "$status" ;; esac
+          case "$status" in 0|2|3) echo "$status" > ../mutants.out/measured ;; *) exit "$status" ;; esac
       - name: Upload the shard's mutants.out
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
@@ -111,6 +114,12 @@ jobs:
       contents: read
       issues: write
     steps:
+      - name: Checkout the report script
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        with:
+          sparse-checkout: scripts/mutants-report.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Download every shard
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7.0.0
         with:
@@ -121,55 +130,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TITLE: "Mutation sweep — surviving mutants"
+          # The matrix's own count; 12, its length, when no shard lived to say it
+          # (scripts/tests/test_mutants_report.py holds the two together).
+          EXPECTED: ${{ needs.mutants.outputs.total || '12' }}
         run: |
           set -euo pipefail
-          merged() { cat shards/*/"$1" 2>/dev/null | grep . | sort -u || true; }
-          count() { merged "$1" | grep -c . || true; }
-          caught=$(count caught.txt); missed=$(count missed.txt); timeout=$(count timeout.txt); unviable=$(count unviable.txt)
-          shards=$(find shards -mindepth 1 -maxdepth 1 -type d 2>/dev/null | grep -c . || true)
-          expected="${{ needs.mutants.outputs.total }}"
-          today=$(date -u +%Y-%m-%d)
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          {
-            echo "<!-- mutants-sweep -->"
-            echo "## Mutation sweep — $today"
-            echo
-            if [[ "$shards" -lt "$expected" ]]; then
-              echo "⚠️ Only $shards of $expected shards reported — the table below is partial, see the run."
-              echo
-            fi
-            echo "| caught | missed | timeout | unviable | shards reporting |"
-            echo "| --- | --- | --- | --- | --- |"
-            echo "| $caught | $missed | $timeout | $unviable | $shards |"
-            echo
-            echo "[run]($run_url) · artifacts \`mutants-out-*\` · scope \`src-tauri/.cargo/mutants.toml\`"
-            if [[ "$missed" != 0 ]]; then
-              echo
-              echo "### Missed (a change in the logic no test notices)"
-              echo
-              # awk reads all its input: a `head` here would close the pipe
-              # under pipefail and kill the step before the issue is written.
-              merged missed.txt | awk 'NR <= 150 { print "- " $0 }'
-              [[ "$missed" -gt 150 ]] && echo "- … $((missed - 150)) more in the artifacts"
-              echo
-              echo "### Ready to file as a \`task\` issue"
-              echo
-              echo '```'
-              echo "Title: $missed surviving mutants in the logic code"
-              echo "Found by: mutation sweep ($run_url)"
-              echo "Where: the files listed in the sweep issue, branch \`main\` @ \`${GITHUB_SHA::7}\`"
-              echo "Observation: each missed mutant is a change the suite does not notice; the test that should catch it is missing or asserts too little."
-              echo '```'
-            fi
-          } > body.md
-          # gh's --jq takes no --arg, so the title goes to a real jq as data;
-          # `[...][0]` picks the first match inside jq, where a `| head` would
-          # close the pipe under pipefail.
-          number=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
-            | jq -r --arg t "$TITLE" '[.[] | select(.title == $t and (.pull_request | not)) | .number][0] // empty')
+          # scripts/mutants-report.py writes the body; exit 1 = a shard measured nothing:
+          # the issue says which and why, then this job fails.
+          partial=0
+          python3 scripts/mutants-report.py body shards "$EXPECTED" "$run_url" "${GITHUB_SHA::7}" > body.md || partial=$?
+          [[ "$partial" -le 1 ]] || exit "$partial"
+          # The sticky issue is the oldest open one whose body opens with the marker,
+          # found by a search: a list of the newest hundred misses it past a hundred open.
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search '"mutants-sweep" in:body' --limit 100 --json number,body \
+            | python3 scripts/mutants-report.py sticky)
           if [[ -n "$number" ]]; then
             gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/${number}" -F body=@body.md --jq '.html_url'
           else
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/issues" -f title="$TITLE" -F body=@body.md --jq '.html_url'
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/issues" -f title="$TITLE" -F body=@body.md -f 'labels[]=task' --jq '.html_url'
           fi
-          [[ "$shards" -ge "$expected" ]] || { echo "::error::only $shards of $expected shards reported"; exit 1; }
+          [[ "$partial" == 0 ]] || { echo "::error::a shard measured nothing: the sticky issue names it"; exit 1; }
