@@ -557,6 +557,73 @@ async fn exp_031_each_type_writes_its_own_figures() {
         .starts_with("id,account_id,account_name,account_currency,date,type,"));
 }
 
+// TRF-079 / EXP-024, EXP-031 — a cash transfer's sides are among the transactions, each
+// filling the columns of a transfer's side, its unit price of one included, the asset
+// columns empty as for any other transaction of the Cash Holding.
+#[tokio::test]
+async fn trf_079_a_cash_transfer_is_exported_as_a_transfer() {
+    use folioneer_lib::context::account::CashTransferFigures;
+
+    let p = portfolio().await;
+    let from = account(&p, "Current").await;
+    let to = account(&p, "Savings").await;
+    p.recording
+        .record_deposit(&from, "2024-01-02".into(), micro(1_000), None)
+        .await
+        .expect("deposit");
+    let sides = p
+        .accounts
+        .record_cash_transfer(
+            &from,
+            &to,
+            CashTransferFigures {
+                date: "2024-03-01".into(),
+                amount: micro(300),
+                exchange_rate: micro(1),
+                note: None,
+            },
+        )
+        .await
+        .expect("cash transfer");
+    let transfer_id = sides[0].transfer_id.clone().expect("linked");
+
+    let out = tempfile::tempdir().expect("folder");
+    let report = p
+        .export
+        .export(ExportFormat::Json, out.path())
+        .await
+        .expect("exported");
+    let value: serde_json::Value =
+        serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
+    let rows = value["transactions"].as_array().expect("rows");
+
+    for (kind, account_id) in [("TransferOut", &from), ("TransferIn", &to)] {
+        let side = rows
+            .iter()
+            .find(|row| row["type"] == kind)
+            .unwrap_or_else(|| panic!("the {kind} row"));
+        assert_eq!(side["account_id"], account_id.as_str());
+        assert_eq!(side["transfer_id"], transfer_id.as_str());
+        assert_eq!(side["date"], "2024-03-01");
+        for filled in ["quantity", "total_amount"] {
+            assert_eq!(side[filled], "300", "{kind} {filled}");
+        }
+        for one in ["unit_price", "exchange_rate"] {
+            assert_eq!(side[one], "1", "{kind} {one}");
+        }
+        for empty in [
+            "asset_id",
+            "asset_name",
+            "asset_reference",
+            "isin",
+            "fees",
+            "realized_pnl",
+        ] {
+            assert!(side[empty].is_null(), "{kind} {empty}: {}", side[empty]);
+        }
+    }
+}
+
 // #819 / EXP-031 / EXP-032 — an account's holder is exported, after its wrapper: as recorded
 // (ACC-050), an empty field in CSV and `null` in JSON when it has none; the format is
 // version 3.

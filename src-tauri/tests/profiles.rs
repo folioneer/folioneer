@@ -28,7 +28,9 @@ use folioneer_lib::use_cases::price_freshness::PriceFreshnessUseCase;
 use folioneer_lib::use_cases::profile_move::ProfileMoveUseCase;
 use folioneer_lib::use_cases::profile_overview::ProfileOverviewUseCase;
 use folioneer_lib::use_cases::shared::price_fetch_log::SqlitePriceFetchLogRepository;
-use folioneer_lib::use_cases::transfer::{TransferError, TransferFigures, TransferUseCase};
+use folioneer_lib::use_cases::transfer::{
+    CashTransferEntry, TransferError, TransferFigures, TransferUseCase,
+};
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {
@@ -292,6 +294,45 @@ async fn pfl_033_no_transfer_across_profiles() {
     assert!(matches!(
         ctx.transfer
             .record_transfer(&from, &elsewhere, acme, figures())
+            .await,
+        Err(TransferError::Account(AccountError::TransferAcrossProfiles))
+    ));
+}
+
+// TRF-071 / PFL-033 — a cash transfer links two accounts of one profile as any transfer:
+// recording one across profiles is rejected, and so is moving an account it links.
+#[tokio::test]
+async fn trf_071_no_cash_transfer_across_profiles() {
+    let ctx = ctx().await;
+    let parent = ctx.profiles.create("Parent").await.expect("created").id;
+    let from = account(&ctx, "Current").await;
+    let to = account(&ctx, "Savings").await;
+    ctx.recording
+        .record_deposit(&from, "2024-01-02".into(), micro(1_000), None)
+        .await
+        .expect("deposit");
+    let entry = || CashTransferEntry {
+        date: "2024-02-01".into(),
+        amount: micro(100),
+        exchange_rate: None,
+        note: None,
+    };
+    ctx.transfer
+        .record_cash_transfer(&from, &to, entry())
+        .await
+        .expect("cash transfer within one profile");
+    assert!(matches!(
+        ctx.moving.move_account(&to, &parent).await,
+        Err(AccountError::TransferAcrossProfiles)
+    ));
+    let elsewhere = account(&ctx, "Elsewhere").await;
+    ctx.moving
+        .move_account(&elsewhere, &parent)
+        .await
+        .expect("moved");
+    assert!(matches!(
+        ctx.transfer
+            .record_cash_transfer(&from, &elsewhere, entry())
             .await,
         Err(TransferError::Account(AccountError::TransferAcrossProfiles))
     ));

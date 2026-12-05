@@ -2,7 +2,7 @@
 #![allow(clippy::unreachable)]
 
 use super::error::TransferError;
-use super::orchestrator::{TransferFigures, TransferUseCase};
+use super::orchestrator::{CashTransferEntry, TransferFigures, TransferUseCase};
 use crate::context::account::{AccountError, TransactionView, TransferView};
 use crate::shared::domain::quantity::stored_non_cash_quantity;
 use serde::{Deserialize, Serialize};
@@ -49,7 +49,41 @@ pub struct CorrectTransferDTO {
     pub note: Option<String>,
 }
 
-/// TRX-024B — a quantity the window sent as decimal text, as stored; a transfer moves no cash.
+/// Parameters for recording a cash transfer (TRF-071).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct CashTransferDTO {
+    /// The account the cash leaves.
+    pub from_account_id: String,
+    /// The account the cash reaches — another one of the same profile.
+    pub to_account_id: String,
+    /// Business date (YYYY-MM-DD).
+    pub date: String,
+    /// The amount sent, in the sending account's currency (micros, strictly positive).
+    pub amount_micros: i64,
+    /// Rate from the sending account's currency to the receiving one's (micros); `null`
+    /// takes the stored rate of the date (TRF-072).
+    pub exchange_rate: Option<i64>,
+    /// Optional note, carried by both sides.
+    pub note: Option<String>,
+}
+
+/// Parameters for correcting a cash transfer (TRF-074); its accounts are fixed.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct CorrectCashTransferDTO {
+    /// The cash transfer corrected.
+    pub transfer_id: String,
+    /// Corrected business date (YYYY-MM-DD).
+    pub date: String,
+    /// Corrected amount sent (micros).
+    pub amount_micros: i64,
+    /// Corrected rate (micros); `null` takes the stored rate of the date again (TRF-074).
+    pub exchange_rate: Option<i64>,
+    /// Corrected note.
+    pub note: Option<String>,
+}
+
+/// TRX-024B — a quantity the window sent as decimal text, as stored at the scale of a
+/// non-cash asset: cash is moved by a cash transfer, in micro-units.
 fn read_quantity(text: &str) -> Result<i64, TransferError> {
     stored_non_cash_quantity(text).map_err(|error| AccountError::from(error).into())
 }
@@ -96,6 +130,47 @@ pub async fn correct_transfer(
     )
     .await
     .map(|parts| parts.iter().map(TransactionView::from).collect())
+}
+
+/// Records a cash transfer between two accounts (TRF-070 to TRF-072); returns its two sides.
+#[tauri::command]
+#[specta::specta]
+pub async fn record_cash_transfer(
+    uc: State<'_, TransferUseCase>,
+    dto: CashTransferDTO,
+) -> Result<Vec<TransactionView>, TransferError> {
+    uc.record_cash_transfer(
+        &dto.from_account_id,
+        &dto.to_account_id,
+        CashTransferEntry {
+            date: dto.date,
+            amount: dto.amount_micros,
+            exchange_rate: dto.exchange_rate,
+            note: dto.note,
+        },
+    )
+    .await
+    .map(|sides| sides.iter().map(TransactionView::from).collect())
+}
+
+/// Corrects a cash transfer as one operation (TRF-074); returns its two sides.
+#[tauri::command]
+#[specta::specta]
+pub async fn correct_cash_transfer(
+    uc: State<'_, TransferUseCase>,
+    dto: CorrectCashTransferDTO,
+) -> Result<Vec<TransactionView>, TransferError> {
+    uc.correct_cash_transfer(
+        &dto.transfer_id,
+        CashTransferEntry {
+            date: dto.date,
+            amount: dto.amount_micros,
+            exchange_rate: dto.exchange_rate,
+            note: dto.note,
+        },
+    )
+    .await
+    .map(|sides| sides.iter().map(TransactionView::from).collect())
 }
 
 /// Removes every part of a transfer together (TRF-040).

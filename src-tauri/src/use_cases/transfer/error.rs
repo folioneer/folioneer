@@ -11,7 +11,8 @@ pub enum TransferTask {
     /// The asset is archived — nothing of it is transferred (TRF-010, as SEL-037).
     #[error("Cannot transfer an archived asset")]
     ArchivedAsset,
-    /// The asset is a Cash Asset — cash moves by a withdrawal and a deposit (TRF-010).
+    /// The asset is a Cash Asset — cash moves between two accounts by a cash transfer
+    /// (TRF-010, TRF-070).
     #[error("Cash cannot be transferred")]
     TransferOfCash,
 }
