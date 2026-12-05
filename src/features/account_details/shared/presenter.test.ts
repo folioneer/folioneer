@@ -1552,6 +1552,17 @@ describe("fractionOperationLabel", () => {
     });
   });
 
+  // A split read without `split_factor` carries its factor as its quantity, as the core
+  // reads it (`Transaction::factor`) and the journal writes it.
+  it("names a split without its factor field by the factor its quantity carries", () => {
+    expect(
+      fractionOperationLabel(operation({ transaction_type: "Split", quantity: "2" }), "en"),
+    ).toEqual({
+      key: "fraction.operation_split",
+      vars: { factor: microToFormattedFactor(2_000_000), date: "6/12/2026" },
+    });
+  });
+
   it("names free shares and a share exchange's received side by their quantity", () => {
     expect(
       fractionOperationLabel(operation({ transaction_type: "FreeShares", quantity: "3" }), "en"),
