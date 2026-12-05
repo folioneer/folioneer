@@ -71,4 +71,36 @@ describe("ProfileChip", () => {
     expect(mockSetInUse).toHaveBeenCalledWith("p-1");
     expect(mockNavigate).toHaveBeenCalledWith({ to: "/accounts" });
   });
+
+  // #805 — an ARIA menu's keys: Down and Up move between its items and wrap, Home and End
+  // reach the first and the last; any other key moves nothing.
+  it("moves between the menu's items with the arrow keys, Home and End", async () => {
+    mockList.mockResolvedValue(profiles(2));
+    const { container } = render(<ProfileChip />);
+    const chip = await waitFor(() => {
+      const button = container.querySelector<HTMLButtonElement>("#profile-chip");
+      if (!button) throw new Error("not yet");
+      return button;
+    });
+    fireEvent.click(chip);
+    const menu = container.querySelector("#profile-chip-menu") as Element;
+    const press = (key: string) => fireEvent.keyDown(menu, { key });
+    const focused = () => document.activeElement?.id;
+    expect(focused()).toBe("profile-chip-choose-default-profile");
+
+    press("ArrowDown");
+    expect(focused()).toBe("profile-chip-choose-p-1");
+    press("ArrowDown");
+    expect(focused()).toBe("profile-chip-manage");
+    press("ArrowDown");
+    expect(focused()).toBe("profile-chip-choose-default-profile");
+    press("ArrowUp");
+    expect(focused()).toBe("profile-chip-manage");
+    press("Home");
+    expect(focused()).toBe("profile-chip-choose-default-profile");
+    press("End");
+    expect(focused()).toBe("profile-chip-manage");
+    press("a");
+    expect(focused()).toBe("profile-chip-manage");
+  });
 });
