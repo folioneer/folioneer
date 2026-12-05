@@ -311,7 +311,6 @@ version and changes nothing.
 
 ## Related Documentation
 
-- [Contributing Guidelines](../CONTRIBUTING.md) - General contribution workflow
 - [Testing Strategy](test-rules.md) - Testing requirements
 - [Architecture](../ARCHITECTURE.md) - System design and structure
 
