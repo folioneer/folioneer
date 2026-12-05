@@ -3334,9 +3334,9 @@ async fn agt_077_the_rules_stated_are_the_ones_applied() {
     let specs: String =
         std::fs::read_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/spec"))
             .expect("the specs")
-            .map(|entry| {
-                std::fs::read_to_string(entry.expect("a spec").path()).expect("a spec read")
-            })
+            .map(|entry| entry.expect("a spec").path())
+            .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
+            .map(|path| std::fs::read_to_string(path).expect("a spec read"))
             .collect();
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
