@@ -259,6 +259,52 @@ mod tests {
         );
     }
 
+    // TRF-076B — a cash transfer brings no money into the portfolio and takes none out:
+    // between two currencies its sides are no flow.
+    #[tokio::test]
+    async fn trf_076b_a_cash_transfer_is_no_portfolio_flow() {
+        use crate::context::account::CashTransferFigures;
+
+        let pool = make_pool().await;
+        let (account_svc, asset_svc) = setup(&pool).await;
+        asset_svc.seed_cash_asset("EUR").await.unwrap();
+        asset_svc.seed_cash_asset("USD").await.unwrap();
+        let sending = create_account(&account_svc, "Sending", "EUR").await;
+        let receiving = create_account(&account_svc, "Receiving", "USD").await;
+        account_svc
+            .record_deposit(&sending.id, "2024-02-01".to_string(), 1_000_000_000, None)
+            .await
+            .unwrap();
+        account_svc
+            .record_cash_transfer(
+                &sending.id,
+                &receiving.id,
+                CashTransferFigures {
+                    date: "2024-07-01".to_string(),
+                    amount: 400_000_000,
+                    exchange_rate: 1_250_000,
+                    note: None,
+                },
+            )
+            .await
+            .unwrap();
+
+        let uc = GlobalPerformanceUseCase::new(
+            account_svc,
+            asset_svc,
+            make_currency_service_with_usd_rate_by_date(),
+        );
+        let response = uc.get_global_performance(None, None).await.unwrap();
+        let row = year_row(&response, 2024);
+        assert_eq!(row.cash_flow, 1_000_000_000, "only the deposit");
+        assert_eq!(row.asset_flow, 0, "the transfer is no asset flow");
+        assert_eq!(
+            row.since_inception.as_ref().expect("since_inception").gain,
+            row.end_value - 1_000_000_000,
+            "net invested is the deposit alone"
+        );
+    }
+
     // GPF-020 — two reference-currency accounts sum exactly, with no conversion.
     #[tokio::test]
     async fn two_reference_currency_accounts_sum_into_one_series() {

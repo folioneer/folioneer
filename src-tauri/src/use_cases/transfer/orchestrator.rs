@@ -1,7 +1,7 @@
 use super::error::{TransferError, TransferTask};
 use crate::context::account::{
-    AccountError, AccountServiceContract, AgentRecording, Transaction, TransferPreview,
-    TransferView,
+    AccountError, AccountServiceContract, AgentRecording, CashTransferFigures, Transaction,
+    TransferPreview, TransferView,
 };
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
@@ -21,6 +21,20 @@ pub struct TransferFigures {
     /// takes the stored rate of the date (TRF-022).
     pub exchange_rate: Option<i64>,
     /// Note carried by every part.
+    pub note: Option<String>,
+}
+
+/// What a cash transfer is recorded or corrected with (TRF-071).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CashTransferEntry {
+    /// Business date (YYYY-MM-DD).
+    pub date: String,
+    /// The amount sent, in the sending account's currency (micro-units).
+    pub amount: i64,
+    /// Rate from the sending account's currency to the receiving one's (micros); `None`
+    /// takes the stored rate of the date (TRF-072).
+    pub exchange_rate: Option<i64>,
+    /// Note carried by both sides.
     pub note: Option<String>,
 }
 
@@ -172,6 +186,80 @@ impl TransferUseCase {
             .await?)
     }
 
+    /// TRF-070 to TRF-072 — records a cash transfer from one account to another, at the rate
+    /// given or the stored rate of its date; returns its two sides. Each account's Cash
+    /// Asset is ensured first (CSH-010).
+    pub async fn record_cash_transfer(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+        entry: CashTransferEntry,
+    ) -> Result<Vec<Transaction>, TransferError> {
+        let figures = self
+            .cash_figures(from_account_id, to_account_id, entry)
+            .await?;
+        self.ensure_cash_asset_of(from_account_id).await?;
+        self.ensure_cash_asset_of(to_account_id).await?;
+        Ok(self
+            .account_service
+            .record_cash_transfer(from_account_id, to_account_id, figures)
+            .await?)
+    }
+
+    /// TRF-074 — corrects the cash transfer `transfer_id` as one operation; a correction that
+    /// names no rate takes the stored rate of its date again.
+    pub async fn correct_cash_transfer(
+        &self,
+        transfer_id: &str,
+        entry: CashTransferEntry,
+    ) -> Result<Vec<Transaction>, TransferError> {
+        let (from, to) = self
+            .account_service
+            .cash_transfer_accounts(transfer_id)
+            .await?;
+        let figures = self.cash_figures(&from, &to, entry).await?;
+        Ok(self
+            .account_service
+            .correct_cash_transfer(transfer_id, figures)
+            .await?)
+    }
+
+    /// The figures a cash transfer is placed from, its rate resolved (TRF-072).
+    async fn cash_figures(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+        entry: CashTransferEntry,
+    ) -> Result<CashTransferFigures, TransferError> {
+        let exchange_rate = self
+            .rate_on(
+                from_account_id,
+                to_account_id,
+                &entry.date,
+                entry.exchange_rate,
+            )
+            .await?;
+        Ok(CashTransferFigures {
+            date: entry.date,
+            amount: entry.amount,
+            exchange_rate,
+            note: entry.note,
+        })
+    }
+
+    /// CSH-010 — the Cash Asset of the account's currency exists in the catalog.
+    async fn ensure_cash_asset_of(&self, account_id: &str) -> Result<(), TransferError> {
+        let currency = self.currency_of(account_id).await?;
+        self.asset_service
+            .seed_cash_asset(&currency)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "ensure_cash_asset_of: seed_cash_asset failed");
+                AccountError::DatabaseError
+            })?;
+        Ok(())
+    }
+
     /// Removes every part of the transfer `transfer_id` together (TRF-040).
     pub async fn cancel_transfer(&self, transfer_id: &str) -> Result<(), TransferError> {
         Ok(self.account_service.cancel_transfer(transfer_id).await?)
@@ -231,16 +319,33 @@ impl TransferUseCase {
         to_account_id: &str,
         figures: &TransferFigures,
     ) -> Result<i64, TransferError> {
+        self.rate_on(
+            from_account_id,
+            to_account_id,
+            &figures.date,
+            figures.exchange_rate,
+        )
+        .await
+    }
+
+    /// `rate`, from the date and the rate given.
+    async fn rate_on(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+        date: &str,
+        given: Option<i64>,
+    ) -> Result<i64, TransferError> {
         let from = self.currency_of(from_account_id).await?;
         let to = self.currency_of(to_account_id).await?;
         // TRF-011 — a malformed or out-of-bounds date is named as such, not as a missing rate.
-        Transaction::validate_date(&figures.date)?;
-        if let Some(rate) = figures.exchange_rate {
+        Transaction::validate_date(date)?;
+        if let Some(rate) = given {
             return Ok(rate);
         }
         let resolved = self
             .currency_service
-            .resolve_rate_micros(&from, &to, &figures.date)
+            .resolve_rate_micros(&from, &to, date)
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, from = %from, to = %to, err = ?e, "transfer rate: resolve_rate failed");

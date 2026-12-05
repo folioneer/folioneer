@@ -117,7 +117,7 @@ also counted apart (WOF). Its reason is one of `NetworkFee`, `Dust`, `Lost`, `Ot
 
 ### Transfer
 
-A holding's quantity moved from one account to another of the same portfolio, at its cost: no cash moves and no result is realized; between currencies the cost is converted at the transfer's rate (TRF-020, TRF-022). It is stored as its parts — a transfer out, a transfer in and, when less arrives than left, a fee in kind — sharing one `transfer_id`, and is recorded, corrected and cancelled as one (TRF). In French: « Transfert » (owner, 2026-10-24).
+A holding's quantity moved from one account to another of the same portfolio, at its cost: no cash moves and no result is realized; between currencies the cost is converted at the transfer's rate (TRF-020, TRF-022). It is stored as its parts — a transfer out, a transfer in and, when less arrives than left, a fee in kind — sharing one `transfer_id`, and is recorded, corrected and cancelled as one (TRF). A cash transfer is a transfer of cash: its transfer out debits the sending account's Cash Holding and its transfer in credits the receiving account's, at the rate between two currencies, with no fee in kind (TRF-070, TRF-072; owner, 2026-12-05, #619). In French: « Transfert » (owner, 2026-10-24).
 
 > Status: confirmed
 
@@ -129,13 +129,13 @@ Part of what was invested in an asset paid back by its issuer: cash comes in, th
 
 ### Transfer out
 
-The part of a transfer in the sending account: the quantity received leaving the sending holding at its cost (TRF-020). Code: `TransferOut`. In French: « Transfert sortant » (owner, 2026-10-24).
+The part of a transfer in the sending account: the quantity received leaving the sending holding at its cost (TRF-020); for a cash transfer, the cash sent leaving the Cash Holding (TRF-072). Code: `TransferOut`. In French: « Transfert sortant » (owner, 2026-10-24).
 
 > Status: confirmed
 
 ### Transfer in
 
-The part of a transfer in the receiving account: the quantity received entering at the cost the transfer out took, converted at the rate (TRF-020, TRF-022). Code: `TransferIn`. In French: « Transfert entrant » (owner, 2026-10-24).
+The part of a transfer in the receiving account: the quantity received entering at the cost the transfer out took, converted at the rate (TRF-020, TRF-022); for a cash transfer, the cash received entering the Cash Holding (TRF-072). Code: `TransferIn`. In French: « Transfert entrant » (owner, 2026-10-24).
 
 > Status: confirmed
 
@@ -319,8 +319,8 @@ An asset that breaks a rule of its kind, or is the same as another, because it e
 | `ManagementFee`         | A fee paid by removing shares of a held asset; quantity falls, cost basis unchanged, no cash (FEE-022)                                                                    | confirmed |
 | `Interest`              | Capitalized interest credited at no cost to a fund line or the cash line; quantity rises, cost basis unchanged (INT-024)                                                  | confirmed |
 | `WriteOff`              | A quantity of a held asset leaving without proceeds; quantity and cost basis fall at cost, no cash (WOF-020)                                                              | confirmed |
-| `TransferOut`           | The sending part of a transfer; quantity and cost basis fall at cost, no cash (TRF-020)                                                                                   | confirmed |
-| `TransferIn`            | The receiving part of a transfer; quantity enters at the cost moved, converted at the rate, no cash (TRF-020, TRF-022)                                                    | confirmed |
+| `TransferOut`           | The sending part of a transfer; quantity and cost basis fall at cost, no cash (TRF-020); of a cash transfer, the cash sent (TRF-072)                                      | confirmed |
+| `TransferIn`            | The receiving part of a transfer; quantity enters at the cost moved, converted at the rate, no cash (TRF-020, TRF-022); of a cash transfer, the cash received (TRF-072)   | confirmed |
 | `ShareExchangeGiven`    | The given side of a share exchange; quantity and cost basis fall at cost, no cash, nothing realized (SHX-020); on a spin-off, no quantity, the cost moved only (SHX-020A) | confirmed |
 | `ShareExchangeReceived` | The received side of a share exchange; quantity enters at the cost given up less the cash part's share (SHX-022)                                                          | confirmed |
 | `ShareExchangeCash`     | The cash part of a share exchange, on the asset given up; cash in, its share of the cost realized against it (SHX-021)                                                    | confirmed |

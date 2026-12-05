@@ -1656,6 +1656,44 @@ impl Account {
         Ok(self.replay_cash_holding()?)
     }
 
+    /// TRF-072 / TRF-074 — places the side of the cash transfer `transfer_id` this account
+    /// holds: `side` replaces the one it had here, whose identity it keeps (none for a new
+    /// transfer). The cash is replayed under the guard, the side a debit or a credit of its
+    /// day (TRF-073); a refusal leaves the account as it was. Returns the side as placed.
+    pub fn place_cash_transfer_side(
+        &mut self,
+        transfer_id: &str,
+        mut side: Transaction,
+    ) -> StdResult<Transaction, AccountError> {
+        let before = self.transactions.clone();
+        let mut replaced = self
+            .transfer_parts(transfer_id)
+            .into_iter()
+            .map(|part| (part.id.clone(), part.created_at.clone()));
+        let kept = replaced.next();
+        let dropped: Vec<String> = replaced.map(|(id, _)| id).collect();
+        let corrected = kept.is_some();
+        if let Some((id, created_at)) = kept {
+            side.id = id;
+            side.created_at = created_at;
+        }
+        self.transactions
+            .retain(|t| t.transfer_id.as_deref() != Some(transfer_id));
+        self.transactions.push(side.clone());
+        if let Err(refusal) = self.replay_cash_holding() {
+            self.transactions = before;
+            return Err(refusal);
+        }
+        self.pending_changes
+            .extend(dropped.into_iter().map(AccountChange::TransactionDeleted));
+        self.pending_changes.push(if corrected {
+            AccountChange::TransactionUpdated(side.clone())
+        } else {
+            AccountChange::TransactionInserted(side.clone())
+        });
+        Ok(side)
+    }
+
     /// TRF-020/021/030 — places the parts of a transfer this account holds: `parts` replace
     /// those `transfer_id` had here (none for a new transfer). A part whose id it had is
     /// updated, a new one inserted, one no longer among `parts` deleted. The holding is
@@ -1759,9 +1797,10 @@ impl Account {
         Ok(placed)
     }
 
-    /// TRF-040 — removes the parts of the transfer `transfer_id` this account holds and
-    /// replays the holding with the invariants enforced: a later sale, write-off, management
-    /// fee or transfer out left short refuses it, the account left as it was.
+    /// TRF-040 / TRF-075 — removes the parts of the transfer `transfer_id` this account holds
+    /// and replays the holding — for a cash transfer, the cash — with the invariants
+    /// enforced: a later sale, write-off, management fee, transfer out or debit left short
+    /// refuses it, the account left as it was.
     pub fn remove_transfer_parts(&mut self, transfer_id: &str) -> Result<()> {
         let Some(asset_id) = self
             .transfer_parts(transfer_id)
@@ -1776,6 +1815,21 @@ impl Account {
             .iter()
             .map(|t| t.id.clone())
             .collect();
+        // TRF-075 — a cash transfer's side leaves the cash line: the cash is replayed under
+        // the guard, and a later debit left short refuses the removal (TRF-073).
+        if crate::core::cash::is_cash_asset(&asset_id) {
+            self.transactions
+                .retain(|t| t.transfer_id.as_deref() != Some(transfer_id));
+            if let Err(refusal) = self.replay_cash_holding() {
+                self.transactions = before;
+                return Err(refusal.into());
+            }
+            for id in removed {
+                self.pending_changes
+                    .push(AccountChange::TransactionDeleted(id));
+            }
+            return Ok(());
+        }
         let unheld_dividends = self.dividends_before_holding(&asset_id);
         self.transactions
             .retain(|t| t.transfer_id.as_deref() != Some(transfer_id));
@@ -1899,10 +1953,13 @@ impl Account {
     /// one re-costs it. Returns the transfers that moved, with their cost and lots, for their
     /// transfers in to follow.
     pub fn restate_transfers_out(&mut self) -> Vec<(String, i64, Vec<CarriedLot>)> {
+        // TRF-070 — a cash transfer moves no cost: its transfer out is never re-costed.
         let assets: std::collections::BTreeSet<String> = self
             .transactions
             .iter()
-            .filter(|t| t.transaction_type == TransactionType::TransferOut)
+            .filter(|t| {
+                t.transaction_type == TransactionType::TransferOut && !t.is_cash_transfer_side()
+            })
             .map(|t| t.asset_id.clone())
             .collect();
         let mut moved = Vec::new();
@@ -3331,8 +3388,9 @@ impl Account {
     }
 
     /// The cash a transaction moves on the account's cash line: Deposit / Sell / Dividend
-    /// bring in their total, Withdrawal / Purchase take out theirs, interest on the cash
-    /// line brings in its quantity (INT-023); every other type moves no cash (SPL-010).
+    /// bring in their total, Withdrawal / Purchase take out theirs, a cash transfer's sides
+    /// bring in and take out theirs (TRF-073), interest on the cash line brings in its
+    /// quantity (INT-023); every other type moves no cash (SPL-010).
     pub(crate) fn cash_effect(transaction: &Transaction) -> CashEffect {
         match transaction.transaction_type {
             // SHX-021 — a share exchange's cash part credits what was paid.
@@ -3342,6 +3400,14 @@ impl Account {
             | TransactionType::Dividend
             | TransactionType::ShareExchangeCash => CashEffect::In(transaction.total_amount),
             TransactionType::Withdrawal | TransactionType::Purchase => {
+                CashEffect::Out(transaction.total_amount)
+            }
+            // TRF-073 — a cash transfer in is a credit and a cash transfer out a debit; a
+            // transfer of any other asset moves no cash (TRF-020).
+            TransactionType::TransferIn if transaction.is_cash_transfer_side() => {
+                CashEffect::In(transaction.total_amount)
+            }
+            TransactionType::TransferOut if transaction.is_cash_transfer_side() => {
                 CashEffect::Out(transaction.total_amount)
             }
             // INT-023 — interest on the cash line credits the balance by `quantity`;

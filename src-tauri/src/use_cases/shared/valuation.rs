@@ -478,38 +478,9 @@ pub(crate) fn end_value_as_of(
             Some(date) if date <= period_end => {}
             _ => continue,
         }
-        match transaction.transaction_type {
-            // SHX-021 — a share exchange's cash part credits what was paid.
-            TransactionType::Deposit
-            | TransactionType::Sell
-            | TransactionType::Fraction
-            | TransactionType::Dividend
-            | TransactionType::ShareExchangeCash => {
-                cash_balance += transaction.total_amount as i128;
-            }
-            TransactionType::Withdrawal | TransactionType::Purchase => {
-                cash_balance -= transaction.total_amount as i128;
-            }
-            // INT-023 — interest on the cash line credits the balance by `quantity`
-            // (its total_amount is 0); interest on a non-cash asset never touches cash.
-            TransactionType::Interest => {
-                if crate::core::cash::is_cash_asset(&transaction.asset_id) {
-                    cash_balance += transaction.quantity as i128;
-                }
-            }
-            // FSD-022d / FEE-022d / SPL-010 — free-share, management-fee and
-            // split events have no cash leg.
-            // TRF-020, SHX-020/022 — a transfer and a share exchange's sides move no cash.
-            TransactionType::OpeningBalance
-            | TransactionType::FreeShares
-            | TransactionType::ManagementFee
-            | TransactionType::Split
-            | TransactionType::WriteOff
-            | TransactionType::TransferIn
-            | TransactionType::TransferOut
-            | TransactionType::ShareExchangeGiven
-            | TransactionType::ShareExchangeReceived => {}
-        }
+        // The cash each transaction moves, as the account's cash guard reads it (CSH-082):
+        // a cash transfer's sides included (TRF-073).
+        cash_balance += Account::cash_effect(transaction).signed() as i128;
         match transaction.transaction_type {
             // FSD-070 — free shares enter the as-of-date unit reconstruction like a
             // purchase (quantity rises); they carry no cash or flow effect.

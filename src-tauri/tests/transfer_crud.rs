@@ -16,12 +16,13 @@ use folioneer_lib::context::asset::{
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
-use folioneer_lib::core::SideEffectEventBus;
+use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
 use folioneer_lib::use_cases::account_deletion::AccountDeletionUseCase;
+use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transfer::{
-    TransferError, TransferFigures, TransferTask, TransferUseCase,
+    CashTransferEntry, TransferError, TransferFigures, TransferTask, TransferUseCase,
 };
 use std::sync::Arc;
 
@@ -49,6 +50,7 @@ struct Ctx {
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
     currency_service: Arc<CurrencyService>,
+    bus: Arc<SideEffectEventBus>,
 }
 
 async fn build_ctx() -> Ctx {
@@ -88,6 +90,7 @@ async fn build_ctx() -> Ctx {
         account_service,
         asset_service,
         currency_service,
+        bus,
     }
 }
 
@@ -1258,4 +1261,826 @@ async fn div_045_a_transfer_never_leaves_a_dividend_before_any_holding() {
         folioneer_lib::shared::domain::quantity::from_surface(micro(4)),
         "nothing persists"
     );
+}
+
+// ---------------------------------------------------------------------------
+// The cash transfer (TRF-070 to TRF-079)
+// ---------------------------------------------------------------------------
+
+fn cash_entry(date: &str, amount: i64, rate: Option<i64>) -> CashTransferEntry {
+    CashTransferEntry {
+        date: date.to_string(),
+        amount,
+        exchange_rate: rate,
+        note: Some("to the savings".to_string()),
+    }
+}
+
+/// Two accounts holding 10,000 of cash each since 2024-01-01: an EUR one and one of
+/// `to_currency`. Returns (sending, receiving).
+async fn cash_accounts(ctx: &Ctx, to_currency: &str) -> (String, String) {
+    (
+        account(ctx, "Current", "EUR").await,
+        account(ctx, "Savings", to_currency).await,
+    )
+}
+
+async fn journal_of(ctx: &Ctx, account_id: &str) -> Vec<Transaction> {
+    ctx.account_service
+        .get_all_transactions_for_account(account_id)
+        .await
+        .unwrap()
+}
+
+// TRF-070, TRF-072 — a cash transfer debits the sending account's cash and credits the
+// receiving account's on one day: two sides of one transfer, each of its account's Cash
+// Asset at a unit price of one, the note on both; no other holding changes.
+#[tokio::test]
+async fn trf_072_a_cash_transfer_debits_one_account_and_credits_the_other() {
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "EUR").await;
+
+    let sides = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+
+    assert_eq!(sides.len(), 2);
+    let (out, inn) = (
+        part(&sides, TransactionType::TransferOut),
+        part(&sides, TransactionType::TransferIn),
+    );
+    assert_eq!(out.transfer_id, inn.transfer_id);
+    assert!(out.transfer_id.is_some());
+    for (side, account_id) in [(out, &from), (inn, &to)] {
+        assert_eq!(&side.account_id, account_id);
+        assert_eq!(side.asset_id, "system-cash-eur");
+        assert_eq!(side.date, "2024-03-01");
+        assert_eq!(
+            (side.quantity, side.total_amount, side.unit_price, side.fees),
+            (micro(300), micro(300), micro(1), 0)
+        );
+        assert_eq!(side.exchange_rate, micro(1));
+        assert_eq!(side.note.as_deref(), Some("to the savings"));
+        assert_eq!(side.realized_pnl, None);
+    }
+    assert_eq!(cash(&ctx, &from).await, micro(9_700));
+    assert_eq!(cash(&ctx, &to).await, micro(10_300));
+    for account_id in [&from, &to] {
+        let holdings = ctx
+            .account_service
+            .get_holdings_for_account(account_id)
+            .await
+            .unwrap();
+        assert_eq!(holdings.len(), 1, "the Cash Holding alone");
+    }
+}
+
+// TRF-072 — between two currencies the receiving account gets the amount times the rate,
+// rounded down; the rate is the one given, else the stored rate of the date, and with
+// neither the transfer is refused and nothing persists. The rate used is on the transfer in.
+#[tokio::test]
+async fn trf_072_between_currencies_the_amount_converts_rounded_down() {
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "USD").await;
+
+    let refused = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        refused,
+        TransferError::Account(AccountError::TransferRateMissing { ref from_currency, ref to_currency })
+            if from_currency == "EUR" && to_currency == "USD"
+    ));
+    assert_eq!(cash(&ctx, &from).await, micro(10_000), "nothing persists");
+
+    ctx.currency_service
+        .record_currency_rate(
+            "EUR".to_string(),
+            "USD".to_string(),
+            "2024-02-20".to_string(),
+            1_100_000,
+        )
+        .await
+        .unwrap();
+    let stored = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+    let inn = part(&stored, TransactionType::TransferIn);
+    assert_eq!(inn.asset_id, "system-cash-usd");
+    assert_eq!(inn.exchange_rate, 1_100_000, "the stored rate of the date");
+    assert_eq!((inn.quantity, inn.total_amount), (micro(330), micro(330)));
+    assert_eq!(
+        part(&stored, TransactionType::TransferOut).exchange_rate,
+        micro(1)
+    );
+
+    // 0.000007 at 1.5 is 0.0000105: the receiving account gets 0.000010.
+    let given = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-02", 7, Some(1_500_000)))
+        .await
+        .unwrap();
+    assert_eq!(part(&given, TransactionType::TransferIn).quantity, 10);
+    assert_eq!(cash(&ctx, &from).await, micro(9_700) - 7);
+    assert_eq!(cash(&ctx, &to).await, micro(10_330) + 10);
+}
+
+// TRF-072 — between accounts of one currency a rate given other than one is refused.
+#[tokio::test]
+async fn trf_072_one_currency_takes_no_other_rate() {
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "EUR").await;
+
+    let refused = ctx
+        .transfer
+        .record_cash_transfer(
+            &from,
+            &to,
+            cash_entry("2024-03-01", micro(300), Some(1_100_000)),
+        )
+        .await
+        .unwrap_err();
+
+    assert!(matches!(
+        refused,
+        TransferError::Account(AccountError::TransferRateNotOne)
+    ));
+    ctx.transfer
+        .record_cash_transfer(
+            &from,
+            &to,
+            cash_entry("2024-03-01", micro(300), Some(micro(1))),
+        )
+        .await
+        .expect("a rate of one");
+}
+
+// TRF-071 — what a cash transfer takes: each refusal has its error, and nothing persists.
+#[tokio::test]
+async fn trf_071_what_a_cash_transfer_refuses() {
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "USD").await;
+    let refused = |from: String, to: String, entry: CashTransferEntry| {
+        let transfer = &ctx.transfer;
+        async move {
+            transfer
+                .record_cash_transfer(&from, &to, entry)
+                .await
+                .unwrap_err()
+        }
+    };
+    let rate = Some(1_100_000);
+
+    assert!(matches!(
+        refused(
+            "nowhere".into(),
+            to.clone(),
+            cash_entry("2024-03-01", micro(1), rate)
+        )
+        .await,
+        TransferError::Account(AccountError::AccountNotFound { .. })
+    ));
+    assert!(matches!(
+        refused(
+            from.clone(),
+            "nowhere".into(),
+            cash_entry("2024-03-01", micro(1), rate)
+        )
+        .await,
+        TransferError::Account(AccountError::AccountNotFound { .. })
+    ));
+    assert!(matches!(
+        refused(
+            from.clone(),
+            from.clone(),
+            cash_entry("2024-03-01", micro(1), None)
+        )
+        .await,
+        TransferError::Account(AccountError::TransferToSameAccount)
+    ));
+    for amount in [0, -micro(1)] {
+        assert!(matches!(
+            refused(
+                from.clone(),
+                to.clone(),
+                cash_entry("2024-03-01", amount, rate)
+            )
+            .await,
+            TransferError::Account(AccountError::AmountNotPositive)
+        ));
+    }
+    // What the receiving account gets is strictly positive too: 0.000001 at 0.5 is nothing.
+    assert!(matches!(
+        refused(
+            from.clone(),
+            to.clone(),
+            cash_entry("2024-03-01", 1, Some(500_000))
+        )
+        .await,
+        TransferError::Account(AccountError::AmountNotPositive)
+    ));
+    // TRX-024C — past the largest quantity of a Cash Asset, sent or received.
+    let largest = folioneer_lib::shared::domain::quantity::LARGEST_QUANTITY;
+    assert!(matches!(
+        refused(
+            from.clone(),
+            to.clone(),
+            cash_entry("2024-03-01", largest + 1, rate)
+        )
+        .await,
+        TransferError::Account(AccountError::QuantityOutOfRange)
+    ));
+    assert!(matches!(
+        refused(
+            from.clone(),
+            to.clone(),
+            cash_entry("2024-03-01", largest, rate)
+        )
+        .await,
+        TransferError::Account(AccountError::QuantityOutOfRange)
+    ));
+    for bad in [0, -1] {
+        assert!(matches!(
+            refused(
+                from.clone(),
+                to.clone(),
+                cash_entry("2024-03-01", micro(1), Some(bad))
+            )
+            .await,
+            TransferError::Account(AccountError::ExchangeRateNotPositive)
+        ));
+    }
+    assert!(matches!(
+        refused(
+            from.clone(),
+            to.clone(),
+            cash_entry(
+                "2024-03-01",
+                micro(1),
+                Some(folioneer_lib::shared::domain::amount::LARGEST_AMOUNT + 1)
+            )
+        )
+        .await,
+        TransferError::Account(AccountError::AmountOutOfRange)
+    ));
+    assert!(matches!(
+        refused(
+            from.clone(),
+            to.clone(),
+            cash_entry("not-a-date", micro(1), rate)
+        )
+        .await,
+        TransferError::Account(AccountError::InvalidDate)
+    ));
+    assert!(matches!(
+        refused(
+            from.clone(),
+            to.clone(),
+            cash_entry("2999-01-01", micro(1), rate)
+        )
+        .await,
+        TransferError::Account(AccountError::DateInFuture)
+    ));
+    assert!(matches!(
+        refused(
+            from.clone(),
+            to.clone(),
+            cash_entry("1899-12-31", micro(1), rate)
+        )
+        .await,
+        TransferError::Account(AccountError::DateTooOld)
+    ));
+    // TRF-073 — within the sending account's cash, as the guard judges it on its date.
+    assert!(matches!(
+        refused(from.clone(), to.clone(), cash_entry("2024-03-01", micro(10_001), rate)).await,
+        TransferError::Account(AccountError::InsufficientCash { current_balance_micros, .. })
+            if current_balance_micros == micro(10_000)
+    ));
+    assert!(matches!(
+        refused(
+            from.clone(),
+            to.clone(),
+            cash_entry("2023-12-31", micro(1), rate)
+        )
+        .await,
+        TransferError::Account(AccountError::InsufficientCash {
+            current_balance_micros: 0,
+            ..
+        })
+    ));
+
+    assert_eq!(journal_of(&ctx, &from).await.len(), 1, "nothing persists");
+    assert_eq!(journal_of(&ctx, &to).await.len(), 1, "nothing persists");
+}
+
+// TRF-072A — recording, correcting and removing a cash transfer each publish
+// `TransactionUpdated` once.
+#[tokio::test]
+async fn trf_072a_a_cash_transfer_is_announced_once() {
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "EUR").await;
+    let mut events = ctx.bus.subscribe();
+    let updates = |events: Vec<Event>| {
+        events
+            .iter()
+            .filter(|event| **event == Event::TransactionUpdated)
+            .count()
+    };
+
+    let sides = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+    assert_eq!(updates(events.drain()), 1);
+
+    let transfer_id = sides[0].transfer_id.clone().unwrap();
+    ctx.transfer
+        .correct_cash_transfer(&transfer_id, cash_entry("2024-03-02", micro(200), None))
+        .await
+        .unwrap();
+    assert_eq!(updates(events.drain()), 1);
+
+    ctx.transfer.cancel_transfer(&transfer_id).await.unwrap();
+    assert_eq!(updates(events.drain()), 1);
+}
+
+// TRF-073 / CSH-082 — in each account's cash guard the transfer out is a debit and the
+// transfer in a credit of their day: the cash received funds a withdrawal of its day
+// entered before it, and a transfer dated back cannot leave a later day short.
+#[tokio::test]
+async fn trf_073_each_side_is_in_its_accounts_cash_guard() {
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "EUR").await;
+    ctx.recording
+        .record_withdrawal(&to, "2024-03-01".to_string(), micro(10_000), None)
+        .await
+        .unwrap();
+    ctx.transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-10", micro(500), None))
+        .await
+        .unwrap();
+    ctx.recording
+        .record_withdrawal(&to, "2024-03-10".to_string(), micro(500), None)
+        .await
+        .expect("the cash received funds the withdrawal");
+    assert_eq!(cash(&ctx, &to).await, 0);
+    // The credit of the day comes before its debit, whichever was entered first: a
+    // withdrawal a deposit funded stays funded by a transfer in entered after it.
+    let deposit = ctx
+        .recording
+        .record_deposit(&to, "2024-03-12".to_string(), micro(300), None)
+        .await
+        .unwrap();
+    ctx.recording
+        .record_withdrawal(&to, "2024-03-12".to_string(), micro(300), None)
+        .await
+        .unwrap();
+    ctx.transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-12", micro(300), None))
+        .await
+        .unwrap();
+    ctx.account_service
+        .cancel_transaction(&to, &deposit.id)
+        .await
+        .expect("the transfer in, entered last, funds the withdrawal of its day");
+    assert_eq!(cash(&ctx, &to).await, 0);
+
+    ctx.recording
+        .record_withdrawal(&from, "2024-03-20".to_string(), micro(9_100), None)
+        .await
+        .unwrap();
+    let refused = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-05", micro(200), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        refused,
+        TransferError::Account(AccountError::InsufficientCash { current_balance_micros, .. })
+            if current_balance_micros == micro(9_000)
+    ));
+    assert_eq!(cash(&ctx, &from).await, micro(100));
+}
+
+// TRF-074 — a cash transfer's date, amount, rate and note are corrected as one, its sides
+// and its accounts kept; a correction that names no rate takes the stored rate of its date
+// again; one that would leave an account short is refused and the transfer left as it was.
+#[tokio::test]
+async fn trf_074_a_cash_transfer_is_corrected_as_one() {
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "USD").await;
+    for (date, rate) in [("2024-02-20", 1_100_000), ("2024-03-05", 1_200_000)] {
+        ctx.currency_service
+            .record_currency_rate("EUR".to_string(), "USD".to_string(), date.to_string(), rate)
+            .await
+            .unwrap();
+    }
+    let recorded = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+    let transfer_id = recorded[0].transfer_id.clone().unwrap();
+
+    let corrected = ctx
+        .transfer
+        .correct_cash_transfer(
+            &transfer_id,
+            CashTransferEntry {
+                date: "2024-03-10".to_string(),
+                amount: micro(500),
+                exchange_rate: None,
+                note: None,
+            },
+        )
+        .await
+        .unwrap();
+
+    for kind in [TransactionType::TransferOut, TransactionType::TransferIn] {
+        let (before, after) = (part(&recorded, kind), part(&corrected, kind));
+        assert_eq!(after.id, before.id, "the side keeps its identity");
+        assert_eq!(after.account_id, before.account_id);
+        assert_eq!(after.date, "2024-03-10");
+        assert_eq!(after.note, None);
+    }
+    let inn = part(&corrected, TransactionType::TransferIn);
+    assert_eq!(
+        inn.exchange_rate, 1_200_000,
+        "the stored rate of the new date"
+    );
+    assert_eq!(inn.total_amount, micro(600));
+    assert_eq!(cash(&ctx, &from).await, micro(9_500));
+    assert_eq!(cash(&ctx, &to).await, micro(10_600));
+    assert_eq!(journal_of(&ctx, &from).await.len(), 2);
+    assert_eq!(journal_of(&ctx, &to).await.len(), 2);
+
+    // The receiving account spends what it got; a smaller transfer would leave it short.
+    ctx.recording
+        .record_withdrawal(&to, "2024-03-15".to_string(), micro(10_600), None)
+        .await
+        .unwrap();
+    let refused = ctx
+        .transfer
+        .correct_cash_transfer(
+            &transfer_id,
+            cash_entry("2024-03-10", micro(400), Some(1_200_000)),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        refused,
+        TransferError::Account(AccountError::InsufficientCash { .. })
+    ));
+    // The sending account never held that much on the date.
+    let refused = ctx
+        .transfer
+        .correct_cash_transfer(
+            &transfer_id,
+            cash_entry("2024-03-10", micro(10_001), Some(1_200_000)),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        refused,
+        TransferError::Account(AccountError::InsufficientCash { current_balance_micros, .. })
+            if current_balance_micros == micro(10_000)
+    ));
+    assert_eq!(cash(&ctx, &from).await, micro(9_500), "left as it was");
+    assert_eq!(cash(&ctx, &to).await, 0);
+
+    let unknown = ctx
+        .transfer
+        .correct_cash_transfer("nothing", cash_entry("2024-03-10", micro(1), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        unknown,
+        TransferError::Account(AccountError::TransferNotFound)
+    ));
+}
+
+// TRF-074 / TRF-031 — a cash transfer is corrected by its own correction only: not as a
+// transfer of an asset, not side by side; and a transfer of an asset is not a cash transfer.
+#[tokio::test]
+async fn trf_074_a_cash_transfer_is_corrected_by_its_own_correction() {
+    let ctx = build_ctx().await;
+    let (from, to, asset) = seed(&ctx, "EUR").await;
+    let sides = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+    let transfer_id = sides[0].transfer_id.clone().unwrap();
+
+    let refused = ctx
+        .transfer
+        .correct_transfer(&transfer_id, figures(micro(1), micro(1), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        refused,
+        TransferError::UseCase(TransferTask::TransferOfCash)
+    ));
+    let out = part(&sides, TransactionType::TransferOut);
+    let refused = ctx
+        .recording
+        .correct_transaction(
+            &from,
+            &out.id,
+            out.date.clone(),
+            micro(1),
+            micro(1),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(refused, AccountError::PartOfTransfer));
+
+    let of_an_asset = ctx
+        .transfer
+        .record_transfer(&from, &to, asset, figures(micro(4), micro(4), None))
+        .await
+        .unwrap();
+    let refused = ctx
+        .transfer
+        .correct_cash_transfer(
+            of_an_asset[0].transfer_id.as_deref().unwrap(),
+            cash_entry("2024-03-01", micro(1), None),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        refused,
+        TransferError::Account(AccountError::TransferNotFound)
+    ));
+    assert_eq!(
+        cash(&ctx, &from).await,
+        micro(9_200),
+        "500 bought, 300 sent"
+    );
+}
+
+// TRF-075 — removing either side removes both, through the transfer's cancellation or a
+// side's deletion; the removal is refused, and nothing removed, when the receiving account
+// would be short on any day.
+#[tokio::test]
+async fn trf_075_a_cash_transfer_is_removed_as_one() {
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "EUR").await;
+    let first = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+    ctx.transfer
+        .cancel_transfer(first[0].transfer_id.as_deref().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(cash(&ctx, &from).await, micro(10_000));
+    assert_eq!(cash(&ctx, &to).await, micro(10_000));
+    assert_eq!(journal_of(&ctx, &from).await.len(), 1);
+    assert_eq!(journal_of(&ctx, &to).await.len(), 1);
+
+    let second = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+    let inn = part(&second, TransactionType::TransferIn);
+    ctx.recording
+        .record_withdrawal(&to, "2024-03-02".to_string(), micro(10_200), None)
+        .await
+        .unwrap();
+    for (account_id, side) in [
+        (&from, part(&second, TransactionType::TransferOut)),
+        (&to, inn),
+    ] {
+        let refused = ctx
+            .account_service
+            .cancel_transaction(account_id, &side.id)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                refused,
+                AccountError::InsufficientCash { current_balance_micros, .. }
+                    if current_balance_micros == micro(10_000)
+            ),
+            "{refused:?}"
+        );
+    }
+    assert_eq!(cash(&ctx, &from).await, micro(9_700), "nothing is removed");
+    assert_eq!(cash(&ctx, &to).await, micro(100));
+
+    ctx.recording
+        .record_deposit(&to, "2024-03-02".to_string(), micro(200), None)
+        .await
+        .unwrap();
+    ctx.account_service
+        .cancel_transaction(&to, &inn.id)
+        .await
+        .expect("a side's deletion removes both");
+    assert_eq!(cash(&ctx, &from).await, micro(10_000));
+    assert_eq!(cash(&ctx, &to).await, 0);
+    assert!(matches!(
+        ctx.transfer
+            .cancel_transfer(second[0].transfer_id.as_deref().unwrap())
+            .await,
+        Err(TransferError::Account(AccountError::TransferNotFound))
+    ));
+}
+
+// TRF-075A — deleting an account removes its side; the side left stays with its figures
+// and its type, is no longer corrected nor read as a transfer, carries no other account,
+// is no flow of the portfolio (TRF-076B), and its removal removes it alone.
+#[tokio::test]
+async fn trf_075a_an_account_removed_leaves_the_other_side() {
+    use folioneer_lib::context::account::JournalFilter;
+
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "EUR").await;
+    let sides = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+    let transfer_id = sides[0].transfer_id.clone().unwrap();
+    ctx.deletion.delete_account(&from).await.unwrap();
+
+    let left = journal_of(&ctx, &to).await;
+    let inn = part(&left, TransactionType::TransferIn);
+    assert_eq!((inn.quantity, inn.total_amount), (micro(300), micro(300)));
+    assert_eq!(cash(&ctx, &to).await, micro(10_300));
+    assert!(matches!(
+        ctx.transfer
+            .correct_cash_transfer(&transfer_id, cash_entry("2024-03-01", micro(1), None))
+            .await,
+        Err(TransferError::Account(AccountError::TransferNotFound))
+    ));
+    assert!(matches!(
+        ctx.transfer.get_transfer(&transfer_id).await,
+        Err(TransferError::Account(AccountError::TransferNotFound))
+    ));
+    let journal = ctx
+        .account_service
+        .get_account_journal(&to, &JournalFilter::default())
+        .await
+        .unwrap();
+    assert!(journal
+        .rows
+        .iter()
+        .all(|row| row.transfer_account_id.is_none()));
+
+    // TRF-076B — the side left alone is no flow of the portfolio: the account's own
+    // deposit is its only money in.
+    let performance = GlobalPerformanceUseCase::new(
+        ctx.account_service.clone(),
+        ctx.asset_service.clone(),
+        ctx.currency_service.clone(),
+    )
+    .get_global_performance(None, None)
+    .await
+    .unwrap();
+    let year = performance
+        .yearly
+        .iter()
+        .find(|row| row.year == 2024)
+        .expect("2024 row");
+    assert_eq!((year.cash_flow, year.asset_flow), (micro(10_000), 0));
+    assert_eq!(year.end_value, micro(10_300));
+
+    ctx.account_service
+        .cancel_transaction(&to, &inn.id)
+        .await
+        .expect("removed alone");
+    assert_eq!(cash(&ctx, &to).await, micro(10_000));
+}
+
+// TRF-077 — a cash transfer is read as a transfer: its accounts, the sending side's Cash
+// Asset, the cash sent — its quantity and its cost —, the cash received, its date, rate and
+// note; in the journals each side names the other account and moves its cash (TXL-060).
+#[tokio::test]
+async fn trf_077_a_cash_transfer_is_read_as_a_transfer() {
+    use folioneer_lib::context::account::JournalFilter;
+
+    let ctx = build_ctx().await;
+    let (from, to) = cash_accounts(&ctx, "USD").await;
+    let sides = ctx
+        .transfer
+        .record_cash_transfer(
+            &from,
+            &to,
+            cash_entry("2024-03-01", micro(300), Some(1_100_000)),
+        )
+        .await
+        .unwrap();
+    let transfer_id = sides[0].transfer_id.clone().unwrap();
+
+    let read = ctx.transfer.get_transfer(&transfer_id).await.unwrap();
+
+    assert_eq!(
+        (read.from_account_id.as_str(), read.to_account_id.as_str()),
+        (from.as_str(), to.as_str())
+    );
+    assert_eq!(read.asset_id, "system-cash-eur");
+    assert_eq!(read.date, "2024-03-01");
+    assert_eq!(
+        (read.quantity_sent, read.cost, read.quantity_received),
+        (micro(300), micro(300), micro(330))
+    );
+    assert_eq!(read.exchange_rate, 1_100_000);
+    assert_eq!(read.note.as_deref(), Some("to the savings"));
+    assert!(matches!(
+        ctx.transfer.get_transfer("nothing").await,
+        Err(TransferError::Account(AccountError::TransferNotFound))
+    ));
+
+    let row_of = |account_id: String, kind: TransactionType| {
+        let accounts = &ctx.account_service;
+        async move {
+            accounts
+                .get_account_journal(&account_id, &JournalFilter::default())
+                .await
+                .unwrap()
+                .rows
+                .into_iter()
+                .find(|row| row.transaction.transaction_type == kind)
+                .expect("the side's row")
+        }
+    };
+    let out = row_of(from.clone(), TransactionType::TransferOut).await;
+    assert_eq!(out.transfer_account_id.as_deref(), Some(to.as_str()));
+    assert_eq!(
+        (out.cash_out, out.cash_in, out.cash_balance),
+        (Some(micro(300)), None, micro(9_700))
+    );
+    let inn = row_of(to.clone(), TransactionType::TransferIn).await;
+    assert_eq!(inn.transfer_account_id.as_deref(), Some(from.as_str()));
+    assert_eq!(
+        (inn.cash_out, inn.cash_in, inn.cash_balance),
+        (None, Some(micro(330)), micro(10_330))
+    );
+}
+
+// TRF-070 — a cash transfer moves no cost: a later write in the sending account re-costs
+// its transfers of assets (TRF-025), never a cash transfer's sides.
+#[tokio::test]
+async fn trf_070_a_later_write_leaves_a_cash_transfers_sides_as_they_are() {
+    let ctx = build_ctx().await;
+    let (from, to, asset) = seed(&ctx, "EUR").await;
+    let sides = ctx
+        .transfer
+        .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
+        .await
+        .unwrap();
+
+    ctx.transfer
+        .record_transfer(&from, &to, asset.clone(), figures(micro(4), micro(4), None))
+        .await
+        .unwrap();
+    ctx.recording
+        .buy_holding(
+            &from,
+            asset,
+            "2024-01-20".to_string(),
+            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+            micro(70),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+
+    for (account_id, kind) in [
+        (&from, TransactionType::TransferOut),
+        (&to, TransactionType::TransferIn),
+    ] {
+        let stored = journal_of(&ctx, account_id).await;
+        let side = stored
+            .iter()
+            .find(|t| t.transaction_type == kind && t.asset_id == "system-cash-eur")
+            .expect("the cash side");
+        let recorded = part(&sides, kind);
+        assert_eq!(
+            (side.quantity, side.total_amount, side.unit_price),
+            (
+                recorded.quantity,
+                recorded.total_amount,
+                recorded.unit_price
+            )
+        );
+        assert!(side.carried_lots.is_empty());
+    }
 }

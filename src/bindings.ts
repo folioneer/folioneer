@@ -1107,6 +1107,28 @@ async cancelTransfer(transferId: string) : Promise<Result<null, TransferError>> 
 }
 },
 /**
+ * Records a cash transfer between two accounts (TRF-070 to TRF-072); returns its two sides.
+ */
+async recordCashTransfer(dto: CashTransferDTO) : Promise<Result<Transaction[], TransferError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("record_cash_transfer", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Corrects a cash transfer as one operation (TRF-074); returns its two sides.
+ */
+async correctCashTransfer(dto: CorrectCashTransferDTO) : Promise<Result<Transaction[], TransferError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("correct_cash_transfer", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * A transfer read as one from its parts (TRF-060).
  */
 async getTransfer(transferId: string) : Promise<Result<TransferView, TransferError>> {
@@ -1646,9 +1668,9 @@ event: "event"
 
 /** user-defined constants **/
 
+export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
-export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 
 /** user-defined types **/
 
@@ -3097,6 +3119,35 @@ external_provider: boolean;
  */
 distribution_channel: string | null }
 /**
+ * Parameters for recording a cash transfer (TRF-071).
+ */
+export type CashTransferDTO = { 
+/**
+ * The account the cash leaves.
+ */
+from_account_id: string; 
+/**
+ * The account the cash reaches — another one of the same profile.
+ */
+to_account_id: string; 
+/**
+ * Business date (YYYY-MM-DD).
+ */
+date: string; 
+/**
+ * The amount sent, in the sending account's currency (micros, strictly positive).
+ */
+amount_micros: number; 
+/**
+ * Rate from the sending account's currency to the receiving one's (micros); `null`
+ * takes the stored rate of the date (TRF-072).
+ */
+exchange_rate: number | null; 
+/**
+ * Optional note, carried by both sides.
+ */
+note: string | null }
+/**
  * An agent asking the owner to change a transaction the owner typed (AGT-087).
  */
 export type ChangeRequest = { 
@@ -3217,6 +3268,30 @@ export type ConflictNoticeKind =
  * Two records ended up sharing the same display name.
  */
 "DuplicateName"
+/**
+ * Parameters for correcting a cash transfer (TRF-074); its accounts are fixed.
+ */
+export type CorrectCashTransferDTO = { 
+/**
+ * The cash transfer corrected.
+ */
+transfer_id: string; 
+/**
+ * Corrected business date (YYYY-MM-DD).
+ */
+date: string; 
+/**
+ * Corrected amount sent (micros).
+ */
+amount_micros: number; 
+/**
+ * Corrected rate (micros); `null` takes the stored rate of the date again (TRF-074).
+ */
+exchange_rate: number | null; 
+/**
+ * Corrected note.
+ */
+note: string | null }
 /**
  * Parameters for correcting a share exchange (SHX-030); its account and assets are fixed.
  */
@@ -7582,11 +7657,13 @@ export type TransactionType =
 /**
  * The sending side of a transfer: the quantity received leaves at its weighted-average
  * cost, the cost it moves; no cash moves and nothing is realised (TRF-020, TRF-023).
+ * Of a cash transfer: the cash sent leaves the Cash Holding (TRF-072).
  */
 "TransferOut" | 
 /**
  * The receiving side of a transfer: the quantity received enters at the cost the
- * transfer out moved, converted at its recorded rate (TRF-020, TRF-022).
+ * transfer out moved, converted at its recorded rate (TRF-020, TRF-022). Of a cash
+ * transfer: the cash received enters the Cash Holding (TRF-072).
  */
 "TransferIn" | 
 /**
@@ -7736,11 +7813,14 @@ export type TransferTask =
  */
 { code: "ArchivedAsset" } | 
 /**
- * The asset is a Cash Asset — cash moves by a withdrawal and a deposit (TRF-010).
+ * The asset is a Cash Asset — cash moves between two accounts by a cash transfer
+ * (TRF-010, TRF-070).
  */
 { code: "TransferOfCash" }
 /**
- * A transfer read as one from its parts (TRF-060): it is not stored on its own.
+ * A transfer read as one from its parts (TRF-060): it is not stored on its own. A cash
+ * transfer is read the same way (TRF-077): its asset is the sending account's Cash Asset,
+ * its quantities the cash sent and the cash received, its cost the amount sent.
  */
 export type TransferView = { 
 /**
@@ -7765,11 +7845,12 @@ asset_id: string;
 date: string; 
 /**
  * What left the sending account: the transfer out's quantity plus its fee in kind's
- * (TRX-024).
+ * (TRX-024); given as decimal text at the asset's scale (TRX-024B).
  */
 quantity_sent: string; 
 /**
- * What reached the receiving account: the transfer in's quantity (TRX-024).
+ * What reached the receiving account: the transfer in's quantity (TRX-024); given as
+ * decimal text at the asset's scale (TRX-024B).
  */
 quantity_received: string; 
 /**

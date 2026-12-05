@@ -58,9 +58,11 @@ pub enum TransactionType {
     WriteOff,
     /// The sending side of a transfer: the quantity received leaves at its weighted-average
     /// cost, the cost it moves; no cash moves and nothing is realised (TRF-020, TRF-023).
+    /// Of a cash transfer: the cash sent leaves the Cash Holding (TRF-072).
     TransferOut,
     /// The receiving side of a transfer: the quantity received enters at the cost the
-    /// transfer out moved, converted at its recorded rate (TRF-020, TRF-022).
+    /// transfer out moved, converted at its recorded rate (TRF-020, TRF-022). Of a cash
+    /// transfer: the cash received enters the Cash Holding (TRF-072).
     TransferIn,
     /// The given side of a share exchange: the quantity given leaves the holding at its cost,
     /// the cost given up; no cash moves and nothing is realized (SHX-020).
@@ -890,6 +892,52 @@ impl Transaction {
             spin_off_percentage: None,
             operation_group_id: None,
         })
+    }
+
+    /// Factory: one side of the cash transfer `transfer_id` (TRF-070): `amount` of the
+    /// account's Cash Asset on its date, at a unit price of one (EXP-031), its cost the
+    /// amount. `exchange_rate` is the rate a transfer in was converted at, one on a transfer
+    /// out. TRF-071 — the amount is strictly positive and within the Cash Asset's largest
+    /// quantity (TRX-024C); the date and the rate are checked as `new_transfer_side` does.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a side's own figures, each a plain value, as `new_transfer_side` takes them"
+    )]
+    pub fn new_cash_transfer_side(
+        account_id: String,
+        cash_asset_id: String,
+        transaction_type: TransactionType,
+        date: String,
+        amount: i64,
+        exchange_rate: i64,
+        note: Option<String>,
+        transfer_id: String,
+    ) -> StdResult<Self, AccountError> {
+        if amount <= 0 {
+            return Err(AccountError::AmountNotPositive);
+        }
+        let mut side = Self::new_transfer_side(
+            account_id,
+            cash_asset_id,
+            transaction_type,
+            date,
+            amount,
+            amount,
+            exchange_rate,
+            note,
+            transfer_id,
+        )?;
+        side.unit_price = 1_000_000;
+        Ok(side)
+    }
+
+    /// TRF-070 — whether this is a side of a cash transfer: a transfer in or out of a Cash
+    /// Asset.
+    pub fn is_cash_transfer_side(&self) -> bool {
+        matches!(
+            self.transaction_type,
+            TransactionType::TransferIn | TransactionType::TransferOut
+        ) && crate::core::cash::is_cash_asset(&self.asset_id)
     }
 
     /// Rebuilds a side of a transfer with its identity kept (TRF-030 correction).

@@ -365,6 +365,119 @@ mod tests {
         }
     }
 
+    // TRF-076 — in an account's performance a cash transfer is an asset in/out at the cash
+    // its side moved, in the period's bridge and in the lifetime figures, never a cash
+    // in/out; TRF-076A — and no flow of a position the cash received then buys.
+    #[tokio::test]
+    async fn trf_076_a_cash_transfer_is_an_asset_flow_of_each_account() {
+        use crate::context::account::CashTransferFigures;
+
+        let pool = make_pool().await;
+        let (account_svc, asset_svc) = setup(&pool).await;
+        asset_svc.seed_cash_asset("EUR").await.unwrap();
+        let mut ids = Vec::new();
+        for name in ["Sending", "Receiving"] {
+            let account = account_svc
+                .create(name.to_string(), String::new(), "EUR".to_string(), false)
+                .await
+                .unwrap();
+            ids.push(account.id);
+        }
+        let (sending, receiving) = (ids[0].clone(), ids[1].clone());
+        account_svc
+            .record_deposit(&sending, "2024-02-01".to_string(), 1_000_000_000, None)
+            .await
+            .unwrap();
+        account_svc
+            .record_cash_transfer(
+                &sending,
+                &receiving,
+                CashTransferFigures {
+                    date: "2024-07-01".to_string(),
+                    amount: 300_000_000,
+                    exchange_rate: 1_000_000,
+                    note: None,
+                },
+            )
+            .await
+            .unwrap();
+        let stock = asset_svc
+            .create_asset(CreateAssetDTO {
+                kind: None,
+                name: "Bought With The Cash".to_string(),
+                reference: "BWC".to_string(),
+                isin: None,
+                class: crate::context::asset::AssetClass::Stocks,
+                currency: "EUR".to_string(),
+                risk_level: 1,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: None,
+                interest_bearing: false,
+            })
+            .await
+            .unwrap();
+        account_svc
+            .buy_holding(
+                &receiving,
+                stock.id.clone(),
+                "2024-08-01".to_string(),
+                from_surface(2_000_000),
+                100_000_000,
+                1_000_000,
+                0,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        let uc = AccountPerformanceUseCase::new(
+            account_svc,
+            asset_svc,
+            make_currency_service_with_no_rate(),
+        );
+        let year_2024 = |response: AccountPerformanceResponse| {
+            response
+                .yearly
+                .into_iter()
+                .find(|period| period.year == 2024)
+                .expect("2024 row")
+        };
+
+        let sent = year_2024(uc.get_account_performance(&sending, None).await.unwrap());
+        assert_eq!(
+            (sent.cash_flow, sent.asset_flow, sent.end_value),
+            (1_000_000_000, -300_000_000, 700_000_000)
+        );
+        assert_eq!(sent.since_inception.as_ref().expect("lifetime").gain, 0);
+
+        let received = year_2024(uc.get_account_performance(&receiving, None).await.unwrap());
+        assert_eq!(
+            (received.cash_flow, received.asset_flow, received.end_value),
+            (0, 300_000_000, 300_000_000)
+        );
+        assert_eq!(
+            received.since_inception.as_ref().expect("lifetime").gain,
+            0,
+            "the cash received is brought in, not earned"
+        );
+
+        let position = year_2024(
+            uc.get_account_performance(&receiving, Some(&stock.id))
+                .await
+                .unwrap(),
+        );
+        assert_eq!(
+            (position.cash_flow, position.asset_flow),
+            (200_000_000, 0),
+            "the purchase alone"
+        );
+        assert_eq!(
+            position.since_inception.as_ref().expect("lifetime").gain,
+            0,
+            "the position's lifetime figures count the purchase alone (PRF-083)"
+        );
+    }
+
     // PRF-030 / PRF-031 — gain = end − start − net_flow; for a single deposit period:
     // start = 0 (first period), net_flow = deposit, end = deposit → gain = 0
     #[tokio::test]

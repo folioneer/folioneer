@@ -1163,6 +1163,85 @@ async fn shx_051_a_share_exchange_is_the_other_devices() {
     );
 }
 
+// TRF-078 — a cash transfer recorded on one device is the other's: its two sides, read as
+// one, and each account's cash; its correction and its removal follow.
+#[tokio::test]
+async fn trf_078_a_cash_transfer_is_the_other_devices() {
+    use folioneer_lib::context::account::{AccountError, CashTransferFigures};
+
+    let dir = tempfile::tempdir().unwrap();
+    let (desktop, laptop, account_id, _) = two_devices_sharing(dir.path()).await;
+    let savings = desktop
+        .account_service
+        .create("Savings".into(), String::new(), "USD".into(), false)
+        .await
+        .unwrap()
+        .id;
+    let figures = |amount: i64| CashTransferFigures {
+        date: "2026-02-01".into(),
+        amount,
+        exchange_rate: 1_000_000,
+        note: Some("Moved".into()),
+    };
+    let sides = desktop
+        .account_service
+        .record_cash_transfer(&account_id, &savings, figures(300_000_000))
+        .await
+        .unwrap();
+    let id = sides[0].transfer_id.clone().expect("linked");
+    let cash_on_laptop = |account_id: String| {
+        let accounts = &laptop.account_service;
+        async move {
+            accounts
+                .get_holding_by_account_asset(&account_id, "system-cash-usd")
+                .await
+                .unwrap()
+                .map_or(0, |holding| holding.quantity)
+        }
+    };
+
+    desktop.orchestrator.sync_now().await.unwrap();
+    laptop.orchestrator.sync_now().await.unwrap();
+
+    let on_desktop = desktop.account_service.transfer_view(&id).await.unwrap();
+    let on_laptop = laptop.account_service.transfer_view(&id).await.unwrap();
+    assert_eq!(on_laptop, on_desktop);
+    assert_eq!(
+        (on_laptop.quantity_sent, on_laptop.quantity_received),
+        (300_000_000, 300_000_000)
+    );
+    assert_eq!(cash_on_laptop(account_id.clone()).await, 700_000_000);
+    assert_eq!(cash_on_laptop(savings.clone()).await, 300_000_000);
+
+    desktop
+        .account_service
+        .correct_cash_transfer(&id, figures(200_000_000))
+        .await
+        .unwrap();
+    desktop.orchestrator.sync_now().await.unwrap();
+    laptop.orchestrator.sync_now().await.unwrap();
+    assert_eq!(
+        laptop
+            .account_service
+            .transfer_view(&id)
+            .await
+            .unwrap()
+            .quantity_sent,
+        200_000_000
+    );
+    assert_eq!(cash_on_laptop(savings.clone()).await, 200_000_000);
+
+    desktop.account_service.cancel_transfer(&id).await.unwrap();
+    desktop.orchestrator.sync_now().await.unwrap();
+    laptop.orchestrator.sync_now().await.unwrap();
+    assert!(matches!(
+        laptop.account_service.transfer_view(&id).await,
+        Err(AccountError::TransferNotFound)
+    ));
+    assert_eq!(cash_on_laptop(account_id).await, 1_000_000_000);
+    assert_eq!(cash_on_laptop(savings).await, 0);
+}
+
 // PFL-060 — a profile created and an account moved into it on one device are the other's;
 // the default profile, never published unnamed, is on both.
 #[tokio::test]

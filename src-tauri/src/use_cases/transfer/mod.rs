@@ -1,4 +1,5 @@
-//! Transfer use case: a holding moved from one account to another at its cost (TRF).
+//! Transfer use case: a holding moved from one account to another at its cost, or cash
+//! moved from one account's cash to another's (TRF).
 //!
 //! Checks the asset in the asset context and resolves the default rate in the currency
 //! context, then lets the account context place both sides in one write.
@@ -17,5 +18,5 @@ mod replacement;
 #[cfg(feature = "app")]
 pub use api::*;
 pub use error::{TransferError, TransferTask};
-pub use orchestrator::{AgentTransferError, TransferFigures, TransferUseCase};
+pub use orchestrator::{AgentTransferError, CashTransferEntry, TransferFigures, TransferUseCase};
 pub use replacement::{Replacement, ReplacementError};

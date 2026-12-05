@@ -252,6 +252,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             transfer::record_transfer,
             transfer::correct_transfer,
             transfer::cancel_transfer,
+            transfer::record_cash_transfer,
+            transfer::correct_cash_transfer,
             transfer::get_transfer,
             transfer::get_transfer_rate,
             share_exchange::record_share_exchange,

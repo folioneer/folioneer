@@ -3149,6 +3149,75 @@ mod tests {
         assert_eq!(before_the_deposit.total_capital_brought_in, 50_000_000_000);
     }
 
+    // TRF-076 / ACD-053, ACD-058 — a cash transfer is never in the net cash input; the
+    // capital brought in counts it as a transfer, at the cash each side moved: 1 000
+    // deposited and 300 sent leave 700 brought in, and bring 300 into the other account.
+    #[tokio::test]
+    async fn trf_076_the_capital_brought_in_counts_a_cash_transfer() {
+        use crate::context::account::CashTransferFigures;
+
+        let pool = make_pool().await;
+        let (account_svc, asset_svc) = setup(&pool).await;
+        let sending = make_eur_account(&account_svc).await;
+        let receiving = account_svc
+            .create(
+                "Receiving".to_string(),
+                String::new(),
+                "EUR".to_string(),
+                false,
+            )
+            .await
+            .unwrap();
+        asset_svc.seed_cash_asset("EUR").await.unwrap();
+        let today = Local::now().date_naive();
+        account_svc
+            .record_deposit(
+                &sending.id,
+                iso(today - chrono::Duration::days(30)),
+                1_000_000_000,
+                None,
+            )
+            .await
+            .unwrap();
+        account_svc
+            .record_cash_transfer(
+                &sending.id,
+                &receiving.id,
+                CashTransferFigures {
+                    date: iso(today - chrono::Duration::days(10)),
+                    amount: 300_000_000,
+                    exchange_rate: 1_000_000,
+                    note: None,
+                },
+            )
+            .await
+            .unwrap();
+
+        let uc = AccountDetailsUseCase::new(
+            account_svc,
+            asset_svc,
+            make_currency_service_with_no_rate(),
+        );
+        let sent = uc.get_account_details(&sending.id, None).await.unwrap();
+        assert_eq!(
+            (sent.total_net_cash_input, sent.total_capital_brought_in),
+            (1_000_000_000, 700_000_000)
+        );
+        let received = uc.get_account_details(&receiving.id, None).await.unwrap();
+        assert_eq!(
+            (
+                received.total_net_cash_input,
+                received.total_capital_brought_in
+            ),
+            (0, 300_000_000)
+        );
+        let before_the_transfer = uc
+            .get_account_details(&sending.id, Some(&iso(today - chrono::Duration::days(20))))
+            .await
+            .unwrap();
+        assert_eq!(before_the_transfer.total_capital_brought_in, 1_000_000_000);
+    }
+
     // #649 / ACD-058, TRF-026 (owner, 2026-10-25) — a transfer in brings its cost in, a
     // transfer out takes its cost out: positions costing 1 000, 4 of 10 units sent, bring in
     // 600 on the sending account and 400 on the receiving one, as PRF-035 counts them.
