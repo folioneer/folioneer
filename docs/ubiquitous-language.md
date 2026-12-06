@@ -12,7 +12,9 @@ The authoritative dictionary of domain terms for this project.
 - The AI agent MUST NOT invent or assume domain terms — propose and wait for confirmation.
 - Terms marked `proposed` await the user's validation; `confirmed` terms are validated.
 - Once confirmed, the term MUST be used consistently everywhere (code, comments, specs, logs).
-- An entry is a term of the domain's ubiquitous language, in the DDD sense: a name the code is built from — a type, a method, a variable, a table. A word a screen shows is not one: the screens' wording belongs to their mocks and the locale files (owner, 2026-11-29).
+- An entry is a business noun: a thing, a state or an event of the user's world, which the code, its methods and the contracts derive their names from (owner, 2026-12-06).
+- Not an entry: a method, command, operation or event name of the code, built from confirmed terms; a plain combination of confirmed terms; a sentence or a word a screen shows, which belongs to its mocks and the locale files — a translation key may derive from a term (owner, 2026-11-29, 2026-12-06).
+- An agent proposes an entry only for a new business noun.
 
 ---
 
@@ -286,26 +288,6 @@ An asset that breaks a rule of its kind, or is the same as another, because it e
 
 ---
 
-## Aggregate Root Methods (Account)
-
-| Name                       | Intent                                                                                                  | Status    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------- | --------- |
-| `buy_holding`              | Record a purchase of an asset into the account                                                          | confirmed |
-| `sell_holding`             | Record a sale of an asset from the account                                                              | confirmed |
-| `correct_transaction`      | Correct the fields of an existing transaction (cascades VWAP/P&L recalculation on the affected holding) | confirmed |
-| `cancel_transaction`       | Delete an existing transaction (cascades VWAP/P&L recalculation or holding removal)                     | confirmed |
-| `open_holding`             | Seed an existing position with a quantity and total cost at a given date, without full purchase history | confirmed |
-| `place_transfer_parts`     | Put a transfer's parts in this account, replayed and checked (TRF-020, TRF-030)                         | confirmed |
-| `remove_transfer_parts`    | Take a transfer's parts out of this account (TRF-040)                                                   | confirmed |
-| `place_cash_transfer_side` | Put a cash transfer's side in this account, its cash replayed and checked (TRF-072, TRF-074)            | proposed  |
-| `restate_transfers_out`    | Re-read the cost of this account's transfers out after an earlier change (TRF-025)                      | confirmed |
-| `restate_share_exchanges`  | Re-read the figures of this account's share exchanges after an earlier change (SHX-025)                 | confirmed |
-| `place_share_exchange`     | Place the parts of a share exchange in this account, checked and replayed (SHX-010 to SHX-023)          | confirmed |
-| `remove_share_exchange`    | Remove every part of a share exchange, its holdings and cash replayed (SHX-040)                         | confirmed |
-| `share_exchange_parts`     | The parts of a share exchange this account holds (SHX entity)                                           | confirmed |
-| `recost_transfer_in`       | Set a transfer in to the cost its transfer out now takes (TRF-025)                                      | confirmed |
-| `transfer_parts`           | The parts of a transfer this account holds (TRF entity)                                                 | confirmed |
-
 ## Transaction Types
 
 | Name                    | Intent                                                                                                                                                                    | Status    |
@@ -463,31 +445,6 @@ The currency every figure spanning accounts is reported in — the portfolio tot
 
 > Status: confirmed
 
-## Connection Context (introduced by KEY spec)
-
----
-
-## Domain Events
-
-The `…Updated` events are raised by changes made on this device. Changes applied from the user's other devices are announced together, by `SyncCompleted`.
-
-| Name                       | Raised by              | Intent                                                                                                                                                                                      | Status    |
-| -------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `AccountUpdated`           | Account BC             | Any state change in the account or its holdings                                                                                                                                             | confirmed |
-| `TransactionUpdated`       | Account BC             | A holding or transaction was created, updated, or cancelled                                                                                                                                 | confirmed |
-| `AssetUpdated`             | Asset BC               | Any state change in an asset or category                                                                                                                                                    | confirmed |
-| `CategoryUpdated`          | Asset BC               | Any state change in a category                                                                                                                                                              | confirmed |
-| `AssetPriceUpdated`        | Asset BC               | An AssetPrice record was created, updated, or deleted                                                                                                                                       | confirmed |
-| `AssetPriceFetchCompleted` | Asset price fetch task | A fetch task finished; carries `ok` / `skipped` counts plus the list of assets it could not price so the UI can summarize the outcome and offer manual entry                                | confirmed |
-| `CurrencyRateUpdated`      | Currency BC            | A currency rate was recorded, updated, or deleted                                                                                                                                           | confirmed |
-| `CurrencyPairUpdated`      | Currency BC            | A currency pair was declared on this device                                                                                                                                                 | confirmed |
-| `FeeScheduleUpdated`       | Account BC             | A fee schedule was created, changed, paused, resumed or deleted                                                                                                                             | confirmed |
-| `HoldingNoteUpdated`       | Account BC             | A holding note was written or deleted on this device                                                                                                                                        | confirmed |
-| `SyncCompleted`            | Sync BC                | A sync applied changes from the user's other devices, or changed this device's sync failures, paused state, or number of changes held back or undismissed conflict notices; carries nothing | confirmed |
-| `AgentConnectionChanged`   | AI agent connection    | An AI agent asked to connect, was answered, connected, called a tool or left, or the owner switched the setting; carries nothing                                                            | confirmed |
-
----
-
 ## Asset Web Lookup
 
 ### OpenFIGI Lookup
@@ -505,14 +462,6 @@ reference (ISIN or ticker), currency, and asset class of a candidate instrument 
 to pre-fill the Add Asset form.
 
 > Status: confirmed
-
-## Asset Web Lookup Command
-
-| Name           | Intent                                                                                                             | Status    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------ | --------- |
-| `lookup_asset` | Query OpenFIGI with a name, ticker, or ISIN and return up to 10 `AssetLookupResult` values. Errors: `NetworkError` | confirmed |
-
----
 
 ## Management Fee Domain Concepts (introduced by FEE spec)
 
@@ -603,17 +552,6 @@ Recording every trading-day close from the day before the last successful schedu
 A third-party HTTP service that returns current asset prices and their daily-close history, with no credential asked of the user. A build offers a list of them and each computer chooses one or none; with none it holds only prices typed by hand or recorded by an agent.
 
 > Status: confirmed
-
----
-
-## Asset Price Service Operations
-
-| Name                 | Intent                                                                                                                                                                                | Status    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `record_asset_price` | Create or overwrite the price for an asset on a given date (upsert by `(asset_id, date)`). Errors: `AssetNotFound`, `NotPositive`, `NonFinite`, `DateInFuture`, `Unknown`             | confirmed |
-| `get_asset_prices`   | Return all recorded prices for an asset, ordered by date descending. Errors: `AssetNotFound`, `Unknown`                                                                               | confirmed |
-| `update_asset_price` | Change the date and/or price of an existing price record; atomic delete-old + upsert-new when date changes. Errors: `NotFound`, `NotPositive`, `NonFinite`, `DateInFuture`, `Unknown` | confirmed |
-| `delete_asset_price` | Remove a specific price record by `(asset_id, date)`. Errors: `NotFound`, `Unknown`                                                                                                   | confirmed |
 
 ---
 
