@@ -2,7 +2,7 @@
 
 Guidance for Claude Code in this repository. It is an index: every rule lives in one home — [`docs/README.md`](docs/README.md) maps them — and this file points there. Code map: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-This project runs daneel's flow (`flow@daneel`) and app (`app@daneel`); its method is the plugins' `method.md` and its loop `app`'s `loop.md`, and this file and the project's documents hold only what is this project's own — how work moves here: [`docs/workflow.md`](docs/workflow.md). Both come from the marketplace tag pinned in `.claude/settings.json` (`DANEEL_REF` in `review.yml` the same); `<flow>` and `<app>` below are their folders, `~/.claude/plugins/cache/daneel/{flow,app}/<version>/`, each plugin's version in its `.claude-plugin/plugin.json`.
+This project runs daneel's flow (`flow@daneel`) and app (`app@daneel`); its method is the plugins' `method.md` and its loop `app`'s `loop.md`, and this file and the project's documents hold only what is this project's own — how work moves here: [`docs/workflow.md`](docs/workflow.md). Both come from the marketplace tag pinned in `.claude/settings.json` (`review.yml` pins the same release, by commit, with its tag in a comment); `<flow>` and `<app>` below are their folders, `~/.claude/plugins/cache/daneel/{flow,app}/<version>/`, each plugin's version in its `.claude-plugin/plugin.json`.
 
 ## Setup
 
@@ -14,7 +14,7 @@ After cloning: `git config core.hooksPath .githooks`, and clone the spec at `doc
 - The **agent** files the issues of every kind (GitHub, the folioneer Project — no commit touches the backlog), does the task end to end and merges on green. No pull request waits for the owner.
 - The **harness** (`just harness` locally, `--coverage` before a first push; the required checks in CI) proves the code.
 
-A question only the owner can answer is never guessed: headless, it goes on the issue with `needs-owner`; in chat, through `AskUserQuestion`, one per call, with the context to answer it cold — before the work, and during it for what that reading could not show (`method.md` § 2). A trivial choice is the agent's, only an ambiguity or a deep choice the owner's; state assumptions and name what is unclear.
+A question only the owner can answer is never guessed: it goes through `AskUserQuestion`, one per call, with the context to answer it cold — before the work, and during it for what that reading could not show (`method.md` § 2). A trivial choice is the agent's, only an ambiguity or a deep choice the owner's; state assumptions and name what is unclear.
 
 What the owner is told rests on what was read. A statement that the code does or does not do something names what was read (the component, the command, the service); a statement about what a system will do next is checked, or given as a guess. A reviewer's or a checker's claim about a screen is read in the component before it is repeated.
 
@@ -36,7 +36,7 @@ What the owner is told rests on what was read. A statement that the code does or
 
 ## Opening and closing a piece of work
 
-**Opening brief** — four lines written before the first edit (first message in chat; headless, at the top of the PR body once it is opened):
+**Opening brief** — four lines written before the first edit (the first message in chat):
 
     **Task**     — the issue (ticket #123) or the request, in one line
     **Scope**    — the commit type and the layers (backend / frontend / E2E / docs / CI)
@@ -47,7 +47,7 @@ What the owner is told rests on what was read. A statement that the code does or
 
 ## Where things are
 
-- **Workflow**: `/app:run-entry` runs one task end to end (`loop.md` § 1); `just run-entry` does it headless. `/flow:plan-batch` proposes the batch; the owner approves it in chat. `/app:run-batch` runs it.
+- **Workflow**: `/app:run-entry` runs one task end to end (`loop.md` § 1). `/flow:plan-batch` proposes the batch; the owner approves it in chat. `/app:run-batch` runs it.
 - **Before implementing**, read the rules for the layers touched (`.claude/rules/` brings them in when a matching file is read; a new file triggers nothing, so this list is the fallback) — backend (`backend-rules`, `error-model`, `backend-patterns`), frontend (`frontend-rules`, `i18n-rules`, `visual-proof-rules`), E2E (`e2e-rules`), any test (`test-rules`), commits (`commit-rules`), a spec, contract or ADR (the `README.md` of `docs/spec/`, `docs/contracts/`, `docs/adr/`). When a rule changes, its doc changes in the same PR.
 - **Source docs** change in the task's PR: a surface's description (`docs/surfaces/`), the contract, an ADR only for a hard technical choice (a functional decision goes in the spec, a domain term in the glossary, a screen's wording in its mocks and the locale files), `ARCHITECTURE.md` for a new module; a failure worth teaching goes beside the rule or the code it explains. The spec (the core's behaviour only) is a clone of its own repository and changes through its gate alone (`docs/workflow.md` § The spec).
 - **Vocabulary**: `docs/ubiquitous-language.md` — confirmed domain terms (what one is: its header) in code, specs, comments and logs; never extend a discrepant one. Give it to every reviewer you launch, with the branch and the spec — never a description of the change.
