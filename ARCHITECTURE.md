@@ -32,6 +32,8 @@ app.rs               the Tauri shell (feature `app`, B46): wires services, use c
 command_line/        the command line (CLI): an interface beside the shell, calling the same use cases without a window
 demo/                the demo (DEM, ADR-026): its dataset, its read-only database, the switch (`in_portfolio!`)
                      every read command goes through, and the guard listing what runs while it is open
+                     — a composition root for the demo's database: it builds the contexts and use cases over
+                     it, and their `api.rs` name it back only for the switch, read once as a command starts
 agent_connection/    the agent connection (AGT, ADR-023): the `--mcp` bridge, which holds no data, the local channel,
                      the owner's consent and the tools the running application serves to an agent
 ../cli/main.rs       `folioneer-cli`, the command line as a console program (installed beside the main one on Windows)
