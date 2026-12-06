@@ -58,8 +58,6 @@ Written to read the same in every repository that works this way.
   Never: lets the allowlist grow.
 - `scripts/rule-homes.py` — one home per rule, one line here per piece. Never: judges
   what a document says.
-- `scripts/review-stop-reason.py` — says in one line why a reviewer session stopped in
-  CI. Never: fails the job it explains.
 - `scripts/commit-check.sh` — refuses a commit that breaks `docs/commit-rules.md`,
   its author included, on a pull request and on `main` since the last release. Never: exempts an
   author other than a bot.

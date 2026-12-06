@@ -79,7 +79,7 @@ _used RECIPE:
 
 # Run a recipe and print one line: its verdict by exit code, with the whole output kept in
 # tmp/<recipe>.log and its end shown on failure (just quiet harness, just quiet test src/lib).
-# Not for a recipe that asks or stays up (dev, run-entry): it would read nothing.
+# Not for a recipe that asks or stays up (dev): it would read nothing.
 quiet RECIPE *ARGS:
     @bash scripts/verdict.sh "$1" just "$@"
 
@@ -98,10 +98,6 @@ publish-release:
 # Count lines of code per language (cloc)
 stat: (_used "stat")
     cloc . --vcs=git
-
-# One Queued item, headless: one run at a time, a 3-hour budget, logged under logs/run-entry/ (daneel's plugins/app/README.md § Headless runs)
-run-entry: (_used "run-entry")
-    mkdir -p logs/run-entry && flock -n -E 0 logs/run-entry/.lock timeout --signal=INT --kill-after=60 ${RUN_ENTRY_BUDGET:-3h} claude -p "/app:run-entry" --permission-mode acceptEdits --output-format text >> logs/run-entry/$(date -u +%Y%m%dT%H%M%SZ).log 2>&1
 
 # SQLX_OFFLINE=false forces online mode so `prepare` hits the dev DB even
 # though .cargo/config.toml sets SQLX_OFFLINE=true globally.
