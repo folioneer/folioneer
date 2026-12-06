@@ -16,7 +16,7 @@ const FORMATS: { value: ExportFormat; labelKey: string }[] = [
  */
 export function YourDataSection() {
   const { t } = useTranslation();
-  const { format, setFormat, outcome, exportData } = useYourDataSection();
+  const { format, setFormat, outcome, exportData, demoOpen } = useYourDataSection();
   const working = outcome.kind === "working";
 
   return (
@@ -35,7 +35,7 @@ export function YourDataSection() {
           id="settings-your-data-export"
           variant="primary"
           onClick={() => void exportData()}
-          disabled={working}
+          disabled={working || demoOpen}
           loading={working}
         >
           {working ? t("settings.your_data.working") : t("settings.your_data.action_export")}

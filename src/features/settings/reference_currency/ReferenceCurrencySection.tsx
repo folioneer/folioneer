@@ -12,7 +12,8 @@ import { useReferenceCurrency } from "./useReferenceCurrency";
  */
 export function ReferenceCurrencySection() {
   const { t, i18n } = useTranslation();
-  const { currency, choices, isFetchingHistory, isBusy, error, choose } = useReferenceCurrency();
+  const { currency, choices, isFetchingHistory, isBusy, error, choose, readOnly } =
+    useReferenceCurrency();
 
   return (
     <section className="flex flex-col gap-2">
@@ -21,7 +22,7 @@ export function ReferenceCurrencySection() {
           id="settings-reference-currency"
           label={t("settings.reference_currency_label")}
           value={currency}
-          disabled={isBusy}
+          disabled={isBusy || readOnly}
           onChange={(event) => void choose(event.target.value)}
           options={currencyChoiceOptions(choices, i18n.language)}
         />

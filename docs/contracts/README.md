@@ -29,6 +29,10 @@ under which rule.
   (`ProcessAlreadyRunning (ORD-113)`); Rust type names (`*Error` enums, composites) stay out
   (`docs/error-model.md` says how they are built), but for a member type that stands for
   all its codes (§ Row format).
+- **A refusal that applies to every command** — one guard in front of the commands, as the
+  demo's (ADR-026) — is recorded once, in the contract that owns it, and is not repeated in
+  each command's row nor added to each command's error type; the window handles its code
+  apart from the command's typed errors.
 - **Shared types** — business meaning only: `snake_case` fields, `PascalCase` names, no
   storage types or derives; an `Option<>` only where `None` has a business meaning, said
   in the field's comment. **Events** are those the spec's state transitions

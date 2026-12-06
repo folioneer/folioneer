@@ -4,7 +4,7 @@ What an AI agent sends and is answered, tool by tool. The core's behaviour behin
 is its spec rule (`docs/spec/agent-connection.md`), named and never restated. A tool takes
 no other argument than its own, and one that arrives all the same is ignored (AGT-040). The
 tools not described here keep their input and answer in their spec rules until a task moves
-them.
+them. While the owner looks at the demo, every tool is refused with `DemoOpen` (DEM-032).
 
 ## list_accounts
 

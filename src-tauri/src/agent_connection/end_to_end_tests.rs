@@ -9463,3 +9463,42 @@ async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
         assert_eq!(refusal.code, code, "{arguments}");
     }
 }
+
+// DEM-032-E1 — while the demo is open, an AI agent's call is refused and its session stays
+// open; once the demo is left, its calls are answered again.
+#[tokio::test(flavor = "multi_thread")]
+async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
+    use crate::demo::{DemoPortfolio, PortfolioSwitch};
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let demo_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let switch = Arc::new(PortfolioSwitch::default());
+    let tools = AgentTools::new(
+        Arc::clone(&bench.accounts) as _,
+        Arc::clone(&bench.assets) as _,
+        Arc::clone(&bench.currencies),
+        Arc::clone(&bench.transactions),
+        Arc::clone(&bench.connections),
+    )
+    .with_demo_switch(Arc::clone(&switch));
+    let demo = DemoPortfolio::new(
+        Arc::clone(&switch),
+        demo_dir.path().to_path_buf(),
+        Box::new(|| "FR".to_string()),
+    );
+    let granted = session(&bench.connections).await;
+
+    demo.open().await.expect("opened");
+    let refused = tools
+        .call(&granted, "list_accounts", &json!({}))
+        .await
+        .expect_err("refused");
+    assert_eq!(refused.code, "DemoOpen");
+
+    demo.leave().expect("left");
+    let answered = tools
+        .call(&granted, "list_accounts", &json!({}))
+        .await
+        .expect("answered");
+    assert_eq!(answered[0]["name"], "PEA");
+}

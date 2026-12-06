@@ -3,6 +3,8 @@
 
 use super::orchestrator::{AccountDetailsResponse, AccountDetailsUseCase};
 use crate::context::account::AccountError;
+use crate::demo::PortfolioSwitch;
+use std::sync::Arc;
 use tauri::State;
 
 /// Returns the full account details view for the given account (ACD-012 to ACD-041).
@@ -13,10 +15,13 @@ use tauri::State;
 #[specta::specta]
 pub async fn get_account_details(
     state: State<'_, AccountDetailsUseCase>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     account_id: String,
     as_of_date: Option<String>,
 ) -> Result<AccountDetailsResponse, AccountError> {
-    state
-        .get_account_details(&account_id, as_of_date.as_deref())
-        .await
+    crate::in_portfolio!(switch, state, account_details, |state| {
+        state
+            .get_account_details(&account_id, as_of_date.as_deref())
+            .await
+    })
 }

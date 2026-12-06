@@ -15,6 +15,10 @@ pub mod cash;
 pub mod logger;
 pub use logger::{BACKEND, FRONTEND};
 
+/// The date a read takes as today (DEM-017).
+pub mod today;
+pub use today::today;
+
 /// Specta type serialization documentation.
 pub mod specta_types;
 

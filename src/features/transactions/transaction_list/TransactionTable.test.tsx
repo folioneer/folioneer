@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { useAppStore } from "@/lib/store";
 import type { TransactionRowViewModel } from "../shared/presenter";
 import { TransactionTable } from "./TransactionTable";
 
@@ -321,5 +322,23 @@ describe("TransactionTable", () => {
     render(<TransactionTable rows={rows} {...baseProps} />);
     expect(screen.queryByText("transaction.column_recorded_by")).not.toBeInTheDocument();
     expect(document.getElementById("txl-recorded-by-by-agent")).toBeNull();
+  });
+
+  // DEM-020 — in the demo, a row offers no edit nor deletion, and a double-click opens nothing.
+  it("offers no correction in the demo", () => {
+    useAppStore.setState({ demo: { available: true, open: true } });
+    const onEditTransaction = vi.fn();
+    render(
+      <TransactionTable
+        rows={[row({ id: "demo" })]}
+        {...baseProps}
+        onEditTransaction={onEditTransaction}
+      />,
+    );
+    expect(document.querySelector("#txl-edit-demo")).toBeNull();
+    expect(document.querySelector("#txl-delete-demo")).toBeNull();
+    fireEvent.doubleClick(document.querySelector("#txl-qty-demo") as Element);
+    expect(onEditTransaction).not.toHaveBeenCalled();
+    useAppStore.setState({ demo: { available: true, open: false } });
   });
 });

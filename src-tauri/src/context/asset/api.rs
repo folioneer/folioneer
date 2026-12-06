@@ -2,7 +2,9 @@
 #![allow(clippy::unreachable)]
 
 use crate::context::asset::error::AssetError;
+use crate::demo::PortfolioSwitch;
 use crate::AppState;
+use std::sync::Arc;
 use tauri::State;
 
 use super::domain::{
@@ -15,16 +17,26 @@ use super::dto::{CreateAssetDTO, UpdateAssetDTO};
 /// Fetches all active (non-archived) assets.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_assets(state: State<'_, AppState>) -> Result<Vec<Asset>, AssetError> {
-    state.asset_service.get_all_assets().await
+pub async fn get_assets(
+    state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
+) -> Result<Vec<Asset>, AssetError> {
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state.asset_service.get_all_assets().await
+    })
 }
 
 /// Fetches every asset a purchase or a sale can be recorded on: all but the Cash
 /// Assets, archived ones included (TRX-064).
 #[tauri::command]
 #[specta::specta]
-pub async fn get_non_cash_assets(state: State<'_, AppState>) -> Result<Vec<Asset>, AssetError> {
-    state.asset_service.get_non_cash_assets().await
+pub async fn get_non_cash_assets(
+    state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
+) -> Result<Vec<Asset>, AssetError> {
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state.asset_service.get_non_cash_assets().await
+    })
 }
 
 /// Fetches all assets including archived ones.
@@ -32,8 +44,11 @@ pub async fn get_non_cash_assets(state: State<'_, AppState>) -> Result<Vec<Asset
 #[specta::specta]
 pub async fn get_assets_with_archived(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
 ) -> Result<Vec<Asset>, AssetError> {
-    state.asset_service.get_all_assets_with_archived().await
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state.asset_service.get_all_assets_with_archived().await
+    })
 }
 
 /// The assets the rules of their kind would refuse today, each with the rule it breaks
@@ -42,8 +57,11 @@ pub async fn get_assets_with_archived(
 #[specta::specta]
 pub async fn get_assets_to_settle(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
 ) -> Result<Vec<AssetToSettle>, AssetError> {
-    state.asset_service.assets_to_settle().await
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state.asset_service.assets_to_settle().await
+    })
 }
 
 /// The other listings of every listed asset whose instrument is held more than once
@@ -52,8 +70,11 @@ pub async fn get_assets_to_settle(
 #[specta::specta]
 pub async fn get_other_listings(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
 ) -> Result<Vec<AssetListings>, AssetError> {
-    state.asset_service.other_listings().await
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state.asset_service.other_listings().await
+    })
 }
 
 /// The reference proposed for a custom asset from its name (AST-038).
@@ -128,8 +149,11 @@ pub fn get_supported_exchanges() -> Vec<Exchange> {
 #[specta::specta]
 pub async fn get_categories(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
 ) -> Result<Vec<AssetCategory>, crate::context::asset::AssetError> {
-    state.asset_service.get_all_categories().await
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state.asset_service.get_all_categories().await
+    })
 }
 
 /// Creates a new category.
@@ -189,9 +213,12 @@ pub async fn record_asset_price(
 #[specta::specta]
 pub async fn get_asset_prices(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     asset_id: String,
 ) -> Result<Vec<AssetPrice>, AssetError> {
-    state.asset_service.get_asset_prices(&asset_id).await
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state.asset_service.get_asset_prices(&asset_id).await
+    })
 }
 
 /// Updates the date and/or price of an existing price record (MKT-083/084).

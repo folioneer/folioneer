@@ -3,7 +3,12 @@ import { TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
-import { selectHasExternalProvider, selectUnpricedModalOpen, useAppStore } from "@/lib/store";
+import {
+  selectDemoOpen,
+  selectHasExternalProvider,
+  selectUnpricedModalOpen,
+  useAppStore,
+} from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { FAB } from "@/ui/components/fab/FAB";
@@ -24,6 +29,8 @@ export function AccountManager() {
   const isUnpricedModalOpen = useAppStore(selectUnpricedModalOpen);
   // MKT-212 — without an External provider there is no global refresh to offer.
   const hasExternalProvider = useAppStore(selectHasExternalProvider);
+  // DEM-020, DEM-021 — in the demo, nothing to add or refresh.
+  const demoOpen = useAppStore(selectDemoOpen);
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -58,7 +65,7 @@ export function AccountManager() {
               aria-label={t("account.action_global_performance")}
               title={t("account.action_global_performance")}
             />
-            {hasExternalProvider && (
+            {hasExternalProvider && !demoOpen && (
               <Button
                 id="account-manager-refresh-prices"
                 variant="tonal"
@@ -75,11 +82,13 @@ export function AccountManager() {
         table={<AccountTable searchTerm={query} onAccountClick={handleAccountClick} />}
       />
       {/* R14 — FAB opens add modal */}
-      <FAB
-        id="fab-add-account"
-        onClick={() => setIsAddModalOpen(true)}
-        label={t("account.fab_label")}
-      />
+      {!demoOpen && (
+        <FAB
+          id="fab-add-account"
+          onClick={() => setIsAddModalOpen(true)}
+          label={t("account.fab_label")}
+        />
+      )}
       <AddAccountModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} />
       {priceMovement.report !== null && (
         <PriceMovementDialog

@@ -3,7 +3,9 @@
 
 use super::orchestrator::GlobalPerformanceUseCase;
 use crate::context::account::AccountError;
+use crate::demo::PortfolioSwitch;
 use crate::use_cases::shared::performance::AccountPerformanceResponse;
+use std::sync::Arc;
 use tauri::State;
 
 /// Returns per-period performance figures for the requested scope (GPF-010):
@@ -16,8 +18,11 @@ pub async fn get_global_performance(
     account_id: Option<String>,
     asset_id: Option<String>,
     state: State<'_, GlobalPerformanceUseCase>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
 ) -> Result<AccountPerformanceResponse, AccountError> {
-    state
-        .get_global_performance(account_id.as_deref(), asset_id.as_deref())
-        .await
+    crate::in_portfolio!(switch, state, global_performance, |state| {
+        state
+            .get_global_performance(account_id.as_deref(), asset_id.as_deref())
+            .await
+    })
 }

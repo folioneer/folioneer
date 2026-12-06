@@ -34,9 +34,13 @@ const mockGetCapabilities = vi.hoisted(() =>
 const mockGetReferenceCurrency = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ status: "ok", data: { currency: "CHF", choices: ["CHF", "EUR"] } }),
 );
+const mockGetDemoState = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ available: true, open: false, date: "2026-06-30" }),
+);
 vi.mock("../features/shell/gateway", () => ({
   getCapabilities: mockGetCapabilities,
   getReferenceCurrency: mockGetReferenceCurrency,
+  getDemoState: mockGetDemoState,
 }));
 
 vi.mock("./logger", () => ({
@@ -605,5 +609,61 @@ describe("store — fetchAssets loading state (F29)", () => {
     );
     void useAppStore.getState().fetchAssets();
     expect(useAppStore.getState().isLoadingAssets).toBe(true);
+  });
+});
+
+describe("store — the demo (DEM-016, DEM-018)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    capturedEventListener = null;
+    useAppStore.setState({ isInitialized: false, demo: { available: false, open: false } });
+  });
+
+  // DEM-018 — the launch reads whether a demo is available; DEM-015 — it starts outside it.
+  it("reads the demo's state at launch", async () => {
+    const cleanup = useAppStore.getState().init();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(useAppStore.getState().demo).toEqual({ available: true, open: false });
+    cleanup();
+  });
+
+  // DEM-016 — opening or leaving the demo changes the portfolio read: every slice is re-read.
+  it.each([
+    "DemoOpened",
+    "DemoLeft",
+  ])("%s re-reads the demo's state and every slice", async (type) => {
+    const cleanup = useAppStore.getState().init();
+    await new Promise((r) => setTimeout(r, 0));
+    const { assetGateway } = await import("../features/assets/gateway");
+    const { accountGateway } = await import("../features/accounts/gateway");
+    const { categoryGateway } = await import("../features/categories/gateway");
+    vi.mocked(assetGateway.getAssetsWithArchived).mockClear();
+    vi.mocked(accountGateway.getAccounts).mockClear();
+    vi.mocked(categoryGateway.getCategories).mockClear();
+    mockGetReferenceCurrency.mockClear();
+    mockGetDemoState.mockResolvedValueOnce({
+      available: true,
+      open: type === "DemoOpened",
+      date: "2026-06-30",
+    });
+
+    capturedEventListener?.({ payload: { type } });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(useAppStore.getState().demo.open).toBe(type === "DemoOpened");
+    expect(assetGateway.getAssetsWithArchived).toHaveBeenCalledTimes(1);
+    expect(accountGateway.getAccounts).toHaveBeenCalledTimes(1);
+    expect(categoryGateway.getCategories).toHaveBeenCalledTimes(1);
+    expect(mockGetReferenceCurrency).toHaveBeenCalledTimes(1);
+    cleanup();
+  });
+
+  // DEM-018 — a failed read offers no demo and keeps the user's portfolio shown.
+  it("keeps the last state when the read fails", async () => {
+    mockGetDemoState.mockRejectedValueOnce(new Error("ipc down"));
+    const cleanup = useAppStore.getState().init();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(useAppStore.getState().demo).toEqual({ available: false, open: false });
+    cleanup();
   });
 });

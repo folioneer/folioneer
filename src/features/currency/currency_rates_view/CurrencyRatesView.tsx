@@ -24,6 +24,7 @@ export function CurrencyRatesView() {
     refetch,
     isBackfilling,
     backfillHistory,
+    readOnly,
   } = useCurrencyRatesView();
   const showSnackbar = useSnackbar();
 
@@ -117,28 +118,30 @@ export function CurrencyRatesView() {
       <div className="flex h-full flex-col gap-2 p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-medium text-m3-on-surface">{t("currency.view_title")}</h2>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              id="action-backfill-history"
-              data-testid="action-backfill-history"
-              loading={isBackfilling}
-              disabled={isBackfilling}
-              onClick={() => void handleBackfill()}
-            >
-              {t(isBackfilling ? "currency.update_running" : "currency.action_update_rates")}
-            </Button>
-            <Button
-              variant="tonal"
-              size="sm"
-              id="action-add-pair"
-              data-testid="action-add-pair"
-              onClick={() => setIsAddPairOpen(true)}
-            >
-              {t("currency.action_add_pair")}
-            </Button>
-          </div>
+          {!readOnly && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                id="action-backfill-history"
+                data-testid="action-backfill-history"
+                loading={isBackfilling}
+                disabled={isBackfilling}
+                onClick={() => void handleBackfill()}
+              >
+                {t(isBackfilling ? "currency.update_running" : "currency.action_update_rates")}
+              </Button>
+              <Button
+                variant="tonal"
+                size="sm"
+                id="action-add-pair"
+                data-testid="action-add-pair"
+                onClick={() => setIsAddPairOpen(true)}
+              >
+                {t("currency.action_add_pair")}
+              </Button>
+            </div>
+          )}
         </div>
         {/* When a pair is drilled into, the pairs list shrinks so the rate
             history below gets a bounded, scrollable region of its own — the
@@ -157,20 +160,22 @@ export function CurrencyRatesView() {
                 {selectedPair.fromCurrency} → {selectedPair.toCurrency}
               </h3>
               <div className="flex items-center gap-2">
-                <Button
-                  variant="tonal"
-                  size="sm"
-                  id="currency-rates-action-record-rate"
-                  data-testid="action-record-rate"
-                  onClick={() =>
-                    setRecordTarget({
-                      from: selectedPair.fromCurrency,
-                      to: selectedPair.toCurrency,
-                    })
-                  }
-                >
-                  {t("currency.action_record_rate")}
-                </Button>
+                {!readOnly && (
+                  <Button
+                    variant="tonal"
+                    size="sm"
+                    id="currency-rates-action-record-rate"
+                    data-testid="action-record-rate"
+                    onClick={() =>
+                      setRecordTarget({
+                        from: selectedPair.fromCurrency,
+                        to: selectedPair.toCurrency,
+                      })
+                    }
+                  >
+                    {t("currency.action_record_rate")}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -207,26 +212,28 @@ export function CurrencyRatesView() {
                         <td className="m3-td text-right text-xs text-m3-on-surface-variant">
                           {t(formatRateSource(rate.source) ?? "")}
                         </td>
-                        <td className="m3-td text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              id={`action-edit-rate-${rateKey}`}
-                              onClick={() => setEditTarget(rate)}
-                            >
-                              {t("action.edit")}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              id={`action-delete-rate-${rateKey}`}
-                              onClick={() => setDeleteTarget(rate)}
-                            >
-                              {t("action.delete")}
-                            </Button>
-                          </div>
-                        </td>
+                        {!readOnly && (
+                          <td className="m3-td text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                id={`action-edit-rate-${rateKey}`}
+                                onClick={() => setEditTarget(rate)}
+                              >
+                                {t("action.edit")}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                id={`action-delete-rate-${rateKey}`}
+                                onClick={() => setDeleteTarget(rate)}
+                              >
+                                {t("action.delete")}
+                              </Button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

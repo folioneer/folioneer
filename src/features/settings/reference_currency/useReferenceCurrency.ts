@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 import {
   backfillCurrencyRateHistory,
@@ -19,6 +20,8 @@ export interface UseReferenceCurrencyResult {
   /** A failed read, choice or fetch; the currency reverts on a failed choice. */
   error: I18nMessage | null;
   choose: (currency: string) => Promise<void>;
+  /** DEM-020 — the demo is open: the portfolio's settings are not changed in it. */
+  readOnly: boolean;
 }
 
 /**
@@ -27,6 +30,7 @@ export interface UseReferenceCurrencyResult {
  * section says so. Every total re-reads on the event the choice publishes.
  */
 export function useReferenceCurrency(): UseReferenceCurrencyResult {
+  const readOnly = useAppStore(selectDemoOpen);
   const [currency, setCurrency] = useState<string | null>(null);
   const [choices, setChoices] = useState<string[]>([]);
   const [isFetchingHistory, setIsFetchingHistory] = useState(false);
@@ -74,5 +78,5 @@ export function useReferenceCurrency(): UseReferenceCurrencyResult {
     [currency],
   );
 
-  return { currency, choices, isFetchingHistory, isBusy, error, choose };
+  return { currency, choices, isFetchingHistory, isBusy, error, choose, readOnly };
 }

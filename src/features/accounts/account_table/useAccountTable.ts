@@ -1,7 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useCallback, useMemo, useState } from "react";
 import type { Account, AccountDeletionSummary, AccountSummary } from "@/bindings";
-import { useAppStore } from "@/lib/store";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
@@ -103,6 +103,8 @@ export function useAccountTable(
   );
 
   const storeAccounts = useAppStore((state) => state.accounts);
+  // DEM-020 — in the demo, no row offers an edit or a deletion.
+  const readOnly = useAppStore(selectDemoOpen);
 
   // ACC-026 — the summaries DTO does not carry bank_name; it is resolved from
   // the loaded account catalog by account id.
@@ -270,5 +272,6 @@ export function useAccountTable(
     actionError,
     setActionError,
     handleDeleteConfirm,
+    readOnly,
   };
 }

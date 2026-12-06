@@ -8,6 +8,7 @@ import { CheckboxField } from "@/ui/components/field/CheckboxField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { ModalContainer } from "@/ui/components/modal/ModalContainer";
 import { AgentsAllowedSetting } from "./agent_connection/AgentsAllowedSetting";
+import { DemoSection } from "./demo/DemoSection";
 import { PriceProviderSection } from "./price_provider/PriceProviderSection";
 import { ReferenceCurrencySection } from "./reference_currency/ReferenceCurrencySection";
 import { ScheduledFetchSection } from "./scheduled_fetch/ScheduledFetchSection";
@@ -126,7 +127,12 @@ function SettingsContent({ titleId, onClose }: { titleId: string; onClose: () =>
           {section === "prices" && <PricesSection />}
           {section === "sync" && <SyncSection />}
           {section === "agents" && <AgentsAllowedSetting />}
-          {section === "your_data" && <YourDataSection />}
+          {section === "your_data" && (
+            <>
+              <YourDataSection />
+              <DemoSection onOpened={onClose} />
+            </>
+          )}
         </div>
       </div>
     </div>

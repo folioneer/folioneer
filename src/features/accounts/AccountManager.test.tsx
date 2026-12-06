@@ -6,7 +6,11 @@ import { AccountManager } from "./AccountManager";
 const { mockNavigate, mockUsePriceMovementReport, mockStoreState } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
   mockUsePriceMovementReport: vi.fn(),
-  mockStoreState: { unpricedAssets: [] as unknown[], hasExternalProvider: true },
+  mockStoreState: {
+    unpricedAssets: [] as unknown[],
+    hasExternalProvider: true,
+    demo: { available: true, open: false },
+  },
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -28,6 +32,7 @@ vi.mock("@/lib/store", async (importOriginal) => {
   return {
     selectUnpricedModalOpen: actual.selectUnpricedModalOpen,
     selectHasExternalProvider: actual.selectHasExternalProvider,
+    selectDemoOpen: actual.selectDemoOpen,
     useAppStore: (selector: (state: typeof mockStoreState) => unknown) => selector(mockStoreState),
   };
 });
@@ -164,6 +169,19 @@ describe("AccountManager — without an External provider (MKT-212)", () => {
   it("offers no global refresh with none chosen", () => {
     mockStoreState.hasExternalProvider = false;
     render(<AccountManager />);
+    expect(document.querySelector("#account-manager-refresh-prices")).toBeNull();
+  });
+});
+
+describe("AccountManager — in the demo (DEM-020, DEM-021)", () => {
+  afterEach(() => {
+    mockStoreState.demo = { available: true, open: false };
+  });
+
+  it("offers no account to add and no refresh", () => {
+    mockStoreState.demo = { available: true, open: true };
+    render(<AccountManager />);
+    expect(document.querySelector("#fab-add-account")).toBeNull();
     expect(document.querySelector("#account-manager-refresh-prices")).toBeNull();
   });
 });

@@ -11,12 +11,14 @@ use crate::context::account::{
     AccountError, EnteredAmount, FractionEntry, FractionView, ManagementFeeRemoval,
     TransactionView, WriteOffReason,
 };
+use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::{
     read_scaled, stored_non_cash_quantity, stored_quantity, MONEY_DECIMALS,
 };
 pub use crate::use_cases::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::sync::Arc;
 use tauri::State;
 
 /// TRX-024B — a quantity the window sent as decimal text, as stored.
@@ -272,12 +274,15 @@ pub async fn preview_fraction(
 #[specta::specta]
 pub async fn get_fraction_operations(
     uc: State<'_, HoldingTransactionUseCase>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     account_id: String,
     asset_id: String,
 ) -> Result<Vec<TransactionView>, AccountError> {
-    uc.fraction_operations(&account_id, &asset_id)
-        .await
-        .map(|operations| operations.iter().map(TransactionView::from).collect())
+    crate::in_portfolio!(switch, uc, holding_transaction, |uc| {
+        uc.fraction_operations(&account_id, &asset_id)
+            .await
+            .map(|operations| operations.iter().map(TransactionView::from).collect())
+    })
 }
 
 /// Removes every line of an account's operation group, in one write (FRA-041).

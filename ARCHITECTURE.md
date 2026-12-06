@@ -30,6 +30,10 @@ lib.rs               the crate root: modules, the headless entry, tracing — th
 app.rs               the Tauri shell (feature `app`, B46): wires services, use cases and dispatchers
                      into the window
 command_line/        the command line (CLI): an interface beside the shell, calling the same use cases without a window
+demo/                the demo (DEM, ADR-026): its dataset, its read-only database, the switch (`in_portfolio!`)
+                     every read command goes through, and the guard listing what runs while it is open
+                     — a composition root for the demo's database: it builds the contexts and use cases over
+                     it, and their `api.rs` name it back only for the switch, read once as a command starts
 agent_connection/    the agent connection (AGT, ADR-023): the `--mcp` bridge, which holds no data, the local channel,
                      the owner's consent and the tools the running application serves to an agent
 ../cli/main.rs       `folioneer-cli`, the command line as a console program (installed beside the main one on Windows)
@@ -52,7 +56,7 @@ lib/                 cross-feature plumbing (legacy bucket; new code goes to inf
 i18n/                react-i18next config and locales (fr default, en fallback)
 ```
 
-Data flow: component → hook → gateway → Tauri command (`api.rs`) → use case or service → repository → SQLite. Every write from the window publishes an event (`core/event_bus/event.rs`) — the headless starts (scheduled download, command line) publish none; the store listener in `src/lib/store.ts` re-fetches the affected slice.
+Data flow: component → hook → gateway → Tauri command (`api.rs`) → use case or service → repository → SQLite. While the demo is open, a read command runs on the demo's services instead, and every command its guard does not list is refused before it runs (ADR-026). Every write from the window publishes an event (`core/event_bus/event.rs`) — the headless starts (scheduled download, command line) publish none; the store listener in `src/lib/store.ts` re-fetches the affected slice.
 
 ## Elsewhere
 

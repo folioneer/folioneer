@@ -6,9 +6,11 @@ use super::orchestrator::{
     CashTransferEntry, CashTransferPreview, TransferFigures, TransferUseCase,
 };
 use crate::context::account::{AccountError, TransactionView, TransferView};
+use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::sync::Arc;
 use tauri::State;
 
 /// Parameters for recording a transfer (TRF-011).
@@ -231,9 +233,12 @@ pub async fn cancel_transfer(
 #[specta::specta]
 pub async fn get_transfer(
     uc: State<'_, TransferUseCase>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     transfer_id: String,
 ) -> Result<TransferView, TransferError> {
-    uc.get_transfer(&transfer_id).await
+    crate::in_portfolio!(switch, uc, transfer, |uc| {
+        uc.get_transfer(&transfer_id).await
+    })
 }
 
 /// The rate a transfer between two accounts on a date takes when none is given (TRF-061);
@@ -242,10 +247,13 @@ pub async fn get_transfer(
 #[specta::specta]
 pub async fn get_transfer_rate(
     uc: State<'_, TransferUseCase>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     from_account_id: String,
     to_account_id: String,
     date: String,
 ) -> Result<Option<i64>, TransferError> {
-    uc.transfer_rate(&from_account_id, &to_account_id, &date)
-        .await
+    crate::in_portfolio!(switch, uc, transfer, |uc| {
+        uc.transfer_rate(&from_account_id, &to_account_id, &date)
+            .await
+    })
 }

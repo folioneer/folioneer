@@ -1,3 +1,4 @@
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { useProfileList } from "../useProfileList";
 import { AgentConnectionDialog } from "./AgentConnectionDialog";
 import { ChangeRequestDialog } from "./ChangeRequestDialog";
@@ -27,6 +28,11 @@ export function AgentConnectionMount() {
   } = useAgentConnections();
   useAgentRecordingNotice(sessions);
   const { list: profiles, error: profilesError } = useProfileList();
+  // DEM-032A — while the demo is open, an AI agent's asks keep waiting: none can be answered
+  // in it, and each shows again once the demo is left.
+  const demoOpen = useAppStore(selectDemoOpen);
+
+  if (demoOpen) return null;
 
   if (request) {
     return (

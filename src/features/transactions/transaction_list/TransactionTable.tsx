@@ -1,5 +1,6 @@
 import { Bot, FilePlus, Pencil, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { SortIcon } from "@/ui/components/SortIcon";
 import { formatIsoDateNumeric, formatIsoDateTime } from "@/ui/format/date";
@@ -44,6 +45,8 @@ export function TransactionTable({
   onOpenAccount,
 }: TransactionTableProps) {
   const { t, i18n } = useTranslation();
+  // DEM-020 — in the demo, no row offers an edit or a deletion.
+  const readOnly = useAppStore(selectDemoOpen);
 
   return (
     <div className="m3-table-container flex-1">
@@ -78,7 +81,7 @@ export function TransactionTable({
             )}
             <th className="m3-th text-right">{t("transaction.column_realized_pnl")}</th>
             {cashStatement && <th className="m3-th">{t("transaction.column_recorded_by")}</th>}
-            <th className="m3-th">{t("transaction.column_actions")}</th>
+            {!readOnly && <th className="m3-th">{t("transaction.column_actions")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -110,7 +113,7 @@ export function TransactionTable({
                 // #972 — a double-click opens the row's correction, as its pencil does; one on a
                 // control inside the row (the transfer's account, an action) keeps its own.
                 onDoubleClick={(e) => {
-                  if ((e.target as Element).closest("button, a")) return;
+                  if (readOnly || (e.target as Element).closest("button, a")) return;
                   onEditTransaction(row.id);
                 }}
               >
@@ -215,25 +218,27 @@ export function TransactionTable({
                     )}
                   </td>
                 )}
-                <td className="m3-td">
-                  <div className="flex items-center gap-1">
-                    <IconButton
-                      icon={<Pencil size={16} />}
-                      size="sm"
-                      id={`txl-edit-${row.id}`}
-                      aria-label={t("action.edit")}
-                      onClick={() => onEditTransaction(row.id)}
-                    />
-                    <IconButton
-                      icon={<Trash2 size={16} />}
-                      size="sm"
-                      variant="danger"
-                      id={`txl-delete-${row.id}`}
-                      aria-label={t("action.delete")}
-                      onClick={() => onDeleteTransaction(row.id)}
-                    />
-                  </div>
-                </td>
+                {!readOnly && (
+                  <td className="m3-td">
+                    <div className="flex items-center gap-1">
+                      <IconButton
+                        icon={<Pencil size={16} />}
+                        size="sm"
+                        id={`txl-edit-${row.id}`}
+                        aria-label={t("action.edit")}
+                        onClick={() => onEditTransaction(row.id)}
+                      />
+                      <IconButton
+                        icon={<Trash2 size={16} />}
+                        size="sm"
+                        variant="danger"
+                        id={`txl-delete-${row.id}`}
+                        aria-label={t("action.delete")}
+                        onClick={() => onDeleteTransaction(row.id)}
+                      />
+                    </div>
+                  </td>
+                )}
               </tr>
             );
           })}

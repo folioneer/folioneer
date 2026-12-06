@@ -1,6 +1,7 @@
 // Allow unreachable lint as tauri::command and specta::specta macros generate false positives
 #![allow(clippy::unreachable)]
 
+use crate::demo::PortfolioSwitch;
 use std::sync::Arc;
 use tauri::State;
 
@@ -13,6 +14,7 @@ use super::orchestrator::{PriceFreshness, PriceFreshnessUseCase};
 #[specta::specta]
 pub async fn get_price_freshness(
     uc: State<'_, Arc<PriceFreshnessUseCase>>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
 ) -> Result<PriceFreshness, PriceFreshnessError> {
-    uc.read().await
+    crate::in_portfolio!(switch, uc, price_freshness, |uc| { uc.read().await })
 }

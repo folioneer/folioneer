@@ -235,7 +235,15 @@ No E2E screenshot yet: an AI agent's connection, its session and its request dia
 
 No E2E screenshot yet: exporting accounts, assets, transactions and prices.
 
-- Mocks: #509 `509/` (exported, failed).
+- Mocks: #506 `506/` (Explore the demo, under the export), #509 `509/` (exported, failed).
+- Rules: DEM-011, DEM-022.
+
+## demo
+
+No E2E screenshot yet: the demo open, every screen read-only under its banner.
+
+- Mocks: #506 `506/` (the accounts in the demo, the banner, the header with the theme only).
+- Rules: DEM-012, DEM-013, DEM-016, DEM-020, DEM-021, DEM-023A, DEM-032.
 
 ## whats-new
 

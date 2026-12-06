@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import type { ProfileOverview } from "@/bindings";
 import { logger } from "@/lib/logger";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { profileGateway } from "../gateway";
 import { profileErrorToI18n } from "../shared/presenter";
@@ -66,5 +67,7 @@ export function useProfilesOverview() {
     void navigate({ to: "/accounts" });
   };
 
-  return { overview, error, open };
+  // DEM-023A — the profile in use is not chosen in the demo.
+  const readOnly = useAppStore(selectDemoOpen);
+  return { overview, error, open, readOnly };
 }

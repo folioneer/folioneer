@@ -296,6 +296,14 @@
         "write_failed": "Rien n'a été écrit : impossible d'écrire dans le dossier.",
         "database_error": "Rien n'a été écrit : le portefeuille n'a pas pu être lu."
       }
+    },
+    "demo": {
+      "title": "Démo",
+      "description": "Un portefeuille inventé, pour voir ce que Folioneer affiche avant de saisir quoi que ce soit. En lecture seule ; vos propres données ne sont pas touchées.",
+      "action_explore": "Explorer la démo",
+      "not_available": "Aucune démo n'existe encore pour le pays de votre portefeuille.",
+      "already_open": "La démo est déjà ouverte.",
+      "unreadable": "La démo n'a pas pu s'ouvrir. Votre portefeuille reste ouvert."
     }
   },
   "agent": {
@@ -1442,7 +1450,8 @@
     "FractionOperationNotFound": "Cette opération n'existe plus.",
     "FractionOperationOfAnotherAccount": "Cette opération est dans un autre compte.",
     "FractionOperationOfAnotherAsset": "Cette opération porte sur un autre actif.",
-    "FractionOperationOfAnotherType": "Un rompu appartient à une division, à des actions gratuites ou à un échange de titres."
+    "FractionOperationOfAnotherType": "Un rompu appartient à une division, à des actions gratuites ou à un échange de titres.",
+    "DemoOpen": "La démo est ouverte : elle est en lecture seule. Quittez-la pour faire cela."
   },
   "price_freshness": {
     "label": "Prix",
@@ -1575,5 +1584,11 @@
     "operation_free_shares": "Actions gratuites, {{quantity}} · {{date}}",
     "operation_share_exchange": "Échange de titres, {{quantity}} reçus · {{date}}",
     "figure_placeholder": "0"
+  },
+  "demo": {
+    "banner_title": "Démo",
+    "banner_text": "— un portefeuille inventé, en lecture seule. Vos propres données ne sont pas touchées.",
+    "leave": "Quitter la démo",
+    "leave_error": "Impossible de quitter la démo. Réessayez."
   }
 }

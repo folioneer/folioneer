@@ -172,6 +172,8 @@ const makeView = (overrides: Record<string, unknown> = {}) => ({
   handleTogglePriceRefreshBlocked: vi.fn(),
   handleBackfillPriceHistory: vi.fn(),
   backfillingAssetIds: [],
+  // The view is read-only in the as-of view (and in the demo, DEM-020).
+  readOnly: overrides.isAsOf === true,
   ...overrides,
 });
 

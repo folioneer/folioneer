@@ -60,3 +60,4 @@ decision stays an open question in its spec.
 | [ADR-023](023-agents-reach-the-portfolio-through-the-running-application.md) | An Agent Reaches the Portfolio Only Through the Running Application           | Accepted                                                 |
 | [ADR-024](024-the-public-build-offers-a-list-of-price-providers.md)          | The Public Build Offers a List of Price Providers, One Active per Computer    | Accepted — supersedes ADR-021                            |
 | [ADR-025](025-country-rules-one-file-per-country.md)                         | Country Rules Live in One Rust File per Country                               | Accepted                                                 |
+| [ADR-026](026-the-demo-is-a-second-database-behind-one-switch.md)            | The Demo Is a Second Database Behind One Switch                               | Accepted                                                 |

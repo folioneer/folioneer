@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { FAB } from "@/ui/components/fab/FAB";
 import { ManagerLayout } from "@/ui/components/layout/ManagerLayout";
 import { AssetTable } from "./asset_table/AssetTable";
@@ -97,6 +98,7 @@ export function AssetManager() {
   );
 
   const handleOpenAddModal = useCallback(() => setIsAddModalOpen(true), []);
+  const demoOpen = useAppStore(selectDemoOpen);
 
   return (
     <>
@@ -108,7 +110,10 @@ export function AssetManager() {
         searchExtra={<ArchivedToggle checked={showArchived} onChange={setShowArchived} />}
         table={<AssetTable searchTerm={query} showArchived={showArchived} />}
       />
-      <FAB id="fab-add-asset" onClick={handleOpenAddModal} label={t("asset.fab_label")} />
+      {/* DEM-020 — nothing to add in the demo */}
+      {!demoOpen && (
+        <FAB id="fab-add-asset" onClick={handleOpenAddModal} label={t("asset.fab_label")} />
+      )}
       {isAddModalOpen && (
         <WebLookupModal
           isOpen={true}

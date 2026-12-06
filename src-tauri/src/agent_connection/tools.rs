@@ -1,6 +1,7 @@
 //! Running the tools an agent may call (AGT-046), in the running application: each reads or
 //! writes through the queries and commands the window uses.
 
+use crate::demo::PortfolioSwitch;
 use crate::shared::infrastructure::uow::TransactionManager;
 use std::sync::Arc;
 
@@ -148,6 +149,8 @@ pub struct AgentTools {
     currency_service: Arc<CurrencyService>,
     /// The window's performance views' read (AGT-106, GPF-010).
     performance: GlobalPerformanceUseCase,
+    /// DEM-032 — while the demo is open, every call is refused.
+    demo: Option<Arc<PortfolioSwitch>>,
 }
 
 impl AgentTools {
@@ -198,7 +201,14 @@ impl AgentTools {
             account_service,
             asset_service,
             connections,
+            demo: None,
         }
+    }
+
+    /// DEM-032 — the portfolio in use, read before each call.
+    pub fn with_demo_switch(mut self, switch: Arc<PortfolioSwitch>) -> Self {
+        self.demo = Some(switch);
+        self
     }
 
     /// AGT-100 — the profile in use as the owner allows a session: the one it works in; none
@@ -221,6 +231,10 @@ impl AgentTools {
         tool: &str,
         arguments: &Value,
     ) -> Result<Value, Refusal> {
+        // DEM-032 — while the demo is open, no call is answered; the session stays open.
+        if self.demo.as_ref().is_some_and(|switch| switch.is_open()) {
+            return Err(demo_open());
+        }
         // AGT-100 — every tool runs in the profile the session was allowed in.
         within_profile(
             granted.profile_id.clone(),
@@ -1179,6 +1193,14 @@ impl AgentTools {
             });
         }
         Ok(found.id.clone())
+    }
+}
+
+/// DEM-032 — the refusal of a call while the demo is open.
+fn demo_open() -> Refusal {
+    Refusal {
+        code: "DemoOpen".to_string(),
+        message: "the owner is looking at the demo portfolio in the application: try again once they leave it".to_string(),
     }
 }
 
