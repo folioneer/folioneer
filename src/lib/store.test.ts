@@ -37,10 +37,14 @@ const mockGetReferenceCurrency = vi.hoisted(() =>
 const mockGetDemoState = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ available: true, open: false, date: "2026-06-30" }),
 );
+const mockGetFirstSteps = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ account: false, holdings: false, prices: false, backup: null }),
+);
 vi.mock("../features/shell/gateway", () => ({
   getCapabilities: mockGetCapabilities,
   getReferenceCurrency: mockGetReferenceCurrency,
   getDemoState: mockGetDemoState,
+  getFirstSteps: mockGetFirstSteps,
 }));
 
 vi.mock("./logger", () => ({
@@ -85,7 +89,7 @@ vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn().mockResolvedValue("0.0.0"),
 }));
 
-const { otherAccounts, useAppStore } = await import("./store");
+const { firstStepsProgress, otherAccounts, useAppStore } = await import("./store");
 
 describe("store — locallyHandledEvents (FXR-037)", () => {
   beforeEach(() => {
@@ -682,5 +686,151 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(useAppStore.getState().demo).toEqual({ available: false, open: false });
     cleanup();
+  });
+});
+
+describe("store — the first steps (FST-010, FST-020, #1030)", () => {
+  /** The drawer's entry and its count, or null while it is not in the drawer. */
+  const entry = () => {
+    const state = useAppStore.getState();
+    return state.firstStepsInMenu && state.firstSteps ? firstStepsProgress(state.firstSteps) : null;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    capturedEventListener = null;
+    localStorage.clear();
+    useAppStore.setState({ isInitialized: false, firstSteps: null, firstStepsInMenu: true });
+  });
+
+  const steps = (account: boolean, holdings: boolean, prices: boolean) => ({
+    account,
+    holdings,
+    prices,
+    backup: null,
+  });
+
+  // FST-014 — the backup step counts once the core reports it.
+  it("counts the steps reported", () => {
+    expect(firstStepsProgress(steps(true, false, false))).toEqual({ done: 1, total: 3 });
+    expect(firstStepsProgress({ ...steps(true, true, true), backup: false })).toEqual({
+      done: 3,
+      total: 4,
+    });
+  });
+
+  // FST-011-E1 — a new portfolio: the entry shows 0/3.
+  it("reads the steps at start and shows the entry with its count", async () => {
+    const cleanup = useAppStore.getState().init();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(entry()).toEqual({ done: 0, total: 3 });
+    cleanup();
+  });
+
+  // FST-020 — each change that can move a step reads them again.
+  it.each([
+    "AccountUpdated",
+    "TransactionUpdated",
+    "AssetPriceUpdated",
+    "ProfileUpdated",
+    "SyncCompleted",
+  ])("%s reads the steps again", async (type) => {
+    const cleanup = useAppStore.getState().init();
+    await new Promise((r) => setTimeout(r, 0));
+    mockGetFirstSteps.mockResolvedValueOnce(steps(true, false, false));
+
+    capturedEventListener?.({ payload: { type } });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(useAppStore.getState().firstSteps?.account).toBe(true);
+    cleanup();
+  });
+
+  // FST-020-E1 — the only account removed: its step is to do again.
+  it("shows a step done to do again once the portfolio no longer meets it", async () => {
+    const cleanup = useAppStore.getState().init();
+    await new Promise((r) => setTimeout(r, 0));
+    mockGetFirstSteps.mockResolvedValueOnce(steps(true, false, false));
+    capturedEventListener?.({ payload: { type: "AccountUpdated" } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(entry()).toEqual({ done: 1, total: 3 });
+
+    mockGetFirstSteps.mockResolvedValueOnce(steps(false, false, false));
+    capturedEventListener?.({ payload: { type: "AccountUpdated" } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(entry()).toEqual({ done: 0, total: 3 });
+    cleanup();
+  });
+
+  // FST-013, MKT-181 — during a fetch each price recorded waits: the steps are read once, at its end.
+  it("reads the steps once a fetch ends, not at each price it records", async () => {
+    const cleanup = useAppStore.getState().init();
+    await new Promise((r) => setTimeout(r, 0));
+    capturedEventListener?.({ payload: { type: "AssetPriceFetchProgress", done: 1, total: 2 } });
+    mockGetFirstSteps.mockClear();
+
+    capturedEventListener?.({ payload: { type: "AssetPriceUpdated" } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockGetFirstSteps).not.toHaveBeenCalled();
+
+    mockGetFirstSteps.mockResolvedValueOnce(steps(false, false, true));
+    capturedEventListener?.({
+      payload: { type: "AssetPriceFetchCompleted", ok: 2, skipped: 0, unpriced: [] },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockGetFirstSteps).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().firstSteps?.prices).toBe(true);
+    cleanup();
+  });
+
+  // FST-013-E1 — a price source chosen reads the steps again.
+  it("reads the steps again once the price source changes", async () => {
+    mockGetFirstSteps.mockResolvedValueOnce(steps(false, false, true));
+    await useAppStore.getState().refreshExternalProvider();
+    expect(useAppStore.getState().firstSteps?.prices).toBe(true);
+  });
+
+  // #1030 — every step done: the entry leaves the drawer, for good on this computer.
+  it("takes the entry out of the drawer once every step is done", async () => {
+    mockGetFirstSteps.mockResolvedValueOnce(steps(true, true, true));
+    await useAppStore.getState().fetchFirstSteps();
+    expect(entry()).toBeNull();
+
+    mockGetFirstSteps.mockResolvedValueOnce(steps(false, false, false));
+    await useAppStore.getState().fetchFirstSteps();
+    expect(entry()).toBeNull();
+  });
+
+  // #1030 — "Hide from the menu", then Settings › General brings it back.
+  it("hides the entry, and shows it again", async () => {
+    await useAppStore.getState().fetchFirstSteps();
+    useAppStore.getState().hideFirstSteps();
+    expect(entry()).toBeNull();
+    expect(localStorage.getItem("first_steps_hidden")).toBe("true");
+
+    useAppStore.getState().showFirstSteps();
+    expect(entry()).toEqual({ done: 0, total: 3 });
+    expect(localStorage.getItem("first_steps_hidden")).toBeNull();
+  });
+
+  // #1030 — brought back from Settings, it stays though every step is done, until hidden.
+  it("keeps the entry brought back, every step done", async () => {
+    useAppStore.getState().showFirstSteps();
+    mockGetFirstSteps.mockResolvedValueOnce(steps(true, true, true));
+    await useAppStore.getState().fetchFirstSteps();
+    expect(entry()).toEqual({ done: 3, total: 3 });
+
+    useAppStore.getState().hideFirstSteps();
+    expect(entry()).toBeNull();
+    expect(localStorage.getItem("first_steps_kept")).toBeNull();
+  });
+
+  // FST-022 — a failed call keeps the last steps.
+  it("keeps the last steps when the read fails", async () => {
+    mockGetFirstSteps.mockResolvedValueOnce(steps(true, false, false));
+    await useAppStore.getState().fetchFirstSteps();
+    mockGetFirstSteps.mockRejectedValueOnce(new Error("ipc down"));
+    await useAppStore.getState().fetchFirstSteps();
+    expect(useAppStore.getState().firstSteps?.account).toBe(true);
   });
 });

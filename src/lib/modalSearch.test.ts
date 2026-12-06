@@ -41,3 +41,14 @@ describe("patchModalSearch", () => {
     });
   });
 });
+
+describe("navigateWithModal and useOpenOnModalParam (#1030)", () => {
+  it("goes to a path with the modal params", async () => {
+    const { navigateWithModal } = await import("./modalSearch");
+    const navigate = vi.fn();
+    navigateWithModal(navigate as unknown as Parameters<typeof navigateWithModal>[0], "/accounts", {
+      modal: "add-account",
+    });
+    expect(navigate).toHaveBeenCalledWith({ to: "/accounts", search: { modal: "add-account" } });
+  });
+});

@@ -30,6 +30,8 @@ pub mod data_export;
 pub mod delete_asset;
 /// Fee generation: lazy catch-up management fee deduction across all active schedules (FEE-040+).
 pub mod fee_generation;
+/// First steps: which of a new portfolio's steps are done, read as it stands (FST).
+pub mod first_steps;
 /// Global Performance: portfolio-wide performance aggregated in the reference currency (GPF spec).
 pub mod global_performance;
 /// Holding transaction: unified cross-BC orchestrators for buy/sell/correct/cancel/open (TRX, SEL, CSH).

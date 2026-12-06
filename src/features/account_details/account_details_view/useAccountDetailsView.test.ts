@@ -17,6 +17,7 @@ const mockGetAccountDetails = vi.fn((..._args: unknown[]) =>
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mockNavigate,
+  useSearch: () => ({}),
 }));
 
 vi.mock("react-i18next", () => ({

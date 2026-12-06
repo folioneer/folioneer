@@ -15,6 +15,7 @@ const { mockNavigate, mockUsePriceMovementReport, mockStoreState } = vi.hoisted(
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mockNavigate,
+  useSearch: () => ({}),
 }));
 
 vi.mock("react-i18next", () => ({

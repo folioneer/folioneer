@@ -64,6 +64,23 @@ export async function navigateToGeneral(): Promise<WebdriverIO.Element> {
   return country;
 }
 
+/** Opens the first steps from the drawer, brought back from Settings › General if it left (#1030). */
+export async function navigateToFirstSteps(): Promise<void> {
+  await navigateToAccounts();
+  const entry = await $("#nav-first-steps");
+  if (await entry.isExisting()) {
+    await entry.click();
+  } else {
+    await navigateToGeneral();
+    const show = await $("#settings-show-first-steps");
+    await show.scrollIntoView({ block: "center" });
+    await show.waitForClickable({ timeout: 10000 });
+    await show.click();
+  }
+  await (await $("#first-steps")).waitForExist({ timeout: 10000 });
+  await (await $("#first-steps-progress")).waitForExist({ timeout: 10000 });
+}
+
 /** Opens Settings on Prices, waiting for the scheduled fetch to show. */
 export async function navigateToSettings(): Promise<void> {
   await openSettingsSection("prices");

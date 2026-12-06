@@ -205,8 +205,8 @@ No E2E screenshot yet: a removal without proceeds.
 
 No E2E screenshot yet: the General section of the Settings dialog.
 
-- Mocks: #505 `505/` (the portfolio country, "Open the welcome"), #568 `568/` (the
-  dialog's sections).
+- Mocks: #1030 `1030/` ("First steps" back in the menu, not drawn), #505 `505/` (the
+  portfolio country, "Open the welcome"), #568 `568/` (the dialog's sections).
 - Rules: FXR-129 to FXR-131, ACC-041A, ACC-041E.
 
 ## sync-section
@@ -238,6 +238,13 @@ No E2E screenshot yet: exporting accounts, assets, transactions and prices.
 
 - Mocks: #506 `506/` (Explore the demo, under the export), #509 `509/` (exported, failed).
 - Rules: DEM-011, DEM-022.
+
+## first-steps
+
+- Mocks: #1030 `1030/` (the drawer's entry and its count, the page, a step done).
+- Rules: FST-010 to FST-014, FST-020 to FST-022; the entry hidden or finished is the
+  window's own, on this computer.
+- Variant: `first-steps-progress` (#1030 `1030/`, two steps done).
 
 ## welcome
 

@@ -1,4 +1,4 @@
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
 import { Info, Menu, Settings, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -6,10 +6,11 @@ import { useTranslation } from "react-i18next";
 import { AboutModal } from "@/features/about";
 import { SettingsDialog } from "@/features/settings";
 import { logger } from "@/lib/logger";
-import { useAppStore } from "@/lib/store";
+import { patchModalSearch } from "@/lib/modalSearch";
+import { firstStepsProgress, useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components";
 import { BrandMark } from "./BrandMark";
-import { NAV_ITEMS, PROFILES_NAV_ITEM } from "./navItems";
+import { FIRST_STEPS_NAV_ITEM, NAV_ITEMS, PROFILES_NAV_ITEM } from "./navItems";
 import { SidebarVersion } from "./SidebarVersion";
 import { useProfileList } from "./useProfileList";
 
@@ -26,6 +27,25 @@ export function Sidebar({ isOpen, toggleDrawer }: SidebarProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [aboutOpen, setAboutOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<string | undefined>(undefined);
+  // #1030 — "First steps", first in the drawer with its count, until hidden or every step done.
+  const steps = useAppStore((state) => state.firstSteps);
+  const firstStepsInMenu = useAppStore((state) => state.firstStepsInMenu);
+  const firstSteps = firstStepsInMenu && steps ? firstStepsProgress(steps) : null;
+  // #1030 — `?modal=settings&settingsSection=…`: a page opens Settings on one of its sections.
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const askedSection =
+    search.modal === "settings"
+      ? typeof search.settingsSection === "string"
+        ? search.settingsSection
+        : ""
+      : null;
+  useEffect(() => {
+    if (askedSection === null) return;
+    setSettingsSection(askedSection || undefined);
+    setSettingsOpen(true);
+    patchModalSearch(navigate, { modal: undefined, settingsSection: undefined }, { replace: true });
+  }, [askedSection, navigate]);
   // #768 (the validated mock) — the "Profiles" entry, first, from two profiles on.
   const navItems =
     (useProfileList().list?.profiles.length ?? 0) > 1
@@ -62,6 +82,32 @@ export function Sidebar({ isOpen, toggleDrawer }: SidebarProps) {
       </div>
 
       <nav className="flex-1 px-3 mt-2 space-y-1">
+        {firstSteps && (
+          <button
+            type="button"
+            id="nav-first-steps"
+            onClick={() => navigate({ to: FIRST_STEPS_NAV_ITEM.path })}
+            aria-label={t(FIRST_STEPS_NAV_ITEM.labelKey)}
+            className={`
+              w-full m3-navigation-item
+              ${pathname === FIRST_STEPS_NAV_ITEM.path ? "m3-navigation-item-active" : ""}
+              ${!isOpen && "justify-center px-0"}
+            `}
+          >
+            <FIRST_STEPS_NAV_ITEM.icon size={24} />
+            {isOpen && (
+              <>
+                <span className="flex-1 text-left">{t(FIRST_STEPS_NAV_ITEM.labelKey)}</span>
+                <span
+                  id="nav-first-steps-count"
+                  className="rounded-full bg-m3-primary px-2 py-0.5 text-xs font-medium text-m3-on-primary"
+                >
+                  {t("first_steps.count", firstSteps)}
+                </span>
+              </>
+            )}
+          </button>
+        )}
         {navItems.map((item) => {
           const isActive = pathname === item.path || pathname.startsWith(`${item.path}/`);
           const label = t(item.labelKey);
@@ -100,7 +146,10 @@ export function Sidebar({ isOpen, toggleDrawer }: SidebarProps) {
         <button
           type="button"
           id="nav-settings"
-          onClick={() => setSettingsOpen(true)}
+          onClick={() => {
+            setSettingsSection(undefined);
+            setSettingsOpen(true);
+          }}
           aria-label={t("nav.settings")}
           className={`w-full m3-navigation-item ${settingsOpen ? "m3-navigation-item-active" : ""} ${!isOpen && "justify-center px-0"}`}
         >
@@ -119,7 +168,11 @@ export function Sidebar({ isOpen, toggleDrawer }: SidebarProps) {
       {createPortal(
         <>
           <AboutModal isOpen={aboutOpen} onClose={() => setAboutOpen(false)} />
-          <SettingsDialog isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
+          <SettingsDialog
+            isOpen={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            initialSection={settingsSection}
+          />
         </>,
         document.body,
       )}

@@ -9,6 +9,7 @@ import type {
   DemoState,
   Event,
   FeeGenerationError,
+  FirstSteps,
   MigrationFailure,
   PortfolioSyncError,
   PriceFreshness,
@@ -40,6 +41,11 @@ export function onSyncCompleted(callback: () => void): Promise<UnlistenFn> {
       callback();
     }
   });
+}
+
+// FST-010 — which first steps are done, read by the app store for the drawer and its page.
+export function getFirstSteps(): Promise<FirstSteps> {
+  return commands.getFirstSteps();
 }
 
 // DEM-018 — whether a demo is available and whether it is open.
@@ -160,6 +166,7 @@ export const shellGateway = {
   getSyncStatus,
   onSyncCompleted,
   getDemoState,
+  getFirstSteps,
   leaveDemo,
   getAgentConnectionState,
   answerAgentConnection,

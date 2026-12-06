@@ -3,6 +3,7 @@ import { TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
+import { useOpenOnModalParam } from "@/lib/modalSearch";
 import {
   selectDemoOpen,
   selectHasExternalProvider,
@@ -34,6 +35,8 @@ export function AccountManager() {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  // #1030 — "Create an account" from the first steps.
+  useOpenOnModalParam("add-account", () => setIsAddModalOpen(true));
   const navigate = useNavigate();
   const { isPending: isRefreshPending, refresh: refreshPrices } = useRefreshGlobalPrices();
   const handleAccountClick = useCallback(

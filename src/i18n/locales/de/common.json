@@ -231,7 +231,8 @@
     "settings": "Einstellungen",
     "design_system": "Designsystem",
     "currency_rates": "Wechselkurse",
-    "profiles": "Profile"
+    "profiles": "Profile",
+    "first_steps": "Erste Schritte"
   },
   "settings": {
     "title": "Einstellungen",
@@ -308,7 +309,9 @@
     "portfolio_country_label": "Land des Portfolios",
     "portfolio_country_help": "Ein neues Konto bietet zuerst die Steuerhüllen dieses Landes an (Depot, bAV…). Bestehende Konten ändern sich nicht.",
     "welcome_hint": "Der Willkommensbildschirm: die Demo oder Ihre ersten Einstellungen.",
-    "open_welcome": "Willkommen öffnen"
+    "open_welcome": "Willkommen öffnen",
+    "first_steps_hint": "Die ersten Schritte: von Ihrem ersten Konto bis zu Ihren Kursen.",
+    "show_first_steps": "„Erste Schritte“ im Menü anzeigen"
   },
   "agent": {
     "connection_title": "Ein KI-Agent bittet um Verbindung",
@@ -1609,5 +1612,26 @@
     "back": "Zurück",
     "continue": "Weiter",
     "settings_unreadable": "Die Einstellungen des Portfolios konnten nicht gelesen werden. Überspringen Sie und legen Sie sie später in den Einstellungen fest."
+  },
+  "first_steps": {
+    "count": "{{done}}/{{total}}",
+    "title": "Erste Schritte",
+    "progress": "{{done}} von {{total}} erledigt",
+    "subtitle": "Jeder Schritt hakt sich selbst ab, sobald er erledigt ist.",
+    "hide": "Aus dem Menü ausblenden",
+    "done": "Erledigt",
+    "account_title": "Ein Konto anlegen",
+    "account_text": "Ein Depot, ein Wertpapierkonto, eine Lebensversicherung … jedes mit seiner Steuerhülle.",
+    "account_action": "Ein Konto anlegen",
+    "holdings_title": "Ihre Bestände erfassen",
+    "holdings_text": "Am schnellsten: die heutigen Positionen — die Stückzahl jeder Position und was Sie bezahlt haben. Oder importieren Sie die Datei eines Brokers, lassen Sie einen KI-Agenten sie erfassen, oder erfassen Sie jede Transaktion von Hand.",
+    "holdings_text_waiting": "Nach Ihrem ersten Konto. Am schnellsten: die heutigen Positionen — die Stückzahl jeder Position und was Sie bezahlt haben. Oder importieren Sie die Datei eines Brokers, lassen Sie einen KI-Agenten sie erfassen, oder erfassen Sie jede Transaktion von Hand.",
+    "holdings_opening": "Heutige Positionen erfassen",
+    "holdings_import": "Datei importieren",
+    "holdings_agent": "Ein KI-Agent",
+    "holdings_by_hand": "Von Hand",
+    "prices_title": "Kurse erhalten",
+    "prices_text": "Kurse sind aus: Folioneer kontaktiert niemanden, bis Sie eine Kursquelle wählen. Sie können Kurse auch selbst eingeben.",
+    "prices_action": "Eine Kursquelle wählen"
   }
 }

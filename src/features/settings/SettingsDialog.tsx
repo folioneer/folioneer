@@ -11,6 +11,7 @@ import { SelectField } from "@/ui/components/field/SelectField";
 import { ModalContainer } from "@/ui/components/modal/ModalContainer";
 import { AgentsAllowedSetting } from "./agent_connection/AgentsAllowedSetting";
 import { DemoSection } from "./demo/DemoSection";
+import { FirstStepsEntry } from "./first_steps_entry/FirstStepsEntry";
 import { PortfolioCountrySection } from "./portfolio_country/PortfolioCountrySection";
 import { PriceProviderSection } from "./price_provider/PriceProviderSection";
 import { ReferenceCurrencySection } from "./reference_currency/ReferenceCurrencySection";
@@ -23,6 +24,11 @@ import { YourDataSection } from "./your_data/YourDataSection";
 type SettingsSection = "general" | "prices" | "sync" | "agents" | "your_data";
 
 const SECTIONS: SettingsSection[] = ["general", "prices", "sync", "agents", "your_data"];
+
+/** The section a caller asks for, General when it names none of them. */
+function sectionOf(asked: string | undefined): SettingsSection {
+  return SECTIONS.find((section) => section === asked) ?? "general";
+}
 
 function GeneralSection({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -47,6 +53,7 @@ function GeneralSection({ onClose }: { onClose: () => void }) {
         onChange={toggleAutoRecordPrice}
       />
       <WelcomeEntry onOpen={onClose} />
+      <FirstStepsEntry onOpen={onClose} />
     </>
   );
 }
@@ -76,10 +83,18 @@ function PricesSection() {
   );
 }
 
-/** Mounted only while the dialog is open: it opens on General, its settings read afresh. */
-function SettingsContent({ titleId, onClose }: { titleId: string; onClose: () => void }) {
+/** Mounted only while the dialog is open: it opens on the section asked, its settings read afresh. */
+function SettingsContent({
+  titleId,
+  onClose,
+  initialSection,
+}: {
+  titleId: string;
+  onClose: () => void;
+  initialSection?: string;
+}) {
   const { t } = useTranslation();
-  const [section, setSection] = useState<SettingsSection>("general");
+  const [section, setSection] = useState<SettingsSection>(() => sectionOf(initialSection));
 
   useEffect(() => {
     logger.info("[SettingsDialog] opened");
@@ -141,10 +156,12 @@ function SettingsContent({ titleId, onClose }: { titleId: string; onClose: () =>
 interface SettingsDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  /** #1030 — the section it opens on (the first steps' price source, AI agents); General else. */
+  initialSection?: string;
 }
 
 /** The settings, in named sections, over the screen the user is on. */
-export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ isOpen, onClose, initialSection }: SettingsDialogProps) {
   const titleId = useId();
 
   return (
@@ -155,7 +172,7 @@ export function SettingsDialog({ isOpen, onClose }: SettingsDialogProps) {
       maxWidth="max-w-4xl"
       titleId={titleId}
     >
-      <SettingsContent titleId={titleId} onClose={onClose} />
+      <SettingsContent titleId={titleId} onClose={onClose} initialSection={initialSection} />
     </ModalContainer>
   );
 }

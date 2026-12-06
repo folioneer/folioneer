@@ -11,6 +11,7 @@ import { AssetManager } from "@/features/assets";
 import { CategoryManager } from "@/features/categories";
 import { CurrencyRatesView } from "@/features/currency";
 import { DesignSystemPage } from "@/features/design-system";
+import { FirstStepsPage } from "@/features/first_steps";
 import { AccountPerformancePage, GlobalPerformancePage } from "@/features/performance";
 import { ProfilesOverview } from "@/features/profiles";
 import {
@@ -125,6 +126,13 @@ const currencyRatesRoute = createRoute({
   component: CurrencyRatesView,
 });
 
+// #1030 — the first steps, an entry of the drawer until hidden or every step done.
+const firstStepsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/first-steps",
+  component: FirstStepsPage,
+});
+
 const designSystemRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/design-system",
@@ -144,6 +152,7 @@ const routeTree = rootRoute.addChildren([
   addTransactionRoute,
   categoriesRoute,
   currencyRatesRoute,
+  firstStepsRoute,
   designSystemRoute,
 ]);
 

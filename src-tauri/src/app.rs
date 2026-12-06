@@ -39,6 +39,7 @@ use crate::use_cases::csv_import::CsvImportUseCase;
 use crate::use_cases::data_export::DataExportUseCase;
 use crate::use_cases::delete_asset::DeleteAssetUseCase;
 use crate::use_cases::fee_generation::{FeeGenerationOrchestrator, LaunchSyncSurface};
+use crate::use_cases::first_steps::FirstStepsUseCase;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::portfolio_sync::{
@@ -405,6 +406,13 @@ pub fn run() {
                     account_service.clone(),
                     asset_service.clone(),
                     Arc::clone(&price_fetch_log),
+                )));
+                // FST-010 — the first steps, read from the user's portfolio (FST-021).
+                let provider_chosen = Arc::clone(&chosen_price_provider);
+                app_handle.manage(Arc::new(FirstStepsUseCase::new(
+                    account_service.clone(),
+                    asset_service.clone(),
+                    Arc::new(move || provider_chosen.is_on()),
                 )));
                 // MKT-220 — why this device's last fetch left each asset unpriced,
                 // written by both fetch paths and read whether or not anything can fetch.

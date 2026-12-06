@@ -39,6 +39,9 @@ vi.mock("./welcome_entry/WelcomeEntry", () => ({
     <button type="button" id="settings-open-welcome" onClick={onOpen} />
   ),
 }));
+vi.mock("./first_steps_entry/FirstStepsEntry", () => ({
+  FirstStepsEntry: () => <div data-testid="first-steps-entry-mounted" />,
+}));
 vi.mock("./sync/SyncSection", () => ({
   SyncSection: () => <div data-testid="sync-section-mounted" />,
 }));
@@ -86,6 +89,16 @@ describe("SettingsDialog", () => {
     expect(screen.getByTestId("portfolio-country-section-mounted")).toBeInTheDocument();
     open("settings-open-welcome");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // #1030 — General offers the first steps back; a page can open Settings on a section.
+  it("offers the first steps on General, and opens on the section asked", () => {
+    const { unmount } = render(<SettingsDialog isOpen onClose={vi.fn()} />);
+    expect(screen.getByTestId("first-steps-entry-mounted")).toBeInTheDocument();
+    unmount();
+
+    render(<SettingsDialog isOpen onClose={vi.fn()} initialSection="agents" />);
+    expect(screen.getByTestId("agents-allowed-mounted")).toBeInTheDocument();
   });
 
   it("the language is a list, and choosing in it sets the language", () => {
