@@ -96,8 +96,6 @@ The pieces only this repository has: the tools of its build.
   verdict in one line. Never: reads the verdict from the output instead of the exit code.
 - `scripts/contract-check.py` — reports where a contract and the generated bindings
   differ. Never: edits either.
-- `scripts/e2e-scope.py` — says whether a pull request must run the E2E suite. Never:
-  skips it for anything the suite builds or runs.
 - `scripts/licence-check.py` — refuses a shipped dependency under a licence outside
   `licence-allowlist.json`. Never: extends the allowlist.
 - `scripts/publish-release.sh` — the owner publishes the newest draft release, after

@@ -1,2 +1,5 @@
 [env]
 SQLX_OFFLINE = "true"
+# reqwest's rustls feature pulls aws-lc-sys, whose Windows build needs NASM: the crate's
+# prebuilt NASM objects spare the build machine the assembler (the release's Windows build).
+AWS_LC_SYS_PREBUILT_NASM = "1"

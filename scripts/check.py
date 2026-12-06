@@ -146,10 +146,9 @@ def _pad_visible(s: str, width: int) -> str:
 def builds_tests_without_the_app(changed: list[str]) -> bool:
     """Whether the library's tests are also built without default features (FLOW-042).
 
-    CI's Windows job builds them so (`cargo test --lib --no-default-features`), and a test
-    reaching a module compiled only with `app` failed there and nowhere else. Locally they
-    are built when the branch changed the agent connection, the module `app` splits; in CI
-    the Windows job does it, and the Linux job does not build them twice.
+    A test reaching a module compiled only with `app` fails that build and no other. Locally
+    they are built when the branch changed the agent connection, the module `app` splits;
+    in CI `just ci-backend` builds them on every run, so this check does not build them twice.
     """
     if os.environ.get("CI") == "true":
         return False

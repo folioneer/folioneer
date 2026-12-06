@@ -3,7 +3,7 @@
     "lcov": "coverage/frontend/lcov.info",
     "include": ["src/features/*"],
     "exclude": ["src/features/*/gateway.ts"],
-    "lines": 88.5
+    "lines": 89.15
   },
   "backend": {
     "lcov": "coverage/backend/lcov.info",

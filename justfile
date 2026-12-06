@@ -117,6 +117,53 @@ format: (_used "format")
     npm run format:fix
     npx prettier --write "**/*.md" --ignore-path .gitignore
 
+# The ci-* recipes are what phileggel/tauri-ci's quality workflow runs (its README, "What a
+# project provides"); each calls what the project already has.
+
+# Frontend job (Node 24, npm ci done): lint, format, types, the build, then the tests under coverage and their floor
+ci-frontend:
+    python3 scripts/check.py --frontend --skip-tests
+    npm run test:coverage
+    python3 scripts/coverage-gate.py --frontend
+
+# Backend job (Rust, Linux packages, DATABASE_URL on a database built from the migrations): clippy, fmt, the query check, the core without Tauri, then the repository's own static checks
+ci-backend: _core-without-tauri
+    python3 scripts/check.py --backend --skip-tests
+    python3 scripts/arch-check.py
+    python3 scripts/rule-homes.py
+    python3 scripts/contract-check.py
+    python3 scripts/licence-check.py
+    python3 -m unittest discover -s scripts/tests -p "test_*.py"
+
+# The application core builds without the Tauri shell (TODO-047, B46): no `app` feature, no Tauri crate in its dependency tree, and its tests build so too (FLOW-042)
+[working-directory: 'src-tauri']
+_core-without-tauri:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo check --lib --no-default-features
+    cargo test --lib --no-default-features --no-run
+    tree=$(cargo tree -e normal,build --no-default-features --prefix none)
+    if grep -E '^tauri' <<<"$tree"; then
+        echo "a Tauri crate is a dependency of the core" >&2
+        exit 1
+    fi
+
+# Backend job, after ci-backend (cargo-llvm-cov installed): the Rust tests under coverage, then their floor
+ci-coverage: coverage-be
+    python3 scripts/coverage-gate.py --backend
+
+# E2E job (Rust, Node, the database, WebKitWebDriver, Xvfb, tauri-driver): the suite, then its screens in e2e-output/, pass or fail
+ci-e2e:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    bash scripts/e2e.sh
+    status=$?
+    mkdir -p e2e-output
+    for dir in screenshots/e2e screenshots/e2e-failures; do
+        [ -d "$dir" ] && cp -r "$dir" e2e-output/
+    done
+    exit "$status"
+
 # Create a git worktree beside this checkout on a new branch off main, sharing node_modules so its git hooks run (usage: just worktree <branch>)
 worktree BRANCH: (_used "worktree")
     #!/usr/bin/env bash

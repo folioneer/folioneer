@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # The actions the workflows pin by commit, phileggel/tauri-ci's included: a new tauri-ci
+  # version arrives as a pull request moving the commit and its `# vX.Y.Z` comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # A conventional title, which scripts/commit-check.sh requires of every author.
+    commit-message:
+      prefix: ci
+    # daneel's actions in review.yml follow the plugins' release in .claude/settings.json.
+    ignore:
+      - dependency-name: "phileggel/daneel*"
+    groups:
+      actions:
+        patterns: ["*"]
