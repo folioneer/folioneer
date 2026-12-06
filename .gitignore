@@ -30,6 +30,8 @@ dist-ssr
 screenshots/e2e-failures/
 # Real-app captures taken by e2e/helpers/screenshot.ts (uploaded as a CI artifact)
 screenshots/e2e/
+# What `just ci-e2e` keeps of a run: the captures above, CI's e2e-output artifact
+e2e-output/
 tmp/
 coverage/
 # Reviewer reports (local artifacts, read when the findings are graded)

@@ -87,10 +87,10 @@ sudo apt install -y webkit2gtk-driver xvfb
 **2. tauri-driver (user-local, must match the project's Tauri version)**
 
 ```bash
-cargo install tauri-driver --version 2.0.5 --locked
+cargo install tauri-driver --version 2.2.0 --locked
 ```
 
-The version must match what `.github/workflows/e2e.yml` installs. Run a fresh `cargo install ... --locked` whenever the workflow's pinned version changes.
+The version must match the one CI's E2E job installs (phileggel/tauri-ci). Run a fresh `cargo install ... --locked` whenever it changes.
 
 **3. Run the suite**
 

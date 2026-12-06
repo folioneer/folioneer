@@ -51,7 +51,7 @@ class SqlxPrepareCheck(unittest.TestCase):
 
 class TestsWithoutTheApp(unittest.TestCase):
     # FLOW-042 — a change of the agent connection, the module the `app` feature splits, builds
-    # the library's tests without it, as CI's Windows job does.
+    # the library's tests without it, as CI's `just ci-backend` does.
     def test_a_change_of_the_agent_connection_builds_them(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertTrue(
@@ -67,8 +67,8 @@ class TestsWithoutTheApp(unittest.TestCase):
                 check.builds_tests_without_the_app(["src-tauri/src/context/sync/mod.rs"])
             )
 
-    # FLOW-042 — in CI the Windows job builds them; the Linux job does not build them twice.
-    def test_ci_leaves_them_to_its_windows_job(self):
+    # FLOW-042 — in CI `just ci-backend` builds them; this check does not build them twice.
+    def test_ci_leaves_them_to_ci_backend(self):
         with mock.patch.dict(os.environ, {"CI": "true"}, clear=True):
             self.assertFalse(
                 check.builds_tests_without_the_app(["src-tauri/src/agent_connection/bridge.rs"])
