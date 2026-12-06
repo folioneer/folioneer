@@ -658,6 +658,23 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
     cleanup();
   });
 
+  // DEM-011, ACC-041B-E1 — a new portfolio country (here, or synced) re-reads whether a demo is
+  // offered.
+  it.each([
+    "PortfolioCountryUpdated",
+    "SyncCompleted",
+  ])("%s re-reads the demo's state", async (type) => {
+    const cleanup = useAppStore.getState().init();
+    await new Promise((r) => setTimeout(r, 0));
+    mockGetDemoState.mockResolvedValueOnce({ available: false, open: false, date: "2026-06-30" });
+
+    capturedEventListener?.({ payload: { type } });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(useAppStore.getState().demo.available).toBe(false);
+    cleanup();
+  });
+
   // DEM-018 — a failed read offers no demo and keeps the user's portfolio shown.
   it("keeps the last state when the read fails", async () => {
     mockGetDemoState.mockRejectedValueOnce(new Error("ipc down"));

@@ -42,6 +42,8 @@ main.rs              entry point; `--scheduled-fetch` runs the daily download, `
                      agent bridge (AGT), all without a window
 ```
 
+A context that needs what another keeps declares a port in its domain and the composition root (`shared/infrastructure/container.rs`) answers it: `account` reads the portfolio's country, which `currency` keeps beside the reference currency, through `PortfolioCountrySource`, answered by `PortfolioCountryFromSettings`.
+
 `sync/` owns device identity, the encrypted shared folder and the conflict-resolution engine (`domain/resolution.rs`, ADR-019); `use_cases/portfolio_sync/` applies resolved changes through the other contexts' services.
 
 ## Frontend (`src/`)

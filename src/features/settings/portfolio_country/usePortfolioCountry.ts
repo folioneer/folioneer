@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useState } from "react";
+import { logger } from "@/lib/logger";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
+import type { I18nMessage } from "@/ui/format/i18n";
+import { getWrapperLists, setPortfolioCountry } from "../gateway";
+import { referenceCurrencyErrorToI18n } from "../shared/presenter";
+
+export interface UsePortfolioCountryResult {
+  /** The portfolio's country; null until read. */
+  country: string | null;
+  /** ACC-041E — the countries it may be set to, in the core's order. */
+  choices: string[];
+  /** True while a choice is stored: no second choice. */
+  isBusy: boolean;
+  /** A failed read or choice; the country reverts on a failed choice. */
+  error: I18nMessage | null;
+  choose: (country: string) => Promise<void>;
+  /** DEM-020 — the demo is open: the portfolio's settings are not changed in it. */
+  readOnly: boolean;
+}
+
+/**
+ * ACC-041A to ACC-041E — the Settings choice of the portfolio's country: read with its choices
+ * from the wrapper lists; a choice is stored at once, the previous country back on a refusal.
+ */
+export function usePortfolioCountry(): UsePortfolioCountryResult {
+  const readOnly = useAppStore(selectDemoOpen);
+  const [country, setCountry] = useState<string | null>(null);
+  const [choices, setChoices] = useState<string[]>([]);
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<I18nMessage | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      const result = await getWrapperLists();
+      if (!mounted) return;
+      if (result.status === "ok") {
+        setCountry(result.data.portfolio_country);
+        setChoices(result.data.countries);
+      } else {
+        logger.error("[usePortfolioCountry] reading the portfolio's country failed", {
+          code: result.error.code,
+        });
+        // The lists are the application's own: only the stored country can fail to read.
+        setError({ key: "error.DatabaseError" });
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const choose = useCallback(
+    async (next: string) => {
+      const prior = country;
+      setIsBusy(true);
+      setError(null);
+      setCountry(next);
+      const result = await setPortfolioCountry(next);
+      setIsBusy(false);
+      if (result.status === "error") {
+        setCountry(prior);
+        setError(referenceCurrencyErrorToI18n(result.error));
+      }
+    },
+    [country],
+  );
+
+  return { country, choices, isBusy, error, choose, readOnly };
+}

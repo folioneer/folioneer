@@ -31,6 +31,14 @@ vi.mock("./scheduled_fetch/ScheduledFetchSection", () => ({
 vi.mock("./reference_currency/ReferenceCurrencySection", () => ({
   ReferenceCurrencySection: () => <div data-testid="reference-currency-section-mounted" />,
 }));
+vi.mock("./portfolio_country/PortfolioCountrySection", () => ({
+  PortfolioCountrySection: () => <div data-testid="portfolio-country-section-mounted" />,
+}));
+vi.mock("./welcome_entry/WelcomeEntry", () => ({
+  WelcomeEntry: ({ onOpen }: { onOpen: () => void }) => (
+    <button type="button" id="settings-open-welcome" onClick={onOpen} />
+  ),
+}));
 vi.mock("./sync/SyncSection", () => ({
   SyncSection: () => <div data-testid="sync-section-mounted" />,
 }));
@@ -67,6 +75,17 @@ describe("SettingsDialog", () => {
     expect(screen.getByTestId("reference-currency-section-mounted")).toBeInTheDocument();
     expect(element("settings-auto-record-price")).toBeInTheDocument();
     expect(element("settings-auto-fetch")).toBeNull();
+  });
+
+  // #505 — General also holds the portfolio's country, and reopens the welcome, Settings
+  // closing first.
+  it("holds the portfolio's country and reopens the welcome", () => {
+    const onClose = vi.fn();
+    render(<SettingsDialog isOpen onClose={onClose} />);
+
+    expect(screen.getByTestId("portfolio-country-section-mounted")).toBeInTheDocument();
+    open("settings-open-welcome");
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("the language is a list, and choosing in it sets the language", () => {

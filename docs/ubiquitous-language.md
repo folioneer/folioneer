@@ -29,7 +29,7 @@ Owns all holdings and their transaction history.
 
 ### Portfolio's country
 
-The country of residence a portfolio is kept in, which an account without a country of its own takes (ACC-041): the account form suggests that country's wrappers first. France until the first run asks it (TODO-092). In French: "pays du portefeuille" (owner, 2026-10-17).
+The country of residence a portfolio is kept in, which an account without a country of its own takes (ACC-041): the account form suggests that country's wrappers first. France until one is set, at the welcome or in Settings (ACC-041A). In French: "pays du portefeuille" (owner, 2026-10-17).
 
 > Status: confirmed
 

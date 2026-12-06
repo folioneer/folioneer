@@ -205,6 +205,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             currency::get_currency_pairs,
             currency::get_reference_currency,
             currency::set_reference_currency,
+            currency::set_portfolio_country,
             currency::get_currency_rates,
             // ----- account_import BC (IMP) -----
             account_import::list_import_mappers,

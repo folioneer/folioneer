@@ -264,11 +264,16 @@ async updateAccount(dto: UpdateAccountDTO) : Promise<Result<Account, AccountErro
 }
 },
 /**
- * ACC-040 — the wrapper lists the account form offers; infallible, the lists are the
- * application's own.
+ * ACC-040 / ACC-041E — the wrapper lists the account form offers, and the countries the form
+ * and the portfolio's country offer, the portfolio's first.
  */
-async getWrapperLists() : Promise<WrapperLists> {
-    return await TAURI_INVOKE("get_wrapper_lists");
+async getWrapperLists() : Promise<Result<WrapperLists, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_wrapper_lists") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 },
 /**
  * CBM-030 — puts an account on a cost basis method, its history recomputed.
@@ -578,6 +583,18 @@ async getReferenceCurrency() : Promise<Result<ReferenceCurrency, CurrencyError>>
 async setReferenceCurrency(currency: string) : Promise<Result<null, CurrencyError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("set_reference_currency", { currency }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters; synced. The
+ * window's only: no AI agent tool nor command line sets it (ACC-041G).
+ */
+async setPortfolioCountry(country: string) : Promise<Result<null, CurrencyError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_portfolio_country", { country }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1722,8 +1739,8 @@ event: "event"
 /** user-defined constants **/
 
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
-export const DEFAULT_PROFILE_ID = "default-profile" as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
+export const DEFAULT_PROFILE_ID = "default-profile" as const;
 
 /** user-defined types **/
 
@@ -3724,6 +3741,10 @@ export type CurrencyError =
  */
 { code: "InvalidCurrency"; currency: string } | 
 /**
+ * The portfolio's country is not two upper-case letters (ACC-041C).
+ */
+{ code: "InvalidCountry"; country: string } | 
+/**
  * Both sides of a pair are the same currency — the identity rate is
  * implicit and is never stored (FXR-011/023).
  */
@@ -4193,6 +4214,11 @@ export type Event =
  * The reference currency was chosen (FXR-126): every total re-reads in it.
  */
 { type: "ReferenceCurrencyUpdated" } | 
+/**
+ * The portfolio's country was set (ACC-041B): the account form's wrappers and whether a
+ * demo is offered follow it.
+ */
+{ type: "PortfolioCountryUpdated" } | 
 /**
  * PFL-034 — a profile was created, renamed or removed, or the profile in use changed.
  */
@@ -8286,7 +8312,7 @@ label_de: string }
  */
 export type WrapperLists = { 
 /**
- * The portfolio's country (ISO 3166-1 alpha-2): France until the first run asks it.
+ * The portfolio's country (ISO 3166-1 alpha-2), France until one is set (ACC-041A).
  */
 portfolio_country: string; 
 /**

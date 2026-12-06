@@ -3,7 +3,7 @@
 
 use super::domain::{
     all_wrappers, country_offers, generic_wrapper_ids, offered_countries, Account, CostBasisMethod,
-    FeeFrequency, FeeSchedule, HoldingNote, ThresholdDirection, Wrapper, PORTFOLIO_COUNTRY,
+    FeeFrequency, FeeSchedule, HoldingNote, ThresholdDirection, Wrapper,
 };
 use super::domain::{Profile, ProfileList};
 use super::ProfileService;
@@ -16,7 +16,7 @@ use crate::AppState;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{Manager, State};
 
 // --- DTOs ---
 
@@ -42,7 +42,7 @@ pub struct UpdateAccountDTO {
 /// ACC-040 — the wrapper lists, with the portfolio's country an account without its own takes.
 #[derive(Debug, Serialize, Type)]
 pub struct WrapperLists {
-    /// The portfolio's country (ISO 3166-1 alpha-2): France until the first run asks it.
+    /// The portfolio's country (ISO 3166-1 alpha-2), France until one is set (ACC-041A).
     pub portfolio_country: String,
     /// Every wrapper, the generic list and each country's, in the lists' order (ACC-045).
     pub wrappers: Vec<Wrapper>,
@@ -99,17 +99,22 @@ pub async fn update_account(
         .await
 }
 
-/// ACC-040 — the wrapper lists the account form offers; infallible, the lists are the
-/// application's own.
+/// ACC-040 / ACC-041E — the wrapper lists the account form offers, and the countries the form
+/// and the portfolio's country offer, the portfolio's first.
 #[tauri::command]
 #[specta::specta]
-pub fn get_wrapper_lists() -> WrapperLists {
+pub async fn get_wrapper_lists(
+    state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
+) -> Result<WrapperLists, AccountError> {
+    let portfolio_country = crate::in_portfolio!(switch, state, app_state, |state| {
+        state.account_service.portfolio_country().await
+    })?;
     let owned = |ids: Vec<&str>| ids.into_iter().map(str::to_string).collect::<Vec<_>>();
-    WrapperLists {
-        portfolio_country: PORTFOLIO_COUNTRY.to_string(),
+    Ok(WrapperLists {
         wrappers: all_wrappers().to_vec(),
-        countries: owned(offered_countries()),
-        offered: country_offers()
+        countries: owned(offered_countries(&portfolio_country)),
+        offered: country_offers(&portfolio_country)
             .into_iter()
             .map(|(country, wrapper_ids)| CountryWrappers {
                 country: country.to_string(),
@@ -117,21 +122,28 @@ pub fn get_wrapper_lists() -> WrapperLists {
             })
             .collect(),
         generic: owned(generic_wrapper_ids()),
-    }
+        portfolio_country,
+    })
 }
 
 /// CBM-014 — the cost basis method an account of `country` in `wrapper` would start with,
 /// and the country it comes from.
 #[tauri::command]
 #[specta::specta]
-pub fn get_implied_cost_basis(
-    state: State<'_, AppState>,
+pub async fn get_implied_cost_basis(
+    app: tauri::AppHandle,
     country: Option<String>,
     wrapper: Option<String>,
 ) -> ImpliedCostBasis {
-    state
-        .account_service
-        .implied_cost_basis(country.as_deref(), wrapper.as_deref())
+    // Taken from the handle, so the read can await and stay infallible (CBM-014).
+    let state = app.state::<AppState>();
+    let switch = app.state::<Arc<PortfolioSwitch>>();
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state
+            .account_service
+            .implied_cost_basis(country.as_deref(), wrapper.as_deref())
+            .await
+    })
 }
 
 /// CBM-034 — a holding's lots, every one, oldest first.

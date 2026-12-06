@@ -36,6 +36,7 @@ export function currencyErrorToI18n(error: CurrencyError): I18nMessage {
     case "NonFinite":
     case "DateInFuture":
     case "InvalidCurrency":
+    case "InvalidCountry":
     case "IdentityPair":
     case "RateNotFound":
     case "ProviderUnreachable":

@@ -205,8 +205,9 @@ No E2E screenshot yet: a removal without proceeds.
 
 No E2E screenshot yet: the General section of the Settings dialog.
 
-- Mocks: #568 `568/` (the dialog's sections).
-- Rules: FXR-129 to FXR-131.
+- Mocks: #505 `505/` (the portfolio country, "Open the welcome"), #568 `568/` (the
+  dialog's sections).
+- Rules: FXR-129 to FXR-131, ACC-041A, ACC-041E.
 
 ## sync-section
 
@@ -238,9 +239,13 @@ No E2E screenshot yet: exporting accounts, assets, transactions and prices.
 - Mocks: #506 `506/` (Explore the demo, under the export), #509 `509/` (exported, failed).
 - Rules: DEM-011, DEM-022.
 
-## demo
+## welcome
 
-No E2E screenshot yet: the demo open, every screen read-only under its banner.
+- Mocks: #505 `505/` (the two ways in; the three settings to start).
+- Rules: ACC-041A, DEM-011; the welcome's own window part is the mocks.
+- Variant: `welcome-essentials` (#505 `505/`, the three settings).
+
+## demo
 
 - Mocks: #506 `506/` (the accounts in the demo, the banner, the header with the theme only).
 - Rules: DEM-012, DEM-013, DEM-016, DEM-020, DEM-021, DEM-023A, DEM-032.

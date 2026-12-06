@@ -66,6 +66,8 @@ interface AppState {
   assetsError: string | null;
   /** F29 — the asset list was read once: a later re-read keeps it on screen. */
   assetsRead: boolean;
+  // Whether the accounts were read once: until then, none listed means nothing yet (#505).
+  accountsRead: boolean;
   categoriesError: string | null;
   accountsError: string | null;
 
@@ -131,6 +133,7 @@ export const useAppStore = create<AppState>((set, get) => {
     assetsRead: false,
     categoriesError: null,
     accountsError: null,
+    accountsRead: false,
 
     fetchAssets: async () => {
       // F29 — the loading state shows for the first read and for a Retry after a failed
@@ -165,7 +168,7 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ isLoadingAccounts: true, accountsError: null });
       const result = await accountGateway.getAccounts();
       if (result.status === "ok") {
-        set({ accounts: result.data, isLoadingAccounts: false });
+        set({ accounts: result.data, isLoadingAccounts: false, accountsRead: true });
       } else {
         set({
           accountsError: `error.${result.error.code}`,
@@ -284,7 +287,10 @@ export const useAppStore = create<AppState>((set, get) => {
           fetchCategories();
           fetchAccounts();
           fetchReferenceCurrency();
+          fetchDemoState();
         },
+        // DEM-011, ACC-041B — whether a demo is offered follows the portfolio's country.
+        PortfolioCountryUpdated: fetchDemoState,
         // DEM-016 — the portfolio read changed: every cached slice is re-read from it.
         DemoOpened: reReadThePortfolio,
         DemoLeft: reReadThePortfolio,

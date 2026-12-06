@@ -3,34 +3,37 @@ import type { WrapperLists } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { accountGateway } from "./gateway";
 
-// ACC-040 — the lists never change while the application runs: read once, the request
+// ACC-041B — the lists follow the portfolio's country: read at each opening, the request
 // itself shared, so views mounted together ask once.
-let cached: WrapperLists | null = null;
 let reading: Promise<WrapperLists | null> | null = null;
 
-function readOnce(): Promise<WrapperLists | null> {
+function readShared(): Promise<WrapperLists | null> {
   reading ??= accountGateway
     .getWrapperLists()
-    .then((read) => {
-      cached = read;
-      return read;
+    .then((result) => {
+      if (result.status === "ok") return result.data;
+      // The fields stay hidden; a later view asks again.
+      logger.error("[useWrapperLists] reading the wrapper lists failed", {
+        code: result.error.code,
+      });
+      return null;
     })
     .catch((error) => {
-      // The fields stay hidden; a later view asks again.
       logger.error("[useWrapperLists] reading the wrapper lists failed", { error });
-      reading = null;
       return null;
+    })
+    .finally(() => {
+      reading = null;
     });
   return reading;
 }
 
 /** ACC-045 — the wrapper lists, or null until they are read (or when they cannot be). */
 export function useWrapperLists(): WrapperLists | null {
-  const [lists, setLists] = useState<WrapperLists | null>(cached);
+  const [lists, setLists] = useState<WrapperLists | null>(null);
   useEffect(() => {
-    if (cached) return;
     let mounted = true;
-    readOnce().then((read) => {
+    readShared().then((read) => {
       if (mounted && read) setLists(read);
     });
     return () => {

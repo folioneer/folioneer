@@ -9,7 +9,7 @@ use super::profile::{default_profile_id, Profile};
 use super::transaction::{
     AgentRecording, EnteredAmount, Transaction, TransactionType, WriteOffReason,
 };
-use super::wrapper::{all_wrappers, country_well_formed, wrapper_known, PORTFOLIO_COUNTRY};
+use super::wrapper::{all_wrappers, country_well_formed, wrapper_known};
 use crate::context::account::error::AccountError;
 use crate::shared::domain::quantity::{quantity_text, QUANTITY_UNIT};
 use crate::shared::domain::{Rank, RecordKind, SyncedChild, SyncedRecord};
@@ -150,7 +150,11 @@ pub struct ImpliedCostBasis {
 /// CBM-011 / CBM-014 — the method an account of `country` (none: the portfolio's) in
 /// `wrapper` starts with: its wrapper's country's when the wrapper belongs to a country's
 /// list, otherwise its own country's; the weighted average where the country sets none.
-pub fn implied_cost_basis(country: Option<&str>, wrapper: Option<&str>) -> ImpliedCostBasis {
+pub fn implied_cost_basis(
+    country: Option<&str>,
+    wrapper: Option<&str>,
+    portfolio_country: &str,
+) -> ImpliedCostBasis {
     let wrapper_country = wrapper.and_then(|id| {
         all_wrappers()
             .iter()
@@ -159,7 +163,7 @@ pub fn implied_cost_basis(country: Option<&str>, wrapper: Option<&str>) -> Impli
     });
     let country = wrapper_country
         .or(country.filter(|country| !country.is_empty()))
-        .unwrap_or(PORTFOLIO_COUNTRY);
+        .unwrap_or(portfolio_country);
     ImpliedCostBasis {
         method: CostBasisMethod::implied_by(country),
         country: country.to_string(),
@@ -437,14 +441,19 @@ impl Account {
     }
 
     /// CBM-011 — the method the account's country implies: its wrapper's country when the
-    /// wrapper belongs to a country's list, otherwise its own country.
-    pub fn implied_cost_basis(&self) -> CostBasisMethod {
-        implied_cost_basis(self.country.as_deref(), self.wrapper.as_deref()).method
+    /// wrapper belongs to a country's list, otherwise its own country, else the portfolio's.
+    pub fn implied_cost_basis(&self, portfolio_country: &str) -> CostBasisMethod {
+        implied_cost_basis(
+            self.country.as_deref(),
+            self.wrapper.as_deref(),
+            portfolio_country,
+        )
+        .method
     }
 
     /// CBM-011 — a new account on the method its country implies.
-    pub fn with_implied_cost_basis(mut self) -> Self {
-        self.cost_basis_method = self.implied_cost_basis();
+    pub fn with_implied_cost_basis(mut self, portfolio_country: &str) -> Self {
+        self.cost_basis_method = self.implied_cost_basis(portfolio_country);
         self
     }
 
@@ -478,8 +487,8 @@ impl Account {
     }
 
     /// ACC-041 — the account's country: its own, or the portfolio's.
-    pub fn effective_country(&self) -> &str {
-        self.country.as_deref().unwrap_or(PORTFOLIO_COUNTRY)
+    pub fn effective_country<'a>(&'a self, portfolio_country: &'a str) -> &'a str {
+        self.country.as_deref().unwrap_or(portfolio_country)
     }
 
     /// ACC-041 — the account with the country and wrapper storage holds, as they are.

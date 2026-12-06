@@ -1,7 +1,7 @@
 # Contract — Demo Portfolio
 
 > Domain: `demo` (beside the contexts, as `agent_connection` — opens an invented portfolio, read-only, in place of the user's)
-> Last updated by: `demo-portfolio` spec (DEM-010 to DEM-032A)
+> Last updated by: `demo-portfolio` spec (DEM-010 to DEM-032A), `account` spec (ACC-041A)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`.
 
@@ -9,11 +9,11 @@
 
 ## Commands
 
-| Command          | Args | Return      | Errors                                                                     |
-| ---------------- | ---- | ----------- | -------------------------------------------------------------------------- |
-| `get_demo_state` | —    | `DemoState` | _(infallible — reads the portfolio's country and the switch)_              |
-| `open_demo`      | —    | `()`        | `NotAvailable` (DEM-011), `AlreadyOpen` (DEM-019), `Unreadable` (DEM-019A) |
-| `leave_demo`     | —    | `()`        | `NotOpen` (DEM-019)                                                        |
+| Command          | Args | Return      | Errors                                                                                                                        |
+| ---------------- | ---- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `get_demo_state` | —    | `DemoState` | _(infallible — reads the portfolio's country and the switch; a country that cannot be read offers no demo: no rule — logged)_ |
+| `open_demo`      | —    | `()`        | `NotAvailable` (DEM-011; also when the portfolio's country cannot be read), `AlreadyOpen` (DEM-019), `Unreadable` (DEM-019A)  |
+| `leave_demo`     | —    | `()`        | `NotOpen` (DEM-019)                                                                                                           |
 
 Traceability:
 
@@ -70,4 +70,5 @@ enum DemoRefusal {
 
 ## Changelog
 
+- 2026-12-06 — #505 (ACC-041A, DEM-011): `get_demo_state` and `open_demo` read the portfolio's country; one that cannot be read offers no demo.
 - 2026-12-06 — Added by `demo-portfolio` (#506): `get_demo_state`, `open_demo`, `leave_demo`; `DemoRefusal` for any command refused while the demo is open; events `DemoOpened`, `DemoLeft`.

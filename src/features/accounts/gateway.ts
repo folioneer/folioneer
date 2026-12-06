@@ -49,8 +49,8 @@ export const accountGateway = {
     return await commands.updateAccount(dto);
   },
 
-  // ACC-040 — the wrapper lists; infallible, the lists are the application's own.
-  async getWrapperLists(): Promise<WrapperLists> {
+  // ACC-040 / ACC-041E — the wrapper lists and the countries offered, the portfolio's first.
+  async getWrapperLists(): Promise<Result<WrapperLists, AccountError>> {
     return await commands.getWrapperLists();
   },
 

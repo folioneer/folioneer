@@ -114,8 +114,9 @@ impl AccountCreationUseCase {
         // ACC-002 / TRX-021 / ACC-041 — the account's own fields are checked before anything
         // is seeded for it: a value it refuses is answered with its own code.
         let account = Account::new(name, bank_name, currency, management_fees_enabled)?
-            .classified(country, wrapper, None)?
-            .with_implied_cost_basis();
+            .classified(country, wrapper, None)?;
+        let account =
+            account.with_implied_cost_basis(&self.account_service.portfolio_country().await?);
         let account = match method {
             Some(method) => account.with_cost_basis_method(method),
             None => account,
@@ -137,8 +138,9 @@ impl AccountCreationUseCase {
             asked.currency,
             asked.management_fees_enabled,
         )?
-        .classified(asked.country, asked.wrapper, None)?
-        .with_implied_cost_basis();
+        .classified(asked.country, asked.wrapper, None)?;
+        let account =
+            account.with_implied_cost_basis(&self.account_service.portfolio_country().await?);
         self.create_with_cash(account, None, Some(mark)).await
     }
 

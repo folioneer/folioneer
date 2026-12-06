@@ -2,7 +2,7 @@
 #![allow(clippy::unreachable)]
 
 use std::sync::Arc;
-use tauri::State;
+use tauri::{Manager, State};
 
 use super::error::DemoError;
 use super::orchestrator::{DemoPortfolio, DemoState};
@@ -11,8 +11,10 @@ use super::orchestrator::{DemoPortfolio, DemoState};
 /// and its date.
 #[tauri::command]
 #[specta::specta]
-pub fn get_demo_state(demo: State<'_, Arc<DemoPortfolio>>) -> DemoState {
-    demo.state()
+pub async fn get_demo_state(app: tauri::AppHandle) -> DemoState {
+    // Taken from the handle, owned, so the read can await and stay infallible.
+    let demo = Arc::clone(app.state::<Arc<DemoPortfolio>>().inner());
+    demo.state().await
 }
 
 /// DEM-010 to DEM-016 — opens the demo, read-only, in place of the user's portfolio.

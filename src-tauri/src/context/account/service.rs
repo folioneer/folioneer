@@ -4,9 +4,9 @@ use super::domain::{
     FeeCatchUpPosition, FeeCatchUpRepository, FeeSchedule, FeeScheduleRepository, FractionEntry,
     FractionPart, FractionView, Holding, HoldingLot, HoldingNote, HoldingNoteRepository,
     HoldingRepository, HoldingSnapshot, ImpliedCostBasis, JournalFilter, ManagementFeeRemoval,
-    SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
-    ThresholdDirection, Transaction, TransactionRepository, TransactionType, TransferView,
-    WriteOffReason,
+    PortfolioCountrySource, SessionRecording, ShareExchangeEntry, ShareExchangeView,
+    StockSplitPosition, ThresholdDirection, Transaction, TransactionRepository, TransactionType,
+    TransferView, WriteOffReason,
 };
 use super::error::AccountError;
 use crate::context::account::domain::{default_profile_id, Profile};
@@ -34,7 +34,12 @@ pub struct AccountService {
     fee_schedule_repo: Option<Box<dyn FeeScheduleRepository>>,
     fee_catch_up_repo: Option<Box<dyn FeeCatchUpRepository>>,
     holding_note_repo: Option<Box<dyn HoldingNoteRepository>>,
+    portfolio_country: Option<Arc<dyn PortfolioCountrySource>>,
 }
+
+/// ACC-041A — the portfolio's country of a service with no source attached (a test's): France,
+/// the country of a portfolio that never set one.
+const UNSET_PORTFOLIO_COUNTRY: &str = "FR";
 
 /// A purchase or a sale as recording takes it (TRX-027, SEL-012).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -285,7 +290,25 @@ impl AccountService {
             fee_schedule_repo: None,
             fee_catch_up_repo: None,
             holding_note_repo: None,
+            portfolio_country: None,
         }
+    }
+
+    /// ACC-041A — attaches where the portfolio's country is read; the application always does.
+    pub fn with_portfolio_country(mut self, source: Arc<dyn PortfolioCountrySource>) -> Self {
+        self.portfolio_country = Some(source);
+        self
+    }
+
+    /// ACC-041A — the portfolio's country, which an account without its own takes.
+    pub async fn portfolio_country(&self) -> StdResult<String, AccountError> {
+        let Some(source) = &self.portfolio_country else {
+            return Ok(UNSET_PORTFOLIO_COUNTRY.to_string());
+        };
+        source.portfolio_country().await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "portfolio_country: the setting could not be read");
+            AccountError::DatabaseError
+        })
     }
 
     /// Attaches an event bus for side-effect notifications.
@@ -429,8 +452,9 @@ impl AccountService {
         currency: String,
         management_fees_enabled: bool,
     ) -> Result<Account, AccountError> {
+        let portfolio_country = self.portfolio_country().await?;
         let account = Account::new(name, bank_name, currency, management_fees_enabled)?
-            .with_implied_cost_basis();
+            .with_implied_cost_basis(&portfolio_country);
         self.create_account(account).await
     }
 
@@ -447,9 +471,10 @@ impl AccountService {
         country: Option<String>,
         wrapper: Option<String>,
     ) -> Result<Account, AccountError> {
+        let portfolio_country = self.portfolio_country().await?;
         let account = Account::new(name, bank_name, currency, management_fees_enabled)?
             .classified(country, wrapper, None)?
-            .with_implied_cost_basis();
+            .with_implied_cost_basis(&portfolio_country);
         self.create_account(account).await
     }
 
@@ -574,13 +599,18 @@ impl AccountService {
     }
 
     /// CBM-014 — the method an account of `country` in `wrapper` would start with, and the
-    /// country it comes from; reading it changes nothing.
-    pub fn implied_cost_basis(
+    /// country it comes from; reading it changes nothing and cannot fail: a portfolio's country
+    /// that cannot be read (logged) is the one never set, France (ACC-041A).
+    pub async fn implied_cost_basis(
         &self,
         country: Option<&str>,
         wrapper: Option<&str>,
     ) -> ImpliedCostBasis {
-        implied_cost_basis(country, wrapper)
+        let portfolio_country = self
+            .portfolio_country()
+            .await
+            .unwrap_or_else(|_| UNSET_PORTFOLIO_COUNTRY.to_string());
+        implied_cost_basis(country, wrapper, &portfolio_country)
     }
 
     /// PFL-031 / PFL-033 — moves the account into `profile_id` with its whole history: the
@@ -3736,6 +3766,8 @@ impl AccountService {
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait AccountServiceContract: Send + Sync {
+    /// ACC-041A — the portfolio's country, which an account without its own takes.
+    async fn portfolio_country(&self) -> StdResult<String, AccountError>;
     /// Retrieves all non-deleted accounts.
     async fn get_all(&self) -> StdResult<Vec<Account>, AccountError>;
     /// Every account ordered by name, case ignored (CLI-018).
@@ -4352,6 +4384,9 @@ pub trait AccountServiceContract: Send + Sync {
 
 #[async_trait]
 impl AccountServiceContract for AccountService {
+    async fn portfolio_country(&self) -> StdResult<String, AccountError> {
+        AccountService::portfolio_country(self).await
+    }
     async fn get_all(&self) -> StdResult<Vec<Account>, AccountError> {
         AccountService::get_all(self).await
     }
@@ -6192,6 +6227,46 @@ mod tests {
             Box::new(SqliteHoldingRepository::new(pool.clone())),
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
+    }
+
+    /// The portfolio's country as a test sets it: a country, or a read that fails.
+    struct CountryRead(Option<&'static str>);
+
+    #[async_trait]
+    impl PortfolioCountrySource for CountryRead {
+        async fn portfolio_country(&self) -> anyhow::Result<String> {
+            self.0
+                .map(str::to_string)
+                .ok_or_else(|| anyhow::anyhow!("unreadable"))
+        }
+    }
+
+    // CBM-014, ACC-041A — the implied method follows the portfolio's country, and a country
+    // that cannot be read is France's: the read never fails; the creation does.
+    #[tokio::test]
+    async fn cbm_014_the_implied_method_reads_france_when_the_country_cannot_be_read() {
+        let german = setup_service()
+            .await
+            .with_portfolio_country(Arc::new(CountryRead(Some("DE"))));
+        let implied = german.implied_cost_basis(None, None).await;
+        assert_eq!(implied.method, CostBasisMethod::Fifo);
+        assert_eq!(implied.country, "DE");
+
+        let unreadable = setup_service()
+            .await
+            .with_portfolio_country(Arc::new(CountryRead(None)));
+        let implied = unreadable.implied_cost_basis(None, None).await;
+        assert_eq!(implied.method, CostBasisMethod::WeightedAverage);
+        assert_eq!(implied.country, "FR");
+        let refused = unreadable
+            .create(
+                "PEA".to_string(),
+                "Bank".to_string(),
+                "EUR".to_string(),
+                false,
+            )
+            .await;
+        assert!(matches!(refused, Err(AccountError::DatabaseError)));
     }
 
     // ACC-044 — an account is created and edited with its country and wrapper, read back as

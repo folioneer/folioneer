@@ -1,7 +1,7 @@
 # Contract — Currency
 
 > Domain: `currency`
-> Last updated by: `fx-rate` spec, `global-performance` spec
+> Last updated by: `fx-rate` spec, `global-performance` spec, `account` spec (ACC-041A to ACC-041G)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName", ...payload }` object. The FE matches on `code`. Per-command reachable codes are listed in the "Errors" column. Infrastructure failures surface as `{ code: "DatabaseError" }` (no payload; diagnostic chain preserved server-side via `tracing::error!`), consistent with the `account` and `asset` contracts.
 >
@@ -34,6 +34,18 @@
 | ------------------------ | ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `get_reference_currency` | —                  | `ReferenceCurrency` | `DatabaseError` _(FXR-127 — EUR until chosen, FXR-122; a malformed synced value reads as EUR, FXR-124)_                                    |
 | `set_reference_currency` | `currency: String` | `()`                | `InvalidCurrency { currency }` (FXR-123), `DatabaseError` _(FXR-120 — replaces the value; FXR-126 — publishes `ReferenceCurrencyUpdated`)_ |
+
+### Portfolio Country
+
+> The country an account without its own takes (ACC-041A): a portfolio setting, synced
+> (SYN-021), France until one is set; a malformed synced value reads as France (ACC-041F). The
+> window reads it, with its choices, through the `account` contract's `get_wrapper_lists`
+> (ACC-041E); the setting stays the `currency` context's, beside the reference currency (FXR-120). Set from the window only
+> (ACC-041G).
+
+| Command                 | Args              | Return | Errors                                                                                                                                                                                        |
+| ----------------------- | ----------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set_portfolio_country` | `country: String` | `()`   | `InvalidCountry { country }` (ACC-041C), `DatabaseError` _(ACC-041A — replaces the value; ACC-041D — the same country again changes nothing; ACC-041B — publishes `PortfolioCountryUpdated`)_ |
 
 ### Currency Rates
 
@@ -110,6 +122,7 @@ struct CurrencyPairSummary {
 | `CurrencyRateUpdated`      | —       | FXR-026 (record), FXR-052 (edit), FXR-053 (delete), FXR-074 (fetch), AGT-104 (an AI agent's write) — bare signal, discriminant `"CurrencyRateUpdated"`, published by the `currency` BC |
 | `CurrencyPairUpdated`      | —       | FXR-054 (declare) — bare signal, discriminant `"CurrencyPairUpdated"`, published by the `currency` BC                                                                                  |
 | `ReferenceCurrencyUpdated` | —       | FXR-126 (choose) — bare signal, discriminant `"ReferenceCurrencyUpdated"`, published by the `currency` BC                                                                              |
+| `PortfolioCountryUpdated`  | —       | ACC-041B (set) — bare signal, discriminant `"PortfolioCountryUpdated"`, published by the `currency` BC                                                                                 |
 
 ### Subscribed (frontend re-fetch triggers)
 
@@ -119,6 +132,7 @@ struct CurrencyPairSummary {
 | `SyncCompleted`            | —       | SYN-064 — Currency Rates view re-fetches its pair list and the selected pair's rates once for everything a sync applied                                                                                  |
 | `CurrencyPairUpdated`      | —       | FXR-056 — Currency Rates view re-fetches its pair list                                                                                                                                                   |
 | `ReferenceCurrencyUpdated` | —       | FXR-126 — the accounts list re-reads its summaries and portfolio total; the global performance view re-reads; the app store re-reads the currency the new-account and new-asset forms start in (FXR-128) |
+| `PortfolioCountryUpdated`  | —       | DEM-011, ACC-041B — the app store re-reads whether a demo is offered                                                                                                                                     |
 
 ---
 
@@ -133,6 +147,7 @@ struct CurrencyPairSummary {
 
 ## Changelog
 
+- 2026-12-06 — #505 (ACC-041A to ACC-041G): `set_portfolio_country`, `CurrencyError` gains `InvalidCountry`, event `PortfolioCountryUpdated`.
 - 2026-11-28 — #887 (FXR-100, FXR-103): `CurrencyRateSource` gains `Agent`, the source of a rate an AI agent records (AGT-104); it reaches the window through `get_currency_rates` and `get_currency_pairs` (`latest_rate_source`). No command changed.
 - 2026-11-07 — #748 (FXR-021, SYN-034): `CurrencyError` gains `RateOutOfRange`, a rate above a trillion, refused by `record_currency_rate` and `update_currency_rate`.
 - 2026-10-18 — TODO-032 (FXR-120–129): `get_reference_currency`, `set_reference_currency`, type `ReferenceCurrency`, event `ReferenceCurrencyUpdated`.

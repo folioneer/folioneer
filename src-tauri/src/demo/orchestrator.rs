@@ -7,6 +7,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use specta::Type;
 
+use crate::context::account::PortfolioCountrySource;
 use crate::core::logger::BACKEND;
 use crate::core::{Database, Event, SideEffectEventBus};
 
@@ -34,8 +35,8 @@ pub struct DemoPortfolio {
     switch: Arc<PortfolioSwitch>,
     /// Where a demo's database is made: the system's temporary folder.
     folder: PathBuf,
-    /// The portfolio's country, read when asked (ACC-041A).
-    portfolio_country: Box<dyn Fn() -> String + Send + Sync>,
+    /// The user's portfolio's country, read when asked (ACC-041A).
+    portfolio_country: Arc<dyn PortfolioCountrySource>,
     event_bus: Option<Arc<SideEffectEventBus>>,
 }
 
@@ -44,7 +45,7 @@ impl DemoPortfolio {
     pub fn new(
         switch: Arc<PortfolioSwitch>,
         folder: PathBuf,
-        portfolio_country: Box<dyn Fn() -> String + Send + Sync>,
+        portfolio_country: Arc<dyn PortfolioCountrySource>,
     ) -> Self {
         Self {
             switch,
@@ -81,14 +82,21 @@ impl DemoPortfolio {
     }
 
     /// DEM-011 — a demo exists for the portfolio's country: today France's alone.
-    fn available(&self) -> bool {
-        (self.portfolio_country)() == COUNTRY
+    /// A country that cannot be read offers none.
+    async fn available(&self) -> bool {
+        match self.portfolio_country.portfolio_country().await {
+            Ok(country) => country == COUNTRY,
+            Err(error) => {
+                tracing::error!(target: BACKEND, err = ?error, "the portfolio's country could not be read: no demo is offered");
+                false
+            }
+        }
     }
 
     /// DEM-018 — whether a demo is available, whether it is open, and its date.
-    pub fn state(&self) -> DemoState {
+    pub async fn state(&self) -> DemoState {
         DemoState {
-            available: self.available(),
+            available: self.available().await,
             open: self.switch.is_open(),
             date: demo_date().format("%Y-%m-%d").to_string(),
         }
@@ -96,7 +104,7 @@ impl DemoPortfolio {
 
     /// DEM-010 to DEM-016 — makes the demo's database, read-only, and puts it in use.
     pub async fn open(&self) -> Result<(), DemoError> {
-        if !self.available() {
+        if !self.available().await {
             return Err(DemoError::NotAvailable);
         }
         if self.switch.is_open() {
@@ -171,18 +179,28 @@ mod tests {
         let uc = DemoPortfolio::new(
             Arc::clone(&switch),
             folder.path().to_path_buf(),
-            Box::new(move || country.to_string()),
+            Arc::new(Fixed(country)),
         );
         (uc, switch, folder)
+    }
+
+    /// A portfolio whose country is set once and for all.
+    struct Fixed(&'static str);
+
+    #[async_trait::async_trait]
+    impl PortfolioCountrySource for Fixed {
+        async fn portfolio_country(&self) -> anyhow::Result<String> {
+            Ok(self.0.to_string())
+        }
     }
 
     // DEM-011-E1, DEM-018 — a French portfolio opens the French demo; the interface is told.
     #[tokio::test(flavor = "multi_thread")]
     async fn dem_011_e1_a_french_portfolio_opens_the_french_demo() {
         let (uc, switch, _folder) = use_case("FR");
-        assert!(uc.state().available);
+        assert!(uc.state().await.available);
         uc.open().await.unwrap();
-        assert!(uc.state().open);
+        assert!(uc.state().await.open);
         let demo = switch.demo().unwrap();
         let accounts = demo
             .services
@@ -202,7 +220,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn dem_011_e2_a_german_portfolio_has_no_demo() {
         let (uc, switch, _folder) = use_case("DE");
-        assert!(!uc.state().available);
+        assert!(!uc.state().await.available);
         assert_eq!(uc.open().await, Err(DemoError::NotAvailable));
         assert!(!switch.is_open());
     }
@@ -289,11 +307,7 @@ mod tests {
         let not_a_folder = place.path().join("taken");
         std::fs::write(&not_a_folder, b"").unwrap();
         let switch = Arc::new(PortfolioSwitch::default());
-        let demo = DemoPortfolio::new(
-            Arc::clone(&switch),
-            not_a_folder,
-            Box::new(|| "FR".to_string()),
-        );
+        let demo = DemoPortfolio::new(Arc::clone(&switch), not_a_folder, Arc::new(Fixed("FR")));
         assert_eq!(demo.open().await, Err(DemoError::Unreadable));
         assert!(!switch.is_open());
     }
