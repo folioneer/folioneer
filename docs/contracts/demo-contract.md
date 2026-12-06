@@ -28,8 +28,9 @@ computer alone (the guard's lists, `demo/guard.rs`). Refused: what records, corr
 the demo (DEM-021); an export (DEM-022); the profile in use (DEM-023A); an AI agent's asks and
 sessions, answered or ended once the demo is left (DEM-032A). Still answered: this computer's
 settings — the External provider, the scheduled fetch, AI agents allowed, the sync (DEM-023,
-DEM-031) — and a fetch under the `Launch` trigger, which an External provider just chosen
-starts for the user's portfolio (MKT-218). An AI agent's call is refused with the same code
+DEM-031) —, a fetch under the `Launch` trigger, which an External provider just chosen
+starts for the user's portfolio (MKT-218), and the first steps, read from the user's portfolio
+(`get_first_steps`, FST-021). An AI agent's call is refused with the same code
 (DEM-032).
 
 ---
@@ -70,5 +71,6 @@ enum DemoRefusal {
 
 ## Changelog
 
+- 2026-12-06 — #1030 (FST-021): `get_first_steps` is still answered while the demo is open, from the user's portfolio.
 - 2026-12-06 — #505 (ACC-041A, DEM-011): `get_demo_state` and `open_demo` read the portfolio's country; one that cannot be read offers no demo.
 - 2026-12-06 — Added by `demo-portfolio` (#506): `get_demo_state`, `open_demo`, `leave_demo`; `DemoRefusal` for any command refused while the demo is open; events `DemoOpened`, `DemoLeft`.

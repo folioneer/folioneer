@@ -6,10 +6,10 @@ use crate::{
     use_cases::{
         account_creation, account_deletion, account_details, account_performance, account_summary,
         archive_asset, asset_price_fetch, asset_web_lookup, capabilities, csv_import, data_export,
-        delete_asset, fee_generation, global_performance, holding_transaction, portfolio_sync,
-        price_fetch_failures, price_freshness, price_history_backfill, price_provider_choice,
-        rate_history_backfill, rate_refresh, scheduled_fetch, share_exchange, transfer,
-        update_checker,
+        delete_asset, fee_generation, first_steps, global_performance, holding_transaction,
+        portfolio_sync, price_fetch_failures, price_freshness, price_history_backfill,
+        price_provider_choice, rate_history_backfill, rate_refresh, scheduled_fetch,
+        share_exchange, transfer, update_checker,
     },
 };
 
@@ -143,6 +143,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<price_fetch_failures::PriceFetchFailuresError>()
         .typ::<crate::use_cases::shared::price_fetch_failures::PriceFetchFailure>()
         .typ::<crate::use_cases::shared::price_fetch_failures::PriceFetchFailureReason>()
+        .typ::<first_steps::FirstSteps>()
         .typ::<price_freshness::PriceFreshness>()
         .typ::<price_freshness::PriceFreshnessError>()
         .typ::<price_history_backfill::PriceHistoryBackfillError>()
@@ -289,6 +290,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             rate_refresh::refresh_currency_rates,
             price_fetch_failures::get_price_fetch_failures,
             price_freshness::get_price_freshness,
+            first_steps::get_first_steps,
             data_export::export_portfolio,
             demo::get_demo_state,
             demo::open_demo,

@@ -131,7 +131,8 @@ export function useWelcome(onAnswered: () => void, onDemo: () => void): UseWelco
     if (language !== currentLanguageChoice()) applyLanguageChoice(language);
     setBusy(false);
     onAnswered();
-    await navigate({ to: "/accounts" });
+    // #1030 — a new portfolio lands on its first steps.
+    await navigate({ to: "/first-steps" });
   }, [read, country, currency, language, onAnswered, navigate, showSnackbar, t]);
 
   return {

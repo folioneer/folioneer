@@ -5,7 +5,7 @@ import type { HoldingDetail } from "@/bindings";
 import { isCashAsset } from "@/lib/cashAsset";
 import { logger } from "@/lib/logger";
 import { isPositiveQuantity } from "@/lib/microUnits";
-import { patchModalSearch } from "@/lib/modalSearch";
+import { patchModalSearch, useOpenOnModalParam } from "@/lib/modalSearch";
 import {
   getPerfPeriod,
   setPerfPeriod as persistPerfPeriod,
@@ -177,6 +177,9 @@ export function useAccountDetailsView(accountId: string) {
     setImportOpen(true);
   }, [isAsOf]);
   const handleImportClose = useCallback(() => setImportOpen(false), []);
+  // #1030 — the first steps' "Enter today's positions" and "Import a file".
+  useOpenOnModalParam("opening-balance", handleOpenBalanceOpen);
+  useOpenOnModalParam("account-import", handleImportOpen);
 
   const handleDepositOpen = useCallback(() => {
     if (isAsOf) return;

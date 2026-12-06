@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Palette, PieChart, Tag, Users, Wallet } from "lucide-react";
+import { ArrowLeftRight, Flag, Palette, PieChart, Tag, Users, Wallet } from "lucide-react";
 import type { ElementType } from "react";
 
 export interface NavItem {
@@ -25,4 +25,11 @@ export const PROFILES_NAV_ITEM: NavItem = {
   labelKey: "nav.profiles",
   path: "/profiles",
   icon: Users,
+};
+
+/** #1030 (the validated mock) — "First steps", first in the drawer until hidden or done. */
+export const FIRST_STEPS_NAV_ITEM: NavItem = {
+  labelKey: "nav.first_steps",
+  path: "/first-steps",
+  icon: Flag,
 };

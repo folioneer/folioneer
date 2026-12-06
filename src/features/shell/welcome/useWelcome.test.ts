@@ -123,7 +123,7 @@ describe("useWelcome", () => {
     expect(gateway.backfillCurrencyRateHistory).toHaveBeenCalledTimes(1);
     expect(language.applied).toHaveBeenCalledWith("de");
     expect(onAnswered).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith({ to: "/accounts" });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: "/first-steps" });
   });
 
   // #505 — nothing set unconfirmed: what is left as it was is not written again.

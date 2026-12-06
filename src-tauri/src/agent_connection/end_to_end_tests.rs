@@ -9507,6 +9507,39 @@ async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
     assert_eq!(answered[0]["name"], "PEA");
 }
 
+// FST-021-E1 — while the demo is open, the first steps still read the user's portfolio: the
+// services the window's use case is built on are the user's, not the demo's.
+#[tokio::test(flavor = "multi_thread")]
+async fn fst_021_e1_the_first_steps_read_the_users_portfolio_while_the_demo_is_open() {
+    use crate::demo::{DemoPortfolio, PortfolioSwitch};
+    use crate::use_cases::first_steps::FirstStepsUseCase;
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let demo_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let first_steps = FirstStepsUseCase::new(
+        Arc::clone(&bench.accounts) as _,
+        Arc::clone(&bench.assets) as _,
+        Arc::new(|| false),
+    );
+    let demo = DemoPortfolio::new(
+        Arc::new(PortfolioSwitch::default()),
+        demo_dir.path().to_path_buf(),
+        Arc::new(
+            crate::shared::infrastructure::container::PortfolioCountryFromSettings(Arc::clone(
+                &bench.currencies,
+            )),
+        ),
+    );
+    let before = first_steps.read().await;
+
+    demo.open().await.expect("opened");
+    let during = first_steps.read().await;
+    demo.leave().expect("left");
+
+    assert!(before.account, "the bench's portfolio holds its PEA");
+    assert_eq!(during, before);
+}
+
 // ACC-041-E1, ACC-041-E2 — once the portfolio is German, an account without a country of its
 // own reads as German and a French PEA stays French; ACC-041G-E1 — no AI agent tool sets the
 // portfolio's country; DEM-011, ACC-041B — a German portfolio is offered no demo.

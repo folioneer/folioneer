@@ -43,6 +43,8 @@ const READS_OF_THE_DEMO: &[&str] = &[
 /// (DEM-023) — the External provider, the scheduled fetch, AI agents allowed, the sync.
 const OUTSIDE_THE_DEMO: &[&str] = &[
     "get_demo_state",
+    // FST-021 — the first steps are always the user's portfolio's.
+    "get_first_steps",
     "open_demo",
     "leave_demo",
     "get_supported_exchanges",
@@ -93,6 +95,12 @@ mod tests {
     fn dem_016_a_read_runs() {
         assert!(allowed_while_open("get_account_summaries", &json!({})));
         assert!(allowed_while_open("get_account_details", &json!({})));
+    }
+
+    // FST-021 — the first steps run while the demo is open, read from the user's portfolio.
+    #[test]
+    fn fst_021_the_first_steps_run_while_the_demo_is_open() {
+        assert!(allowed_while_open("get_first_steps", &json!({})));
     }
 
     // DEM-020 — a recording, a correction or a removal is refused.

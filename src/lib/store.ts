@@ -6,13 +6,26 @@ import {
   type Asset,
   type AssetCategory,
   events,
+  type FirstSteps,
   type UnpricedAsset,
 } from "../bindings";
 import { accountGateway } from "../features/accounts/gateway";
 import { assetGateway } from "../features/assets/gateway";
 import { categoryGateway } from "../features/categories/gateway";
-import { getCapabilities, getDemoState, getReferenceCurrency } from "../features/shell/gateway";
+import {
+  getCapabilities,
+  getDemoState,
+  getFirstSteps,
+  getReferenceCurrency,
+} from "../features/shell/gateway";
 import { type SnackbarVariant, useSnackbarStore } from "../ui/components/snackbar/snackbarStore";
+import {
+  clearFirstStepsLeft,
+  firstStepsKept,
+  firstStepsLeftTheMenu,
+  markFirstStepsFinished,
+  markFirstStepsHidden,
+} from "./firstStepsStorage";
 import { logger } from "./logger";
 
 /**
@@ -55,6 +68,10 @@ interface AppState {
   // DEM-018 — whether a demo exists for the portfolio's country, and whether it is open: while
   // it is, every screen reads as the as-of view does, with no action that would record.
   demo: { available: boolean; open: boolean };
+  // FST-010 — which first steps are done, always the user's portfolio's (FST-021); null until read.
+  firstSteps: FirstSteps | null;
+  // #1030 — whether "First steps" is in the drawer: neither hidden nor finished on this computer.
+  firstStepsInMenu: boolean;
 
   // Loading states
   isLoadingAssets: boolean;
@@ -78,6 +95,12 @@ interface AppState {
   fetchReferenceCurrency: () => Promise<void>;
   /** DEM-018 — asks again what the interface is told about the demo. */
   fetchDemoState: () => Promise<void>;
+  /** FST-020 — reads the first steps again, as the portfolio stands. */
+  fetchFirstSteps: () => Promise<void>;
+  /** #1030 — "Hide from the menu": the entry leaves the drawer on this computer. */
+  hideFirstSteps: () => void;
+  /** #1030 — Settings › General: the entry is back in the drawer. */
+  showFirstSteps: () => void;
   /** MKT-211 — asks again what the interface was told, when the choice changes. */
   refreshExternalProvider: () => Promise<void>;
 
@@ -105,6 +128,16 @@ export const selectHasExternalProvider = (state: AppState): boolean => state.has
 /** DEM-020 — whether the demo is open: the screens offer no action that would record. */
 export const selectDemoOpen = (state: AppState): boolean => state.demo.open;
 
+/**
+ * FST-010, FST-014 — how many of the steps reported are done: the backup step counts only once
+ * the core reports it.
+ */
+export function firstStepsProgress(steps: FirstSteps): { done: number; total: number } {
+  const states = [steps.account, steps.holdings, steps.prices];
+  if (steps.backup !== null) states.push(steps.backup);
+  return { done: states.filter(Boolean).length, total: states.length };
+}
+
 /** TRF-050 / TRF-051 — the portfolio's accounts a holding of `accountId` can be transferred to. */
 export const otherAccounts = (accounts: Account[], accountId: string): Account[] =>
   accounts.filter((a) => a.id !== accountId);
@@ -125,6 +158,8 @@ export const useAppStore = create<AppState>((set, get) => {
     referenceCurrency: "EUR",
     // DEM-015 — a launch starts on the user's portfolio.
     demo: { available: false, open: false },
+    firstSteps: null,
+    firstStepsInMenu: !firstStepsLeftTheMenu(),
     isLoadingAssets: false,
     isLoadingCategories: false,
     isLoadingAccounts: false,
@@ -186,6 +221,8 @@ export const useAppStore = create<AppState>((set, get) => {
         logger.error("[store] failed to read the build's capabilities", e);
         set({ hasExternalProvider: false });
       }
+      // FST-013-E1 — a price source chosen gets the prices step done.
+      await get().fetchFirstSteps();
     },
 
     // FXR-128 — a failed read keeps the last known currency and is logged.
@@ -208,6 +245,33 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     },
 
+    // FST-022 — the core answers every step; a failed call keeps the last steps and is logged.
+    fetchFirstSteps: async () => {
+      try {
+        const steps = await getFirstSteps();
+        set({ firstSteps: steps });
+        // #1030 — once every step is done, the entry leaves the drawer for good; brought back
+        // from Settings, it stays until hidden.
+        const { done, total } = firstStepsProgress(steps);
+        if (done === total && get().firstStepsInMenu && !firstStepsKept()) {
+          markFirstStepsFinished();
+          set({ firstStepsInMenu: false });
+        }
+      } catch (e) {
+        logger.error("[store] failed to read the first steps", e);
+      }
+    },
+
+    hideFirstSteps: () => {
+      markFirstStepsHidden();
+      set({ firstStepsInMenu: false });
+    },
+
+    showFirstSteps: () => {
+      clearFirstStepsLeft();
+      set({ firstStepsInMenu: true });
+    },
+
     clearUnpricedAssets: () => set({ unpricedAssets: [] }),
 
     isAnyLoading: () => {
@@ -226,6 +290,7 @@ export const useAppStore = create<AppState>((set, get) => {
         fetchAccounts,
         fetchReferenceCurrency,
         fetchDemoState,
+        fetchFirstSteps,
       } = get();
 
       const fetchMetadata = async () => {
@@ -260,6 +325,7 @@ export const useAppStore = create<AppState>((set, get) => {
         fetchCapabilities(),
         fetchReferenceCurrency(),
         fetchDemoState(),
+        fetchFirstSteps(),
       ]).then(() => {
         set({ isInitialized: true });
       });
@@ -276,10 +342,24 @@ export const useAppStore = create<AppState>((set, get) => {
       const eventMap: Record<string, () => void> = {
         AssetUpdated: fetchAssets,
         CategoryUpdated: fetchCategories,
-        AccountUpdated: fetchAccounts,
+        // FST-011, FST-020 — an account created or removed changes the account step.
+        AccountUpdated: () => {
+          fetchAccounts();
+          fetchFirstSteps();
+        },
+        // FST-012, FST-013 — a transaction brings holdings in, and may record a price.
+        TransactionUpdated: fetchFirstSteps,
+        // FST-013 — a price recorded, by hand or by an agent; a fetch re-reads once, at its end
+        // (MKT-181).
+        AssetPriceUpdated: () => {
+          if (!get().priceFetch.active) fetchFirstSteps();
+        },
         ReferenceCurrencyUpdated: fetchReferenceCurrency,
-        // PFL-051 — another profile in use: its accounts are the ones listed.
-        ProfileUpdated: fetchAccounts,
+        // PFL-051, FST-011-E3 — another profile in use: its accounts and its steps.
+        ProfileUpdated: () => {
+          fetchAccounts();
+          fetchFirstSteps();
+        },
         // SYN-064 — a bare marker: a run applied other devices' changes, so every
         // cached slice is re-read.
         SyncCompleted: () => {
@@ -288,6 +368,7 @@ export const useAppStore = create<AppState>((set, get) => {
           fetchAccounts();
           fetchReferenceCurrency();
           fetchDemoState();
+          fetchFirstSteps();
         },
         // DEM-011, ACC-041B — whether a demo is offered follows the portfolio's country.
         PortfolioCountryUpdated: fetchDemoState,
@@ -298,7 +379,6 @@ export const useAppStore = create<AppState>((set, get) => {
 
       // Events handled locally by feature hooks (e.g. useAccountDetails) — not global store concerns
       const locallyHandledEvents = new Set([
-        "TransactionUpdated",
         "CurrencyRateUpdated",
         "CurrencyPairUpdated",
         "HoldingNoteUpdated",
@@ -318,6 +398,8 @@ export const useAppStore = create<AppState>((set, get) => {
         if (payload.type === "AssetPriceFetchCompleted") {
           // MKT-180 — the task is over; hide the progress bar.
           set({ priceFetch: { active: false, done: 0, total: 0 } });
+          // FST-013 — a fetch records prices.
+          get().fetchFirstSteps();
           // MKT-172/173 — each completed fetch refreshes the unpriced list. A
           // non-empty list opens the manual-fill modal and supersedes the MKT-145
           // snackbar; an empty list clears any stale modal and lets the snackbar

@@ -231,7 +231,8 @@
     "settings": "Settings",
     "design_system": "Design System",
     "currency_rates": "Currency Rates",
-    "profiles": "Profiles"
+    "profiles": "Profiles",
+    "first_steps": "First steps"
   },
   "settings": {
     "title": "Settings",
@@ -308,7 +309,9 @@
     "portfolio_country_label": "Portfolio country",
     "portfolio_country_help": "A new account offers this country's wrappers first (PEA, assurance vie…). It changes no existing account.",
     "welcome_hint": "The welcome screen: the demo, or your first settings.",
-    "open_welcome": "Open the welcome"
+    "open_welcome": "Open the welcome",
+    "first_steps_hint": "The first steps: from your first account to your prices.",
+    "show_first_steps": "Show “First steps” in the menu"
   },
   "agent": {
     "connection_title": "An AI agent asks to connect",
@@ -1609,5 +1612,26 @@
     "back": "Back",
     "continue": "Continue",
     "settings_unreadable": "The portfolio's settings could not be read. Skip, and set them later in Settings."
+  },
+  "first_steps": {
+    "count": "{{done}}/{{total}}",
+    "title": "First steps",
+    "progress": "{{done}} of {{total}} done",
+    "subtitle": "Each step ticks itself once it is done.",
+    "hide": "Hide from the menu",
+    "done": "Done",
+    "account_title": "Create an account",
+    "account_text": "A PEA, a securities account, a life insurance... each with its wrapper.",
+    "account_action": "Create an account",
+    "holdings_title": "Bring your holdings in",
+    "holdings_text": "The quickest: today's positions — each line's quantity and what you paid. Or import a broker's file, let an AI agent record them, or enter each transaction by hand.",
+    "holdings_text_waiting": "After your first account. The quickest: today's positions — each line's quantity and what you paid. Or import a broker's file, let an AI agent record them, or enter each transaction by hand.",
+    "holdings_opening": "Enter today's positions",
+    "holdings_import": "Import a file",
+    "holdings_agent": "An AI agent",
+    "holdings_by_hand": "By hand",
+    "prices_title": "Get prices",
+    "prices_text": "Prices are off: Folioneer contacts no one until you choose a price source. You can also type prices yourself.",
+    "prices_action": "Choose a price source"
   }
 }

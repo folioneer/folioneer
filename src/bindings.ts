@@ -1552,6 +1552,13 @@ async getPriceFreshness() : Promise<Result<PriceFreshness, PriceFreshnessError>>
 }
 },
 /**
+ * FST-010 — which of the first steps are done. Infallible (FST-022): a part that cannot be
+ * read counts as not met. Always the user's portfolio, also while the demo is open (FST-021).
+ */
+async getFirstSteps() : Promise<FirstSteps> {
+    return await TAURI_INVOKE("get_first_steps");
+},
+/**
  * EXP-010 to EXP-016 — writes every account, asset, transaction and price into `folder`,
  * as CSV or JSON, and says where and how much.
  */
@@ -1738,9 +1745,9 @@ event: "event"
 
 /** user-defined constants **/
 
+export const DEFAULT_PROFILE_ID = "default-profile" as const;
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
-export const DEFAULT_PROFILE_ID = "default-profile" as const;
 
 /** user-defined types **/
 
@@ -4498,6 +4505,27 @@ rows: number;
  * The labels of the operation column, once it is known; empty before (IMP-022A).
  */
 operation_labels: FileOperationLabel[] }
+/**
+ * FST-010 — the steps a new portfolio goes through, each done or not.
+ */
+export type FirstSteps = { 
+/**
+ * FST-011 — the profile in use holds an account.
+ */
+account: boolean; 
+/**
+ * FST-012 — one of the profile in use's accounts holds a transaction.
+ */
+holdings: boolean; 
+/**
+ * FST-013 — an External provider is chosen on this computer, or an asset has a recorded
+ * price.
+ */
+prices: boolean; 
+/**
+ * FST-014 — absent while the application cannot save a backup.
+ */
+backup: boolean | null }
 /**
  * Why a folder cannot be used (SYN-019/069). Structured so the frontend can translate it.
  */

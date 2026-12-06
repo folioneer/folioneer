@@ -231,7 +231,8 @@
     "settings": "Paramètres",
     "design_system": "Design System",
     "currency_rates": "Taux de change",
-    "profiles": "Profils"
+    "profiles": "Profils",
+    "first_steps": "Premiers pas"
   },
   "settings": {
     "title": "Paramètres",
@@ -308,7 +309,9 @@
     "portfolio_country_label": "Pays du portefeuille",
     "portfolio_country_help": "Un nouveau compte propose d'abord les enveloppes de ce pays (PEA, assurance vie…). Aucun compte existant ne change.",
     "welcome_hint": "L'écran d'accueil : la démo, ou vos premiers réglages.",
-    "open_welcome": "Ouvrir l'accueil"
+    "open_welcome": "Ouvrir l'accueil",
+    "first_steps_hint": "Les premiers pas : de votre premier compte à vos prix.",
+    "show_first_steps": "Afficher « Premiers pas » dans le menu"
   },
   "agent": {
     "connection_title": "Un agent IA demande à se connecter",
@@ -1609,5 +1612,26 @@
     "back": "Retour",
     "continue": "Continuer",
     "settings_unreadable": "Les réglages du portefeuille n'ont pas pu être lus. Passez, et réglez-les plus tard dans les Paramètres."
+  },
+  "first_steps": {
+    "count": "{{done}}/{{total}}",
+    "title": "Premiers pas",
+    "progress": "{{done}} sur {{total}} faits",
+    "subtitle": "Chaque étape se coche d'elle-même une fois faite.",
+    "hide": "Masquer du menu",
+    "done": "Fait",
+    "account_title": "Créer un compte",
+    "account_text": "Un PEA, un compte-titres, une assurance vie… chacun avec son enveloppe.",
+    "account_action": "Créer un compte",
+    "holdings_title": "Ajouter vos positions",
+    "holdings_text": "Le plus rapide : vos positions du jour — la quantité de chaque ligne et ce que vous avez payé. Ou importez le fichier d'un courtier, laissez un agent IA les enregistrer, ou saisissez chaque transaction à la main.",
+    "holdings_text_waiting": "Après votre premier compte. Le plus rapide : vos positions du jour — la quantité de chaque ligne et ce que vous avez payé. Ou importez le fichier d'un courtier, laissez un agent IA les enregistrer, ou saisissez chaque transaction à la main.",
+    "holdings_opening": "Saisir les positions du jour",
+    "holdings_import": "Importer un fichier",
+    "holdings_agent": "Un agent IA",
+    "holdings_by_hand": "À la main",
+    "prices_title": "Obtenir les prix",
+    "prices_text": "Les prix sont désactivés : Folioneer ne contacte personne tant que vous ne choisissez pas de source des prix. Vous pouvez aussi saisir les prix vous-même.",
+    "prices_action": "Choisir une source des prix"
   }
 }
