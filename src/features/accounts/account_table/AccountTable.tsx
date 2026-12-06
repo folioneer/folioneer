@@ -86,6 +86,7 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
     actionError,
     setActionError,
     handleDeleteConfirm,
+    readOnly,
   } = useAccountTable(
     summaries,
     searchTerm,
@@ -93,6 +94,8 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
     getAccountDeletionSummary,
     onAccountClick,
   );
+
+  const columns = readOnly ? 7 : 8;
 
   // ACC-032 — the portfolio total, every account's, hides while a search filters the list.
   const showPortfolioTotal =
@@ -197,25 +200,27 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
           {formatAccountRowYtdPerformancePct(account.ytd_performance_pct)}
         </span>
       </td>
-      <td className="m3-td text-right">
-        <div className="flex items-center justify-end gap-1">
-          <IconButton
-            icon={<Edit2 size={16} />}
-            variant="ghost"
-            id={`action-edit-account-${account.id}`}
-            aria-label={t("action.edit")}
-            onClick={(e) => handleEditClick(e, account)}
-          />
-          <IconButton
-            icon={<Trash2 size={16} />}
-            variant="danger"
-            id={`action-delete-account-${account.id}`}
-            aria-label={t("action.delete")}
-            disabled={fetchingSummaryFor === account.id}
-            onClick={(e) => handleDeleteClick(e, account.id, account.name)}
-          />
-        </div>
-      </td>
+      {!readOnly && (
+        <td className="m3-td text-right">
+          <div className="flex items-center justify-end gap-1">
+            <IconButton
+              icon={<Edit2 size={16} />}
+              variant="ghost"
+              id={`action-edit-account-${account.id}`}
+              aria-label={t("action.edit")}
+              onClick={(e) => handleEditClick(e, account)}
+            />
+            <IconButton
+              icon={<Trash2 size={16} />}
+              variant="danger"
+              id={`action-delete-account-${account.id}`}
+              aria-label={t("action.delete")}
+              disabled={fetchingSummaryFor === account.id}
+              onClick={(e) => handleDeleteClick(e, account.id, account.name)}
+            />
+          </div>
+        </td>
+      )}
     </tr>
   );
   return (
@@ -382,13 +387,13 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
                 />
               </div>
             </th>
-            <th className="m3-th text-right">{t("account.column_actions")}</th>
+            {!readOnly && <th className="m3-th text-right">{t("account.column_actions")}</th>}
           </tr>
         </thead>
         <tbody>
           {loading ? (
             <tr>
-              <td colSpan={8} className="m3-td text-center py-12">
+              <td colSpan={columns} className="m3-td text-center py-12">
                 <span className="text-m3-on-surface-variant animate-pulse">
                   {t("account.loading")}
                 </span>
@@ -397,7 +402,7 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
           ) : fetchError ? (
             // ACC-013B — a failed read, the first one included, shows the error and its Retry
             <tr id="account-table-error">
-              <td colSpan={8} className="m3-td text-center py-12">
+              <td colSpan={columns} className="m3-td text-center py-12">
                 <div className="flex flex-col items-center gap-3">
                   <span className="text-m3-error text-sm">{t("account.error_load")}</span>
                   <Button variant="outline" size="sm" onClick={refetch}>
@@ -409,14 +414,20 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
           ) : isEmpty ? (
             // ACC-012 — empty state distinct from no-search-results
             <tr>
-              <td colSpan={8} className="m3-td text-center py-12 text-m3-on-surface-variant italic">
+              <td
+                colSpan={columns}
+                className="m3-td text-center py-12 text-m3-on-surface-variant italic"
+              >
                 {t("account.empty")}
               </td>
             </tr>
           ) : hasNoSearchResults ? (
             // ACC-011 — no search results (filter active, no match)
             <tr>
-              <td colSpan={8} className="m3-td text-center py-12 text-m3-on-surface-variant italic">
+              <td
+                colSpan={columns}
+                className="m3-td text-center py-12 text-m3-on-surface-variant italic"
+              >
                 {t("account.no_search_results")}
               </td>
             </tr>
@@ -480,7 +491,7 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
                 </span>
               </td>
               <td className="m3-td" />
-              <td className="m3-td" />
+              {!readOnly && <td className="m3-td" />}
             </tr>
           </tfoot>
         )}

@@ -5,9 +5,11 @@ use super::error::ShareExchangeError;
 use super::orchestrator::{ShareExchangeCorrection, ShareExchangeRequest, ShareExchangeUseCase};
 use crate::context::account::{AccountError, ShareExchangeView, TransactionView};
 use crate::shared::domain::quantity::stored_non_cash_quantity;
+use crate::use_cases::demo_portfolio::PortfolioSwitch;
 use crate::use_cases::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::sync::Arc;
 use tauri::State;
 
 /// Parameters for recording or previewing a share exchange (SHX-010, SHX-011).
@@ -188,9 +190,12 @@ pub async fn correct_share_exchange(
 #[specta::specta]
 pub async fn get_share_exchange(
     uc: State<'_, ShareExchangeUseCase>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     share_exchange_id: String,
 ) -> Result<ShareExchangeView, ShareExchangeError> {
-    uc.get_share_exchange(&share_exchange_id).await
+    crate::in_portfolio!(switch, uc, share_exchange, |uc| {
+        uc.get_share_exchange(&share_exchange_id).await
+    })
 }
 
 #[cfg(test)]

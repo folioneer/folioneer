@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { AgentIndicator } from "./agent_connection/AgentIndicator";
 import { PriceFreshnessIndicator } from "./price_freshness/PriceFreshnessIndicator";
@@ -13,6 +14,8 @@ import { useHeaderConfig } from "./useHeaderConfig";
 export function Header() {
   const { t } = useTranslation();
   const { title, onBack } = useHeaderConfig();
+  // DEM-032, DEM-023A — in the demo, nothing about agents, sync, prices or the profile.
+  const demoOpen = useAppStore(selectDemoOpen);
 
   useEffect(() => {
     logger.info("[Header] mounted");
@@ -42,12 +45,12 @@ export function Header() {
       <div className="flex-1">
         <h1 className="text-lg font-semibold leading-tight">{title}</h1>
       </div>
-      <AgentIndicator />
-      <SyncIndicator />
-      <PriceFreshnessIndicator />
+      {!demoOpen && <AgentIndicator />}
+      {!demoOpen && <SyncIndicator />}
+      {!demoOpen && <PriceFreshnessIndicator />}
       <ThemeToggle />
       {/* #767 — the profile in use, at the far right, where a later login would sit. */}
-      <ProfileChip />
+      {!demoOpen && <ProfileChip />}
     </header>
   );
 }

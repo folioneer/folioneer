@@ -5,6 +5,7 @@ use crate::agent_connection::connections::AgentConnections;
 use crate::agent_connection::gate::AgentGate;
 use crate::agent_connection::tools::AgentTools;
 use crate::context::account::AccountService;
+use crate::context::account::PORTFOLIO_COUNTRY;
 use crate::context::account_import::{
     built_in_presets, AccountImportService, FsImportMapperStore, SqliteMapperChoiceRepository,
 };
@@ -36,6 +37,8 @@ use crate::use_cases::capabilities::Capabilities;
 use crate::use_cases::csv_import::CsvImportUseCase;
 use crate::use_cases::data_export::DataExportUseCase;
 use crate::use_cases::delete_asset::DeleteAssetUseCase;
+use crate::use_cases::demo_portfolio::guard::allowed_while_open;
+use crate::use_cases::demo_portfolio::{DemoPortfolioUseCase, DemoRefusal, PortfolioSwitch};
 use crate::use_cases::fee_generation::{FeeGenerationOrchestrator, LaunchSyncSurface};
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::holding_transaction::HoldingTransactionUseCase;
@@ -141,6 +144,11 @@ pub fn run() {
                     tracing::warn!(target: BACKEND, err = %error, "window lock unavailable");
                 }
             }
+
+            // DEM-016 — the portfolio in use, managed before anything can be called: the
+            // invoke guard below reads it.
+            let portfolio_switch = Arc::new(PortfolioSwitch::default());
+            app_handle.manage(Arc::clone(&portfolio_switch));
 
             // Manage update state before DB init so it is available even on migration failure (R10, R18)
             app_handle.manage(Arc::new(UpdateState::new()) as ManagedUpdateState);
@@ -460,13 +468,25 @@ pub fn run() {
                         Arc::clone(&currency_service),
                         Arc::clone(&transactions),
                         agent_connections,
-                    )),
+                    )
+                    .with_demo_switch(Arc::clone(&portfolio_switch))),
                 ));
                 agent_gate.open_if_allowed();
                 app_handle.manage(agent_gate);
 
                 app_handle.manage(Arc::clone(&currency_service));
                 app_handle.manage(account_import_service);
+
+                // DEM — the demo, made in the system's temporary folder, offered for the
+                // portfolio's country (DEM-011).
+                app_handle.manage(Arc::new(
+                    DemoPortfolioUseCase::new(
+                        Arc::clone(&portfolio_switch),
+                        std::env::temp_dir(),
+                        Box::new(|| PORTFOLIO_COUNTRY.to_string()),
+                    )
+                    .with_event_bus(Arc::clone(&event_bus)),
+                ));
 
                 app_handle.manage(AppState {
                     db,
@@ -480,9 +500,33 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(invoke_handler)
+        .invoke_handler(move |invoke| {
+            // DEM-020 to DEM-023A — while the demo is open, a command it does not allow is
+            // refused before it runs.
+            if refused_in_the_demo(&invoke.message) {
+                invoke.resolver.reject(DemoRefusal::DemoOpen);
+                return true;
+            }
+            invoke_handler(invoke)
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// DEM-020 to DEM-023A — whether the demo is open and `message`'s command may not run in it.
+fn refused_in_the_demo(message: &tauri::ipc::InvokeMessage) -> bool {
+    let open = message
+        .webview()
+        .try_state::<Arc<PortfolioSwitch>>()
+        .is_some_and(|switch| switch.is_open());
+    if !open {
+        return false;
+    }
+    let arguments = match message.payload() {
+        tauri::ipc::InvokeBody::Json(value) => value.clone(),
+        _ => serde_json::Value::Null,
+    };
+    !allowed_while_open(message.command(), &arguments)
 }
 
 /// What the price-fetching paths of the composition root are built from.

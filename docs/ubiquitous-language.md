@@ -703,6 +703,16 @@ A deposit the account import adds, dated with a purchase the file left unfunded,
 
 ---
 
+## Demo Concepts (introduced by DEM spec)
+
+### Demo
+
+An invented portfolio shipped with the application, opened read-only in place of the user's and left again; never mixed with the user's data nor synced (DEM). In French: « Démo ».
+
+> Status: proposed
+
+---
+
 ## Application Areas (named by the commit scopes, `docs/commit-rules.md`)
 
 ### Performance

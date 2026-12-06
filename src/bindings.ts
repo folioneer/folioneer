@@ -1547,6 +1547,40 @@ async exportPortfolio(format: ExportFormat, folder: string) : Promise<Result<Exp
 }
 },
 /**
+ * DEM-018 — whether a demo is available for the portfolio's country, whether it is open,
+ * and its date.
+ */
+async getDemoState() : Promise<Result<DemoState, DemoError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_demo_state") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * DEM-010 to DEM-016 — opens the demo, read-only, in place of the user's portfolio.
+ */
+async openDemo() : Promise<Result<null, DemoError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_demo") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * DEM-013 — leaves the demo for the user's portfolio.
+ */
+async leaveDemo() : Promise<Result<null, DemoError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("leave_demo") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Fills the price history of one holding over the held period, on the dates that
  * carry no price (MKT-190–199). Returns the closes written and the ones whose
  * date already had a price.
@@ -1692,9 +1726,9 @@ event: "event"
 
 /** user-defined constants **/
 
+export const DEFAULT_PROFILE_ID = "default-profile" as const;
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
-export const DEFAULT_PROFILE_ID = "default-profile" as const;
 
 /** user-defined types **/
 
@@ -3920,6 +3954,51 @@ account_id: string;
  */
 asset_id: string }
 /**
+ * Flat error enum for the demo's commands; serializes as `{ "code": "..." }`.
+ */
+export type DemoError = 
+/**
+ * DEM-011 — no demo exists for the portfolio's country.
+ */
+{ code: "NotAvailable" } | 
+/**
+ * DEM-019 — the demo is already open.
+ */
+{ code: "AlreadyOpen" } | 
+/**
+ * DEM-019 — the demo is not open.
+ */
+{ code: "NotOpen" } | 
+/**
+ * DEM-019A — the shipped demo could not be read; the user's portfolio stays open.
+ */
+{ code: "Unreadable" }
+/**
+ * DEM-020, DEM-021, DEM-022, DEM-023A, DEM-032 — what refuses an action while the demo is
+ * open: nothing is recorded, fetched or written out in it.
+ */
+export type DemoRefusal = 
+/**
+ * The demo is open, and it is read-only.
+ */
+{ code: "DemoOpen" }
+/**
+ * DEM-018 — what the interface is told about the demo.
+ */
+export type DemoState = { 
+/**
+ * Whether a demo exists for the portfolio's country (DEM-011).
+ */
+available: boolean; 
+/**
+ * Whether the demo is open.
+ */
+open: boolean; 
+/**
+ * The demo's date, `YYYY-MM-DD` (DEM-017).
+ */
+date: string }
+/**
  * Parameters for recording a cash deposit (CSH-020).
  */
 export type DepositDTO = { 
@@ -4144,7 +4223,15 @@ export type Event =
  * a session opened or ended, a tool called (AGT-036). A bare marker: the frontend
  * re-reads `get_agent_connection_state`.
  */
-{ type: "AgentConnectionChanged" }
+{ type: "AgentConnectionChanged" } | 
+/**
+ * DEM-018 — the demo was opened: every read now answers from it.
+ */
+{ type: "DemoOpened" } | 
+/**
+ * DEM-018 — the demo was left: every read answers from the user's portfolio again.
+ */
+{ type: "DemoLeft" }
 /**
  * A canonical trading venue identified by its ISO 10383 MIC code.
  */

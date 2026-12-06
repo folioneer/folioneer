@@ -14,7 +14,7 @@ use crate::use_cases::shared::valuation::{
     at_rate, convert_at_rate, holding_metric_for_span, load_priced_assets, load_rate_map_for_dates,
     market_valued_flow_dates, position_transactions, PricedAsset, RateMap,
 };
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
 use specta::Type;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -356,7 +356,7 @@ impl AccountDetailsUseCase {
         // FXR-035 — valuation date for resolving FX rates is "today"; the
         // write-guard (FXR-022) forbids future-dated rates, so the latest rate
         // on or before today is simply the latest recorded rate.
-        let today_date = Local::now().date_naive();
+        let today_date = crate::core::today();
         let today = today_date.format("%Y-%m-%d").to_string();
 
         // ACD-054/055 — the windowed position returns value each holding at the
@@ -752,7 +752,7 @@ impl AccountDetailsUseCase {
         // Validate the date: ISO YYYY-MM-DD, not in the future.
         let as_of = NaiveDate::parse_from_str(as_of_date, "%Y-%m-%d")
             .map_err(|_| AccountError::InvalidDate)?;
-        if as_of > Local::now().date_naive() {
+        if as_of > crate::core::today() {
             return Err(AccountError::DateInFuture);
         }
 
@@ -2499,7 +2499,7 @@ mod tests {
             )
             .await
             .unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         let split_date = today.format("%Y-%m-%d").to_string();
         asset_svc
             .record_reported_splits(
@@ -2555,7 +2555,10 @@ mod tests {
         let pool = make_pool().await;
         let (account_svc, asset_svc) = setup(&pool).await;
         let account = make_eur_account(&account_svc).await;
-        let today = Local::now().date_naive().format("%Y-%m-%d").to_string();
+        let today = chrono::Local::now()
+            .date_naive()
+            .format("%Y-%m-%d")
+            .to_string();
         held_crypto_priced_on(&pool, &asset_svc, &account.id, "OLD", "2026-01-02").await;
         held_crypto_priced_on(&pool, &asset_svc, &account.id, "NEW", &today).await;
         held_asset(
@@ -3113,7 +3116,7 @@ mod tests {
         let account = make_eur_account(&account_svc).await;
         let stock = make_stock(&asset_svc, "Opened EUR Stock", "EUR").await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         account_svc
             .open_holding(
                 &account.id,
@@ -3169,7 +3172,7 @@ mod tests {
             .await
             .unwrap();
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         account_svc
             .record_deposit(
                 &sending.id,
@@ -3237,7 +3240,7 @@ mod tests {
             .unwrap();
         let stock = make_stock(&asset_svc, "Moved EUR Stock", "EUR").await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         account_svc
             .open_holding(
                 &sending.id,
@@ -5055,7 +5058,7 @@ mod tests {
             .collect();
         assert_eq!(cash, vec!["755"]);
 
-        let today = Local::now().date_naive().to_string();
+        let today = chrono::Local::now().date_naive().to_string();
         assert!(uc
             .get_account_details(&account.id, Some(&today))
             .await
@@ -5820,7 +5823,7 @@ mod tests {
         let account = make_eur_account(&account_svc).await;
         let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         deposit_and_buy(
             &account_svc,
             &account.id,
@@ -5865,7 +5868,7 @@ mod tests {
         let account = make_eur_account(&account_svc).await;
         let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         deposit_and_buy(
             &account_svc,
             &account.id,
@@ -5909,7 +5912,7 @@ mod tests {
         let account = make_eur_account(&account_svc).await;
         let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         deposit_and_buy(
             &account_svc,
             &account.id,
@@ -5969,7 +5972,7 @@ mod tests {
         let account = make_eur_account(&account_svc).await;
         let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         deposit_and_buy(
             &account_svc,
             &account.id,
@@ -6025,7 +6028,7 @@ mod tests {
         let account = make_eur_account(&account_svc).await;
         let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         deposit_and_buy(
             &account_svc,
             &account.id,
@@ -6066,7 +6069,7 @@ mod tests {
         let account = make_eur_account(&account_svc).await;
         let stock = make_stock(&asset_svc, "Windowed US Stock", "USD").await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         deposit_and_buy(
             &account_svc,
             &account.id,
@@ -6105,7 +6108,7 @@ mod tests {
         let (account_svc, asset_svc) = setup(&pool).await;
         let account = make_eur_account(&account_svc).await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         account_svc
             .record_deposit(
                 &account.id,
@@ -6143,7 +6146,7 @@ mod tests {
         let account = make_eur_account(&account_svc).await;
         let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
         asset_svc.seed_cash_asset("EUR").await.unwrap();
-        let today = Local::now().date_naive();
+        let today = chrono::Local::now().date_naive();
         let prior_year = today.year() - 1;
         let prior_october_first = NaiveDate::from_ymd_opt(prior_year, 10, 1).expect("valid date");
         deposit_and_buy(

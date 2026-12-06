@@ -1,6 +1,7 @@
 // Allow unreachable lint as tauri::command and specta::specta macros generate false positives
 #![allow(clippy::unreachable)]
 
+use crate::use_cases::demo_portfolio::PortfolioSwitch;
 use std::sync::Arc;
 
 use tauri::State;
@@ -13,6 +14,7 @@ use crate::context::account::AccountError;
 #[specta::specta]
 pub async fn get_profile_overview(
     uc: State<'_, Arc<ProfileOverviewUseCase>>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
 ) -> Result<ProfileOverview, AccountError> {
-    uc.read().await
+    crate::in_portfolio!(switch, uc, profile_overview, |uc| { uc.read().await })
 }

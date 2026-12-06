@@ -108,6 +108,7 @@ const baseHook = {
   refetch: vi.fn(),
   isBackfilling: false,
   backfillHistory: vi.fn().mockResolvedValue({ status: "ok" as const, ratesWritten: 0 }),
+  readOnly: false,
 };
 
 function mockHook(overrides: Partial<typeof baseHook> = {}) {

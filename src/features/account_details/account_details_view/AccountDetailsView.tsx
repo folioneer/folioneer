@@ -187,7 +187,7 @@ export function AccountDetailsView() {
                 />
                 {/* MKT-131 — per-account "Refresh prices"; hidden in read-only as-of and
                     in a computer with no External provider chosen (MKT-212) */}
-                {!view.isAsOf && hasExternalProvider && (
+                {!view.readOnly && hasExternalProvider && (
                   <IconButton
                     id="account-details-refresh-prices"
                     shape="square"
@@ -205,7 +205,7 @@ export function AccountDetailsView() {
                 {/* #864's mock — Record actions, big square buttons. Cash Deposit/Withdraw
                     are NOT here — they live on the always-present cash row (CSH-019).
                     Hidden in read-only as-of (#864's mock). */}
-                {!view.isAsOf && (
+                {!view.readOnly && (
                   <>
                     {/* #864's mock — Open balance ("Add a position") */}
                     <IconButton
@@ -411,7 +411,7 @@ export function AccountDetailsView() {
                         onLots={view.showsLots ? view.handleLotsOpen : undefined}
                         showManagementFees={view.managementFeesEnabled}
                         perfPeriod={view.perfPeriod}
-                        readOnly={view.isAsOf}
+                        readOnly={view.readOnly}
                       />
                     ))}
                   </tbody>
@@ -499,7 +499,7 @@ export function AccountDetailsView() {
                             row={row}
                             accountId={accountId}
                             onBackfillPriceHistory={
-                              view.isAsOf || !hasExternalProvider
+                              view.readOnly || !hasExternalProvider
                                 ? undefined
                                 : view.handleBackfillPriceHistory
                             }
@@ -774,7 +774,7 @@ export function AccountDetailsView() {
       {/* ACD-035/036 — add-transaction entry point is a global FAB (replaces the
           former contextual "Add Transaction" buttons in the header / empty states).
           Hidden in the read-only as-of view. */}
-      {!view.isAsOf && (
+      {!view.readOnly && (
         <FAB
           id="account-details-add-transaction-fab"
           onClick={view.handleAddTransaction}

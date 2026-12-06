@@ -5,6 +5,8 @@ import type {
   AgentConnectionState,
   Capabilities,
   CurrencyError,
+  DemoError,
+  DemoState,
   Event,
   FeeGenerationError,
   MigrationFailure,
@@ -36,6 +38,16 @@ export function onSyncCompleted(callback: () => void): Promise<UnlistenFn> {
       callback();
     }
   });
+}
+
+// DEM-018 — whether a demo is available and whether it is open.
+export function getDemoState(): Promise<Result<DemoState, DemoError>> {
+  return commands.getDemoState();
+}
+
+// DEM-013 — the banner's "Leave the demo".
+export function leaveDemo(): Promise<Result<null, DemoError>> {
+  return commands.leaveDemo();
 }
 
 // PFL-012 / PFL-023 — the header's profile chip reads the profiles and the one in use.
@@ -145,6 +157,7 @@ export const shellGateway = {
 
   getSyncStatus,
   onSyncCompleted,
+  leaveDemo,
   getAgentConnectionState,
   answerAgentConnection,
   disconnectAgent,

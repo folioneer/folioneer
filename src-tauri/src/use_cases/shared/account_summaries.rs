@@ -127,7 +127,7 @@ impl SummaryReader {
     ) -> StdResult<AccountSummaries, AccountError> {
         let mut creators = self.account_service.agent_creations().await?;
         let mut summaries = Vec::with_capacity(accounts.len());
-        let today = chrono::Local::now().date_naive();
+        let today = crate::core::today();
         for account in accounts {
             let total_global_value = self.compute_global_value(&account).await?;
             // ACC-023 — account-wide unrealized P&L, mirroring the MKT-040/FXR-040
@@ -349,10 +349,7 @@ impl SummaryReader {
             .await?;
         // FXR-035 — valuation date is "today"; future-dated rates are forbidden
         // (FXR-022), so the latest rate on or before today is the latest rate.
-        let today = chrono::Local::now()
-            .date_naive()
-            .format("%Y-%m-%d")
-            .to_string();
+        let today = crate::core::today().format("%Y-%m-%d").to_string();
 
         let mut assets = HashMap::new();
         let mut prices = HashMap::new();

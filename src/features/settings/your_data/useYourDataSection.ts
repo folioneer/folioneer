@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { ExportFormat } from "@/bindings";
 import { logger } from "@/lib/logger";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { exportPortfolio, pickExportFolder } from "../gateway";
 import { exportDoneMessage, exportErrorToI18n } from "../shared/presenter";
@@ -14,6 +15,8 @@ export type ExportOutcome =
 
 /** #509 (the validated mock), EXP-010 / EXP-016 — the format, the export and what it gave. */
 export function useYourDataSection() {
+  // DEM-022 — nothing is written out while the demo is open.
+  const demoOpen = useAppStore(selectDemoOpen);
   const [format, setFormatState] = useState<ExportFormat>("Csv");
   const [outcome, setOutcome] = useState<ExportOutcome>({ kind: "idle" });
 
@@ -42,5 +45,5 @@ export function useYourDataSection() {
     }
   }, [format]);
 
-  return { format, setFormat, outcome, exportData };
+  return { format, setFormat, outcome, exportData, demoOpen };
 }

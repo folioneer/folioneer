@@ -20,7 +20,7 @@ use crate::use_cases::shared::valuation::{
     share_exchange_flow_value, year_periods, DatedFlow, MonthPeriod, PerformanceMetric,
     PricedAsset, RateMap, YearPeriod,
 };
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{Datelike, NaiveDate};
 use std::collections::{BTreeSet, HashMap};
 use std::result::Result as StdResult;
 use std::sync::Arc;
@@ -58,7 +58,7 @@ impl PerformanceAggregator {
         accounts: Vec<Account>,
         asset_scope: Option<&str>,
     ) -> StdResult<AccountPerformanceResponse, AccountError> {
-        let today = Local::now().date_naive();
+        let today = crate::core::today();
         let reference = self.currency_service.reference_currency().await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "aggregate_across_accounts: reference currency not read");
             AccountError::DatabaseError

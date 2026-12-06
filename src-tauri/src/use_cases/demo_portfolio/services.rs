@@ -1,0 +1,148 @@
+//! The demo's own services (DEM-016): the reads the window makes, built over the demo's
+//! database, read-only. Nothing here reaches the user's portfolio.
+
+use std::sync::Arc;
+
+use crate::context::account::{ProfileService, SqliteProfileRepository};
+use crate::context::currency::CurrencyService;
+use crate::core::{Database, SideEffectEventBus};
+use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
+use crate::shared::infrastructure::container::AppContainer;
+use crate::use_cases::account_creation::AccountCreationUseCase;
+use crate::use_cases::account_details::AccountDetailsUseCase;
+use crate::use_cases::account_performance::AccountPerformanceUseCase;
+use crate::use_cases::account_summary::AccountSummaryUseCase;
+use crate::use_cases::global_performance::GlobalPerformanceUseCase;
+use crate::use_cases::holding_transaction::HoldingTransactionUseCase;
+use crate::use_cases::price_fetch_failures::orchestrator::PriceFetchFailuresUseCase;
+use crate::use_cases::price_freshness::PriceFreshnessUseCase;
+use crate::use_cases::profile_overview::ProfileOverviewUseCase;
+use crate::use_cases::share_exchange::ShareExchangeUseCase;
+use crate::use_cases::shared::price_fetch_failures::SqlitePriceFetchFailureRepository;
+use crate::use_cases::shared::price_fetch_log::SqlitePriceFetchLogRepository;
+use crate::use_cases::transfer::TransferUseCase;
+use crate::AppState;
+
+use super::dataset::{record_french_demo, Recorders};
+
+/// The demo's reads, each the same type as the user's, so a command reads either.
+pub struct DemoServices {
+    pub app_state: AppState,
+    pub profiles: Arc<ProfileService>,
+    pub currency: Arc<CurrencyService>,
+    pub account_details: AccountDetailsUseCase,
+    pub account_performance: AccountPerformanceUseCase,
+    pub account_summary: AccountSummaryUseCase,
+    pub global_performance: GlobalPerformanceUseCase,
+    pub price_freshness: Arc<PriceFreshnessUseCase>,
+    pub price_fetch_failures: Arc<PriceFetchFailuresUseCase>,
+    pub profile_overview: Arc<ProfileOverviewUseCase>,
+    pub holding_transaction: HoldingTransactionUseCase,
+    pub share_exchange: ShareExchangeUseCase,
+    pub transfer: TransferUseCase,
+}
+
+fn container(db: &Database) -> AppContainer {
+    AppContainer::build(
+        db.pool.clone(),
+        None,
+        None,
+        None,
+        Arc::new(NoopChangeRecorder) as Arc<dyn ChangeRecorder>,
+    )
+}
+
+/// DEM-010 — records the French demo into the empty database `db`.
+pub async fn record(db: &Database) -> anyhow::Result<()> {
+    let AppContainer {
+        account_service,
+        asset_service,
+        transactions,
+        ..
+    } = container(db);
+    let creation =
+        AccountCreationUseCase::new(account_service.clone(), asset_service.clone(), transactions);
+    let recorder = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    record_french_demo(Recorders {
+        creation: &creation,
+        recorder: &recorder,
+        asset_service: &asset_service,
+    })
+    .await
+}
+
+impl DemoServices {
+    /// DEM-016 — the reads over the demo's read-only database.
+    pub fn over(db: Arc<Database>) -> Self {
+        let AppContainer {
+            account_service,
+            asset_service,
+            currency_service,
+            ..
+        } = container(&db);
+        let profiles = Arc::new(ProfileService::new(Box::new(SqliteProfileRepository::new(
+            db.pool.clone(),
+        ))));
+        let fetch_log = Arc::new(SqlitePriceFetchLogRepository::new(db.pool.clone()));
+        let failures = Arc::new(SqlitePriceFetchFailureRepository::new(db.pool.clone()));
+        Self {
+            profile_overview: Arc::new(ProfileOverviewUseCase::new(
+                Arc::clone(&profiles),
+                account_service.clone(),
+                asset_service.clone(),
+                Arc::clone(&currency_service),
+            )),
+            account_details: AccountDetailsUseCase::new(
+                account_service.clone(),
+                asset_service.clone(),
+                Arc::clone(&currency_service),
+            ),
+            account_performance: AccountPerformanceUseCase::new(
+                account_service.clone(),
+                asset_service.clone(),
+                Arc::clone(&currency_service),
+            ),
+            account_summary: AccountSummaryUseCase::new(
+                account_service.clone(),
+                asset_service.clone(),
+                Arc::clone(&currency_service),
+            ),
+            global_performance: GlobalPerformanceUseCase::new(
+                account_service.clone(),
+                asset_service.clone(),
+                Arc::clone(&currency_service),
+            ),
+            price_freshness: Arc::new(PriceFreshnessUseCase::new(
+                account_service.clone(),
+                asset_service.clone(),
+                fetch_log,
+            )),
+            price_fetch_failures: Arc::new(PriceFetchFailuresUseCase::new(
+                asset_service.clone(),
+                failures,
+            )),
+            holding_transaction: HoldingTransactionUseCase::new(
+                account_service.clone(),
+                asset_service.clone(),
+            ),
+            share_exchange: ShareExchangeUseCase::new(
+                account_service.clone(),
+                asset_service.clone(),
+                Arc::clone(&currency_service),
+            ),
+            transfer: TransferUseCase::new(
+                account_service.clone(),
+                asset_service.clone(),
+                Arc::clone(&currency_service),
+            ),
+            currency: currency_service,
+            profiles,
+            app_state: AppState {
+                db,
+                event_bus: Arc::new(SideEffectEventBus::new()),
+                asset_service,
+                account_service,
+            },
+        }
+    }
+}

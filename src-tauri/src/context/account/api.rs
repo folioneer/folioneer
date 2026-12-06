@@ -11,6 +11,7 @@ use crate::context::account::{
     AccountError, AccountJournal, HoldingLots, HoldingSnapshotView, ImpliedCostBasis,
     JournalFilter, TransactionView,
 };
+use crate::use_cases::demo_portfolio::PortfolioSwitch;
 use crate::AppState;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -68,8 +69,13 @@ pub struct CountryWrappers {
 /// PFL-051 — the accounts of the profile in use.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_accounts(state: State<'_, AppState>) -> Result<Vec<Account>, AccountError> {
-    state.account_service.accounts_in_use().await
+pub async fn get_accounts(
+    state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
+) -> Result<Vec<Account>, AccountError> {
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state.account_service.accounts_in_use().await
+    })
 }
 
 /// Updates an existing account.
@@ -133,13 +139,16 @@ pub fn get_implied_cost_basis(
 #[specta::specta]
 pub async fn get_holding_lots(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     account_id: String,
     asset_id: String,
 ) -> Result<HoldingLots, AccountError> {
-    state
-        .account_service
-        .holding_lots(&account_id, &asset_id)
-        .await
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state
+            .account_service
+            .holding_lots(&account_id, &asset_id)
+            .await
+    })
 }
 
 /// CBM-030 — puts an account on a cost basis method, its history recomputed.
@@ -161,12 +170,15 @@ pub async fn set_account_cost_basis_method(
 #[specta::specta]
 pub async fn get_asset_ids_for_account(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     account_id: String,
 ) -> Result<Vec<String>, AccountError> {
-    state
-        .account_service
-        .get_asset_ids_for_account(&account_id)
-        .await
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state
+            .account_service
+            .get_asset_ids_for_account(&account_id)
+            .await
+    })
 }
 
 /// Retrieves all transactions for an account/asset pair (TRX-036).
@@ -174,14 +186,17 @@ pub async fn get_asset_ids_for_account(
 #[specta::specta]
 pub async fn get_transactions(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     account_id: String,
     asset_id: String,
 ) -> Result<Vec<TransactionView>, AccountError> {
-    state
-        .account_service
-        .get_transactions(&account_id, &asset_id)
-        .await
-        .map(|transactions| transactions.iter().map(TransactionView::from).collect())
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state
+            .account_service
+            .get_transactions(&account_id, &asset_id)
+            .await
+            .map(|transactions| transactions.iter().map(TransactionView::from).collect())
+    })
 }
 
 /// TDI-010 — Returns the (account, asset) holding's quantity and VWAP average
@@ -190,15 +205,18 @@ pub async fn get_transactions(
 #[specta::specta]
 pub async fn get_holding_snapshot_as_of(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     account_id: String,
     asset_id: String,
     date: String,
 ) -> Result<HoldingSnapshotView, AccountError> {
-    state
-        .account_service
-        .holding_snapshot_as_of(&account_id, &asset_id, &date)
-        .await
-        .map(|snapshot| snapshot.as_view(&asset_id))
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state
+            .account_service
+            .holding_snapshot_as_of(&account_id, &asset_id, &date)
+            .await
+            .map(|snapshot| snapshot.as_view(&asset_id))
+    })
 }
 
 /// The account journal of an account: its transactions in date order, each with the cash
@@ -207,13 +225,16 @@ pub async fn get_holding_snapshot_as_of(
 #[specta::specta]
 pub async fn get_account_journal(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     account_id: String,
     filter: JournalFilter,
 ) -> Result<AccountJournal, AccountError> {
-    state
-        .account_service
-        .get_account_journal(&account_id, &filter)
-        .await
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state
+            .account_service
+            .get_account_journal(&account_id, &filter)
+            .await
+    })
 }
 
 // =============================================================================
@@ -311,13 +332,16 @@ pub async fn delete_fee_schedule(
 #[specta::specta]
 pub async fn get_fee_schedule(
     state: State<'_, AppState>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
     account_id: String,
     asset_id: String,
 ) -> Result<Option<FeeSchedule>, AccountError> {
-    state
-        .account_service
-        .get_fee_schedule(&account_id, &asset_id)
-        .await
+    crate::in_portfolio!(switch, state, app_state, |state| {
+        state
+            .account_service
+            .get_fee_schedule(&account_id, &asset_id)
+            .await
+    })
 }
 
 // =============================================================================
@@ -386,8 +410,11 @@ pub async fn delete_holding_note(
 #[specta::specta]
 pub async fn list_profiles(
     profiles: State<'_, Arc<ProfileService>>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
 ) -> Result<ProfileList, AccountError> {
-    profiles.list().await
+    crate::in_portfolio!(switch, profiles, profiles, |profiles| {
+        profiles.list().await
+    })
 }
 
 /// PFL-032 — makes an existing profile the profile in use.

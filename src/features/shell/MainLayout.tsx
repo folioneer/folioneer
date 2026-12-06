@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { UpdateBanner, useUpdateBanner } from "@/features/update";
 import { logger } from "@/lib/logger";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { Snackbar } from "@/ui/components";
 import { Content } from "./Content";
+import { DemoBanner } from "./demo_banner/DemoBanner";
 import { useFeeGeneration } from "./fee_generation/useFeeGeneration";
 import { Header } from "./Header";
 import { PriceFetchProgressBar } from "./PriceFetchProgressBar";
@@ -32,6 +34,10 @@ export function MainLayout({ children }: MainLayoutProps) {
   // FEE-040 — apply due recurring management-fee deductions once on app start.
   useFeeGeneration();
 
+  // DEM-016 — opening or leaving the demo changes the portfolio read: the page is mounted again,
+  // so every screen reads it afresh.
+  const demoOpen = useAppStore(selectDemoOpen);
+
   return (
     <div className="flex h-screen overflow-hidden bg-m3-surface">
       <Sidebar isOpen={isDrawerOpen} toggleDrawer={() => setDrawerOpen(!isDrawerOpen)} />
@@ -46,7 +52,10 @@ export function MainLayout({ children }: MainLayoutProps) {
         {/* R3, R4 — update banner between header and content */}
         <UpdateBanner data={updateBannerData} />
 
-        <Content>{children}</Content>
+        {/* DEM-012 — the demo's banner, with the way back to the user's portfolio */}
+        <DemoBanner />
+
+        <Content key={demoOpen ? "demo" : "portfolio"}>{children}</Content>
       </div>
 
       <Snackbar />

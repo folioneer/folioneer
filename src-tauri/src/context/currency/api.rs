@@ -8,6 +8,7 @@ use crate::context::currency::domain::{
     CurrencyPair, CurrencyPairSummary, CurrencyRate, ReferenceCurrency,
 };
 use crate::context::currency::error::CurrencyError;
+use crate::use_cases::demo_portfolio::PortfolioSwitch;
 
 use std::result::Result as StdResult;
 use std::sync::Arc;
@@ -100,8 +101,11 @@ pub async fn delete_currency_rate(
 #[specta::specta]
 pub async fn get_currency_pairs(
     svc: tauri::State<'_, Arc<CurrencyService>>,
+    switch: tauri::State<'_, Arc<PortfolioSwitch>>,
 ) -> StdResult<Vec<CurrencyPairSummary>, CurrencyError> {
-    svc.list_currency_pairs().await
+    crate::in_portfolio!(switch, svc, currency, |svc| {
+        svc.list_currency_pairs().await
+    })
 }
 
 /// Returns all rates for the given pair ordered by date descending (FXR-050).
@@ -110,10 +114,13 @@ pub async fn get_currency_pairs(
 #[specta::specta]
 pub async fn get_currency_rates(
     svc: tauri::State<'_, Arc<CurrencyService>>,
+    switch: tauri::State<'_, Arc<PortfolioSwitch>>,
     from_currency: String,
     to_currency: String,
 ) -> StdResult<Vec<CurrencyRate>, CurrencyError> {
-    svc.list_currency_rates(from_currency, to_currency).await
+    crate::in_portfolio!(switch, svc, currency, |svc| {
+        svc.list_currency_rates(from_currency, to_currency).await
+    })
 }
 
 /// GPF-011 / FXR-127 — the reference currency, with every code it may be set to.
@@ -121,8 +128,11 @@ pub async fn get_currency_rates(
 #[specta::specta]
 pub async fn get_reference_currency(
     svc: tauri::State<'_, Arc<CurrencyService>>,
+    switch: tauri::State<'_, Arc<PortfolioSwitch>>,
 ) -> StdResult<ReferenceCurrency, CurrencyError> {
-    svc.reference_currency_choice().await
+    crate::in_portfolio!(switch, svc, currency, |svc| {
+        svc.reference_currency_choice().await
+    })
 }
 
 /// GPF-011 / FXR-123 / FXR-126 — chooses the reference currency, an ISO 4217 code; synced.

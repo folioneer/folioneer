@@ -21,6 +21,8 @@ context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, 
                      api.rs (its Tauri commands), error.rs, mod.rs (its public surface)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
+use_cases/demo_portfolio/  the demo (DEM, ADR-026): its dataset, its read-only database, the switch (`in_portfolio!`)
+                     every read command goes through, and the guard listing what runs while it is open
 use_cases/shared/    what use cases share (Global Value, the account summaries, the cross-account performance, price movement, fetch scope, the chosen External provider, the fraction a surface sends with its operation)
 core/                legacy shared bucket: db.rs, event_bus/ (Event enum), logger.rs,
                      specta_builder.rs (the command registry), cash.rs
@@ -52,7 +54,7 @@ lib/                 cross-feature plumbing (legacy bucket; new code goes to inf
 i18n/                react-i18next config and locales (fr default, en fallback)
 ```
 
-Data flow: component → hook → gateway → Tauri command (`api.rs`) → use case or service → repository → SQLite. Every write from the window publishes an event (`core/event_bus/event.rs`) — the headless starts (scheduled download, command line) publish none; the store listener in `src/lib/store.ts` re-fetches the affected slice.
+Data flow: component → hook → gateway → Tauri command (`api.rs`) → use case or service → repository → SQLite. While the demo is open, a read command runs on the demo's services instead, and every command its guard does not list is refused before it runs (ADR-026). Every write from the window publishes an event (`core/event_bus/event.rs`) — the headless starts (scheduled download, command line) publish none; the store listener in `src/lib/store.ts` re-fetches the affected slice.
 
 ## Elsewhere
 

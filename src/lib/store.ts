@@ -11,7 +11,7 @@ import {
 import { accountGateway } from "../features/accounts/gateway";
 import { assetGateway } from "../features/assets/gateway";
 import { categoryGateway } from "../features/categories/gateway";
-import { getCapabilities, getReferenceCurrency } from "../features/shell/gateway";
+import { getCapabilities, getDemoState, getReferenceCurrency } from "../features/shell/gateway";
 import { type SnackbarVariant, useSnackbarStore } from "../ui/components/snackbar/snackbarStore";
 import { logger } from "./logger";
 
@@ -52,6 +52,9 @@ interface AppState {
   // GPF-011 / FXR-128 — the portfolio's reference currency; new-account and new-asset forms
   // preselect it. EUR until it is read (FXR-122).
   referenceCurrency: string;
+  // DEM-018 — whether a demo exists for the portfolio's country, and whether it is open: while
+  // it is, every screen reads as the as-of view does, with no action that would record.
+  demo: { available: boolean; open: boolean };
 
   // Loading states
   isLoadingAssets: boolean;
@@ -71,6 +74,8 @@ interface AppState {
   fetchCategories: () => Promise<void>;
   fetchAccounts: () => Promise<void>;
   fetchReferenceCurrency: () => Promise<void>;
+  /** DEM-018 — asks again what the interface is told about the demo. */
+  fetchDemoState: () => Promise<void>;
   /** MKT-211 — asks again what the interface was told, when the choice changes. */
   refreshExternalProvider: () => Promise<void>;
 
@@ -95,6 +100,9 @@ export const selectUnpricedModalOpen = (state: AppState): boolean =>
  */
 export const selectHasExternalProvider = (state: AppState): boolean => state.hasExternalProvider;
 
+/** DEM-020 — whether the demo is open: the screens offer no action that would record. */
+export const selectDemoOpen = (state: AppState): boolean => state.demo.open;
+
 /** TRF-050 / TRF-051 — the portfolio's accounts a holding of `accountId` can be transferred to. */
 export const otherAccounts = (accounts: Account[], accountId: string): Account[] =>
   accounts.filter((a) => a.id !== accountId);
@@ -113,6 +121,8 @@ export const useAppStore = create<AppState>((set, get) => {
     hasExternalProvider: false,
     distributionChannel: null,
     referenceCurrency: "EUR",
+    // DEM-015 — a launch starts on the user's portfolio.
+    demo: { available: false, open: false },
     isLoadingAssets: false,
     isLoadingCategories: false,
     isLoadingAccounts: false,
@@ -185,6 +195,20 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     },
 
+    // DEM-018 — a failed read offers no demo and keeps the user's portfolio shown.
+    fetchDemoState: async () => {
+      try {
+        const result = await getDemoState();
+        if (result.status === "ok") {
+          set({ demo: { available: result.data.available, open: result.data.open } });
+        } else {
+          logger.error("[store] failed to read the demo's state", result.error);
+        }
+      } catch (e) {
+        logger.error("[store] failed to read the demo's state", e);
+      }
+    },
+
     clearUnpricedAssets: () => set({ unpricedAssets: [] }),
 
     isAnyLoading: () => {
@@ -197,7 +221,13 @@ export const useAppStore = create<AppState>((set, get) => {
         return () => {};
       }
 
-      const { fetchAssets, fetchCategories, fetchAccounts, fetchReferenceCurrency } = get();
+      const {
+        fetchAssets,
+        fetchCategories,
+        fetchAccounts,
+        fetchReferenceCurrency,
+        fetchDemoState,
+      } = get();
 
       const fetchMetadata = async () => {
         try {
@@ -230,9 +260,18 @@ export const useAppStore = create<AppState>((set, get) => {
         fetchMetadata(),
         fetchCapabilities(),
         fetchReferenceCurrency(),
+        fetchDemoState(),
       ]).then(() => {
         set({ isInitialized: true });
       });
+
+      const reReadThePortfolio = () => {
+        fetchDemoState();
+        fetchAssets();
+        fetchCategories();
+        fetchAccounts();
+        fetchReferenceCurrency();
+      };
 
       // Bus Event
       const eventMap: Record<string, () => void> = {
@@ -250,6 +289,9 @@ export const useAppStore = create<AppState>((set, get) => {
           fetchAccounts();
           fetchReferenceCurrency();
         },
+        // DEM-016 — the portfolio read changed: every cached slice is re-read from it.
+        DemoOpened: reReadThePortfolio,
+        DemoLeft: reReadThePortfolio,
       };
 
       // Events handled locally by feature hooks (e.g. useAccountDetails) — not global store concerns

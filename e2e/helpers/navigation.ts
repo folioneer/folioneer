@@ -45,7 +45,7 @@ export async function navigateToAccountDetails(accountId: string): Promise<void>
  * Opens the Settings dialog on one of its sections, the way a user does: the sidebar
  * button (`#nav-settings`), then the section.
  */
-async function openSettingsSection(section: "prices" | "sync"): Promise<void> {
+async function openSettingsSection(section: "prices" | "sync" | "your_data"): Promise<void> {
   const settingsNav = await $("#nav-settings");
   await settingsNav.waitForExist({ timeout: 15000 });
   await settingsNav.click();
@@ -59,6 +59,12 @@ export async function navigateToSettings(): Promise<void> {
   await openSettingsSection("prices");
   const toggle = await $("#scheduled-fetch-toggle");
   await toggle.waitForExist({ timeout: 10000 });
+}
+
+/** Opens Settings on Your data, waiting for the demo's entry to show. */
+export async function navigateToYourData(): Promise<void> {
+  await openSettingsSection("your_data");
+  await $("#settings-open-demo").waitForExist({ timeout: 10000 });
 }
 
 /** Closes the Settings dialog, which covers everything under it. */

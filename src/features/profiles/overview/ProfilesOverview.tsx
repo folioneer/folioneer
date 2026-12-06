@@ -24,7 +24,7 @@ import { useProfilesOverview } from "./useProfilesOverview";
  */
 export function ProfilesOverview() {
   const { t } = useTranslation();
-  const { overview, error, open } = useProfilesOverview();
+  const { overview, error, open, readOnly } = useProfilesOverview();
 
   useEffect(() => {
     logger.info("[ProfilesOverview] mounted");
@@ -80,7 +80,8 @@ export function ProfilesOverview() {
                         id={`profiles-overview-open-${row.profile.id}`}
                         aria-current={active ? "true" : undefined}
                         onClick={() => void open(row.profile.id)}
-                        className="flex items-center gap-2 font-medium text-m3-on-surface hover:text-m3-primary"
+                        disabled={readOnly}
+                        className="flex items-center gap-2 font-medium text-m3-on-surface hover:enabled:text-m3-primary"
                       >
                         <User size={16} />
                         {profileDisplayName(row.profile, defaultName)}

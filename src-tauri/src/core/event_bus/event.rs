@@ -69,6 +69,10 @@ pub enum Event {
     /// a session opened or ended, a tool called (AGT-036). A bare marker: the frontend
     /// re-reads `get_agent_connection_state`.
     AgentConnectionChanged,
+    /// DEM-018 — the demo was opened: every read now answers from it.
+    DemoOpened,
+    /// DEM-018 — the demo was left: every read answers from the user's portfolio again.
+    DemoLeft,
 }
 
 /// One asset a price-fetch task could not price (MKT-170/171), carried in the

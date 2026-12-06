@@ -16,7 +16,7 @@ use crate::use_cases::shared::valuation::{
     share_exchange_flow_value, year_periods, MonthPeriod, PerformanceMetric, PricedAsset, RateMap,
     YearPeriod, PERCENT_SCALE,
 };
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
 use specta::Type;
 use std::collections::HashMap;
@@ -151,7 +151,7 @@ pub(crate) async fn account_performance_series(
 
     let priced_assets = load_priced_assets(asset_service, &transactions).await?;
 
-    let today = Local::now().date_naive();
+    let today = crate::core::today();
     // FXR-042/035 — pre-resolve FX rates for every foreign holding currency at
     // each period-end the synchronous valuation loop will visit.
     let rate_map = load_rate_map(

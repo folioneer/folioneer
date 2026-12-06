@@ -1,6 +1,7 @@
 // Allow unreachable lint as tauri::command and specta::specta macros generate false positives
 #![allow(clippy::unreachable)]
 
+use crate::use_cases::demo_portfolio::PortfolioSwitch;
 use std::sync::Arc;
 use tauri::State;
 
@@ -13,6 +14,7 @@ use crate::use_cases::shared::price_fetch_failures::PriceFetchFailure;
 #[specta::specta]
 pub async fn get_price_fetch_failures(
     uc: State<'_, Arc<PriceFetchFailuresUseCase>>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
 ) -> Result<Vec<PriceFetchFailure>, PriceFetchFailuresError> {
-    uc.read().await
+    crate::in_portfolio!(switch, uc, price_fetch_failures, |uc| { uc.read().await })
 }

@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, Edit2, ShoppingCart } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
@@ -19,6 +20,9 @@ interface AssetTableProps {
 
 export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
   const { t } = useTranslation();
+  // DEM-020 — in the demo, no row offers a purchase, an edit or an archiving.
+  const readOnly = useAppStore(selectDemoOpen);
+  const columns = readOnly ? 7 : 8;
   const navigate = useNavigate();
   const { archiveAsset, unarchiveAsset, assets, loading, fetchError, fetchAssets } = useAssets();
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
@@ -130,13 +134,13 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
               </div>
             </th>
             <th className="m3-th">{t("asset.column_status")}</th>
-            <th className="m3-th text-right">{t("asset.column_actions")}</th>
+            {!readOnly && <th className="m3-th text-right">{t("asset.column_actions")}</th>}
           </tr>
         </thead>
         <tbody>
           {loading ? (
             <tr>
-              <td colSpan={8} className="m3-td text-center py-12">
+              <td colSpan={columns} className="m3-td text-center py-12">
                 <span className="text-m3-on-surface-variant animate-pulse">
                   {t("asset.loading")}
                 </span>
@@ -145,7 +149,7 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
           ) : fetchError ? (
             // AST-015 — a failed read, the first one included, shows the error and its Retry
             <tr id="asset-table-error">
-              <td colSpan={8} className="m3-td text-center py-12">
+              <td colSpan={columns} className="m3-td text-center py-12">
                 <div className="flex flex-col items-center gap-3">
                   <span className="text-m3-error text-sm">{t("asset.error_load")}</span>
                   <Button variant="outline" size="sm" onClick={fetchAssets}>
@@ -156,13 +160,19 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
             </tr>
           ) : assets.length === 0 ? (
             <tr>
-              <td colSpan={8} className="m3-td text-center py-12 text-m3-on-surface-variant italic">
+              <td
+                colSpan={columns}
+                className="m3-td text-center py-12 text-m3-on-surface-variant italic"
+              >
                 {t("asset.empty")}
               </td>
             </tr>
           ) : sortedAndFilteredAssets.length === 0 ? (
             <tr>
-              <td colSpan={8} className="m3-td text-center py-12 text-m3-on-surface-variant italic">
+              <td
+                colSpan={columns}
+                className="m3-td text-center py-12 text-m3-on-surface-variant italic"
+              >
                 {isSearching ? t("asset.no_search_results") : t("asset.empty")}
               </td>
             </tr>
@@ -170,7 +180,7 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
             sortedAndFilteredAssets.map((asset) => {
               // CSH-015 — cash is the application's: its row shows it and offers no action.
               const isCash = asset.kind === "Cash";
-              const canEdit = !asset.is_archived && !isCash;
+              const canEdit = !asset.is_archived && !isCash && !readOnly;
               const others = presentOtherListings(otherListings[asset.id] ?? []);
               return (
                 <tr
@@ -243,66 +253,68 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
                       </span>
                     )}
                   </td>
-                  <td className="m3-td text-right">
-                    {!isCash && (
-                      <div className="flex items-center justify-end gap-1">
-                        <IconButton
-                          icon={<ShoppingCart size={16} />}
-                          size="sm"
-                          aria-label={t("transaction.action_buy")}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate({
-                              to: "/transactions/new",
-                              search: {
-                                prefillAssetId: asset.id,
-                                prefillAccountId: undefined,
-                              },
-                            });
-                          }}
-                        />
-                        <IconButton
-                          icon={<Edit2 size={16} />}
-                          size="sm"
-                          id={`action-edit-asset-${asset.id}`}
-                          disabled={asset.is_archived}
-                          aria-label={t("asset.action_edit")}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditAsset(asset.id);
-                          }}
-                        />
-                        {asset.is_archived ? (
+                  {!readOnly && (
+                    <td className="m3-td text-right">
+                      {!isCash && (
+                        <div className="flex items-center justify-end gap-1">
                           <IconButton
-                            icon={<ArchiveRestore size={16} />}
+                            icon={<ShoppingCart size={16} />}
                             size="sm"
-                            id={`action-unarchive-asset-${asset.id}`}
-                            aria-label={t("asset.action_unarchive")}
+                            aria-label={t("transaction.action_buy")}
                             onClick={(e) => {
                               e.stopPropagation();
-                              setAssetToUnarchive({
-                                id: asset.id,
-                                name: asset.name,
+                              navigate({
+                                to: "/transactions/new",
+                                search: {
+                                  prefillAssetId: asset.id,
+                                  prefillAccountId: undefined,
+                                },
                               });
-                              setIsUnarchiveDialogOpen(true);
                             }}
                           />
-                        ) : (
                           <IconButton
-                            icon={<Archive size={16} />}
+                            icon={<Edit2 size={16} />}
                             size="sm"
-                            id={`action-archive-asset-${asset.id}`}
-                            aria-label={t("asset.action_archive")}
+                            id={`action-edit-asset-${asset.id}`}
+                            disabled={asset.is_archived}
+                            aria-label={t("asset.action_edit")}
                             onClick={(e) => {
                               e.stopPropagation();
-                              setAssetToArchive({ id: asset.id, name: asset.name });
-                              setIsArchiveDialogOpen(true);
+                              openEditAsset(asset.id);
                             }}
                           />
-                        )}
-                      </div>
-                    )}
-                  </td>
+                          {asset.is_archived ? (
+                            <IconButton
+                              icon={<ArchiveRestore size={16} />}
+                              size="sm"
+                              id={`action-unarchive-asset-${asset.id}`}
+                              aria-label={t("asset.action_unarchive")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setAssetToUnarchive({
+                                  id: asset.id,
+                                  name: asset.name,
+                                });
+                                setIsUnarchiveDialogOpen(true);
+                              }}
+                            />
+                          ) : (
+                            <IconButton
+                              icon={<Archive size={16} />}
+                              size="sm"
+                              id={`action-archive-asset-${asset.id}`}
+                              aria-label={t("asset.action_archive")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setAssetToArchive({ id: asset.id, name: asset.name });
+                                setIsArchiveDialogOpen(true);
+                              }}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  )}
                 </tr>
               );
             })

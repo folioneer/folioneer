@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CurrencyPairSummary, CurrencyRate } from "@/bindings";
 import { logger } from "@/lib/logger";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 import {
   backfillCurrencyRateHistory,
@@ -31,6 +32,8 @@ interface UseCurrencyRatesViewResult {
   backfillHistory: () => Promise<
     { status: "ok"; ratesWritten: number } | { status: "error"; message: I18nMessage }
   >;
+  /** DEM-020, DEM-021 — the demo is open: no action that would record or fetch. */
+  readOnly: boolean;
 }
 
 /** FXR-050/051 — loads the followed pairs and, on drill-in, one pair's rate history. */
@@ -131,6 +134,9 @@ export function useCurrencyRatesView(): UseCurrencyRatesViewResult {
     return { status: "error" as const, message: rateHistoryBackfillErrorToI18n(result.error) };
   }, [fetchPairs, fetchRates]);
 
+  // DEM-020, DEM-021 — in the demo, no rate is recorded, fetched, edited or removed.
+  const readOnly = useAppStore(selectDemoOpen);
+
   return {
     isLoading,
     error,
@@ -143,5 +149,6 @@ export function useCurrencyRatesView(): UseCurrencyRatesViewResult {
     refetch: () => void fetchPairs(),
     isBackfilling,
     backfillHistory,
+    readOnly,
   };
 }

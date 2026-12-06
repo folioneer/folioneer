@@ -5,6 +5,7 @@ import {
   type CurrencyError,
   commands,
   type DataExportError,
+  type DemoError,
   type ExportFormat,
   type ExportReport,
   events,
@@ -155,6 +156,11 @@ export async function setAgentsAllowed(
   return await commands.setAgentsAllowed(allowed);
 }
 
+// DEM-010 — opens the demo, read-only, in place of the user's portfolio.
+export async function openDemo(): Promise<Result<null, DemoError>> {
+  return await commands.openDemo();
+}
+
 export const settingsGateway = {
   configureScheduledFetch,
   getAgentConnectionState,
@@ -174,6 +180,7 @@ export const settingsGateway = {
   pickSyncFolder,
   pickExportFolder,
   exportPortfolio,
+  openDemo,
 };
 
 // GPF-011 / FXR-127 — the reference currency, with every code it may be set to. Each feature

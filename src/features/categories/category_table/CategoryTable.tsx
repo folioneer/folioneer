@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AssetCategory } from "@/bindings";
 import { logger } from "@/lib/logger";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { Dialog } from "@/ui/components/modal/Dialog";
@@ -18,6 +19,9 @@ interface CategoryTableProps {
 
 export function CategoryTable({ searchTerm }: CategoryTableProps) {
   const { t } = useTranslation();
+  // DEM-020 — in the demo, no row offers an edit or a deletion.
+  const readOnly = useAppStore(selectDemoOpen);
+  const columns = readOnly ? 1 : 2;
   const {
     categories,
     loading,
@@ -73,13 +77,13 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
                   ))}
               </div>
             </th>
-            <th className="m3-th text-right">{t("category.column_actions")}</th>
+            {!readOnly && <th className="m3-th text-right">{t("category.column_actions")}</th>}
           </tr>
         </thead>
         <tbody>
           {loading ? (
             <tr>
-              <td colSpan={2} className="m3-td text-center py-12">
+              <td colSpan={columns} className="m3-td text-center py-12">
                 <span className="text-m3-on-surface-variant animate-pulse">
                   {t("category.loading")}
                 </span>
@@ -87,13 +91,13 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
             </tr>
           ) : categories.length === 0 ? (
             <tr>
-              <td colSpan={2} className="m3-td text-center py-12 text-m3-on-surface-variant">
+              <td colSpan={columns} className="m3-td text-center py-12 text-m3-on-surface-variant">
                 {t("category.empty")}
               </td>
             </tr>
           ) : loadError ? (
             <tr>
-              <td colSpan={2} className="m3-td text-center py-12">
+              <td colSpan={columns} className="m3-td text-center py-12">
                 <div className="flex flex-col items-center gap-3">
                   <p role="alert" className="text-sm text-m3-error">
                     {t("category.error_load")}
@@ -106,7 +110,7 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
             </tr>
           ) : sortedAndFilteredCategories.length === 0 ? (
             <tr>
-              <td colSpan={2} className="m3-td text-center py-12 text-m3-on-surface-variant">
+              <td colSpan={columns} className="m3-td text-center py-12 text-m3-on-surface-variant">
                 {t("category.empty")}
               </td>
             </tr>
@@ -127,40 +131,42 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
                     )}
                   </div>
                 </td>
-                <td className="m3-td text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    <IconButton
-                      icon={<Edit2 size={16} />}
-                      variant="ghost"
-                      shape="square"
-                      size="sm"
-                      aria-label={t("action.edit")}
-                      disabled={isSystemCategory(category.id)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!isSystemCategory(category.id)) setEditData(category);
-                      }}
-                    />
-                    <IconButton
-                      icon={<Trash2 size={16} />}
-                      variant="danger"
-                      shape="square"
-                      size="sm"
-                      aria-label={t("action.delete")}
-                      disabled={isSystemCategory(category.id)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!isSystemCategory(category.id)) {
-                          setDeleteError(null);
-                          setDeleteData({
-                            id: category.id,
-                            name: category.name,
-                          });
-                        }
-                      }}
-                    />
-                  </div>
-                </td>
+                {!readOnly && (
+                  <td className="m3-td text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <IconButton
+                        icon={<Edit2 size={16} />}
+                        variant="ghost"
+                        shape="square"
+                        size="sm"
+                        aria-label={t("action.edit")}
+                        disabled={isSystemCategory(category.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!isSystemCategory(category.id)) setEditData(category);
+                        }}
+                      />
+                      <IconButton
+                        icon={<Trash2 size={16} />}
+                        variant="danger"
+                        shape="square"
+                        size="sm"
+                        aria-label={t("action.delete")}
+                        disabled={isSystemCategory(category.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!isSystemCategory(category.id)) {
+                            setDeleteError(null);
+                            setDeleteData({
+                              id: category.id,
+                              name: category.name,
+                            });
+                          }
+                        }}
+                      />
+                    </div>
+                  </td>
+                )}
               </tr>
             ))
           )}

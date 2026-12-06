@@ -296,6 +296,14 @@
         "write_failed": "Nichts wurde geschrieben: In den Ordner konnte nicht geschrieben werden.",
         "database_error": "Nichts wurde geschrieben: Das Portfolio konnte nicht gelesen werden."
       }
+    },
+    "demo": {
+      "title": "Demo",
+      "description": "Ein erfundenes Portfolio, um zu sehen, was Folioneer zeigt, bevor Sie etwas eingeben. Nur zum Lesen; Ihre eigenen Daten bleiben unberührt.",
+      "action_explore": "Demo ansehen",
+      "not_available": "Für das Land Ihres Portfolios gibt es noch keine Demo.",
+      "already_open": "Die Demo ist bereits geöffnet.",
+      "unreadable": "Die Demo konnte nicht geöffnet werden. Ihr Portfolio bleibt geöffnet."
     }
   },
   "agent": {
@@ -1575,5 +1583,11 @@
     "operation_free_shares": "Gratisaktien, {{quantity}} · {{date}}",
     "operation_share_exchange": "Umtausch, {{quantity}} erhalten · {{date}}",
     "figure_placeholder": "0"
+  },
+  "demo": {
+    "banner_title": "Demo",
+    "banner_text": "ein erfundenes Portfolio, nur zum Lesen. Ihre eigenen Daten bleiben unberührt.",
+    "leave": "Demo verlassen",
+    "leave_error": "Die Demo konnte nicht verlassen werden. Versuchen Sie es erneut."
   }
 }

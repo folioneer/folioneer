@@ -296,6 +296,14 @@
         "write_failed": "Nothing was written: the folder could not be written to.",
         "database_error": "Nothing was written: the portfolio could not be read."
       }
+    },
+    "demo": {
+      "title": "Demo",
+      "description": "An invented portfolio, to see what Folioneer shows before entering anything. Read-only; your own data is untouched.",
+      "action_explore": "Explore the demo",
+      "not_available": "No demo exists yet for your portfolio's country.",
+      "already_open": "The demo is already open.",
+      "unreadable": "The demo could not be opened. Your portfolio stays open."
     }
   },
   "agent": {
@@ -1575,5 +1583,11 @@
     "operation_free_shares": "Free shares, {{quantity}} · {{date}}",
     "operation_share_exchange": "Share exchange, {{quantity}} received · {{date}}",
     "figure_placeholder": "0"
+  },
+  "demo": {
+    "banner_title": "Demo",
+    "banner_text": "an invented portfolio, read-only. Your own data is untouched.",
+    "leave": "Leave the demo",
+    "leave_error": "The demo could not be left. Try again."
   }
 }
