@@ -304,7 +304,11 @@
       "not_available": "Aucune démo n'existe encore pour le pays de votre portefeuille.",
       "already_open": "La démo est déjà ouverte.",
       "unreadable": "La démo n'a pas pu s'ouvrir. Votre portefeuille reste ouvert."
-    }
+    },
+    "portfolio_country_label": "Pays du portefeuille",
+    "portfolio_country_help": "Un nouveau compte propose d'abord les enveloppes de ce pays (PEA, assurance vie…). Aucun compte existant ne change.",
+    "welcome_hint": "L'écran d'accueil : la démo, ou vos premiers réglages.",
+    "open_welcome": "Ouvrir l'accueil"
   },
   "agent": {
     "connection_title": "Un agent IA demande à se connecter",
@@ -1332,7 +1336,8 @@
       "IdentityPair": "Les devises source et cible doivent être différentes.",
       "RateNotFound": "L'enregistrement du taux est introuvable.",
       "ProviderUnreachable": "Le fournisseur de taux de change est injoignable. Veuillez réessayer plus tard.",
-      "DatabaseError": "Une erreur de base de données inattendue est survenue. Veuillez réessayer."
+      "DatabaseError": "Une erreur de base de données inattendue est survenue. Veuillez réessayer.",
+      "InvalidCountry": "Code pays invalide."
     },
     "InvalidExchange": "La place de cotation \"{{exchange_code}}\" sélectionnée n'est pas dans la liste prise en charge.",
     "Unknown": "Une erreur inattendue est survenue. Veuillez réessayer.",
@@ -1590,5 +1595,19 @@
     "banner_text": "— un portefeuille inventé, en lecture seule. Vos propres données ne sont pas touchées.",
     "leave": "Quitter la démo",
     "leave_error": "Impossible de quitter la démo. Réessayez."
+  },
+  "welcome": {
+    "title": "Bienvenue",
+    "subtitle": "Vos placements, sur cet ordinateur : aucun compte à créer, rien n'est envoyé nulle part.",
+    "demo_title": "Explorer la démo",
+    "demo_text": "Un portefeuille inventé, en lecture seule, pour voir ce que Folioneer affiche. Le vôtre reste vide.",
+    "start_title": "Commencer mon portefeuille",
+    "start_text": "Trois réglages, puis les premiers pas : un compte, vos positions, les cours.",
+    "skip": "Passer — je regarde par moi-même",
+    "essentials_title": "Trois réglages pour commencer",
+    "essentials_text": "Vous pourrez les modifier plus tard dans les Paramètres.",
+    "back": "Retour",
+    "continue": "Continuer",
+    "settings_unreadable": "Les réglages du portefeuille n'ont pas pu être lus. Passez, et réglez-les plus tard dans les Paramètres."
   }
 }

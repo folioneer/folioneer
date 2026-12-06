@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { LanguageChoice } from "@/i18n/languageChoices";
+import { LANGUAGE_CHOICES } from "@/i18n/languageChoices";
 import { logger } from "@/lib/logger";
 import { selectHasExternalProvider, useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
@@ -9,25 +11,20 @@ import { SelectField } from "@/ui/components/field/SelectField";
 import { ModalContainer } from "@/ui/components/modal/ModalContainer";
 import { AgentsAllowedSetting } from "./agent_connection/AgentsAllowedSetting";
 import { DemoSection } from "./demo/DemoSection";
+import { PortfolioCountrySection } from "./portfolio_country/PortfolioCountrySection";
 import { PriceProviderSection } from "./price_provider/PriceProviderSection";
 import { ReferenceCurrencySection } from "./reference_currency/ReferenceCurrencySection";
 import { ScheduledFetchSection } from "./scheduled_fetch/ScheduledFetchSection";
 import { SyncSection } from "./sync/SyncSection";
-import { type LanguageChoice, useSettings } from "./useSettings";
+import { useSettings } from "./useSettings";
+import { WelcomeEntry } from "./welcome_entry/WelcomeEntry";
 import { YourDataSection } from "./your_data/YourDataSection";
 
 type SettingsSection = "general" | "prices" | "sync" | "agents" | "your_data";
 
 const SECTIONS: SettingsSection[] = ["general", "prices", "sync", "agents", "your_data"];
 
-const LANGUAGE_OPTIONS: { value: LanguageChoice; labelKey: string }[] = [
-  { value: "auto", labelKey: "settings.language_auto" },
-  { value: "en", labelKey: "settings.language_en" },
-  { value: "fr", labelKey: "settings.language_fr" },
-  { value: "de", labelKey: "settings.language_de" },
-];
-
-function GeneralSection() {
+function GeneralSection({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const { currentChoice, setLanguage, autoRecordPrice, toggleAutoRecordPrice } = useSettings();
 
@@ -38,9 +35,10 @@ function GeneralSection() {
         label={t("settings.language_label")}
         value={currentChoice}
         onChange={(event) => setLanguage(event.target.value as LanguageChoice)}
-        options={LANGUAGE_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
+        options={LANGUAGE_CHOICES.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
       />
       <ReferenceCurrencySection />
+      <PortfolioCountrySection />
       <CheckboxField
         id="settings-auto-record-price"
         label={t("settings.auto_record_price_label")}
@@ -48,6 +46,7 @@ function GeneralSection() {
         checked={autoRecordPrice}
         onChange={toggleAutoRecordPrice}
       />
+      <WelcomeEntry onOpen={onClose} />
     </>
   );
 }
@@ -123,7 +122,7 @@ function SettingsContent({ titleId, onClose }: { titleId: string; onClose: () =>
           ))}
         </nav>
         <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
-          {section === "general" && <GeneralSection />}
+          {section === "general" && <GeneralSection onClose={onClose} />}
           {section === "prices" && <PricesSection />}
           {section === "sync" && <SyncSection />}
           {section === "agents" && <AgentsAllowedSetting />}

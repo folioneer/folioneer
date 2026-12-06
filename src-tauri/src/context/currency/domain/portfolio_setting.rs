@@ -11,6 +11,19 @@ pub const REFERENCE_CURRENCY_SETTING: &str = "reference_currency";
 /// GPF-011 — the reference currency of a portfolio that never chose one.
 pub const DEFAULT_REFERENCE_CURRENCY: &str = "EUR";
 
+/// ACC-041A — the setting naming the portfolio's country.
+pub const PORTFOLIO_COUNTRY_SETTING: &str = "portfolio_country";
+
+/// ACC-041A — the country of a portfolio that never set one.
+pub const DEFAULT_PORTFOLIO_COUNTRY: &str = "FR";
+
+/// ACC-041C — a portfolio's country is two upper-case letters (ISO 3166-1 alpha-2), as an
+/// account's (ACC-041), which the account context checks the same way; whether the code is
+/// assigned is not checked.
+pub fn country_well_formed(country: &str) -> bool {
+    country.len() == 2 && country.chars().all(|c| c.is_ascii_uppercase())
+}
+
 /// FXR-127 — the reference currency, with every ISO 4217 code it may be set to, in code order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct ReferenceCurrency {

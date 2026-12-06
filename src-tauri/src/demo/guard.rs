@@ -24,6 +24,7 @@ const READS_OF_THE_DEMO: &[&str] = &[
     "get_currency_pairs",
     "get_currency_rates",
     "get_reference_currency",
+    "get_wrapper_lists",
     "get_account_details",
     "get_account_performance",
     "get_account_summaries",
@@ -44,7 +45,6 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
     "get_demo_state",
     "open_demo",
     "leave_demo",
-    "get_wrapper_lists",
     "get_supported_exchanges",
     "get_capabilities",
     "get_startup_failure",
@@ -104,6 +104,7 @@ mod tests {
             "delete_account",
             "confirm_import",
             "set_reference_currency",
+            "set_portfolio_country",
         ] {
             assert!(!allowed_while_open(command, &json!({})), "{command}");
         }

@@ -17,6 +17,7 @@ import { TransferEditModalMount } from "@/features/shell/TransferEditModalMount"
 import { UnpricedPricesModalMount } from "@/features/shell/UnpricedPricesModalMount";
 import { WhatsNewDialogMount } from "@/features/shell/WhatsNewDialogMount";
 import { WriteOffEditModalMount } from "@/features/shell/WriteOffEditModalMount";
+import { WelcomeMount } from "@/features/shell/welcome/WelcomeMount";
 import { saveLastPath } from "@/lib/lastPath";
 
 export function AppShell() {
@@ -44,6 +45,7 @@ export function AppShell() {
       <UnpricedPricesModalMount />
       <AddTransactionModalMount />
       <WhatsNewDialogMount />
+      <WelcomeMount />
       <AgentConnectionMount />
     </MainLayout>
   );

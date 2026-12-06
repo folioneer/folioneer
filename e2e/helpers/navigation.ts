@@ -45,13 +45,23 @@ export async function navigateToAccountDetails(accountId: string): Promise<void>
  * Opens the Settings dialog on one of its sections, the way a user does: the sidebar
  * button (`#nav-settings`), then the section.
  */
-async function openSettingsSection(section: "prices" | "sync" | "your_data"): Promise<void> {
+async function openSettingsSection(
+  section: "general" | "prices" | "sync" | "your_data",
+): Promise<void> {
   const settingsNav = await $("#nav-settings");
   await settingsNav.waitForExist({ timeout: 15000 });
   await settingsNav.click();
   const sectionButton = await $(`#settings-section-${section}`);
   await sectionButton.waitForExist({ timeout: 10000 });
   await sectionButton.click();
+}
+
+/** Opens Settings on General, waiting for the portfolio's country to be read (#505). */
+export async function navigateToGeneral(): Promise<WebdriverIO.Element> {
+  await openSettingsSection("general");
+  const country = await $("#settings-portfolio-country");
+  await country.waitForExist({ timeout: 10000 });
+  return country;
 }
 
 /** Opens Settings on Prices, waiting for the scheduled fetch to show. */

@@ -53,6 +53,9 @@ pub enum Event {
     CurrencyPairUpdated,
     /// The reference currency was chosen (FXR-126): every total re-reads in it.
     ReferenceCurrencyUpdated,
+    /// The portfolio's country was set (ACC-041B): the account form's wrappers and whether a
+    /// demo is offered follow it.
+    PortfolioCountryUpdated,
     /// PFL-034 — a profile was created, renamed or removed, or the profile in use changed.
     ProfileUpdated,
     /// A holding note was written or deleted — by this device (HNO-020/021) or applied from

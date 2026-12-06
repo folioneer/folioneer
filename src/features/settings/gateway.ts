@@ -1,5 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import {
+  type AccountError,
   type AgentConnectionError,
   type AgentConnectionState,
   type CurrencyError,
@@ -22,6 +23,7 @@ import {
   type SyncFolderState,
   type SyncReportView,
   type SyncStatusView,
+  type WrapperLists,
 } from "../../bindings";
 
 /**
@@ -193,6 +195,16 @@ export async function getReferenceCurrency(): Promise<Result<ReferenceCurrency, 
 // FXR-123/126 — chooses the reference currency.
 export async function setReferenceCurrency(currency: string): Promise<Result<null, CurrencyError>> {
   return await commands.setReferenceCurrency(currency);
+}
+
+// ACC-041A / ACC-041E — the portfolio's country, with the countries it may be set to.
+export async function getWrapperLists(): Promise<Result<WrapperLists, AccountError>> {
+  return await commands.getWrapperLists();
+}
+
+// ACC-041A to ACC-041D — sets the portfolio's country.
+export async function setPortfolioCountry(country: string): Promise<Result<null, CurrencyError>> {
+  return await commands.setPortfolioCountry(country);
 }
 
 // FXR-015/112 — fetches the rate histories, the new reference currency's pairs included.

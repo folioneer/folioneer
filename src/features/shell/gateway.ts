@@ -14,10 +14,12 @@ import type {
   PriceFreshness,
   PriceFreshnessError,
   ProfileList,
+  RateHistoryBackfillError,
   ReferenceCurrency,
   Result,
   SessionRemoval,
   SyncStatusView,
+  WrapperLists,
 } from "@/bindings";
 import { commands, events } from "@/bindings";
 
@@ -171,4 +173,29 @@ export const shellGateway = {
 // GPF-011 / FXR-127 — the reference currency every total is reported in, with its choices.
 export function getReferenceCurrency(): Promise<Result<ReferenceCurrency, CurrencyError>> {
   return commands.getReferenceCurrency();
+}
+
+// #505 — the welcome's "Explore the demo" (DEM-010 to DEM-016).
+export function openDemo(): Promise<Result<null, DemoError>> {
+  return commands.openDemo();
+}
+
+// #505 — the welcome's reference currency (FXR-123, FXR-126).
+export function setReferenceCurrency(currency: string): Promise<Result<null, CurrencyError>> {
+  return commands.setReferenceCurrency(currency);
+}
+
+// FXR-130 — a new reference currency's rate histories, fetched as Settings does.
+export function backfillCurrencyRateHistory(): Promise<Result<number, RateHistoryBackfillError>> {
+  return commands.backfillCurrencyRateHistory();
+}
+
+// ACC-041A / ACC-041E — the portfolio's country, with the countries it may be set to.
+export function getWrapperLists(): Promise<Result<WrapperLists, AccountError>> {
+  return commands.getWrapperLists();
+}
+
+// ACC-041A to ACC-041D — the welcome's portfolio country.
+export function setPortfolioCountry(country: string): Promise<Result<null, CurrencyError>> {
+  return commands.setPortfolioCountry(country);
 }

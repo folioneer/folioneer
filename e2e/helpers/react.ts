@@ -89,3 +89,14 @@ export async function setReactTextareaValue(elementId: string, value: string): P
     value,
   );
 }
+
+/** Waits until a list (a native select React controls) shows `value`. */
+export async function waitForSelectValue(
+  element: WebdriverIO.Element,
+  value: string,
+): Promise<void> {
+  await browser.waitUntil(async () => (await element.getValue()) === value, {
+    timeout: 10000,
+    timeoutMsg: `the list must show ${value}`,
+  });
+}

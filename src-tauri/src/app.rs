@@ -5,7 +5,6 @@ use crate::agent_connection::connections::AgentConnections;
 use crate::agent_connection::gate::AgentGate;
 use crate::agent_connection::tools::AgentTools;
 use crate::context::account::AccountService;
-use crate::context::account::PORTFOLIO_COUNTRY;
 use crate::context::account_import::{
     built_in_presets, AccountImportService, FsImportMapperStore, SqliteMapperChoiceRepository,
 };
@@ -482,7 +481,11 @@ pub fn run() {
                 let demo = DemoPortfolio::new(
                     Arc::clone(&portfolio_switch),
                     std::env::temp_dir(),
-                    Box::new(|| PORTFOLIO_COUNTRY.to_string()),
+                    Arc::new(
+                        crate::shared::infrastructure::container::PortfolioCountryFromSettings(
+                            Arc::clone(&currency_service),
+                        ),
+                    ),
                 )
                 .with_event_bus(Arc::clone(&event_bus));
                 // DEM-015 — a demo a previous run left open is gone before the window shows.

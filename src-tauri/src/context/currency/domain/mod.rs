@@ -12,8 +12,9 @@ pub mod rate_provider;
 pub use currency_pair::{CurrencyPair, CurrencyPairRepository, CurrencyPairSummary};
 pub use currency_rate::{CurrencyRate, CurrencyRateRepository, CurrencyRateSource};
 pub use portfolio_setting::{
-    currency_codes, PortfolioSetting, PortfolioSettingRepository, ReferenceCurrency,
-    DEFAULT_REFERENCE_CURRENCY, REFERENCE_CURRENCY_SETTING,
+    country_well_formed, currency_codes, PortfolioSetting, PortfolioSettingRepository,
+    ReferenceCurrency, DEFAULT_PORTFOLIO_COUNTRY, DEFAULT_REFERENCE_CURRENCY,
+    PORTFOLIO_COUNTRY_SETTING, REFERENCE_CURRENCY_SETTING,
 };
 pub use rate_provider::{EurSnapshot, RateHistoryProvider, RateProvider};
 

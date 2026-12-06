@@ -8,7 +8,7 @@ use std::sync::Arc;
 use sqlx::{Pool, Sqlite};
 
 use crate::context::account::{
-    AccountService, SqliteAccountRepository, SqliteFeeCatchUpRepository,
+    AccountService, PortfolioCountrySource, SqliteAccountRepository, SqliteFeeCatchUpRepository,
     SqliteFeeScheduleRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
 };
@@ -127,10 +127,17 @@ impl AppContainer {
             currency_service = currency_service.with_rate_history_provider(rate_history_provider);
         }
 
+        let currency_service = Arc::new(currency_service);
+        // ACC-041A — the account context reads the portfolio's country from the settings the
+        // currency context keeps (the currency contract, § Portfolio Country).
+        let account_service = account_service.with_portfolio_country(Arc::new(
+            PortfolioCountryFromSettings(Arc::clone(&currency_service)),
+        ));
+
         Self {
             account_service: Arc::new(account_service),
             asset_service: Arc::new(asset_service),
-            currency_service: Arc::new(currency_service),
+            currency_service,
             transactions,
         }
     }
@@ -147,6 +154,19 @@ impl AppContainer {
     /// currency provider, and nothing recorded for sync — there is nothing to record.
     pub fn for_headless_reads(pool: Pool<Sqlite>) -> Self {
         Self::build(pool, None, None, None, Arc::new(NoopChangeRecorder))
+    }
+}
+
+/// ACC-041A — the account context's port on the portfolio's country, answered by the portfolio
+/// settings the currency context keeps (the currency contract, § Portfolio Country).
+pub struct PortfolioCountryFromSettings(pub Arc<CurrencyService>);
+
+#[async_trait::async_trait]
+impl PortfolioCountrySource for PortfolioCountryFromSettings {
+    async fn portfolio_country(&self) -> anyhow::Result<String> {
+        self.0.portfolio_country().await.map_err(|error| {
+            anyhow::Error::new(error).context("reading the portfolio's country setting")
+        })
     }
 }
 

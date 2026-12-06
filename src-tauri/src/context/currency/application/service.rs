@@ -5,9 +5,10 @@ use crate::context::currency::domain::rate_provider::{
     EurSnapshot, RateHistoryProvider, RateProvider,
 };
 use crate::context::currency::domain::{
-    CurrencyPair, CurrencyPairRepository, CurrencyPairSummary, CurrencyRate,
+    country_well_formed, CurrencyPair, CurrencyPairRepository, CurrencyPairSummary, CurrencyRate,
     CurrencyRateRepository, CurrencyRateSource, PortfolioSetting, PortfolioSettingRepository,
-    ReferenceCurrency, DEFAULT_REFERENCE_CURRENCY, REFERENCE_CURRENCY_SETTING,
+    ReferenceCurrency, DEFAULT_PORTFOLIO_COUNTRY, DEFAULT_REFERENCE_CURRENCY,
+    PORTFOLIO_COUNTRY_SETTING, REFERENCE_CURRENCY_SETTING,
 };
 use crate::context::currency::error::CurrencyError;
 use crate::core::{Event, SideEffectEventBus, BACKEND};
@@ -105,6 +106,57 @@ impl CurrencyService {
         // FXR-126 — every total re-reads in the currency chosen.
         if let Some(bus) = &self.event_bus {
             bus.publish(Event::ReferenceCurrencyUpdated);
+        }
+        Ok(())
+    }
+
+    /// ACC-041A — the portfolio's country: the one set, else France — also when what another
+    /// device synced is not two upper-case letters, so no account's country breaks on it
+    /// (ACC-041F).
+    pub async fn portfolio_country(&self) -> StdResult<String, CurrencyError> {
+        let Some(repo) = &self.setting_repo else {
+            return Ok(DEFAULT_PORTFOLIO_COUNTRY.to_string());
+        };
+        let set = repo.get(PORTFOLIO_COUNTRY_SETTING).await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "portfolio_country: repository failure");
+            CurrencyError::DatabaseError
+        })?;
+        Ok(match set {
+            Some(set) if country_well_formed(&set) => set,
+            Some(set) => {
+                tracing::warn!(target: BACKEND, value = %set.chars().take(8).collect::<String>(), "portfolio_country: stored value is not a country code; France applies");
+                DEFAULT_PORTFOLIO_COUNTRY.to_string()
+            }
+            None => DEFAULT_PORTFOLIO_COUNTRY.to_string(),
+        })
+    }
+
+    /// ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters; the same
+    /// country again changes nothing. Synced (SYN-021).
+    pub async fn set_portfolio_country(&self, country: &str) -> StdResult<(), CurrencyError> {
+        if !country_well_formed(country) {
+            return Err(CurrencyError::InvalidCountry {
+                country: country.to_string(),
+            });
+        }
+        if self.portfolio_country().await? == country {
+            return Ok(());
+        }
+        let Some(repo) = &self.setting_repo else {
+            tracing::error!(target: BACKEND, "set_portfolio_country: no settings attached");
+            return Err(CurrencyError::DatabaseError);
+        };
+        repo.set(&PortfolioSetting {
+            name: PORTFOLIO_COUNTRY_SETTING.to_string(),
+            value: country.to_string(),
+        })
+        .await
+        .map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "set_portfolio_country: repository failure");
+            CurrencyError::DatabaseError
+        })?;
+        if let Some(bus) = &self.event_bus {
+            bus.publish(Event::PortfolioCountryUpdated);
         }
         Ok(())
     }
@@ -2780,6 +2832,74 @@ mod tests {
             .pop()
             .expect("CurrencyPairUpdated not received within 200ms");
         assert_eq!(event, Event::CurrencyPairUpdated);
+    }
+
+    /// A service over portfolio settings that hold `stored` as the portfolio's country, each
+    /// write expected `writes` times.
+    fn with_country(stored: Option<&'static str>, writes: usize) -> CurrencyService {
+        let mut settings = crate::context::currency::domain::MockPortfolioSettingRepository::new();
+        settings
+            .expect_get()
+            .returning(move |_| Ok(stored.map(str::to_string)));
+        settings.expect_set().times(writes).returning(|_| Ok(()));
+        make_service(
+            MockCurrencyPairRepository::new(),
+            MockCurrencyRateRepository::new(),
+        )
+        .with_setting_repo(Box::new(settings))
+    }
+
+    // ACC-041A — France until one is set; ACC-041F — a malformed synced country reads as France.
+    #[tokio::test]
+    async fn acc_041a_acc_041f_the_portfolio_country_reads_france_until_one_is_set() {
+        let read = |svc: CurrencyService| async move { svc.portfolio_country().await.ok() };
+        assert_eq!(read(with_country(None, 0)).await, Some("FR".to_string()));
+        assert_eq!(
+            read(with_country(Some("DE"), 0)).await,
+            Some("DE".to_string())
+        );
+        assert_eq!(
+            read(with_country(Some("fr"), 0)).await,
+            Some("FR".to_string())
+        );
+    }
+
+    // ACC-041B — a new country is stored and announced.
+    #[tokio::test]
+    async fn acc_041b_a_new_portfolio_country_is_stored_and_announced() {
+        let bus = Arc::new(SideEffectEventBus::new());
+        let mut rx = bus.subscribe();
+        let svc = with_country(Some("FR"), 1).with_event_bus(Arc::clone(&bus));
+        let set = svc.set_portfolio_country("DE").await;
+        assert!(set.is_ok(), "{set:?}");
+        assert_eq!(rx.drain(), vec![Event::PortfolioCountryUpdated]);
+    }
+
+    // ACC-041D — the same country again stores and announces nothing.
+    #[tokio::test]
+    async fn acc_041d_the_same_portfolio_country_again_changes_nothing() {
+        let bus = Arc::new(SideEffectEventBus::new());
+        let mut rx = bus.subscribe();
+        let svc = with_country(Some("DE"), 0).with_event_bus(Arc::clone(&bus));
+        let set = svc.set_portfolio_country("DE").await;
+        assert!(set.is_ok(), "{set:?}");
+        assert!(rx.drain().is_empty());
+    }
+
+    // ACC-041C — anything but two upper-case letters is refused, and nothing is announced.
+    #[tokio::test]
+    async fn acc_041c_a_malformed_portfolio_country_is_refused() {
+        let bus = Arc::new(SideEffectEventBus::new());
+        let mut rx = bus.subscribe();
+        let refused = with_country(None, 0).with_event_bus(Arc::clone(&bus));
+        for bad in ["de", "DEU", "", "D1"] {
+            let refusal = refused.set_portfolio_country(bad).await;
+            assert!(
+                matches!(&refusal, Err(CurrencyError::InvalidCountry { country }) if country == bad),
+                "{bad}: {refusal:?}"
+            );
+        }
+        assert!(rx.drain().is_empty());
     }
 
     // FXR-126 — choosing the reference currency announces it, so every total re-reads.

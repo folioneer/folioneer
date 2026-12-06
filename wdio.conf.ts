@@ -79,6 +79,10 @@ export const config: Options.Testrunner = {
   before: async () => {
     // @ts-expect-error browser is injected by @wdio/globals into the runner scope
     await browser.execute(() => localStorage.setItem("whats_new_last_seen_version", "999.999.999"));
+    // #505 — the welcome opens over a portfolio with no account until it is answered: the
+    // suite may start on one, so it is answered once here, as the What's-new version is.
+    // @ts-expect-error browser is injected by @wdio/globals into the runner scope
+    await browser.execute(() => localStorage.setItem("welcome_answered", "true"));
     // Driver-native reload — never navigate from inside execute(): the page can
     // start unloading before the driver captures the script result.
     // @ts-expect-error browser is injected by @wdio/globals into the runner scope

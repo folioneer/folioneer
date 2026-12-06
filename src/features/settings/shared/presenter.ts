@@ -184,21 +184,6 @@ export function rosterToViewModel(roster: RosterEntry[]): RosterEntryViewModel[]
   }));
 }
 
-/**
- * FXR-127 — the reference currency's choices as the window names them: "CHF — Swiss franc",
- * the name in the window's language, the code alone when it has none.
- */
-export function currencyChoiceOptions(
-  choices: string[],
-  language: string,
-): { value: string; label: string }[] {
-  const names = new Intl.DisplayNames([language], { type: "currency" });
-  return choices.map((code) => {
-    const name = names.of(code);
-    return { value: code, label: name && name !== code ? `${code} — ${name}` : code };
-  });
-}
-
 /** F27 — a failed read or choice of the reference currency, under `error.currency.*`. */
 export function referenceCurrencyErrorToI18n(error: CurrencyError): I18nMessage {
   switch (error.code) {
@@ -209,6 +194,7 @@ export function referenceCurrencyErrorToI18n(error: CurrencyError): I18nMessage 
     case "NonFinite":
     case "DateInFuture":
     case "InvalidCurrency":
+    case "InvalidCountry":
     case "IdentityPair":
     case "RateNotFound":
     case "ProviderUnreachable":

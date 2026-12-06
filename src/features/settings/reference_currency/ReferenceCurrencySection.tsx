@@ -1,7 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { SelectField } from "@/ui/components/field/SelectField";
-import { currencyChoiceOptions } from "../shared/presenter";
+import { currencyChoiceOptions } from "@/ui/format/choiceOptions";
 import { useReferenceCurrency } from "./useReferenceCurrency";
 
 /**

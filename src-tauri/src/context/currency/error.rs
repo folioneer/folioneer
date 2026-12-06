@@ -37,6 +37,13 @@ pub enum CurrencyError {
         currency: String,
     },
 
+    /// The portfolio's country is not two upper-case letters (ACC-041C).
+    #[error("Invalid country code: {country}")]
+    InvalidCountry {
+        /// The offending country string.
+        country: String,
+    },
+
     /// Both sides of a pair are the same currency — the identity rate is
     /// implicit and is never stored (FXR-011/023).
     #[error("from_currency and to_currency must differ")]
@@ -106,6 +113,13 @@ mod tests {
             })
             .unwrap(),
             json!({ "code": "InvalidCurrency", "currency": "XX" })
+        );
+        assert_eq!(
+            to_value(CurrencyError::InvalidCountry {
+                country: "fr".into()
+            })
+            .unwrap(),
+            json!({ "code": "InvalidCountry", "country": "fr" })
         );
         assert_eq!(
             to_value(CurrencyError::ProviderUnreachable).unwrap(),

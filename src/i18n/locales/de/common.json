@@ -304,7 +304,11 @@
       "not_available": "Für das Land Ihres Portfolios gibt es noch keine Demo.",
       "already_open": "Die Demo ist bereits geöffnet.",
       "unreadable": "Die Demo konnte nicht geöffnet werden. Ihr Portfolio bleibt geöffnet."
-    }
+    },
+    "portfolio_country_label": "Land des Portfolios",
+    "portfolio_country_help": "Ein neues Konto bietet zuerst die Steuerhüllen dieses Landes an (Depot, bAV…). Bestehende Konten ändern sich nicht.",
+    "welcome_hint": "Der Willkommensbildschirm: die Demo oder Ihre ersten Einstellungen.",
+    "open_welcome": "Willkommen öffnen"
   },
   "agent": {
     "connection_title": "Ein KI-Agent bittet um Verbindung",
@@ -1332,7 +1336,8 @@
       "IdentityPair": "Ausgangs- und Zielwährung müssen sich unterscheiden.",
       "RateNotFound": "Der Kursdatensatz wurde nicht gefunden.",
       "ProviderUnreachable": "Der Anbieter der Wechselkurse war nicht erreichbar. Bitte versuchen Sie es später erneut.",
-      "DatabaseError": "Ein unerwarteter Datenbankfehler ist aufgetreten. Bitte versuchen Sie es erneut."
+      "DatabaseError": "Ein unerwarteter Datenbankfehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+      "InvalidCountry": "Kein gültiger Ländercode."
     },
     "InvalidExchange": "Die gewählte Börse „{{exchange_code}}“ ist nicht in der unterstützten Liste.",
     "Unknown": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
@@ -1590,5 +1595,19 @@
     "banner_text": "— ein erfundenes Portfolio, nur zum Lesen. Ihre eigenen Daten bleiben unberührt.",
     "leave": "Demo verlassen",
     "leave_error": "Die Demo konnte nicht verlassen werden. Versuchen Sie es erneut."
+  },
+  "welcome": {
+    "title": "Willkommen",
+    "subtitle": "Ihre Anlagen, auf diesem Computer: kein Konto anzulegen, nichts wird irgendwohin gesendet.",
+    "demo_title": "Die Demo erkunden",
+    "demo_text": "Ein erfundenes Portfolio, nur zum Lesen, um zu sehen, was Folioneer zeigt. Ihres bleibt leer.",
+    "start_title": "Mein Portfolio beginnen",
+    "start_text": "Drei Einstellungen, dann die ersten Schritte: ein Konto, Ihre Positionen, die Kurse.",
+    "skip": "Überspringen — ich schaue mich selbst um",
+    "essentials_title": "Drei Einstellungen zum Start",
+    "essentials_text": "Sie können sie später in den Einstellungen ändern.",
+    "back": "Zurück",
+    "continue": "Weiter",
+    "settings_unreadable": "Die Einstellungen des Portfolios konnten nicht gelesen werden. Überspringen Sie und legen Sie sie später in den Einstellungen fest."
   }
 }

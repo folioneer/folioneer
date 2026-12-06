@@ -9484,7 +9484,11 @@ async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
     let demo = DemoPortfolio::new(
         Arc::clone(&switch),
         demo_dir.path().to_path_buf(),
-        Box::new(|| "FR".to_string()),
+        Arc::new(
+            crate::shared::infrastructure::container::PortfolioCountryFromSettings(Arc::clone(
+                &bench.currencies,
+            )),
+        ),
     );
     let granted = session(&bench.connections).await;
 
@@ -9501,4 +9505,60 @@ async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
         .await
         .expect("answered");
     assert_eq!(answered[0]["name"], "PEA");
+}
+
+// ACC-041-E1, ACC-041-E2 — once the portfolio is German, an account without a country of its
+// own reads as German and a French PEA stays French; ACC-041G-E1 — no AI agent tool sets the
+// portfolio's country; DEM-011, ACC-041B — a German portfolio is offered no demo.
+#[tokio::test(flavor = "multi_thread")]
+async fn acc_041_the_portfolio_country_reaches_accounts_agents_and_the_demo() {
+    use crate::demo::error::DemoError;
+    use crate::demo::{DemoPortfolio, PortfolioSwitch};
+    use crate::shared::infrastructure::container::PortfolioCountryFromSettings;
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let demo_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    bench
+        .tools
+        .call(
+            &granted,
+            "add_account",
+            &json!({ "name": "PEA FR", "currency": "EUR", "country": "FR", "wrapper": "fr_pea" }),
+        )
+        .await
+        .expect("created");
+
+    bench
+        .currencies
+        .set_portfolio_country("DE")
+        .await
+        .expect("set");
+
+    let listed = bench
+        .tools
+        .call(&granted, "list_accounts", &json!({}))
+        .await
+        .expect("listed");
+    let field_of = |name: &str, field: &str| {
+        listed
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["name"] == name))
+            .map(|row| row[field].clone())
+    };
+    assert_eq!(field_of("PEA", "country"), Some(json!("DE")));
+    assert_eq!(field_of("PEA FR", "country"), Some(json!("FR")));
+    assert_eq!(field_of("PEA FR", "wrapper"), Some(json!("fr_pea")));
+
+    assert!(super::definitions::definitions()
+        .iter()
+        .all(|tool| !tool.name.contains("country")));
+
+    let demo = DemoPortfolio::new(
+        Arc::new(PortfolioSwitch::default()),
+        demo_dir.path().to_path_buf(),
+        Arc::new(PortfolioCountryFromSettings(Arc::clone(&bench.currencies))),
+    );
+    assert!(!demo.state().await.available);
+    assert_eq!(demo.open().await, Err(DemoError::NotAvailable));
 }

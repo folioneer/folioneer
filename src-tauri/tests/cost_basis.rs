@@ -637,7 +637,7 @@ async fn cbm_033_a_synced_change_of_method_replays_the_account() {
 fn cbm_014_the_implied_method_names_its_country() {
     use folioneer_lib::context::account::implied_cost_basis;
     let read = |country, wrapper| {
-        let implied = implied_cost_basis(country, wrapper);
+        let implied = implied_cost_basis(country, wrapper, "FR");
         (implied.method, implied.country)
     };
     assert_eq!(
@@ -659,6 +659,11 @@ fn cbm_014_the_implied_method_names_its_country() {
     assert_eq!(
         read(Some("US"), None),
         (CostBasisMethod::WeightedAverage, "US".to_string())
+    );
+    // ACC-041A — an account without a country of its own takes the portfolio's.
+    assert_eq!(
+        implied_cost_basis(None, None, "DE").method,
+        CostBasisMethod::Fifo
     );
 }
 

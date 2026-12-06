@@ -8,9 +8,14 @@ use std::sync::LazyLock;
 use super::country::COUNTRY_RULES;
 use specta::Type;
 
-/// ACC-041 — the portfolio's country, which an account without its own takes. Fixed until the
-/// first run asks it (TODO-092).
-pub const PORTFOLIO_COUNTRY: &str = "FR";
+/// ACC-041A — where the account context reads the portfolio's country, a portfolio setting
+/// another context keeps (the currency contract, § Portfolio Country); an account without a
+/// country of its own takes it.
+#[async_trait::async_trait]
+pub trait PortfolioCountrySource: Send + Sync {
+    /// The portfolio's country (ISO 3166-1 alpha-2), France until one is set.
+    async fn portfolio_country(&self) -> anyhow::Result<String>;
+}
 
 /// ACC-040 — one wrapper of the lists, labelled in the three languages the lists are kept in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -117,8 +122,8 @@ pub fn wrapper_ids_for(country: &str) -> Vec<&'static str> {
 
 /// ACC-045 — the countries the form offers, every one once: the portfolio's first, then each
 /// other country with a list of its own in the lists' order, then the others in code order.
-pub fn offered_countries() -> Vec<&'static str> {
-    let mut countries = vec![PORTFOLIO_COUNTRY];
+pub fn offered_countries(portfolio_country: &str) -> Vec<&str> {
+    let mut countries = vec![portfolio_country];
     let listed = all_wrappers().iter().filter_map(|wrapper| wrapper.country);
     for country in listed.chain(COUNTRIES.iter().copied()) {
         if !countries.contains(&country) {
@@ -139,11 +144,11 @@ pub fn generic_wrapper_ids() -> Vec<&'static str> {
 
 /// ACC-045 — the wrappers each country with a list of its own is offered (the portfolio's
 /// first), in order; any other country is offered `generic_wrapper_ids`.
-pub fn country_offers() -> Vec<(&'static str, Vec<&'static str>)> {
-    offered_countries()
+pub fn country_offers(portfolio_country: &str) -> Vec<(&str, Vec<&'static str>)> {
+    offered_countries(portfolio_country)
         .into_iter()
         .filter(|country| {
-            *country == PORTFOLIO_COUNTRY
+            *country == portfolio_country
                 || all_wrappers()
                     .iter()
                     .any(|wrapper| wrapper.country == Some(country))
@@ -152,7 +157,8 @@ pub fn country_offers() -> Vec<(&'static str, Vec<&'static str>)> {
         .collect()
 }
 
-/// ACC-041 — a country is written as two upper-case letters (ISO 3166-1 alpha-2).
+/// ACC-041 — a country is written as two upper-case letters (ISO 3166-1 alpha-2); the
+/// portfolio's country, which the currency context keeps, follows the same rule (ACC-041C).
 pub fn country_well_formed(country: &str) -> bool {
     country.len() == 2 && country.chars().all(|c| c.is_ascii_uppercase())
 }
@@ -236,7 +242,7 @@ mod tests {
     // a list of their own, then the others in code order.
     #[test]
     fn acc_045_every_country_is_offered_once_the_portfolios_first() {
-        let offered = offered_countries();
+        let offered = offered_countries("FR");
         assert_eq!(&offered[..3], &["FR", "DE", "AD"]);
         assert_eq!(offered.len(), COUNTRIES.len());
         assert!(offered.contains(&"ES") && offered.contains(&"ZW"));
@@ -247,10 +253,26 @@ mod tests {
         assert!(COUNTRIES.iter().all(|country| country_well_formed(country)));
     }
 
-    // ACC-041 — a country is two upper-case letters.
+    // ACC-041E-E1, ACC-041B-E1 — a German portfolio is offered Germany first, its wrappers
+    // first; France stays offered, with its own list.
+    #[test]
+    fn acc_041e_a_german_portfolio_is_offered_germany_first() {
+        let offered = offered_countries("DE");
+        assert_eq!(&offered[..2], &["DE", "FR"]);
+        assert_eq!(offered.len(), COUNTRIES.len());
+        let offers = country_offers("DE");
+        assert_eq!(offers[0].0, "DE");
+        assert!(offers[0].1.contains(&"de_bav"));
+        assert!(offers
+            .iter()
+            .any(|(country, ids)| *country == "FR" && ids.contains(&"fr_pea")));
+    }
+
+    // ACC-041 — a country is two upper-case letters; whether the code is assigned is not checked.
     #[test]
     fn acc_041_a_country_is_two_upper_case_letters() {
         assert!(country_well_formed("DE"));
+        assert!(country_well_formed("XX"));
         assert!(!country_well_formed("de"));
         assert!(!country_well_formed("FRA"));
         assert!(!country_well_formed(""));

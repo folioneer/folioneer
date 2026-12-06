@@ -76,10 +76,11 @@ struct AccountRow {
     management_fees: bool,
 }
 
-impl From<Account> for AccountRow {
-    fn from(account: Account) -> Self {
+impl AccountRow {
+    /// The account as an AI agent reads it, its country its own or the portfolio's (ACC-041).
+    fn of(account: Account, portfolio_country: &str) -> Self {
         Self {
-            country: account.effective_country().to_string(),
+            country: account.effective_country(portfolio_country).to_string(),
             name: account.name,
             currency: account.currency,
             wrapper: account.wrapper,
@@ -319,7 +320,15 @@ impl AgentTools {
                     .get_all_by_name()
                     .await
                     .map_err(|error| unreadable("list_accounts", &error))?;
-                let rows: Vec<AccountRow> = accounts.into_iter().map(AccountRow::from).collect();
+                let portfolio_country = self
+                    .account_service
+                    .portfolio_country()
+                    .await
+                    .map_err(|error| unreadable("list_accounts", &error))?;
+                let rows: Vec<AccountRow> = accounts
+                    .into_iter()
+                    .map(|account| AccountRow::of(account, &portfolio_country))
+                    .collect();
                 as_json(&rows)
             }
             "list_assets" => {
@@ -903,6 +912,12 @@ impl AgentTools {
         if !granted.may_record_one_more() {
             return Err(session_limit_reached());
         }
+        // ACC-041 — read before the creation, so a created account is never answered as refused.
+        let portfolio_country = self
+            .account_service
+            .portfolio_country()
+            .await
+            .map_err(|error| unreadable("add_account", &error))?;
         let mark = AgentRecording {
             agent: granted.client.clone(),
             session: granted.key.clone(),
@@ -953,7 +968,7 @@ impl AgentTools {
         tracing::info!(target: BACKEND, session = granted.session_id, account = %created.id, "agent created an account");
         as_json(&serde_json::json!({
             "status": "created",
-            "account": AccountRow::from(created),
+            "account": AccountRow::of(created, &portfolio_country),
         }))
     }
 

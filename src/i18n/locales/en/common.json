@@ -304,7 +304,11 @@
       "not_available": "No demo exists yet for your portfolio's country.",
       "already_open": "The demo is already open.",
       "unreadable": "The demo could not be opened. Your portfolio stays open."
-    }
+    },
+    "portfolio_country_label": "Portfolio country",
+    "portfolio_country_help": "A new account offers this country's wrappers first (PEA, assurance vie…). It changes no existing account.",
+    "welcome_hint": "The welcome screen: the demo, or your first settings.",
+    "open_welcome": "Open the welcome"
   },
   "agent": {
     "connection_title": "An AI agent asks to connect",
@@ -1332,7 +1336,8 @@
       "IdentityPair": "Source and target currencies must differ.",
       "RateNotFound": "The rate record was not found.",
       "ProviderUnreachable": "The exchange-rate provider could not be reached. Please try again later.",
-      "DatabaseError": "An unexpected database error occurred. Please try again."
+      "DatabaseError": "An unexpected database error occurred. Please try again.",
+      "InvalidCountry": "Not a valid country code."
     },
     "InvalidExchange": "The selected exchange \"{{exchange_code}}\" is not in the supported list.",
     "Unknown": "An unexpected error occurred. Please try again.",
@@ -1590,5 +1595,19 @@
     "banner_text": "— an invented portfolio, read-only. Your own data is untouched.",
     "leave": "Leave the demo",
     "leave_error": "The demo could not be left. Try again."
+  },
+  "welcome": {
+    "title": "Welcome",
+    "subtitle": "Your investments, on this computer: no account to create, nothing sent anywhere.",
+    "demo_title": "Explore the demo",
+    "demo_text": "An invented portfolio, read-only, to see what Folioneer shows. Your own stays empty.",
+    "start_title": "Start my portfolio",
+    "start_text": "Three settings, then the first steps: an account, your holdings, prices.",
+    "skip": "Skip — I'll look around",
+    "essentials_title": "Three settings to start",
+    "essentials_text": "You can change them later in Settings.",
+    "back": "Back",
+    "continue": "Continue",
+    "settings_unreadable": "The portfolio's settings could not be read. Skip, and set them later in Settings."
   }
 }
