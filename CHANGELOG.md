@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 2026-12-06
+
+### Added
+
+- a first steps entry in the menu leads a new portfolio from its first account to its prices
+- a welcome at first launch offers the demo or three settings, the portfolio's country among them
+- explore an invented French portfolio, read-only, from Settings before entering your own
+
 ## [0.26.0] - 2026-12-05
 
 ### Added
