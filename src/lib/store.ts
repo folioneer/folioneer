@@ -198,12 +198,8 @@ export const useAppStore = create<AppState>((set, get) => {
     // DEM-018 — a failed read offers no demo and keeps the user's portfolio shown.
     fetchDemoState: async () => {
       try {
-        const result = await getDemoState();
-        if (result.status === "ok") {
-          set({ demo: { available: result.data.available, open: result.data.open } });
-        } else {
-          logger.error("[store] failed to read the demo's state", result.error);
-        }
+        const state = await getDemoState();
+        set({ demo: { available: state.available, open: state.open } });
       } catch (e) {
         logger.error("[store] failed to read the demo's state", e);
       }

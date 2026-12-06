@@ -1450,7 +1450,8 @@
     "FractionOperationNotFound": "Cette opération n'existe plus.",
     "FractionOperationOfAnotherAccount": "Cette opération est dans un autre compte.",
     "FractionOperationOfAnotherAsset": "Cette opération porte sur un autre actif.",
-    "FractionOperationOfAnotherType": "Un rompu appartient à une division, à des actions gratuites ou à un échange de titres."
+    "FractionOperationOfAnotherType": "Un rompu appartient à une division, à des actions gratuites ou à un échange de titres.",
+    "DemoOpen": "La démo est ouverte : elle est en lecture seule. Quittez-la pour faire cela."
   },
   "price_freshness": {
     "label": "Prix",
@@ -1586,7 +1587,7 @@
   },
   "demo": {
     "banner_title": "Démo",
-    "banner_text": "un portefeuille inventé, en lecture seule. Vos propres données ne sont pas touchées.",
+    "banner_text": "— un portefeuille inventé, en lecture seule. Vos propres données ne sont pas touchées.",
     "leave": "Quitter la démo",
     "leave_error": "Impossible de quitter la démo. Réessayez."
   }

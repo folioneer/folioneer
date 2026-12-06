@@ -2,13 +2,14 @@ use crate::{
     agent_connection,
     context::{account, account_import, asset, currency, sync},
     core::{logger, Event},
+    demo,
     use_cases::{
         account_creation, account_deletion, account_details, account_performance, account_summary,
         archive_asset, asset_price_fetch, asset_web_lookup, capabilities, csv_import, data_export,
-        delete_asset, demo_portfolio, fee_generation, global_performance, holding_transaction,
-        portfolio_sync, price_fetch_failures, price_freshness, price_history_backfill,
-        price_provider_choice, rate_history_backfill, rate_refresh, scheduled_fetch,
-        share_exchange, transfer, update_checker,
+        delete_asset, fee_generation, global_performance, holding_transaction, portfolio_sync,
+        price_fetch_failures, price_freshness, price_history_backfill, price_provider_choice,
+        rate_history_backfill, rate_refresh, scheduled_fetch, share_exchange, transfer,
+        update_checker,
     },
 };
 
@@ -24,7 +25,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         // PFL-011 — the default profile, told apart once named.
         .constant("DEFAULT_PROFILE_ID", account::DEFAULT_PROFILE_ID)
         .typ::<asset::Asset>()
-        .typ::<demo_portfolio::DemoRefusal>()
+        .typ::<demo::DemoRefusal>()
         .typ::<asset::AssetCategory>()
         .typ::<asset::AssetClass>()
         .typ::<asset::AssetPrice>()
@@ -288,9 +289,9 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             price_fetch_failures::get_price_fetch_failures,
             price_freshness::get_price_freshness,
             data_export::export_portfolio,
-            demo_portfolio::get_demo_state,
-            demo_portfolio::open_demo,
-            demo_portfolio::leave_demo,
+            demo::get_demo_state,
+            demo::open_demo,
+            demo::leave_demo,
             price_history_backfill::backfill_holding_price_history,
             capabilities::get_capabilities,
             price_provider_choice::get_price_provider_choice,

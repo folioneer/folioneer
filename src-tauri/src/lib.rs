@@ -29,6 +29,9 @@ mod command_line;
 pub mod context;
 /// Shared core utilities
 pub mod core;
+/// The demo: an invented portfolio opened read-only in place of the user's, behind the
+/// switch every read command goes through (DEM, ADR-026).
+mod demo;
 /// The one file a build differs by: external data sources and update channel (ADR-020)
 mod extensions;
 /// Cross-cutting infrastructure shared across bounded contexts (gold layout)

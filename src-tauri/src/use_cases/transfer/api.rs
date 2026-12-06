@@ -6,8 +6,8 @@ use super::orchestrator::{
     CashTransferEntry, CashTransferPreview, TransferFigures, TransferUseCase,
 };
 use crate::context::account::{AccountError, TransactionView, TransferView};
+use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
-use crate::use_cases::demo_portfolio::PortfolioSwitch;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;

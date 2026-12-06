@@ -41,7 +41,7 @@ export function onSyncCompleted(callback: () => void): Promise<UnlistenFn> {
 }
 
 // DEM-018 — whether a demo is available and whether it is open.
-export function getDemoState(): Promise<Result<DemoState, DemoError>> {
+export function getDemoState(): Promise<DemoState> {
   return commands.getDemoState();
 }
 
@@ -157,6 +157,7 @@ export const shellGateway = {
 
   getSyncStatus,
   onSyncCompleted,
+  getDemoState,
   leaveDemo,
   getAgentConnectionState,
   answerAgentConnection,

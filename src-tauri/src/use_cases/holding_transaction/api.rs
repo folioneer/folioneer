@@ -11,10 +11,10 @@ use crate::context::account::{
     AccountError, EnteredAmount, FractionEntry, FractionView, ManagementFeeRemoval,
     TransactionView, WriteOffReason,
 };
+use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::{
     read_scaled, stored_non_cash_quantity, stored_quantity, MONEY_DECIMALS,
 };
-use crate::use_cases::demo_portfolio::PortfolioSwitch;
 pub use crate::use_cases::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;

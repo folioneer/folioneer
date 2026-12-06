@@ -1450,7 +1450,8 @@
     "FractionOperationNotFound": "This operation no longer exists.",
     "FractionOperationOfAnotherAccount": "This operation is in another account.",
     "FractionOperationOfAnotherAsset": "This operation is of another asset.",
-    "FractionOperationOfAnotherType": "A fraction belongs to a split, free shares or a share exchange."
+    "FractionOperationOfAnotherType": "A fraction belongs to a split, free shares or a share exchange.",
+    "DemoOpen": "The demo is open: it is read-only. Leave it to do this."
   },
   "price_freshness": {
     "label": "Prices",
@@ -1586,7 +1587,7 @@
   },
   "demo": {
     "banner_title": "Demo",
-    "banner_text": "an invented portfolio, read-only. Your own data is untouched.",
+    "banner_text": "— an invented portfolio, read-only. Your own data is untouched.",
     "leave": "Leave the demo",
     "leave_error": "The demo could not be left. Try again."
   }

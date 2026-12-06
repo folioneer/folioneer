@@ -28,7 +28,7 @@ export function DemoBanner() {
       <span className="flex items-center gap-2">
         <Eye size={16} aria-hidden="true" />
         <span>
-          <strong>{t("demo.banner_title")}</strong> — {t("demo.banner_text")}
+          <strong>{t("demo.banner_title")}</strong> {t("demo.banner_text")}
         </span>
       </span>
       <Button
@@ -37,7 +37,7 @@ export function DemoBanner() {
         size="sm"
         icon={<LogOut size={14} />}
         loading={leaving}
-        onClick={leave}
+        onClick={() => void leave()}
       >
         {t("demo.leave")}
       </Button>

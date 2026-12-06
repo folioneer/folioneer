@@ -11,7 +11,7 @@ use crate::context::account::{
     AccountError, AccountJournal, HoldingLots, HoldingSnapshotView, ImpliedCostBasis,
     JournalFilter, TransactionView,
 };
-use crate::use_cases::demo_portfolio::PortfolioSwitch;
+use crate::demo::PortfolioSwitch;
 use crate::AppState;
 use serde::{Deserialize, Serialize};
 use specta::Type;

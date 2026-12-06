@@ -5,28 +5,26 @@ use std::sync::Arc;
 use tauri::State;
 
 use super::error::DemoError;
-use super::orchestrator::{DemoPortfolioUseCase, DemoState};
+use super::orchestrator::{DemoPortfolio, DemoState};
 
 /// DEM-018 — whether a demo is available for the portfolio's country, whether it is open,
 /// and its date.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_demo_state(
-    uc: State<'_, Arc<DemoPortfolioUseCase>>,
-) -> Result<DemoState, DemoError> {
-    Ok(uc.state())
+pub fn get_demo_state(demo: State<'_, Arc<DemoPortfolio>>) -> DemoState {
+    demo.state()
 }
 
 /// DEM-010 to DEM-016 — opens the demo, read-only, in place of the user's portfolio.
 #[tauri::command]
 #[specta::specta]
-pub async fn open_demo(uc: State<'_, Arc<DemoPortfolioUseCase>>) -> Result<(), DemoError> {
+pub async fn open_demo(uc: State<'_, Arc<DemoPortfolio>>) -> Result<(), DemoError> {
     uc.open().await
 }
 
 /// DEM-013 — leaves the demo for the user's portfolio.
 #[tauri::command]
 #[specta::specta]
-pub async fn leave_demo(uc: State<'_, Arc<DemoPortfolioUseCase>>) -> Result<(), DemoError> {
+pub async fn leave_demo(uc: State<'_, Arc<DemoPortfolio>>) -> Result<(), DemoError> {
     uc.leave()
 }

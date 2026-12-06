@@ -8,7 +8,7 @@
 The demo (DEM) opens an invented portfolio in the window, read-only, in place of the user's,
 and leaves it again: every read answers from the demo (DEM-016), nothing is recorded in it
 (DEM-020), and the user's portfolio goes on meanwhile — its sync, its fetches, an action
-already under way (DEM-019B, DEM-031). The window's 150 commands each read a service the
+already under way (DEM-019B, DEM-031). Each of the window's commands reads a service the
 application built once over the user's database. Something must decide, for every command,
 which portfolio it reads, and refuse what would write.
 
@@ -16,12 +16,12 @@ which portfolio it reads, and refuse what would write.
 
 **The demo is a second database, made by this version and opened read-only, in the same
 process; one switch holds the portfolio in use, and each command reads it once, when it
-starts** (owner, 2026-12-06, on #506). The demo's database is recorded through the core's own
-services into the system's temporary folder, then reopened read-only, so it always has this
-version's form. While it is open, the window's reads run on services built over it, as of
-the demo's date; every other command is refused before it runs, by one list of what may
-still be called; an AI agent's call is refused. Background work never reads the switch, so
-it stays on the user's portfolio. Where this lives is in `ARCHITECTURE.md`.
+starts** (owner, 2026-12-06, on #506). The demo's database is made by this version at each
+opening, so it always has this version's form. While it is open, the window's reads run on
+services built over it; every other command is refused before it runs, by one list of what
+may still be called. Background work never reads the switch, so it stays on the user's
+portfolio. A read-only database takes no unit of work (ADR-006) and records no change
+(ADR-019): neither is touched. Where this lives is in `ARCHITECTURE.md`.
 
 Alternatives considered:
 
@@ -48,7 +48,7 @@ Alternatives considered:
   switch.
 - **Guard**: tests `dem_016_dem_017_a_read_answers_from_the_demo_at_its_date`,
   `dem_020_the_demo_database_takes_no_write`
-  (`use_cases/demo_portfolio/orchestrator.rs`), the guard's tests
-  (`use_cases/demo_portfolio/guard.rs`) and
+  (`demo/orchestrator.rs`), the guard's tests
+  (`demo/guard.rs`) and
   `dem_032_e1_a_call_is_refused_while_the_demo_is_open`
   (`agent_connection/end_to_end_tests.rs`).

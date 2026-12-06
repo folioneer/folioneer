@@ -28,8 +28,6 @@ pub mod csv_import;
 pub mod data_export;
 /// Delete asset: guards hard-deletion against existing transactions.
 pub mod delete_asset;
-/// The demo: an invented portfolio opened read-only in place of the user's (DEM).
-pub mod demo_portfolio;
 /// Fee generation: lazy catch-up management fee deduction across all active schedules (FEE-040+).
 pub mod fee_generation;
 /// Global Performance: portfolio-wide performance aggregated in the reference currency (GPF spec).

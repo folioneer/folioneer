@@ -20,8 +20,13 @@ export function DemoSection({ onOpened }: { onOpened: () => void }) {
   }, []);
 
   return (
-    <div className="flex flex-col gap-3 border-t border-m3-outline/20 pt-4">
-      <span className="text-sm font-medium text-m3-on-surface">{t("settings.demo.title")}</span>
+    <section
+      aria-labelledby="settings-demo-title"
+      className="flex flex-col gap-3 border-t border-m3-outline/20 pt-4"
+    >
+      <h3 id="settings-demo-title" className="text-sm font-medium text-m3-on-surface">
+        {t("settings.demo.title")}
+      </h3>
       <p className="text-sm text-m3-on-surface-variant">{t("settings.demo.description")}</p>
       <div>
         <Button
@@ -45,6 +50,6 @@ export function DemoSection({ onOpened }: { onOpened: () => void }) {
           {t(errorKey)}
         </p>
       )}
-    </div>
+    </section>
   );
 }

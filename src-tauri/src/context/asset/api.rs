@@ -2,7 +2,7 @@
 #![allow(clippy::unreachable)]
 
 use crate::context::asset::error::AssetError;
-use crate::use_cases::demo_portfolio::PortfolioSwitch;
+use crate::demo::PortfolioSwitch;
 use crate::AppState;
 use std::sync::Arc;
 use tauri::State;

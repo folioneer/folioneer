@@ -17,6 +17,6 @@ pub mod switch;
 
 #[cfg(feature = "app")]
 pub use api::*;
-pub use error::{DemoError, DemoRefusal};
-pub use orchestrator::{DemoPortfolioUseCase, DemoState};
+pub use error::DemoRefusal;
+pub use orchestrator::DemoPortfolio;
 pub use switch::PortfolioSwitch;

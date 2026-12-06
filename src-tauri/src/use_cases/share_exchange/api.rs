@@ -4,8 +4,8 @@
 use super::error::ShareExchangeError;
 use super::orchestrator::{ShareExchangeCorrection, ShareExchangeRequest, ShareExchangeUseCase};
 use crate::context::account::{AccountError, ShareExchangeView, TransactionView};
+use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
-use crate::use_cases::demo_portfolio::PortfolioSwitch;
 use crate::use_cases::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;

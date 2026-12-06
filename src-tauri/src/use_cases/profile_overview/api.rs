@@ -1,7 +1,7 @@
 // Allow unreachable lint as tauri::command and specta::specta macros generate false positives
 #![allow(clippy::unreachable)]
 
-use crate::use_cases::demo_portfolio::PortfolioSwitch;
+use crate::demo::PortfolioSwitch;
 use std::sync::Arc;
 
 use tauri::State;

@@ -45,11 +45,10 @@ mod tests {
             (DemoError::NotOpen, "NotOpen"),
             (DemoError::Unreadable, "Unreadable"),
         ] {
-            assert_eq!(to_value(error).unwrap(), json!({ "code": code }));
+            let wire = to_value(error).unwrap();
+            assert_eq!(wire, json!({ "code": code }));
         }
-        assert_eq!(
-            to_value(DemoRefusal::DemoOpen).unwrap(),
-            json!({ "code": "DemoOpen" })
-        );
+        let refusal = to_value(DemoRefusal::DemoOpen).unwrap();
+        assert_eq!(refusal, json!({ "code": "DemoOpen" }));
     }
 }

@@ -1450,7 +1450,8 @@
     "FractionOperationNotFound": "Diesen Vorgang gibt es nicht mehr.",
     "FractionOperationOfAnotherAccount": "Dieser Vorgang liegt in einem anderen Konto.",
     "FractionOperationOfAnotherAsset": "Dieser Vorgang betrifft einen anderen Vermögenswert.",
-    "FractionOperationOfAnotherType": "Eine Spitze gehört zu einem Aktiensplit, zu Gratisaktien oder zu einem Umtausch."
+    "FractionOperationOfAnotherType": "Eine Spitze gehört zu einem Aktiensplit, zu Gratisaktien oder zu einem Umtausch.",
+    "DemoOpen": "Die Demo ist geöffnet und nur zum Lesen. Verlassen Sie sie, um dies zu tun."
   },
   "price_freshness": {
     "label": "Kurse",
@@ -1586,7 +1587,7 @@
   },
   "demo": {
     "banner_title": "Demo",
-    "banner_text": "ein erfundenes Portfolio, nur zum Lesen. Ihre eigenen Daten bleiben unberührt.",
+    "banner_text": "— ein erfundenes Portfolio, nur zum Lesen. Ihre eigenen Daten bleiben unberührt.",
     "leave": "Demo verlassen",
     "leave_error": "Die Demo konnte nicht verlassen werden. Versuchen Sie es erneut."
   }

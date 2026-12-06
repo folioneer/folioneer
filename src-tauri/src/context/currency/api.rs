@@ -8,7 +8,7 @@ use crate::context::currency::domain::{
     CurrencyPair, CurrencyPairSummary, CurrencyRate, ReferenceCurrency,
 };
 use crate::context::currency::error::CurrencyError;
-use crate::use_cases::demo_portfolio::PortfolioSwitch;
+use crate::demo::PortfolioSwitch;
 
 use std::result::Result as StdResult;
 use std::sync::Arc;

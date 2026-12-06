@@ -9468,7 +9468,7 @@ async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
 // open; once the demo is left, its calls are answered again.
 #[tokio::test(flavor = "multi_thread")]
 async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
-    use crate::use_cases::demo_portfolio::{DemoPortfolioUseCase, PortfolioSwitch};
+    use crate::demo::{DemoPortfolio, PortfolioSwitch};
     let data_dir = tempfile::tempdir().expect("tempdir");
     let demo_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -9481,7 +9481,7 @@ async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
         Arc::clone(&bench.connections),
     )
     .with_demo_switch(Arc::clone(&switch));
-    let demo = DemoPortfolioUseCase::new(
+    let demo = DemoPortfolio::new(
         Arc::clone(&switch),
         demo_dir.path().to_path_buf(),
         Box::new(|| "FR".to_string()),

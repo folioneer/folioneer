@@ -1,6 +1,6 @@
 # Contract — Demo Portfolio
 
-> Domain: `demo_portfolio` (use case — opens an invented portfolio, read-only, in place of the user's)
+> Domain: `demo` (beside the contexts, as `agent_connection` — opens an invented portfolio, read-only, in place of the user's)
 > Last updated by: `demo-portfolio` spec (DEM-010 to DEM-032A)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`.

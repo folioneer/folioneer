@@ -21,8 +21,6 @@ context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, 
                      api.rs (its Tauri commands), error.rs, mod.rs (its public surface)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
-use_cases/demo_portfolio/  the demo (DEM, ADR-026): its dataset, its read-only database, the switch (`in_portfolio!`)
-                     every read command goes through, and the guard listing what runs while it is open
 use_cases/shared/    what use cases share (Global Value, the account summaries, the cross-account performance, price movement, fetch scope, the chosen External provider, the fraction a surface sends with its operation)
 core/                legacy shared bucket: db.rs, event_bus/ (Event enum), logger.rs,
                      specta_builder.rs (the command registry), cash.rs
@@ -32,6 +30,8 @@ lib.rs               the crate root: modules, the headless entry, tracing — th
 app.rs               the Tauri shell (feature `app`, B46): wires services, use cases and dispatchers
                      into the window
 command_line/        the command line (CLI): an interface beside the shell, calling the same use cases without a window
+demo/                the demo (DEM, ADR-026): its dataset, its read-only database, the switch (`in_portfolio!`)
+                     every read command goes through, and the guard listing what runs while it is open
 agent_connection/    the agent connection (AGT, ADR-023): the `--mcp` bridge, which holds no data, the local channel,
                      the owner's consent and the tools the running application serves to an agent
 ../cli/main.rs       `folioneer-cli`, the command line as a console program (installed beside the main one on Windows)

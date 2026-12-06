@@ -35,10 +35,7 @@ const mockGetReferenceCurrency = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ status: "ok", data: { currency: "CHF", choices: ["CHF", "EUR"] } }),
 );
 const mockGetDemoState = vi.hoisted(() =>
-  vi.fn().mockResolvedValue({
-    status: "ok",
-    data: { available: true, open: false, date: "2026-06-30" },
-  }),
+  vi.fn().mockResolvedValue({ available: true, open: false, date: "2026-06-30" }),
 );
 vi.mock("../features/shell/gateway", () => ({
   getCapabilities: mockGetCapabilities,
@@ -645,8 +642,9 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
     vi.mocked(categoryGateway.getCategories).mockClear();
     mockGetReferenceCurrency.mockClear();
     mockGetDemoState.mockResolvedValueOnce({
-      status: "ok",
-      data: { available: true, open: type === "DemoOpened", date: "2026-06-30" },
+      available: true,
+      open: type === "DemoOpened",
+      date: "2026-06-30",
     });
 
     capturedEventListener?.({ payload: { type } });
@@ -662,7 +660,7 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
 
   // DEM-018 — a failed read offers no demo and keeps the user's portfolio shown.
   it("keeps the last state when the read fails", async () => {
-    mockGetDemoState.mockResolvedValueOnce({ status: "error", error: { code: "NotOpen" } });
+    mockGetDemoState.mockRejectedValueOnce(new Error("ipc down"));
     const cleanup = useAppStore.getState().init();
     await new Promise((r) => setTimeout(r, 0));
     expect(useAppStore.getState().demo).toEqual({ available: false, open: false });

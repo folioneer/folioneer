@@ -20,18 +20,16 @@ export function useDemoSection(onOpened: () => void) {
   const explore = useCallback(async () => {
     setOpening(true);
     setError(null);
-    try {
-      const result = await openDemo();
-      if (result.status === "error") {
-        logger.error("[DemoSection] opening the demo failed", { code: result.error.code });
-        setError(result.error);
-        return;
-      }
-      onOpened();
-      await navigate({ to: "/accounts" });
-    } finally {
+    const result = await openDemo();
+    if (result.status === "error") {
+      logger.error("[DemoSection] opening the demo failed", { code: result.error.code });
+      setError(result.error);
       setOpening(false);
+      return;
     }
+    // Settings closes, and this section with it: `opening` is not reset.
+    onOpened();
+    await navigate({ to: "/accounts" });
   }, [navigate, onOpened]);
 
   return {

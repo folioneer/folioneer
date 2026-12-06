@@ -3,7 +3,7 @@
 
 use super::orchestrator::AccountPerformanceUseCase;
 use crate::context::account::AccountError;
-use crate::use_cases::demo_portfolio::PortfolioSwitch;
+use crate::demo::PortfolioSwitch;
 use crate::use_cases::shared::performance::AccountPerformanceResponse;
 use std::sync::Arc;
 use tauri::State;

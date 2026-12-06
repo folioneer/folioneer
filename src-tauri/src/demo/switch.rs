@@ -37,7 +37,11 @@ pub struct PortfolioSwitch {
 impl PortfolioSwitch {
     /// The open demo, if any — taken once by a command, held to its end.
     pub fn demo(&self) -> Option<Arc<OpenDemo>> {
-        self.demo.read().map(|demo| demo.clone()).unwrap_or(None)
+        // A lock poisoned by a panic still holds the portfolio in use: it is read as it is.
+        self.demo
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 
     /// Whether the demo is open.
@@ -47,9 +51,10 @@ impl PortfolioSwitch {
 
     /// Puts `demo` in use; `false` when one already is (DEM-019).
     pub(super) fn open(&self, demo: Arc<OpenDemo>) -> bool {
-        let Ok(mut current) = self.demo.write() else {
-            return false;
-        };
+        let mut current = self
+            .demo
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if current.is_some() {
             return false;
         }
@@ -61,8 +66,9 @@ impl PortfolioSwitch {
     pub(super) fn leave(&self) -> bool {
         self.demo
             .write()
-            .map(|mut current| current.take().is_some())
-            .unwrap_or(false)
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take()
+            .is_some()
     }
 }
 

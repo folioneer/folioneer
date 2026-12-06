@@ -26,8 +26,7 @@ Rules (frontend under `src/`, backend under `src-tauri/src/`):
       test modules: no `repository` / `infrastructure` module path and no
       concrete implementation a context defines (`Sqlite…`, `Fs…`); repository
       traits and services are allowed (B24). A composition root that wires
-      the implementations (`use_cases/scheduled_fetch/headless.rs`, the demo's
-      `use_cases/demo_portfolio/services.rs`) is exempt.
+      the implementations (`use_cases/scheduled_fetch/headless.rs`) is exempt.
   A10 a gateway never throws: it returns the `Result` of `commands.*` unchanged
       and the hook branches on it (F27, rule 1)
   A11 a presenter imports neither React nor react-i18next: it maps a typed
@@ -194,10 +193,7 @@ def a3_cross_context() -> list[str]:
     return hits
 
 
-A9_COMPOSITION_ROOTS = {
-    "src-tauri/src/use_cases/scheduled_fetch/headless.rs",
-    "src-tauri/src/use_cases/demo_portfolio/services.rs",
-}
+A9_COMPOSITION_ROOTS = {"src-tauri/src/use_cases/scheduled_fetch/headless.rs"}
 
 
 def context_implementations() -> set[str]:

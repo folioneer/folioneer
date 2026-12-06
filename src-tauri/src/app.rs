@@ -20,6 +20,8 @@ use crate::context::sync::{
 };
 use crate::core::event_bus::Event;
 use crate::core::{create_specta_builder, Database, MigrationFailure, SideEffectEventBus, BACKEND};
+use crate::demo::guard::allowed_while_open;
+use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
 use crate::shared::infrastructure::change_recorder::ChangeRecorder;
 use crate::shared::infrastructure::container::AppContainer;
 use crate::shared::infrastructure::scheduler::platform_scheduler;
@@ -37,8 +39,6 @@ use crate::use_cases::capabilities::Capabilities;
 use crate::use_cases::csv_import::CsvImportUseCase;
 use crate::use_cases::data_export::DataExportUseCase;
 use crate::use_cases::delete_asset::DeleteAssetUseCase;
-use crate::use_cases::demo_portfolio::guard::allowed_while_open;
-use crate::use_cases::demo_portfolio::{DemoPortfolioUseCase, DemoRefusal, PortfolioSwitch};
 use crate::use_cases::fee_generation::{FeeGenerationOrchestrator, LaunchSyncSurface};
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::holding_transaction::HoldingTransactionUseCase;
@@ -479,14 +479,15 @@ pub fn run() {
 
                 // DEM — the demo, made in the system's temporary folder, offered for the
                 // portfolio's country (DEM-011).
-                app_handle.manage(Arc::new(
-                    DemoPortfolioUseCase::new(
-                        Arc::clone(&portfolio_switch),
-                        std::env::temp_dir(),
-                        Box::new(|| PORTFOLIO_COUNTRY.to_string()),
-                    )
-                    .with_event_bus(Arc::clone(&event_bus)),
-                ));
+                let demo = DemoPortfolio::new(
+                    Arc::clone(&portfolio_switch),
+                    std::env::temp_dir(),
+                    Box::new(|| PORTFOLIO_COUNTRY.to_string()),
+                )
+                .with_event_bus(Arc::clone(&event_bus));
+                // DEM-015 — a demo a previous run left open is gone before the window shows.
+                demo.sweep_leftovers();
+                app_handle.manage(Arc::new(demo));
 
                 app_handle.manage(AppState {
                     db,

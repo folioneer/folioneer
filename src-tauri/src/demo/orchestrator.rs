@@ -15,6 +15,9 @@ use super::error::DemoError;
 use super::services::{record, DemoServices};
 use super::switch::{OpenDemo, PortfolioSwitch};
 
+/// The name each demo's folder starts with, under the system's temporary folder.
+const FOLDER_PREFIX: &str = "folioneer-demo-";
+
 /// DEM-018 — what the interface is told about the demo.
 #[derive(Debug, Clone, Serialize, Type, PartialEq)]
 pub struct DemoState {
@@ -27,7 +30,7 @@ pub struct DemoState {
 }
 
 /// Opens and leaves the demo.
-pub struct DemoPortfolioUseCase {
+pub struct DemoPortfolio {
     switch: Arc<PortfolioSwitch>,
     /// Where a demo's database is made: the system's temporary folder.
     folder: PathBuf,
@@ -36,7 +39,7 @@ pub struct DemoPortfolioUseCase {
     event_bus: Option<Arc<SideEffectEventBus>>,
 }
 
-impl DemoPortfolioUseCase {
+impl DemoPortfolio {
     /// The demo, made under `folder`, offered for the country `portfolio_country` reads.
     pub fn new(
         switch: Arc<PortfolioSwitch>,
@@ -55,6 +58,26 @@ impl DemoPortfolioUseCase {
     pub fn with_event_bus(mut self, bus: Arc<SideEffectEventBus>) -> Self {
         self.event_bus = Some(bus);
         self
+    }
+
+    /// DEM-015 — the demos a previous run left behind, when it ended without leaving one (a
+    /// crash, a kill), are removed: a launch starts on the user's portfolio. Called once at
+    /// launch, before any demo opens.
+    pub fn sweep_leftovers(&self) {
+        let Ok(entries) = std::fs::read_dir(&self.folder) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let leftover = entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(FOLDER_PREFIX);
+            if leftover && entry.path().is_dir() {
+                if let Err(error) = std::fs::remove_dir_all(entry.path()) {
+                    tracing::debug!(target: BACKEND, err = %error, "a demo left behind was not removed");
+                }
+            }
+        }
     }
 
     /// DEM-011 — a demo exists for the portfolio's country: today France's alone.
@@ -81,7 +104,7 @@ impl DemoPortfolioUseCase {
         }
         let folder = self
             .folder
-            .join(format!("folioneer-demo-{}", uuid::Uuid::new_v4()));
+            .join(format!("{FOLDER_PREFIX}{}", uuid::Uuid::new_v4()));
         // The migrations' future cannot be proven `Send` across a command's await (a
         // compiler limit on sqlx's higher-ranked bounds): the demo is made on a blocking
         // thread of the same runtime.
@@ -142,16 +165,10 @@ async fn made(folder: &std::path::Path) -> anyhow::Result<Arc<Database>> {
 mod tests {
     use super::*;
 
-    fn use_case(
-        country: &'static str,
-    ) -> (
-        DemoPortfolioUseCase,
-        Arc<PortfolioSwitch>,
-        tempfile::TempDir,
-    ) {
+    fn use_case(country: &'static str) -> (DemoPortfolio, Arc<PortfolioSwitch>, tempfile::TempDir) {
         let folder = tempfile::tempdir().unwrap();
         let switch = Arc::new(PortfolioSwitch::default());
-        let uc = DemoPortfolioUseCase::new(
+        let uc = DemoPortfolio::new(
             Arc::clone(&switch),
             folder.path().to_path_buf(),
             Box::new(move || country.to_string()),
@@ -241,11 +258,57 @@ mod tests {
         let mine = crate::in_portfolio!(switch, user, account_summary, |summaries| {
             summaries.get_account_summaries().await
         });
-        assert!(mine.unwrap().summaries.is_empty());
+        let mine = mine.unwrap();
+        assert!(mine.summaries.is_empty());
         let read_at = crate::in_portfolio!(switch, user, account_summary, |_summaries| {
             crate::core::today()
         });
         assert_eq!(read_at, chrono::Local::now().date_naive());
+    }
+
+    // DEM-018 — opening publishes `DemoOpened`, leaving `DemoLeft`; a refused one publishes
+    // nothing.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn dem_018_opening_and_leaving_are_published() {
+        let (demo, _switch, _folder) = use_case("FR");
+        let bus = Arc::new(SideEffectEventBus::new());
+        let mut events = bus.subscribe();
+        let demo = demo.with_event_bus(Arc::clone(&bus));
+        demo.open().await.unwrap();
+        let _ = demo.open().await;
+        demo.leave().unwrap();
+        let _ = demo.leave();
+        assert_eq!(events.drain(), vec![Event::DemoOpened, Event::DemoLeft]);
+    }
+
+    // DEM-019A — a demo that cannot be made is refused, and the user's portfolio stays open.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn dem_019a_a_demo_that_cannot_be_made_is_refused() {
+        let place = tempfile::tempdir().unwrap();
+        // A file where the demos' folder should be: nothing can be made under it.
+        let not_a_folder = place.path().join("taken");
+        std::fs::write(&not_a_folder, b"").unwrap();
+        let switch = Arc::new(PortfolioSwitch::default());
+        let demo = DemoPortfolio::new(
+            Arc::clone(&switch),
+            not_a_folder,
+            Box::new(|| "FR".to_string()),
+        );
+        assert_eq!(demo.open().await, Err(DemoError::Unreadable));
+        assert!(!switch.is_open());
+    }
+
+    // DEM-015 — a demo a previous run left behind is removed at launch; nothing else is.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn dem_015_a_demo_left_behind_is_removed_at_launch() {
+        let (demo, _switch, folder) = use_case("FR");
+        let leftover = folder.path().join("folioneer-demo-left-behind");
+        std::fs::create_dir_all(leftover.join("inner")).unwrap();
+        let other = folder.path().join("someone-else");
+        std::fs::create_dir_all(&other).unwrap();
+        demo.sweep_leftovers();
+        assert!(!leftover.exists());
+        assert!(other.exists());
     }
 
     // DEM-012-E1 — leaving the demo removes it, and its folder with it.

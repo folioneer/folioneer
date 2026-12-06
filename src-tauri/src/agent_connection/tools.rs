@@ -1,8 +1,8 @@
 //! Running the tools an agent may call (AGT-046), in the running application: each reads or
 //! writes through the queries and commands the window uses.
 
+use crate::demo::PortfolioSwitch;
 use crate::shared::infrastructure::uow::TransactionManager;
-use crate::use_cases::demo_portfolio::PortfolioSwitch;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -1196,7 +1196,6 @@ impl AgentTools {
     }
 }
 
-/// AGT-047 — the refusal of a recording past the session's limit.
 /// DEM-032 — the refusal of a call while the demo is open.
 fn demo_open() -> Refusal {
     Refusal {
@@ -1205,6 +1204,7 @@ fn demo_open() -> Refusal {
     }
 }
 
+/// AGT-047 — the refusal of a recording past the session's limit.
 fn session_limit_reached() -> Refusal {
     Refusal {
         code: "SessionLimitReached".to_string(),
