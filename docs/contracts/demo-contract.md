@@ -21,14 +21,16 @@ Traceability:
 - `open_demo` ← DEM-010 (the demo is made by this version, without any network), DEM-012 and DEM-014 (the user's portfolio, empty or not, is not touched), DEM-016 (every read answers from it), DEM-017 (read as of its date). Publishes `DemoOpened`.
 - `leave_demo` ← DEM-013 (back to the user's portfolio, in the profile in use). Publishes `DemoLeft`. A launch never starts in the demo (DEM-015).
 
-**While the demo is open**, every command but the reads of the portfolio and those that act
-on this computer alone is refused before it runs, with `DemoRefusal`: `{ code: "DemoOpen" }`
-(DEM-020 recording, DEM-021 a refresh or a backfill asked in the demo, DEM-022 an export,
-DEM-023A the profile in use). Still answered: the reads (DEM-016), from the demo; this
-computer's settings — the External provider, the scheduled fetch, AI agents allowed, the
-sync (DEM-023, DEM-031) — and a fetch under the `Launch` trigger, which an External
-provider just chosen starts for the user's portfolio (MKT-218). An AI agent's call is
-refused with the same code (DEM-032).
+**While the demo is open**, every command is refused before it runs with `DemoRefusal`:
+`{ code: "DemoOpen" }`, but for the reads DEM-016 answers from the demo and what acts on this
+computer alone (the guard's lists, `demo/guard.rs`). Refused: what records, corrects or removes
+(DEM-020), with the previews and draft checks that prepare it; a refresh or a backfill asked in
+the demo (DEM-021); an export (DEM-022); the profile in use (DEM-023A); an AI agent's asks and
+sessions, answered or ended once the demo is left (DEM-032A). Still answered: this computer's
+settings — the External provider, the scheduled fetch, AI agents allowed, the sync (DEM-023,
+DEM-031) — and a fetch under the `Launch` trigger, which an External provider just chosen
+starts for the user's portfolio (MKT-218). An AI agent's call is refused with the same code
+(DEM-032).
 
 ---
 
