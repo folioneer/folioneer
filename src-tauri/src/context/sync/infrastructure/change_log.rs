@@ -1338,10 +1338,12 @@ mod tests {
                 "sync_received_states",
                 "sync_device",
             ] {
-                let count: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}"))
-                    .fetch_one(&pool)
-                    .await
-                    .expect("counted");
+                let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                    "SELECT COUNT(*) FROM {table}"
+                )))
+                .fetch_one(&pool)
+                .await
+                .expect("counted");
                 counts.push(count);
             }
             counts

@@ -6,12 +6,24 @@
       {
         "name": "value",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "portfolio_settings",
+            "name": "value"
+          }
+        }
       },
       {
         "name": "sync_logical_timestamp",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "portfolio_settings",
+            "name": "sync_logical_timestamp"
+          }
+        }
       }
     ],
     "parameters": {

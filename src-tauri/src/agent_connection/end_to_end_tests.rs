@@ -6480,10 +6480,12 @@ async fn agt_080_a_portfolio_that_cannot_be_read_is_a_database_error() {
     let request = removal_waiting(&bench.connections).await;
 
     for table in ["transactions", "asset_prices", "currency_rates"] {
-        sqlx::query(&format!("ALTER TABLE {table} RENAME TO {table}_unreadable"))
-            .execute(&bench.pool)
-            .await
-            .expect("made unreadable");
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "ALTER TABLE {table} RENAME TO {table}_unreadable"
+        )))
+        .execute(&bench.pool)
+        .await
+        .expect("made unreadable");
     }
 
     assert_eq!(
@@ -6918,10 +6920,11 @@ async fn written_rows(bench: &Workbench) -> Vec<i64> {
         "changes",
         "agent_recordings",
     ] {
-        let rows: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table}"))
-            .fetch_one(&bench.pool)
-            .await
-            .expect("counted");
+        let rows: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                .fetch_one(&bench.pool)
+                .await
+                .expect("counted");
         sizes.push(rows);
     }
     sizes

@@ -6,7 +6,13 @@
       {
         "name": "derived_key!: Vec<u8>",
         "ordinal": 0,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "derived_key"
+          }
+        }
       }
     ],
     "parameters": {

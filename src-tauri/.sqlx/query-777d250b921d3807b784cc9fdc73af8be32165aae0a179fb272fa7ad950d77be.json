@@ -6,27 +6,57 @@
       {
         "name": "operation",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "operation"
+          }
+        }
       },
       {
         "name": "origin",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "origin"
+          }
+        }
       },
       {
         "name": "record_kind",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "record_kind"
+          }
+        }
       },
       {
         "name": "record_identity",
         "ordinal": 3,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "record_identity"
+          }
+        }
       },
       {
         "name": "content",
         "ordinal": 4,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "content"
+          }
+        }
       }
     ],
     "parameters": {

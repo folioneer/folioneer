@@ -6,42 +6,90 @@
       {
         "name": "sequence",
         "ordinal": 0,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "sequence"
+          }
+        }
       },
       {
         "name": "logical_timestamp",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "logical_timestamp"
+          }
+        }
       },
       {
         "name": "based_on",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "based_on"
+          }
+        }
       },
       {
         "name": "record_kind",
         "ordinal": 3,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "record_kind"
+          }
+        }
       },
       {
         "name": "record_identity",
         "ordinal": 4,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "record_identity"
+          }
+        }
       },
       {
         "name": "operation",
         "ordinal": 5,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "operation"
+          }
+        }
       },
       {
         "name": "origin",
         "ordinal": 6,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "origin"
+          }
+        }
       },
       {
         "name": "content",
         "ordinal": 7,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "content"
+          }
+        }
       }
     ],
     "parameters": {

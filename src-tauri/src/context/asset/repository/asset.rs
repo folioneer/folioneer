@@ -259,7 +259,7 @@ impl SqliteAssetRepository {
 
     /// One id-only column update (archive, unarchive, block, unblock), recorded as an
     /// Updated change of the asset's full state.
-    async fn update_flag(&self, id: &str, statement: &str, what: &str) -> Result<()> {
+    async fn update_flag(&self, id: &str, statement: &'static str, what: &str) -> Result<()> {
         let mut tx = begin_write(&self.pool)
             .await
             .with_context(|| format!("Failed to begin asset {what}"))?;

@@ -6,7 +6,13 @@
       {
         "name": "content!: String",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "content"
+          }
+        }
       }
     ],
     "parameters": {

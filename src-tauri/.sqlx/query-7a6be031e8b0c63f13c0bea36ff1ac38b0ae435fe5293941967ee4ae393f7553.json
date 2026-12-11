@@ -6,7 +6,13 @@
       {
         "name": "sync_logical_timestamp",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "holding_notes",
+            "name": "sync_logical_timestamp"
+          }
+        }
       }
     ],
     "parameters": {

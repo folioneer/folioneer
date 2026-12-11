@@ -6,12 +6,24 @@
       {
         "name": "name",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "portfolio_settings",
+            "name": "name"
+          }
+        }
       },
       {
         "name": "value",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "portfolio_settings",
+            "name": "value"
+          }
+        }
       }
     ],
     "parameters": {

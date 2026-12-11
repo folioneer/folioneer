@@ -6,17 +6,35 @@
       {
         "name": "asset_id",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "price_fetch_failures",
+            "name": "asset_id"
+          }
+        }
       },
       {
         "name": "reason",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "price_fetch_failures",
+            "name": "reason"
+          }
+        }
       },
       {
         "name": "failed_at",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "price_fetch_failures",
+            "name": "failed_at"
+          }
+        }
       }
     ],
     "parameters": {

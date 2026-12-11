@@ -6,7 +6,13 @@
       {
         "name": "last_synced_at",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "last_synced_at"
+          }
+        }
       }
     ],
     "parameters": {

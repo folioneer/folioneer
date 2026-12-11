@@ -6,12 +6,19 @@
       {
         "name": "asset_id",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "asset_id"
+          }
+        }
       },
       {
         "name": "total_pnl: i64",
         "ordinal": 1,
-        "type_info": "Null"
+        "type_info": "Integer",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -19,7 +26,7 @@
     },
     "nullable": [
       false,
-      null
+      true
     ]
   },
   "hash": "1018f3af99b6b2fbaca5586a0815efcfd90d9632f86489669b26327e7f0fa84e"

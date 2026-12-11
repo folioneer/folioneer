@@ -6,17 +6,35 @@
       {
         "name": "record_kind",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tombstones",
+            "name": "record_kind"
+          }
+        }
       },
       {
         "name": "record_identity",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tombstones",
+            "name": "record_identity"
+          }
+        }
       },
       {
         "name": "removed_by",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tombstones",
+            "name": "removed_by"
+          }
+        }
       }
     ],
     "parameters": {
