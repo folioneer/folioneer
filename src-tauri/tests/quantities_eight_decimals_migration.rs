@@ -32,11 +32,13 @@ fn content(asset_id: &str, kind: &str, quantity: i64) -> String {
 }
 
 async fn quantity_in(pool: &SqlitePool, table: &str, id: &str) -> i64 {
-    sqlx::query_scalar(&format!("SELECT quantity FROM {table} WHERE id = ?"))
-        .bind(id)
-        .fetch_one(pool)
-        .await
-        .unwrap()
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT quantity FROM {table} WHERE id = ?"
+    )))
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .unwrap()
 }
 
 async fn logged_quantity(pool: &SqlitePool, id: &str) -> i64 {
@@ -180,9 +182,9 @@ async fn trx_024_a_quantity_that_would_not_fit_refuses_the_whole_migration() {
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO {table} VALUES ('huge', 'asset-1', 92233720368547759)"
-        ))
+        )))
         .execute(&pool)
         .await
         .unwrap();

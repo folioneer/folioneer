@@ -6,47 +6,101 @@
       {
         "name": "device_id",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "device_id"
+          }
+        }
       },
       {
         "name": "device_name",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "device_name"
+          }
+        }
       },
       {
         "name": "folder",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "folder"
+          }
+        }
       },
       {
         "name": "joined_at",
         "ordinal": 3,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "joined_at"
+          }
+        }
       },
       {
         "name": "paused",
         "ordinal": 4,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "paused"
+          }
+        }
       },
       {
         "name": "portfolio_created_at",
         "ordinal": 5,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "portfolio_created_at"
+          }
+        }
       },
       {
         "name": "portfolio_created_by",
         "ordinal": 6,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "portfolio_created_by"
+          }
+        }
       },
       {
         "name": "derivation_parameters",
         "ordinal": 7,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "derivation_parameters"
+          }
+        }
       },
       {
         "name": "data_format_version",
         "ordinal": 8,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "data_format_version"
+          }
+        }
       }
     ],
     "parameters": {

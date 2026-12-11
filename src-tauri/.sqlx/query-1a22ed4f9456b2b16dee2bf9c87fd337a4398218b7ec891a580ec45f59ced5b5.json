@@ -6,27 +6,57 @@
       {
         "name": "name",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "portfolio_settings",
+            "name": "name"
+          }
+        }
       },
       {
         "name": "value",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "portfolio_settings",
+            "name": "value"
+          }
+        }
       },
       {
         "name": "sync_logical_timestamp",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "portfolio_settings",
+            "name": "sync_logical_timestamp"
+          }
+        }
       },
       {
         "name": "sync_origin",
         "ordinal": 3,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "portfolio_settings",
+            "name": "sync_origin"
+          }
+        }
       },
       {
         "name": "sync_device_id",
         "ordinal": 4,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "portfolio_settings",
+            "name": "sync_device_id"
+          }
+        }
       }
     ],
     "parameters": {

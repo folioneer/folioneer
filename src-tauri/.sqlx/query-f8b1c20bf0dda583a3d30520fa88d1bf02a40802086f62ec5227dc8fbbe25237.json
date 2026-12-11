@@ -6,7 +6,13 @@
       {
         "name": "record_kind",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tombstones",
+            "name": "record_kind"
+          }
+        }
       }
     ],
     "parameters": {

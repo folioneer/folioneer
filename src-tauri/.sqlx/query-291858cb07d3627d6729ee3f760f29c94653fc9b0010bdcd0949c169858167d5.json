@@ -6,14 +6,20 @@
       {
         "name": "account_id!",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "account_id"
+          }
+        }
       }
     ],
     "parameters": {
       "Right": 1
     },
     "nullable": [
-      false
+      true
     ]
   },
   "hash": "291858cb07d3627d6729ee3f760f29c94653fc9b0010bdcd0949c169858167d5"

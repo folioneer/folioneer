@@ -115,9 +115,9 @@ mod tests {
     }
 
     async fn unranked_rows(pool: &sqlx::Pool<sqlx::Sqlite>, table: &str) -> i64 {
-        sqlx::query_scalar(&format!(
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT COUNT(*) FROM {table} WHERE sync_logical_timestamp IS NULL"
-        ))
+        )))
         .fetch_one(pool)
         .await
         .unwrap()

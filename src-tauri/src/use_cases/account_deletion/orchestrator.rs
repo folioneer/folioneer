@@ -110,9 +110,9 @@ mod tests {
 
     /// How many rows of `table` the account has.
     async fn rows_of(pool: &sqlx::Pool<sqlx::Sqlite>, table: &str, account_id: &str) -> i64 {
-        sqlx::query_scalar(&format!(
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT COUNT(*) FROM {table} WHERE account_id = ?"
-        ))
+        )))
         .bind(account_id)
         .fetch_one(pool)
         .await

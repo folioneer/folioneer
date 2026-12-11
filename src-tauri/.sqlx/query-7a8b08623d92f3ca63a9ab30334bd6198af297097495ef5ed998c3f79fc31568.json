@@ -6,47 +6,101 @@
       {
         "name": "id",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fee_schedules",
+            "name": "id"
+          }
+        }
       },
       {
         "name": "account_id",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fee_schedules",
+            "name": "account_id"
+          }
+        }
       },
       {
         "name": "asset_id",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fee_schedules",
+            "name": "asset_id"
+          }
+        }
       },
       {
         "name": "annual_rate_micros",
         "ordinal": 3,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "fee_schedules",
+            "name": "annual_rate_micros"
+          }
+        }
       },
       {
         "name": "frequency",
         "ordinal": 4,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fee_schedules",
+            "name": "frequency"
+          }
+        }
       },
       {
         "name": "start_date",
         "ordinal": 5,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fee_schedules",
+            "name": "start_date"
+          }
+        }
       },
       {
         "name": "end_date",
         "ordinal": 6,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fee_schedules",
+            "name": "end_date"
+          }
+        }
       },
       {
         "name": "active",
         "ordinal": 7,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "fee_schedules",
+            "name": "active"
+          }
+        }
       },
       {
         "name": "last_applied_period?: String",
         "ordinal": 8,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fee_catch_up_positions",
+            "name": "last_applied_period"
+          }
+        }
       }
     ],
     "parameters": {
@@ -61,7 +115,7 @@
       false,
       true,
       false,
-      false
+      true
     ]
   },
   "hash": "7a8b08623d92f3ca63a9ab30334bd6198af297097495ef5ed998c3f79fc31568"

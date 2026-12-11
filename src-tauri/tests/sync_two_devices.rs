@@ -2889,10 +2889,12 @@ async fn received_history(ctx: &Ctx) -> (i64, i64, i64) {
     let count = |table: &'static str| {
         let pool = ctx.pool.clone();
         async move {
-            sqlx::query_scalar::<_, i64>(&format!("SELECT COUNT(*) FROM {table}"))
-                .fetch_one(&pool)
-                .await
-                .unwrap()
+            sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+                "SELECT COUNT(*) FROM {table}"
+            )))
+            .fetch_one(&pool)
+            .await
+            .unwrap()
         }
     };
     (

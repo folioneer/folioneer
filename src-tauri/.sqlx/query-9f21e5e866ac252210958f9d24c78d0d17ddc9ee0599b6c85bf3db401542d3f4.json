@@ -6,22 +6,46 @@
       {
         "name": "date",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reported_splits",
+            "name": "date"
+          }
+        }
       },
       {
         "name": "new",
         "ordinal": 1,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reported_splits",
+            "name": "new"
+          }
+        }
       },
       {
         "name": "old",
         "ordinal": 2,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reported_splits",
+            "name": "old"
+          }
+        }
       },
       {
         "name": "sync_logical_timestamp?: String",
         "ordinal": 3,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reported_splits",
+            "name": "sync_logical_timestamp"
+          }
+        }
       }
     ],
     "parameters": {

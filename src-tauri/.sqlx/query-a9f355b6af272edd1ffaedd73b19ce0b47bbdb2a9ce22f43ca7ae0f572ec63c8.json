@@ -6,42 +6,90 @@
       {
         "name": "notice_id",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conflict_notices",
+            "name": "notice_id"
+          }
+        }
       },
       {
         "name": "kind",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conflict_notices",
+            "name": "kind"
+          }
+        }
       },
       {
         "name": "record_kind",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conflict_notices",
+            "name": "record_kind"
+          }
+        }
       },
       {
         "name": "record_identity",
         "ordinal": 3,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conflict_notices",
+            "name": "record_identity"
+          }
+        }
       },
       {
         "name": "record_label",
         "ordinal": 4,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conflict_notices",
+            "name": "record_label"
+          }
+        }
       },
       {
         "name": "other_device_id",
         "ordinal": 5,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conflict_notices",
+            "name": "other_device_id"
+          }
+        }
       },
       {
         "name": "other_device_name",
         "ordinal": 6,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conflict_notices",
+            "name": "other_device_name"
+          }
+        }
       },
       {
         "name": "raised_at",
         "ordinal": 7,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "conflict_notices",
+            "name": "raised_at"
+          }
+        }
       }
     ],
     "parameters": {

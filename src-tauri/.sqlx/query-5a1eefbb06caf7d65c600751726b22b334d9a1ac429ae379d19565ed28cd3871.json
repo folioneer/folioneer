@@ -6,12 +6,24 @@
       {
         "name": "last_applied_period",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fee_catch_up_positions",
+            "name": "last_applied_period"
+          }
+        }
       },
       {
         "name": "sync_logical_timestamp",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fee_catch_up_positions",
+            "name": "sync_logical_timestamp"
+          }
+        }
       }
     ],
     "parameters": {

@@ -6,7 +6,13 @@
       {
         "name": "mapper_id",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "import_mapper_choices",
+            "name": "mapper_id"
+          }
+        }
       }
     ],
     "parameters": {

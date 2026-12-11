@@ -6,12 +6,24 @@
       {
         "name": "device_id",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "device_id"
+          }
+        }
       },
       {
         "name": "logical_clock",
         "ordinal": 1,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "sync_device",
+            "name": "logical_clock"
+          }
+        }
       }
     ],
     "parameters": {
