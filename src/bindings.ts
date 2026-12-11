@@ -264,8 +264,8 @@ async updateAccount(dto: UpdateAccountDTO) : Promise<Result<Account, AccountErro
 }
 },
 /**
- * ACC-040 / ACC-041E — the wrapper lists the account form offers, and the countries the form
- * and the portfolio's country offer, the portfolio's first.
+ * ACC-040 / ACC-041E — the wrapper lists, and every country an account or the portfolio may
+ * take, by code.
  */
 async getWrapperLists() : Promise<Result<WrapperLists, AccountError>> {
     try {
@@ -1745,9 +1745,9 @@ event: "event"
 
 /** user-defined constants **/
 
-export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
-export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
+export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
+export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 
 /** user-defined types **/
 
@@ -1826,11 +1826,11 @@ export type AccountDetailsResponse = {
  */
 account_name: string; 
 /**
- * Active holdings (quantity > 0), sorted by asset_name asc (ACD-020, ACD-033).
+ * Active holdings (quantity > 0), in the order of ACD-033 (ACD-020).
  */
 holdings: HoldingDetail[]; 
 /**
- * Closed positions (quantity == 0), sorted by asset_name asc (ACD-044, ACD-046).
+ * Closed positions (quantity == 0), in the order of ACD-046 (ACD-044).
  */
 closed_holdings: ClosedHoldingDetail[]; 
 /**
@@ -8348,12 +8348,13 @@ portfolio_country: string;
  */
 wrappers: Wrapper[]; 
 /**
- * ACC-045 — the countries the form offers, the portfolio's first.
+ * ACC-040 — every country, by its two-letter code (ADR-027); the form orders them (ACC-045).
  */
 countries: string[]; 
 /**
- * ACC-045 — for each country with a list of its own (and the portfolio's), its wrappers in
- * the order the form offers them; any other country takes `generic`.
+ * ACC-040 / ACC-045 — for each country with a list of its own (and the portfolio's), by
+ * country code, its wrappers in the order the form offers them; any other country takes
+ * `generic`.
  */
 offered: CountryWrappers[]; 
 /**

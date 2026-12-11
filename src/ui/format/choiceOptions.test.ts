@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countryChoiceOptions, currencyChoiceOptions } from "./choiceOptions";
+import { countriesInFormOrder, countryChoiceOptions, currencyChoiceOptions } from "./choiceOptions";
 
 describe("choiceOptions", () => {
   // FXR-129 — "CHF — Swiss franc", in the window's language.
@@ -15,5 +15,14 @@ describe("choiceOptions", () => {
       { value: "DE", label: "Allemagne" },
       { value: "FR", label: "France" },
     ]);
+  });
+
+  // ACC-045 (ADR-027) — the form's order over the core's code order: the portfolio's first,
+  // then the countries with a list of their own in the lists' order, then the others.
+  it("orders the countries as the account form offers them", () => {
+    const countries = ["AD", "DE", "ES", "FR", "ZW"];
+    const listed = [null, "FR", "DE"];
+    expect(countriesInFormOrder(countries, "ES", listed)).toEqual(["ES", "FR", "DE", "AD", "ZW"]);
+    expect(countriesInFormOrder(countries, "DE", listed)).toEqual(["DE", "FR", "AD", "ES", "ZW"]);
   });
 });

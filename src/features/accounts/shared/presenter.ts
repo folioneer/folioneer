@@ -9,6 +9,7 @@ import type {
   WrapperLists,
 } from "@/bindings";
 import { microToFormatted } from "@/lib/microUnits";
+import { countriesInFormOrder } from "@/ui/format/choiceOptions";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { I18nMessage, SnackbarMessage } from "@/ui/format/i18n";
 
@@ -184,15 +185,19 @@ function countryName(code: string, language: string): string {
 }
 
 /**
- * ACC-045 — the countries the form offers, every one, in the core's order: the portfolio's
- * first (value "", the account takes the portfolio's, ACC-041), named in `country` for its
- * label; then the countries with a list of their own; then the others.
+ * ACC-045 — the countries the form offers, every one, in the form's order (ADR-027): the
+ * portfolio's first (value "", the account takes the portfolio's, ACC-041), named in `country`
+ * for its label; then the countries with a list of their own; then the others.
  */
 export function countryOptions(
   lists: WrapperLists,
   language: string,
 ): { value: string; label: string; country: string }[] {
-  return lists.countries.map((code) => {
+  return countriesInFormOrder(
+    lists.countries,
+    lists.portfolio_country,
+    lists.wrappers.map((wrapper) => wrapper.country),
+  ).map((code) => {
     const name = countryName(code, language);
     return { value: code === lists.portfolio_country ? "" : code, label: name, country: name };
   });

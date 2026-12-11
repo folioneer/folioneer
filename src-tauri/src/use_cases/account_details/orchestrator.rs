@@ -161,9 +161,9 @@ pub struct ClosedHoldingDetail {
 pub struct AccountDetailsResponse {
     /// Display name of the account (ACD-032).
     pub account_name: String,
-    /// Active holdings (quantity > 0), sorted by asset_name asc (ACD-020, ACD-033).
+    /// Active holdings (quantity > 0), in the order of ACD-033 (ACD-020).
     pub holdings: Vec<HoldingDetail>,
-    /// Closed positions (quantity == 0), sorted by asset_name asc (ACD-044, ACD-046).
+    /// Closed positions (quantity == 0), in the order of ACD-046 (ACD-044).
     pub closed_holdings: Vec<ClosedHoldingDetail>,
     /// Total holding count regardless of quantity (ACD-034).
     pub total_holding_count: i64,
@@ -215,6 +215,12 @@ fn assign_weights(details: &mut [HoldingDetail], total_global_value: i64) {
             _ => None,
         };
     }
+}
+
+/// ACD-033 / ACD-046 (ADR-027) — the core's stable order of an account's holdings: by asset
+/// name, compared as written, then by asset identifier.
+fn holding_order(name_a: &str, id_a: &str, name_b: &str, id_b: &str) -> std::cmp::Ordering {
+    name_a.cmp(name_b).then_with(|| id_a.cmp(id_b))
 }
 
 /// Orchestrates a cross-context read of account + asset data (B18, B24).
@@ -608,8 +614,9 @@ impl AccountDetailsUseCase {
         // MKT-206 — the account counts its holdings whose price is outdated.
         let outdated_price_count = details.iter().filter(|d| d.price_outdated).count() as i64;
 
-        // ACD-033 — sort alphabetically by asset_name ascending
-        details.sort_by(|a, b| a.asset_name.cmp(&b.asset_name));
+        // ACD-033 — the core's stable order (ADR-027).
+        details
+            .sort_by(|a, b| holding_order(&a.asset_name, &a.asset_id, &b.asset_name, &b.asset_id));
 
         // ACD-031 / CSH-093 — total_cost_basis already accumulated above (non-cash only).
 
@@ -653,8 +660,9 @@ impl AccountDetailsUseCase {
             });
         }
 
-        // ACD-046 — sort closed holdings by asset_name ascending
-        closed_details.sort_by(|a, b| a.asset_name.cmp(&b.asset_name));
+        // ACD-046 — the order of ACD-033.
+        closed_details
+            .sort_by(|a, b| holding_order(&a.asset_name, &a.asset_id, &b.asset_name, &b.asset_id));
 
         // DIV-073 — total_dividends_received computed above from the single transaction fetch.
 
@@ -1065,9 +1073,11 @@ impl AccountDetailsUseCase {
             });
         }
 
-        // ACD-033/046 — sort each section alphabetically by asset_name ascending.
-        details.sort_by(|a, b| a.asset_name.cmp(&b.asset_name));
-        closed_details.sort_by(|a, b| a.asset_name.cmp(&b.asset_name));
+        // ACD-033/046 — the core's stable order (ADR-027).
+        details
+            .sort_by(|a, b| holding_order(&a.asset_name, &a.asset_id, &b.asset_name, &b.asset_id));
+        closed_details
+            .sort_by(|a, b| holding_order(&a.asset_name, &a.asset_id, &b.asset_name, &b.asset_id));
 
         // MKT-040 — sum unrealized_pnl across qualifying holdings; None when none.
         let qualifying_pnls: Vec<i64> = details.iter().filter_map(|d| d.unrealized_pnl).collect();
@@ -3753,6 +3763,27 @@ mod tests {
             .map(|h| h.asset_name.as_str())
             .collect();
         assert_eq!(names, vec!["Apple Inc", "Microsoft", "Zebra Fund"]);
+    }
+
+    // ACD-033 / ACD-046 (ADR-027) — by asset name as written, then by asset identifier.
+    #[test]
+    fn acd_033_holdings_of_one_name_come_by_asset_identifier() {
+        let mut rows = vec![
+            ("Twin", "id-c"),
+            ("Apple", "id-z"),
+            ("Twin", "id-a"),
+            ("Twin", "id-b"),
+        ];
+        rows.sort_by(|a, b| holding_order(a.0, a.1, b.0, b.1));
+        assert_eq!(
+            rows,
+            vec![
+                ("Apple", "id-z"),
+                ("Twin", "id-a"),
+                ("Twin", "id-b"),
+                ("Twin", "id-c")
+            ]
+        );
     }
 
     // CSH-093 — total_cost_basis sums non-cash holdings only.

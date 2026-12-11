@@ -159,6 +159,8 @@ No E2E screenshot yet: a removal without proceeds.
 
 - Mocks: none yet.
 - Rules: CSH-015, CSH-016.
+- The window's own (ADR-027): the text search over the page and the archived assets shown on
+  demand hide rows of the list the core returned; the page shows no total.
 
 ## asset-edit-modal
 
@@ -207,7 +209,8 @@ No E2E screenshot yet: the General section of the Settings dialog.
 
 - Mocks: #1030 `1030/` ("First steps" back in the menu, not drawn), #505 `505/` (the
   portfolio country, "Open the welcome"), #568 `568/` (the dialog's sections).
-- Rules: FXR-129 to FXR-131, ACC-041A, ACC-041E.
+- Rules: FXR-129 to FXR-131, ACC-041A, ACC-041E; the countries in the account form's order
+  (ACC-045).
 
 ## sync-section
 

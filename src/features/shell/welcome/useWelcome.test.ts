@@ -30,8 +30,11 @@ const onDemo = vi.fn();
 
 const LISTS: WrapperLists = {
   portfolio_country: "FR",
-  wrappers: [],
-  countries: ["FR", "DE", "ES"],
+  wrappers: [
+    { id: "fr_pea", country: "FR", label_en: "PEA", label_fr: "PEA", label_de: "PEA" },
+    { id: "de_bav", country: "DE", label_en: "bAV", label_fr: "bAV", label_de: "bAV" },
+  ],
+  countries: ["AD", "DE", "ES", "FR"],
   offered: [],
   generic: [],
 };
@@ -109,7 +112,8 @@ describe("useWelcome", () => {
   // accounts; the language chosen applies.
   it("writes the settings changed on Continue, then lands on the accounts", async () => {
     const { result } = await atEssentials();
-    expect(result.current.countries).toEqual(["FR", "DE", "ES"]);
+    // ACC-041E / ACC-045 — the account form's order over the core's code order.
+    expect(result.current.countries).toEqual(["FR", "DE", "AD", "ES"]);
     act(() => {
       result.current.setCountry("DE");
       result.current.setCurrency("CHF");

@@ -31,9 +31,11 @@ Rules (frontend under `src/`, backend under `src-tauri/src/`):
       and the hook branches on it (F27, rule 1)
   A11 a presenter imports neither React nor react-i18next: it maps a typed
       error to an i18n key and the component translates (F27, rule 3)
-  A12 feature code makes no business decision (F32): no `validate*.ts` file and
-      no `.sort(` / `.filter(` — the core validates, groups, orders and filters;
-      today's sites are frozen per file in the allowlist and may only disappear
+  A12 feature code makes no business decision (F32, ADR-027): no `validate*.ts`
+      file, and no `.sort(` / `.filter(` outside a hook (`use*.ts`) or a presenter
+      (`presenter.ts`, `*Presenter.ts`), where the window orders and filters the
+      rows the core returned; today's sites are frozen per file in the allowlist
+      and may only disappear
 
 The allowlist is a ratchet: a count above its recorded value fails, a count
 below it fails too until `--write-allowlist` lowers the record. Nothing is
@@ -350,12 +352,17 @@ def ratchet_pairs(actual: list[dict], recorded: list[dict]) -> list[str]:
     return hits
 
 
+def orders_rows(path: Path) -> bool:
+    """ADR-027 — a hook or a presenter orders and filters the rows the core returned."""
+    return bool(re.match(r"use[A-Z].*\.tsx?$|presenter\.ts$|.*Presenter\.ts$", path.name))
+
+
 def a12_decision_sites() -> dict[str, int]:
     """Business decisions left in feature code, counted per file."""
     counts: dict[str, int] = {}
     for path in frontend_sources(FEATURES):
         count = 1 if re.match(r"validate.*\.ts$", path.name) else 0
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in ([] if orders_rows(path) else path.read_text(encoding="utf-8").splitlines()):
             count += len(re.findall(r"\.(?:sort|filter)\(", without_strings(without_comments(line))))
         if count:
             counts[rel(path)] = count

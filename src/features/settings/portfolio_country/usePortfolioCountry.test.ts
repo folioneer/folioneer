@@ -18,19 +18,23 @@ describe("usePortfolioCountry", () => {
       status: "ok",
       data: {
         portfolio_country: "FR",
-        wrappers: [],
-        countries: ["FR", "DE"],
+        wrappers: [
+          { id: "fr_pea", country: "FR", label_en: "PEA", label_fr: "PEA", label_de: "PEA" },
+          { id: "de_bav", country: "DE", label_en: "bAV", label_fr: "bAV", label_de: "bAV" },
+        ],
+        countries: ["AD", "DE", "FR"],
         offered: [],
         generic: [],
       },
     });
   });
 
-  // ACC-041A-E1, ACC-041E-E1 — the country, France in a new portfolio, with the form's choices.
+  // ACC-041A-E1, ACC-041E-E1 — the country, France in a new portfolio, with the choices in the
+  // account form's order (ACC-045) over the core's code order.
   it("reads the portfolio's country with its choices", async () => {
     const { result } = renderHook(() => usePortfolioCountry());
     await waitFor(() => expect(result.current.country).toBe("FR"));
-    expect(result.current.choices).toEqual(["FR", "DE"]);
+    expect(result.current.choices).toEqual(["FR", "DE", "AD"]);
   });
 
   // ACC-041B-E1 — a choice is stored at once.

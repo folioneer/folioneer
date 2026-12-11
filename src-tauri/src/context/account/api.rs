@@ -2,7 +2,7 @@
 #![allow(clippy::unreachable)]
 
 use super::domain::{
-    all_wrappers, country_offers, generic_wrapper_ids, offered_countries, Account, CostBasisMethod,
+    all_wrappers, countries_by_code, country_offers, generic_wrapper_ids, Account, CostBasisMethod,
     FeeFrequency, FeeSchedule, HoldingNote, ThresholdDirection, Wrapper,
 };
 use super::domain::{Profile, ProfileList};
@@ -46,10 +46,11 @@ pub struct WrapperLists {
     pub portfolio_country: String,
     /// Every wrapper, the generic list and each country's, in the lists' order (ACC-045).
     pub wrappers: Vec<Wrapper>,
-    /// ACC-045 — the countries the form offers, the portfolio's first.
+    /// ACC-040 — every country, by its two-letter code (ADR-027); the form orders them (ACC-045).
     pub countries: Vec<String>,
-    /// ACC-045 — for each country with a list of its own (and the portfolio's), its wrappers in
-    /// the order the form offers them; any other country takes `generic`.
+    /// ACC-040 / ACC-045 — for each country with a list of its own (and the portfolio's), by
+    /// country code, its wrappers in the order the form offers them; any other country takes
+    /// `generic`.
     pub offered: Vec<CountryWrappers>,
     /// ACC-045 — what a country with no list of its own is offered: the generic list.
     pub generic: Vec<String>,
@@ -99,8 +100,8 @@ pub async fn update_account(
         .await
 }
 
-/// ACC-040 / ACC-041E — the wrapper lists the account form offers, and the countries the form
-/// and the portfolio's country offer, the portfolio's first.
+/// ACC-040 / ACC-041E — the wrapper lists, and every country an account or the portfolio may
+/// take, by code.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_wrapper_lists(
@@ -113,7 +114,7 @@ pub async fn get_wrapper_lists(
     let owned = |ids: Vec<&str>| ids.into_iter().map(str::to_string).collect::<Vec<_>>();
     Ok(WrapperLists {
         wrappers: all_wrappers().to_vec(),
-        countries: owned(offered_countries(&portfolio_country)),
+        countries: owned(countries_by_code(&portfolio_country)),
         offered: country_offers(&portfolio_country)
             .into_iter()
             .map(|(country, wrapper_ids)| CountryWrappers {
