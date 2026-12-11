@@ -6,6 +6,7 @@ import type { LanguageChoice } from "@/i18n/languageChoices";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
+import { countriesInFormOrder } from "@/ui/format/choiceOptions";
 import {
   backfillCurrencyRateHistory,
   getReferenceCurrency,
@@ -80,7 +81,14 @@ export function useWelcome(onAnswered: () => void, onDemo: () => void): UseWelco
       }
       setRead({ country: lists.data.portfolio_country, currency: reference.data.currency });
       setCountry(lists.data.portfolio_country);
-      setCountries(lists.data.countries);
+      const { countries, portfolio_country, wrappers } = lists.data;
+      setCountries(
+        countriesInFormOrder(
+          countries,
+          portfolio_country,
+          wrappers.map((wrapper) => wrapper.country),
+        ),
+      );
       setCurrency(reference.data.currency);
       setCurrencies(reference.data.choices);
     })();

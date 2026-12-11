@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { logger } from "@/lib/logger";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
+import { countriesInFormOrder } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { getWrapperLists, setPortfolioCountry } from "../gateway";
 import { referenceCurrencyErrorToI18n } from "../shared/presenter";
@@ -8,7 +9,7 @@ import { referenceCurrencyErrorToI18n } from "../shared/presenter";
 export interface UsePortfolioCountryResult {
   /** The portfolio's country; null until read. */
   country: string | null;
-  /** ACC-041E — the countries it may be set to, in the core's order. */
+  /** ACC-041E / ACC-045 — the countries it may be set to, in the account form's order. */
   choices: string[];
   /** True while a choice is stored: no second choice. */
   isBusy: boolean;
@@ -37,7 +38,14 @@ export function usePortfolioCountry(): UsePortfolioCountryResult {
       if (!mounted) return;
       if (result.status === "ok") {
         setCountry(result.data.portfolio_country);
-        setChoices(result.data.countries);
+        const { countries, portfolio_country, wrappers } = result.data;
+        setChoices(
+          countriesInFormOrder(
+            countries,
+            portfolio_country,
+            wrappers.map((wrapper) => wrapper.country),
+          ),
+        );
       } else {
         logger.error("[usePortfolioCountry] reading the portfolio's country failed", {
           code: result.error.code,

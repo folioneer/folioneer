@@ -340,14 +340,18 @@ parameter (`openModalSearch` / `patchModalSearch` in `src/lib/modalSearch.ts`) a
 result (the id of the asset created) cannot travel in a URL: a store in `src/lib/` carries the
 callback, the shell's mount reads it (`assetCreationRequest.ts`, `AssetCreationMount`).
 
-**F32** — Feature code makes no business decision: it never validates a business rule, never
-groups, orders or filters by business meaning, and never derives a figure from others. The core
-does, through a query shaped like the screen (rows grouped and ordered, final figures, flags for
-what may be done) or a draft check returning the first problem and the figures it would record; sorting and searching a table are
-query parameters, the interface holding only the user's choice. A hook fetches and holds view
-state; a presenter formats. Architecture rule A12 fails on a new `validate*.ts` file or a new
-`.sort(` / `.filter(` in feature code; today's sites are frozen per file in `arch-allowlist.json`,
-one tech-debt entry per feature (DEBT-046–DEBT-053), and may only disappear.
+**F32** — Feature code makes no business decision: it never validates a business rule and
+never derives a figure from others, not even a subtotal of the rows shown. The core does,
+through a query (final figures, flags for what may be done) or a draft check returning the
+first problem and the figures it would record. A sort or a filter is the core's only when every
+consumer needs it (ADR-027); one only the window needs is applied to the rows the core
+returned, in a hook or a presenter — a feature's, or `ui/format`'s when several features share
+it — except on a paginated list, which stays the core's (B47). A screen that hides rows while its figures stay those of the
+whole set says how many rows are hidden. A hook fetches and holds view state; a presenter
+formats and orders. Architecture rule A12 fails on a new `validate*.ts` file, and on a new
+`.sort(` / `.filter(` in a feature file that is neither a hook (`use*.ts`) nor a presenter
+(`presenter.ts`, `*Presenter.ts`); today's sites are frozen per file in `arch-allowlist.json`
+and may only disappear.
 
 Not a finding for `app:reviewer-frontend`: a removed frontend validation, when the core
 enforces the rule (F32); a value the core rejects is shown from the core's error on save or

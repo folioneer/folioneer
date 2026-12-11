@@ -127,8 +127,8 @@ export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountD
 
   const holdingDetails = useMemo<HoldingDetail[]>(() => data?.holdings ?? [], [data]);
 
-  // ACD-051 / CSH-092 — group active holdings by asset class: cash first, then
-  // Stocks, then every other class; alphabetical by asset_name within each group.
+  // ACD-051 / CSH-092 — group active holdings by asset class: cash first, then Stocks, then
+  // every other class; the sort is stable, so each group keeps the core's order (ACD-033).
   const holdings = useMemo<HoldingRowViewModel[]>(() => {
     if (!data) return [];
     const classById = new Map(assets.map((a) => [a.id, a.class]));
@@ -139,11 +139,7 @@ export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountD
     const failureById = new Map(fetchFailures.map((failure) => [failure.asset_id, failure]));
     return data.holdings
       .map((detail) => withFetchFailure(toHoldingRow(detail), failureById.get(detail.asset_id)))
-      .sort(
-        (a, b) =>
-          groupRank(a) - groupRank(b) ||
-          a.assetName.toLowerCase().localeCompare(b.assetName.toLowerCase()),
-      );
+      .sort((a, b) => groupRank(a) - groupRank(b));
   }, [data, assets, fetchFailures]);
 
   const closedHoldings = useMemo<ClosedHoldingRowViewModel[]>(

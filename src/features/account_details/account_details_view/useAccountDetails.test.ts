@@ -80,7 +80,7 @@ describe("useAccountDetails — closed holdings (ACD-044–ACD-050)", () => {
     expect(result.current.closedHoldings.at(0)?.assetName).toBe("Closed Corp");
   });
 
-  // ACD-046 — closed holdings order preserved from backend (already sorted by asset_name asc)
+  // ACD-046 — closed holdings keep the core's order
   it("preserves closed_holdings order from backend response (ACD-046)", async () => {
     mockGetAccountDetails.mockResolvedValue({
       status: "ok",
@@ -538,7 +538,7 @@ describe("useAccountDetails — gateway throw fallback", () => {
 });
 
 // ---------------------------------------------------------------------------
-// ACD-051 — holdings grouped by class: cash → Stocks → other, alpha within group
+// ACD-051 — holdings grouped by class: cash → Stocks → other, the core's order within each
 // ---------------------------------------------------------------------------
 
 describe("useAccountDetails — holdings display grouping (ACD-051)", () => {
@@ -562,12 +562,13 @@ describe("useAccountDetails — holdings display grouping (ACD-051)", () => {
     mockGetAccountDetails.mockResolvedValue({
       status: "ok",
       data: makeResponse({
+        // The core's order (ACD-033): names compared as written, upper case first.
         holdings: [
           makeHolding({ asset_id: "crypto-1", asset_name: "Bitcoin" }),
           makeHolding({ asset_id: "stock-z", asset_name: "Zeta Corp" }),
           makeCashHolding(),
-          makeHolding({ asset_id: "stock-a", asset_name: "Alpha Corp" }),
-          makeHolding({ asset_id: "bond-1", asset_name: "Acme Bond" }),
+          makeHolding({ asset_id: "stock-a", asset_name: "alpha corp" }),
+          makeHolding({ asset_id: "bond-1", asset_name: "acme bond" }),
         ],
         total_holding_count: 5,
       }),
@@ -576,10 +577,10 @@ describe("useAccountDetails — holdings display grouping (ACD-051)", () => {
     await act(async () => {});
     expect(result.current.holdings.map((r) => r.assetId)).toEqual([
       "system-cash-eur", // cash group
-      "stock-a", // Stocks group, alpha within group
-      "stock-z",
-      "bond-1", // other group, alpha within group
-      "crypto-1",
+      "stock-z", // Stocks group, the core's order kept
+      "stock-a",
+      "crypto-1", // other group, the core's order kept
+      "bond-1",
     ]);
   });
 

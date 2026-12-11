@@ -120,16 +120,14 @@ pub fn wrapper_ids_for(country: &str) -> Vec<&'static str> {
         .collect()
 }
 
-/// ACC-045 — the countries the form offers, every one once: the portfolio's first, then each
-/// other country with a list of its own in the lists' order, then the others in code order.
-pub fn offered_countries(portfolio_country: &str) -> Vec<&str> {
-    let mut countries = vec![portfolio_country];
-    let listed = all_wrappers().iter().filter_map(|wrapper| wrapper.country);
-    for country in listed.chain(COUNTRIES.iter().copied()) {
-        if !countries.contains(&country) {
-            countries.push(country);
-        }
+/// ACC-040 (ADR-027) — every country once, ordered by its two-letter code; the portfolio's is
+/// among them even when the list of codes does not hold it.
+pub fn countries_by_code(portfolio_country: &str) -> Vec<&str> {
+    let mut countries: Vec<&str> = COUNTRIES.to_vec();
+    if !countries.contains(&portfolio_country) {
+        countries.push(portfolio_country);
     }
+    countries.sort_unstable();
     countries
 }
 
@@ -142,10 +140,10 @@ pub fn generic_wrapper_ids() -> Vec<&'static str> {
         .collect()
 }
 
-/// ACC-045 — the wrappers each country with a list of its own is offered (the portfolio's
-/// first), in order; any other country is offered `generic_wrapper_ids`.
+/// ACC-040 — the wrappers each country with a list of its own, and the portfolio's, is offered,
+/// the countries by code; any other country is offered `generic_wrapper_ids`.
 pub fn country_offers(portfolio_country: &str) -> Vec<(&str, Vec<&'static str>)> {
-    offered_countries(portfolio_country)
+    countries_by_code(portfolio_country)
         .into_iter()
         .filter(|country| {
             *country == portfolio_country
@@ -238,31 +236,38 @@ mod tests {
         assert!(!wrapper_known("isa"));
     }
 
-    // ACC-045 — every country is offered once: the portfolio's first, then the countries with
-    // a list of their own, then the others in code order.
+    // ACC-040 (ADR-027) — every country once, by its two-letter code, the portfolio's included.
     #[test]
-    fn acc_045_every_country_is_offered_once_the_portfolios_first() {
-        let offered = offered_countries("FR");
-        assert_eq!(&offered[..3], &["FR", "DE", "AD"]);
-        assert_eq!(offered.len(), COUNTRIES.len());
-        assert!(offered.contains(&"ES") && offered.contains(&"ZW"));
-        let mut once = offered.clone();
-        once.sort_unstable();
-        once.dedup();
-        assert_eq!(once.len(), offered.len(), "a country is offered twice");
+    fn acc_040_every_country_comes_once_by_code() {
+        let countries = countries_by_code("FR");
+        assert_eq!(&countries[..3], &["AD", "AE", "AF"]);
+        assert_eq!(countries.len(), COUNTRIES.len());
+        let mut sorted = countries.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(sorted, countries, "not in code order, or a country twice");
         assert!(COUNTRIES.iter().all(|country| country_well_formed(country)));
+        let with_unassigned = countries_by_code("XX");
+        assert_eq!(with_unassigned.len(), COUNTRIES.len() + 1);
+        assert!(with_unassigned.contains(&"XX"));
     }
 
-    // ACC-041E-E1, ACC-041B-E1 — a German portfolio is offered Germany first, its wrappers
-    // first; France stays offered, with its own list.
+    // ACC-040 — a country with a list of its own is offered that list, then the generic one.
     #[test]
-    fn acc_041e_a_german_portfolio_is_offered_germany_first() {
-        let offered = offered_countries("DE");
-        assert_eq!(&offered[..2], &["DE", "FR"]);
-        assert_eq!(offered.len(), COUNTRIES.len());
+    fn acc_040_a_country_is_offered_its_own_list_then_the_generic_one() {
+        let ids = wrapper_ids_for("DE");
+        assert_eq!(ids.first(), Some(&"de_depot"));
+        assert_eq!(ids.last(), Some(&"other"));
+        assert_eq!(wrapper_ids_for("AD"), generic_wrapper_ids());
+    }
+
+    // ACC-041E-E1, ACC-041B-E1 — a German portfolio is offered its own list and France's.
+    #[test]
+    fn acc_041e_a_german_portfolio_is_offered_both_lists() {
         let offers = country_offers("DE");
-        assert_eq!(offers[0].0, "DE");
-        assert!(offers[0].1.contains(&"de_bav"));
+        assert!(offers
+            .iter()
+            .any(|(country, ids)| *country == "DE" && ids.contains(&"de_bav")));
         assert!(offers
             .iter()
             .any(|(country, ids)| *country == "FR" && ids.contains(&"fr_pea")));

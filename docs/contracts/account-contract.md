@@ -22,7 +22,7 @@
 | `get_accounts`                  | —                                                  | `Vec<Account>`           | `DatabaseError` _(the accounts of the profile in use, PFL-051)_                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `add_account`                   | `CreateAccountDTO`                                 | `Account`                | `NameEmpty` (ACC-002), `NameAlreadyExists` (ACC-003, PFL-022 — within one profile; binds the name being set, CFR-035), `InvalidCurrency { currency }` (TRX-021), `InvalidCountry { country }` (ACC-041), `WrapperNotAvailable { wrapper }` (ACC-043 — not in the lists), `ProfileNotFound { profile_id }` (PFL-021 — only for a `profile_id` given), `DatabaseError`                                                                                                                   |
 | `update_account`                | `UpdateAccountDTO`                                 | `Account`                | `NameEmpty` (ACC-002), `NameAlreadyExists` (ACC-003, PFL-022 — within one profile; binds the name being set; editing other fields of an account whose name already clashes after a merge is accepted, CFR-035), `InvalidCurrency { currency }` (TRX-021), `InvalidCountry { country }` (ACC-041), `WrapperNotAvailable { wrapper }` (ACC-043 — not in the lists, nor the account's own), `CurrencyNotChangeable` (ACC-002A — another currency than the account's own), `DatabaseError` |
-| `get_wrapper_lists`             | —                                                  | `WrapperLists`           | `DatabaseError` _(ACC-040; ACC-041A — with the portfolio's country, which it may fail to read; ACC-041E — the countries offered for an account and for the portfolio, the portfolio's first)_                                                                                                                                                                                                                                                                                          |
+| `get_wrapper_lists`             | —                                                  | `WrapperLists`           | `DatabaseError` _(ACC-041A — with the portfolio's country, which it may fail to read; ACC-040, ACC-041E — every country an account or the portfolio may take, by code; the form orders them, ACC-045)_                                                                                                                                                                                                                                                                                 |
 | `set_account_cost_basis_method` | `account_id: String, method: CostBasisMethod`      | `Account`                | `AccountNotFound { account_id }` (CBM-030), `DatabaseError` _(the method it already has: accepted, nothing recomputed, CBM-031)_                                                                                                                                                                                                                                                                                                                                                       |
 | `set_account_holder`            | `account_id: String, holder: Option<String>`       | `Account`                | `AccountNotFound { account_id }` (ACC-050), `DatabaseError` _(trimmed; empty or none clears it; the same holder changes nothing, ACC-050A)_                                                                                                                                                                                                                                                                                                                                            |
 | `get_implied_cost_basis`        | `country: Option<String>, wrapper: Option<String>` | `ImpliedCostBasis`       | _(infallible — CBM-014; a portfolio's country that cannot be read is France: no rule — logged)_                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -378,8 +378,8 @@ struct UpdateAccountDTO {
 struct WrapperLists {
     portfolio_country: String,
     wrappers: Vec<Wrapper>,                 // in the lists' order
-    countries: Vec<String>,                 // every country, in the form's order, the portfolio's first (ACC-040; the portfolio's own choice, ACC-041E)
-    offered: Vec<CountryWrappers>,          // the portfolio's and each listed country's wrappers in order (ACC-040)
+    countries: Vec<String>,                 // every country, by code (ACC-040, ADR-027); the form's order is the window's (ACC-045)
+    offered: Vec<CountryWrappers>,          // the portfolio's and each listed country's wrappers in order, the countries by code (ACC-040)
     generic: Vec<String>,                   // what any other country is offered (ACC-040)
 }
 
@@ -820,8 +820,8 @@ struct ClosedHoldingDetail {
 // Top-level response for get_account_details
 struct AccountDetailsResponse {
     account_name: String,
-    holdings: Vec<HoldingDetail>,              // active (quantity > 0), and the Cash Holding whatever its quantity, live or as of a date (CSH-090, CSH-097); includes archived assets (ACD-020, ACD-021), sorted by asset_name asc (ACD-033)
-    closed_holdings: Vec<ClosedHoldingDetail>, // closed, sorted by asset_name asc (ACD-046); empty list when none
+    holdings: Vec<HoldingDetail>,              // active (quantity > 0), and the Cash Holding whatever its quantity, live or as of a date (CSH-090, CSH-097); includes archived assets (ACD-020, ACD-021), by asset name then identifier (ACD-033)
+    closed_holdings: Vec<ClosedHoldingDetail>, // closed, in the order of ACD-046; empty list when none
     total_holding_count: i64,                  // all holdings regardless of quantity (ACD-034)
     total_cost_basis: i64,                     // micros, sum of cost_basis across active non-cash holdings (ACD-031, CSH-093)
     total_realized_pnl: i64,                   // micros, sum of total_realized_pnl across all holdings (ACD-045)
@@ -1115,6 +1115,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-11 — #1075 (ACC-040, ACC-045, ACD-033, ACD-046, ADR-027): `WrapperLists.countries` and `WrapperLists.offered` come by country code, the form ordering them; holdings and closed holdings come by asset name, then asset identifier. No command or type changed.
 - 2026-12-06 — #505 (ACC-041A, ACC-041E): `get_wrapper_lists` reads the portfolio's country, a setting the `currency` context keeps, and may answer `DatabaseError`; `get_implied_cost_basis` reads it too and stays infallible (France when it cannot be read). `WrapperLists.portfolio_country` is the one set, France until then.
 - 2026-12-05 — #619 (TRF-072B): `preview_cash_transfer` and `preview_cash_transfer_correction` (`CashTransferPreview`).
 - 2026-12-05 — #619 (TRF-070 to TRF-077): `record_cash_transfer` (`CashTransferDTO`) and `correct_cash_transfer` (`CorrectCashTransferDTO`); `cancel_transfer` may answer `InsufficientCash`; `TransferView` reads a cash transfer, its quantities at the cash scale.
