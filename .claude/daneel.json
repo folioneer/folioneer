@@ -74,14 +74,7 @@
     "release_check": "release-check"
   },
   "arch-check": {
-    "components": [
-      "Button",
-      "IconButton",
-      "FAB",
-      "TextField",
-      "DateField",
-      "CalcField"
-    ],
+    "components": ["Button", "IconButton", "FAB", "TextField", "DateField", "CalcField"],
     "exempt": {
       "FE-3": ["src/features/shell/*"],
       "FE-17": ["src/features/design-system/*"],
