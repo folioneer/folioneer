@@ -130,7 +130,7 @@ impl ImportMapperStore for FsImportMapperStore {
     }
 }
 
-/// The mapper each folder remembers, in a table no sync reads (IMP-020C).
+/// The mapper each folder remembers (IMP-020C).
 pub struct SqliteMapperChoiceRepository {
     pool: Pool<Sqlite>,
 }

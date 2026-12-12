@@ -8,10 +8,10 @@ use uuid::Uuid;
 
 use crate::context::account::error::AccountError;
 
-/// PFL-011 — the default profile's identifier, the same on every device.
+/// PFL-011 — the default profile's identifier.
 pub const DEFAULT_PROFILE_ID: &str = "default-profile";
 
-/// The profile a change written before profiles existed reads as (PFL-060).
+/// `DEFAULT_PROFILE_ID`, owned.
 pub fn default_profile_id() -> String {
     DEFAULT_PROFILE_ID.to_string()
 }
@@ -34,7 +34,7 @@ impl Profile {
         })
     }
 
-    /// A profile read back from storage or a synced change, as it was stored.
+    /// A profile read back from storage, as it was stored.
     pub fn restore(id: String, name: Option<String>) -> Self {
         Self { id, name }
     }
@@ -94,7 +94,7 @@ pub struct ProfileList {
     pub in_use: String,
 }
 
-/// PFL — where profiles are kept; each write records its change for the sync (PFL-060).
+/// PFL — where profiles are kept.
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait ProfileRepository: Send + Sync {
@@ -113,7 +113,7 @@ pub trait ProfileRepository: Send + Sync {
     /// PFL-012 / PFL-014 — the profile in use: the default profile until another is chosen,
     /// or when the chosen one no longer exists.
     async fn in_use(&self) -> Result<String>;
-    /// PFL-032 — makes `id` the profile in use; nothing is recorded for the sync (SYN-023).
+    /// PFL-032 — makes `id` the profile in use.
     async fn set_in_use(&self, id: &str) -> Result<()>;
 }
 

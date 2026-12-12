@@ -36,7 +36,7 @@ impl AssetPrice {
         if price <= 0 {
             return Err(AssetError::NotPositive);
         }
-        // SYN-034 — no larger than every device reads.
+        // MKT-021 — no larger than the largest amount.
         if price > crate::shared::domain::amount::LARGEST_AMOUNT {
             return Err(AssetError::PriceOutOfRange);
         }
@@ -198,8 +198,7 @@ pub trait AssetPriceRepository: Send + Sync {
     async fn delete(&self, asset_id: &str, date: &str) -> Result<()>;
     /// MKT-230 — makes `splits` the reported splits of `asset_id` dated from `from` on, in
     /// one transaction: an unchanged split writes nothing, a changed one is overwritten, one
-    /// no longer reported is removed — an application change each (CFR-016). Returns whether
-    /// anything changed.
+    /// no longer reported is removed. Returns whether anything changed.
     async fn record_reported_splits(
         &self,
         asset_id: &str,
@@ -266,10 +265,9 @@ mod tests {
         assert_eq!(ap.source, AssetPriceSource::YahooFinance);
     }
 
-    // MKT-021 / SYN-034 — a price passing a billion units, what every device reads, is
-    // refused; one at the limit is recorded.
+    // MKT-021 — a price passing the largest amount is refused; one at the limit is recorded.
     #[test]
-    fn new_rejects_a_price_past_what_every_device_reads() {
+    fn new_rejects_a_price_past_the_largest_amount() {
         use crate::shared::domain::amount::LARGEST_AMOUNT;
         let price = |price| {
             AssetPrice::new(

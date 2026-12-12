@@ -9,8 +9,8 @@ pub enum CurrencyError {
     /// The rate value is zero or negative (FXR-021).
     #[error("Rate must be strictly positive")]
     NotPositive,
-    /// Rate passes a trillion, what every device reads (FXR-021, SYN-034).
-    #[error("Rate is larger than every device reads")]
+    /// Rate passes a trillion (FXR-021).
+    #[error("Rate is larger than a trillion")]
     RateOutOfRange,
 
     /// The rate value is not a finite floating-point number (FXR-021). Raised

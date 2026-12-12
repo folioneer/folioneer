@@ -433,7 +433,7 @@ mod task_tests {
             .returning(|symbol| match symbol {
                 "NODATA" => Ok(None),
                 "DOWN" => Err(anyhow::anyhow!("unreachable")),
-                // SYN-034 — past what every device reads: the factory refuses it.
+                // MKT-021 — past the largest amount: the factory refuses it.
                 "HUGE" => Ok(Some(Quote {
                     price: crate::shared::domain::amount::LARGEST_AMOUNT + 1,
                     date: None,

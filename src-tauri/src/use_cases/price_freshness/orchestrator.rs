@@ -16,8 +16,8 @@ use crate::use_cases::shared::price_fetch_log::PriceFetchLogRepository;
 /// The two figures behind the header's price item (MKT-202).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct PriceFreshness {
-    /// Date (`YYYY-MM-DD`) of the newest price recorded for a currently held asset,
-    /// whichever device recorded it (MKT-200); `None` without a held, priced asset.
+    /// Date (`YYYY-MM-DD`) of the newest price recorded for a currently held asset
+    /// (MKT-200); `None` without a held, priced asset.
     pub newest_price_date: Option<String>,
     /// Local wall-clock moment (`YYYY-MM-DDTHH:MM:SS`) this installation last fetched
     /// prices, in the app or by a scheduled download (MKT-201); `None` if it never did.

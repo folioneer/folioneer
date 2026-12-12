@@ -15,15 +15,13 @@ SPEC.loader.exec_module(dev_seed)
 
 
 def make_installed_database(folder):
-    """A database shaped like the installed application's: data, a sync membership, a daily fetch."""
+    """A database shaped like the installed application's: data and a daily fetch."""
     folder.mkdir(parents=True)
     connection = sqlite3.connect(folder / "portfolio")
     connection.executescript(
         """
         CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL);
         INSERT INTO accounts VALUES ('a1', 'Brokerage');
-        CREATE TABLE sync_device (id INTEGER PRIMARY KEY, device_id TEXT NOT NULL);
-        INSERT INTO sync_device VALUES (1, 'PHIL02');
         CREATE TABLE scheduled_fetch_configuration (id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL);
         INSERT INTO scheduled_fetch_configuration VALUES (1, 1);
         """
@@ -78,11 +76,6 @@ class SeedTest(unittest.TestCase):
             [("Brokerage",), ("Life insurance",)],
         )
         self.assertEqual(fingerprint(self.installed), before)
-
-    def test_the_copy_is_no_longer_a_member_of_the_sync_folder(self):
-        dev_seed.seed(self.installed, self.development, replace=False)
-
-        self.assertEqual(self.query("SELECT COUNT(*) FROM sync_device"), [(0,)])
 
     def test_the_copy_has_the_daily_fetch_disabled(self):
         dev_seed.seed(self.installed, self.development, replace=False)

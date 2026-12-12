@@ -17,7 +17,6 @@ use async_trait::async_trait;
 use iso_currency::Currency;
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use sqlx::SqliteConnection;
 use std::collections::BTreeSet;
 use std::result::Result as StdResult;
 use std::str::FromStr;
@@ -55,7 +54,7 @@ pub enum AccountChange {
 
 /// TRF-022 — a cost in the sending account's currency, converted at `exchange_rate`
 /// (micro-units) into the receiving account's, rounded down; held at i64's end, never
-/// wrapped, so a cost past the limit is refused as one (SYN-034).
+/// wrapped, so a cost past the limit is refused as one (TRX-020).
 pub fn converted_cost(cost: i64, exchange_rate: i64) -> i64 {
     crate::shared::domain::amount::saturate(cost as i128 * exchange_rate as i128 / 1_000_000)
 }
@@ -239,22 +238,20 @@ pub struct Account {
     /// available on this account (FEE-075). New accounts start disabled.
     pub management_fees_enabled: bool,
     /// ACC-041 — the account's own country (ISO 3166-1 alpha-2), when it differs from the
-    /// portfolio's; read as absent from a change written before it existed.
+    /// portfolio's.
     #[serde(default)]
     pub country: Option<String>,
     /// ACC-043 — the identifier of the tax wrapper the account sits in (ACC-040).
     #[serde(default)]
     pub wrapper: Option<String>,
-    /// CBM-010 — how the account sets the cost of the units that leave it; read as the
-    /// weighted average from a change written before it existed (CBM-012).
+    /// CBM-010 — how the account sets the cost of the units that leave it.
     #[serde(default)]
     pub cost_basis_method: CostBasisMethod,
-    /// PFL-010 — the profile the account belongs to; read as the default profile from a
-    /// change written before profiles existed (PFL-060).
+    /// PFL-010 — the profile the account belongs to.
     #[serde(default = "default_profile_id")]
     pub profile_id: String,
-    /// ACC-050 — whose name the account is in: free text, none when unset; read as none from a
-    /// change written before it existed (SYN-035). No figure reads it (ACC-052).
+    /// ACC-050 — whose name the account is in: free text, none when unset. No figure
+    /// reads it (ACC-052).
     #[serde(default)]
     pub holder: Option<String>,
     /// Holdings owned by this account. Populated only in aggregate load — excluded from bindings.
@@ -401,7 +398,7 @@ impl Account {
 
     /// ACC-041/043 — the account with its country and wrapper, both optional: a country is two
     /// upper-case letters; a wrapper is one the lists hold, for an account of any country, or
-    /// `stored_wrapper` — the one the account already has, kept though this device's lists do
+    /// `stored_wrapper` — the one the account already has, kept though the lists do
     /// not know it (ACC-040). A blank value is none.
     pub fn classified(
         mut self,
@@ -511,8 +508,8 @@ impl Account {
         &self.pending_changes
     }
 
-    /// SYN-034 — every figure the pending changes would store, those the replay computes
-    /// included (a realized P&L, a cost moved, a unit cost), within what every device reads.
+    /// TRX-020 — every figure the pending changes would store, those the replay computes
+    /// included (a realized P&L, a cost moved, a unit cost), within the largest amount.
     pub fn written_figures_within_limit(&self) -> StdResult<(), AccountError> {
         use crate::shared::domain::amount::LARGEST_AMOUNT;
         let beyond = |figure: i64| figure.unsigned_abs() > LARGEST_AMOUNT.unsigned_abs();
@@ -1875,7 +1872,7 @@ impl Account {
     /// CBM-030 — the account on `method`: every holding replayed under it and every sale's
     /// and write-off's realized P&L refreshed; the transfers out are re-costed by
     /// `restate_transfers_out`, which the caller follows (TRF-025). The replay tolerates a
-    /// ledger a merge left inconsistent (CFR-042): the quantities do not move (CBM-026).
+    /// ledger already inconsistent: the quantities do not move (CBM-026).
     /// The method it has already changes nothing (CBM-031).
     pub fn change_cost_basis_method(&mut self, method: CostBasisMethod) -> Result<()> {
         if self.cost_basis_method == method {
@@ -2689,8 +2686,8 @@ impl Account {
     /// definition. CSH-013 — the Cash Holding persists for the account's lifetime: unlike
     /// other holdings (TRX-034) it is never deleted by transaction cleanup; it stays at
     /// quantity 0 when the account holds no cash and is removed only with the account.
-    /// Enforced, the holding is validated like any local write; tolerated (a synced
-    /// ledger, CFR-042), an overdrawn balance is kept as the arithmetic says.
+    /// Enforced, the holding is validated like any write; tolerated, an overdrawn
+    /// balance is kept as the arithmetic says.
     fn upsert_cash_holding(
         &mut self,
         running: i64,
@@ -2770,8 +2767,8 @@ impl Account {
         self.replay_holding(asset_id, transactions, Invariants::Enforced)
     }
 
-    /// `recalculate_holding` with the holding invariants either enforced (every local write)
-    /// or tolerated (a synced ledger, CFR-042): tolerated, a sell beyond the position drives
+    /// `recalculate_holding` with the holding invariants either enforced (every write)
+    /// or tolerated (a change of method, a day's rows tried): tolerated, a sell beyond the position drives
     /// the quantity negative, a withdrawal beyond the balance overdraws it, and a split on a
     /// closed or collapsing position leaves the quantity as the arithmetic says.
     fn replay_holding(
@@ -2804,7 +2801,7 @@ impl Account {
         let pnl_map = replayed.pnl_map;
         let carried = replayed.carried;
 
-        // TRX-024C — a holding past what storage holds is refused; a merged ledger stands at it.
+        // TRX-024C — a holding past what storage holds is refused; tolerated, it stands at it.
         let quantity = match i64::try_from(total_quantity) {
             Ok(quantity) => quantity,
             Err(_) if enforced => return Err(AccountError::QuantityOutOfRange.into()),
@@ -2834,7 +2831,7 @@ impl Account {
                 total_realized_pnl,
                 last_sold_date,
             )?,
-            // CFR-042 — a negative quantity is the inconsistency itself, kept as it stands.
+            // A negative quantity is the inconsistency itself, kept as it stands.
             (Invariants::Tolerated, id) => Holding::restore(
                 id.unwrap_or_else(|| Uuid::new_v4().to_string()),
                 self.id.clone(),
@@ -2854,8 +2851,7 @@ impl Account {
     /// P&L and last sale date, and for each sale and write-off its realized P&L and for each
     /// transfer out the cost it moved, by id (TRF-020/023). `enforced`, a sale, a fee or a
     /// transfer beyond the position, a split on a closed position or one that collapses it
-    /// is refused (SEL-030/031, FEE-027, SPL-012/021); otherwise the arithmetic stands
-    /// (CFR-042).
+    /// is refused (SEL-030/031, FEE-027, SPL-012/021); otherwise the arithmetic stands.
     fn replay_pair(
         transactions: &[&Transaction],
         method: CostBasisMethod,
@@ -3058,7 +3054,7 @@ impl Account {
     ) -> HoldingSnapshot {
         // The cash line has one computation, over every transaction of the account that
         // moves cash; its unit is its own, so its average price is 1. Like every as-of
-        // read it reports 0 for a balance a merged ledger left negative (CFR-042).
+        // read it reports 0 for a negative balance.
         if crate::core::cash::is_cash_asset(asset_id) {
             return HoldingSnapshot {
                 quantity: Self::cash_balance_as_of(transactions, as_of),
@@ -3107,8 +3103,7 @@ impl Account {
     }
 
     /// CBM-034 — the lots of the account's holding of `asset_id`, every one, oldest first;
-    /// none under the weighted average. Read over a history a merge may have left
-    /// inconsistent (CFR-042): nothing is refused.
+    /// none under the weighted average. Nothing is refused.
     pub fn lots_of(&self, asset_id: &str) -> Vec<HoldingLot> {
         // CBM-034A — the cash line is its own unit: it has no lot.
         if crate::core::cash::is_cash_asset(asset_id) {
@@ -3147,8 +3142,7 @@ impl Account {
 
     /// EXP-026 — for every sale, write-off and transfer out among an account's `transactions`,
     /// under its `method`, the lots it took,
-    /// oldest first; none under the weighted average. Read over a history a merge may have
-    /// left inconsistent (CFR-042): nothing is refused.
+    /// oldest first; none under the weighted average. Nothing is refused.
     pub fn removal_lots_in(
         transactions: &[Transaction],
         method: CostBasisMethod,
@@ -3531,7 +3525,7 @@ impl Account {
         let numerator = securities_amount * MICRO * QUANTITY_UNIT;
         let denominator = quantity as i128 * exchange_rate as i128;
         let rounded = (numerator + denominator / 2) / denominator;
-        // TRX-020 — no larger than every device reads (SYN-034).
+        // TRX-020 — no larger than the largest amount.
         if rounded > crate::shared::domain::amount::LARGEST_AMOUNT as i128 {
             return Err(AccountError::UnitPriceOutOfRange);
         }
@@ -3636,7 +3630,7 @@ impl Account {
         );
         let mut replayed = self.clone();
         replayed.apply_split(split)?;
-        // SYN-034 — refused as recording refuses a split whose average passes the limit.
+        // TRX-020 — refused as recording refuses a split whose average passes the limit.
         replayed.written_figures_within_limit()?;
         let after = Self::holding_snapshot_as_of(
             &replayed.transactions,
@@ -3665,7 +3659,7 @@ impl Account {
         vwap_before_sell: i64,
         sold_quantity: i64,
     ) -> i64 {
-        // Held at i64's end, never wrapped, so a P&L past the limit is refused (SYN-034).
+        // Held at i64's end, never wrapped, so a P&L past the limit is refused (TRX-020).
         let cost_basis = vwap_before_sell as i128 * sold_quantity as i128 / QUANTITY_UNIT;
         crate::shared::domain::amount::saturate(total_sell_amount as i128 - cost_basis)
     }
@@ -3756,8 +3750,6 @@ pub trait AccountRepository: Send + Sync {
     /// PFL-021 — the profile a new account goes into: `given` when it exists, the profile in use
     /// when none is given (PFL-012, PFL-014); `None` for an unknown `given`.
     async fn profile_for_new_account(&self, given: Option<String>) -> Result<Option<String>>;
-    /// PFL-060 — removes a profile, on `conn`; never the default one. A no-op when absent.
-    async fn remove_profile(&self, conn: &mut SqliteConnection, id: &str) -> Result<()>;
 }
 
 /// Test-only convenience helpers for cash recording. Production code composes
@@ -3805,35 +3797,6 @@ impl Account {
 mod tests {
     use super::*;
     use crate::shared::domain::quantity::from_surface;
-
-    // SYN-038 / ACC-041 — an account change written before data format version 4 carries no
-    // country and no wrapper: it is read with neither.
-    #[test]
-    fn syn_038_an_account_written_before_version_4_reads_with_no_country_or_wrapper() {
-        let account: Account = serde_json::from_str(
-            r#"{"id":"a1","name":"PEA","bank_name":"","currency":"EUR",
-                "update_frequency":"ManualMonth","management_fees_enabled":false}"#,
-        )
-        .expect("a version 3 account change");
-        assert_eq!((account.country, account.wrapper), (None, None));
-    }
-
-    // SYN-038 / ACC-004 — an account change written before data format version 8 carries an
-    // update frequency: it is read, the frequency ignored.
-    #[test]
-    fn syn_038_an_account_written_before_version_8_reads_without_its_update_frequency() {
-        let account: Account = serde_json::from_str(
-            r#"{"id":"a1","name":"PEA","bank_name":"","currency":"EUR",
-                "update_frequency":"ManualYear","management_fees_enabled":true,
-                "country":"FR","wrapper":"PEA"}"#,
-        )
-        .expect("a version 7 account change");
-        assert_eq!(account.name, "PEA");
-        assert!(account.management_fees_enabled);
-        assert!(!serde_json::to_string(&account)
-            .expect("serialised")
-            .contains("update_frequency"));
-    }
 
     fn micro(v: i64) -> i64 {
         v * 1_000_000
@@ -4333,7 +4296,7 @@ mod tests {
         assert_eq!(tx.realized_pnl, Some(micro(40)));
     }
 
-    // SYN-034 — a converted cost and a realized P&L past i64 are held at its end, never
+    // TRX-020 — a converted cost and a realized P&L past i64 are held at its end, never
     // wrapped into a figure that would pass the limit.
     #[test]
     fn a_converted_cost_and_a_realized_pnl_never_wrap() {
@@ -6918,7 +6881,7 @@ mod tests {
     }
 
     // DIV-040 / DIV-045B (#774) — a dividend already dated before its asset was first held
-    // (a change from another computer) is judged on its new date when it is corrected;
+    // (a ledger already so) is judged on its new date when it is corrected;
     // another one left so does not refuse a change to another transaction.
     #[test]
     fn div_040_a_dividend_already_before_any_holding_is_judged_on_its_new_date() {
@@ -8402,10 +8365,10 @@ mod tests {
     }
 }
 
-/// An account holding two assets, a synced ledger, and the day an as-of read stops on:
+/// An account holding two assets, an inconsistent ledger, and the day an as-of read stops on:
 /// what the tests of one asset in one account do not see.
 #[cfg(test)]
-mod two_asset_and_synced_ledger_tests {
+mod two_asset_and_inconsistent_ledger_tests {
     use super::*;
     use crate::shared::domain::quantity::from_surface;
 
@@ -8428,7 +8391,7 @@ mod two_asset_and_synced_ledger_tests {
         )
     }
 
-    // SYN-034 — a figure a write would store past what every device reads — a realized P&L,
+    // TRX-020 — a figure a write would store past the largest amount — a realized P&L,
     // a cost moved, a unit cost, a holding's average or realized total — is refused before
     // it is written; at the limit it stands.
     #[test]
@@ -8486,8 +8449,8 @@ mod two_asset_and_synced_ledger_tests {
         );
     }
 
-    // SYN-034 / SPL-062 — a reverse split that would push the average past what every device
-    // reads is refused by the draft check as recording refuses it.
+    // TRX-020 / SPL-062 — a reverse split that would push the average past the largest amount
+    // is refused by the draft check as recording refuses it.
     #[test]
     fn a_split_draft_pushing_the_average_past_the_limit_is_refused() {
         let mut acc = account();
@@ -8545,8 +8508,8 @@ mod two_asset_and_synced_ledger_tests {
         .clone()
     }
 
-    /// A transaction as another device recorded it.
-    fn synced(
+    /// A transaction as the ledger holds it, unchecked.
+    fn held(
         asset: &str,
         kind: TransactionType,
         date: &str,
@@ -8903,11 +8866,11 @@ mod two_asset_and_synced_ledger_tests {
         );
     }
 
-    // CFR-042 — an as-of read of a ledger whose sale has nothing behind it holds nothing;
+    // An as-of read of a ledger whose sale has nothing behind it holds nothing;
     // the average cost of nothing is zero, so the whole proceeds are profit
     #[test]
     fn an_as_of_read_of_a_sale_with_nothing_behind_it_does_not_divide_by_zero() {
-        let sale = synced(A, TransactionType::Sell, "2024-01-03", 5, 150);
+        let sale = held(A, TransactionType::Sell, "2024-01-03", 5, 150);
 
         let read = Account::reconstruct_holding_as_of(
             &[sale],
@@ -9008,10 +8971,10 @@ mod preview_trade_tests {
             .expect("three satoshis");
         assert_eq!(account.holding_quantity("btc"), 300);
 
-        let synced = serde_json::to_string(account.transactions.first().expect("recorded"))
-            .expect("written");
-        let read: Transaction = serde_json::from_str(&synced).expect("read");
-        assert_eq!(read.quantity, 300);
+        assert_eq!(
+            account.transactions.first().expect("recorded").quantity,
+            300
+        );
 
         account
             .sell_holding(
@@ -9738,30 +9701,6 @@ mod carried_lots_tests {
             dates(transfer_in().with_carried_lots(short)),
             [("2024-04-01".to_string(), units(12), 1_600)]
         );
-    }
-
-    // CBM-024 (f) / SYN-038 — a transaction change written before data format 19 has no
-    // lots: it reads as carrying none.
-    #[test]
-    fn cbm_024_a_change_of_an_earlier_format_carries_no_lot() {
-        let mut written = serde_json::to_value(
-            row(
-                "in",
-                TransactionType::TransferIn,
-                "2024-04-01",
-                units(1),
-                100,
-            )
-            .with_carried_lots(vec![lot("2024-02-01", units(1), 100)]),
-        )
-        .expect("written");
-        written
-            .as_object_mut()
-            .expect("an object")
-            .remove("carried_lots");
-        let read: Transaction = serde_json::from_value(written).expect("read");
-        assert!(read.carried_lots.is_empty());
-        assert!(!read.carries_its_lots());
     }
 
     // CBM-024 (b) — converted lots add up to the converted cost, what the roundings leave

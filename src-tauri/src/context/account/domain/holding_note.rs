@@ -79,7 +79,7 @@ impl HoldingNote {
         }
         match (threshold_price, threshold_direction) {
             (Some(price), Some(_)) if price <= 0 => return Err(AccountError::ThresholdNotPositive),
-            // SYN-034 — no larger than every device reads.
+            // HNO-011 — no larger than the largest amount.
             (Some(price), Some(_)) => super::transaction::Transaction::ensure_amount(price)?,
             (None, None) => {}
             _ => return Err(AccountError::ThresholdIncomplete),
@@ -137,8 +137,7 @@ pub trait HoldingNoteRepository: Send + Sync {
     async fn upsert(&self, note: &HoldingNote) -> Result<()>;
     /// Deletes the note for the (account, asset) pair. No-op if absent (HNO-021).
     async fn delete(&self, account_id: &str, asset_id: &str) -> Result<()>;
-    /// Deletes every one of the account's notes inside `unit`, each with its change
-    /// (ADR-006).
+    /// Deletes every one of the account's notes inside `unit` (ADR-006).
     async fn delete_all_of_account_in(&self, unit: &mut UnitOfWork, account_id: &str)
         -> Result<()>;
     /// Fetches all notes of one account (HNO-040).
@@ -195,10 +194,9 @@ mod tests {
         assert!(make_note(&boundary, None, None).is_ok());
     }
 
-    // HNO-011 / SYN-034 — an alarm threshold is a price: past what every device reads it
-    // is refused.
+    // HNO-011 — an alarm threshold is a price: past the largest amount it is refused.
     #[test]
-    fn a_threshold_past_what_every_device_reads_is_rejected() {
+    fn a_threshold_past_the_largest_amount_is_rejected() {
         let largest = crate::shared::domain::amount::LARGEST_AMOUNT;
         assert!(matches!(
             make_note("n", Some(largest + 1), Some(ThresholdDirection::Above)),

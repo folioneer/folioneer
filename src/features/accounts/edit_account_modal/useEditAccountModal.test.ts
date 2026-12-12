@@ -188,7 +188,7 @@ describe("useEditAccountModal — country and wrapper (ACC-043, ACC-044)", () =>
     mockUpdateAccount.mockReset();
   });
 
-  // A rename sends the stored country and wrapper back, a wrapper this device's lists do not
+  // A rename sends the stored country and wrapper back, a wrapper the lists do not
   // know included, so the edit keeps them.
   it("sends the stored country and wrapper back with a rename", async () => {
     const planned: Account = { ...mockAccount, country: "ES", wrapper: "es_plan" };

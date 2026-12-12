@@ -1,9 +1,8 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-/// A split the price provider reports for an asset (MKT-230): an observation kept and
-/// synced like an asset price (SYN-021, CFR-050), identified by `(asset_id, date)`. It
-/// changes no holding, price or transaction by itself.
+/// A split the price provider reports for an asset (MKT-230): an observation,
+/// identified by `(asset_id, date)`. It changes no holding, price or transaction by itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct ReportedSplit {
     /// ID of the asset the provider reports the split for.

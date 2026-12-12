@@ -13,7 +13,7 @@ mod uk;
 mod us;
 
 /// CBM-010 — how an account sets the cost of the units that leave it: their weighted
-/// average, or the first acquired first. Stored and synced by its name.
+/// average, or the first acquired first. Stored by its name.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize, specta::Type,
 )]

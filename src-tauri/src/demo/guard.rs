@@ -40,7 +40,7 @@ const READS_OF_THE_DEMO: &[&str] = &[
 
 /// What reads no portfolio, or acts on this computer and the user's portfolio only: the
 /// demo's own commands, this build and its update, the log, and this computer's settings
-/// (DEM-023) — the External provider, the scheduled fetch, AI agents allowed, the sync.
+/// (DEM-023) — the External provider, the scheduled fetch, AI agents allowed.
 const OUTSIDE_THE_DEMO: &[&str] = &[
     "get_demo_state",
     // FST-021 — the first steps are always the user's portfolio's.
@@ -60,17 +60,6 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
     "configure_scheduled_fetch",
     "get_agent_connection_state",
     "set_agents_allowed",
-    "get_sync_status",
-    "inspect_sync_folder",
-    "enable_sync",
-    "start_sync_over",
-    "change_sync_folder",
-    "sync_now",
-    "resume_sync",
-    "pause_sync",
-    "leave_sync",
-    "rename_sync_device",
-    "dismiss_conflict_notice",
 ];
 
 /// Whether `command`, called with `arguments`, runs while the demo is open.

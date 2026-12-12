@@ -16,7 +16,7 @@ impl ProfileMoveUseCase {
 
     /// PFL-031 / PFL-022 / PFL-033 — an unknown profile is rejected; the account service
     /// checks the account, its name in the destination and its transfers. An account whose
-    /// profile is removed meanwhile reads as the default one (PFL-061).
+    /// profile is removed meanwhile reads as the default one.
     pub async fn move_account(
         &self,
         account_id: &str,

@@ -192,26 +192,25 @@ mod tests {
         assert_eq!(got.source, CurrencyRateSource::Manual);
     }
 
-    // FXR-025/ADR-012 — upsert_rate overwrites by (from, to, date) regardless of source
+    // FXR-025, ADR-012 — the last rate written for a pair and a day is the one kept, whether
+    // a typed one follows a fetched one or the reverse.
     #[tokio::test]
-    async fn upsert_rate_overwrites_same_key() {
-        let repo = SqliteCurrencyRateRepository::new(setup_pool().await);
-        repo.upsert_rate(rate("2026-01-01", 920_000, CurrencyRateSource::Frankfurter))
-            .await
-            .unwrap();
-        repo.upsert_rate(rate("2026-01-01", 950_000, CurrencyRateSource::Manual))
-            .await
-            .unwrap();
+    async fn adr_012_the_latest_rate_wins_whatever_the_source() {
+        use CurrencyRateSource::{Frankfurter, Manual};
+        for (first, second) in [(Frankfurter, Manual), (Manual, Frankfurter)] {
+            let repo = SqliteCurrencyRateRepository::new(setup_pool().await);
+            repo.upsert_rate(rate("2026-01-01", 920_000, first.clone()))
+                .await
+                .unwrap();
+            repo.upsert_rate(rate("2026-01-01", 950_000, second.clone()))
+                .await
+                .unwrap();
 
-        let got = repo
-            .get_by_key("USD", "EUR", "2026-01-01")
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(got.rate, 950_000);
-        assert_eq!(got.source, CurrencyRateSource::Manual);
-        let all = repo.list_rates_for_pair("USD", "EUR").await.unwrap();
-        assert_eq!(all.len(), 1, "overwrite, not append");
+            let all = repo.list_rates_for_pair("USD", "EUR").await.unwrap();
+            assert_eq!(all.len(), 1, "overwrite, not append");
+            assert_eq!(all[0].rate, 950_000, "{second:?} after {first:?}");
+            assert_eq!(all[0].source, second);
+        }
     }
 
     // FXR-053 — delete_rate removes the row

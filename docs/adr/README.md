@@ -16,8 +16,9 @@ written before this rule have neither.
 what was chosen and why, never how it is implemented; then its row below. An ADR is never
 deleted: a new one supersedes it, and only the old one's `Status` line and index row
 change; an ADR already superseded is not superseded again (the newer one is). The `Status`
-is `Accepted`, `Accepted — supersedes ADR-{NNN}` or `Superseded by ADR-{NNN}`; a tentative
-decision stays an open question in its spec.
+is `Accepted`, `Accepted — supersedes ADR-{NNN}`, `Superseded by ADR-{NNN}` or, when the owner
+removes the feature it served and nothing takes its place, `Superseded by the removal of
+{feature} (#{issue})`; a tentative decision stays an open question in its spec.
 
 ```markdown
 # ADR {NNN} — {Decision Title}
@@ -57,7 +58,7 @@ decision stays an open question in its spec.
 | [ADR-014](014-price-refresh-lock-scope-exclusion.md)                                     | Per-Asset Price-Refresh Lock via Fetch-Scope Exclusion                                                | Accepted                                                 |
 | [ADR-017](017-yahoo-finance-keyless-price-source.md)                                     | Yahoo Finance is the Sole Keyless Price Source; No API Keys                                           | Superseded by ADR-021                                    |
 | [ADR-018](018-lazy-catch-up-management-fee-generation.md)                                | Lazy Catch-Up Generation for Recurring Management Fees                                                | Accepted                                                 |
-| [ADR-019](019-per-device-change-log-multi-device-sync.md)                                | Per-Device Change Log for Multi-Device Sync                                                           | Accepted                                                 |
+| [ADR-019](019-per-device-change-log-multi-device-sync.md)                                | Per-Device Change Log for Multi-Device Sync                                                           | Superseded by the removal of multi-device sync (#1073)   |
 | [ADR-020](020-one-extension-file-per-build.md)                                           | One Extension File Decides a Build's External Data Sources and Update Channel                         | Accepted                                                 |
 | [ADR-021](021-withdraw-the-keyless-price-source.md)                                      | Withdraw the Keyless Price Source Decision                                                            | Superseded by ADR-024                                    |
 | [ADR-022](022-withdraw-the-code-organisation-decisions.md)                               | Withdraw the Code-Organisation Decisions into the Rules                                               | Accepted — supersedes ADR-003, ADR-004, ADR-005, ADR-007 |

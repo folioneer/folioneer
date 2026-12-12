@@ -1,8 +1,7 @@
 /**
  * E2E tests — Header price item (TODO-023, MKT-200/202/203)
  *
- * Todo entry: TODO-023 — the header says which "sync" it is about and shows the price update
- * beside it.
+ * Todo entry: TODO-023 — the header shows how recent the prices are.
  *
  * What this file proves on the real app:
  *   - the header carries the price item (MKT-202)

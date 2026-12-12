@@ -578,7 +578,7 @@ async getReferenceCurrency() : Promise<Result<ReferenceCurrency, CurrencyError>>
 }
 },
 /**
- * GPF-011 / FXR-123 / FXR-126 — chooses the reference currency, an ISO 4217 code; synced.
+ * GPF-011 / FXR-123 / FXR-126 — chooses the reference currency, an ISO 4217 code.
  */
 async setReferenceCurrency(currency: string) : Promise<Result<null, CurrencyError>> {
     try {
@@ -589,7 +589,7 @@ async setReferenceCurrency(currency: string) : Promise<Result<null, CurrencyErro
 }
 },
 /**
- * ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters; synced. The
+ * ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters. The
  * window's only: no AI agent tool nor command line sets it (ACC-041G).
  */
 async setPortfolioCountry(country: string) : Promise<Result<null, CurrencyError>> {
@@ -1625,8 +1625,8 @@ event: "event"
 /** user-defined constants **/
 
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
-export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
+export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 
 /** user-defined types **/
 
@@ -1662,7 +1662,7 @@ currency: string;
 management_fees_enabled: boolean; 
 /**
  * ACC-041 — the account's own country (ISO 3166-1 alpha-2), when it differs from the
- * portfolio's; read as absent from a change written before it existed.
+ * portfolio's.
  */
 country?: string | null; 
 /**
@@ -1670,18 +1670,16 @@ country?: string | null;
  */
 wrapper?: string | null; 
 /**
- * CBM-010 — how the account sets the cost of the units that leave it; read as the
- * weighted average from a change written before it existed (CBM-012).
+ * CBM-010 — how the account sets the cost of the units that leave it.
  */
 cost_basis_method?: CostBasisMethod; 
 /**
- * PFL-010 — the profile the account belongs to; read as the default profile from a
- * change written before profiles existed (PFL-060).
+ * PFL-010 — the profile the account belongs to.
  */
 profile_id?: string; 
 /**
- * ACC-050 — whose name the account is in: free text, none when unset; read as none from a
- * change written before it existed (SYN-035). No figure reads it (ACC-052).
+ * ACC-050 — whose name the account is in: free text, none when unset. No figure
+ * reads it (ACC-052).
  */
 holder?: string | null }
 /**
@@ -1819,8 +1817,8 @@ export type AccountError =
 { code: "ArchivedAssetSell" } | 
 /**
  * A price, a rate, fees, a total, a dividend's amount, a split's factor, a note's
- * threshold, or a figure the replay computes from them passes a trillion, what every
- * device reads (TRX-020, HNO-011, SYN-034).
+ * threshold, or a figure the replay computes from them passes a trillion (TRX-020,
+ * HNO-011).
  */
 { code: "AmountOutOfRange" } | 
 /**
@@ -2374,8 +2372,8 @@ ytd_performance_pct: number | null;
  */
 outdated_price_count: number; 
 /**
- * AGT-069 — the agent and the session that created the account on this computer; none
- * for an account the owner created, or one created on another computer.
+ * AGT-069 — the agent and the session that created the account; none for an
+ * account the owner created.
  */
 created_by: AgentRecording | null }
 /**
@@ -2790,7 +2788,7 @@ export type AssetError =
  */
 { code: "NotPositive" } | 
 /**
- * Price passes a trillion units, what every device reads (MKT-021, SYN-034).
+ * Price passes a trillion units (MKT-021).
  */
 { code: "PriceOutOfRange" } | 
 /**
@@ -3340,7 +3338,7 @@ reason: WriteOffReason;
 note: string | null }
 /**
  * CBM-010 — how an account sets the cost of the units that leave it: their weighted
- * average, or the first acquired first. Stored and synced by its name.
+ * average, or the first acquired first. Stored by its name.
  */
 export type CostBasisMethod = 
 /**
@@ -3534,7 +3532,7 @@ export type CurrencyError =
  */
 { code: "NotPositive" } | 
 /**
- * Rate passes a trillion, what every device reads (FXR-021, SYN-034).
+ * Rate passes a trillion (FXR-021).
  */
 { code: "RateOutOfRange" } | 
 /**
@@ -4021,8 +4019,7 @@ export type Event =
  */
 { type: "CurrencyRateUpdated" } | 
 /**
- * A currency pair was declared or removed — by this device (FXR-054) or applied from
- * another one (SYN-064).
+ * A currency pair was declared (FXR-054).
  */
 { type: "CurrencyPairUpdated" } | 
 /**
@@ -4039,8 +4036,7 @@ export type Event =
  */
 { type: "ProfileUpdated" } | 
 /**
- * A holding note was written or deleted — by this device (HNO-020/021) or applied from
- * another one (SYN-064).
+ * A holding note was written or deleted (HNO-020/021).
  */
 { type: "HoldingNoteUpdated" } | 
 /**
@@ -4178,7 +4174,7 @@ active: boolean;
 /**
  * The last completed period boundary that was applied, as ISO date (FEE-043).
  * None when no periods have been applied yet. A derived read of the schedule's
- * `FeeCatchUpPosition` (CFR-044); never written through the schedule itself.
+ * `FeeCatchUpPosition`; never written through the schedule itself.
  */
 last_applied_period: string | null }
 /**
@@ -5691,8 +5687,8 @@ export type PriceFetchFailuresError =
  */
 export type PriceFreshness = { 
 /**
- * Date (`YYYY-MM-DD`) of the newest price recorded for a currently held asset,
- * whichever device recorded it (MKT-200); `None` without a held, priced asset.
+ * Date (`YYYY-MM-DD`) of the newest price recorded for a currently held asset
+ * (MKT-200); `None` without a held, priced asset.
  */
 newest_price_date: string | null; 
 /**
@@ -6778,7 +6774,7 @@ export type ThresholdDirection =
 "Above"
 /**
  * A transaction as a surface reads it: its fields, with `quantity` as decimal text
- * (TRX-024A, TRX-024B). `Transaction` itself is what storage and a sync change hold.
+ * (TRX-024A, TRX-024B). `Transaction` itself is what storage holds.
  */
 export type Transaction = { 
 /**
@@ -7251,7 +7247,7 @@ to_account_id: string;
  */
 asset_id: string; 
 /**
- * The day of the transfer: the transfer in's (TRF-032).
+ * The day of the transfer: the transfer in's (TRF-060).
  */
 date: string; 
 /**

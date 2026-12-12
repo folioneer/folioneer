@@ -48,8 +48,7 @@ pub enum Event {
     },
     /// A currency rate was recorded, updated, or deleted (FXR-026/052/053/074).
     CurrencyRateUpdated,
-    /// A currency pair was declared or removed — by this device (FXR-054) or applied from
-    /// another one (SYN-064).
+    /// A currency pair was declared (FXR-054).
     CurrencyPairUpdated,
     /// The reference currency was chosen (FXR-126): every total re-reads in it.
     ReferenceCurrencyUpdated,
@@ -58,8 +57,7 @@ pub enum Event {
     PortfolioCountryUpdated,
     /// PFL-034 — a profile was created, renamed or removed, or the profile in use changed.
     ProfileUpdated,
-    /// A holding note was written or deleted — by this device (HNO-020/021) or applied from
-    /// another one (SYN-064).
+    /// A holding note was written or deleted (HNO-020/021).
     HoldingNoteUpdated,
     /// A fee schedule was created, updated, paused, reactivated, or deleted (FEE-064).
     FeeScheduleUpdated,

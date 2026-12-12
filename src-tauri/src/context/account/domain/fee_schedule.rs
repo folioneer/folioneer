@@ -64,7 +64,7 @@ impl FeeFrequency {
 
 /// FEE-048 — the deterministic identity of a generated deduction: derived from the holding
 /// it charges (account, asset) and its period boundary, never from the schedule's own id, so
-/// two devices generating the same period converge on one transaction record (CFR-034/043).
+/// a period generated twice is one transaction.
 /// One-off deductions (FEE-02x) keep a freshly generated uuid v4 — this function is never
 /// called for them.
 pub fn generated_deduction_id(account_id: &str, asset_id: &str, period_boundary: &str) -> String {
@@ -131,7 +131,7 @@ pub struct FeeSchedule {
     pub active: bool,
     /// The last completed period boundary that was applied, as ISO date (FEE-043).
     /// None when no periods have been applied yet. A derived read of the schedule's
-    /// `FeeCatchUpPosition` (CFR-044); never written through the schedule itself.
+    /// `FeeCatchUpPosition`; never written through the schedule itself.
     pub last_applied_period: Option<String>,
 }
 
@@ -249,15 +249,13 @@ pub trait FeeScheduleRepository: Send + Sync {
     async fn update(&self, schedule: &FeeSchedule) -> Result<()>;
     /// Deletes a fee schedule by (account_id, asset_id). No-op if not found (FEE-062).
     async fn delete_by_account_asset(&self, account_id: &str, asset_id: &str) -> Result<()>;
-    /// Deletes every one of the account's fee schedules inside `unit`, each with its change
-    /// (ADR-006).
+    /// Deletes every one of the account's fee schedules inside `unit` (ADR-006).
     async fn delete_all_of_account_in(&self, unit: &mut UnitOfWork, account_id: &str)
         -> Result<()>;
 }
 
-/// The fee catch-up cursor (FEE-043) as its own synced record (CFR-044, D5): identified by
-/// the schedule's `(account_id, asset_id)` — not a field of `FeeSchedule` — so it can merge
-/// by maximum between devices independently of the schedule's own rank (CFR-016).
+/// The fee catch-up cursor (FEE-043) as a record of its own, identified by the schedule's
+/// `(account_id, asset_id)` — not a field of `FeeSchedule`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct FeeCatchUpPosition {
     /// The account of the schedule this position belongs to.
@@ -269,7 +267,7 @@ pub struct FeeCatchUpPosition {
     pub last_applied_period: String,
 }
 
-/// Interface for fee catch-up position persistence (D5, CFR-044).
+/// Interface for fee catch-up position persistence (FEE-043).
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait FeeCatchUpRepository: Send + Sync {
@@ -282,14 +280,12 @@ pub trait FeeCatchUpRepository: Send + Sync {
     ) -> Result<Option<FeeCatchUpPosition>>;
     /// Fetches every catch-up position of one account.
     async fn get_by_account(&self, account_id: &str) -> Result<Vec<FeeCatchUpPosition>>;
-    /// Merges `incoming` into the stored position by **maximum** (CFR-044): the stored
-    /// `last_applied_period` becomes the later of the stored and incoming values, never
-    /// moving backwards, whatever order changes arrive in.
+    /// Moves the stored position to `incoming` (FEE-043): `last_applied_period` becomes the
+    /// later of the two, never moving backwards.
     async fn upsert(&self, incoming: FeeCatchUpPosition) -> Result<FeeCatchUpPosition>;
     /// Deletes the catch-up position of one (account, asset) pair. No-op if absent.
     async fn delete_by_account_asset(&self, account_id: &str, asset_id: &str) -> Result<()>;
-    /// Deletes every one of the account's catch-up positions inside `unit`, each with its change
-    /// (ADR-006).
+    /// Deletes every one of the account's catch-up positions inside `unit` (ADR-006).
     async fn delete_all_of_account_in(&self, unit: &mut UnitOfWork, account_id: &str)
         -> Result<()>;
 }
@@ -298,8 +294,8 @@ pub trait FeeCatchUpRepository: Send + Sync {
 mod rate_bound_tests {
     use super::*;
 
-    // FEE-048/CFR-034/043 — same (account, asset, period) always yields the same id, so two
-    // devices generating the same period independently converge on one transaction.
+    // FEE-048 — same (account, asset, period) always yields the same id, so a period
+    // generated twice is one transaction.
     #[test]
     fn generated_deduction_id_is_stable_for_the_same_holding_and_period() {
         let first = generated_deduction_id("acc-1", "asset-1", "2026-08-31");

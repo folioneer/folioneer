@@ -151,7 +151,7 @@ impl CostBasis {
     }
 
     /// TRX-030 / CBM-027 — the cost divided by the quantity; none with nothing held. Held at
-    /// i64's end, never wrapped, so a figure past the limit is refused as one (SYN-034).
+    /// i64's end, never wrapped, so a figure past the limit is refused as one (TRX-020).
     pub(crate) fn average_price(&self) -> Option<i64> {
         (self.quantity > 0).then(|| saturate(self.cost / self.quantity))
     }
@@ -299,7 +299,7 @@ impl CostBasis {
     /// the next most recent; `last_takes` holds each lot with its units and the cost it gave.
     pub(crate) fn lower(&mut self, percentage: i64) -> Taken {
         const HUNDRED_PERCENT: i128 = 100_000_000;
-        // A percentage synced from elsewhere is held to its bounds (SHX-010B): never a cost
+        // The percentage is held to its bounds (SHX-010B): never a cost
         // gained, never more than the whole cost moved.
         let percentage = percentage.clamp(0, HUNDRED_PERCENT as i64);
         let average_before = self.average_price().unwrap_or(0);

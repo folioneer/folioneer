@@ -96,7 +96,7 @@ Traditional structural lines create mental friction. We achieve depth through th
 
 - **Do** use `surface-dim` for inactive sidebar states to push them into the background.
 - **Do** lean into `surface-container-highest` for "Active" states in navigation.
-- **Do** prioritize `tertiary` (#765B00) for "Pending" or "Cautionary" notices (a missing price, a sync that needs attention).
+- **Do** prioritize `tertiary` (#765B00) for "Pending" or "Cautionary" notices (a missing price, an agent's request waiting).
 
 ### Don't:
 

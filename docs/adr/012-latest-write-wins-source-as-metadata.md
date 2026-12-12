@@ -39,4 +39,4 @@ Alternatives considered:
 ## Guard
 
 - **Reversal looks like**: a price or rate upsert that skips or prefers a row by its source.
-- **Guard**: test `cfr_050_observations_latest_write_wins_whatever_the_source`.
+- **Guard**: tests `adr_012_the_latest_price_wins_whatever_the_source` and `adr_012_the_latest_rate_wins_whatever_the_source`.

@@ -37,7 +37,7 @@ Reference for handling errors in this codebase. Directive, not historical. Conce
 - **Use-case-specific guard** (cross-BC verdict like `InventoryUnavailable`; orchestrator-level check like `ProcessAlreadyRunning`)
   → variant in `{UseCase}Task` sub-enum (`#[serde(tag = "code")]`), wired into `{UseCase}Error` via `#[from]`. Bare unit variants directly on the `#[serde(untagged)]` composite serialize to `null` on the wire — the sub-enum carries the `code` discriminator.
 
-- **Unexpected catch-all in a use case** (panic-kind; sync infra failure not attributable to a specific BC's database)
+- **Unexpected catch-all in a use case** (panic-kind; an infra failure not attributable to a specific BC's database)
   → variant in the same `{UseCase}Task` sub-enum (e.g. `UnknownError`).
 
 - **Need a payload on the wire?**
