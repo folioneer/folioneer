@@ -3,6 +3,7 @@
     "PR checks (commit-msg hygiene + repo invariants)",
     "quality / Quality",
     "Lanes touched by the diff",
+    "Common rules",
     "reviewer-backend",
     "reviewer-arch",
     "reviewer-frontend",

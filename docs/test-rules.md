@@ -5,8 +5,8 @@
 | Tier                    | What                                | Location                                                             | Mocks?                        |
 | ----------------------- | ----------------------------------- | -------------------------------------------------------------------- | ----------------------------- |
 | Frontend                | Component and hook behavior         | colocated `*.test.ts(x)` next to the file                            | Gateway mocked                |
-| BE Tier 1 — Unit        | Service / orchestrator logic        | inline `#[cfg(test)] mod tests` in the same `.rs` file               | All deps mocked (mockall)     |
-| BE Tier 2 — Repository  | SQL queries and persistence         | inline `#[cfg(test)] mod tests` in the repository `.rs` file         | None — real in-memory SQLite  |
+| BE Tier 1 — Unit        | Service / orchestrator logic        | sibling `<file>_tests.rs`                                            | All deps mocked (mockall)     |
+| BE Tier 2 — Repository  | SQL queries and persistence         | sibling `<file>_tests.rs`                                            | None — real in-memory SQLite  |
 | BE Tier 3 — Integration | Spec-driven end-to-end flows        | `src-tauri/tests/` (separate binary)                                 | None — real services + SQLite |
 | BE Golden               | Pinned figures of a fixed portfolio | `src-tauri/tests/golden_portfolio.rs` + `tests/golden/expected.json` | None — real services + SQLite |
 | Tier 4 — E2E            | WebDriver UI flows                  | `e2e-rules.md` (ephemeral DB, B36)                                   | None                          |
@@ -177,11 +177,15 @@ expect(gateway.deleteItem).not.toHaveBeenCalled();
 
 Three distinct tiers, each with a clear purpose and location.
 
+A file's unit tests are in its sibling `<file>_tests.rs` (TE-8 of daneel's common rules).
+A module still inline stays until its file is split or its tests are moved; no file gains
+one (the `Common rules` check).
+
 ---
 
 ### Tier 1 — Unit tests (mock dependencies)
 
-**Location:** inline `#[cfg(test)] mod tests { ... }` at the bottom of service and orchestrator files.
+**Location:** the sibling `<file>_tests.rs` of the service or the orchestrator.
 
 **Purpose:** Test business logic in isolation. Every external dependency is mocked.
 
@@ -189,7 +193,7 @@ Three distinct tiers, each with a clear purpose and location.
 
 ```rust
 #[tokio::test]
-async fn test_create_item_success() {
+async fn an_item_is_created_with_its_value() {
     let mut repo = MockItemRepository::new();
     repo.expect_create()
         .returning(|name, value| {
@@ -197,10 +201,9 @@ async fn test_create_item_success() {
         });
 
     let service = ItemService::new(Arc::new(repo));
-    let result = service.create("example".to_string(), 100).await;
+    let item = service.create("example".to_string(), 100).await.unwrap();
 
-    assert!(result.is_ok());
-    assert_eq!(result.unwrap().value, 100);
+    assert_eq!(item.value, 100);
 }
 ```
 
@@ -215,34 +218,31 @@ async fn test_create_item_success() {
 
 ### Tier 2 — Repository tests (real SQLite)
 
-**Location:** inline `#[cfg(test)] mod tests { ... }` at the bottom of repository files.
+**Location:** the sibling `<file>_tests.rs` of the repository.
 
 **Purpose:** Verify SQL queries and persistence behavior. No mocking — uses a real in-memory `SqlitePool` with migrations applied.
 
 ```rust
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use super::*;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
-    async fn make_pool() -> SqlitePool {
-        let opts = SqliteConnectOptions::new().in_memory(true).foreign_keys(false);
-        SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect_with(opts)
-            .await
-            .unwrap()
-            .tap_mut(|p| sqlx::migrate!("./migrations").run(p))
-    }
+async fn make_pool() -> SqlitePool {
+    let opts = SqliteConnectOptions::new().in_memory(true).foreign_keys(false);
+    SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(opts)
+        .await
+        .unwrap()
+        .tap_mut(|p| sqlx::migrate!("./migrations").run(p))
+}
 
-    #[tokio::test]
-    async fn test_create_and_read_item() {
-        let pool = make_pool().await;
-        let repo = SqliteItemRepository::new(pool);
-        let item = repo.create("example", 100).await.unwrap();
-        let found = repo.find_by_id(&item.id).await.unwrap().unwrap();
-        assert_eq!(found.name, "example");
-    }
+#[tokio::test]
+async fn a_created_item_is_read_back() {
+    let pool = make_pool().await;
+    let repo = SqliteItemRepository::new(pool);
+    let item = repo.create("example", 100).await.unwrap();
+    let found = repo.find_by_id(&item.id).await.unwrap().unwrap();
+    assert_eq!(found.name, "example");
 }
 ```
 

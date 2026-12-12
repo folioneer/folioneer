@@ -103,6 +103,13 @@ Traditional structural lines create mental friction. We achieve depth through th
 - **Don't** use pure black (#000000) for text. Always use `on-surface` (#1D1B20).
 - **Don't** use 100% opaque `outline` tokens for decorative boxes.
 - **Don't** use standard Material "Drop Shadows." If it doesn't look like ambient, tinted light, it doesn't belong.
+- **Don't** use a raw Tailwind colour (`text-gray-*`, `bg-white`, `text-red-*`) or a raw `shadow-*`: the M3 tokens and `shadow-elevation-*`.
+
+### In the components
+
+- A dialog is the one of `ui/components/modal`: its header, its scrolling content, its footer.
+- Cancel is `secondary`, confirm `primary`, a destructive action `danger`.
+- `required` is left off a select that always has a default value.
 
 ---
 

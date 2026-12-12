@@ -1,7 +1,7 @@
 name: Review
 
 # The reviewers of `app@daneel` run on every pull request, one job per lane the diff
-# touches, through the plugin's two actions at one pinned commit of a release (its
+# touches, through the plugin's actions at one pinned commit of a release (its
 # README § A reviewer's session in CI): `lanes` maps the diff to lanes with the base
 # branch's .claude/daneel.json, `review` runs one lane's session once (daneel's loop.md
 # § 5), posts its report as a lane comment and fails the check on any 🔴 critical; on a
@@ -13,6 +13,9 @@ name: Review
 # CLAUDE_CODE_OAUTH_TOKEN repository secret (minted with `claude setup-token`), never on
 # API billing; the check fails closed without it rather than reporting a review that did
 # not happen.
+#
+# The `rules` job needs no session: the plugin's `checks` action runs the scripts of the
+# common rules (its README § The checks of the common rules) against the base branch.
 
 on:
   pull_request:
@@ -45,7 +48,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: lanes
-        uses: phileggel/daneel/plugins/app/actions/lanes@06938d05f882781b1cf6b3e24b5ef0938edb6fa4  # app--v0.19.0
+        uses: phileggel/daneel/plugins/app/actions/lanes@086fcfb9c08f7dc0751de2694961f7350aeb8db0  # app--v0.25.0
+
+  rules:
+    name: Common rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: phileggel/daneel/plugins/app/actions/checks@086fcfb9c08f7dc0751de2694961f7350aeb8db0  # app--v0.25.0
 
   review:
     name: reviewer-${{ matrix.lane }}
@@ -83,7 +97,7 @@ jobs:
           path: docs/spec
           persist-credentials: false
 
-      - uses: phileggel/daneel/plugins/app/actions/review@06938d05f882781b1cf6b3e24b5ef0938edb6fa4  # app--v0.19.0
+      - uses: phileggel/daneel/plugins/app/actions/review@086fcfb9c08f7dc0751de2694961f7350aeb8db0  # app--v0.25.0
         if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
         with:
           lane: ${{ matrix.lane }}

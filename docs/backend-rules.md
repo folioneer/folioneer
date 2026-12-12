@@ -259,7 +259,7 @@ What `app:reviewer-security` checks for this project, beside its own checks:
 
 **B34** — Unit tests & mock
 
-- Tests for services and orchestrators (inline #[cfg(test)] in src/) SHOULD mock external dependencies using mockall-generated mocks.
+- Tests for services and orchestrators (in src/, in the file `test-rules.md` gives them) SHOULD mock external dependencies using mockall-generated mocks.
 - Exception: tests for concrete repository implementations MUST use a real database (in-memory or isolated test instance) instead of mocks.
 
 **B35** — Integration tests (tests/ folder) MUST use real database repos. They test cross-layer behavior end-to-end and MUST NOT use mocks.

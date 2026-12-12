@@ -295,10 +295,10 @@ BREAKING CHANGE: the holding API response format changes.
 
 ### Releases
 
-The agent cuts a release with `/app:run-batch` (`docs/workflow.md` § Ending a batch). Its
-`release.py`, configured under the `run-batch` key of `.claude/daneel.json`, reads the
+The agent cuts a release with `/app:release`, on the owner's word (`docs/workflow.md` § Releasing). Its
+`release.py`, configured under the `release` key of `.claude/daneel.json`, reads the
 commits since the last tag, computes the SemVer bump, writes the version files
-(`run-batch.version_files`) and the `CHANGELOG.md` section, lands
+(`release.version_files`) and the `CHANGELOG.md` section, lands
 them through a pull request whose checks passed, and pushes the `v*` tag that starts the
 release workflow; the owner publishes its draft. `release.py --preview` prints the next
 version and changes nothing.

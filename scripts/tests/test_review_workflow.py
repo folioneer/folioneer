@@ -66,13 +66,13 @@ class NamedCommands(unittest.TestCase):
 class PinnedRelease(unittest.TestCase):
     # #704 — the reviewers, their prompts and helpers come from one daneel release, pinned
     # by commit with its tag beside it: a pull request moves the pin, never a branch.
-    def test_both_actions_run_at_one_commit_of_an_app_release(self):
+    def test_every_action_runs_at_one_commit_of_an_app_release(self):
         pins = re.findall(
             r"uses: phileggel/daneel/plugins/app/actions/(\w+)@([0-9a-f]{40})  # (app--v\d+\.\d+\.\d+)$",
             WORKFLOW.read_text(),
             re.MULTILINE,
         )
-        self.assertEqual(sorted(action for action, _, _ in pins), ["lanes", "review"])
+        self.assertEqual(sorted(action for action, _, _ in pins), ["checks", "lanes", "review"])
         self.assertEqual(len({(sha, tag) for _, sha, tag in pins}), 1, pins)
 
     def test_the_lane_job_carries_the_release_s_timeout(self):

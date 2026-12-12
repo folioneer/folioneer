@@ -39,7 +39,7 @@ Written to read the same in every repository that works this way.
   files. Never: a key no plugin piece reads.
 - `justfile` — the one entry point to every command. Never: holds logic a script
   should own and test.
-- `coverage-gates.json` — the coverage floors. Never: lowered.
+- `coverage-gates.json` — the coverage floors, set by the owner. Never: moved by the agent.
 - `arch-allowlist.json` — the frozen architecture debt. Never: raised.
 
 ### Scripts
@@ -53,7 +53,7 @@ Written to read the same in every repository that works this way.
 - `scripts/harness.sh` — the merge gate of CI, locally, scoped to what moved. Never: a
   gate CI does not have.
 - `scripts/coverage-gate.py` — fails when coverage of the code that carries logic
-  drops under its floor. Never: lowers a floor.
+  drops under its floor. Never: moves a floor.
 - `scripts/arch-check.py` — enforces the architecture rules a machine can check.
   Never: lets the allowlist grow.
 - `scripts/rule-homes.py` — one home per rule, one line here per piece. Never: judges
