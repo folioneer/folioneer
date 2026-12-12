@@ -10,6 +10,6 @@ permissions: {}
 jobs:
   audit:
     # Accepted Cargo advisories: src-tauri/.cargo/audit.toml.
-    uses: phileggel/tauri-ci/.github/workflows/security-audit.yml@9dd0788730195cfc522fca5271216c3df14f9eb5 # v0.4.1
+    uses: phileggel/tauri-ci/.github/workflows/security-audit.yml@3c20c5522347bddc6370ab6537c18b3b2ae9c967 # v0.6.4
     permissions:
       contents: read

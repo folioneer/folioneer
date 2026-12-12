@@ -29,7 +29,7 @@ jobs:
     name: PR checks (commit-msg hygiene + repo invariants)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
@@ -61,6 +61,16 @@ jobs:
             echo "::error::a workflow chooses its own Rust version — use 'rustup toolchain install', which reads rust-toolchain.toml."
             exit 1
           fi
+      # The shared jobs below skip a pull request that changes only documents: the checks
+      # that read documents run here, on every pull request.
+      - name: Assert each rule has one home and each contract matches the bindings
+        run: |
+          python3 scripts/rule-homes.py
+          python3 scripts/contract-check.py
+      - uses: phileggel/tauri-ci/actions/setup-node@3c20c5522347bddc6370ab6537c18b3b2ae9c967 # v0.6.4
+      - name: Assert the documents are formatted
+        # The command of scripts/check.py.
+        run: npx prettier --check "**/*.md" --ignore-path .gitignore
 
   main-commits:
     name: Commits that reached main follow the commit rules
@@ -81,10 +91,15 @@ jobs:
           bash scripts/commit-check.sh "$base..HEAD"
 
   # phileggel/tauri-ci's Frontend, Backend and E2E, through the ci-* recipes of the justfile,
-  # summed up in `quality / Quality`: the check main requires and the release waits for.
+  # the application built on Windows, and the security audit when a lockfile changed, summed
+  # up in `quality / Quality`: the check main requires and the release waits for. A pull
+  # request that changes only documents (`*.md`, `docs/`) skips them all.
   quality:
-    uses: phileggel/tauri-ci/.github/workflows/quality.yml@9dd0788730195cfc522fca5271216c3df14f9eb5 # v0.4.1
+    uses: phileggel/tauri-ci/.github/workflows/quality.yml@3c20c5522347bddc6370ab6537c18b3b2ae9c967 # v0.6.4
     permissions:
       contents: read
+    with:
+      # Linux, the release's other platform, is compiled by the E2E job.
+      platforms: windows
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

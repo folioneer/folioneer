@@ -1,4 +1,5 @@
-"""Tests on the CI workflows: their triggers (FLOW-012), the spec's checkout (#1002) — run with `just test-scripts`."""
+"""Tests on the CI workflows: their triggers (FLOW-012), the spec's checkout (#1002), what
+they call of phileggel/tauri-ci (#1041) — run with `just test-scripts`."""
 
 import re
 import unittest
@@ -58,6 +59,50 @@ class SpecCheckout(unittest.TestCase):
         self.assertEqual(names.index(self.SAID), names.index(self.SPEC) + 1)
         self.assertIn("git -C docs/spec rev-parse HEAD", steps[self.SAID])
         self.assertIn("$GITHUB_STEP_SUMMARY", steps[self.SAID])
+
+
+def call_of(job: str, workflow: str) -> str:
+    """The lines of a job that calls a shared workflow."""
+    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+    return re.search(rf"^  {job}:\n(.*?)(?=^  [\w-]+:\n|\Z)", text, re.M | re.S).group(1)
+
+
+def platforms_of(call: str) -> set[str]:
+    """The platforms a call of a shared workflow names in its `platforms` input."""
+    named = re.search(r"^      platforms: (.+)$", call, re.M)
+    return set(re.split(r"[,\s]+", named.group(1).strip())) if named else set()
+
+
+class SharedCi(unittest.TestCase):
+    # #1041 — a break that only Windows shows fails the pull request, not the release.
+    def test_a_pull_request_builds_the_application_on_windows(self):
+        built = platforms_of(call_of("quality", "quality.yml"))
+        self.assertIn("windows", built)
+        self.assertLessEqual(built, platforms_of(call_of("release", "release.yml")))
+
+    # #1041 — the shared jobs skip a pull request that changes only documents: the checks
+    # that read documents run in the job every pull request has.
+    def test_a_pull_request_of_documents_alone_has_its_documents_checked(self):
+        steps = "".join(steps_of("pr-checks", "quality.yml").values())
+        for check in (
+            'npx prettier --check "**/*.md" --ignore-path .gitignore',
+            "python3 scripts/rule-homes.py",
+            "python3 scripts/contract-check.py",
+        ):
+            self.assertIn(check, steps)
+
+    # tauri-ci's contract: every call to it is at one version, its commit and tag together.
+    def test_every_call_to_tauri_ci_is_at_one_version(self):
+        calls = [
+            call
+            for workflow in WORKFLOWS.glob("*.yml")
+            for call in re.findall(
+                r"uses: phileggel/tauri-ci/\S+?@(.+)$", workflow.read_text(), re.M
+            )
+        ]
+        self.assertGreater(len(calls), 2)
+        self.assertEqual(len({" ".join(call.split()) for call in calls}), 1, calls)
+        self.assertRegex(calls[0], r"^[0-9a-f]{40}\s+# v\d+\.\d+\.\d+$")
 
 
 if __name__ == "__main__":
