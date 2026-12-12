@@ -21,9 +21,9 @@ import {
 } from "../../bindings";
 
 /**
- * Gateway for the Settings feature's commands. Centralizes all Tauri command calls for the feature (the only
- * file allowed to touch `commands.*`, F3). Each function is a pass-through
- * (F27) matching the `bindings.ts` signature.
+ * Gateway for the Settings feature's commands. Centralizes all Tauri command calls for
+ * the feature (the only file allowed to touch `commands.*`, F3). Each function is a
+ * pass-through (F27) matching the `bindings.ts` signature.
  */
 export async function getPriceProviderChoice(): Promise<PriceProviderChoice> {
   return await commands.getPriceProviderChoice();

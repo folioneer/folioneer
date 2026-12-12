@@ -1,5 +1,5 @@
-//! Portfolio Sync: cross-context orchestration of the sync runs that read from or write into
-//! the account/asset/currency bounded contexts (D3, B18/B24). No command reaches it.
+//! Portfolio Sync: cross-context orchestration of the launch and automatic sync runs, which
+//! read from and write into the account/asset/currency bounded contexts (D3, B18/B24).
 
 mod applier;
 mod error;

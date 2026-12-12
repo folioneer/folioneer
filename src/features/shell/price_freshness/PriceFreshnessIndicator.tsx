@@ -6,8 +6,9 @@ import { usePriceFreshness } from "./usePriceFreshness";
 
 /**
  * MKT-202 — compact shell item: "Prices as of" the newest price date among the held
- * assets; on hover, when this computer last fetched prices. Absent until its figures have been read. With no External
- * provider chosen the date stays and the item says nothing about fetching (MKT-212).
+ * assets; on hover, when this computer last fetched prices. Absent until its figures have
+ * been read. With no External provider chosen the date stays and the item says nothing
+ * about fetching (MKT-212).
  */
 export function PriceFreshnessIndicator() {
   const { t, i18n } = useTranslation();
