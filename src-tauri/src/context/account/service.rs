@@ -9,16 +9,14 @@ use super::domain::{
     TransferView, WriteOffReason,
 };
 use super::error::AccountError;
-use crate::context::account::domain::{default_profile_id, Profile};
+use crate::context::account::domain::default_profile_id;
 use crate::core::{logger::BACKEND, Event, SideEffectEventBus};
 use crate::shared::domain::name::same_name;
-use crate::shared::domain::{Rank, RecordKind, SyncedChild, SyncedRecord};
 use crate::shared::infrastructure::change_recorder::LocalWriteOutranked;
 use crate::shared::infrastructure::uow::UnitOfWork;
 use crate::use_cases::holding_transaction::OpenHoldingError;
 use async_trait::async_trait;
 use chrono::NaiveDate;
-use sqlx::SqliteConnection;
 use std::collections::HashMap;
 use std::result::Result as StdResult;
 use std::sync::Arc;
@@ -769,10 +767,9 @@ impl AccountService {
 
     /// Permanently deletes an account and cascades to its holdings (R5).
     ///
-    /// SYN-024/CFR-030 — every synced child (transactions, holding notes, fee schedules,
-    /// catch-up positions) is removed through its own repository first, so each leaves
-    /// its own change and tombstone instead of vanishing under the database cascade. All
-    /// of it is written inside `unit` (ADR-006): the caller commits, then notifies.
+    /// ACC-006A — every child (transactions, holding notes, fee schedules, catch-up
+    /// positions) is removed through its own repository first. All of it is written inside
+    /// `unit` (ADR-006): the caller commits, then notifies.
     pub async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> StdResult<(), AccountError> {
         info!(target: BACKEND, account_id = %id, "deleting account");
         self.remove_children_in(unit, id).await.map_err(|e| {
@@ -2818,7 +2815,8 @@ impl AccountService {
     /// Records a generated management fee deduction (FEE-040) under the deterministic
     /// identity FEE-048 assigns it (`deduction_id`). It removes one period's share of the
     /// annual rate, `floor(held × annual_rate ÷ periods_per_year)`, floored once (FEE-041);
-    /// otherwise identical to a one-off deduction without a note.
+    /// otherwise identical to a one-off deduction without a note. The schedule's cursor moves
+    /// to `date`, the period's end, in the same write (FEE-043).
     pub async fn record_generated_management_fee(
         &self,
         account_id: &str,
@@ -2944,10 +2942,14 @@ impl AccountService {
         let quantity_as_of = account.holding_quantity_as_of(&asset_id, &date);
         let removed = (quantity_as_of as i128 * percent_micros as i128
             / (100_000_000 * periods.max(1) as i128)) as i64;
-        // CFR-016 — a generated deduction is the application's own write; a one-off
-        // deduction is the user's.
         let tx = match deduction_id {
             Some(id) => {
+                // FEE-043 — the cursor that passes the period, saved with its deduction.
+                let position = FeeCatchUpPosition {
+                    account_id: account.id.clone(),
+                    asset_id: asset_id.clone(),
+                    last_applied_period: date.clone(),
+                };
                 let tx = Transaction::generated_management_fee(
                     id,
                     account.id.clone(),
@@ -2955,19 +2957,27 @@ impl AccountService {
                     date,
                     removed,
                 )?;
-                account
+                let tx = account
                     .apply_generated_management_fee(tx)
-                    .map_err(to_holding_tx_error)?
+                    .map_err(to_holding_tx_error)?;
+                save_accounts_with(
+                    &*self.account_repo,
+                    &mut [&mut account],
+                    SavedWith::Cursor(&position),
+                )
+                .await?;
+                tx
             }
             None => {
                 let tx =
                     Transaction::management_fee(account.id.clone(), asset_id, date, removed, note)?;
-                account
+                let tx = account
                     .apply_management_fee(tx)
-                    .map_err(to_holding_tx_error)?
+                    .map_err(to_holding_tx_error)?;
+                save_account(&*self.account_repo, &mut account).await?;
+                tx
             }
         };
-        save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
     }
@@ -3256,47 +3266,6 @@ impl AccountService {
         })
     }
 
-    /// Returns every fee schedule of one account, active or not (SYN-013/021).
-    pub async fn list_fee_schedules_for_account(
-        &self,
-        account_id: &str,
-    ) -> Result<Vec<FeeSchedule>, AccountError> {
-        let repo = self.fee_schedule_repo()?;
-        repo.get_by_account(account_id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "list_fee_schedules_for_account: query failed");
-            AccountError::DatabaseError
-        })
-    }
-
-    /// Returns every fee catch-up position of one account (SYN-013/021, CFR-044).
-    pub async fn list_fee_catch_up_positions_for_account(
-        &self,
-        account_id: &str,
-    ) -> Result<Vec<FeeCatchUpPosition>, AccountError> {
-        let repo = self.fee_catch_up_repo()?;
-        repo.get_by_account(account_id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "list_fee_catch_up_positions_for_account: query failed");
-            AccountError::DatabaseError
-        })
-    }
-
-    /// Stamps `rank` on every account-owned synced row that has never been ranked (CFR-014,
-    /// D6), on the first publish's enrolment transaction (SYN-013). Returns how many rows
-    /// were stamped.
-    pub async fn stamp_sync_rank(
-        &self,
-        conn: &mut SqliteConnection,
-        rank: &Rank,
-    ) -> StdResult<u64, AccountError> {
-        self.account_repo
-            .stamp_sync_rank(conn, rank)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "stamp_sync_rank: repository failure");
-                AccountError::DatabaseError
-            })
-    }
-
     /// Advances a schedule's catch-up cursor to `last_applied_period` (FEE-043) by
     /// merging the schedule's `FeeCatchUpPosition` by maximum (CFR-044).
     pub async fn advance_fee_schedule_cursor(
@@ -3406,121 +3375,6 @@ impl AccountService {
     // Apply entry points (CFR-017) — merge executor writes; no entry guards run
     // -------------------------------------------------------------------------
 
-    /// The synced record of `kind` this device holds for `identity` (CFR-014), on the apply
-    /// transaction's connection; `None` when it holds none.
-    pub async fn synced_record(
-        &self,
-        conn: &mut SqliteConnection,
-        kind: RecordKind,
-        identity: &str,
-    ) -> StdResult<Option<SyncedRecord>, AccountError> {
-        self.account_repo
-            .synced_record(conn, kind, identity)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, identity = %identity, err = ?e, "synced_record: repository failure");
-                AccountError::DatabaseError
-            })
-    }
-
-    /// Every synced child of `account_id` this device holds (CFR-030), on the apply
-    /// transaction's connection.
-    pub async fn synced_children(
-        &self,
-        conn: &mut SqliteConnection,
-        account_id: &str,
-    ) -> StdResult<Vec<SyncedChild>, AccountError> {
-        self.account_repo
-            .synced_children(conn, account_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "synced_children: repository failure");
-                AccountError::DatabaseError
-            })
-    }
-
-    /// PFL-062A / CFR-035 — the rank of another profile carrying `name`, on `conn`.
-    pub async fn clashing_profile_name(
-        &self,
-        conn: &mut SqliteConnection,
-        profile_id: &str,
-        name: &str,
-    ) -> StdResult<Option<Rank>, AccountError> {
-        self.account_repo
-            .clashing_profile_name_rank(conn, profile_id, name)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, name = %name, err = ?e, "clashing_profile_name: repository failure");
-                AccountError::DatabaseError
-            })
-    }
-
-    /// The rank of another account named `name` (CFR-035), on the apply transaction's
-    /// connection; `None` when none clashes.
-    pub async fn clashing_account_name(
-        &self,
-        conn: &mut SqliteConnection,
-        account_id: &str,
-        name: &str,
-    ) -> StdResult<Option<Rank>, AccountError> {
-        self.account_repo
-            .clashing_name_rank(conn, account_id, name)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, name = %name, err = ?e, "clashing_account_name: repository failure");
-                AccountError::DatabaseError
-            })
-    }
-
-    /// Applies an incoming account change verbatim (CFR-017): no entry guards run — an
-    /// account whose incoming state would fail today's validation is still written, since
-    /// it was valid where it was recorded. Stamps `rank` on the row (CFR-014) and seeds the
-    /// account's 0-balance cash holding (CSH-012); the cash asset must already exist
-    /// (SYN-027 — the caller ensures it).
-    pub async fn apply_account(
-        &self,
-        conn: &mut SqliteConnection,
-        content: &str,
-        rank: Rank,
-    ) -> StdResult<(), AccountError> {
-        let account: Account = synced_content(content)?;
-        self.account_repo
-            .apply_account(conn, &account, &rank)
-            .await
-            .map_err(|e| applied_write_error("apply_account", e))?;
-        let mut aggregate = self.load_applied(conn, &account.id).await?;
-        aggregate.seed_cash_holding();
-        // CBM-033 — a change of method from another device replays the account here.
-        aggregate.replay_every_holding_tolerantly();
-        self.account_repo
-            .save_applied(conn, &mut aggregate, None)
-            .await
-            .map_err(|e| applied_write_error("apply_account", e))?;
-        Ok(())
-    }
-
-    /// Applies an incoming transaction verbatim (CFR-017): an oversell or an
-    /// insufficient-cash combination is not rejected — CFR-042 surfaces it as a derived
-    /// inconsistency instead. The transaction's asset must already exist (SYN-027 — the
-    /// caller seeds the cash asset). Stamps `rank` on the row (CFR-014).
-    pub async fn apply_transaction(
-        &self,
-        conn: &mut SqliteConnection,
-        content: &str,
-        rank: Rank,
-    ) -> StdResult<(), AccountError> {
-        // SYN-038 — a change written before data format 13 carries its figure in `quantity`.
-        let transaction = synced_content::<Transaction>(content)?.with_figure_in_its_field();
-        let mut account = self.load_applied(conn, &transaction.account_id).await?;
-        let transaction_id = transaction.id.clone();
-        account.apply_synced_transaction(transaction);
-        self.account_repo
-            .save_applied(conn, &mut account, Some((transaction_id, rank)))
-            .await
-            .map_err(|e| applied_write_error("apply_transaction", e))?;
-        Ok(())
-    }
-
     /// ACC-050 — puts the account in `holder`'s name, trimmed; an empty one clears it. The same
     /// holder changes nothing; no figure moves (ACC-052).
     pub async fn set_holder(
@@ -3568,168 +3422,6 @@ impl AccountService {
             (None, profile_id) => Err(AccountError::ProfileNotFound {
                 profile_id: profile_id.unwrap_or_default(),
             }),
-        }
-    }
-
-    /// PFL-060 / PFL-064 — the profiles a first publish carries: every one but the default
-    /// profile while it has no name, which every device holds without a change.
-    pub async fn profiles_to_publish(&self) -> StdResult<Vec<Profile>, AccountError> {
-        let profiles = self.account_repo.all_profiles().await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "profiles_to_publish: repository failure");
-            AccountError::DatabaseError
-        })?;
-        Ok(profiles
-            .into_iter()
-            .filter(|profile| !(profile.is_default() && profile.name.is_none()))
-            .collect())
-    }
-
-    /// PFL-060 — applies an incoming profile verbatim (CFR-017).
-    pub async fn apply_profile(
-        &self,
-        conn: &mut SqliteConnection,
-        content: &str,
-        rank: Rank,
-    ) -> StdResult<(), AccountError> {
-        let profile: Profile = synced_content(content)?;
-        self.account_repo
-            .apply_profile(conn, &profile, &rank)
-            .await
-            .map_err(|e| applied_write_error("apply_profile", e))?;
-        Ok(())
-    }
-
-    /// Applies an incoming holding note verbatim (CFR-017).
-    pub async fn apply_holding_note(
-        &self,
-        conn: &mut SqliteConnection,
-        content: &str,
-        rank: Rank,
-    ) -> StdResult<(), AccountError> {
-        let note: HoldingNote = synced_content(content)?;
-        self.account_repo
-            .apply_holding_note(conn, &note, &rank)
-            .await
-            .map_err(|e| applied_write_error("apply_holding_note", e))?;
-        Ok(())
-    }
-
-    /// Applies an incoming fee schedule verbatim (CFR-017) — a user record (CFR-016), so an
-    /// incoming application-origin write can never outrank it once a user has touched it.
-    pub async fn apply_fee_schedule(
-        &self,
-        conn: &mut SqliteConnection,
-        content: &str,
-        rank: Rank,
-    ) -> StdResult<(), AccountError> {
-        let schedule: FeeSchedule = synced_content(content)?;
-        self.account_repo
-            .apply_fee_schedule(conn, &schedule, &rank)
-            .await
-            .map_err(|e| applied_write_error("apply_fee_schedule", e))?;
-        Ok(())
-    }
-
-    /// Applies an incoming fee catch-up position by maximum, never by rank (CFR-044).
-    pub async fn apply_catch_up_position(
-        &self,
-        conn: &mut SqliteConnection,
-        content: &str,
-        rank: Rank,
-    ) -> StdResult<(), AccountError> {
-        let position: FeeCatchUpPosition = synced_content(content)?;
-        self.account_repo
-            .apply_catch_up_position(conn, &position, &rank)
-            .await
-            .map_err(|e| applied_write_error("apply_catch_up_position", e))
-    }
-
-    /// Applies an incoming removal of `kind`/`identity` (CFR-017/CFR-030): removing an
-    /// account removes every child of it this device holds (its transactions, holding
-    /// notes, fee schedules, and their catch-up positions); removing a transaction replays
-    /// the holdings it leaves behind. A no-op for a record this device does not hold.
-    pub async fn apply_removal(
-        &self,
-        conn: &mut SqliteConnection,
-        kind: RecordKind,
-        identity: &str,
-    ) -> StdResult<(), AccountError> {
-        match kind {
-            RecordKind::Account => {
-                self.account_repo
-                    .remove_account(conn, identity)
-                    .await
-                    .map_err(|e| applied_write_error("apply_removal", e))?;
-            }
-            RecordKind::Transaction => {
-                let account_id = self
-                    .account_repo
-                    .account_id_of_transaction(conn, identity)
-                    .await
-                    .map_err(|e| applied_write_error("apply_removal", e))?;
-                let Some(account_id) = account_id else {
-                    return Ok(());
-                };
-                let mut account = self.load_applied(conn, &account_id).await?;
-                account.remove_synced_transaction(identity);
-                self.account_repo
-                    .save_applied(conn, &mut account, None)
-                    .await
-                    .map_err(|e| applied_write_error("apply_removal", e))?;
-            }
-            RecordKind::HoldingNote => {
-                let (account_id, asset_id) = holding_keys(identity)?;
-                self.account_repo
-                    .remove_holding_note(conn, account_id, asset_id)
-                    .await
-                    .map_err(|e| applied_write_error("apply_removal", e))?;
-            }
-            RecordKind::FeeSchedule => {
-                let (account_id, asset_id) = holding_keys(identity)?;
-                self.account_repo
-                    .remove_fee_schedule(conn, account_id, asset_id)
-                    .await
-                    .map_err(|e| applied_write_error("apply_removal", e))?;
-            }
-            RecordKind::FeeCatchUpPosition => {
-                let (account_id, asset_id) = holding_keys(identity)?;
-                self.account_repo
-                    .remove_catch_up_position(conn, account_id, asset_id)
-                    .await
-                    .map_err(|e| applied_write_error("apply_removal", e))?;
-            }
-            RecordKind::Profile => {
-                self.account_repo
-                    .remove_profile(conn, identity)
-                    .await
-                    .map_err(|e| applied_write_error("apply_removal", e))?;
-            }
-            RecordKind::Category
-            | RecordKind::Asset
-            | RecordKind::AssetPrice
-            | RecordKind::ReportedSplit
-            | RecordKind::CurrencyPair
-            | RecordKind::CurrencyRate
-            | RecordKind::PortfolioSetting => {}
-        }
-        Ok(())
-    }
-
-    /// Loads the aggregate an applied change targets, on the apply transaction's connection.
-    async fn load_applied(
-        &self,
-        conn: &mut SqliteConnection,
-        account_id: &str,
-    ) -> StdResult<Account, AccountError> {
-        match self.account_repo.load_aggregate(conn, account_id).await {
-            Ok(Some(account)) => Ok(account),
-            Ok(None) => Err(AccountError::AccountNotFound {
-                account_id: account_id.to_string(),
-            }),
-            Err(e) => {
-                tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "load_applied: repository failure");
-                Err(AccountError::DatabaseError)
-            }
         }
     }
 
@@ -5478,7 +5170,7 @@ async fn save_accounts(
     repo: &dyn AccountRepository,
     accounts: &mut [&mut Account],
 ) -> Result<(), AccountError> {
-    save_accounts_marked(repo, accounts, None).await
+    save_accounts_with(repo, accounts, SavedWith::Nothing).await
 }
 
 /// `save_accounts`, the transactions of `marked` marked with its agent's session in the
@@ -5487,6 +5179,29 @@ async fn save_accounts_marked(
     repo: &dyn AccountRepository,
     accounts: &mut [&mut Account],
     marked: Option<(&[String], &AgentRecording)>,
+) -> Result<(), AccountError> {
+    let with = marked.map_or(SavedWith::Nothing, |(ids, mark)| {
+        SavedWith::Marks(ids, mark)
+    });
+    save_accounts_with(repo, accounts, with).await
+}
+
+/// What is written with the accounts, in the same write.
+enum SavedWith<'a> {
+    /// The accounts alone.
+    Nothing,
+    /// The marks of the transactions an agent recorded (AGT-045, AGT-049).
+    Marks(&'a [String], &'a AgentRecording),
+    /// The cursor that passes the period of a generated deduction (FEE-043).
+    Cursor(&'a FeeCatchUpPosition),
+}
+
+/// Writes `accounts`, with the transfers in their re-costed transfers out reach (TRF-025),
+/// and what goes `with` them.
+async fn save_accounts_with(
+    repo: &dyn AccountRepository,
+    accounts: &mut [&mut Account],
+    with: SavedWith<'_>,
 ) -> Result<(), AccountError> {
     let mut followers = follow_transfers(repo, accounts).await?;
     let mut written: Vec<&mut Account> = accounts
@@ -5497,9 +5212,10 @@ async fn save_accounts_marked(
     for account in &written {
         account.written_figures_within_limit()?;
     }
-    let saved = match marked {
-        Some((ids, mark)) => repo.save_all_marked(&mut written, ids, mark).await,
-        None => repo.save_all(&mut written).await,
+    let saved = match with {
+        SavedWith::Marks(ids, mark) => repo.save_all_marked(&mut written, ids, mark).await,
+        SavedWith::Cursor(position) => repo.save_all_with_cursor(&mut written, position).await,
+        SavedWith::Nothing => repo.save_all(&mut written).await,
     };
     saved.map_err(|e| save_error("save_accounts", e))
 }
@@ -6056,29 +5772,6 @@ fn to_holding_tx_error(e: anyhow::Error) -> AccountError {
             AccountError::DatabaseError
         }
     }
-}
-
-/// Reads a synced change's content into the record it carries (CFR-017). A payload this
-/// build cannot read is an infrastructure failure: logged, surfaced as `DatabaseError`.
-fn synced_content<T: serde::de::DeserializeOwned>(content: &str) -> Result<T, AccountError> {
-    serde_json::from_str(content).map_err(|e| {
-        tracing::error!(target: BACKEND, err = %e, "synced content: malformed payload");
-        AccountError::DatabaseError
-    })
-}
-
-/// The two keys of an `account:asset` identity (CFR-012).
-fn holding_keys(identity: &str) -> Result<(&str, &str), AccountError> {
-    identity.split_once(':').ok_or_else(|| {
-        tracing::error!(target: BACKEND, identity = %identity, "synced identity: malformed holding key");
-        AccountError::DatabaseError
-    })
-}
-
-/// Translates a failed applied write into `DatabaseError` after logging it.
-fn applied_write_error(context: &'static str, e: anyhow::Error) -> AccountError {
-    tracing::error!(target: BACKEND, err = ?e, "{context}: repository failure");
-    AccountError::DatabaseError
 }
 
 /// Bridge for the open_holding aggregate method, which still returns
@@ -6735,128 +6428,6 @@ mod tests {
 
     fn micro(v: i64) -> i64 {
         v * 1_000_000
-    }
-
-    /// A recording step with no condition of its own.
-    fn step(op: RecordingOp) -> RecordingStep {
-        RecordingStep {
-            op,
-            needs_held: false,
-            archived_sale: false,
-        }
-    }
-
-    /// An account a merge left overdrawn by 100 on 2024-01-01 (CFR-042).
-    fn overdrawn_account() -> Account {
-        let mut account =
-            Account::new("PEA".to_string(), String::new(), "EUR".to_string(), false).unwrap();
-        let withdrawal = Transaction::new_withdrawal(
-            account.id.clone(),
-            account.cash_asset_id(),
-            "2024-01-01".to_string(),
-            micro(100),
-            None,
-        )
-        .unwrap();
-        account.apply_synced_transaction(withdrawal);
-        account
-    }
-
-    fn deposit_on(date: &str, amount: i64) -> RecordingStep {
-        step(RecordingOp::Deposit {
-            date: date.to_string(),
-            amount,
-            note: None,
-        })
-    }
-
-    // CFR-042 / IMP-035 — on a ledger a merge left overdrawn, a day whose rows do not cure
-    // it has each row that moves cash refused, as manual entry refuses it; a row that moves
-    // none is judged by its holding alone.
-    #[test]
-    fn cfr_042_a_day_that_does_not_cure_an_overdrawn_ledger_is_refused() {
-        let mut account = overdrawn_account();
-        let steps = vec![
-            deposit_on("2024-02-01", micro(50)),
-            step(RecordingOp::Withdrawal {
-                date: "2024-02-01".to_string(),
-                amount: micro(10),
-                note: None,
-            }),
-            step(RecordingOp::Split {
-                asset_id: "asset-1".to_string(),
-                date: "2024-02-02".to_string(),
-                factor: micro(2),
-                note: None,
-            }),
-        ];
-
-        let judgments = judge_all(&mut account, steps, true);
-
-        assert!(
-            matches!(
-                judgments.as_slice(),
-                [
-                    RecordingJudgment::Refused(AccountError::InsufficientCash { .. }),
-                    RecordingJudgment::Refused(AccountError::InsufficientCash { .. }),
-                    RecordingJudgment::Refused(refusal),
-                ] if !matches!(refusal, AccountError::InsufficientCash { .. })
-            ),
-            "{judgments:?}"
-        );
-        assert_eq!(account.transactions.len(), 1, "nothing taken");
-        assert_eq!(account.cash_holding_quantity(), -micro(100));
-    }
-
-    // CFR-042 / IMP-035A / IMP-038 — a day's deposit that cures an overdrawn ledger is
-    // taken, and a purchase of that day takes only the deposit the day's cash leaves it.
-    #[test]
-    fn cfr_042_a_day_that_cures_an_overdrawn_ledger_is_taken() {
-        let mut account = overdrawn_account();
-        let steps = vec![
-            deposit_on("2024-01-01", micro(130)),
-            step(RecordingOp::Buy(TradeOp {
-                asset_id: "asset-1".to_string(),
-                date: "2024-01-01".to_string(),
-                quantity: from_surface(micro(1)),
-                unit_price: micro(50),
-                exchange_rate: micro(1),
-                fees: 0,
-                total_amount: None,
-                note: None,
-            })),
-        ];
-
-        let judgments = judge_all(&mut account, steps, true);
-
-        assert!(
-            matches!(
-                judgments.as_slice(),
-                [
-                    RecordingJudgment::Ready { funding: None },
-                    RecordingJudgment::Ready {
-                        funding: Some(20_000_000)
-                    },
-                ]
-            ),
-            "{judgments:?}"
-        );
-        assert_eq!(account.cash_holding_quantity(), 0);
-        let added: Vec<&Transaction> = account
-            .transactions
-            .iter()
-            .filter(|transaction| transaction.added_deposit)
-            .collect();
-        assert_eq!(added.len(), 1);
-        let purchase = account
-            .transactions
-            .iter()
-            .position(|t| t.transaction_type == TransactionType::Purchase);
-        let deposit = account.transactions.iter().position(|t| t.added_deposit);
-        assert!(
-            deposit < purchase,
-            "IMP-051: the deposit is added before it"
-        );
     }
 
     // TRX-026 / TRX-030 — buy_holding persists transaction and updates holding VWAP
@@ -9692,84 +9263,6 @@ mod tests {
         assert_eq!(event, Event::HoldingNoteUpdated);
     }
 
-    // SYN-064 — applying a note publishes nothing: the sync run announces everything it
-    // applied with one SyncCompleted after its transaction commits.
-    #[tokio::test]
-    async fn syn_064_apply_holding_note_publishes_no_event() {
-        let pool = make_pool().await;
-        let bus = Arc::new(SideEffectEventBus::new());
-        let (svc, asset_id) = setup(&pool).await;
-        let svc = svc.with_event_bus(Arc::clone(&bus));
-        let account = make_account_with_held_asset(&pool, &svc, &asset_id).await;
-        let incoming = HoldingNote::new(
-            account.id.clone(),
-            asset_id.clone(),
-            "from the laptop".to_string(),
-            None,
-            None,
-        )
-        .unwrap();
-        let content = serde_json::to_string(&incoming).unwrap();
-
-        // Subscribe AFTER setup — `changed()` fires only on the next publish.
-        let mut rx = bus.subscribe();
-        let mut conn = pool.acquire().await.unwrap();
-        svc.apply_holding_note(&mut conn, &content, incoming_rank("laptop", 100))
-            .await
-            .expect("CFR-017: applying an incoming note must succeed");
-        drop(conn);
-
-        assert!(
-            rx.drain().is_empty(),
-            "SYN-064: an applied note must not raise its own event"
-        );
-        let notes = svc.get_holding_notes(&account.id).await.unwrap();
-        assert_eq!(notes.len(), 1, "the applied note is on the account");
-        assert_eq!(notes[0].text, "from the laptop");
-    }
-
-    // SYN-064 — applying a note's removal publishes nothing either; the view drops the note
-    // on the sync run's SyncCompleted.
-    #[tokio::test]
-    async fn syn_064_apply_removal_of_a_note_publishes_no_event() {
-        let pool = make_pool().await;
-        let bus = Arc::new(SideEffectEventBus::new());
-        let (svc, asset_id) = setup(&pool).await;
-        let svc = svc.with_event_bus(Arc::clone(&bus));
-        let account = make_account_with_held_asset(&pool, &svc, &asset_id).await;
-        svc.upsert_holding_note(
-            &account.id,
-            asset_id.clone(),
-            "gone soon".to_string(),
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-        assert_eq!(svc.get_holding_notes(&account.id).await.unwrap().len(), 1);
-
-        // Subscribe AFTER setup — `changed()` fires only on the next publish.
-        let mut rx = bus.subscribe();
-        let mut conn = pool.acquire().await.unwrap();
-        svc.apply_removal(
-            &mut conn,
-            RecordKind::HoldingNote,
-            &format!("{}:{}", account.id, asset_id),
-        )
-        .await
-        .expect("CFR-017: applying a note removal must succeed");
-        drop(conn);
-
-        assert!(
-            rx.drain().is_empty(),
-            "SYN-064: an applied removal must not raise its own event"
-        );
-        assert!(
-            svc.get_holding_notes(&account.id).await.unwrap().is_empty(),
-            "the applied removal took the note with it"
-        );
-    }
-
     // HNO-011 — the cash line cannot carry a note
     #[tokio::test]
     async fn hno_011_upsert_holding_note_rejects_cash_line() {
@@ -9903,16 +9396,6 @@ mod tests {
     // CFR-017 — apply entry points bypass entry guards
     // -------------------------------------------------------------------------
 
-    use crate::shared::domain::{LogicalTimestamp, Origin};
-
-    fn incoming_rank(device_id: &str, timestamp: u64) -> Rank {
-        Rank {
-            origin: Origin::User,
-            logical_timestamp: LogicalTimestamp::new(timestamp),
-            device_id: device_id.to_string(),
-        }
-    }
-
     /// Seeds the cash asset an applied account's cash holding refers to (SYN-027 — in
     /// production the apply executor seeds it before the account is written).
     async fn seed_cash_asset_row(pool: &sqlx::Pool<sqlx::Sqlite>, currency: &str) {
@@ -9929,43 +9412,9 @@ mod tests {
         .expect("seed cash asset row");
     }
 
-    // CFR-017 — apply_account writes the incoming content verbatim and stamps the rank,
-    // creating the account when this device has never seen it; SYN-064C — it raises no
-    // AccountUpdated, the sync run's SyncCompleted announcing it.
-    #[tokio::test]
-    async fn apply_account_creates_the_record_and_stamps_the_incoming_rank() {
-        let pool = make_pool().await;
-        seed_cash_asset_row(&pool, "EUR").await;
-        let bus = Arc::new(SideEffectEventBus::new());
-        let svc = AccountService::new(
-            Box::new(SqliteAccountRepository::new(pool.clone())),
-            Box::new(SqliteHoldingRepository::new(pool.clone())),
-            Box::new(SqliteTransactionRepository::new(pool.clone())),
-        )
-        .with_event_bus(Arc::clone(&bus));
-        let content = r#"{"id":"account-from-laptop","name":"Livret A","bank_name":"","currency":"EUR","update_frequency":"ManualMonth","management_fees_enabled":false}"#;
-        let mut rx = bus.subscribe();
-        let mut conn = pool.acquire().await.unwrap();
-        svc.apply_account(&mut conn, content, incoming_rank("laptop", 100))
-            .await
-            .expect("CFR-017: applying a never-seen account must succeed");
-        drop(conn);
-        assert!(rx.drain().is_empty(), "SYN-064C: no AccountUpdated");
-
-        let stamped: (String,) =
-            sqlx::query_as("SELECT sync_device_id FROM accounts WHERE id = 'account-from-laptop'")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(
-            stamped.0, "laptop",
-            "CFR-014: the incoming rank must be stamped"
-        );
-    }
-
-    // DIV-045B (#734, from #852) — a dividend a computer applied already dated before any
-    // holding (CFR-017) does not refuse a replacement with a transfer: the unheld dividends
-    // are read before the four are taken out.
+    // DIV-045B (#734, from #852) — a dividend the ledger already holds dated before any
+    // holding does not refuse a replacement with a transfer: the unheld dividends are read
+    // before the four are taken out.
     #[tokio::test]
     async fn div_045b_a_dividend_already_before_any_holding_does_not_refuse_a_replacement() {
         let pool = make_pool().await;
@@ -10042,18 +9491,18 @@ mod tests {
             .unwrap()
             .id,
         );
-        let content = format!(
-            r#"{{"id":"tx-unheld","account_id":"{receiving}","asset_id":"{asset_id}",
-                "transaction_type":"Dividend","date":"2024-01-10","quantity":0,
-                "unit_price":1000000,"exchange_rate":1000000,"fees":0,
-                "total_amount":4000000,"dividend_amount":4000000,"note":null,
-                "realized_pnl":null,"created_at":"2024-01-10T10:00:00Z"}}"#
-        );
-        let mut conn = pool.acquire().await.unwrap();
-        svc.apply_transaction(&mut conn, &content, incoming_rank("laptop", 200))
-            .await
-            .unwrap();
-        drop(conn);
+        sqlx::query(
+            "INSERT INTO transactions (id, account_id, asset_id, transaction_type, date, quantity,
+                 unit_price, exchange_rate, fees, total_amount, dividend_amount, note, realized_pnl,
+                 created_at)
+             VALUES ('tx-unheld', ?, ?, 'Dividend', '2024-01-10', 0, 1000000, 1000000, 0,
+                 4000000, 4000000, NULL, NULL, '2024-01-10T10:00:00Z')",
+        )
+        .bind(receiving)
+        .bind(&asset_id)
+        .execute(&pool)
+        .await
+        .expect("seed a dividend dated before any holding");
 
         svc.preview_replacement(
             &ids,
@@ -10067,176 +9516,6 @@ mod tests {
         )
         .await
         .expect("a dividend already before any holding refuses nothing");
-    }
-
-    // SYN-038 (#577) — a change written before data format 13 carries a split's factor and a
-    // dividend's amount in `quantity`: applied, each is in its field.
-    #[tokio::test]
-    async fn syn_038_a_change_of_an_older_format_has_its_figure_moved_on_apply() {
-        let pool = make_pool().await;
-        let (svc, asset_id) = setup(&pool).await;
-        seed_cash_asset_row(&pool, "EUR").await;
-        let account = svc
-            .create("Older".into(), String::new(), "EUR".into(), false)
-            .await
-            .unwrap();
-        for (id, kind, total) in [
-            ("tx-split", "Split", 0),
-            ("tx-dividend", "Dividend", 7_000_000),
-        ] {
-            let content = format!(
-                r#"{{"id":"{id}","account_id":"{}","asset_id":"{asset_id}",
-                    "transaction_type":"{kind}","date":"2026-08-20","quantity":7000000,
-                    "unit_price":1000000,"exchange_rate":1000000,"fees":0,
-                    "total_amount":{total},"note":null,"realized_pnl":null,
-                    "created_at":"2026-08-20T10:00:00Z"}}"#,
-                account.id
-            );
-            let mut conn = pool.acquire().await.unwrap();
-            svc.apply_transaction(&mut conn, &content, incoming_rank("laptop", 200))
-                .await
-                .unwrap();
-        }
-
-        let split = svc
-            .get_transaction_by_id("tx-split")
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(
-            (split.quantity, split.split_factor, split.dividend_amount),
-            (0, Some(7_000_000), None)
-        );
-        let dividend = svc
-            .get_transaction_by_id("tx-dividend")
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(
-            (
-                dividend.quantity,
-                dividend.split_factor,
-                dividend.dividend_amount
-            ),
-            (0, None, Some(7_000_000))
-        );
-    }
-
-    // SYN-038 (#577) — a change of data format 13 already has its figures in their fields:
-    // applied, they are stored as they came, with `quantity` left at 0.
-    #[tokio::test]
-    async fn syn_038_a_change_of_format_13_is_applied_as_it_came() {
-        let pool = make_pool().await;
-        let (svc, asset_id) = setup(&pool).await;
-        seed_cash_asset_row(&pool, "EUR").await;
-        let account = svc
-            .create("Current".into(), String::new(), "EUR".into(), false)
-            .await
-            .unwrap();
-        for (id, kind, total, figures) in [
-            ("tx-split", "Split", 0, r#""split_factor":2000000"#),
-            (
-                "tx-dividend",
-                "Dividend",
-                7_000_000,
-                r#""dividend_amount":7000000"#,
-            ),
-        ] {
-            let content = format!(
-                r#"{{"id":"{id}","account_id":"{}","asset_id":"{asset_id}",
-                    "transaction_type":"{kind}","date":"2026-08-20","quantity":0,{figures},
-                    "unit_price":0,"exchange_rate":1000000,"fees":0,
-                    "total_amount":{total},"note":null,"realized_pnl":null,
-                    "created_at":"2026-08-20T10:00:00Z"}}"#,
-                account.id
-            );
-            let mut conn = pool.acquire().await.unwrap();
-            svc.apply_transaction(&mut conn, &content, incoming_rank("laptop", 200))
-                .await
-                .unwrap();
-        }
-
-        let split = svc
-            .get_transaction_by_id("tx-split")
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(
-            (split.quantity, split.split_factor, split.dividend_amount),
-            (0, Some(2_000_000), None)
-        );
-        let dividend = svc
-            .get_transaction_by_id("tx-dividend")
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(
-            (
-                dividend.quantity,
-                dividend.split_factor,
-                dividend.dividend_amount
-            ),
-            (0, None, Some(7_000_000))
-        );
-    }
-
-    // CFR-017 — apply_transaction runs no entry guards: a sell that oversells the position
-    // is applied as-is (the invariant break is CFR-042's derived inconsistency, never a
-    // rejection at apply time).
-    #[tokio::test]
-    async fn apply_transaction_allows_an_oversell() {
-        let pool = make_pool().await;
-        let (svc, asset_id) = setup(&pool).await;
-        seed_cash_asset_row(&pool, "EUR").await;
-        let account = svc
-            .create("Oversold".into(), String::new(), "EUR".into(), false)
-            .await
-            .unwrap();
-        let content = format!(
-            r#"{{"id":"tx-oversell","account_id":"{}","asset_id":"{asset_id}",
-                "transaction_type":"Sell","date":"2026-08-20","quantity":10000000,
-                "unit_price":50000000,"exchange_rate":1000000,"fees":0,
-                "total_amount":500000000,"note":null,"realized_pnl":null,
-                "created_at":"2026-08-20T10:00:00Z"}}"#,
-            account.id
-        );
-        let mut conn = pool.acquire().await.unwrap();
-        svc.apply_transaction(&mut conn, &content, incoming_rank("laptop", 200))
-            .await
-            .expect("CFR-017: an oversell must be applied, never rejected");
-        drop(conn);
-
-        let holding = svc
-            .get_holding_by_account_asset(&account.id, &asset_id)
-            .await
-            .unwrap()
-            .expect("the oversold holding is kept, negative (CFR-042)");
-        assert_eq!(holding.quantity, -10_000_000);
-    }
-
-    // CFR-017/CFR-030 — apply_removal of an account removes it and (via the cascade) every
-    // child this device holds, without re-running the delete guards a local delete would.
-    #[tokio::test]
-    async fn apply_removal_removes_the_account() {
-        let pool = make_pool().await;
-        let svc = AccountService::new(
-            Box::new(SqliteAccountRepository::new(pool.clone())),
-            Box::new(SqliteHoldingRepository::new(pool.clone())),
-            Box::new(SqliteTransactionRepository::new(pool.clone())),
-        );
-        let account = svc
-            .create("To Remove".into(), String::new(), "EUR".into(), false)
-            .await
-            .unwrap();
-        let mut conn = pool.acquire().await.unwrap();
-        svc.apply_removal(&mut conn, RecordKind::Account, &account.id)
-            .await
-            .expect("CFR-017: an incoming account removal must apply");
-        drop(conn);
-        assert!(
-            svc.get_by_id(&account.id).await.unwrap().is_none(),
-            "the account must be gone after the removal applies"
-        );
     }
 
     // -------------------------------------------------------------------------

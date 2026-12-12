@@ -12,16 +12,11 @@ use crate::context::asset::{
     AssetPriceRepository, AssetService, PriceProvider, SqliteAssetPriceRepository,
 };
 use crate::context::currency::CurrencyService;
-use crate::context::sync::{
-    ChangeLogRepository, FirstPublish, FolderStore, FsFolderStore, Publisher,
-    SqliteChangeLogRepository, SqliteChangeRecorder, SqliteSyncStateRepository, SyncRun,
-    SyncService, SyncStateRepository,
-};
 use crate::core::event_bus::Event;
 use crate::core::{create_specta_builder, Database, MigrationFailure, SideEffectEventBus, BACKEND};
 use crate::demo::guard::allowed_while_open;
 use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
-use crate::shared::infrastructure::change_recorder::ChangeRecorder;
+use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
 use crate::shared::infrastructure::container::AppContainer;
 use crate::shared::infrastructure::scheduler::platform_scheduler;
 use crate::shared::infrastructure::window_lock::WindowLock;
@@ -38,14 +33,10 @@ use crate::use_cases::capabilities::Capabilities;
 use crate::use_cases::csv_import::CsvImportUseCase;
 use crate::use_cases::data_export::DataExportUseCase;
 use crate::use_cases::delete_asset::DeleteAssetUseCase;
-use crate::use_cases::fee_generation::{FeeGenerationOrchestrator, LaunchSyncSurface};
+use crate::use_cases::fee_generation::FeeGenerationOrchestrator;
 use crate::use_cases::first_steps::FirstStepsUseCase;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::holding_transaction::HoldingTransactionUseCase;
-use crate::use_cases::portfolio_sync::{
-    PortfolioSyncDependencies, PortfolioSyncOrchestrator, ServicePortfolioSnapshot,
-    ServiceRankStamper,
-};
 use crate::use_cases::price_fetch_failures::PriceFetchFailuresUseCase;
 use crate::use_cases::price_freshness::PriceFreshnessUseCase;
 use crate::use_cases::price_history_backfill::PriceHistoryBackfillUseCase;
@@ -196,23 +187,7 @@ pub fn run() {
                     }
                 });
 
-                // ----- multi-device sync (SYN) -----
-                let sync_state_repo: Arc<dyn SyncStateRepository> =
-                    Arc::new(SqliteSyncStateRepository::new(db.pool.clone()));
-                let sync_folder_store: Arc<dyn FolderStore> =
-                    Arc::new(FsFolderStore::new(PathBuf::new()));
-                let sync_change_log: Arc<dyn ChangeLogRepository> =
-                    Arc::new(SqliteChangeLogRepository::new(db.pool.clone()));
-                let change_recorder = Arc::new(SqliteChangeRecorder::new(db.pool.clone()));
-                let sync_run = Arc::new(SyncRun::new(
-                    Arc::clone(&sync_change_log),
-                    Arc::clone(&sync_state_repo),
-                    Arc::clone(&sync_folder_store),
-                ));
-                let sync_service = Arc::new(
-                    SyncService::new(Arc::clone(&sync_state_repo), Arc::clone(&sync_folder_store))
-                        .with_run(Arc::clone(&sync_run)),
-                );
+                let change_recorder: Arc<dyn ChangeRecorder> = Arc::new(NoopChangeRecorder);
                 let AppContainer {
                     account_service,
                     asset_service,
@@ -223,16 +198,15 @@ pub fn run() {
                     Some(providers.rate),
                     Some(providers.rate_history),
                     Some(Arc::clone(&event_bus)),
-                    Arc::clone(&change_recorder) as Arc<dyn ChangeRecorder>,
+                    Arc::clone(&change_recorder),
                 );
 
-                // PFL — the profiles, their changes recorded for the sync (PFL-060), and the move
-                // of an account between them (PFL-031).
+                // PFL — the profiles, and the move of an account between them (PFL-031).
                 let profile_service = Arc::new(
                     crate::context::account::ProfileService::new(Box::new(
                         crate::context::account::SqliteProfileRepository::new(db.pool.clone())
                             .with_change_recorder(
-                                Arc::clone(&change_recorder) as Arc<dyn ChangeRecorder>
+                                Arc::clone(&change_recorder)
                             ),
                     ))
                     .with_event_bus(Arc::clone(&event_bus)),
@@ -295,7 +269,7 @@ pub fn run() {
                     asset_service.clone(),
                 );
 
-                // IMP-020 — the mappers are files of the user data; no sync reads them.
+                // IMP-020 — the mappers are files of the user data.
                 let account_import_service = Arc::new(AccountImportService::new(
                     Box::new(FsImportMapperStore::new(mappers_folder)),
                     Box::new(SqliteMapperChoiceRepository::new(db.pool.clone())),
@@ -320,48 +294,9 @@ pub fn run() {
                     Arc::clone(&currency_service),
                 );
 
-                // The first-device publish reads and ranks the whole portfolio through the
-                // owning contexts' services (B24); a join and a run write through them.
-                let first_publish = Arc::new(FirstPublish::new(
-                    sync_change_log,
-                    Arc::clone(&sync_state_repo),
-                    Arc::clone(&sync_folder_store),
-                    Arc::new(ServiceRankStamper::new(
-                        account_service.clone(),
-                        asset_service.clone(),
-                        Arc::clone(&currency_service),
-                    )),
-                    Arc::new(ServicePortfolioSnapshot::new(
-                        account_service.clone(),
-                        asset_service.clone(),
-                        Arc::clone(&currency_service),
-                    )),
-                ));
-                let portfolio_sync_uc =
-                    Arc::new(PortfolioSyncOrchestrator::new(PortfolioSyncDependencies {
-                        account_service: account_service.clone(),
-                        asset_service: asset_service.clone(),
-                        currency_service: Arc::clone(&currency_service),
-                        sync_service: Arc::clone(&sync_service),
-                        first_publish,
-                        sync_run,
-                        state_repo: sync_state_repo,
-                        folder_store: sync_folder_store,
-                    }));
-                // SYN-060/067 — every recorded change restarts the settling window; a settled
-                // burst runs one automatic sync.
-                let automatic_sync = Arc::clone(&portfolio_sync_uc);
-                change_recorder.attach_recorded_change_hook(
-                    Arc::new(Publisher::new()).recorded_change_hook(move || {
-                        let portfolio_sync = Arc::clone(&automatic_sync);
-                        async move { portfolio_sync.sync_after_changes().await }
-                    }),
-                );
-
                 // FEE-040 — lazy catch-up generation across all active fee schedules,
-                // invoked by the frontend on app startup; SYN-060 — one sync runs first.
-                let fee_generation_uc = FeeGenerationOrchestrator::new(account_service.clone())
-                    .with_launch_sync(Arc::new(LaunchSync(Arc::clone(&portfolio_sync_uc))));
+                // invoked by the frontend on app startup.
+                let fee_generation_uc = FeeGenerationOrchestrator::new(account_service.clone());
 
                 app_handle.manage(account_details_uc);
                 // PFL-055 — every profile's own figures.
@@ -456,8 +391,6 @@ pub fn run() {
                     Arc::clone(&currency_service),
                 )));
 
-                app_handle.manage(portfolio_sync_uc);
-                app_handle.manage(sync_service);
 
                 // AGT-022 — the agent connection: its channel opens only when the owner's
                 // setting allows it, and every change is told to the window (AGT-036).
@@ -650,20 +583,6 @@ impl FetchScheduleFollower for ScheduleFollowsChoice {
     }
 }
 
-/// SYN-060/D9 — the launch sync the fee-generation use case runs before generating: one
-/// full run through the portfolio-sync use case, composed here so neither use case imports
-/// the other (B18). Never fails outward — sync disabled, paused, or failing is logged.
-struct LaunchSync(Arc<PortfolioSyncOrchestrator>);
-
-#[async_trait::async_trait]
-impl LaunchSyncSurface for LaunchSync {
-    async fn run_launch_sync(&self) {
-        if let Err(error) = self.0.sync_now().await {
-            tracing::info!(target: BACKEND, err = %error, "launch sync skipped");
-        }
-    }
-}
-
 /// Application directory paths resolved at startup.
 #[derive(Debug, Clone)]
 struct AppDirectories {
@@ -721,7 +640,7 @@ mod tests {
             .run(&pool)
             .await
             .expect("migrations");
-        let recorder: Arc<dyn ChangeRecorder> = Arc::new(SqliteChangeRecorder::new(pool.clone()));
+        let recorder: Arc<dyn ChangeRecorder> = Arc::new(NoopChangeRecorder);
         let AppContainer {
             account_service,
             asset_service,

@@ -142,7 +142,7 @@ impl Dispatcher {
                 }
                 match self.provider.fetch_price(&symbol).await {
                     Ok(Some(quote)) => {
-                        // MKT-021 / SYN-034 — a price the factory refuses is not stored: the
+                        // MKT-021 — a price the factory refuses is not stored: the
                         // asset is left unpriced, as one that could not be saved.
                         let saved = match AssetPrice::new(
                             asset.id.clone(),

@@ -10,9 +10,9 @@ use serde_json::{json, Value};
 
 use crate::context::account::AccountServiceContract;
 use crate::context::asset::{AssetClass, AssetServiceContract, CreateAssetDTO};
-use crate::context::sync::SqliteChangeRecorder;
 use crate::core::event_bus::{Event, EventReceiver, SideEffectEventBus};
 use crate::core::Database;
+use crate::shared::infrastructure::change_recorder::NoopChangeRecorder;
 use crate::shared::infrastructure::container::AppContainer;
 use crate::use_cases::account_creation::AccountCreationUseCase;
 
@@ -125,7 +125,7 @@ async fn owner_on_bus(data_dir: &Path) -> OnBus {
     let bus = Arc::new(SideEffectEventBus::new());
     let window = bus.subscribe();
     let pool = database.pool.clone();
-    let recorder = Arc::new(SqliteChangeRecorder::new(database.pool.clone()));
+    let recorder = Arc::new(NoopChangeRecorder);
     let container =
         AppContainer::build(database.pool, None, None, Some(Arc::clone(&bus)), recorder);
     let connections = Arc::new(AgentConnections::new(move || {
@@ -3262,39 +3262,6 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
         .await
         .expect("counted");
     assert_eq!(marks, 0, "the mark goes with its account");
-
-    // SYN-023 — an account another computer deleted takes its mark with it too.
-    bench
-        .tools
-        .call(
-            &granted,
-            "add_account",
-            &json!({ "name": "Livret", "currency": "EUR" }),
-        )
-        .await
-        .expect("an account");
-    let livret = bench
-        .accounts
-        .get_all()
-        .await
-        .expect("accounts")
-        .into_iter()
-        .find(|account| account.name == "Livret")
-        .expect("created");
-    let mut conn = bench.pool.acquire().await.expect("a connection");
-    use crate::context::account::AccountRepository;
-    crate::context::account::SqliteAccountRepository::new(bench.pool.clone())
-        .remove_account(&mut conn, &livret.id)
-        .await
-        .expect("removed");
-    let marks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM agent_account_creations")
-        .fetch_one(&bench.pool)
-        .await
-        .expect("counted");
-    assert_eq!(
-        marks, 0,
-        "the mark goes with its account, deleted from elsewhere"
-    );
 }
 
 // AGT-069 — the account and its mark are written together: a mark that cannot be written

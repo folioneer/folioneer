@@ -64,7 +64,7 @@ class TestsWithoutTheApp(unittest.TestCase):
     def test_another_change_leaves_them_out(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertFalse(
-                check.builds_tests_without_the_app(["src-tauri/src/context/sync/mod.rs"])
+                check.builds_tests_without_the_app(["src-tauri/src/context/asset/mod.rs"])
             )
 
     # FLOW-042 — in CI `just ci-backend` builds them; this check does not build them twice.

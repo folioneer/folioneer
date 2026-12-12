@@ -17,7 +17,7 @@ This file is a **map** — where code lives and what each place holds. Rules liv
 
 ```
 context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, repository/, service.rs)
-                     currency/, account_import/, sync/ (gold layout: application/, domain/, infrastructure/) — each with
+                     currency/, account_import/ (gold layout: application/, domain/, infrastructure/) — each with
                      api.rs (its Tauri commands), error.rs, mod.rs (its public surface)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
@@ -43,8 +43,6 @@ main.rs              entry point; `--scheduled-fetch` runs the daily download, `
 ```
 
 A context that needs what another keeps declares a port in its domain and the composition root (`shared/infrastructure/container.rs`) answers it: `account` reads the portfolio's country, which `currency` keeps beside the reference currency, through `PortfolioCountrySource`, answered by `PortfolioCountryFromSettings`.
-
-`sync/` owns device identity, the encrypted shared folder and the conflict-resolution engine (`domain/resolution.rs`, ADR-019); `use_cases/portfolio_sync/` applies resolved changes through the other contexts' services.
 
 ## Frontend (`src/`)
 

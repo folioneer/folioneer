@@ -15,4 +15,4 @@ pub mod orchestrator;
 #[cfg(feature = "app")]
 pub use api::*;
 pub use error::FeeGenerationError;
-pub use orchestrator::{FeeGenerationOrchestrator, LaunchSyncSurface};
+pub use orchestrator::FeeGenerationOrchestrator;

@@ -200,8 +200,7 @@ sqlx types in its public signature.
 or bounded context services. They MUST NOT depend on infrastructure: concrete repository
 implementations, `sqlx::Pool`, `sqlx::Transaction`, `sqlx::query!`, or any other sqlx type.
 Architecture rule A9 (`scripts/arch-check.py`) fails on a context's `repository` / `infrastructure`
-module or concrete implementation in a use case; sqlx types in the sync use case are a recorded
-divergence (`docs/ddd-divergences.md` § 16) until its ports take the unit of work (B26).
+module or concrete implementation in a use case.
 
 **B25** — For write operations that must emit an event, use cases SHOULD go through the BC Application Service rather than the repository trait directly to ensure the event is properly fired.
 
@@ -214,7 +213,7 @@ handles atomicity internally via its `save()` method.
 
 **B27** — MUST use sqlx macros for queries. Use your project's DB reset command to wipe and re-migrate if needed.
 
-**B48** — A write transaction MUST open through `begin_write` (`shared/infrastructure/uow.rs`), which issues `BEGIN IMMEDIATE`: it waits for a write in progress, a sync's apply included, instead of failing on it (SYN-064). Enforced by `src-tauri/clippy.toml`.
+**B48** — A write transaction MUST open through `begin_write` (`shared/infrastructure/uow.rs`), which issues `BEGIN IMMEDIATE`: it waits for a write in progress instead of failing on it. Enforced by `src-tauri/clippy.toml`.
 
 ## Logging
 

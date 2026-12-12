@@ -208,8 +208,6 @@ pub trait AssetPriceRepository: Send + Sync {
     ) -> Result<bool>;
     /// MKT-230 — the reported splits of `asset_id`, oldest first.
     async fn get_reported_splits(&self, asset_id: &str) -> Result<Vec<ReportedSplit>>;
-    /// MKT-230 — every reported split, by asset then date (the sync snapshot, SYN-013).
-    async fn get_all_reported_splits(&self) -> Result<Vec<ReportedSplit>>;
     /// Atomically deletes the record at `original_date` and upserts `new_price` (MKT-084).
     async fn replace_atomic(
         &self,

@@ -30,7 +30,7 @@ test *ARGS: (_used "test")
     npm test -- "$@"
 
 # Run backend tests; pass a test-name filter or cargo test flags to run a part (just test-rust div_040,
-# just test-rust --lib sync). Two build jobs unless CARGO_BUILD_JOBS (or KIT_CHECK_JOBS, the check
+# just test-rust --lib asset). Two build jobs unless CARGO_BUILD_JOBS (or KIT_CHECK_JOBS, the check
 # script's own knob) says otherwise: a full parallel build overloads a small machine.
 test-rust *ARGS: (_used "test-rust")
     cd src-tauri && CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-${KIT_CHECK_JOBS:-2}}" cargo test "$@"

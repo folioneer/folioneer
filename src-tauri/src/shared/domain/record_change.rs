@@ -1,8 +1,6 @@
 //! Shared kernel vocabulary for the multi-device sync change log (ADR-019, D1).
 //!
-//! Pure value objects — no sqlx, no I/O, no clock. `specta::Type` is derived only where the
-//! contract will expose these on the wire (PR-B/PR-C); nothing here decides a merge outcome —
-//! that is `context::sync::domain::resolution` alone (constraint 2, ADR-019).
+//! Pure value objects — no sqlx, no I/O, no clock.
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -107,8 +105,7 @@ pub struct LogicalTimestamp(String);
 
 impl LogicalTimestamp {
     /// Builds the zero-padded 20-character decimal wire form of `value` (CFR-010, D6). Pure
-    /// encoding only — deciding what the *next* value to advance to is belongs to the
-    /// `SqliteChangeRecorder`'s Lamport clock (SYN-025), not to this type.
+    /// encoding only.
     pub fn new(value: u64) -> Self {
         Self(format!("{value:020}"))
     }

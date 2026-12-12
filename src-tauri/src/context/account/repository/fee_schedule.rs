@@ -336,9 +336,7 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context::sync::SqliteChangeRecorder;
     use sqlx::sqlite::SqlitePoolOptions;
-    use std::sync::Arc;
 
     async fn make_pool() -> Pool<Sqlite> {
         let pool = SqlitePoolOptions::new()
@@ -351,19 +349,6 @@ mod tests {
             .await
             .expect("migrations");
         pool
-    }
-
-    async fn seed_sync_device(pool: &Pool<Sqlite>) {
-        sqlx::query!(
-            r#"INSERT INTO sync_device
-               (id, device_id, device_name, folder, joined_at, paused, portfolio_created_at,
-                logical_clock, derived_key, data_format_version)
-               VALUES (1, 'desktop-device', 'Desktop', '/tmp/sync', '2026-08-22T00:00:00Z', 0,
-                       '2026-08-22T00:00:00Z', 0, X'00', 1)"#
-        )
-        .execute(pool)
-        .await
-        .expect("seed sync_device");
     }
 
     async fn seed_account_and_asset(pool: &Pool<Sqlite>) {
@@ -383,16 +368,6 @@ mod tests {
         .expect("seed asset");
     }
 
-    async fn changes_with_operation(pool: &Pool<Sqlite>, operation: &str) -> i64 {
-        sqlx::query_scalar!(
-            "SELECT COUNT(*) FROM changes WHERE operation = ?",
-            operation
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap()
-    }
-
     fn schedule() -> FeeSchedule {
         FeeSchedule::new(
             "acc-1".to_string(),
@@ -405,96 +380,16 @@ mod tests {
         .unwrap()
     }
 
-    // SYN-020/021 — insert records exactly one Created change, rank-stamped, origin User.
+    // ACC-006A — every fee schedule of the account is removed inside the unit.
     #[tokio::test]
-    async fn insert_records_one_created_change_with_rank_stamped() {
+    async fn delete_all_of_account_in_removes_each_schedule() {
         let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        seed_account_and_asset(&pool).await;
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteFeeScheduleRepository::new(pool.clone()).with_change_recorder(recorder);
-
-        let schedule = schedule();
-        repo.insert(&schedule).await.unwrap();
-
-        assert_eq!(changes_with_operation(&pool, "Created").await, 1);
-        let row = sqlx::query!(
-            "SELECT sync_logical_timestamp, sync_origin FROM fee_schedules WHERE id = ?",
-            schedule.id
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert!(row.sync_logical_timestamp.is_some());
-        assert_eq!(row.sync_origin.as_deref(), Some("User"));
-        let content: String = sqlx::query_scalar!(
-            r#"SELECT content AS "content!: String" FROM changes WHERE operation = 'Created'"#
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert!(
-            !content.contains("last_applied_period"),
-            "CFR-044: the derived catch-up cursor is not part of the schedule's content"
-        );
-    }
-
-    // SYN-020 — update records exactly one Updated change.
-    #[tokio::test]
-    async fn update_records_one_updated_change() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        seed_account_and_asset(&pool).await;
-        let setup_repo = SqliteFeeScheduleRepository::new(pool.clone());
-        let schedule = schedule();
-        setup_repo.insert(&schedule).await.unwrap();
-
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteFeeScheduleRepository::new(pool.clone()).with_change_recorder(recorder);
-        let updated = schedule.clone().update_from(2_000_000, None, true).unwrap();
-        repo.update(&updated).await.unwrap();
-
-        assert_eq!(changes_with_operation(&pool, "Updated").await, 1);
-    }
-
-    // SYN-020/024 — delete_by_account_asset records exactly one Removed change and a tombstone.
-    #[tokio::test]
-    async fn delete_by_account_asset_records_one_removed_change_and_tombstone() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        seed_account_and_asset(&pool).await;
-        let setup_repo = SqliteFeeScheduleRepository::new(pool.clone());
-        setup_repo.insert(&schedule()).await.unwrap();
-
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteFeeScheduleRepository::new(pool.clone()).with_change_recorder(recorder);
-        repo.delete_by_account_asset("acc-1", "asset-1")
-            .await
-            .unwrap();
-
-        assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
-        let tombstone = sqlx::query!(
-            "SELECT record_identity FROM tombstones WHERE record_kind = 'FeeSchedule' AND record_identity = 'acc-1:asset-1'"
-        )
-        .fetch_optional(&pool)
-        .await
-        .unwrap();
-        assert!(tombstone.is_some());
-    }
-
-    // ACC-006A / SYN-024 — every fee schedule of the account is removed inside the unit,
-    // each with its change.
-    #[tokio::test]
-    async fn delete_all_of_account_in_removes_each_schedule_with_its_change() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
         seed_account_and_asset(&pool).await;
         SqliteFeeScheduleRepository::new(pool.clone())
             .insert(&schedule())
             .await
             .unwrap();
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteFeeScheduleRepository::new(pool.clone()).with_change_recorder(recorder);
+        let repo = SqliteFeeScheduleRepository::new(pool.clone());
         use crate::shared::infrastructure::uow::{SqliteTransactionManager, TransactionManager};
         let mut unit = SqliteTransactionManager::new(pool.clone())
             .begin()
@@ -506,7 +401,6 @@ mod tests {
             .unwrap();
         unit.commit().await.unwrap();
 
-        assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
         let left = repo.get_by_account("acc-1").await.unwrap();
         assert!(left.is_empty(), "{left:?}");
     }

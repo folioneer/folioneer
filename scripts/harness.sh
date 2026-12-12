@@ -3,9 +3,8 @@
 #
 # The diff against main (committed, staged, unstaged and untracked files) is
 # classified by scripts/changed-scope.sh, and only the layers it touches pay
-# their lint, build and tests. Architecture rules, the sync format snapshot
-# invariant, the scripts' own unit tests and the dependency licence check always
-# run. Coverage is CI's gate; `--coverage` measures it here too, against the
+# their lint, build and tests. Architecture rules, the scripts' own unit tests and
+# the dependency licence check always run. Coverage is CI's gate; `--coverage` measures it here too, against the
 # floors — before a first push, when patch coverage must hold.
 #
 # Use: just harness [--coverage]   (or: bash scripts/harness.sh [--coverage])
@@ -46,7 +45,6 @@ echo -e "${BLUE}🔍 Harness scope: ${scope}${NC}"
 python3 scripts/arch-check.py
 python3 scripts/rule-homes.py
 python3 scripts/contract-check.py
-bash scripts/sync-format-check.sh "$base"
 USAGE_LOG=off python3 -m unittest discover -s scripts/tests -p "test_*.py"
 python3 scripts/licence-check.py
 

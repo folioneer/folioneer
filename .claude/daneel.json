@@ -54,8 +54,7 @@
       "infra": ["docs/workflow.md"]
     },
     "lanes": {
-      "infra": ["^contract-gaps\\.json$"],
-      "security": ["^src-tauri/src/context/sync/"]
+      "infra": ["^contract-gaps\\.json$"]
     }
   },
   "run-entry": {

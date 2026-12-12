@@ -178,31 +178,19 @@ Read this when:
 
 ---
 
-## 15. Repository capture tests import the sync bounded context
-
-**Pattern**: A bounded context never imports another bounded context (B13); tests of a repository exercise that repository's own dependencies only.
-
-**Practice**: The inline `mod tests` of the synced repositories in `context/account/`, `context/asset/` and `context/currency/` import `crate::context::sync::SqliteChangeRecorder` (test-only) to assert that a write leaves real `changes` / `tombstones` rows and stamps the rank columns.
-
-**Trade**: The production code of those repositories depends on `shared::infrastructure::change_recorder::ChangeRecorder` only — the port — so B13 holds where it matters. A mock recorder can prove the port was called, but not that the change and the record exist together in one transaction (SYN-020); that needs the real implementation, which the `sync` bounded context owns. The import is confined to `#[cfg(test)]`.
-
-**When to revisit**: If a test-support crate or a shared in-memory recorder implementation appears, point the capture tests at it and drop the cross-context test import.
-
----
-
-## 16. Ports that take the live database connection
+## 15. Ports that take the live database connection
 
 **Pattern**: A repository port exposes domain-level operations only; persistence handles (connections, transactions) never cross the port boundary, and a use case never touches a connection.
 
-**Practice**: `ChangeRecorder` (`shared/infrastructure/change_recorder.rs`), `RankStamper` (`context/sync/domain/rank_stamper.rs`), `ChangeLogRepository` (`context/sync/domain/change_log.rs`) and the `stamp_sync_rank(conn, rank)` method on the account, asset and currency repository traits all take a `&mut sqlx::SqliteConnection`; `use_cases/portfolio_sync/rank_stamper.rs` forwards that connection to the three services. `ChangeRecorder` sits under `shared/infrastructure/`, not `shared/domain/`, for the same reason: its signature names a persistence handle.
+**Practice**: `ChangeRecorder` (`shared/infrastructure/change_recorder.rs`) takes a `&mut sqlx::SqliteConnection`. It sits under `shared/infrastructure/`, not `shared/domain/`, for the same reason: its signature names a persistence handle.
 
-**Trade**: A record and its change row must commit together (SYN-020), and the first publish must write the header's first segment, stamp every existing row in three bounded contexts and enrol the device in **one** transaction (SYN-013: "rolled back on failure"). These ports predate the unit of work (ADR-006, `shared/infrastructure/uow.rs`): the live transaction is handed through them. Each context still owns its own SQL; the use case only carries the handle.
+**Trade**: The port predates the unit of work (ADR-006, `shared/infrastructure/uow.rs`): a repository hands it the live transaction. Only repositories call it.
 
-**When to revisit**: The unit of work now exists; moving these ports onto it, so the use case stops seeing sqlx types, is a task of its own.
+**When to revisit**: Its one implementation records nothing; the port leaves with it (#1079).
 
 ---
 
-## 17. Test functions carry descriptive names, not a `test_` prefix
+## 16. Test functions carry descriptive names, not a `test_` prefix
 
 **Pattern**: The kit's test convention and its reviewer lane expect Rust test functions to start with `test_`.
 
@@ -214,7 +202,7 @@ Read this when:
 
 ---
 
-## 18. A use case with no orchestrator
+## 17. A use case with no orchestrator
 
 **Pattern**: A use case has an orchestrator as its entry point after `api.rs` (B22), which coordinates the bounded contexts it spans.
 
@@ -226,7 +214,7 @@ Read this when:
 
 ---
 
-## 19. One repository write of several accounts
+## 18. One repository write of several accounts
 
 **Pattern**: An aggregate is the unit of consistency, and a write across aggregates goes through the unit of work (ADR-006, B10/B26).
 
@@ -238,13 +226,13 @@ Read this when:
 
 ---
 
-## 20. The unit of work is a handle, not a closure
+## 19. The unit of work is a handle, not a closure
 
 **Pattern**: ADR-006 — a `TransactionManager::run(|uow| …)` closure over a per-use-case `AppUnitOfWork` super-trait, which a `SqlxUnitOfWork` implements by repeating the repositories' SQL over one transaction.
 
 **Practice**: `shared/infrastructure/uow.rs` — `TransactionManager::begin` hands the use case an opaque `UnitOfWork`; the use case passes it to each service's `…_in` method, the repositories write through its connection with their own SQL (`create_in`, `get_by_id_in`, …), and the use case calls `commit`, then each service's `notify_…`. Dropped without `commit`, it rolls back. Account creation (ACC-025) is its first use.
 
-**Trade**: The handle keeps `TransactionManager` object-safe (`Arc<dyn TransactionManager>`, no higher-ranked closure) and every write in the repository that owns it, recorded for sync on the same connection (SYN-020). The cost: a repository trait names `UnitOfWork`, an infrastructure type, and the use case could reach its connection; only repositories call `connection()`.
+**Trade**: The handle keeps `TransactionManager` object-safe (`Arc<dyn TransactionManager>`, no higher-ranked closure) and every write in the repository that owns it. The cost: a repository trait names `UnitOfWork`, an infrastructure type, and the use case could reach its connection; only repositories call `connection()`.
 
 **When to revisit**: If a use case is found calling `connection()`, or a repository's `…_in` method grows apart from its pool twin.
 

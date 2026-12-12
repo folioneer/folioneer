@@ -2,7 +2,7 @@
 //! through this port on the same database connection/transaction as the write, so the
 //! record and its change exist together or not at all (SYN-020). The port lives in
 //! `infrastructure/` rather than `domain/` because it takes the live connection handle;
-//! the sync bounded context implements it (`context::sync::infrastructure::change_log`).
+//! its one implementation, `NoopChangeRecorder`, records nothing.
 
 use crate::shared::domain::name::same_name;
 use crate::shared::domain::{ChangeDraft, LogicalTimestamp, Rank};
