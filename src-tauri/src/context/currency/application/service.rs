@@ -12,8 +12,7 @@ use crate::context::currency::domain::{
 };
 use crate::context::currency::error::CurrencyError;
 use crate::core::{Event, SideEffectEventBus, BACKEND};
-use crate::shared::domain::{Origin, Rank, RecordKind, SyncedRecord};
-use sqlx::SqliteConnection;
+use crate::shared::domain::Origin;
 use std::result::Result as StdResult;
 use std::sync::Arc;
 
@@ -169,31 +168,6 @@ impl CurrencyService {
         })
     }
 
-    /// SYN-083 — discards this installation's portfolio settings, on the rebuild's connection,
-    /// so the shared portfolio's replace them.
-    pub async fn discard_portfolio_settings(
-        &self,
-        conn: &mut SqliteConnection,
-    ) -> StdResult<(), CurrencyError> {
-        let Some(repo) = &self.setting_repo else {
-            return Ok(());
-        };
-        repo.discard(conn)
-            .await
-            .map_err(|e| applied_write_error("discard_portfolio_settings", e))
-    }
-
-    /// SYN-013 — every portfolio setting, for the first publish's snapshot.
-    pub async fn list_portfolio_settings(&self) -> StdResult<Vec<PortfolioSetting>, CurrencyError> {
-        let Some(repo) = &self.setting_repo else {
-            return Ok(Vec::new());
-        };
-        repo.list().await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "list_portfolio_settings: repository failure");
-            CurrencyError::DatabaseError
-        })
-    }
-
     /// Attaches an event bus for side-effect notifications.
     pub fn with_event_bus(mut self, bus: Arc<SideEffectEventBus>) -> Self {
         self.event_bus = Some(bus);
@@ -244,126 +218,9 @@ impl CurrencyService {
         Ok(pair)
     }
 
-    /// Stamps `rank` on every currency-owned synced row that has never been ranked (CFR-014,
-    /// D6), on the first publish's enrolment transaction (SYN-013). Returns how many rows
-    /// were stamped.
-    pub async fn stamp_sync_rank(
-        &self,
-        conn: &mut SqliteConnection,
-        rank: &Rank,
-    ) -> StdResult<u64, CurrencyError> {
-        let failed = |e: anyhow::Error| {
-            tracing::error!(target: BACKEND, err = ?e, "stamp_sync_rank: repository failure");
-            CurrencyError::DatabaseError
-        };
-        let pairs_and_rates = self
-            .pair_repo
-            .stamp_sync_rank(conn, rank)
-            .await
-            .map_err(failed)?;
-        let settings = match &self.setting_repo {
-            Some(repo) => repo.stamp_sync_rank(conn, rank).await.map_err(failed)?,
-            None => 0,
-        };
-        Ok(pairs_and_rates + settings)
-    }
-
     // -------------------------------------------------------------------------
     // Apply entry points (CFR-017) — merge executor writes; no entry guards run
     // -------------------------------------------------------------------------
-
-    /// The synced record of `kind` this device holds for `identity` (CFR-014), on the apply
-    /// transaction's connection; `None` when it holds none.
-    pub async fn synced_record(
-        &self,
-        conn: &mut SqliteConnection,
-        kind: RecordKind,
-        identity: &str,
-    ) -> StdResult<Option<SyncedRecord>, CurrencyError> {
-        let read = match (kind, &self.setting_repo) {
-            (RecordKind::PortfolioSetting, Some(repo)) => {
-                repo.synced_record(conn, kind, identity).await
-            }
-            (RecordKind::PortfolioSetting, None) => Ok(None),
-            _ => self.pair_repo.synced_record(conn, kind, identity).await,
-        };
-        read.map_err(|e| applied_write_error("synced_record", e))
-    }
-
-    /// Applies an incoming portfolio setting verbatim (CFR-017): the last change wins.
-    pub async fn apply_portfolio_setting(
-        &self,
-        conn: &mut SqliteConnection,
-        content: &str,
-        rank: Rank,
-    ) -> StdResult<(), CurrencyError> {
-        let setting: PortfolioSetting = synced_content(content)?;
-        let Some(repo) = &self.setting_repo else {
-            tracing::error!(target: BACKEND, "apply_portfolio_setting: no settings attached");
-            return Err(CurrencyError::DatabaseError);
-        };
-        repo.apply(conn, &setting, &rank)
-            .await
-            .map_err(|e| applied_write_error("apply_portfolio_setting", e))
-    }
-
-    /// Applies an incoming currency pair verbatim (CFR-017); its identity is its own
-    /// natural key (CFR-034), so two devices declaring the same pair produce one record.
-    pub async fn apply_currency_pair(
-        &self,
-        conn: &mut SqliteConnection,
-        content: &str,
-        rank: Rank,
-    ) -> StdResult<(), CurrencyError> {
-        let pair: CurrencyPair = synced_content(content)?;
-        self.pair_repo
-            .apply_pair(conn, &pair, &rank)
-            .await
-            .map_err(|e| applied_write_error("apply_currency_pair", e))
-    }
-
-    /// Applies an incoming currency rate verbatim (CFR-017): the observation merge rule
-    /// (CFR-050) has already decided it prevails.
-    pub async fn apply_currency_rate(
-        &self,
-        conn: &mut SqliteConnection,
-        content: &str,
-        rank: Rank,
-    ) -> StdResult<(), CurrencyError> {
-        let rate: CurrencyRate = synced_content(content)?;
-        self.pair_repo
-            .apply_rate(conn, &rate, &rank)
-            .await
-            .map_err(|e| applied_write_error("apply_currency_rate", e))
-    }
-
-    /// Applies an incoming removal of `kind`/`identity` (CFR-017). Currency records have no
-    /// children — no cascade applies here (only an account owns others, CFR-030).
-    pub async fn apply_removal(
-        &self,
-        conn: &mut SqliteConnection,
-        kind: RecordKind,
-        identity: &str,
-    ) -> StdResult<(), CurrencyError> {
-        let removed = match (kind, &self.setting_repo) {
-            (RecordKind::PortfolioSetting, Some(repo)) => repo.remove_synced(conn, identity).await,
-            (RecordKind::PortfolioSetting, None) => Ok(()),
-            _ => self.pair_repo.remove_synced(conn, kind, identity).await,
-        };
-        removed.map_err(|e| applied_write_error("apply_removal", e))
-    }
-
-    /// SYN-083 — discards every currency pair and rate this installation holds, on the
-    /// rebuild transaction's connection, before the shared history's replace them.
-    pub async fn discard_pairs_and_rates(
-        &self,
-        conn: &mut SqliteConnection,
-    ) -> StdResult<(), CurrencyError> {
-        self.pair_repo
-            .discard_pairs_and_rates(conn)
-            .await
-            .map_err(|e| applied_write_error("discard_pairs_and_rates", e))
-    }
 
     /// Records a rate for a pair, ensuring the pair exists first (FXR-013 ergonomics).
     /// Sets `source = Manual` (FXR-101). Upserts by `(from, to, date)` (FXR-025).
@@ -872,21 +729,6 @@ impl CurrencyService {
         }
         written
     }
-}
-
-/// Reads a synced change's content into the record it carries (CFR-017). A payload this
-/// build cannot read is an infrastructure failure: logged, surfaced as `DatabaseError`.
-fn synced_content<T: serde::de::DeserializeOwned>(content: &str) -> StdResult<T, CurrencyError> {
-    serde_json::from_str(content).map_err(|e| {
-        tracing::error!(target: BACKEND, err = %e, "synced content: malformed payload");
-        CurrencyError::DatabaseError
-    })
-}
-
-/// Translates a failed applied write into `DatabaseError` after logging it.
-fn applied_write_error(context: &'static str, e: anyhow::Error) -> CurrencyError {
-    tracing::error!(target: BACKEND, err = ?e, "{context}: repository failure");
-    CurrencyError::DatabaseError
 }
 
 #[cfg(test)]
@@ -2762,55 +2604,7 @@ mod tests {
     // CFR-017 — apply entry points bypass entry guards
     // -------------------------------------------------------------------------
 
-    use crate::shared::domain::{LogicalTimestamp, Origin};
-
-    fn incoming_rank(device_id: &str, timestamp: u64) -> Rank {
-        Rank {
-            origin: Origin::User,
-            logical_timestamp: LogicalTimestamp::new(timestamp),
-            device_id: device_id.to_string(),
-        }
-    }
-
-    /// A connection the apply entry points write through (SYN-065) — the repositories
-    /// behind them are mocked, so the connection itself is never touched.
-    async fn apply_conn() -> sqlx::pool::PoolConnection<sqlx::Sqlite> {
-        sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .expect("test pool")
-            .acquire()
-            .await
-            .expect("connection")
-    }
-
-    // CFR-017/CFR-034 — apply_currency_pair writes the incoming pair verbatim.
-    #[tokio::test]
-    async fn apply_currency_pair_writes_incoming_pair_verbatim() {
-        let mut pair_repo = MockCurrencyPairRepository::new();
-        pair_repo
-            .expect_apply_pair()
-            .withf(|_, pair, rank| {
-                pair.from_currency == "USD"
-                    && pair.to_currency == "EUR"
-                    && rank.device_id == "laptop"
-            })
-            .times(1)
-            .returning(|_, _, _| Ok(()));
-        let svc = CurrencyService::new(
-            Box::new(pair_repo),
-            Box::new(MockCurrencyRateRepository::new()),
-        );
-        let content = r#"{"from_currency":"USD","to_currency":"EUR"}"#;
-        svc.apply_currency_pair(
-            &mut *apply_conn().await,
-            content,
-            incoming_rank("laptop", 100),
-        )
-        .await
-        .expect("CFR-017: applying an incoming currency pair must succeed");
-    }
+    use crate::shared::domain::Origin;
 
     // FXR-054 — declaring a pair announces it, so a view listing pairs can refresh
     // precisely instead of on the bare SyncCompleted marker.
@@ -2972,109 +2766,6 @@ mod tests {
             rx.drain().is_empty(),
             "a rejected declaration must not announce a pair"
         );
-    }
-
-    // SYN-064 — applying a pair publishes nothing: the sync run announces everything it
-    // applied with one SyncCompleted after its transaction commits.
-    #[tokio::test]
-    async fn apply_currency_pair_publishes_no_event() {
-        let mut pair_repo = MockCurrencyPairRepository::new();
-        pair_repo
-            .expect_apply_pair()
-            .times(1)
-            .returning(|_, _, _| Ok(()));
-        let bus = Arc::new(SideEffectEventBus::new());
-        let mut rx = bus.subscribe();
-        let svc = make_service(pair_repo, MockCurrencyRateRepository::new())
-            .with_event_bus(Arc::clone(&bus));
-
-        svc.apply_currency_pair(
-            &mut *apply_conn().await,
-            r#"{"from_currency":"USD","to_currency":"EUR"}"#,
-            incoming_rank("laptop", 100),
-        )
-        .await
-        .expect("CFR-017: applying an incoming currency pair must succeed");
-
-        assert!(
-            rx.drain().is_empty(),
-            "SYN-064: an applied pair must not raise its own event"
-        );
-    }
-
-    // SYN-064 — an applied removal publishes nothing either.
-    #[tokio::test]
-    async fn apply_removal_publishes_no_event() {
-        let mut pair_repo = MockCurrencyPairRepository::new();
-        pair_repo
-            .expect_remove_synced()
-            .times(2)
-            .returning(|_, _, _| Ok(()));
-        let bus = Arc::new(SideEffectEventBus::new());
-        let mut rx = bus.subscribe();
-        let svc = make_service(pair_repo, MockCurrencyRateRepository::new())
-            .with_event_bus(Arc::clone(&bus));
-
-        for (kind, identity) in [
-            (RecordKind::CurrencyPair, "USD|EUR"),
-            (RecordKind::CurrencyRate, "USD|EUR|2026-08-21"),
-        ] {
-            svc.apply_removal(&mut *apply_conn().await, kind, identity)
-                .await
-                .expect("CFR-017: applying a removal must succeed");
-        }
-
-        assert!(
-            rx.drain().is_empty(),
-            "SYN-064: an applied removal must not raise its own event"
-        );
-    }
-
-    // CFR-050 — apply_currency_rate writes the observation the engine decided prevails; the
-    // service itself runs no rank check.
-    #[tokio::test]
-    async fn apply_currency_rate_merges_by_observation_rule() {
-        let mut pair_repo = MockCurrencyPairRepository::new();
-        pair_repo
-            .expect_apply_rate()
-            .withf(|_, rate, _| rate.date == "2026-08-21" && rate.rate == 920_000)
-            .times(1)
-            .returning(|_, _, _| Ok(()));
-        let svc = CurrencyService::new(
-            Box::new(pair_repo),
-            Box::new(MockCurrencyRateRepository::new()),
-        );
-        let content = r#"{"from_currency":"USD","to_currency":"EUR","date":"2026-08-21","rate":920000,"source":"Manual"}"#;
-        svc.apply_currency_rate(
-            &mut *apply_conn().await,
-            content,
-            incoming_rank("laptop", 1_300),
-        )
-        .await
-        .expect("CFR-050: an observation always applies by timestamp, no rank check");
-    }
-
-    // CFR-017 — apply_removal of a currency pair applies with no cascade (currency records
-    // have no children).
-    #[tokio::test]
-    async fn apply_removal_of_a_currency_pair_succeeds() {
-        let mut pair_repo = MockCurrencyPairRepository::new();
-        pair_repo
-            .expect_remove_synced()
-            .withf(|_, kind, identity| *kind == RecordKind::CurrencyPair && identity == "USD:EUR")
-            .times(1)
-            .returning(|_, _, _| Ok(()));
-        let svc = CurrencyService::new(
-            Box::new(pair_repo),
-            Box::new(MockCurrencyRateRepository::new()),
-        );
-        svc.apply_removal(
-            &mut *apply_conn().await,
-            RecordKind::CurrencyPair,
-            "USD:EUR",
-        )
-        .await
-        .expect("CFR-017: an incoming currency-pair removal must apply");
     }
 
     fn make_snapshot(

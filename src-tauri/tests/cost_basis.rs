@@ -586,51 +586,6 @@ async fn cbm_030_an_account_update_keeps_its_method() {
     assert_eq!(method_of(&ctx, &id).await, CostBasisMethod::Fifo);
 }
 
-// CBM-033 — an account change of method applied from another device replays the account,
-// whatever order its transactions arrived in.
-#[tokio::test]
-async fn cbm_033_a_synced_change_of_method_replays_the_account() {
-    use folioneer_lib::shared::domain::{LogicalTimestamp, Origin, Rank};
-    let ctx = ctx().await;
-    let acme = asset(&ctx).await;
-    let id = account(&ctx, "Compte", Some("FR"), None).await;
-    two_lots(&ctx, &id, &acme).await;
-    let sale = sell(&ctx, &id, &acme, "2024-04-01", 5, 200).await;
-    assert_eq!(sale.realized_pnl, Some(micro(250)));
-
-    let mut changed = ctx.accounts.get_by_id(&id).await.unwrap().unwrap();
-    changed.cost_basis_method = CostBasisMethod::Fifo;
-    let content = serde_json::to_string(&changed).unwrap();
-    let mut conn = ctx.pool.acquire().await.unwrap();
-    ctx.accounts
-        .apply_account(
-            &mut conn,
-            &content,
-            Rank {
-                origin: Origin::User,
-                logical_timestamp: LogicalTimestamp::new(1_000),
-                device_id: "laptop".into(),
-            },
-        )
-        .await
-        .expect("applied");
-    drop(conn);
-
-    let resold = transactions(&ctx, &id)
-        .await
-        .into_iter()
-        .find(|t| t.id == sale.id)
-        .expect("sale");
-    assert_eq!(resold.realized_pnl, Some(micro(500)));
-    let holding = ctx
-        .accounts
-        .get_holding_by_account_asset(&id, &acme)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(holding.average_price, micro(2_500) / 15);
-}
-
 // CBM-014 — the method a country implies comes with the country it comes from: the
 // wrapper's, else the account's, else the portfolio's.
 #[test]

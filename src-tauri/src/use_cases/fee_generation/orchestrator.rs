@@ -3,44 +3,20 @@ use crate::context::account::{
     generated_deduction_id, AccountError, AccountServiceContract, FeeSchedule,
 };
 use crate::core::logger::BACKEND;
-use async_trait::async_trait;
 use chrono::NaiveDate;
 use std::collections::HashMap;
 use std::sync::Arc;
-
-/// The sync surface `apply_due_fee_deductions` runs once before generation (SYN-060, D9):
-/// an injected trait object over the sync service — never the sibling
-/// `use_cases::portfolio_sync` orchestrator (B18's "MUST NOT import from another use
-/// case") — wired from `lib.rs`.
-#[cfg_attr(test, mockall::automock)]
-#[async_trait]
-pub trait LaunchSyncSurface: Send + Sync {
-    /// Runs one sync when sync is enabled and not paused; a no-op otherwise. Never fails
-    /// outward — a failed launch sync is logged and generation proceeds regardless.
-    async fn run_launch_sync(&self);
-}
 
 /// Orchestrates periodic management fee deduction across all active fee schedules
 /// (FEE-040 — lazy catch-up generation).
 pub struct FeeGenerationOrchestrator {
     account_service: Arc<dyn AccountServiceContract>,
-    launch_sync: Option<Arc<dyn LaunchSyncSurface>>,
 }
 
 impl FeeGenerationOrchestrator {
     /// Creates a new orchestrator.
     pub fn new(account_service: Arc<dyn AccountServiceContract>) -> Self {
-        Self {
-            account_service,
-            launch_sync: None,
-        }
-    }
-
-    /// Attaches the launch-sync surface (SYN-060, D9): when present, `apply_due_fee_deductions`
-    /// runs it once, before any generation, so generation sees the merged ledger.
-    pub fn with_launch_sync(mut self, launch_sync: Arc<dyn LaunchSyncSurface>) -> Self {
-        self.launch_sync = Some(launch_sync);
-        self
+        Self { account_service }
     }
 
     /// Applies all due management fee deductions across every active fee schedule
@@ -48,10 +24,6 @@ impl FeeGenerationOrchestrator {
     /// `AccountService::record_generated_management_fee`, which gives the sequential
     /// per-period reduction and the oversell guard.
     pub async fn apply_due_fee_deductions(&self) -> Result<(), FeeGenerationError> {
-        // SYN-060 — one sync before any generation, so generation sees the merged ledger.
-        if let Some(launch_sync) = &self.launch_sync {
-            launch_sync.run_launch_sync().await;
-        }
         let today = chrono::Local::now().date_naive();
         let schedules = self.account_service.list_active_fee_schedules().await?;
         // FEE-078 — schedules of accounts with management fees disabled are
@@ -121,7 +93,8 @@ impl FeeGenerationOrchestrator {
         let Some(mut boundary) = schedule.frequency.period_end_containing(start) else {
             return Ok(()); // unrepresentable boundary date — skip defensively
         };
-        let mut last_processed: Option<NaiveDate> = None;
+        // The last period skipped since the last deduction, which carried the cursor.
+        let mut last_skipped: Option<NaiveDate> = None;
         let mut failure: Option<AccountError> = None;
         // FEE-040 — only completed periods (boundary ≤ today, never future-dated).
         while boundary <= today {
@@ -147,6 +120,7 @@ impl FeeGenerationOrchestrator {
                         deduction_id,
                     )
                     .await;
+                let generated = result.is_ok();
                 match result {
                     Ok(_) => {}
                     // FEE-070 — nothing is held, or the removal rounds to nothing: skip.
@@ -199,8 +173,9 @@ impl FeeGenerationOrchestrator {
                         );
                     }
                 }
-                // FEE-043 — cursor advances for every processed period, skipped or not.
-                last_processed = Some(boundary);
+                // FEE-043 — the cursor advances for every processed period: saved with its
+                // deduction, or after the loop for the periods skipped since.
+                last_skipped = (!generated).then_some(boundary);
             }
             let Some(next) = schedule.frequency.next_period_end(boundary) else {
                 break; // unrepresentable next boundary — stop iterating
@@ -208,7 +183,7 @@ impl FeeGenerationOrchestrator {
             boundary = next;
         }
 
-        if let Some(last) = last_processed {
+        if let Some(last) = last_skipped {
             self.account_service
                 .advance_fee_schedule_cursor(
                     &schedule.account_id,
@@ -1387,38 +1362,80 @@ mod tests {
         fees
     }
 
-    // FEE-048A / FEE-049 (#460) — a cursor that could not be saved leaves its periods to be
-    // generated again; at the next run each period whose deduction exists is settled, not an
-    // error, and the cursor moves past them.
+    // FEE-043 / FEE-049 — a deduction is saved with the cursor that passes it: refused its
+    // cursor, the second period leaves no deduction and is generated at the next run, while
+    // the first, deleted meanwhile, does not come back.
     #[tokio::test]
-    async fn fee_049_a_cursor_that_could_not_be_saved_settles_its_periods_at_the_next_run() {
+    async fn fee_043_a_generated_deduction_is_saved_with_its_cursor_or_not_at_all() {
         let pool = setup_pool().await;
-        let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-049-cursor").await;
+        let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-043-cursor").await;
         sqlx::query(
             "CREATE TRIGGER refuse_cursor BEFORE INSERT ON fee_catch_up_positions \
+             WHEN NEW.last_applied_period > '2024-01-31' \
              BEGIN SELECT RAISE(ABORT, 'cursor refused'); END",
         )
         .execute(&pool)
         .await
         .unwrap();
-        let schedule = account_svc
-            .get_fee_schedule(&account.id, &stock_id)
-            .await
-            .unwrap()
-            .expect("schedule");
+        let schedule = || async {
+            account_svc
+                .get_fee_schedule(&account.id, &stock_id)
+                .await
+                .unwrap()
+                .expect("schedule")
+        };
+        let dates = || async {
+            deductions(&account_svc, &account)
+                .await
+                .into_iter()
+                .map(|t| t.date)
+                .collect::<Vec<_>>()
+        };
         let today = chrono::NaiveDate::from_ymd_opt(2024, 3, 15).expect("valid date");
         let orchestrator = FeeGenerationOrchestrator::new(account_svc.clone());
-        assert!(orchestrator.apply_schedule(&schedule, today).await.is_err());
-        assert_eq!(deductions(&account_svc, &account).await.len(), 2);
 
+        let refused = orchestrator.apply_schedule(&schedule().await, today).await;
+        assert!(refused.is_err());
+        assert_eq!(dates().await, vec!["2024-01-31"]);
+        assert_eq!(
+            schedule().await.last_applied_period.as_deref(),
+            Some("2024-01-31")
+        );
+
+        let first = deductions(&account_svc, &account).await.remove(0);
+        account_svc
+            .cancel_transaction(&account.id, &first.id)
+            .await
+            .unwrap();
         sqlx::query("DROP TRIGGER refuse_cursor")
             .execute(&pool)
             .await
             .unwrap();
         orchestrator
-            .apply_schedule(&schedule, today)
+            .apply_schedule(&schedule().await, today)
             .await
-            .expect("periods already deducted are settled");
+            .expect("the refused period is generated");
+
+        assert_eq!(dates().await, vec!["2024-02-29"]);
+        assert_eq!(
+            schedule().await.last_applied_period.as_deref(),
+            Some("2024-02-29")
+        );
+    }
+
+    // FEE-048A (#460) — a period whose deduction the account already holds, its cursor
+    // behind it, is settled: no second deduction, no error, and the cursor moves past it.
+    #[tokio::test]
+    async fn fee_048a_a_period_already_deducted_is_settled() {
+        let pool = setup_pool().await;
+        let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-048A").await;
+        generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
+        sqlx::query("DELETE FROM fee_catch_up_positions")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
 
         assert_eq!(deductions(&account_svc, &account).await.len(), 2);
         let after = account_svc
@@ -1976,267 +1993,5 @@ mod tests {
             FeeFrequency::Quarterly.next_period_end(day(2025, 12, 31).unwrap()),
             day(2026, 3, 31)
         );
-    }
-
-    // CFR-016 — a generated fee deduction is written by the application, never the user;
-    // its change must carry `Origin::Application`, not the transaction repository's current
-    // hardcoded `Origin::User`. This is what lets the user's deletion of a generated
-    // deduction permanently outrank a later re-generation (CFR-016's own scenario).
-    #[tokio::test]
-    async fn generated_fee_deduction_is_recorded_with_application_origin() {
-        let pool = setup_pool().await;
-        sqlx::query(
-            r#"INSERT INTO sync_device
-               (id, device_id, device_name, folder, joined_at, paused, portfolio_created_at,
-                logical_clock, derived_key, data_format_version)
-               VALUES (1, 'desktop-device', 'Desktop', '/tmp/sync', '2026-08-22T00:00:00Z', 0,
-                       '2026-08-22T00:00:00Z', 0, X'00', 1)"#,
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
-        let recorder: Arc<dyn crate::shared::infrastructure::change_recorder::ChangeRecorder> =
-            Arc::new(crate::context::sync::SqliteChangeRecorder::new(
-                pool.clone(),
-            ));
-        let account_svc = Arc::new(
-            AccountService::new(
-                Box::new(
-                    SqliteAccountRepository::new(pool.clone())
-                        .with_change_recorder(recorder.clone()),
-                ),
-                Box::new(SqliteHoldingRepository::new(pool.clone())),
-                Box::new(
-                    SqliteTransactionRepository::new(pool.clone())
-                        .with_change_recorder(recorder.clone()),
-                ),
-            )
-            .with_fee_schedule_repo(Box::new(
-                SqliteFeeScheduleRepository::new(pool.clone())
-                    .with_change_recorder(recorder.clone()),
-            ))
-            .with_fee_catch_up_repo(Box::new(
-                SqliteFeeCatchUpRepository::new(pool.clone()).with_change_recorder(recorder),
-            )),
-        );
-        let asset_svc = make_asset_service(&pool);
-        let stock_id = seed_stock(&asset_svc).await;
-        let account = account_svc
-            .create(
-                "Origin Test".to_string(),
-                String::new(),
-                "EUR".to_string(),
-                false,
-            )
-            .await
-            .unwrap();
-        let account = enable_management_fees(&account_svc, &account).await;
-        seed_cash(&pool, &account_svc, &account.id).await;
-        account_svc
-            .buy_holding(
-                &account.id,
-                stock_id.clone(),
-                "2024-01-01".to_string(),
-                from_surface(micro(100)),
-                micro(50),
-                micro(1),
-                0,
-                None,
-                None,
-            )
-            .await
-            .unwrap();
-        account_svc
-            .create_fee_schedule(
-                &account.id,
-                stock_id,
-                1_000_000,
-                FeeFrequency::Monthly,
-                "2024-01-01".to_string(),
-                None,
-            )
-            .await
-            .unwrap();
-
-        let uc = FeeGenerationOrchestrator::new(account_svc.clone());
-        uc.apply_due_fee_deductions().await.unwrap();
-
-        // The seed deposit and buy are the user's own changes; only the deductions count.
-        let origins: Vec<String> = sqlx::query_scalar(
-            "SELECT origin FROM changes
-             WHERE record_kind = 'Transaction' AND content LIKE '%\"ManagementFee\"%'",
-        )
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-        assert!(
-            !origins.is_empty(),
-            "at least one generated deduction must have been recorded"
-        );
-        assert!(
-            origins.iter().all(|origin| origin == "Application"),
-            "CFR-016: every generated deduction must carry Origin::Application, got {origins:?}"
-        );
-    }
-
-    // CFR-016/FEE-047 — a deduction the user removed is never regenerated: the recorder
-    // refuses the application's write against the user's tombstone, the repository's
-    // transaction rolls back, and generation treats the period as skipped — the run
-    // succeeds, the deduction stays gone, and the cursor still advances (FEE-043).
-    #[tokio::test]
-    async fn regeneration_over_a_user_removed_deduction_is_a_skipped_period() {
-        let pool = setup_pool().await;
-        sqlx::query(
-            r#"INSERT INTO sync_device
-               (id, device_id, device_name, folder, joined_at, paused, portfolio_created_at,
-                logical_clock, derived_key, data_format_version)
-               VALUES (1, 'desktop-device', 'Desktop', '/tmp/sync', '2026-08-22T00:00:00Z', 0,
-                       '2026-08-22T00:00:00Z', 0, X'00', 1)"#,
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
-        let recorder: Arc<dyn crate::shared::infrastructure::change_recorder::ChangeRecorder> =
-            Arc::new(crate::context::sync::SqliteChangeRecorder::new(
-                pool.clone(),
-            ));
-        let account_svc = Arc::new(
-            AccountService::new(
-                Box::new(
-                    SqliteAccountRepository::new(pool.clone())
-                        .with_change_recorder(recorder.clone()),
-                ),
-                Box::new(SqliteHoldingRepository::new(pool.clone())),
-                Box::new(
-                    SqliteTransactionRepository::new(pool.clone())
-                        .with_change_recorder(recorder.clone()),
-                ),
-            )
-            .with_fee_schedule_repo(Box::new(
-                SqliteFeeScheduleRepository::new(pool.clone())
-                    .with_change_recorder(recorder.clone()),
-            ))
-            .with_fee_catch_up_repo(Box::new(
-                SqliteFeeCatchUpRepository::new(pool.clone()).with_change_recorder(recorder),
-            )),
-        );
-        let asset_svc = make_asset_service(&pool);
-        let stock_id = seed_stock(&asset_svc).await;
-        let account = account_svc
-            .create(
-                "Outranked".to_string(),
-                String::new(),
-                "EUR".to_string(),
-                false,
-            )
-            .await
-            .unwrap();
-        let account = enable_management_fees(&account_svc, &account).await;
-        seed_cash(&pool, &account_svc, &account.id).await;
-        account_svc
-            .buy_holding(
-                &account.id,
-                stock_id.clone(),
-                "2024-01-01".to_string(),
-                from_surface(micro(100)),
-                micro(50),
-                micro(1),
-                0,
-                None,
-                None,
-            )
-            .await
-            .unwrap();
-        // One completed period only: January 2024.
-        account_svc
-            .create_fee_schedule(
-                &account.id,
-                stock_id.clone(),
-                12_000_000,
-                FeeFrequency::Monthly,
-                "2024-01-01".to_string(),
-                Some("2024-01-31".to_string()),
-            )
-            .await
-            .unwrap();
-        let uc = FeeGenerationOrchestrator::new(account_svc.clone());
-        uc.apply_due_fee_deductions().await.unwrap();
-        let deduction = account_svc
-            .get_all_transactions_for_account(&account.id)
-            .await
-            .unwrap()
-            .into_iter()
-            .find(|t| t.transaction_type == TransactionType::ManagementFee)
-            .expect("January's deduction must have been generated");
-
-        // The user removes it, then the cursor is lost (another device's view, say).
-        account_svc
-            .cancel_transaction(&account.id, &deduction.id)
-            .await
-            .unwrap();
-        sqlx::query("DELETE FROM fee_catch_up_positions WHERE account_id = ?")
-            .bind(&account.id)
-            .execute(&pool)
-            .await
-            .unwrap();
-
-        uc.apply_due_fee_deductions().await.expect(
-            "CFR-016/FEE-047: an outranked regeneration is a skipped period, not a failure",
-        );
-
-        let regenerated = account_svc
-            .get_all_transactions_for_account(&account.id)
-            .await
-            .unwrap()
-            .into_iter()
-            .any(|t| t.transaction_type == TransactionType::ManagementFee);
-        assert!(
-            !regenerated,
-            "CFR-016: the user's removal outranks the regeneration — the deduction stays gone"
-        );
-        let tombstones: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM tombstones WHERE record_kind = 'Transaction' AND record_identity = ?",
-        )
-        .bind(&deduction.id)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert_eq!(
-            tombstones, 1,
-            "the user's tombstone must survive the refused write"
-        );
-        let cursor: Option<String> = sqlx::query_scalar(
-            "SELECT last_applied_period FROM fee_catch_up_positions WHERE account_id = ?",
-        )
-        .bind(&account.id)
-        .fetch_optional(&pool)
-        .await
-        .unwrap();
-        assert_eq!(
-            cursor.as_deref(),
-            Some("2024-01-31"),
-            "FEE-043: the cursor advances past the skipped period"
-        );
-    }
-
-    // SYN-060/D9 — apply_due_fee_deductions runs the launch sync exactly once, before any
-    // generation, when a launch-sync surface is attached.
-    #[tokio::test]
-    async fn apply_due_fee_deductions_runs_the_launch_sync_before_generation() {
-        let pool = setup_pool().await;
-        let account_svc = make_account_service(&pool);
-        let mut launch_sync = MockLaunchSyncSurface::new();
-        launch_sync
-            .expect_run_launch_sync()
-            .times(1)
-            .returning(|| ());
-        let uc =
-            FeeGenerationOrchestrator::new(account_svc).with_launch_sync(Arc::new(launch_sync));
-
-        uc.apply_due_fee_deductions()
-            .await
-            .expect("must not error even with no schedules");
-        // The MockLaunchSyncSurface panics on drop if `run_launch_sync` was not called
-        // exactly once (mockall's unmet-expectation check) — SYN-060's ordering guarantee.
     }
 }

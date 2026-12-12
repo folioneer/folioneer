@@ -16,6 +16,6 @@
       "src-tauri/src/shared/domain/*"
     ],
     "exclude": ["*/api.rs", "*/mod.rs"],
-    "lines": 94.6
+    "lines": 95.15
   }
 }

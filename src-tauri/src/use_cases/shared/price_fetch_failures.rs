@@ -1,6 +1,6 @@
 //! Why this installation's last fetch could not price an asset (MKT-220): written by the
 //! in-app fetch task and the scheduled download, read by `price_fetch_failures` — owned by
-//! none of them. Device-local, never synced (SYN-023).
+//! none of them.
 
 use anyhow::Context;
 use async_trait::async_trait;

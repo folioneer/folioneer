@@ -1,4 +1,3 @@
-use crate::shared::domain::{Rank, RecordKind, SyncedRecord};
 use anyhow::Result;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -63,28 +62,6 @@ pub trait PortfolioSettingRepository: Send + Sync {
     /// Stores `setting`, recording the change the user made (SYN-020); a value equal to the
     /// stored one records nothing.
     async fn set(&self, setting: &PortfolioSetting) -> Result<()>;
-
-    /// Stamps `rank` on every setting never ranked (CFR-014, D6); how many were stamped.
-    async fn stamp_sync_rank(&self, conn: &mut SqliteConnection, rank: &Rank) -> Result<u64>;
-
-    /// The synced setting `identity` (its name) with its rank, when held (CFR-014).
-    async fn synced_record(
-        &self,
-        conn: &mut SqliteConnection,
-        kind: RecordKind,
-        identity: &str,
-    ) -> Result<Option<SyncedRecord>>;
-
-    /// Writes an incoming setting verbatim with its rank (CFR-017).
-    async fn apply(
-        &self,
-        conn: &mut SqliteConnection,
-        setting: &PortfolioSetting,
-        rank: &Rank,
-    ) -> Result<()>;
-
-    /// Removes the setting `identity` (its name) on an incoming removal (CFR-017).
-    async fn remove_synced(&self, conn: &mut SqliteConnection, identity: &str) -> Result<()>;
 
     /// Every stored setting, for the first publish's snapshot (SYN-013).
     async fn list(&self) -> Result<Vec<PortfolioSetting>>;

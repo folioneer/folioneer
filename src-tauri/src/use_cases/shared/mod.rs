@@ -22,8 +22,6 @@ pub mod global_performance;
 /// Global Value arithmetic (PMV-023) shared by `account_summary` and the Price
 /// Movement report so the two never diverge into separate valuation paths.
 pub mod global_value;
-/// Derived holding inconsistency (CFR-042/SYN-040) reused by every account-reading use case.
-pub mod inconsistency;
 pub mod performance;
 /// Why this installation's last fetch could not price an asset (MKT-220), written by
 /// `asset_price_fetch` and `scheduled_fetch`, read by `price_fetch_failures`.

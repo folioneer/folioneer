@@ -234,9 +234,7 @@ impl HoldingNoteRepository for SqliteHoldingNoteRepository {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context::sync::SqliteChangeRecorder;
     use sqlx::sqlite::SqlitePoolOptions;
-    use std::sync::Arc;
 
     async fn make_pool() -> Pool<Sqlite> {
         let pool = SqlitePoolOptions::new()
@@ -249,19 +247,6 @@ mod tests {
             .await
             .expect("migrations");
         pool
-    }
-
-    async fn seed_sync_device(pool: &Pool<Sqlite>) {
-        sqlx::query!(
-            r#"INSERT INTO sync_device
-               (id, device_id, device_name, folder, joined_at, paused, portfolio_created_at,
-                logical_clock, derived_key, data_format_version)
-               VALUES (1, 'desktop-device', 'Desktop', '/tmp/sync', '2026-08-22T00:00:00Z', 0,
-                       '2026-08-22T00:00:00Z', 0, X'00', 1)"#
-        )
-        .execute(pool)
-        .await
-        .expect("seed sync_device");
     }
 
     async fn seed_account_and_asset(pool: &Pool<Sqlite>) {
@@ -281,16 +266,6 @@ mod tests {
         .expect("seed asset");
     }
 
-    async fn changes_with_operation(pool: &Pool<Sqlite>, operation: &str) -> i64 {
-        sqlx::query_scalar!(
-            "SELECT COUNT(*) FROM changes WHERE operation = ?",
-            operation
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap()
-    }
-
     fn note() -> HoldingNote {
         HoldingNote::from_storage(
             "acc-1".to_string(),
@@ -301,66 +276,16 @@ mod tests {
         )
     }
 
-    // SYN-020/021 — upsert records exactly one Created change, rank-stamped.
+    // ACC-006A — every note of the account is removed inside the unit.
     #[tokio::test]
-    async fn upsert_records_one_created_change_with_rank_stamped() {
+    async fn delete_all_of_account_in_removes_each_note() {
         let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        seed_account_and_asset(&pool).await;
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteHoldingNoteRepository::new(pool.clone()).with_change_recorder(recorder);
-
-        repo.upsert(&note()).await.unwrap();
-
-        assert_eq!(changes_with_operation(&pool, "Created").await, 1);
-        let row = sqlx::query!(
-            "SELECT sync_logical_timestamp FROM holding_notes WHERE account_id = 'acc-1' AND asset_id = 'asset-1'"
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert!(
-            row.sync_logical_timestamp.is_some(),
-            "CFR-014: rank columns stamped"
-        );
-    }
-
-    // SYN-020/024 — delete records exactly one Removed change and leaves a tombstone.
-    #[tokio::test]
-    async fn delete_records_one_removed_change_and_tombstone() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        seed_account_and_asset(&pool).await;
-        let setup_repo = SqliteHoldingNoteRepository::new(pool.clone());
-        setup_repo.upsert(&note()).await.unwrap();
-
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteHoldingNoteRepository::new(pool.clone()).with_change_recorder(recorder);
-        repo.delete("acc-1", "asset-1").await.unwrap();
-
-        assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
-        let tombstone = sqlx::query!(
-            "SELECT record_identity FROM tombstones WHERE record_kind = 'HoldingNote' AND record_identity = 'acc-1:asset-1'"
-        )
-        .fetch_optional(&pool)
-        .await
-        .unwrap();
-        assert!(tombstone.is_some());
-    }
-
-    // ACC-006A / SYN-024 — every note of the account is removed inside the unit, each with
-    // its change.
-    #[tokio::test]
-    async fn delete_all_of_account_in_removes_each_note_with_its_change() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
         seed_account_and_asset(&pool).await;
         SqliteHoldingNoteRepository::new(pool.clone())
             .upsert(&note())
             .await
             .unwrap();
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteHoldingNoteRepository::new(pool.clone()).with_change_recorder(recorder);
+        let repo = SqliteHoldingNoteRepository::new(pool.clone());
         use crate::shared::infrastructure::uow::{SqliteTransactionManager, TransactionManager};
         let mut unit = SqliteTransactionManager::new(pool.clone())
             .begin()
@@ -372,27 +297,7 @@ mod tests {
             .unwrap();
         unit.commit().await.unwrap();
 
-        assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
         let left = repo.get_for_account("acc-1").await.unwrap();
         assert!(left.is_empty(), "{left:?}");
-    }
-
-    // SYN-020 — a failed write records no change (rollback).
-    #[tokio::test]
-    async fn delete_of_a_holding_note_that_was_never_upserted_records_no_change() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        seed_account_and_asset(&pool).await;
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteHoldingNoteRepository::new(pool.clone()).with_change_recorder(recorder);
-
-        // No row exists — nothing to remove, so nothing must be recorded either.
-        repo.delete("acc-1", "asset-1").await.unwrap();
-
-        assert_eq!(
-            changes_with_operation(&pool, "Removed").await,
-            0,
-            "SYN-020: a no-op delete records no change"
-        );
     }
 }

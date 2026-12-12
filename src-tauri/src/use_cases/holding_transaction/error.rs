@@ -48,7 +48,7 @@ pub enum NameLookupError {
         /// What the user typed.
         typed: String,
     },
-    /// More than one account has this name (possible after a merge, CFR-035).
+    /// More than one account has this name (a portfolio once synced can hold two).
     #[error("more than one account named {typed}")]
     AccountAmbiguous {
         /// What the user typed.

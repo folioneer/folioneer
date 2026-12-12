@@ -78,6 +78,28 @@ impl SqliteFeeCatchUpRepository {
     }
 }
 
+/// Moves the stored cursor to `incoming` on `conn`, never backwards (FEE-043).
+pub(super) async fn upsert_position(
+    conn: &mut SqliteConnection,
+    incoming: &FeeCatchUpPosition,
+) -> Result<FeeCatchUpPosition> {
+    let stored = sqlx::query_as!(
+        FeeCatchUpPositionRow,
+        r#"INSERT INTO fee_catch_up_positions (account_id, asset_id, last_applied_period)
+           VALUES (?, ?, ?)
+           ON CONFLICT(account_id, asset_id) DO UPDATE SET
+               last_applied_period = MAX(last_applied_period, excluded.last_applied_period)
+           RETURNING account_id, asset_id, last_applied_period"#,
+        incoming.account_id,
+        incoming.asset_id,
+        incoming.last_applied_period
+    )
+    .fetch_one(conn)
+    .await
+    .context("upsert fee catch-up position")?;
+    Ok(stored.into())
+}
+
 fn identity(account_id: &str, asset_id: &str) -> RecordIdentity {
     RecordIdentity::canonical(RecordKind::FeeCatchUpPosition, &[account_id, asset_id])
 }
@@ -176,21 +198,7 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
             .and_then(|row| row.sync_logical_timestamp.as_deref())
             .and_then(LogicalTimestamp::from_wire);
         let existing = existing.map(|row| row.last_applied_period);
-        let stored = sqlx::query_as!(
-            FeeCatchUpPositionRow,
-            r#"INSERT INTO fee_catch_up_positions (account_id, asset_id, last_applied_period)
-               VALUES (?, ?, ?)
-               ON CONFLICT(account_id, asset_id) DO UPDATE SET
-                   last_applied_period = MAX(last_applied_period, excluded.last_applied_period)
-               RETURNING account_id, asset_id, last_applied_period"#,
-            incoming.account_id,
-            incoming.asset_id,
-            incoming.last_applied_period
-        )
-        .fetch_one(&mut *tx)
-        .await
-        .context("upsert fee catch-up position")?;
-        let stored = FeeCatchUpPosition::from(stored);
+        let stored = upsert_position(&mut tx, &incoming).await?;
         let operation = match existing.as_deref() {
             None => Some(Operation::Created),
             Some(previous) if previous != stored.last_applied_period => Some(Operation::Updated),
@@ -250,7 +258,6 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context::sync::SqliteChangeRecorder;
     use sqlx::sqlite::SqlitePoolOptions;
 
     async fn setup_pool() -> Pool<Sqlite> {
@@ -385,51 +392,6 @@ mod tests {
         assert_eq!(stored.last_applied_period, "2026-08-31");
     }
 
-    async fn seed_sync_device(pool: &Pool<Sqlite>) {
-        sqlx::query!(
-            r#"INSERT INTO sync_device
-               (id, device_id, device_name, folder, joined_at, paused, portfolio_created_at,
-                logical_clock, derived_key, data_format_version)
-               VALUES (1, 'desktop-device', 'Desktop', '/tmp/sync', '2026-08-22T00:00:00Z', 0,
-                       '2026-08-22T00:00:00Z', 0, X'00', 1)"#
-        )
-        .execute(pool)
-        .await
-        .expect("seed sync_device");
-    }
-
-    // SYN-020/CFR-044 — a first position records Created, a later one Updated, and an older
-    // position that leaves the stored cursor unchanged records nothing.
-    #[tokio::test]
-    async fn upsert_records_a_change_only_when_the_stored_position_moves() {
-        let pool = setup_pool().await;
-        seed_sync_device(&pool).await;
-        seed_account_and_asset(&pool, "acc-1", "asset-1").await;
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteFeeCatchUpRepository::new(pool.clone()).with_change_recorder(recorder);
-
-        repo.upsert(position("acc-1", "asset-1", "2026-07-31"))
-            .await
-            .unwrap();
-        repo.upsert(position("acc-1", "asset-1", "2026-08-31"))
-            .await
-            .unwrap();
-        repo.upsert(position("acc-1", "asset-1", "2026-06-30"))
-            .await
-            .unwrap();
-
-        let operations: Vec<String> =
-            sqlx::query_scalar!("SELECT operation FROM changes ORDER BY sequence ASC")
-                .fetch_all(&pool)
-                .await
-                .unwrap();
-        assert_eq!(
-            operations,
-            vec!["Created", "Updated"],
-            "the no-op re-publish of an older position records nothing"
-        );
-    }
-
     // get_by_account_asset — None when generation has never run for this holding.
     #[tokio::test]
     async fn get_by_account_asset_none_when_absent() {
@@ -442,32 +404,5 @@ mod tests {
             .await
             .unwrap()
             .is_none());
-    }
-
-    // CFR-016/044 — the catch-up position is written only by the application (never the
-    // user); its change must carry `Origin::Application`, not the recorder's current
-    // hardcoded `Origin::User`.
-    #[tokio::test]
-    async fn upsert_records_the_change_with_application_origin() {
-        let pool = setup_pool().await;
-        seed_sync_device(&pool).await;
-        seed_account_and_asset(&pool, "acc-1", "asset-1").await;
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteFeeCatchUpRepository::new(pool.clone()).with_change_recorder(recorder);
-
-        repo.upsert(position("acc-1", "asset-1", "2026-07-31"))
-            .await
-            .unwrap();
-
-        let origin: String = sqlx::query_scalar(
-            "SELECT origin FROM changes WHERE record_kind = 'FeeCatchUpPosition'",
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert_eq!(
-            origin, "Application",
-            "CFR-016/044: a catch-up position is an application record, never a user one"
-        );
     }
 }

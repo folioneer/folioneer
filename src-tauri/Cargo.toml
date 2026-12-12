@@ -82,10 +82,6 @@ quick-xml = "0.41"
 strum = "0.27.2"
 strum_macros = "0.27.2"
 unicode-normalization = "0.1.25"
-argon2 = "0.5.3"
-password-hash = "0.5"
-chacha20poly1305 = "0.11"
-zeroize = { version = "1", features = ["derive"] }
 tauri-plugin-dialog = { version = "2.9", optional = true }
 
 # The agent connection's channel on Windows (AGT-021): who a process runs as, and a pipe

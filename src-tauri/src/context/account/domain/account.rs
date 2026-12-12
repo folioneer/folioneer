@@ -1,18 +1,16 @@
 use super::cost_basis::{CarriedLot, CostBasis, LotTake, MICRO};
 use super::country::CostBasisMethod;
-use super::fee_schedule::{FeeCatchUpPosition, FeeSchedule};
+use super::fee_schedule::FeeCatchUpPosition;
 use super::fraction::{FractionEntry, FractionPart, FractionView};
 use super::holding::{Holding, HoldingAsOfReconstruction, HoldingSnapshot, StockSplitPosition};
-use super::holding_note::HoldingNote;
 use super::journal::CashEffect;
-use super::profile::{default_profile_id, Profile};
+use super::profile::default_profile_id;
 use super::transaction::{
     AgentRecording, EnteredAmount, Transaction, TransactionType, WriteOffReason,
 };
 use super::wrapper::{all_wrappers, country_well_formed, wrapper_known};
 use crate::context::account::error::AccountError;
 use crate::shared::domain::quantity::{quantity_text, QUANTITY_UNIT};
-use crate::shared::domain::{Rank, RecordKind, SyncedChild, SyncedRecord};
 use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -54,7 +52,7 @@ pub enum AccountChange {
         /// Asset the holding represented.
         asset_id: String,
     },
-    /// CBM-030 — the account's cost basis method changed; synced with the account.
+    /// CBM-030 — the account's cost basis method changed.
     MethodChanged(CostBasisMethod),
 }
 
@@ -72,9 +70,8 @@ pub fn received_lots(lots: &[CarriedLot], exchange_rate: i64, received: i64) -> 
 }
 
 /// Whether a holding replay enforces the ledger invariants (oversell, insufficient cash,
-/// split guards) as every local write does, or tolerates them as a merged ledger must
-/// (CFR-042): an inconsistent holding is kept, with its negative figures, for the user to
-/// resolve (SYN-040).
+/// split guards) as every write does, or tolerates them where the ledger may already break
+/// them: an inconsistent holding is kept, with its negative figures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Invariants {
     /// Reject the write that would break an invariant.
@@ -851,7 +848,7 @@ impl Account {
     }
 
     /// FRA-013B — puts the recorded lines `ids` in the operation group `operation_group_id`:
-    /// a change to each, written and synced as any other.
+    /// a change to each, written as any other.
     fn give_group(&mut self, ids: &[String], operation_group_id: &str) {
         for line in &mut self.transactions {
             if ids.contains(&line.id) {
@@ -1918,14 +1915,6 @@ impl Account {
             .collect()
     }
 
-    /// CBM-033 — every holding replayed under the account's method after a synced change of
-    /// the account, as `apply_synced_transaction` replays one (CFR-042).
-    pub fn replay_every_holding_tolerantly(&mut self) {
-        for asset_id in self.non_cash_assets() {
-            self.replay_holding_tolerantly(&asset_id);
-        }
-    }
-
     /// The realized P&L of the asset's sales and write-offs, as the replay `pnl_map` gives
     /// them, for every one outside `transfer_id` whose figure moved (SEL-033).
     fn refresh_leaving(
@@ -2334,7 +2323,7 @@ impl Account {
     /// SHX-025 — gives every share exchange of this account the figures its given holding
     /// now gives, in date order so a chain of exchanges follows to its end: a write that
     /// changed the given holding's cost or lots before one rewrites its parts and replays the
-    /// holding received. The replays tolerate a merged ledger (CFR-042). Returns whether any
+    /// holding received. The replays tolerate a ledger already inconsistent. Returns whether any
     /// exchange moved.
     pub fn restate_share_exchanges(&mut self) -> bool {
         let mut exchanges: Vec<(String, String, String)> = self
@@ -2558,103 +2547,8 @@ impl Account {
         Ok(tx)
     }
 
-    // -------------------------------------------------------------------------
-    // Synced transactions (CFR-017/042) — applied verbatim, invariants tolerated
-    // -------------------------------------------------------------------------
-
-    /// Takes in a transaction another device recorded (CFR-017): inserts it, or replaces
-    /// the one carrying the same identity, then replays the affected holding and the cash
-    /// holding without the oversell and insufficient-cash guards — a merged ledger that
-    /// breaks an invariant keeps every transaction and shows the holding as inconsistent
-    /// (CFR-042, SYN-040).
-    pub fn apply_synced_transaction(&mut self, tx: Transaction) {
-        let asset_id = tx.asset_id.clone();
-        let replaced = self
-            .transactions
-            .iter_mut()
-            .find(|existing| existing.id == tx.id)
-            .map(|slot| std::mem::replace(slot, tx.clone()));
-        match replaced {
-            Some(previous) => {
-                if previous.asset_id != asset_id {
-                    self.replay_holding_tolerantly(&previous.asset_id);
-                }
-                self.pending_changes
-                    .push(AccountChange::TransactionUpdated(tx));
-            }
-            None => {
-                self.transactions.push(tx.clone());
-                self.pending_changes
-                    .push(AccountChange::TransactionInserted(tx));
-            }
-        }
-        self.replay_holding_tolerantly(&asset_id);
-        self.replay_cash_holding_tolerantly();
-    }
-
-    /// Removes a transaction another device removed (CFR-017/030), replaying the affected
-    /// holding and the cash holding without guards. A no-op when this account does not
-    /// hold it.
-    pub fn remove_synced_transaction(&mut self, tx_id: &str) {
-        let Some(position) = self.transactions.iter().position(|t| t.id == tx_id) else {
-            return;
-        };
-        let removed = self.transactions.remove(position);
-        self.pending_changes
-            .push(AccountChange::TransactionDeleted(tx_id.to_string()));
-        self.replay_holding_tolerantly(&removed.asset_id);
-        self.replay_cash_holding_tolerantly();
-    }
-
-    /// Replays one non-cash holding from its transactions with the invariants tolerated
-    /// (CFR-042): a position sold below zero stays negative instead of being rejected.
-    /// Removes the holding when no transaction of the pair remains (TRX-034); the cash
-    /// holding is `replay_cash_holding_tolerantly`'s alone.
-    fn replay_holding_tolerantly(&mut self, asset_id: &str) {
-        if crate::core::cash::is_cash_asset(asset_id) {
-            return;
-        }
-        let pair_txs: Vec<&Transaction> = self
-            .transactions
-            .iter()
-            .filter(|t| t.asset_id == asset_id)
-            .collect();
-        if pair_txs.is_empty() {
-            self.holdings
-                .retain(|h| !(h.account_id == self.id && h.asset_id == asset_id));
-            self.pending_changes.push(AccountChange::HoldingDeleted {
-                account_id: self.id.clone(),
-                asset_id: asset_id.to_string(),
-            });
-            return;
-        }
-        // A tolerated replay raises no guard, so it cannot fail.
-        let Ok((holding, pnl_map)) =
-            self.replay_holding(asset_id, &pair_txs, Invariants::Tolerated)
-        else {
-            return;
-        };
-        for tx in self.transactions.iter_mut().filter(|t| {
-            t.asset_id == asset_id
-                && matches!(
-                    t.transaction_type,
-                    TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff
-                )
-        }) {
-            let realized_pnl = pnl_map.get(&tx.id).copied();
-            if tx.realized_pnl != realized_pnl {
-                tx.realized_pnl = realized_pnl;
-                self.pending_changes
-                    .push(AccountChange::TransactionUpdated(tx.clone()));
-            }
-        }
-        self.pending_changes
-            .push(AccountChange::HoldingUpserted(holding.clone()));
-        self.upsert_holding_in_memory(holding);
-    }
-
-    /// `replay_cash_holding` with the insufficient-cash guard tolerated (CFR-042): an
-    /// overdrawn balance stays negative and is shown as inconsistent (CSH-080, SYN-040).
+    /// `replay_cash_holding` with the insufficient-cash guard set aside (IMP-035A):
+    /// the balance may go below zero.
     fn replay_cash_holding_tolerantly(&mut self) {
         let running = self
             .replayed_cash_balance(Invariants::Tolerated)
@@ -2740,7 +2634,7 @@ impl Account {
     /// The cash balance the ledger replays to, walking the cash-affecting transactions day
     /// by day, a day's credits before its debits (CSH-082). `Invariants::Enforced` raises
     /// `InsufficientCash` at the debit a day's cash cannot cover (CSH-080);
-    /// `Invariants::Tolerated` lets it (CFR-042).
+    /// `Invariants::Tolerated` lets it.
     fn replayed_cash_balance(&self, invariants: Invariants) -> Result<i64, AccountError> {
         self.cash_replayed(invariants, &[], None)
     }
@@ -3836,7 +3730,7 @@ pub trait AccountRepository: Send + Sync {
     /// Persists the pending changes of every account in `accounts` in one database
     /// transaction: all of them or none (TRF-020, TRF-025, TRF-040).
     /// One repository writing several aggregates of its own, not a use case opening a
-    /// transaction across contexts (`docs/ddd-divergences.md` § 19, until ADR-006 lands).
+    /// transaction across contexts (`docs/ddd-divergences.md` § 18, until ADR-006 lands).
     async fn save_all<'a>(&self, accounts: &mut [&'a mut Account]) -> Result<()>;
     /// `save_all` inside `unit`, committed with it (ADR-006).
     async fn save_all_in<'a>(
@@ -3852,139 +3746,26 @@ pub trait AccountRepository: Send + Sync {
         marked: &[String],
         mark: &AgentRecording,
     ) -> Result<()>;
+    /// `save_all`, the fee catch-up cursor moved to `position` in the same write (FEE-043): a
+    /// generated deduction and the cursor that passes it exist together or not at all.
+    async fn save_all_with_cursor<'a>(
+        &self,
+        accounts: &mut [&'a mut Account],
+        position: &FeeCatchUpPosition,
+    ) -> Result<()>;
     /// The accounts holding a part of the transfer `transfer_id`, sending side first.
     async fn transfer_accounts(&self, transfer_id: &str) -> Result<Vec<String>>;
     /// SHX entity — the account holding the parts of the share exchange `share_exchange_id`,
     /// or none.
     async fn share_exchange_account(&self, share_exchange_id: &str) -> Result<Option<String>>;
-    /// Stamps `rank` on every account, transaction, fee schedule, fee catch-up position, and
-    /// holding note whose rank columns are still NULL (CFR-014, D6), on `conn` — the first
-    /// publish's enrolment transaction (SYN-013). Returns how many rows were stamped.
-    async fn stamp_sync_rank(&self, conn: &mut SqliteConnection, rank: &Rank) -> Result<u64>;
 
-    /// The synced record of `kind` this device holds for `identity` — its rank and its
-    /// content as the change capture serializes it (CFR-014) — on `conn`; `None` when it
-    /// holds none. Covers the five account-owned kinds.
-    async fn synced_record(
-        &self,
-        conn: &mut SqliteConnection,
-        kind: RecordKind,
-        identity: &str,
-    ) -> Result<Option<SyncedRecord>>;
-    /// Every synced child of `account_id` this device holds (CFR-030): transactions, holding
-    /// notes, fee schedules, and catch-up positions, with their ranks, on `conn`.
-    async fn synced_children(
-        &self,
-        conn: &mut SqliteConnection,
-        account_id: &str,
-    ) -> Result<Vec<SyncedChild>>;
-    /// The rank of another account of its profile carrying `name` (case-insensitive,
-    /// CFR-035, PFL-062), on `conn` — the lowest-ranked one, then by id, when several do;
-    /// `None` when no other account does or that account has never been ranked.
-    async fn clashing_name_rank(
-        &self,
-        conn: &mut SqliteConnection,
-        account_id: &str,
-        name: &str,
-    ) -> Result<Option<Rank>>;
-    /// Writes `account` verbatim — created or replaced in full — stamped with `rank`
-    /// (CFR-017/014), on `conn`.
-    async fn apply_account(
-        &self,
-        conn: &mut SqliteConnection,
-        account: &Account,
-        rank: &Rank,
-    ) -> Result<()>;
-    /// Removes an account and every child it owns (CFR-030), on `conn`. A no-op when absent.
-    async fn remove_account(&self, conn: &mut SqliteConnection, id: &str) -> Result<()>;
-    /// `get_with_holdings_and_transactions` on `conn`.
-    async fn load_aggregate(
-        &self,
-        conn: &mut SqliteConnection,
-        id: &str,
-    ) -> Result<Option<Account>>;
-    /// Persists the aggregate's pending changes an applied change produced, on `conn`,
-    /// recording nothing (SYN-020) and stamping `stamp`'s rank on its transaction when
-    /// given. Clears `pending_changes` afterward.
-    async fn save_applied(
-        &self,
-        conn: &mut SqliteConnection,
-        account: &mut Account,
-        stamp: Option<(String, Rank)>,
-    ) -> Result<()>;
-    /// The account a transaction belongs to, on `conn`; `None` when the transaction is absent.
-    async fn account_id_of_transaction(
-        &self,
-        conn: &mut SqliteConnection,
-        transaction_id: &str,
-    ) -> Result<Option<String>>;
-    /// PFL-060 — writes a profile verbatim, stamped with `rank`, on `conn` (CFR-017).
-    async fn apply_profile(
-        &self,
-        conn: &mut SqliteConnection,
-        profile: &Profile,
-        rank: &Rank,
-    ) -> Result<()>;
     /// PFL-012 / PFL-014 — the identifier of the profile in use.
     async fn profile_in_use(&self) -> Result<String>;
-    /// PFL-062A / CFR-035 — the rank of another profile carrying `name` (case ignored), on
-    /// `conn` — the lowest-ranked one, then by id; `None` when no other profile does or it
-    /// has never been ranked.
-    async fn clashing_profile_name_rank(
-        &self,
-        conn: &mut SqliteConnection,
-        profile_id: &str,
-        name: &str,
-    ) -> Result<Option<Rank>>;
     /// PFL-021 — the profile a new account goes into: `given` when it exists, the profile in use
     /// when none is given (PFL-012, PFL-014); `None` for an unknown `given`.
     async fn profile_for_new_account(&self, given: Option<String>) -> Result<Option<String>>;
-    /// PFL-060 — every profile, for the first publish of a portfolio (SYN-013).
-    async fn all_profiles(&self) -> Result<Vec<Profile>>;
     /// PFL-060 — removes a profile, on `conn`; never the default one. A no-op when absent.
     async fn remove_profile(&self, conn: &mut SqliteConnection, id: &str) -> Result<()>;
-    /// Writes a holding note verbatim, stamped with `rank`, on `conn` (CFR-017).
-    async fn apply_holding_note(
-        &self,
-        conn: &mut SqliteConnection,
-        note: &HoldingNote,
-        rank: &Rank,
-    ) -> Result<()>;
-    /// Removes a holding note, on `conn`. A no-op when absent.
-    async fn remove_holding_note(
-        &self,
-        conn: &mut SqliteConnection,
-        account_id: &str,
-        asset_id: &str,
-    ) -> Result<()>;
-    /// Writes a fee schedule verbatim, stamped with `rank`, on `conn` (CFR-017).
-    async fn apply_fee_schedule(
-        &self,
-        conn: &mut SqliteConnection,
-        schedule: &FeeSchedule,
-        rank: &Rank,
-    ) -> Result<()>;
-    /// Removes a fee schedule, on `conn`. A no-op when absent.
-    async fn remove_fee_schedule(
-        &self,
-        conn: &mut SqliteConnection,
-        account_id: &str,
-        asset_id: &str,
-    ) -> Result<()>;
-    /// Merges a catch-up position by maximum (CFR-044), stamped with `rank`, on `conn`.
-    async fn apply_catch_up_position(
-        &self,
-        conn: &mut SqliteConnection,
-        position: &FeeCatchUpPosition,
-        rank: &Rank,
-    ) -> Result<()>;
-    /// Removes a catch-up position, on `conn`. A no-op when absent.
-    async fn remove_catch_up_position(
-        &self,
-        conn: &mut SqliteConnection,
-        account_id: &str,
-        asset_id: &str,
-    ) -> Result<()>;
 }
 
 /// Test-only convenience helpers for cash recording. Production code composes
@@ -8303,68 +8084,6 @@ mod tests {
         );
     }
 
-    // CFR-042 — on a ledger a merge left overdrawn, a recording that only credits cash is
-    // still refused: its replay meets the withdrawal the balance cannot cover.
-    #[test]
-    fn cfr_042_a_dividend_on_an_overdrawn_ledger_is_refused_by_the_replay() {
-        let mut acc = base_account();
-        let withdrawal = Transaction::new_withdrawal(
-            acc.id.clone(),
-            "system-cash-eur".to_string(),
-            "2024-01-01".to_string(),
-            micro(100),
-            None,
-        )
-        .unwrap();
-        acc.apply_synced_transaction(withdrawal);
-        let dividend = Transaction::new_dividend(
-            acc.id.clone(),
-            "asset-xyz".to_string(),
-            "2024-02-01".to_string(),
-            micro(10),
-            micro(1),
-            None,
-        )
-        .unwrap();
-
-        let err = acc.apply_dividend(dividend).unwrap_err();
-
-        assert!(
-            matches!(err, AccountError::InsufficientCash { .. }),
-            "{err:?}"
-        );
-    }
-
-    // CFR-042 / CSH-082 — a merged day whose credit was entered after its debit is not
-    // overdrawn: the next recording replays under the guard and is taken.
-    #[test]
-    fn cfr_042_a_merged_day_whose_credit_was_entered_after_its_debit_is_consistent() {
-        let mut acc = base_account();
-        let withdrawal = Transaction::new_withdrawal(
-            acc.id.clone(),
-            "system-cash-eur".to_string(),
-            "2024-01-01".to_string(),
-            micro(100),
-            None,
-        )
-        .unwrap();
-        let mut deposit = Transaction::new_deposit(
-            acc.id.clone(),
-            "system-cash-eur".to_string(),
-            "2024-01-01".to_string(),
-            micro(100),
-            None,
-        )
-        .unwrap();
-        deposit.created_at = format!("{}9", withdrawal.created_at);
-        acc.apply_synced_transaction(withdrawal);
-        acc.apply_synced_transaction(deposit);
-        assert_eq!(acc.cash_holding_quantity(), 0);
-
-        acc.record_deposit("2024-02-01".to_string(), micro(10), None)
-            .expect("the ledger is consistent");
-    }
-
     // FSD-040 — correct_transaction handles FreeShares type:
     // total_amount must remain 0 (no money moves) and the corrected quantity
     // must update the holding accordingly on replay.
@@ -9190,126 +8909,6 @@ mod two_asset_and_synced_ledger_tests {
             acc.holding_quantity(A),
             crate::shared::domain::quantity::from_surface(micro(15))
         );
-    }
-
-    // CFR-017 — a synced transaction moved to another asset leaves the first asset's
-    // holding without it
-    #[test]
-    fn a_synced_transaction_moved_to_another_asset_frees_the_first() {
-        let mut acc = account();
-        let purchase = synced(A, TransactionType::Purchase, "2024-01-01", 10, 100);
-        acc.apply_synced_transaction(purchase.clone());
-        assert_eq!(
-            acc.holding_quantity(A),
-            crate::shared::domain::quantity::from_surface(micro(10))
-        );
-
-        let mut moved = purchase;
-        moved.asset_id = B.to_string();
-        acc.apply_synced_transaction(moved);
-
-        assert!(holding(&acc, A).is_none());
-        assert_eq!(acc.holding_quantity(B), from_surface(micro(10)));
-    }
-
-    // CFR-017/030 — removing a synced transaction removes that one, replays its holding and
-    // the cash, and reports the removal
-    #[test]
-    fn removing_a_synced_transaction_replays_its_holding_and_the_cash() {
-        let mut acc = account();
-        let first = synced(A, TransactionType::Purchase, "2024-01-01", 10, 100);
-        let second = synced(A, TransactionType::Purchase, "2024-01-02", 5, 100);
-        acc.apply_synced_transaction(first.clone());
-        acc.apply_synced_transaction(second.clone());
-        let cash = acc.cash_asset_id();
-        assert_eq!(acc.holding_quantity(&cash), -micro(1500));
-        acc.pending_changes.clear();
-
-        acc.remove_synced_transaction(&first.id);
-
-        let left: Vec<&str> = acc.transactions.iter().map(|t| t.id.as_str()).collect();
-        assert_eq!(left, vec![second.id.as_str()]);
-        assert_eq!(
-            acc.holding_quantity(A),
-            crate::shared::domain::quantity::from_surface(micro(5))
-        );
-        assert_eq!(acc.holding_quantity(&cash), -micro(500));
-        assert!(acc
-            .pending_changes
-            .iter()
-            .any(|c| matches!(c, AccountChange::TransactionDeleted(id) if *id == first.id)));
-    }
-
-    // TRX-034 / CFR-017 — removing the last synced transaction of an asset removes that
-    // holding and no other
-    #[test]
-    fn removing_the_last_synced_transaction_of_an_asset_keeps_the_other_holdings() {
-        let mut acc = account();
-        let only = synced(A, TransactionType::Purchase, "2024-01-01", 10, 100);
-        acc.apply_synced_transaction(only.clone());
-        acc.apply_synced_transaction(synced(B, TransactionType::Purchase, "2024-01-01", 10, 200));
-        acc.pending_changes.clear();
-
-        acc.remove_synced_transaction(&only.id);
-
-        assert!(holding(&acc, A).is_none());
-        assert_eq!(
-            acc.holding_quantity(B),
-            crate::shared::domain::quantity::from_surface(micro(10))
-        );
-        assert!(acc.pending_changes.iter().any(|c| matches!(
-            c,
-            AccountChange::HoldingDeleted { asset_id, .. } if asset_id == A
-        )));
-    }
-
-    // CFR-042 / SEL-032 — a synced change updates the profit of its asset's sales, reports
-    // only the sales whose profit moved, and leaves the other asset's sales alone
-    #[test]
-    fn a_synced_change_updates_the_sales_of_its_asset_whose_profit_moved() {
-        let mut acc = account();
-        let purchase = synced(A, TransactionType::Purchase, "2024-01-01", 10, 100);
-        let sale_a = synced(A, TransactionType::Sell, "2024-01-03", 5, 150);
-        let sale_b = synced(B, TransactionType::Sell, "2024-01-03", 5, 300);
-        acc.apply_synced_transaction(purchase.clone());
-        acc.apply_synced_transaction(sale_a.clone());
-        acc.apply_synced_transaction(synced(B, TransactionType::Purchase, "2024-01-01", 10, 200));
-        acc.apply_synced_transaction(sale_b.clone());
-        assert_eq!(realized_pnl(&acc, &sale_a.id), Some(micro(250)));
-        acc.pending_changes.clear();
-
-        let mut dearer = purchase.clone();
-        dearer.unit_price = micro(120);
-        dearer.total_amount = micro(1200);
-        acc.apply_synced_transaction(dearer);
-
-        assert_eq!(realized_pnl(&acc, &sale_a.id), Some(micro(150)));
-        assert_eq!(realized_pnl(&acc, &sale_b.id), Some(micro(500)));
-        assert_eq!(updated(&acc), vec![purchase.id.clone(), sale_a.id.clone()]);
-
-        acc.pending_changes.clear();
-        let later = synced(A, TransactionType::Purchase, "2024-01-04", 1, 100);
-        acc.apply_synced_transaction(later);
-        assert_eq!(updated(&acc), Vec::<String>::new());
-    }
-
-    // CFR-017 — a synced deposit reaches the cash holding
-    #[test]
-    fn a_synced_deposit_reaches_the_cash() {
-        let mut acc = account();
-        let cash = acc.cash_asset_id();
-        let deposit = Transaction::new_deposit(
-            "acc-1".to_string(),
-            cash.clone(),
-            "2024-01-01".to_string(),
-            micro(700),
-            None,
-        )
-        .unwrap();
-
-        acc.apply_synced_transaction(deposit);
-
-        assert_eq!(acc.holding_quantity(&cash), micro(700));
     }
 
     // CFR-042 — an as-of read of a ledger whose sale has nothing behind it holds nothing;

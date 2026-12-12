@@ -39,11 +39,6 @@ jobs:
       - name: Validate every commit in the PR
         # docs/commit-rules.md: format, length, body, trailers and the owner as author.
         run: bash scripts/commit-check.sh "$(git merge-base HEAD origin/main)..HEAD"
-      - name: Assert no published sync format snapshot is edited
-        # src-tauri/tests/sync_format/vN.json pins how data format version N
-        # writes what is synced (SYN-038). A snapshot already on main may not
-        # change: a new written form arrives as a new version with its own file.
-        run: bash scripts/sync-format-check.sh "$(git merge-base HEAD origin/main)"
       - name: Assert src-tauri/src/bin/ is empty
         # Tauri's NSIS bundler walks src-tauri/src/bin/ on disk and expects
         # every entry to produce a bundled .exe — it does NOT enumerate

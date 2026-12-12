@@ -432,17 +432,6 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
         Ok(rows.into_iter().map(ReportedSplit::from).collect())
     }
 
-    async fn get_all_reported_splits(&self) -> Result<Vec<ReportedSplit>> {
-        let rows = sqlx::query_as!(
-            ReportedSplitRow,
-            "SELECT asset_id, date, new, old FROM reported_splits ORDER BY asset_id, date",
-        )
-        .fetch_all(&self.pool)
-        .await
-        .context("Failed to fetch every reported split")?;
-        Ok(rows.into_iter().map(ReportedSplit::from).collect())
-    }
-
     async fn replace_atomic(
         &self,
         asset_id: &str,
@@ -885,9 +874,6 @@ mod tests {
         assert_eq!(prices[0].price, 200_000_000);
     }
 
-    use crate::context::sync::SqliteChangeRecorder;
-    use std::sync::Arc;
-
     async fn make_pool() -> Pool<Sqlite> {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
@@ -901,154 +887,6 @@ mod tests {
         pool
     }
 
-    async fn seed_sync_device(pool: &Pool<Sqlite>) {
-        sqlx::query!(
-            r#"INSERT INTO sync_device
-               (id, device_id, device_name, folder, joined_at, paused, portfolio_created_at,
-                logical_clock, derived_key, data_format_version)
-               VALUES (1, 'desktop-device', 'Desktop', '/tmp/sync', '2026-08-22T00:00:00Z', 0,
-                       '2026-08-22T00:00:00Z', 0, X'00', 1)"#
-        )
-        .execute(pool)
-        .await
-        .expect("seed sync_device");
-    }
-
-    async fn changes_with_operation(pool: &Pool<Sqlite>, operation: &str) -> i64 {
-        sqlx::query_scalar!(
-            "SELECT COUNT(*) FROM changes WHERE operation = ?",
-            operation
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap()
-    }
-
-    // SYN-020/021 — upsert (creation) records exactly one Created change, rank-stamped.
-    #[tokio::test]
-    async fn upsert_records_one_created_change_with_rank_stamped() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        seed_asset(&pool, "asset-1").await;
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteAssetPriceRepository::new(pool.clone()).with_change_recorder(recorder);
-
-        repo.upsert(AssetPrice::restore(
-            "asset-1".into(),
-            "2026-08-20".into(),
-            100_000_000,
-            AssetPriceSource::Manual,
-        ))
-        .await
-        .unwrap();
-
-        assert_eq!(changes_with_operation(&pool, "Created").await, 1);
-        let row = sqlx::query!(
-            "SELECT sync_logical_timestamp FROM asset_prices WHERE asset_id = 'asset-1' AND date = '2026-08-20'"
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert!(row.sync_logical_timestamp.is_some());
-    }
-
-    // SYN-020/024 — delete records exactly one Removed change and a tombstone.
-    #[tokio::test]
-    async fn delete_records_one_removed_change_and_tombstone() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        seed_asset(&pool, "asset-1").await;
-        let setup_repo = SqliteAssetPriceRepository::new(pool.clone());
-        setup_repo
-            .upsert(AssetPrice::restore(
-                "asset-1".into(),
-                "2026-08-20".into(),
-                100_000_000,
-                AssetPriceSource::Manual,
-            ))
-            .await
-            .unwrap();
-
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteAssetPriceRepository::new(pool.clone()).with_change_recorder(recorder);
-        repo.delete("asset-1", "2026-08-20").await.unwrap();
-
-        assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
-        let tombstone = sqlx::query!(
-            "SELECT record_identity FROM tombstones WHERE record_kind = 'AssetPrice' AND record_identity = 'asset-1:2026-08-20'"
-        )
-        .fetch_optional(&pool)
-        .await
-        .unwrap();
-        assert!(tombstone.is_some());
-    }
-
-    // SYN-021/D1 — replace_atomic (a date correction) emits two changes: a Removed at the
-    // old (asset_id, date) identity and a Created at the new one.
-    #[tokio::test]
-    async fn replace_atomic_records_removed_old_identity_and_created_new_identity() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        seed_asset(&pool, "asset-1").await;
-        let setup_repo = SqliteAssetPriceRepository::new(pool.clone());
-        setup_repo
-            .upsert(AssetPrice::restore(
-                "asset-1".into(),
-                "2026-08-20".into(),
-                100_000_000,
-                AssetPriceSource::Manual,
-            ))
-            .await
-            .unwrap();
-
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteAssetPriceRepository::new(pool.clone()).with_change_recorder(recorder);
-        let new_price = AssetPrice::restore(
-            "asset-1".into(),
-            "2026-08-21".into(),
-            105_000_000,
-            AssetPriceSource::Manual,
-        );
-        repo.replace_atomic("asset-1", "2026-08-20", new_price)
-            .await
-            .unwrap();
-
-        assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
-        assert_eq!(changes_with_operation(&pool, "Created").await, 1);
-        let tombstone = sqlx::query!(
-            "SELECT record_identity FROM tombstones WHERE record_kind = 'AssetPrice' AND record_identity = 'asset-1:2026-08-20'"
-        )
-        .fetch_optional(&pool)
-        .await
-        .unwrap();
-        assert!(tombstone.is_some(), "the old date's identity is tombstoned");
-    }
-
-    // SYN-020 — a failed write records no change (rollback).
-    #[tokio::test]
-    async fn upsert_of_a_price_for_an_unknown_asset_records_no_change() {
-        let pool = make_pool().await;
-        seed_sync_device(&pool).await;
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteAssetPriceRepository::new(pool.clone()).with_change_recorder(recorder);
-
-        let result = repo
-            .upsert(AssetPrice::restore(
-                "unknown-asset".into(),
-                "2026-08-20".into(),
-                100_000_000,
-                AssetPriceSource::Manual,
-            ))
-            .await;
-        assert!(result.is_err(), "FK violation: no such asset");
-
-        assert_eq!(
-            changes_with_operation(&pool, "Created").await,
-            0,
-            "SYN-020: a failed write records no change"
-        );
-    }
-
     fn factor(date: &str, new: i64, old: i64) -> DatedSplitFactor {
         DatedSplitFactor {
             date: date.into(),
@@ -1057,26 +895,13 @@ mod tests {
         }
     }
 
-    async fn changes_of_reported_splits(pool: &Pool<Sqlite>) -> Vec<(String, String, String)> {
-        sqlx::query_as(
-            "SELECT record_identity, operation, origin FROM changes
-             WHERE record_kind = 'ReportedSplit' ORDER BY sequence",
-        )
-        .fetch_all(pool)
-        .await
-        .unwrap()
-    }
-
-    // MKT-230 (#529) — a reading keeps each split, an application change each; read again
-    // unchanged it writes nothing; a moved factor is overwritten; a split no longer
+    // MKT-230 (#529) — a reading keeps each split; read again unchanged it writes nothing; a moved factor is overwritten; a split no longer
     // reported in the range is removed, one before the range is left alone.
     #[tokio::test]
     async fn mkt_230_a_reading_replaces_the_reported_splits_of_its_range() {
         let pool = make_pool().await;
-        seed_sync_device(&pool).await;
         seed_asset(&pool, "asset-1").await;
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteAssetPriceRepository::new(pool.clone()).with_change_recorder(recorder);
+        let repo = SqliteAssetPriceRepository::new(pool.clone());
 
         let first = [factor("2019-06-03", 3, 1), factor("2022-07-18", 20, 1)];
         assert!(repo
@@ -1106,23 +931,6 @@ mod tests {
                 ("2024-03-04", 1, 10)
             ]
         );
-        let changes = changes_of_reported_splits(&pool).await;
-        let changes: Vec<(&str, &str, &str)> = changes
-            .iter()
-            .map(|(identity, operation, origin)| {
-                (identity.as_str(), operation.as_str(), origin.as_str())
-            })
-            .collect();
-        assert_eq!(
-            changes,
-            vec![
-                ("asset-1:2019-06-03", "Created", "Application"),
-                ("asset-1:2022-07-18", "Created", "Application"),
-                ("asset-1:2022-07-18", "Updated", "Application"),
-                ("asset-1:2024-03-04", "Created", "Application"),
-            ]
-        );
-
         assert!(repo
             .record_reported_splits("asset-1", "2023-01-01", &[])
             .await
@@ -1135,17 +943,14 @@ mod tests {
             .map(|split| split.date)
             .collect();
         assert_eq!(dates, vec!["2019-06-03", "2022-07-18"]);
-        assert_eq!(changes_with_operation(&pool, "Removed").await, 1);
     }
 
     // MKT-230 (#529) — two splits on one date in a reading are one record, the last winning.
     #[tokio::test]
     async fn mkt_230_two_splits_on_one_date_are_one_record_the_last_winning() {
         let pool = make_pool().await;
-        seed_sync_device(&pool).await;
         seed_asset(&pool, "asset-1").await;
-        let recorder = Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        let repo = SqliteAssetPriceRepository::new(pool.clone()).with_change_recorder(recorder);
+        let repo = SqliteAssetPriceRepository::new(pool.clone());
 
         repo.record_reported_splits(
             "asset-1",
@@ -1158,6 +963,5 @@ mod tests {
         let kept = repo.get_reported_splits("asset-1").await.unwrap();
         assert_eq!(kept.len(), 1);
         assert_eq!((kept[0].new, kept[0].old), (20, 1));
-        assert_eq!(changes_with_operation(&pool, "Created").await, 1);
     }
 }

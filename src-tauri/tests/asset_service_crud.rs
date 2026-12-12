@@ -123,6 +123,32 @@ async fn test_delete_category_removes_it() {
     assert!(!all.iter().any(|c| c.id == cat.id));
 }
 
+/// CAT-003 — the assets of a deleted category go to the system category.
+#[tokio::test]
+async fn cat_003_the_assets_of_a_deleted_category_go_to_the_system_category() {
+    let (svc, _bus) = setup().await;
+    let cat = svc
+        .create_category("ToRemove")
+        .await
+        .expect("seed category");
+    let asset = svc
+        .create_asset(CreateAssetDTO {
+            category_id: cat.id.clone(),
+            ..base_create_dto("Moved")
+        })
+        .await
+        .expect("seed asset");
+
+    svc.delete_category(&cat.id).await.expect("delete category");
+
+    let moved = svc
+        .get_asset_by_id(&asset.id)
+        .await
+        .expect("DB read should succeed")
+        .expect("the asset stays");
+    assert_eq!(moved.category.id, SYSTEM_CATEGORY_ID);
+}
+
 // ── update_asset error paths ──────────────────────────────────────────────────
 
 /// update_asset() returns Archived error when the asset is archived.

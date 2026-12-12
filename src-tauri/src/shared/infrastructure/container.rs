@@ -19,7 +19,6 @@ use crate::context::currency::{
     CurrencyService, RateHistoryProvider, RateProvider, SqliteCurrencyPairRepository,
     SqliteCurrencyRateRepository, SqlitePortfolioSettingRepository,
 };
-use crate::context::sync::SqliteChangeRecorder;
 use crate::core::SideEffectEventBus;
 use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
 
@@ -143,15 +142,13 @@ impl AppContainer {
     }
 
     /// The services of a headless entry that writes (CLI-031): no event bus, no currency
-    /// provider, every write recorded for multi-device sync (SYN-020).
+    /// provider.
     pub fn for_headless_writes(pool: Pool<Sqlite>) -> Self {
-        let change_recorder: Arc<dyn ChangeRecorder> =
-            Arc::new(SqliteChangeRecorder::new(pool.clone()));
-        Self::build(pool, None, None, None, change_recorder)
+        Self::build(pool, None, None, None, Arc::new(NoopChangeRecorder))
     }
 
     /// The services of a headless entry that only reads (CLI-018): no event bus, no
-    /// currency provider, and nothing recorded for sync — there is nothing to record.
+    /// currency provider.
     pub fn for_headless_reads(pool: Pool<Sqlite>) -> Self {
         Self::build(pool, None, None, None, Arc::new(NoopChangeRecorder))
     }
