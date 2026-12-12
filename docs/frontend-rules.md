@@ -346,7 +346,8 @@ through a query (final figures, flags for what may be done) or a draft check ret
 first problem and the figures it would record. A sort or a filter is the core's only when every
 consumer needs it (ADR-027); one only the window needs is applied to the rows the core
 returned, in a hook or a presenter — a feature's, or `ui/format`'s when several features share
-it — except on a paginated list, which stays the core's (B47). A screen that hides rows while its figures stay those of the
+it (a component calls it like any presenter) — except on a paginated list, which stays the
+core's (B47). A screen that hides rows while its figures stay those of the
 whole set says how many rows are hidden. A hook fetches and holds view state; a presenter
 formats and orders. Architecture rule A12 fails on a new `validate*.ts` file, and on a new
 `.sort(` / `.filter(` in a feature file that is neither a hook (`use*.ts`) nor a presenter
@@ -362,3 +363,8 @@ flags only a lost message or a lost save guard the spec still names.
 rather than rely on the window fitting it: `whitespace-nowrap` text in a `min-w-0` flex child
 overflows over its siblings, and the runner's wider fonts make a row that fits locally cover
 its buttons in CI.
+
+**F34** — A picker of accounts or assets (a drop-down, a combobox, a filter) lists its entries
+by name in the window's language — case and accents ignored, the numbers in a name read as
+numbers — through `sortedByName` (`src/ui/format/choiceOptions.ts`), unless its spec gives an
+order with a business meaning (F32, ADR-027). An empty or "all" first choice stays first.

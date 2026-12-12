@@ -1,10 +1,12 @@
 import { useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { AccountJournal, JournalFilter, Transaction, TransactionType } from "@/bindings";
 import { accountMutationErrorToI18n } from "@/features/accounts/shared/presenter";
 import { logger } from "@/lib/logger";
 import { decimalToMicro } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
 import {
@@ -42,6 +44,7 @@ function toJournalFilter(filters: JournalFilters, sortDirection: "asc" | "desc")
  * columns (TXL-060); this hook sends the filters and shows what comes back.
  */
 export function useAccountJournal() {
+  const { i18n } = useTranslation();
   const { accountId } = useParams({ from: "/accounts/$accountId/journal" });
   const assets = useAppStore((s) => s.assets);
   const accounts = useAppStore((s) => s.accounts);
@@ -118,14 +121,19 @@ export function useAccountJournal() {
     return map;
   }, [journal]);
 
-  // The filter choices are the assets and types the whole account has (TXL-060).
+  // The filter choices are the assets and types the whole account has (TXL-060); the
+  // assets by name (F34).
   const assetFilterOptions = useMemo(
     () =>
-      (journal?.asset_ids ?? []).map((id) => ({
-        value: id,
-        label: assets.find((a) => a.id === id)?.name ?? id,
-      })),
-    [journal, assets],
+      sortedByName(
+        (journal?.asset_ids ?? []).map((id) => ({
+          value: id,
+          label: assets.find((a) => a.id === id)?.name ?? id,
+        })),
+        (option) => option.label,
+        i18n.language,
+      ),
+    [journal, assets, i18n.language],
   );
 
   const typeFilterOptions = useMemo(

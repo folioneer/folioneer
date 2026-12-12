@@ -4,6 +4,7 @@ import type { ImportPreview, MatchableAsset, UnknownAssetRows } from "@/bindings
 import { Button } from "@/ui/components/button/Button";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import { messageText } from "@/ui/format/i18n";
 import { ImportPreviewTable } from "./ImportPreviewTable";
 import { moneyOf, type RowTone } from "./previewPresenter";
@@ -40,7 +41,7 @@ function UnknownAssetStep({
   matchable: MatchableAsset[];
   accountCurrency: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { step, busy } = view;
   const [assetId, setAssetId] = useState("");
   const name = step.focusedRows[0]?.assetName ?? group.read;
@@ -59,7 +60,10 @@ function UnknownAssetStep({
           onChange={(e) => setAssetId(e.target.value)}
           options={[
             { value: "", label: t("account_import.match_choose") },
-            ...matchable.map((held) => ({ value: held.id, label: held.name })),
+            ...sortedByName(matchable, (held) => held.name, i18n.language).map((held) => ({
+              value: held.id,
+              label: held.name,
+            })),
           ]}
         />
         <Button

@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
@@ -10,11 +10,12 @@ import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { TextField } from "@/ui/components/field/TextField";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import { useAddTransaction } from "../add_transaction/useAddTransaction";
 import { useNonCashAssets } from "../shared/useNonCashAssets";
 
 export function AddTransactionPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { prefillAssetId, prefillAccountId } = useSearch({
     from: "/transactions/new",
@@ -65,7 +66,10 @@ export function AddTransactionPage() {
   const selectedAccount = accounts.find((a) => a.id === formData.accountId);
   const showExchangeRate = !!selectedAsset && !!selectedAccount && selectedAsset.currency !== "EUR";
 
-  const accountOptions = accounts.map((a) => ({ label: a.name, value: a.id }));
+  const accountOptions = sortedByName(accounts, (a) => a.name, i18n.language).map((a) => ({
+    label: a.name,
+    value: a.id,
+  }));
 
   const handleCreateNewAsset = useCallback(
     (query: string) => {
@@ -78,6 +82,12 @@ export function AddTransactionPage() {
       });
     },
     [navigate, prefillAccountId],
+  );
+
+  // F34 — the picker's entries by name.
+  const sortedAssets = useMemo(
+    () => sortedByName(assets, (a) => a.name, i18n.language),
+    [assets, i18n.language],
   );
 
   return (
@@ -123,7 +133,7 @@ export function AddTransactionPage() {
               <ComboboxField
                 id="trx-asset"
                 label={`${t("transaction.form_asset_label")} *`}
-                items={assets}
+                items={sortedAssets}
                 displayKey="name"
                 idKey="id"
                 value={formData.assetId}

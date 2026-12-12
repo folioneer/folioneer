@@ -40,3 +40,16 @@ export function countriesInFormOrder(
   );
   return [...head, ...countries.filter((country) => !head.includes(country))];
 }
+
+/**
+ * #1074 (F34) — a picker's entries by name in the window's language: case and accents ignored,
+ * the numbers in a name read as numbers; entries of one name keep the order given (ADR-027).
+ */
+export function sortedByName<T>(
+  entries: readonly T[],
+  nameOf: (entry: T) => string,
+  language: string,
+): T[] {
+  const collator = new Intl.Collator(language, { sensitivity: "base", numeric: true });
+  return [...entries].sort((a, b) => collator.compare(nameOf(a), nameOf(b)));
+}

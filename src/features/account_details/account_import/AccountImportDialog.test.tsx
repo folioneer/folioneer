@@ -245,11 +245,20 @@ describe("AccountImportDialog", () => {
     });
 
     // IMP-067 — the asset's step: its rows, the match, and Back to the preview.
+    // F34 — the assets to match by name, whatever the core's order.
     it("shows an unknown asset's step, matching only once an asset is chosen", () => {
       const match = vi.fn();
       const unfocus = vi.fn();
       show({
-        preview: previewOf({ unknown_asset: 1 }),
+        preview: previewOf(
+          { unknown_asset: 1 },
+          {
+            matchable_assets: [
+              { id: "z", name: "zèbre" },
+              { id: "a", name: "Demo Bank" },
+            ],
+          },
+        ),
         step: {
           ...step,
           focused: {
@@ -265,7 +274,7 @@ describe("AccountImportDialog", () => {
       expect(byId("account-import-unknown-title")).toHaveTextContent("EXEMPLE");
       expect(byId("account-import-match")).toBeDisabled();
       const select = byId("account-import-match-asset") as HTMLSelectElement;
-      expect(Array.from(select.options).map((o) => o.value)).toEqual(["", "a"]);
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(["", "a", "z"]);
       fireEvent.change(select, { target: { value: "a" } });
       fireEvent.click(byId("account-import-match") as HTMLElement);
       expect(match).toHaveBeenCalledWith("EXEMPLE", "a");

@@ -8,6 +8,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { CashTransferTarget, TransferDestination } from "../shared/types";
 import { type CashTransferEditMode, useCashTransfer } from "./useCashTransfer";
@@ -69,12 +70,12 @@ export function CashTransferModal({
   const accountOptions = useMemo(
     () => [
       ...(formData.toAccountId === "" ? [{ label: "", value: "" }] : []),
-      ...destinations.map((d) => ({
+      ...sortedByName(destinations, (d) => d.name, i18n.language).map((d) => ({
         label: t("transfer.account_option", { name: d.name, currency: d.currency }),
         value: d.id,
       })),
     ],
-    [destinations, formData.toAccountId, t],
+    [destinations, formData.toAccountId, t, i18n.language],
   );
 
   const rateDate = formatIsoDateNumeric(formData.date, i18n.language);

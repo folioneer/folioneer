@@ -73,6 +73,31 @@ describe("CashTransferModal (window.md § cash-transfer-form)", () => {
     expect(document.querySelector("#cash-transfer-submit")).toBeDisabled();
   });
 
+  // #1074 — the other accounts by name, case and accents ignored, whatever the order given.
+  it("lists the other accounts by name", () => {
+    mockUseCashTransfer.mockReturnValue(hookReturn());
+    render(
+      <CashTransferModal
+        isOpen
+        onClose={vi.fn()}
+        accountId="acc-broker"
+        target={target}
+        destinations={[
+          { id: "acc-ldds", name: "LDDS", currency: "EUR" },
+          { id: "acc-epargne", name: "épargne", currency: "EUR" },
+          { id: "acc-compte", name: "Compte", currency: "EUR" },
+        ]}
+        onSubmitSuccess={vi.fn()}
+      />,
+    );
+    const options = [...document.querySelectorAll("#cash-transfer-to-account option")];
+    expect(options.map((o) => o.getAttribute("value"))).toEqual([
+      "acc-compte",
+      "acc-epargne",
+      "acc-ldds",
+    ]);
+  });
+
   // TRF-072B — within one currency the summary names no rate; between two it says what the
   // receiving account gets, and the line under the rate says where the rate comes from.
   it("sums up what the core previews, within one currency and between two", () => {

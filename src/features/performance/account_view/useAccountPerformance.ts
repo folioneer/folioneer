@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { getPerfViewMode, setPerfViewMode } from "@/lib/perfViewModeStorage";
 import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountPerformanceGateway } from "../gateway";
 import {
@@ -250,6 +251,11 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
     return fetchPerformance();
   }, [fetchPerformance]);
 
+  // F34 — the asset picker by name.
+  const sortedAssetOptions = useMemo(
+    () => sortedByName(assetOptions, (option) => option.assetName, i18n.language),
+    [assetOptions, i18n.language],
+  );
   return {
     isLoading,
     error,
@@ -263,7 +269,7 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
     rows,
     lifetimeNote,
     chartPoints,
-    assetOptions,
+    assetOptions: sortedAssetOptions,
     selectedAssetId,
     setSelectedAssetId,
     selectedAssetName,

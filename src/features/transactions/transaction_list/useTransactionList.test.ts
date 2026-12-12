@@ -115,6 +115,24 @@ describe("useTransactionList", () => {
     expect(result.current.transactions).toHaveLength(2);
   });
 
+  // #1074 (F34) — both pickers by name, case and accents ignored, whatever the order given.
+  it("offers the accounts and assets by name", async () => {
+    useAppStore.setState({
+      assets: [
+        { id: "asset-1", name: "zèbre" },
+        { id: "asset-2", name: "Éléphant" },
+      ] as Asset[],
+      accounts: [
+        { id: "account-1", name: "Wallet" },
+        { id: "account-2", name: "épargne" },
+      ] as Account[],
+    });
+    const { result } = renderHook(() => useTransactionList());
+    await act(async () => {});
+    expect(result.current.assetOptions.map((o) => o.value)).toEqual(["asset-2", "asset-1"]);
+    expect(result.current.accountOptions.map((o) => o.value)).toEqual(["account-2", "account-1"]);
+  });
+
   // TRF-056 / TRF-062 — a part of a transfer carries its other account; other rows none
   it("names the other account of a part of a transfer", async () => {
     mockGetTransactions.mockResolvedValue({

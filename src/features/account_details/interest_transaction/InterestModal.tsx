@@ -7,6 +7,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import type { InterestEditMode, InterestHolding } from "./useInterestTransaction";
 import { useInterestTransaction } from "./useInterestTransaction";
 
@@ -29,7 +30,7 @@ export function InterestModal({
   onSubmitSuccess,
   editMode,
 }: InterestModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   useEffect(() => {
     logger.info("[InterestModal] mounted");
@@ -41,9 +42,12 @@ export function InterestModal({
   const assetOptions = useMemo(
     () => [
       { label: t("interest.form_select_asset"), value: "" },
-      ...heldAssets.map((a) => ({ label: a.assetName, value: a.assetId })),
+      ...sortedByName(heldAssets, (a) => a.assetName, i18n.language).map((a) => ({
+        label: a.assetName,
+        value: a.assetId,
+      })),
     ],
-    [heldAssets, t],
+    [heldAssets, t, i18n.language],
   );
 
   const footer = useMemo(

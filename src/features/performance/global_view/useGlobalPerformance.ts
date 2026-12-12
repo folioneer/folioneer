@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { getGlobalPerfViewMode, setGlobalPerfViewMode } from "@/lib/perfViewModeStorage";
 import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { globalPerformanceGateway } from "../gateway";
 import {
@@ -237,11 +238,17 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
     [data, catalogAssets, accounts, i18n.language],
   );
 
-  const accountOptions = useMemo(() => presentAccountScopeOptions(accounts), [accounts]);
+  const accountOptions = useMemo(
+    () => presentAccountScopeOptions(accounts, i18n.language),
+    [accounts, i18n.language],
+  );
 
   const assetOptions = useMemo(
-    () => (scope.accountId === null ? presentAssetCatalogOptions(catalogAssets) : holdingOptions),
-    [scope.accountId, catalogAssets, holdingOptions],
+    () =>
+      scope.accountId === null
+        ? presentAssetCatalogOptions(catalogAssets, i18n.language)
+        : sortedByName(holdingOptions, (option) => option.assetName, i18n.language),
+    [scope.accountId, catalogAssets, holdingOptions, i18n.language],
   );
 
   const scopeLabel = useMemo(() => {

@@ -251,6 +251,20 @@ describe("useAccountJournal", () => {
     expect(result.current.typeFilterOptions.map((o) => o.value)).toEqual(["Purchase", "Sell"]);
   });
 
+  // #1074 (F34) — the asset filter by name, case and accents ignored, whatever the core's order.
+  it("offers the assets by name", async () => {
+    useAppStore.setState({
+      assets: [
+        { id: "asset-1", name: "zèbre" },
+        { id: "asset-2", name: "Éléphant" },
+      ] as Asset[],
+    });
+    const { result } = renderHook(() => useAccountJournal());
+    await act(async () => {});
+
+    expect(result.current.assetFilterOptions.map((o) => o.value)).toEqual(["asset-2", "asset-1"]);
+  });
+
   // TXL-060 / TXL-061 — the chosen filters and order are sent to the core, amounts in micro-units
   it("sends the chosen filters and order to the core", async () => {
     const { result } = renderHook(() => useAccountJournal());

@@ -10,8 +10,14 @@ import { AddTransactionModal } from "./AddTransactionModal";
 vi.mock("../shared/useNonCashAssets", () => ({
   // TRX-064 — the core's list: every asset but the Cash Assets.
   useNonCashAssets: () => [
-    { id: "asset-stock-1", name: "Apple", class: "Stocks", is_archived: false, currency: "USD" },
-    { id: "asset-bond-1", name: "Bond", class: "Bonds", is_archived: false, currency: "EUR" },
+    {
+      id: "asset-stock-1",
+      name: "Zinc Corp",
+      class: "Stocks",
+      is_archived: false,
+      currency: "USD",
+    },
+    { id: "asset-bond-1", name: "état 2040", class: "Bonds", is_archived: false, currency: "EUR" },
   ],
 }));
 
@@ -78,16 +84,26 @@ describe("AddTransactionModal", () => {
           currency: "EUR",
         },
       ] as Asset[],
-      accounts: [{ id: "account-1", name: "My Account", currency: "EUR" }] as Account[],
+      accounts: [
+        { id: "account-1", name: "Wallet", currency: "EUR" },
+        { id: "account-2", name: "épargne", currency: "EUR" },
+      ] as Account[],
     });
   });
 
   // CSH-018 — Cash Assets are filtered out of the asset combobox.
-  // CSH-018 / TRX-064 — the combobox offers the core's list of non-cash assets as is
-  it("offers the core's list of non-cash assets", () => {
+  // CSH-018 / TRX-064 — the combobox offers the core's list of non-cash assets; F34 — by name,
+  // as are the accounts.
+  it("offers the core's non-cash assets and the accounts, by name", () => {
     render(<AddTransactionModal isOpen onClose={() => {}} prefillAccountId="account-1" />);
     const combobox = screen.getByTestId("combobox-trx-asset");
     const itemIds = combobox.getAttribute("data-item-ids")?.split(",") ?? [];
-    expect(itemIds).toEqual(["asset-stock-1", "asset-bond-1"]);
+    expect(itemIds).toEqual(["asset-bond-1", "asset-stock-1"]);
+    const accounts = document.querySelector("#trx-account") as HTMLSelectElement;
+    expect(Array.from(accounts.options).map((o) => o.value)).toEqual([
+      "",
+      "account-2",
+      "account-1",
+    ]);
   });
 });

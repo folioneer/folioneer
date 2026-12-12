@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
 import { logger } from "@/lib/logger";
@@ -12,6 +12,7 @@ import { TextareaField } from "@/ui/components/field/TextareaField";
 import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { FormProblem } from "@/ui/components/modal/FormProblem";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import { todayIso } from "@/ui/format/date";
 import { messageText } from "@/ui/format/i18n";
 import { EntryModeToggle } from "../shared/EntryModeToggle";
@@ -36,7 +37,7 @@ export function EditTransactionModal({
   transaction,
   onCreateNewAsset,
 }: EditTransactionModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   useEffect(() => {
     logger.info("[EditTransactionModal] mounted");
   }, []);
@@ -85,7 +86,10 @@ export function EditTransactionModal({
     !isFraction &&
     (selectedAsset && selectedAccount ? selectedAsset.currency !== selectedAccount.currency : true);
 
-  const accountOptions = accounts.map((a) => ({ label: a.name, value: a.id }));
+  const accountOptions = sortedByName(accounts, (a) => a.name, i18n.language).map((a) => ({
+    label: a.name,
+    value: a.id,
+  }));
 
   const footer = (
     <div className="flex items-center justify-end gap-2">
@@ -108,6 +112,12 @@ export function EditTransactionModal({
         {t("action.save")}
       </Button>
     </div>
+  );
+
+  // F34 — the picker's entries by name.
+  const sortedAssets = useMemo(
+    () => sortedByName(assets, (a) => a.name, i18n.language),
+    [assets, i18n.language],
   );
 
   return (
@@ -135,7 +145,7 @@ export function EditTransactionModal({
           <ComboboxField
             id="edit-trx-asset"
             label={`${t("transaction.form_asset_label")} *`}
-            items={assets}
+            items={sortedAssets}
             displayKey="name"
             idKey="id"
             value={formData.assetId}
