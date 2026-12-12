@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM fee_catch_up_positions WHERE account_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "0c3ed3474abe9d7f1f7436d3190a1330cced53460fd5fcb225739ba0f24b93b3"
+}

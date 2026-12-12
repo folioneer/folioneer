@@ -2,7 +2,6 @@ use anyhow::Result;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use sqlx::SqliteConnection;
 
 /// GPF-011 — the setting naming the currency the portfolio is reported in.
 pub const REFERENCE_CURRENCY_SETTING: &str = "reference_currency";
@@ -43,30 +42,22 @@ pub fn currency_codes() -> Vec<String> {
     codes
 }
 
-/// A portfolio-wide setting (SYN-021): the same on every device, synced, one per name.
+/// A portfolio-wide setting, one per name (GPF-011).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PortfolioSetting {
-    /// The setting's name, its identity (CFR-012).
+    /// The setting's name, its identity.
     pub name: String,
     /// Its value, as text.
     pub value: String,
 }
 
-/// Persistence of the portfolio settings, with their sync entry points (CFR-014, CFR-017).
+/// Persistence of the portfolio settings.
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait PortfolioSettingRepository: Send + Sync {
     /// The value of the setting `name`, when one is stored.
     async fn get(&self, name: &str) -> Result<Option<String>>;
 
-    /// Stores `setting`, recording the change the user made (SYN-020); a value equal to the
-    /// stored one records nothing.
+    /// Stores `setting`, in place of the value its name had.
     async fn set(&self, setting: &PortfolioSetting) -> Result<()>;
-
-    /// Every stored setting, for the first publish's snapshot (SYN-013).
-    async fn list(&self) -> Result<Vec<PortfolioSetting>>;
-
-    /// SYN-083 — discards every setting, on the rebuild's connection, before the shared
-    /// portfolio's replace them.
-    async fn discard(&self, conn: &mut SqliteConnection) -> Result<()>;
 }

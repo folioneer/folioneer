@@ -20,7 +20,6 @@ use crate::context::currency::{
     SqliteCurrencyRateRepository, SqlitePortfolioSettingRepository,
 };
 use crate::core::SideEffectEventBus;
-use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
 
 /// Fully wired service layer shared by every process entry point.
 ///
@@ -49,70 +48,36 @@ impl AppContainer {
     /// entry points pass `None` so no side-effect events are ever published.
     /// `rate_provider` and `rate_history_provider` are attached when present —
     /// the caller decides which external currency tiers its flow needs.
-    /// `change_recorder` is wired into every repository that writes a synced
-    /// record (SYN-020, D1).
     pub fn build(
         pool: Pool<Sqlite>,
         rate_provider: Option<Arc<dyn RateProvider>>,
         rate_history_provider: Option<Arc<dyn RateHistoryProvider>>,
         event_bus: Option<Arc<SideEffectEventBus>>,
-        change_recorder: Arc<dyn ChangeRecorder>,
     ) -> Self {
         let transactions: Arc<dyn TransactionManager> =
             Arc::new(SqliteTransactionManager::new(pool.clone()));
         let mut asset_service = AssetService::new(
-            Box::new(
-                SqliteAssetRepository::new(pool.clone())
-                    .with_change_recorder(Arc::clone(&change_recorder)),
-            ),
-            Box::new(
-                SqliteAssetCategoryRepository::new(pool.clone())
-                    .with_change_recorder(Arc::clone(&change_recorder)),
-            ),
-            Box::new(
-                SqliteAssetPriceRepository::new(pool.clone())
-                    .with_change_recorder(Arc::clone(&change_recorder)),
-            ),
+            Box::new(SqliteAssetRepository::new(pool.clone())),
+            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
+            Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         );
 
         let mut account_service = AccountService::new(
-            Box::new(
-                SqliteAccountRepository::new(pool.clone())
-                    .with_change_recorder(Arc::clone(&change_recorder)),
-            ),
+            Box::new(SqliteAccountRepository::new(pool.clone())),
             Box::new(SqliteHoldingRepository::new(pool.clone())),
-            Box::new(
-                SqliteTransactionRepository::new(pool.clone())
-                    .with_change_recorder(Arc::clone(&change_recorder)),
-            ),
+            Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
-        .with_fee_schedule_repo(Box::new(
-            SqliteFeeScheduleRepository::new(pool.clone())
-                .with_change_recorder(Arc::clone(&change_recorder)),
-        ))
-        .with_fee_catch_up_repo(Box::new(
-            SqliteFeeCatchUpRepository::new(pool.clone())
-                .with_change_recorder(Arc::clone(&change_recorder)),
-        ))
-        .with_holding_note_repo(Box::new(
-            SqliteHoldingNoteRepository::new(pool.clone())
-                .with_change_recorder(Arc::clone(&change_recorder)),
-        ));
+        .with_fee_schedule_repo(Box::new(SqliteFeeScheduleRepository::new(pool.clone())))
+        .with_fee_catch_up_repo(Box::new(SqliteFeeCatchUpRepository::new(pool.clone())))
+        .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone())));
 
         let mut currency_service = CurrencyService::new(
-            Box::new(
-                SqliteCurrencyPairRepository::new(pool.clone())
-                    .with_change_recorder(Arc::clone(&change_recorder)),
-            ),
-            Box::new(
-                SqliteCurrencyRateRepository::new(pool.clone())
-                    .with_change_recorder(Arc::clone(&change_recorder)),
-            ),
+            Box::new(SqliteCurrencyPairRepository::new(pool.clone())),
+            Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
         )
-        .with_setting_repo(Box::new(
-            SqlitePortfolioSettingRepository::new(pool.clone())
-                .with_change_recorder(Arc::clone(&change_recorder)),
-        ));
+        .with_setting_repo(Box::new(SqlitePortfolioSettingRepository::new(
+            pool.clone(),
+        )));
 
         if let Some(event_bus) = &event_bus {
             asset_service = asset_service.with_event_bus(Arc::clone(event_bus));
@@ -141,16 +106,10 @@ impl AppContainer {
         }
     }
 
-    /// The services of a headless entry that writes (CLI-031): no event bus, no currency
+    /// The services of a headless entry (CLI-018, CLI-031): no event bus, no currency
     /// provider.
-    pub fn for_headless_writes(pool: Pool<Sqlite>) -> Self {
-        Self::build(pool, None, None, None, Arc::new(NoopChangeRecorder))
-    }
-
-    /// The services of a headless entry that only reads (CLI-018): no event bus, no
-    /// currency provider.
-    pub fn for_headless_reads(pool: Pool<Sqlite>) -> Self {
-        Self::build(pool, None, None, None, Arc::new(NoopChangeRecorder))
+    pub fn for_headless(pool: Pool<Sqlite>) -> Self {
+        Self::build(pool, None, None, None)
     }
 }
 
@@ -193,7 +152,7 @@ mod tests {
     #[tokio::test]
     async fn build_without_optional_dependencies_wires_functional_services() {
         let pool = make_pool().await;
-        let container = AppContainer::build(pool, None, None, None, Arc::new(NoopChangeRecorder));
+        let container = AppContainer::build(pool, None, None, None);
 
         let accounts = container
             .account_service
@@ -214,27 +173,9 @@ mod tests {
             Some(Arc::new(MockRateProvider::new()) as Arc<dyn RateProvider>),
             Some(Arc::new(MockRateHistoryProvider::new()) as Arc<dyn RateHistoryProvider>),
             Some(Arc::clone(&event_bus)),
-            Arc::new(NoopChangeRecorder),
         );
 
         // One clone per service (asset, account, currency) plus this handle.
         assert_eq!(Arc::strong_count(&event_bus), 4);
-    }
-
-    // D1 — `AppContainer::build` must accept a `ChangeRecorder` and wire it into every
-    // synced repository; a `NoopChangeRecorder` (SYN-010: sync never enabled) must be
-    // accepted without requiring the sync bounded context to be otherwise configured.
-    #[tokio::test]
-    async fn build_accepts_a_noop_change_recorder() {
-        use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
-
-        let pool = make_pool().await;
-        let _container = AppContainer::build(
-            pool,
-            None,
-            None,
-            None,
-            Arc::new(NoopChangeRecorder) as Arc<dyn ChangeRecorder>,
-        );
     }
 }

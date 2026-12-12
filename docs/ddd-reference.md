@@ -156,7 +156,7 @@ dropped without it.
 The use case passes the `UnitOfWork` to each service's `…_in` method; the service reaches its
 repositories' `…_in` methods, which write through the unit's connection with their own SQL.
 After `commit()`, the use case calls each service's `notify_…` method. See
-`docs/ddd-divergences.md` § 19 for how this differs from ADR-006's closure.
+`docs/ddd-divergences.md` § 18 for how this differs from ADR-006's closure.
 
 ### When to use
 

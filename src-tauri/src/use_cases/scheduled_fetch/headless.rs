@@ -8,7 +8,6 @@ use crate::context::asset::PriceProvider;
 use crate::context::currency::RateHistoryProvider;
 use crate::core::{Database, BACKEND};
 use crate::shared::infrastructure::app_directories;
-use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
 use crate::shared::infrastructure::container::AppContainer;
 use crate::shared::infrastructure::scheduler::platform_scheduler;
 
@@ -84,14 +83,7 @@ pub async fn run(build_providers: impl FnOnce() -> anyhow::Result<HeadlessProvid
 
     // No event bus: the headless run must never publish side-effect events
     // (SPF-024 — there is no window to forward them to).
-    let change_recorder: Arc<dyn ChangeRecorder> = Arc::new(NoopChangeRecorder);
-    let container = AppContainer::build(
-        pool.clone(),
-        None,
-        Some(rate_history),
-        None,
-        Arc::clone(&change_recorder),
-    );
+    let container = AppContainer::build(pool.clone(), None, Some(rate_history), None);
     let fetch_log = Arc::new(SqlitePriceFetchLogRepository::new(pool.clone()));
     let fetch_failures = Arc::new(SqlitePriceFetchFailureRepository::new(pool.clone()));
     let repository = Arc::new(SqliteScheduledFetchRepository::new(pool));

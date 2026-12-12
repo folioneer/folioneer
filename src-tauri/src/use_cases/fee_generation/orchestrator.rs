@@ -143,16 +143,6 @@ impl FeeGenerationOrchestrator {
                             "fee generation: period skipped, its deduction would oversell a later transaction"
                         );
                     }
-                    // CFR-016/FEE-047 — the user removed this deduction on some device;
-                    // the regeneration is outranked and the period stands skipped.
-                    Err(AccountError::ApplicationWriteOutranked) => {
-                        tracing::info!(
-                            target: BACKEND,
-                            account_id = %schedule.account_id,
-                            asset_id = %schedule.asset_id,
-                            "fee generation: period skipped, the user's removal outranks the regeneration"
-                        );
-                    }
                     // FEE-049 — the deduction could not be saved: the schedule stops
                     // here, and this period is generated at the next run.
                     Err(AccountError::DatabaseError) => {

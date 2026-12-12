@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT date, new, old, sync_logical_timestamp AS \"sync_logical_timestamp?: String\"\n               FROM reported_splits WHERE asset_id = ? AND date >= ?",
+  "query": "SELECT date, new, old FROM reported_splits WHERE asset_id = ? AND date >= ?",
   "describe": {
     "columns": [
       {
@@ -35,17 +35,6 @@
             "name": "old"
           }
         }
-      },
-      {
-        "name": "sync_logical_timestamp?: String",
-        "ordinal": 3,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "reported_splits",
-            "name": "sync_logical_timestamp"
-          }
-        }
       }
     ],
     "parameters": {
@@ -54,9 +43,8 @@
     "nullable": [
       false,
       false,
-      false,
-      true
+      false
     ]
   },
-  "hash": "9f21e5e866ac252210958f9d24c78d0d17ddc9ee0599b6c85bf3db401542d3f4"
+  "hash": "efcf7fb3d254481f3bb593dfbb3a7f47392a223672fdbf73fae6b414f85c1e1c"
 }

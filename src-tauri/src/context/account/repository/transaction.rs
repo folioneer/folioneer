@@ -1,17 +1,12 @@
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use sqlx::{Pool, Sqlite, SqliteConnection};
+use sqlx::{Pool, Sqlite};
 use std::str::FromStr;
-use std::sync::Arc;
 
 use crate::context::account::domain::{
     AgentRecording, CarriedLot, SessionRecording, Transaction, TransactionRepository,
     TransactionType, WriteOffReason,
 };
-use crate::shared::domain::{
-    ChangeDraft, LogicalTimestamp, Operation, Origin, RecordIdentity, RecordKind,
-};
-use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
 use crate::shared::infrastructure::uow::UnitOfWork;
 
 #[derive(sqlx::FromRow)]
@@ -108,22 +103,12 @@ impl TryFrom<TransactionRow> for Transaction {
 #[derive(Clone)]
 pub struct SqliteTransactionRepository {
     pool: Pool<Sqlite>,
-    change_recorder: Arc<dyn ChangeRecorder>,
 }
 
 impl SqliteTransactionRepository {
     /// Creates a new SqliteTransactionRepository.
     pub fn new(pool: Pool<Sqlite>) -> Self {
-        Self {
-            pool,
-            change_recorder: Arc::new(NoopChangeRecorder),
-        }
-    }
-
-    /// Attaches the change recorder every write appends through (SYN-020).
-    pub fn with_change_recorder(mut self, change_recorder: Arc<dyn ChangeRecorder>) -> Self {
-        self.change_recorder = change_recorder;
-        self
+        Self { pool }
     }
 }
 
@@ -150,38 +135,6 @@ pub(crate) async fn insert_agent_recording<'e>(
     .await
     .with_context(|| format!("Failed to mark transaction {transaction_id} as an agent's"))?;
     Ok(())
-}
-
-impl SqliteTransactionRepository {
-    /// A transaction's removal with its change (CFR-011), on `conn`.
-    async fn delete_on(&self, conn: &mut SqliteConnection, id: &str) -> Result<()> {
-        // CFR-011 — the removal is based on the state this device holds.
-        let based_on = sqlx::query_scalar!(
-            r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String" FROM transactions WHERE id = ?"#,
-            id
-        )
-        .fetch_optional(&mut *conn)
-        .await
-        .with_context(|| format!("Failed to read the rank of transaction {}", id))?
-        .flatten()
-        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp));
-        let deleted = sqlx::query!(r#"DELETE FROM transactions WHERE id = ?"#, id)
-            .execute(&mut *conn)
-            .await
-            .with_context(|| format!("Failed to delete transaction {}", id))?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::Transaction,
-                RecordIdentity::canonical(RecordKind::Transaction, &[id]),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut *conn, draft).await?;
-        }
-        Ok(())
-    }
 }
 
 #[async_trait]
@@ -391,17 +344,10 @@ impl TransactionRepository for SqliteTransactionRepository {
         unit: &mut UnitOfWork,
         account_id: &str,
     ) -> Result<()> {
-        let conn = unit.connection();
-        let ids = sqlx::query_scalar!(
-            r#"SELECT id AS "id!: String" FROM transactions WHERE account_id = ?"#,
-            account_id
-        )
-        .fetch_all(&mut *conn)
-        .await
-        .context("read the account's transactions")?;
-        for id in ids {
-            self.delete_on(&mut *conn, &id).await?;
-        }
+        sqlx::query!("DELETE FROM transactions WHERE account_id = ?", account_id)
+            .execute(unit.connection())
+            .await
+            .context("delete the account's transactions")?;
         Ok(())
     }
 
