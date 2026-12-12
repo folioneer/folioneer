@@ -2,19 +2,13 @@ use super::super::domain::{
     AssetPrice, AssetPriceRepository, AssetPriceSource, DatedSplitFactor, ReportedSplit,
 };
 use crate::core::logger::BACKEND;
-use crate::shared::domain::{
-    ChangeDraft, LogicalTimestamp, Operation, Origin, RecordIdentity, RecordKind,
-};
-use crate::shared::infrastructure::change_recorder::{
-    ChangeRecorder, NoopChangeRecorder, RankColumns,
-};
 use crate::shared::infrastructure::uow::begin_write;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::{Pool, Sqlite, SqliteConnection};
 use std::collections::HashSet;
 use std::str::FromStr;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 #[derive(sqlx::FromRow)]
 struct AssetPriceRow {
@@ -40,15 +34,6 @@ pub(super) fn source_from_storage(value: &str) -> AssetPriceSource {
     })
 }
 
-/// CFR-016 — a price the application fetched on its own is an application change; one the
-/// owner typed, or an agent recorded for the owner, is a user change.
-fn origin_of(source: &AssetPriceSource) -> Origin {
-    match source {
-        AssetPriceSource::Manual | AssetPriceSource::Agent => Origin::User,
-        AssetPriceSource::YahooFinance => Origin::Application,
-    }
-}
-
 /// Whether `value` is met for the first time in this process.
 fn first_sighting(value: &str) -> bool {
     static SIGHTED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
@@ -69,40 +54,20 @@ impl From<AssetPriceRow> for AssetPrice {
 /// SQLite implementation of AssetPriceRepository.
 pub struct SqliteAssetPriceRepository {
     pool: Pool<Sqlite>,
-    change_recorder: Arc<dyn ChangeRecorder>,
 }
 
 impl SqliteAssetPriceRepository {
     /// Creates a new repository backed by the given connection pool.
     pub fn new(pool: Pool<Sqlite>) -> Self {
-        Self {
-            pool,
-            change_recorder: Arc::new(NoopChangeRecorder),
-        }
+        Self { pool }
     }
 
-    /// Attaches the change recorder every write appends through (SYN-020).
-    pub fn with_change_recorder(mut self, change_recorder: Arc<dyn ChangeRecorder>) -> Self {
-        self.change_recorder = change_recorder;
-        self
-    }
-
-    /// Writes `price` on `conn` (insert or overwrite of its `(asset_id, date)` key) and
-    /// records the matching Created / Updated change, rank-stamping the row.
-    async fn write_price(&self, conn: &mut SqliteConnection, price: &AssetPrice) -> Result<()> {
-        let existing = sqlx::query!(
-            "SELECT sync_logical_timestamp FROM asset_prices WHERE asset_id = ? AND date = ?",
-            price.asset_id,
-            price.date
-        )
-        .fetch_optional(&mut *conn)
-        .await
-        .context("Failed to look up asset price")?;
-        // CFR-011 — the next change is based on the state this device holds.
-        let based_on = existing
-            .as_ref()
-            .and_then(|row| row.sync_logical_timestamp.as_deref())
-            .and_then(LogicalTimestamp::from_wire);
+    /// Writes `price` on `executor`: insert or overwrite of its `(asset_id, date)` key.
+    async fn write_price<'e>(
+        &self,
+        executor: impl sqlx::Executor<'e, Database = Sqlite>,
+        price: &AssetPrice,
+    ) -> Result<()> {
         let source = price.source.to_string();
         sqlx::query!(
             "INSERT INTO asset_prices (asset_id, date, price, source) VALUES (?, ?, ?, ?)
@@ -112,90 +77,29 @@ impl SqliteAssetPriceRepository {
             price.price,
             source,
         )
-        .execute(&mut *conn)
+        .execute(executor)
         .await
         .context("Failed to upsert asset price")?;
-        let operation = if existing.is_some() {
-            Operation::Updated
-        } else {
-            Operation::Created
-        };
-        let origin = origin_of(&price.source);
-        let draft = ChangeDraft::new(
-            RecordKind::AssetPrice,
-            identity(&price.asset_id, &price.date),
-            operation,
-            origin,
-            based_on,
-            Some(serde_json::to_string(price)?),
-        );
-        let rank = self.change_recorder.record(conn, draft).await?;
-        if let Some(rank) = rank {
-            let columns = RankColumns::from(rank);
-            sqlx::query!(
-                "UPDATE asset_prices SET sync_logical_timestamp = ?, sync_origin = ?, sync_device_id = ?
-                 WHERE asset_id = ? AND date = ?",
-                columns.logical_timestamp,
-                columns.origin,
-                columns.device_id,
-                price.asset_id,
-                price.date
-            )
-            .execute(conn)
-            .await
-            .context("Failed to stamp rank on asset price")?;
-        }
         Ok(())
     }
 
-    /// Deletes the `(asset_id, date)` row on `conn` and records its removal; a missing
-    /// row records nothing (SYN-020).
-    async fn delete_price(
+    /// Deletes the `(asset_id, date)` row on `executor`.
+    async fn delete_price<'e>(
         &self,
-        conn: &mut SqliteConnection,
+        executor: impl sqlx::Executor<'e, Database = Sqlite>,
         asset_id: &str,
         date: &str,
     ) -> Result<()> {
-        let based_on = sqlx::query_scalar!(
-            r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String"
-               FROM asset_prices WHERE asset_id = ? AND date = ?"#,
-            asset_id,
-            date,
-        )
-        .fetch_optional(&mut *conn)
-        .await
-        .context("Failed to read asset price rank")?
-        .flatten()
-        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp));
-        let deleted = sqlx::query!(
+        sqlx::query!(
             "DELETE FROM asset_prices WHERE asset_id = ? AND date = ?",
             asset_id,
             date,
         )
-        .execute(&mut *conn)
+        .execute(executor)
         .await
         .context("Failed to delete asset price")?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::AssetPrice,
-                identity(asset_id, date),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(conn, draft).await?;
-        }
         Ok(())
     }
-}
-
-fn identity(asset_id: &str, date: &str) -> RecordIdentity {
-    RecordIdentity::canonical(RecordKind::AssetPrice, &[asset_id, date])
-}
-
-fn split_identity(asset_id: &str, date: &str) -> RecordIdentity {
-    RecordIdentity::canonical(RecordKind::ReportedSplit, &[asset_id, date])
 }
 
 #[derive(sqlx::FromRow)]
@@ -213,14 +117,11 @@ impl From<ReportedSplitRow> for ReportedSplit {
 }
 
 impl SqliteAssetPriceRepository {
-    /// Writes `split` on `conn` and records its `operation` — Created, or Updated based on
-    /// `based_on` (MKT-230): the provider's reading is the application's own (CFR-016).
+    /// Writes `split` on `conn` (MKT-230).
     async fn write_reported_split(
         &self,
         conn: &mut SqliteConnection,
         split: &ReportedSplit,
-        operation: Operation,
-        based_on: Option<LogicalTimestamp>,
     ) -> Result<()> {
         sqlx::query!(
             "INSERT INTO reported_splits (asset_id, date, new, old) VALUES (?, ?, ?, ?)
@@ -233,39 +134,15 @@ impl SqliteAssetPriceRepository {
         .execute(&mut *conn)
         .await
         .context("Failed to write reported split")?;
-        let draft = ChangeDraft::new(
-            RecordKind::ReportedSplit,
-            split_identity(&split.asset_id, &split.date),
-            operation,
-            Origin::Application,
-            based_on,
-            Some(serde_json::to_string(split)?),
-        );
-        if let Some(rank) = self.change_recorder.record(conn, draft).await? {
-            let columns = RankColumns::from(rank);
-            sqlx::query!(
-                "UPDATE reported_splits SET sync_logical_timestamp = ?, sync_origin = ?, sync_device_id = ?
-                 WHERE asset_id = ? AND date = ?",
-                columns.logical_timestamp,
-                columns.origin,
-                columns.device_id,
-                split.asset_id,
-                split.date
-            )
-            .execute(conn)
-            .await
-            .context("Failed to stamp rank on reported split")?;
-        }
         Ok(())
     }
 
-    /// Removes the reported split of `asset_id` on `date` and records its removal (MKT-230).
+    /// Removes the reported split of `asset_id` on `date` (MKT-230).
     async fn remove_reported_split(
         &self,
         conn: &mut SqliteConnection,
         asset_id: &str,
         date: &str,
-        based_on: Option<LogicalTimestamp>,
     ) -> Result<()> {
         sqlx::query!(
             "DELETE FROM reported_splits WHERE asset_id = ? AND date = ?",
@@ -275,15 +152,6 @@ impl SqliteAssetPriceRepository {
         .execute(&mut *conn)
         .await
         .context("Failed to remove reported split")?;
-        let draft = ChangeDraft::new(
-            RecordKind::ReportedSplit,
-            split_identity(asset_id, date),
-            Operation::Removed,
-            Origin::Application,
-            based_on,
-            None,
-        );
-        self.change_recorder.record(conn, draft).await?;
         Ok(())
     }
 }
@@ -291,14 +159,7 @@ impl SqliteAssetPriceRepository {
 #[async_trait]
 impl AssetPriceRepository for SqliteAssetPriceRepository {
     async fn upsert(&self, price: AssetPrice) -> Result<()> {
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin asset price upsert")?;
-        self.write_price(&mut tx, &price).await?;
-        tx.commit()
-            .await
-            .context("Failed to commit asset price upsert")?;
-        Ok(())
+        self.write_price(&self.pool, &price).await
     }
 
     async fn get_latest(&self, asset_id: &str) -> Result<Option<AssetPrice>> {
@@ -346,14 +207,7 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
     }
 
     async fn delete(&self, asset_id: &str, date: &str) -> Result<()> {
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin asset price delete")?;
-        self.delete_price(&mut tx, asset_id, date).await?;
-        tx.commit()
-            .await
-            .context("Failed to commit asset price delete")?;
-        Ok(())
+        self.delete_price(&self.pool, asset_id, date).await
     }
 
     async fn record_reported_splits(
@@ -366,8 +220,7 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
             .await
             .context("Failed to begin reported splits write")?;
         let held = sqlx::query!(
-            r#"SELECT date, new, old, sync_logical_timestamp AS "sync_logical_timestamp?: String"
-               FROM reported_splits WHERE asset_id = ? AND date >= ?"#,
+            "SELECT date, new, old FROM reported_splits WHERE asset_id = ? AND date >= ?",
             asset_id,
             from
         )
@@ -377,11 +230,7 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
         let mut changed = false;
         for row in &held {
             if !splits.iter().any(|split| split.date == row.date) {
-                let based_on = row
-                    .sync_logical_timestamp
-                    .as_deref()
-                    .and_then(LogicalTimestamp::from_wire);
-                self.remove_reported_split(&mut tx, asset_id, &row.date, based_on)
+                self.remove_reported_split(&mut tx, asset_id, &row.date)
                     .await?;
                 changed = true;
             }
@@ -396,22 +245,13 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
         }
         for factor in read {
             let split = ReportedSplit::of_asset(asset_id, factor);
-            let existing = held.iter().find(|row| row.date == split.date);
-            match existing {
-                Some(row) if row.new == split.new && row.old == split.old => continue,
-                Some(row) => {
-                    let based_on = row
-                        .sync_logical_timestamp
-                        .as_deref()
-                        .and_then(LogicalTimestamp::from_wire);
-                    self.write_reported_split(&mut tx, &split, Operation::Updated, based_on)
-                        .await?;
-                }
-                None => {
-                    self.write_reported_split(&mut tx, &split, Operation::Created, None)
-                        .await?;
-                }
+            let unchanged = held
+                .iter()
+                .any(|row| row.date == split.date && row.new == split.new && row.old == split.old);
+            if unchanged {
+                continue;
             }
+            self.write_reported_split(&mut tx, &split).await?;
             changed = true;
         }
         tx.commit()
@@ -446,8 +286,8 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
             .await
             .context("Failed to begin transaction")?;
 
-        self.delete_price(&mut tx, asset_id, original_date).await?;
-        self.write_price(&mut tx, &new_price).await?;
+        self.delete_price(&mut *tx, asset_id, original_date).await?;
+        self.write_price(&mut *tx, &new_price).await?;
 
         tx.commit()
             .await
@@ -485,18 +325,6 @@ mod tests {
             AssetPriceSource::Manual
         );
         assert_eq!(source_from_storage("Manual"), AssetPriceSource::Manual);
-    }
-
-    // CFR-016 / MKT-103 — an agent records for the owner: its price ranks as a user change,
-    // like one the owner typed, and above one the application fetched.
-    #[test]
-    fn cfr_016_a_price_an_agent_recorded_is_a_user_change() {
-        assert_eq!(origin_of(&AssetPriceSource::Agent), Origin::User);
-        assert_eq!(origin_of(&AssetPriceSource::Manual), Origin::User);
-        assert_eq!(
-            origin_of(&AssetPriceSource::YahooFinance),
-            Origin::Application
-        );
     }
 
     // MKT-103 — the source an agent's price carries is stored and read back as written.

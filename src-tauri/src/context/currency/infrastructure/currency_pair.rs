@@ -2,36 +2,20 @@ use crate::context::currency::domain::{
     CurrencyPair, CurrencyPairRepository, CurrencyPairSummary, CurrencyRateSource,
 };
 use crate::core::logger::BACKEND;
-use crate::shared::domain::{ChangeDraft, Operation, Origin, RecordIdentity, RecordKind};
-use crate::shared::infrastructure::change_recorder::{
-    ChangeRecorder, NoopChangeRecorder, RankColumns,
-};
-use crate::shared::infrastructure::uow::begin_write;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::SqlitePool;
 use std::str::FromStr;
-use std::sync::Arc;
 
 /// SQLite-backed implementation of `CurrencyPairRepository`.
 pub struct SqliteCurrencyPairRepository {
     pool: SqlitePool,
-    change_recorder: Arc<dyn ChangeRecorder>,
 }
 
 impl SqliteCurrencyPairRepository {
     /// Creates a new repository backed by the given connection pool.
     pub fn new(pool: SqlitePool) -> Self {
-        Self {
-            pool,
-            change_recorder: Arc::new(NoopChangeRecorder),
-        }
-    }
-
-    /// Attaches the change recorder every write appends through (SYN-020).
-    pub fn with_change_recorder(mut self, change_recorder: Arc<dyn ChangeRecorder>) -> Self {
-        self.change_recorder = change_recorder;
-        self
+        Self { pool }
     }
 }
 
@@ -46,51 +30,16 @@ struct PairSummaryRow {
 
 #[async_trait]
 impl CurrencyPairRepository for SqliteCurrencyPairRepository {
-    async fn upsert_pair(&self, pair: CurrencyPair, origin: Origin) -> Result<CurrencyPair> {
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin currency pair upsert")?;
-        let inserted = sqlx::query!(
+    async fn upsert_pair(&self, pair: CurrencyPair) -> Result<CurrencyPair> {
+        sqlx::query!(
             "INSERT INTO currency_pairs (from_currency, to_currency) VALUES (?, ?)
              ON CONFLICT(from_currency, to_currency) DO NOTHING",
             pair.from_currency,
             pair.to_currency,
         )
-        .execute(&mut *tx)
+        .execute(&self.pool)
         .await
         .context("Failed to upsert currency pair")?;
-        if inserted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::CurrencyPair,
-                RecordIdentity::canonical(
-                    RecordKind::CurrencyPair,
-                    &[&pair.from_currency, &pair.to_currency],
-                ),
-                Operation::Created,
-                origin,
-                None,
-                Some(serde_json::to_string(&pair)?),
-            );
-            let rank = self.change_recorder.record(&mut tx, draft).await?;
-            if let Some(rank) = rank {
-                let columns = RankColumns::from(rank);
-                sqlx::query!(
-                    "UPDATE currency_pairs SET sync_logical_timestamp = ?, sync_origin = ?, sync_device_id = ?
-                     WHERE from_currency = ? AND to_currency = ?",
-                    columns.logical_timestamp,
-                    columns.origin,
-                    columns.device_id,
-                    pair.from_currency,
-                    pair.to_currency
-                )
-                .execute(&mut *tx)
-                .await
-                .context("Failed to stamp rank on currency pair")?;
-            }
-        }
-        tx.commit()
-            .await
-            .context("Failed to commit currency pair upsert")?;
         Ok(pair)
     }
 
@@ -182,10 +131,7 @@ mod tests {
     async fn upsert_pair_inserts_and_returns() {
         let repo = SqliteCurrencyPairRepository::new(setup_pool().await);
         let pair = repo
-            .upsert_pair(
-                CurrencyPair::from_storage("USD".into(), "EUR".into()),
-                Origin::User,
-            )
+            .upsert_pair(CurrencyPair::from_storage("USD".into(), "EUR".into()))
             .await
             .unwrap();
         assert_eq!(pair.from_currency, "USD");
@@ -199,18 +145,12 @@ mod tests {
     #[tokio::test]
     async fn upsert_pair_is_idempotent() {
         let repo = SqliteCurrencyPairRepository::new(setup_pool().await);
-        repo.upsert_pair(
-            CurrencyPair::from_storage("USD".into(), "EUR".into()),
-            Origin::User,
-        )
-        .await
-        .unwrap();
-        repo.upsert_pair(
-            CurrencyPair::from_storage("USD".into(), "EUR".into()),
-            Origin::User,
-        )
-        .await
-        .unwrap();
+        repo.upsert_pair(CurrencyPair::from_storage("USD".into(), "EUR".into()))
+            .await
+            .unwrap();
+        repo.upsert_pair(CurrencyPair::from_storage("USD".into(), "EUR".into()))
+            .await
+            .unwrap();
 
         let pairs = repo.list_pairs_with_latest_rate().await.unwrap();
         assert_eq!(pairs.len(), 1, "no duplicate pair");
@@ -228,12 +168,9 @@ mod tests {
     #[tokio::test]
     async fn list_pairs_with_latest_rate_pair_without_rate() {
         let repo = SqliteCurrencyPairRepository::new(setup_pool().await);
-        repo.upsert_pair(
-            CurrencyPair::from_storage("GBP".into(), "EUR".into()),
-            Origin::User,
-        )
-        .await
-        .unwrap();
+        repo.upsert_pair(CurrencyPair::from_storage("GBP".into(), "EUR".into()))
+            .await
+            .unwrap();
 
         let pairs = repo.list_pairs_with_latest_rate().await.unwrap();
         assert_eq!(pairs.len(), 1);
@@ -248,12 +185,9 @@ mod tests {
     async fn list_pairs_with_latest_rate_resolves_most_recent() {
         let pool = setup_pool().await;
         let repo = SqliteCurrencyPairRepository::new(pool.clone());
-        repo.upsert_pair(
-            CurrencyPair::from_storage("USD".into(), "EUR".into()),
-            Origin::User,
-        )
-        .await
-        .unwrap();
+        repo.upsert_pair(CurrencyPair::from_storage("USD".into(), "EUR".into()))
+            .await
+            .unwrap();
         insert_rate(&pool, "USD", "EUR", "2026-01-01", 910_000).await;
         insert_rate(&pool, "USD", "EUR", "2026-01-03", 930_000).await;
         insert_rate(&pool, "USD", "EUR", "2026-01-02", 920_000).await;

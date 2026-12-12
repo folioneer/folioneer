@@ -146,7 +146,7 @@ Read this when:
 
 **Pattern**: B43 keeps the `application/ domain/ infrastructure/` layer folders present even when empty, to document the layering and reserve the spot.
 
-**Practice**: `shared/` holds `shared/infrastructure/` (first resident `http::read_capped_text`) and `shared/domain/` (created with its first resident, `record_change.rs` — the change-log vocabulary every bounded context records in). `shared/application/` does not exist until a cross-BC application helper needs it.
+**Practice**: `shared/` holds `shared/infrastructure/` (first resident `http::read_capped_text`) and `shared/domain/` (created with its first resident; today `amount.rs`, `name.rs` and `quantity.rs`). `shared/application/` does not exist until a cross-BC application helper needs it.
 
 **Trade**: Empty placeholder modules are speculative scaffolding (YAGNI) — they add module-tree noise with no consumer. Each layer folder appears together with its first resident, so the tree documents what exists rather than what might.
 
@@ -178,19 +178,7 @@ Read this when:
 
 ---
 
-## 15. Ports that take the live database connection
-
-**Pattern**: A repository port exposes domain-level operations only; persistence handles (connections, transactions) never cross the port boundary, and a use case never touches a connection.
-
-**Practice**: `ChangeRecorder` (`shared/infrastructure/change_recorder.rs`) takes a `&mut sqlx::SqliteConnection`. It sits under `shared/infrastructure/`, not `shared/domain/`, for the same reason: its signature names a persistence handle.
-
-**Trade**: The port predates the unit of work (ADR-006, `shared/infrastructure/uow.rs`): a repository hands it the live transaction. Only repositories call it.
-
-**When to revisit**: Its one implementation records nothing; the port leaves with it (#1079).
-
----
-
-## 16. Test functions carry descriptive names, not a `test_` prefix
+## 15. Test functions carry descriptive names, not a `test_` prefix
 
 **Pattern**: The kit's test convention and its reviewer lane expect Rust test functions to start with `test_`.
 
@@ -202,7 +190,7 @@ Read this when:
 
 ---
 
-## 17. A use case with no orchestrator
+## 16. A use case with no orchestrator
 
 **Pattern**: A use case has an orchestrator as its entry point after `api.rs` (B22), which coordinates the bounded contexts it spans.
 
@@ -214,7 +202,7 @@ Read this when:
 
 ---
 
-## 18. One repository write of several accounts
+## 17. One repository write of several accounts
 
 **Pattern**: An aggregate is the unit of consistency, and a write across aggregates goes through the unit of work (ADR-006, B10/B26).
 
@@ -226,7 +214,7 @@ Read this when:
 
 ---
 
-## 19. The unit of work is a handle, not a closure
+## 18. The unit of work is a handle, not a closure
 
 **Pattern**: ADR-006 — a `TransactionManager::run(|uow| …)` closure over a per-use-case `AppUnitOfWork` super-trait, which a `SqlxUnitOfWork` implements by repeating the repositories' SQL over one transaction.
 

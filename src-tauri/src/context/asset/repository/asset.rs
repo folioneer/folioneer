@@ -1,19 +1,12 @@
 use std::str::FromStr;
-use std::sync::Arc;
 
 use super::super::domain::{
     exchange, Asset, AssetCategory, AssetClass, AssetKind, AssetRepository,
 };
 use crate::core::logger::BACKEND;
-use crate::shared::domain::{
-    ChangeDraft, LogicalTimestamp, Operation, Origin, Rank, RecordIdentity, RecordKind,
-};
-use crate::shared::infrastructure::change_recorder::{
-    ChangeRecorder, NoopChangeRecorder, RankColumns,
-};
-use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
+use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::{Context, Result};
-use sqlx::{Pool, Sqlite, SqliteConnection};
+use sqlx::{Pool, Sqlite};
 
 #[derive(sqlx::FromRow)]
 struct AssetRow {
@@ -45,7 +38,7 @@ impl From<AssetRow> for Asset {
             AssetKind::of(&asset_class, row.isin.as_deref())
         });
         let exchange = row.exchange_code.as_deref().and_then(exchange::lookup);
-        // CFR-030 — an asset whose category stands removed is shown in the default category,
+        // An asset whose category stands removed is shown in the default category,
         // derived on read; the stored category id is left as it is.
         let category = match (row.category_id, row.category_name) {
             (Some(id), Some(name)) => AssetCategory::from_storage(id, name),
@@ -69,140 +62,24 @@ impl From<AssetRow> for Asset {
     }
 }
 
-/// Loads one asset by id on the given connection, whatever its deleted or archived state —
-/// the full record state a change's content carries (SYN-020).
-pub(super) async fn fetch_asset(conn: &mut SqliteConnection, id: &str) -> Result<Option<Asset>> {
-    let row = sqlx::query_as!(
-        AssetRow,
-        r#"
-        SELECT
-            a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,
-            c.id as "category_id?: String",
-            c.name as "category_name?: String",
-            a.is_archived as "is_archived: bool",
-            a.exchange_code,
-            a.price_refresh_blocked as "price_refresh_blocked: bool",
-            a.interest_bearing as "interest_bearing: bool"
-        FROM assets a
-        LEFT JOIN categories c ON a.category_id = c.id AND c.is_deleted = 0
-        WHERE a.id = ?
-        "#,
-        id
-    )
-    .fetch_optional(conn)
-    .await
-    .with_context(|| format!("Failed to fetch asset with id: {}", id))?;
-    Ok(row.map(Asset::from))
-}
-
-/// Stamps the CFR-014 rank columns on one asset row.
-pub(super) async fn stamp_asset_rank(
-    conn: &mut SqliteConnection,
-    id: &str,
-    rank: Rank,
-) -> Result<()> {
-    let columns = RankColumns::from(rank);
-    sqlx::query!(
-        r#"UPDATE assets SET sync_logical_timestamp = ?, sync_origin = ?, sync_device_id = ? WHERE id = ?"#,
-        columns.logical_timestamp,
-        columns.origin,
-        columns.device_id,
-        id
-    )
-    .execute(conn)
-    .await
-    .with_context(|| format!("Failed to stamp rank on asset with id: {}", id))?;
-    Ok(())
-}
-
-/// CFR-011 — the logical timestamp of the asset's current state, the `based_on` of the next
-/// local change to it; `None` while absent or never ranked.
-pub(super) async fn current_asset_timestamp(
-    conn: &mut SqliteConnection,
-    id: &str,
-) -> Result<Option<LogicalTimestamp>> {
-    let stored = sqlx::query_scalar!(
-        r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String" FROM assets WHERE id = ?"#,
-        id
-    )
-    .fetch_optional(conn)
-    .await
-    .with_context(|| format!("Failed to read the rank of asset with id: {}", id))?;
-    Ok(stored
-        .flatten()
-        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp)))
-}
-
-pub(super) fn asset_identity(id: &str) -> RecordIdentity {
-    RecordIdentity::canonical(RecordKind::Asset, &[id])
-}
-
 /// SQLite implementation of the AssetRepository.
 #[derive(Clone)]
 pub struct SqliteAssetRepository {
     pool: Pool<Sqlite>,
-    change_recorder: Arc<dyn ChangeRecorder>,
 }
 
 impl SqliteAssetRepository {
     /// Creates a new SqliteAssetRepository.
     pub fn new(pool: Pool<Sqlite>) -> Self {
-        Self {
-            pool,
-            change_recorder: Arc::new(NoopChangeRecorder),
-        }
+        Self { pool }
     }
 
-    /// Attaches the change recorder every write appends through (SYN-020).
-    pub fn with_change_recorder(mut self, change_recorder: Arc<dyn ChangeRecorder>) -> Self {
-        self.change_recorder = change_recorder;
-        self
-    }
-
-    async fn record_asset_state(
+    /// Inserts a new asset on `executor`: the pool, or a unit of work's connection.
+    async fn insert_on<'e>(
         &self,
-        conn: &mut SqliteConnection,
-        asset: &Asset,
-        operation: Operation,
-        based_on: Option<LogicalTimestamp>,
-    ) -> Result<()> {
-        let draft = ChangeDraft::new(
-            RecordKind::Asset,
-            asset_identity(&asset.id),
-            operation,
-            Origin::User,
-            based_on,
-            Some(serde_json::to_string(asset)?),
-        );
-        let rank = self.change_recorder.record(conn, draft).await?;
-        if let Some(rank) = rank {
-            stamp_asset_rank(conn, &asset.id, rank).await?;
-        }
-        Ok(())
-    }
-
-    /// Re-reads the asset an id-only update touched and records it as Updated, based on the
-    /// state the update found (CFR-011); a statement that matched no row records nothing
-    /// (SYN-020).
-    async fn record_updated_by_id(
-        &self,
-        conn: &mut SqliteConnection,
-        id: &str,
-        based_on: Option<LogicalTimestamp>,
-        rows_affected: u64,
-    ) -> Result<()> {
-        if rows_affected == 0 {
-            return Ok(());
-        }
-        if let Some(asset) = fetch_asset(conn, id).await? {
-            self.record_asset_state(conn, &asset, Operation::Updated, based_on)
-                .await?;
-        }
-        Ok(())
-    }
-
-    /// Inserts a new asset on `conn` and records its creation (CFR-014).
-    async fn insert_on(&self, conn: &mut SqliteConnection, asset: Asset) -> Result<Asset> {
+        executor: impl sqlx::Executor<'e, Database = Sqlite>,
+        asset: Asset,
+    ) -> Result<Asset> {
         let asset_class_str = asset.class.to_string();
         let kind = asset.kind.to_string();
         let exchange_code = asset.exchange.as_ref().map(|e| e.code.clone());
@@ -220,31 +97,19 @@ impl SqliteAssetRepository {
             exchange_code,
             asset.interest_bearing
         )
-        .execute(&mut *conn)
+        .execute(executor)
         .await
         .with_context(|| format!("Failed to create asset: {}", asset.name))?;
-        self.record_asset_state(conn, &asset, Operation::Created, None)
-            .await?;
         Ok(asset)
     }
 
-    /// One id-only column update (archive, unarchive, block, unblock), recorded as an
-    /// Updated change of the asset's full state.
+    /// One id-only column update (archive, unarchive, block, unblock).
     async fn update_flag(&self, id: &str, statement: &'static str, what: &str) -> Result<()> {
-        let mut tx = begin_write(&self.pool)
-            .await
-            .with_context(|| format!("Failed to begin asset {what}"))?;
-        let based_on = current_asset_timestamp(&mut tx, id).await?;
-        let written = sqlx::query(statement)
+        sqlx::query(statement)
             .bind(id)
-            .execute(&mut *tx)
+            .execute(&self.pool)
             .await
             .with_context(|| format!("Failed to {what} asset with id: {}", id))?;
-        self.record_updated_by_id(&mut tx, id, based_on, written.rows_affected())
-            .await?;
-        tx.commit()
-            .await
-            .with_context(|| format!("Failed to commit asset {what}"))?;
         Ok(())
     }
 }
@@ -337,12 +202,7 @@ impl AssetRepository for SqliteAssetRepository {
     }
 
     async fn create(&self, asset: Asset) -> Result<Asset> {
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin asset create")?;
-        let asset = self.insert_on(&mut tx, asset).await?;
-        tx.commit().await.context("Failed to commit asset create")?;
-        Ok(asset)
+        self.insert_on(&self.pool, asset).await
     }
 
     async fn create_in(&self, unit: &mut UnitOfWork, asset: Asset) -> Result<Asset> {
@@ -353,11 +213,7 @@ impl AssetRepository for SqliteAssetRepository {
         let asset_class_str = asset.class.to_string();
         let kind = asset.kind.to_string();
         let exchange_code = asset.exchange.as_ref().map(|e| e.code.clone());
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin asset update")?;
-        let based_on = current_asset_timestamp(&mut tx, &asset.id).await?;
-        let written = sqlx::query!(
+        sqlx::query!(
             r#"UPDATE assets SET kind = ?, name = ?, reference = ?, isin = ?, asset_class = ?, currency = ?, risk_level = ?, category_id = ?, exchange_code = ?, interest_bearing = ? WHERE id = ? AND is_archived = 0"#,
             kind,
             asset.name,
@@ -371,38 +227,17 @@ impl AssetRepository for SqliteAssetRepository {
             asset.interest_bearing,
             asset.id
         )
-        .execute(&mut *tx)
+        .execute(&self.pool)
         .await
         .with_context(|| format!("Failed to update asset with id: {}", asset.id))?;
-        if written.rows_affected() > 0 {
-            self.record_asset_state(&mut tx, &asset, Operation::Updated, based_on)
-                .await?;
-        }
-        tx.commit().await.context("Failed to commit asset update")?;
         Ok(asset)
     }
 
     async fn delete(&self, id: &str) -> Result<()> {
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin asset delete")?;
-        let based_on = current_asset_timestamp(&mut tx, id).await?;
-        let deleted = sqlx::query!(r#"UPDATE assets SET is_deleted = 1 WHERE id = ?"#, id)
-            .execute(&mut *tx)
+        sqlx::query!(r#"UPDATE assets SET is_deleted = 1 WHERE id = ?"#, id)
+            .execute(&self.pool)
             .await
             .with_context(|| format!("Failed to soft delete asset with id: {}", id))?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::Asset,
-                asset_identity(id),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut tx, draft).await?;
-        }
-        tx.commit().await.context("Failed to commit asset delete")?;
         Ok(())
     }
 

@@ -1,45 +1,20 @@
 use crate::context::currency::domain::{CurrencyRate, CurrencyRateRepository, CurrencyRateSource};
 use crate::core::logger::BACKEND;
-use crate::shared::domain::{
-    ChangeDraft, LogicalTimestamp, Operation, Origin, RecordIdentity, RecordKind,
-};
-use crate::shared::infrastructure::change_recorder::{
-    ChangeRecorder, NoopChangeRecorder, RankColumns,
-};
-use crate::shared::infrastructure::uow::begin_write;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::SqlitePool;
 use std::str::FromStr;
-use std::sync::Arc;
 
 /// SQLite-backed implementation of `CurrencyRateRepository`.
 pub struct SqliteCurrencyRateRepository {
     pool: SqlitePool,
-    change_recorder: Arc<dyn ChangeRecorder>,
 }
 
 impl SqliteCurrencyRateRepository {
     /// Creates a new repository backed by the given connection pool.
     pub fn new(pool: SqlitePool) -> Self {
-        Self {
-            pool,
-            change_recorder: Arc::new(NoopChangeRecorder),
-        }
+        Self { pool }
     }
-
-    /// Attaches the change recorder every write appends through (SYN-020).
-    pub fn with_change_recorder(mut self, change_recorder: Arc<dyn ChangeRecorder>) -> Self {
-        self.change_recorder = change_recorder;
-        self
-    }
-}
-
-fn identity(from_currency: &str, to_currency: &str, date: &str) -> RecordIdentity {
-    RecordIdentity::canonical(
-        RecordKind::CurrencyRate,
-        &[from_currency, to_currency, date],
-    )
 }
 
 #[derive(sqlx::FromRow)]
@@ -75,23 +50,6 @@ impl From<RateRow> for CurrencyRate {
 impl CurrencyRateRepository for SqliteCurrencyRateRepository {
     async fn upsert_rate(&self, rate: CurrencyRate) -> Result<CurrencyRate> {
         let source = rate.source.to_string();
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin currency rate upsert")?;
-        let existing = sqlx::query!(
-            "SELECT sync_logical_timestamp FROM currency_rates WHERE from_currency = ? AND to_currency = ? AND date = ?",
-            rate.from_currency,
-            rate.to_currency,
-            rate.date
-        )
-        .fetch_optional(&mut *tx)
-        .await
-        .context("Failed to look up currency rate")?;
-        // CFR-011 — the next change is based on the state this device holds.
-        let based_on = existing
-            .as_ref()
-            .and_then(|row| row.sync_logical_timestamp.as_deref())
-            .and_then(LogicalTimestamp::from_wire);
         sqlx::query!(
             "INSERT INTO currency_rates (from_currency, to_currency, date, rate, source)
              VALUES (?, ?, ?, ?, ?)
@@ -103,86 +61,23 @@ impl CurrencyRateRepository for SqliteCurrencyRateRepository {
             rate.rate,
             source,
         )
-        .execute(&mut *tx)
+        .execute(&self.pool)
         .await
         .context("Failed to upsert currency rate")?;
-        let operation = if existing.is_some() {
-            Operation::Updated
-        } else {
-            Operation::Created
-        };
-        let origin = origin_of(&rate.source);
-        let draft = ChangeDraft::new(
-            RecordKind::CurrencyRate,
-            identity(&rate.from_currency, &rate.to_currency, &rate.date),
-            operation,
-            origin,
-            based_on,
-            Some(serde_json::to_string(&rate)?),
-        );
-        let rank = self.change_recorder.record(&mut tx, draft).await?;
-        if let Some(rank) = rank {
-            let columns = RankColumns::from(rank);
-            sqlx::query!(
-                "UPDATE currency_rates SET sync_logical_timestamp = ?, sync_origin = ?, sync_device_id = ?
-                 WHERE from_currency = ? AND to_currency = ? AND date = ?",
-                columns.logical_timestamp,
-                columns.origin,
-                columns.device_id,
-                rate.from_currency,
-                rate.to_currency,
-                rate.date
-            )
-            .execute(&mut *tx)
-            .await
-            .context("Failed to stamp rank on currency rate")?;
-        }
-        tx.commit()
-            .await
-            .context("Failed to commit currency rate upsert")?;
         Ok(rate)
     }
 
     async fn delete_rate(&self, from_currency: &str, to_currency: &str, date: &str) -> Result<()> {
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin currency rate delete")?;
-        let based_on = sqlx::query_scalar!(
-            r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String"
-               FROM currency_rates WHERE from_currency = ? AND to_currency = ? AND date = ?"#,
-            from_currency,
-            to_currency,
-            date,
-        )
-        .fetch_optional(&mut *tx)
-        .await
-        .context("Failed to read currency rate rank")?
-        .flatten()
-        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp));
-        let deleted = sqlx::query!(
+        sqlx::query!(
             "DELETE FROM currency_rates
              WHERE from_currency = ? AND to_currency = ? AND date = ?",
             from_currency,
             to_currency,
             date,
         )
-        .execute(&mut *tx)
+        .execute(&self.pool)
         .await
         .context("Failed to delete currency rate")?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::CurrencyRate,
-                identity(from_currency, to_currency, date),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut tx, draft).await?;
-        }
-        tx.commit()
-            .await
-            .context("Failed to commit currency rate delete")?;
         Ok(())
     }
 
@@ -251,33 +146,8 @@ impl CurrencyRateRepository for SqliteCurrencyRateRepository {
     }
 }
 
-/// CFR-016 — a rate the owner typed or an AI agent recorded for the owner (FXR-103) is a user
-/// change; one the application fetched on its own is an application change.
-fn origin_of(source: &CurrencyRateSource) -> Origin {
-    match source {
-        CurrencyRateSource::Manual | CurrencyRateSource::Agent => Origin::User,
-        CurrencyRateSource::Frankfurter | CurrencyRateSource::Ecb => Origin::Application,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    // CFR-016 / FXR-103 (#887) — an agent records for the owner: its rate ranks as a user
-    // change, like one the owner typed, and above one the application fetched.
-    #[test]
-    fn cfr_016_a_rate_an_agent_recorded_is_a_user_change() {
-        assert_eq!(super::origin_of(&CurrencyRateSource::Agent), Origin::User);
-        assert_eq!(super::origin_of(&CurrencyRateSource::Manual), Origin::User);
-        assert_eq!(
-            super::origin_of(&CurrencyRateSource::Frankfurter),
-            Origin::Application
-        );
-        assert_eq!(
-            super::origin_of(&CurrencyRateSource::Ecb),
-            Origin::Application
-        );
-    }
-
     use super::*;
     use sqlx::sqlite::SqlitePoolOptions;
 

@@ -16,7 +16,6 @@ use crate::core::event_bus::Event;
 use crate::core::{create_specta_builder, Database, MigrationFailure, SideEffectEventBus, BACKEND};
 use crate::demo::guard::allowed_while_open;
 use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
-use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
 use crate::shared::infrastructure::container::AppContainer;
 use crate::shared::infrastructure::scheduler::platform_scheduler;
 use crate::shared::infrastructure::window_lock::WindowLock;
@@ -187,7 +186,6 @@ pub fn run() {
                     }
                 });
 
-                let change_recorder: Arc<dyn ChangeRecorder> = Arc::new(NoopChangeRecorder);
                 let AppContainer {
                     account_service,
                     asset_service,
@@ -198,16 +196,12 @@ pub fn run() {
                     Some(providers.rate),
                     Some(providers.rate_history),
                     Some(Arc::clone(&event_bus)),
-                    Arc::clone(&change_recorder),
                 );
 
                 // PFL — the profiles, and the move of an account between them (PFL-031).
                 let profile_service = Arc::new(
                     crate::context::account::ProfileService::new(Box::new(
-                        crate::context::account::SqliteProfileRepository::new(db.pool.clone())
-                            .with_change_recorder(
-                                Arc::clone(&change_recorder)
-                            ),
+                        crate::context::account::SqliteProfileRepository::new(db.pool.clone()),
                     ))
                     .with_event_bus(Arc::clone(&event_bus)),
                 );
@@ -640,13 +634,12 @@ mod tests {
             .run(&pool)
             .await
             .expect("migrations");
-        let recorder: Arc<dyn ChangeRecorder> = Arc::new(NoopChangeRecorder);
         let AppContainer {
             account_service,
             asset_service,
             currency_service,
             ..
-        } = AppContainer::build(pool.clone(), None, None, None, recorder);
+        } = AppContainer::build(pool.clone(), None, None, None);
         PriceFetchingParts {
             price_fetch_log: Arc::new(SqlitePriceFetchLogRepository::new(pool.clone())),
             price_fetch_failures: Arc::new(SqlitePriceFetchFailureRepository::new(pool.clone())),

@@ -6,7 +6,6 @@ use std::sync::Arc;
 use crate::context::account::{ProfileService, SqliteProfileRepository};
 use crate::context::currency::CurrencyService;
 use crate::core::{Database, SideEffectEventBus};
-use crate::shared::infrastructure::change_recorder::{ChangeRecorder, NoopChangeRecorder};
 use crate::shared::infrastructure::container::AppContainer;
 use crate::use_cases::account_creation::AccountCreationUseCase;
 use crate::use_cases::account_details::AccountDetailsUseCase;
@@ -43,13 +42,7 @@ pub struct DemoServices {
 }
 
 fn container(db: &Database) -> AppContainer {
-    AppContainer::build(
-        db.pool.clone(),
-        None,
-        None,
-        None,
-        Arc::new(NoopChangeRecorder) as Arc<dyn ChangeRecorder>,
-    )
+    AppContainer::build(db.pool.clone(), None, None, None)
 }
 
 /// DEM-010 — records the French demo into the empty database `db`.

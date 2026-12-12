@@ -1,63 +1,24 @@
-//! PFL — the profiles' storage; each write records its change for the sync (PFL-060).
+//! PFL — the profiles' storage.
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use sqlx::{Pool, Sqlite, SqliteConnection};
-use std::sync::Arc;
+use sqlx::{Pool, Sqlite};
 
 use crate::context::account::domain::{
     Profile, ProfileRepository, ProfileSummary, DEFAULT_PROFILE_ID,
 };
 use crate::shared::domain::name::same_name;
-use crate::shared::domain::{
-    ChangeDraft, LogicalTimestamp, Operation, Origin, RecordIdentity, RecordKind,
-};
-use crate::shared::infrastructure::change_recorder::{
-    ChangeRecorder, NoopChangeRecorder, RankColumns,
-};
-use crate::shared::infrastructure::uow::begin_write;
 
 /// The profiles' SQLite storage.
 pub struct SqliteProfileRepository {
     pool: Pool<Sqlite>,
-    change_recorder: Arc<dyn ChangeRecorder>,
 }
 
 impl SqliteProfileRepository {
-    /// A repository over `pool` that records nothing until a recorder is given.
+    /// A repository over `pool`.
     pub fn new(pool: Pool<Sqlite>) -> Self {
-        Self {
-            pool,
-            change_recorder: Arc::new(NoopChangeRecorder),
-        }
+        Self { pool }
     }
-
-    /// The repository recording each write for the sync (PFL-060).
-    pub fn with_change_recorder(mut self, change_recorder: Arc<dyn ChangeRecorder>) -> Self {
-        self.change_recorder = change_recorder;
-        self
-    }
-}
-
-/// CFR-012 — a profile is identified by its identifier.
-pub(crate) fn profile_identity(id: &str) -> RecordIdentity {
-    RecordIdentity::canonical(RecordKind::Profile, &[id])
-}
-
-async fn current_timestamp(
-    conn: &mut SqliteConnection,
-    id: &str,
-) -> Result<Option<LogicalTimestamp>> {
-    let stored = sqlx::query_scalar!(
-        r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String" FROM profiles WHERE id = ?"#,
-        id
-    )
-    .fetch_optional(conn)
-    .await
-    .context("read profile rank")?;
-    Ok(stored
-        .flatten()
-        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp)))
 }
 
 /// PFL-012 / PFL-014 — the profile in use, read on `pool`: the chosen one while it exists,
@@ -78,7 +39,7 @@ pub(super) async fn profile_in_use(pool: &Pool<Sqlite>) -> Result<String> {
 #[async_trait]
 impl ProfileRepository for SqliteProfileRepository {
     async fn list(&self) -> Result<Vec<ProfileSummary>> {
-        // PFL-023 / PFL-061 — an account whose profile was removed elsewhere counts in the
+        // PFL-023 — an account whose profile is gone counts in the
         // default profile ('default-profile', DEFAULT_PROFILE_ID).
         let rows = sqlx::query!(
             r#"SELECT p.id AS "id!", p.name, COUNT(a.id) AS "account_count!: i64"
@@ -123,52 +84,15 @@ impl ProfileRepository for SqliteProfileRepository {
     }
 
     async fn save(&self, profile: &Profile) -> Result<()> {
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("begin save profile")?;
-        let existing = sqlx::query_scalar!("SELECT id FROM profiles WHERE id = ?", profile.id)
-            .fetch_optional(&mut *tx)
-            .await
-            .context("lookup profile")?;
-        let based_on = current_timestamp(&mut tx, &profile.id).await?;
         sqlx::query!(
             r#"INSERT INTO profiles (id, name) VALUES (?, ?)
                ON CONFLICT(id) DO UPDATE SET name = excluded.name"#,
             profile.id,
             profile.name
         )
-        .execute(&mut *tx)
+        .execute(&self.pool)
         .await
         .context("save profile")?;
-        let operation = if existing.is_some() {
-            Operation::Updated
-        } else {
-            Operation::Created
-        };
-        let draft = ChangeDraft::new(
-            RecordKind::Profile,
-            profile_identity(&profile.id),
-            operation,
-            Origin::User,
-            based_on,
-            Some(serde_json::to_string(profile)?),
-        );
-        if let Some(rank) = self.change_recorder.record(&mut tx, draft).await? {
-            let columns = RankColumns::from(rank);
-            sqlx::query!(
-                r#"UPDATE profiles
-                   SET sync_logical_timestamp = ?, sync_origin = ?, sync_device_id = ?
-                   WHERE id = ?"#,
-                columns.logical_timestamp,
-                columns.origin,
-                columns.device_id,
-                profile.id
-            )
-            .execute(&mut *tx)
-            .await
-            .context("stamp profile rank")?;
-        }
-        tx.commit().await.context("commit save profile")?;
         Ok(())
     }
 
@@ -189,10 +113,6 @@ impl ProfileRepository for SqliteProfileRepository {
     }
 
     async fn delete_if_empty(&self, id: &str) -> Result<bool> {
-        let mut tx = begin_write(&self.pool)
-            .await
-            .context("begin delete profile")?;
-        let based_on = current_timestamp(&mut tx, id).await?;
         // PFL-011 / PFL-040 — never the default profile ('default-profile', DEFAULT_PROFILE_ID),
         // never one an account belongs to: checked in the statement that removes.
         let deleted = sqlx::query!(
@@ -201,22 +121,10 @@ impl ProfileRepository for SqliteProfileRepository {
                  AND NOT EXISTS (SELECT 1 FROM accounts WHERE accounts.profile_id = profiles.id)"#,
             id
         )
-        .execute(&mut *tx)
+        .execute(&self.pool)
         .await
         .context("delete profile")?;
         let removed = deleted.rows_affected() > 0;
-        if removed {
-            let draft = ChangeDraft::new(
-                RecordKind::Profile,
-                profile_identity(id),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut tx, draft).await?;
-        }
-        tx.commit().await.context("commit delete profile")?;
         Ok(removed)
     }
 }

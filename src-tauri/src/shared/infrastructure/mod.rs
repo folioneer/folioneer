@@ -2,9 +2,6 @@
 
 /// Where a build keeps its data and logs — development folders of their own for a debug build.
 pub mod app_directories;
-/// `ChangeRecorder` port — every synced repository write appends a change through it
-/// (SYN-020, ADR-019).
-pub mod change_recorder;
 /// Composition root wiring repositories into application services.
 pub mod container;
 /// The isolated data folder an E2E run injects (debug builds only).

@@ -12,7 +12,6 @@ use super::error::AccountError;
 use crate::context::account::domain::default_profile_id;
 use crate::core::{logger::BACKEND, Event, SideEffectEventBus};
 use crate::shared::domain::name::same_name;
-use crate::shared::infrastructure::change_recorder::LocalWriteOutranked;
 use crate::shared::infrastructure::uow::UnitOfWork;
 use crate::use_cases::holding_transaction::OpenHoldingError;
 use async_trait::async_trait;
@@ -5247,14 +5246,8 @@ async fn save_account(
         .map_err(|e| save_error("save_account", e))
 }
 
-/// A failed save, translated: the change recorder refusing the application's own write is
-/// `ApplicationWriteOutranked` (CFR-016) — the repository's transaction rolled back with it,
-/// nothing to report as a failure; anything else is logged and is `DatabaseError`.
+/// A failed save, logged and translated to `DatabaseError`.
 fn save_error(op: &'static str, e: anyhow::Error) -> AccountError {
-    if let Some(refused) = e.downcast_ref::<LocalWriteOutranked>() {
-        tracing::info!(target: BACKEND, op = %op, record_identity = %refused.record_identity, "application write outranked by the user's state");
-        return AccountError::ApplicationWriteOutranked;
-    }
     tracing::error!(target: BACKEND, op = %op, err = ?e, "repository failure");
     AccountError::DatabaseError
 }

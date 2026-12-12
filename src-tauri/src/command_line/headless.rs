@@ -87,8 +87,8 @@ pub(crate) async fn run_in(data_dir: &Path, command: Command, json: bool) -> Pri
             return refused(&unavailable("the portfolio could not be opened"), json);
         }
     };
-    // No event bus: nothing listens (CLI-031). Writes are recorded for sync (SYN-020).
-    let container = AppContainer::for_headless_writes(database.pool);
+    // No event bus: nothing listens (CLI-031).
+    let container = AppContainer::for_headless(database.pool);
     let runner = CommandRunner::new(container.account_service, container.asset_service);
     let today = chrono::Local::now()
         .date_naive()
@@ -112,7 +112,7 @@ async fn list_in(data_dir: &Path, listed: Listed, json: bool) -> Printed {
             return refused(&unavailable("the portfolio could not be opened"), json);
         }
     };
-    let container = AppContainer::for_headless_reads(database.pool.clone());
+    let container = AppContainer::for_headless(database.pool.clone());
     let runner = CommandRunner::new(container.account_service, container.asset_service);
     let printed = render(&runner.list(listed).await, json);
     database.pool.close().await;
@@ -196,7 +196,7 @@ mod tests {
     async fn portfolio(name: &str) -> PathBuf {
         let dir = fresh_dir(name);
         let database = Database::new(dir.clone()).await.expect("database");
-        let container = AppContainer::for_headless_writes(database.pool);
+        let container = AppContainer::for_headless(database.pool);
         let accounts: Arc<dyn crate::context::account::AccountServiceContract> =
             Arc::clone(&container.account_service) as _;
         let assets: Arc<dyn crate::context::asset::AssetServiceContract> =
@@ -341,7 +341,7 @@ mod tests {
         }
 
         let database = Database::new(dir.clone()).await.expect("database");
-        let container = AppContainer::for_headless_writes(database.pool);
+        let container = AppContainer::for_headless(database.pool);
         let asset = container
             .asset_service
             .get_non_cash_assets()
@@ -370,7 +370,7 @@ mod tests {
         let dir = portfolio("price-archived").await;
         {
             let database = Database::new(dir.clone()).await.expect("database");
-            let container = AppContainer::for_headless_writes(database.pool);
+            let container = AppContainer::for_headless(database.pool);
             let asset = container
                 .asset_service
                 .get_non_cash_assets()
@@ -414,7 +414,7 @@ mod tests {
         assert_eq!(value["price"]["date"], "2025-12-30");
         assert_eq!(value["price"]["price"], "0.0045");
         let database = Database::new(dir.clone()).await.expect("database");
-        let container = AppContainer::for_headless_writes(database.pool);
+        let container = AppContainer::for_headless(database.pool);
         let cw8 = container
             .asset_service
             .get_non_cash_assets()
@@ -548,7 +548,7 @@ mod tests {
 
         // The refused ones wrote nothing.
         let database = Database::new(dir.clone()).await.expect("database");
-        let container = AppContainer::for_headless_writes(database.pool);
+        let container = AppContainer::for_headless(database.pool);
         let account = container
             .account_service
             .get_all()
@@ -600,7 +600,7 @@ mod tests {
         assert_eq!(value.as_object().map(|object| object.len()), Some(3));
 
         let database = Database::new(dir.clone()).await.expect("database");
-        let container = AppContainer::for_headless_writes(database.pool);
+        let container = AppContainer::for_headless(database.pool);
         asset(&container, "Twin", "TW1").await;
         asset(&container, "Twin", "TW2").await;
         let ambiguous = run_line(
@@ -712,7 +712,7 @@ mod tests {
         let dir = portfolio("list-assets").await;
         {
             let database = Database::new(dir.clone()).await.expect("database");
-            let container = AppContainer::for_headless_writes(database.pool);
+            let container = AppContainer::for_headless(database.pool);
             let assets = container
                 .asset_service
                 .get_non_cash_assets()
@@ -852,7 +852,7 @@ mod tests {
         );
 
         let database = Database::new(dir.clone()).await.expect("database");
-        let container = AppContainer::for_headless_writes(database.pool);
+        let container = AppContainer::for_headless(database.pool);
         let assets = container
             .asset_service
             .get_non_cash_assets()
@@ -881,7 +881,7 @@ mod tests {
         let dir = portfolio("asset-add-options").await;
         {
             let database = Database::new(dir.clone()).await.expect("database");
-            let container = AppContainer::for_headless_writes(database.pool);
+            let container = AppContainer::for_headless(database.pool);
             container
                 .asset_service
                 .create_category("Tech")
@@ -915,7 +915,7 @@ mod tests {
             })
         );
         let database = Database::new(dir.clone()).await.expect("database");
-        let container = AppContainer::for_headless_writes(database.pool);
+        let container = AppContainer::for_headless(database.pool);
         let assets = container
             .asset_service
             .get_non_cash_assets()

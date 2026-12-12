@@ -2535,7 +2535,7 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
             "management fees are turned off for this account: the owner turns them on when editing the account in the window".to_string()
         }
         AccountError::AccountNotFound { .. } => "the account no longer exists".to_string(),
-        AccountError::DatabaseError | AccountError::ApplicationWriteOutranked => {
+        AccountError::DatabaseError => {
             "the portfolio could not be read or written".to_string()
         }
         // Rejections of other operations, which no recording by name meets.

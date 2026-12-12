@@ -1,7 +1,6 @@
 use anyhow::{Context, Result};
 use sqlx::{Pool, Sqlite, SqliteConnection};
 use std::str::FromStr;
-use std::sync::Arc;
 
 use super::fee_catch_up::upsert_position;
 use super::transaction::{carried_lots_of, carried_lots_text, insert_agent_recording};
@@ -10,12 +9,6 @@ use crate::context::account::domain::{
     Holding, Transaction, TransactionType, WriteOffReason,
 };
 use crate::shared::domain::name::same_name;
-use crate::shared::domain::{
-    ChangeDraft, LogicalTimestamp, Operation, Origin, Rank, RecordIdentity, RecordKind,
-};
-use crate::shared::infrastructure::change_recorder::{
-    ChangeRecorder, NoopChangeRecorder, RankColumns,
-};
 use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
 
 #[derive(sqlx::FromRow)]
@@ -149,20 +142,15 @@ impl TryFrom<TransactionRow> for Transaction {
 #[derive(Clone)]
 pub struct SqliteAccountRepository {
     pool: Pool<Sqlite>,
-    change_recorder: Arc<dyn ChangeRecorder>,
 }
 
 impl SqliteAccountRepository {
     /// Creates a new SqliteAccountRepository.
     pub fn new(pool: Pool<Sqlite>) -> Self {
-        Self {
-            pool,
-            change_recorder: Arc::new(NoopChangeRecorder),
-        }
+        Self { pool }
     }
 
-    /// Inserts a new account and records its creation for sync (CFR-014); with a mark,
-    /// an agent created it (AGT-068).
+    /// Inserts a new account; with a mark, an agent created it (AGT-068).
     async fn insert_on(
         &self,
         db_tx: &mut SqliteConnection,
@@ -189,15 +177,6 @@ impl SqliteAccountRepository {
         .execute(&mut *db_tx)
         .await
         .with_context(|| format!("Failed to create account {}", account.name))?;
-        let draft = ChangeDraft::new(
-            RecordKind::Account,
-            account_identity(&account.id),
-            Operation::Created,
-            Origin::User,
-            None,
-            Some(serde_json::to_string(account)?),
-        );
-        self.record_account(db_tx, &account.id, draft).await?;
         // AGT-068 — the mark is written with the account: neither exists without the other.
         if let Some(mark) = mark {
             sqlx::query!(
@@ -228,38 +207,6 @@ impl SqliteAccountRepository {
         Ok(account)
     }
 
-    /// Attaches the change recorder every write appends through (SYN-020).
-    pub fn with_change_recorder(mut self, change_recorder: Arc<dyn ChangeRecorder>) -> Self {
-        self.change_recorder = change_recorder;
-        self
-    }
-
-    async fn record_account(
-        &self,
-        conn: &mut SqliteConnection,
-        account_id: &str,
-        draft: ChangeDraft,
-    ) -> Result<()> {
-        let rank = self.change_recorder.record(conn, draft).await?;
-        if let Some(rank) = rank {
-            stamp_account_rank(conn, account_id, &rank).await?;
-        }
-        Ok(())
-    }
-
-    async fn record_transaction(
-        &self,
-        conn: &mut SqliteConnection,
-        transaction_id: &str,
-        draft: ChangeDraft,
-    ) -> Result<()> {
-        let rank = self.change_recorder.record(conn, draft).await?;
-        if let Some(rank) = rank {
-            stamp_transaction_rank(conn, transaction_id, &rank).await?;
-        }
-        Ok(())
-    }
-
     /// Writes several accounts, and the marks of the transactions `marks` names, in one
     /// transaction.
     async fn write_all(
@@ -285,8 +232,7 @@ impl SqliteAccountRepository {
         Ok(())
     }
 
-    /// Writes the aggregate's pending changes on `conn`, each recorded through the change
-    /// recorder, and clears them afterward.
+    /// Writes the aggregate's pending changes on `conn` and clears them afterward.
     async fn persist_pending(
         &self,
         conn: &mut SqliteConnection,
@@ -296,18 +242,6 @@ impl SqliteAccountRepository {
             match change {
                 AccountChange::TransactionInserted(tx) => {
                     insert_transaction(conn, tx).await?;
-                    self.record_transaction_write(conn, tx, Operation::Created, Origin::User)
-                        .await?;
-                }
-                AccountChange::TransactionGenerated(tx) => {
-                    insert_transaction(conn, tx).await?;
-                    self.record_transaction_write(
-                        conn,
-                        tx,
-                        Operation::Created,
-                        Origin::Application,
-                    )
-                    .await?;
                 }
                 AccountChange::TransactionUpdated(tx) => {
                     let tx_type = tx.transaction_type.to_string();
@@ -332,29 +266,14 @@ impl SqliteAccountRepository {
                     .execute(&mut *conn)
                     .await
                     .with_context(|| format!("Failed to update transaction {}", tx.id))?;
-                    self.record_transaction_write(conn, tx, Operation::Updated, Origin::User)
-                        .await?;
                 }
                 AccountChange::TransactionDeleted(id) => {
-                    let based_on = current_transaction_timestamp(conn, id).await?;
-                    let deleted = sqlx::query!(r#"DELETE FROM transactions WHERE id = ?"#, id)
+                    sqlx::query!(r#"DELETE FROM transactions WHERE id = ?"#, id)
                         .execute(&mut *conn)
                         .await
                         .with_context(|| format!("Failed to delete transaction {}", id))?;
-                    if deleted.rows_affected() > 0 {
-                        let draft = ChangeDraft::new(
-                            RecordKind::Transaction,
-                            transaction_identity(id),
-                            Operation::Removed,
-                            Origin::User,
-                            based_on,
-                            None,
-                        );
-                        self.change_recorder.record(&mut *conn, draft).await?;
-                    }
                 }
                 AccountChange::MethodChanged(method) => {
-                    let based_on = current_account_timestamp(conn, &account.id).await?;
                     let name = method.as_str();
                     sqlx::query!(
                         r#"UPDATE accounts SET cost_basis_method = ? WHERE id = ?"#,
@@ -364,15 +283,6 @@ impl SqliteAccountRepository {
                     .execute(&mut *conn)
                     .await
                     .with_context(|| format!("Failed to change the method of {}", account.id))?;
-                    let draft = ChangeDraft::new(
-                        RecordKind::Account,
-                        account_identity(&account.id),
-                        Operation::Updated,
-                        Origin::User,
-                        based_on,
-                        Some(serde_json::to_string(&*account)?),
-                    );
-                    self.record_account(conn, &account.id, draft).await?;
                 }
                 AccountChange::HoldingUpserted(h) => {
                     sqlx::query!(
@@ -424,114 +334,6 @@ impl SqliteAccountRepository {
         account.pending_changes.clear();
         Ok(())
     }
-
-    /// Records a transaction write through the change recorder.
-    async fn record_transaction_write(
-        &self,
-        conn: &mut SqliteConnection,
-        tx: &Transaction,
-        operation: Operation,
-        origin: Origin,
-    ) -> Result<()> {
-        let based_on = match operation {
-            Operation::Created => None,
-            Operation::Updated | Operation::Removed => {
-                current_transaction_timestamp(conn, &tx.id).await?
-            }
-        };
-        let draft = ChangeDraft::new(
-            RecordKind::Transaction,
-            transaction_identity(&tx.id),
-            operation,
-            origin,
-            based_on,
-            Some(serde_json::to_string(tx)?),
-        );
-        self.record_transaction(conn, &tx.id, draft).await
-    }
-}
-
-fn account_identity(account_id: &str) -> RecordIdentity {
-    RecordIdentity::canonical(RecordKind::Account, &[account_id])
-}
-
-fn transaction_identity(transaction_id: &str) -> RecordIdentity {
-    RecordIdentity::canonical(RecordKind::Transaction, &[transaction_id])
-}
-
-async fn stamp_account_rank(
-    conn: &mut SqliteConnection,
-    account_id: &str,
-    rank: &Rank,
-) -> Result<()> {
-    let columns = RankColumns::from(rank.clone());
-    sqlx::query!(
-        r#"UPDATE accounts SET sync_logical_timestamp = ?, sync_origin = ?, sync_device_id = ?
-           WHERE id = ?"#,
-        columns.logical_timestamp,
-        columns.origin,
-        columns.device_id,
-        account_id
-    )
-    .execute(conn)
-    .await
-    .with_context(|| format!("Failed to stamp rank on account {}", account_id))?;
-    Ok(())
-}
-
-async fn stamp_transaction_rank(
-    conn: &mut SqliteConnection,
-    transaction_id: &str,
-    rank: &Rank,
-) -> Result<()> {
-    let columns = RankColumns::from(rank.clone());
-    sqlx::query!(
-        r#"UPDATE transactions SET sync_logical_timestamp = ?, sync_origin = ?, sync_device_id = ?
-           WHERE id = ?"#,
-        columns.logical_timestamp,
-        columns.origin,
-        columns.device_id,
-        transaction_id
-    )
-    .execute(conn)
-    .await
-    .with_context(|| format!("Failed to stamp rank on transaction {}", transaction_id))?;
-    Ok(())
-}
-
-/// CFR-011 — the logical timestamp of the account's current state, the `based_on` of the
-/// next local change to it; `None` while the row has never been ranked.
-async fn current_account_timestamp(
-    conn: &mut SqliteConnection,
-    account_id: &str,
-) -> Result<Option<LogicalTimestamp>> {
-    let stored = sqlx::query_scalar!(
-        r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String" FROM accounts WHERE id = ?"#,
-        account_id
-    )
-    .fetch_optional(conn)
-    .await
-    .with_context(|| format!("Failed to read the rank of account {}", account_id))?;
-    Ok(stored
-        .flatten()
-        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp)))
-}
-
-/// CFR-011 — the logical timestamp of the transaction's current state.
-async fn current_transaction_timestamp(
-    conn: &mut SqliteConnection,
-    transaction_id: &str,
-) -> Result<Option<LogicalTimestamp>> {
-    let stored = sqlx::query_scalar!(
-        r#"SELECT sync_logical_timestamp AS "sync_logical_timestamp?: String" FROM transactions WHERE id = ?"#,
-        transaction_id
-    )
-    .fetch_optional(conn)
-    .await
-    .with_context(|| format!("Failed to read the rank of transaction {}", transaction_id))?;
-    Ok(stored
-        .flatten()
-        .and_then(|timestamp| LogicalTimestamp::from_wire(&timestamp)))
 }
 
 async fn insert_transaction(conn: &mut SqliteConnection, tx: &Transaction) -> Result<()> {
@@ -575,7 +377,7 @@ async fn insert_transaction(conn: &mut SqliteConnection, tx: &Transaction) -> Re
 }
 
 /// Loads the full aggregate on `conn`: account + all holdings + all transactions, the
-/// transactions in the replay order every device shares (CFR-041).
+/// transactions in the replay order (TRX-036).
 async fn load_aggregate_on(conn: &mut SqliteConnection, id: &str) -> Result<Option<Account>> {
     let account_row = sqlx::query_as!(
         AccountRow,
@@ -662,29 +464,6 @@ async fn account_by_name<'e>(
         .map(Account::from))
 }
 
-impl SqliteAccountRepository {
-    /// An account's removal with its change, on `conn`.
-    async fn delete_on(&self, conn: &mut SqliteConnection, id: &str) -> Result<()> {
-        let based_on = current_account_timestamp(&mut *conn, id).await?;
-        let deleted = sqlx::query!(r#"DELETE FROM accounts WHERE id = ?"#, id)
-            .execute(&mut *conn)
-            .await
-            .with_context(|| format!("Failed to delete account {}", id))?;
-        if deleted.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::Account,
-                account_identity(id),
-                Operation::Removed,
-                Origin::User,
-                based_on,
-                None,
-            );
-            self.change_recorder.record(&mut *conn, draft).await?;
-        }
-        Ok(())
-    }
-}
-
 #[async_trait::async_trait]
 impl AccountRepository for SqliteAccountRepository {
     async fn get_all(&self) -> Result<Vec<Account>> {
@@ -768,11 +547,7 @@ impl AccountRepository for SqliteAccountRepository {
     async fn update(&self, account: Account) -> Result<Account> {
         let management_fees_enabled = account.management_fees_enabled as i64;
         let cost_basis_method = account.cost_basis_method.as_str();
-        let mut db_tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin DB transaction for account update")?;
-        let based_on = current_account_timestamp(&mut db_tx, &account.id).await?;
-        let written = sqlx::query!(
+        sqlx::query!(
             r#"UPDATE accounts
                SET name = ?, bank_name = ?, currency = ?, management_fees_enabled = ?,
                    country = ?, wrapper = ?, cost_basis_method = ?, profile_id = ?, holder = ?
@@ -788,30 +563,19 @@ impl AccountRepository for SqliteAccountRepository {
             account.holder,
             account.id
         )
-        .execute(&mut *db_tx)
+        .execute(&self.pool)
         .await
         .with_context(|| format!("Failed to update account {}", account.id))?;
-        if written.rows_affected() > 0 {
-            let draft = ChangeDraft::new(
-                RecordKind::Account,
-                account_identity(&account.id),
-                Operation::Updated,
-                Origin::User,
-                based_on,
-                Some(serde_json::to_string(&account)?),
-            );
-            self.record_account(&mut db_tx, &account.id, draft).await?;
-        }
-        db_tx
-            .commit()
-            .await
-            .context("Failed to commit account update")?;
 
         Ok(account)
     }
 
     async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> Result<()> {
-        self.delete_on(unit.connection(), id).await
+        sqlx::query!(r#"DELETE FROM accounts WHERE id = ?"#, id)
+            .execute(unit.connection())
+            .await
+            .with_context(|| format!("Failed to delete account {}", id))?;
+        Ok(())
     }
 
     async fn get_with_holdings_and_transactions(&self, id: &str) -> Result<Option<Account>> {
@@ -871,7 +635,7 @@ impl AccountRepository for SqliteAccountRepository {
         for account in accounts.iter_mut() {
             self.persist_pending(&mut db_tx, account).await?;
         }
-        upsert_position(&mut db_tx, position).await?;
+        upsert_position(&mut *db_tx, position).await?;
         db_tx
             .commit()
             .await

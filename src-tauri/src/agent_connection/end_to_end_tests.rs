@@ -12,7 +12,6 @@ use crate::context::account::AccountServiceContract;
 use crate::context::asset::{AssetClass, AssetServiceContract, CreateAssetDTO};
 use crate::core::event_bus::{Event, EventReceiver, SideEffectEventBus};
 use crate::core::Database;
-use crate::shared::infrastructure::change_recorder::NoopChangeRecorder;
 use crate::shared::infrastructure::container::AppContainer;
 use crate::use_cases::account_creation::AccountCreationUseCase;
 
@@ -52,7 +51,7 @@ async fn application_with_accounts(
     let database = Database::new(data_dir.to_path_buf())
         .await
         .expect("database");
-    let container = AppContainer::for_headless_writes(database.pool);
+    let container = AppContainer::for_headless(database.pool);
     let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&container.account_service) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&container.asset_service) as _;
     if accounts.get_all().await.expect("accounts").is_empty() {
@@ -125,9 +124,7 @@ async fn owner_on_bus(data_dir: &Path) -> OnBus {
     let bus = Arc::new(SideEffectEventBus::new());
     let window = bus.subscribe();
     let pool = database.pool.clone();
-    let recorder = Arc::new(NoopChangeRecorder);
-    let container =
-        AppContainer::build(database.pool, None, None, Some(Arc::clone(&bus)), recorder);
+    let container = AppContainer::build(database.pool, None, None, Some(Arc::clone(&bus)));
     let connections = Arc::new(AgentConnections::new(move || {
         bus.publish(Event::AgentConnectionChanged);
     }));
@@ -881,7 +878,7 @@ async fn workbench(data_dir: &Path) -> Workbench {
         .await
         .expect("database");
     let pool = database.pool.clone();
-    let container = AppContainer::for_headless_writes(database.pool);
+    let container = AppContainer::for_headless(database.pool);
     let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&container.account_service) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&container.asset_service) as _;
     let connections = Arc::new(AgentConnections::new(|| {}));
@@ -3199,7 +3196,7 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
         .await
         .expect("an account");
 
-    let container = AppContainer::for_headless_writes(bench.pool.clone());
+    let container = AppContainer::for_headless(bench.pool.clone());
     let rows = crate::use_cases::account_summary::AccountSummaryUseCase::new(
         Arc::clone(&container.account_service) as _,
         Arc::clone(&container.asset_service) as _,
@@ -5668,7 +5665,7 @@ async fn agt_063_a_split_that_cannot_be_marked_is_undone() {
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let (gate, _, pool) = application_with_database(data_dir.path()).await;
-    let container = AppContainer::for_headless_writes(pool.clone());
+    let container = AppContainer::for_headless(pool.clone());
     HoldingTransactionUseCase::new(
         Arc::clone(&container.account_service) as _,
         Arc::clone(&container.asset_service) as _,
