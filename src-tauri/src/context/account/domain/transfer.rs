@@ -17,7 +17,7 @@ pub struct TransferView {
     pub to_account_id: String,
     /// The asset moved.
     pub asset_id: String,
-    /// The day of the transfer: the transfer in's (TRF-032).
+    /// The day of the transfer: the transfer in's (TRF-060).
     pub date: String,
     /// What left the sending account: the transfer out's quantity plus its fee in kind's
     /// (TRX-024); given as decimal text at the asset's scale (TRX-024B).

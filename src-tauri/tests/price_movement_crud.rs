@@ -39,8 +39,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 }
 
 /// PMV-026 — stands in for a writer that is not this refresh: a concurrent
-/// Scheduled fetch (SPF-023), a manual entry, or another device's changes
-/// arriving through sync. It writes a newer price straight to the database
+/// Scheduled fetch (SPF-023) or a manual entry. It writes a newer price straight to the database
 /// during the fetch loop — i.e. squarely inside the capture -> report window —
 /// and then reports no quote of its own, so nothing enters `fetched`.
 struct ThirdPartyWritingProvider {

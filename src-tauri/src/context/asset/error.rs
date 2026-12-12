@@ -88,8 +88,8 @@ pub enum AssetError {
     /// Price must be strictly positive.
     #[error("Price must be strictly positive")]
     NotPositive,
-    /// Price passes a trillion units, what every device reads (MKT-021, SYN-034).
-    #[error("Price is larger than every device reads")]
+    /// Price passes a trillion units (MKT-021).
+    #[error("Price is larger than a trillion")]
     PriceOutOfRange,
     /// Price value is not a finite floating-point number.
     #[error("Price must be a finite number")]

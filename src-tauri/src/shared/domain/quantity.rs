@@ -9,8 +9,7 @@ use crate::core::cash::is_cash_asset;
 /// One unit of a non-cash asset, as a stored quantity.
 pub const QUANTITY_UNIT: i128 = 100_000_000;
 
-/// The largest quantity one transaction carries, here and on every other device (TRX-024C,
-/// SYN-034): a billion units of a non-cash asset.
+/// The largest quantity one transaction carries (TRX-024C): a billion units of a non-cash asset.
 pub const LARGEST_QUANTITY: i64 = 100_000_000_000_000_000;
 
 /// The decimals of a quantity of a non-cash asset (TRX-024).

@@ -135,7 +135,7 @@ pub async fn get_reference_currency(
     })
 }
 
-/// GPF-011 / FXR-123 / FXR-126 — chooses the reference currency, an ISO 4217 code; synced.
+/// GPF-011 / FXR-123 / FXR-126 — chooses the reference currency, an ISO 4217 code.
 #[tauri::command]
 #[specta::specta]
 pub async fn set_reference_currency(
@@ -145,7 +145,7 @@ pub async fn set_reference_currency(
     svc.set_reference_currency(&currency).await
 }
 
-/// ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters; synced. The
+/// ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters. The
 /// window's only: no AI agent tool nor command line sets it (ACC-041G).
 #[tauri::command]
 #[specta::specta]

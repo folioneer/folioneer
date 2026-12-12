@@ -102,9 +102,4 @@ async fn ast_034_every_existing_asset_takes_its_kind_and_nothing_else_changes() 
         .await
         .unwrap();
     assert_eq!(before, after, "the fill changes the kind and nothing else");
-    let changes: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM changes")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(changes.0, 0, "the fill records no change to publish");
 }

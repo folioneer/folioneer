@@ -6,7 +6,7 @@ pub mod currency_rate;
 pub mod ecb_client;
 /// Frankfurter JSON provider (primary, FXR-070).
 pub mod frankfurter_client;
-/// SQLite implementation of PortfolioSettingRepository (GPF-011, SYN-021).
+/// SQLite implementation of PortfolioSettingRepository (GPF-011).
 pub mod portfolio_setting;
 /// Ordered provider chain (ADR-009, FXR-070).
 pub mod rate_provider_chain;

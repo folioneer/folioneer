@@ -330,7 +330,7 @@ impl AccountService {
         })
     }
 
-    /// Attaches the fee catch-up position repository (FEE-043, CFR-044) — required
+    /// Attaches the fee catch-up position repository (FEE-043) — required
     /// by `advance_fee_schedule_cursor`; absent in constructions that never touch it.
     pub fn with_fee_catch_up_repo(mut self, repo: Box<dyn FeeCatchUpRepository>) -> Self {
         self.fee_catch_up_repo = Some(repo);
@@ -374,16 +374,16 @@ impl AccountService {
         })
     }
 
-    /// PFL-050 / PFL-051 — the accounts of the profile in use; an account whose profile was
-    /// removed elsewhere reads as the default profile's (PFL-061), as does the profile in use
+    /// PFL-050 / PFL-051 — the accounts of the profile in use; an account whose profile is
+    /// gone reads as the default profile's, as does the profile in use
     /// when it is gone (PFL-014).
     pub async fn accounts_in_use(&self) -> StdResult<Vec<Account>, AccountError> {
         let in_use = self.profile_in_use().await?;
         self.accounts_in_profile(&in_use).await
     }
 
-    /// PFL-050 / PFL-055 — the accounts of one profile; an account whose profile was removed
-    /// elsewhere reads as the default profile's (PFL-061).
+    /// PFL-050 / PFL-055 — the accounts of one profile; an account whose profile is gone
+    /// reads as the default profile's.
     pub async fn accounts_in_profile(
         &self,
         profile_id: &str,
@@ -717,8 +717,8 @@ impl AccountService {
         country: Option<String>,
         wrapper: Option<String>,
     ) -> Result<Account, AccountError> {
-        // ACC-043 — read apart from the write: a sync landing in between is a single-user race
-        // whose worst case keeps a wrapper another device set, which ACC-040 allows anyway.
+        // ACC-043 — read apart from the write: the worst case of another process writing in
+        // between keeps the wrapper it set, which ACC-040 allows anyway.
         let stored = self.get_by_id(&id).await?;
         let stored_wrapper = stored.as_ref().and_then(|stored| stored.wrapper.clone());
         // CBM-030 / PFL-031 / ACC-050 — the method, the profile and the holder change only
@@ -734,16 +734,15 @@ impl AccountService {
         self.update_account(account).await
     }
 
-    /// ACC-003/CFR-035 — stores a valid account under its id, refusing a rename into another
+    /// ACC-003 — stores a valid account under its id, refusing a rename into another
     /// account's name and a change of its currency (ACC-002A).
     async fn update_account(&self, account: Account) -> Result<Account, AccountError> {
         let current = self.get_by_id(&account.id).await?;
         if let Some(current) = &current {
             account.keeps_currency_of(current)?;
         }
-        // CFR-035 — the uniqueness rule (ACC-003) binds the name being set: a name that
-        // already clashes after a merge is accepted unchanged, a rename into another
-        // account's name is rejected.
+        // ACC-003 — a rename into another account's name is rejected. No rule: a stored name
+        // that already clashes is accepted unchanged, so its account stays editable.
         let name_changes = current.is_none_or(|current| !same_name(&current.name, &account.name));
         if name_changes {
             if let Some(existing) =
@@ -781,8 +780,8 @@ impl AccountService {
         })
     }
 
-    /// The account's children, each removal with its change (SYN-024, CFR-030), inside
-    /// `unit` with the account's own: all of them or none.
+    /// ACC-006A — the account's children, removed inside `unit` with the account: all of them
+    /// or none.
     async fn remove_children_in(
         &self,
         unit: &mut UnitOfWork,
@@ -3265,8 +3264,8 @@ impl AccountService {
         })
     }
 
-    /// Advances a schedule's catch-up cursor to `last_applied_period` (FEE-043) by
-    /// merging the schedule's `FeeCatchUpPosition` by maximum (CFR-044).
+    /// Advances a schedule's catch-up cursor to `last_applied_period` (FEE-043),
+    /// never backwards.
     pub async fn advance_fee_schedule_cursor(
         &self,
         account_id: &str,
@@ -3369,10 +3368,6 @@ impl AccountService {
                 AccountError::DatabaseError
             })
     }
-
-    // -------------------------------------------------------------------------
-    // Apply entry points (CFR-017) — merge executor writes; no entry guards run
-    // -------------------------------------------------------------------------
 
     /// ACC-050 — puts the account in `holder`'s name, trimmed; an empty one clears it. The same
     /// holder changes nothing; no figure moves (ACC-052).
@@ -5509,7 +5504,7 @@ fn try_day(
         .collect();
     let (places, debits): (Vec<usize>, Vec<DayDebit>) = debits.into_iter().unzip();
     let debit_ids: Vec<String> = debits.iter().map(|debit| debit.id.clone()).collect();
-    // The ledger short without the day's debits (CFR-042): no row of the day cures it, and
+    // The ledger short without the day's debits: no row of the day cures it, and
     // each that moves cash is refused as manual entry refuses it.
     if let Some(refusal) = account.cash_shortfall(&debit_ids) {
         if moves.is_empty() {
@@ -5956,7 +5951,7 @@ mod tests {
     }
 
     // ACC-044 — an account is created and edited with its country and wrapper, read back as
-    // stored; an edit that does not name them (fees, sync) keeps them.
+    // stored; an edit that does not name them (fees) keeps them.
     #[tokio::test]
     async fn acc_044_an_account_keeps_its_country_and_wrapper() {
         let svc = setup_service().await;
@@ -6029,8 +6024,8 @@ mod tests {
         assert_eq!(german_in_portfolio.wrapper.as_deref(), Some("de_depot"));
     }
 
-    // ACC-043/044 — an edit keeps a stored wrapper this device's lists do not know (another
-    // device's newer lists, ACC-040), and a change of country never empties the wrapper.
+    // ACC-043/044 — an edit keeps a stored wrapper the lists do not know (ACC-040), and a
+    // change of country never empties the wrapper.
     #[tokio::test]
     async fn acc_043_an_edit_keeps_a_wrapper_the_lists_do_not_know() {
         let svc = setup_service().await;
@@ -9329,9 +9324,8 @@ mod tests {
         );
     }
 
-    // D5/FEE-043 — advance_fee_schedule_cursor writes the FeeCatchUpRepository (a record of
-    // its own, CFR-044) instead of mutating the FeeSchedule row; the schedule's own rank
-    // stays a user record (CFR-016) untouched by generation.
+    // FEE-043 — advance_fee_schedule_cursor writes the FeeCatchUpRepository (a record of its
+    // own) and leaves the FeeSchedule row as it is.
     #[tokio::test]
     async fn advance_fee_schedule_cursor_writes_the_fee_catch_up_repository() {
         let mut mock_catch_up = MockFeeCatchUpRepository::new();
@@ -9357,11 +9351,8 @@ mod tests {
             .unwrap();
     }
 
-    // SYN-024/CFR-030 — deleting an account must enumerate its children (transactions here;
-    // holding notes and fee schedules follow the same shape) BEFORE the cascade delete, so
-    // each child records its own Removed change and tombstone (SYN-020) rather than silently
-    // vanishing under the database's `ON DELETE CASCADE` — invisible to Rust, and therefore
-    // invisible to the change log.
+    // ACC-006A — deleting an account removes its children by name (transactions here; holding
+    // notes and fee schedules follow the same shape), not by the database's cascade alone.
     #[tokio::test]
     async fn delete_removes_the_account_s_transactions() {
         let mut mock_ar = MockAccountRepository::new();
@@ -9385,12 +9376,7 @@ mod tests {
             .unwrap();
     }
 
-    // -------------------------------------------------------------------------
-    // CFR-017 — apply entry points bypass entry guards
-    // -------------------------------------------------------------------------
-
-    /// Seeds the cash asset an applied account's cash holding refers to (SYN-027 — in
-    /// production the apply executor seeds it before the account is written).
+    /// Seeds the cash asset an account's cash holding refers to.
     async fn seed_cash_asset_row(pool: &sqlx::Pool<sqlx::Sqlite>, currency: &str) {
         sqlx::query(
             "INSERT INTO assets (id, name, reference, asset_class, category_id, currency, risk_level)
@@ -9511,14 +9497,7 @@ mod tests {
         .expect("a dividend already before any holding refuses nothing");
     }
 
-    // -------------------------------------------------------------------------
-    // CFR-035 — the name-uniqueness guard binds the name being set, not names that
-    // already clash after a multi-device merge
-    // -------------------------------------------------------------------------
-
-    // CFR-035 — editing other fields of an account whose name already clashes (post-merge)
-    // must be accepted: the guard binds the name being *set*, not any name that already
-    // clashes. This test isolates the service guard on a mock repository; the schema side
+    // No rule — an account whose stored name already clashes stays editable. This test isolates the service guard on a mock repository; the schema side
     // (duplicate names coexisting) is covered by the repository tests.
     #[tokio::test]
     async fn update_accepts_editing_other_fields_when_the_unchanged_name_already_clashes() {
@@ -9532,7 +9511,7 @@ mod tests {
                 false,
             )))
         });
-        // Post-merge state: another account ("account-clash") already holds this exact
+        // Another account ("account-clash") already holds this exact
         // name. The name being submitted is unchanged from the edited account's own name.
         mock_repo.expect_find_by_name().returning(|_, _| {
             Ok(Some(Account::restore(
@@ -9561,11 +9540,11 @@ mod tests {
             .await;
         assert!(
             result.is_ok(),
-            "CFR-035: editing other fields of a clashing-named account must be accepted, got {result:?}"
+            "editing other fields of a clashing-named account must be accepted, got {result:?}"
         );
     }
 
-    // CFR-035 — changing the name TO one another account already holds is still rejected:
+    // ACC-003 — changing the name TO one another account already holds is still rejected:
     // the guard binds the name being set.
     #[tokio::test]
     async fn update_still_rejects_changing_the_name_to_one_another_account_holds() {

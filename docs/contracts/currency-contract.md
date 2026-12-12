@@ -27,18 +27,18 @@
 
 ### Reference Currency
 
-> The currency every cross-account figure is reported in (GPF-011): a portfolio setting, synced
-> (FXR-120–125, SYN-021). Choosing it publishes `ReferenceCurrencyUpdated` (FXR-126).
+> The currency every cross-account figure is reported in (GPF-011): a portfolio setting
+> (FXR-120, FXR-122, FXR-123). Choosing it publishes `ReferenceCurrencyUpdated` (FXR-126).
 
 | Command                  | Args               | Return              | Errors                                                                                                                                     |
 | ------------------------ | ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `get_reference_currency` | —                  | `ReferenceCurrency` | `DatabaseError` _(FXR-127 — EUR until chosen, FXR-122; a malformed synced value reads as EUR, FXR-124)_                                    |
+| `get_reference_currency` | —                  | `ReferenceCurrency` | `DatabaseError` _(FXR-127 — EUR until chosen, FXR-122; a malformed stored value reads as EUR)_                                             |
 | `set_reference_currency` | `currency: String` | `()`                | `InvalidCurrency { currency }` (FXR-123), `DatabaseError` _(FXR-120 — replaces the value; FXR-126 — publishes `ReferenceCurrencyUpdated`)_ |
 
 ### Portfolio Country
 
-> The country an account without its own takes (ACC-041A): a portfolio setting, synced
-> (SYN-021), France until one is set; a malformed synced value reads as France (ACC-041F). The
+> The country an account without its own takes (ACC-041A): a portfolio setting,
+> France until one is set; a malformed stored value reads as France. The
 > window reads it, with its choices, through the `account` contract's `get_wrapper_lists`
 > (ACC-041E); the setting stays the `currency` context's, beside the reference currency (FXR-120). Set from the window only
 > (ACC-041G).
@@ -146,6 +146,7 @@ struct CurrencyPairSummary {
 
 ## Changelog
 
+- 2026-12-12 — #1080: the rules of multi-device sync leave this contract. No signature changed.
 - 2026-12-12 — #1077: sync leaves the window — the `SyncCompleted` event is removed.
 - 2026-12-06 — #505 (ACC-041A to ACC-041G): `set_portfolio_country`, `CurrencyError` gains `InvalidCountry`, event `PortfolioCountryUpdated`.
 - 2026-11-28 — #887 (FXR-100, FXR-103): `CurrencyRateSource` gains `Agent`, the source of a rate an AI agent records (AGT-104); it reaches the window through `get_currency_rates` and `get_currency_pairs` (`latest_rate_source`). No command changed.

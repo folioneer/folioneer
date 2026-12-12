@@ -27,9 +27,9 @@ impl UnitOfWork {
     }
 }
 
-/// Opens a write transaction on `pool` holding the write lock from its start (SYN-064):
+/// Opens a write transaction on `pool` holding the write lock from its start (B48):
 /// `BEGIN IMMEDIATE`, so a transaction that reads before it writes waits for a write in
-/// progress — a sync's apply among them — instead of failing on one committed after its
+/// progress instead of failing on one committed after its
 /// read. Every write transaction opens through it; `clippy.toml` refuses `Pool::begin`.
 pub async fn begin_write(pool: &Pool<Sqlite>) -> sqlx::Result<Transaction<'static, Sqlite>> {
     pool.begin_with("BEGIN IMMEDIATE").await
@@ -89,10 +89,10 @@ mod tests {
             .expect("count")
     }
 
-    // SYN-064, #926 — two write transactions that each read before they write, one of them a
-    // sync's apply: the second waits for the first instead of failing, and both land.
+    // B48, #926 — two write transactions that each read before they write: the second waits
+    // for the first instead of failing, and both land.
     #[tokio::test]
-    async fn syn_064_two_write_transactions_reading_first_both_land() {
+    async fn b48_two_write_transactions_reading_first_both_land() {
         let folder = tempfile::tempdir().expect("data folder");
         let database = crate::core::Database::new(folder.path().to_path_buf())
             .await

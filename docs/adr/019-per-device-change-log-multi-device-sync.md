@@ -1,7 +1,7 @@
 # ADR 019 — Per-Device Change Log for Multi-Device Sync
 
 **Date**: 2026-08-22
-**Status**: Accepted
+**Status**: Superseded by the removal of multi-device sync (#1073)
 
 ## Context
 

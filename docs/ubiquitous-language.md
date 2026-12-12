@@ -58,7 +58,7 @@ A set of accounts — the owner's household, a relative's — each account in ex
 that every figure computed across accounts stays within one profile. It is the closest thing
 to a login shared on one installation (owner, 2026-11-08): isolated from the others; the
 assets, their categories and the prices and currency rates are shared (PFL-052). The **profile in use** is the one this installation works in (PFL-012); the
-**default profile** is the one every account from before profiles belongs to (PFL-013), and the one the profile in use falls back to (PFL-014) and an account whose profile was removed reads as (PFL-061). In
+**default profile** is the one every account from before profiles belongs to (PFL-013), and the one the profile in use falls back to (PFL-014). In
 French: "Profil"; in German: "Profil" (owner, 2026-11-07, #278).
 
 > Status: confirmed
@@ -174,7 +174,7 @@ A fraction of a share the broker sold for cash after a split, free shares or a s
 ### Reported split
 
 A split the price provider reports for an asset, with its date and its split factor (new :
-old), kept and synced as an observation (MKT-230). It changes nothing by itself: only a
+old), kept as an observation (MKT-230). It changes nothing by itself: only a
 recorded Stock Split rescales a position. In French: "Division signalée" (owner,
 2026-10-19).
 
@@ -231,7 +231,7 @@ The date a price is _for_ — the trading day its value reflects — as distinct
 
 ### Price freshness
 
-How recent the portfolio's prices are, told by two figures. The **newest price date** is the latest observation date among the prices of the assets currently held, whichever device recorded it. The **last fetch on this device** is the moment this device itself last fetched at least one price, in the app or by a scheduled download; it is kept per device and does not travel with the sync.
+How recent the portfolio's prices are, told by two figures. The **newest price date** is the latest observation date among the prices of the assets currently held. The **last fetch on this device** is the moment this device itself last fetched at least one price, in the app or by a scheduled download; it is kept per device.
 
 > Status: confirmed
 
@@ -282,7 +282,7 @@ Two assets are the same when they are of one kind and share what identifies it: 
 
 ### Asset to settle
 
-An asset that breaks a rule of its kind, or is the same as another, because it existed before kinds did or arrived from another device. The application leaves it as it is and lists it; the user settles it by editing it. In French: "Actif à régulariser".
+An asset that breaks a rule of its kind, or is the same as another, because it existed before kinds did. The application leaves it as it is and lists it; the user settles it by editing it. In French: "Actif à régulariser".
 
 > Status: confirmed
 
@@ -441,7 +441,7 @@ The total row of the accounts list: the global value and unrealized P&L of every
 
 ### Reference currency
 
-The currency every figure spanning accounts is reported in — the portfolio total, the global performance, the price movement total (GPF-011): a setting of the portfolio, the same on every device, EUR until one is chosen (FXR-120 to FXR-125). Distinct from an account's own currency, the "account currency". In French: "devise de référence" (owner, 2026-10-17).
+The currency every figure spanning accounts is reported in — the portfolio total, the global performance, the price movement total (GPF-011): a setting of the portfolio, EUR until one is chosen (FXR-120 to FXR-123). Distinct from an account's own currency, the "account currency". In French: "devise de référence" (owner, 2026-10-17).
 
 > Status: confirmed
 
@@ -605,70 +605,6 @@ What one "Allow for this session" opens: the AI agent's calls are served without
 
 What a transaction or a price an AI agent recorded carries (widened to a price by the owner, 2026-10-10). A transaction carries the AI agent's name and its session: the account journal shows it in the column "Recorded by" ("Enregistré par"); a transaction the owner typed has none. A price carries the source "AI agent", shown in the price history. In code: `AgentRecording`, `recorded_by`; `AssetPriceSource::Agent`. In French: "Marque".
 
-## Multi-Device Sync Concepts (introduced by SYN spec)
-
-### Device
-
-> Status: confirmed
-
-One installation of the application taking part in sharing a portfolio. Known to the other devices by a stable identity and a user-chosen name.
-
-### Change
-
-> Status: confirmed
-
-One recorded modification of one record — a creation, an update, or a removal — made on one device. The unit exchanged between devices.
-
-### Logical Timestamp
-
-> Status: confirmed
-
-The ordering value every change carries. It is always greater than every change the device had recorded or applied before, so "later" between two independent edits of the same record is well defined on every device regardless of clock differences.
-
-### Segment
-
-> Status: confirmed
-
-A published file carrying a consecutive batch of one device's changes. Once published it is never modified.
-
-### Area
-
-> Status: confirmed
-
-The part of the shared folder that one device publishes into. Only that device writes there, except when another device starts the portfolio over.
-
-### Manifest
-
-> Status: confirmed
-
-A device's published identity card: its identity, its name, its data-format version, the application version it last synced with, and how far it has published.
-
-### Roster
-
-> Status: confirmed
-
-The set of manifests in the folder — every device currently sharing the portfolio, as each device sees it.
-
-### Sync Cursor
-
-> Status: confirmed
-
-How far this device has applied another device's changes. Distinct from a fee schedule's catch-up cursor (FEE-043), which tracks generated deduction periods.
-
-### Sync Passphrase
-
-> Status: confirmed
-
-The secret every device sharing a portfolio holds, from which the key that encrypts every published file is derived. Never stored in readable form; there is no recovery if it is forgotten.
-
-### Inconsistent Holding
-
-> Status: confirmed
-
-A holding whose merged transactions, each valid on the device that recorded it, together break an invariant (for example an oversold position). Kept visible with its reason until the user corrects or removes one of the transactions.
-
----
-
 ## Account Import Concepts (introduced by IMP spec)
 
 ### Import mapper
@@ -707,7 +643,7 @@ A deposit the account import adds, dated with a purchase the file left unfunded,
 
 ### Demo
 
-An invented portfolio shipped with the application, opened read-only in place of the user's and left again; never mixed with the user's data nor synced (DEM). In French: « Démo ».
+An invented portfolio shipped with the application, opened read-only in place of the user's and left again; never mixed with the user's data (DEM). In French: « Démo ».
 
 > Status: proposed
 
@@ -737,13 +673,13 @@ The installed program run from a terminal or a script, recording without opening
 
 > Status: confirmed
 
-The dialog where the owner makes the application's choices: language, reference currency, prices, sync, AI agents, and takes their data out (EXP). In French: "Paramètres".
+The dialog where the owner makes the application's choices: language, reference currency, prices, AI agents, and takes their data out (EXP). In French: "Paramètres".
 
 ### Sync
 
 > Status: confirmed
 
-Keeping one portfolio the same on the owner's computers, through a folder they share, each computer publishing its changes and applying the others'. In French: "Synchronisation".
+A retired area: the application no longer keeps a portfolio the same on several computers (#1073). The word only names the lines of past versions in What's new (WNW-092). In French: "Synchronisation".
 
 ### Update
 

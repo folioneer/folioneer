@@ -1,6 +1,6 @@
 //! The portfolio in use: the user's, or the demo while it is open (DEM-016). A command reads
 //! it once, when it starts, so work already under way keeps the portfolio it began on
-//! (DEM-019B); background work — the sync, the scheduled fetch — never reads it (DEM-031).
+//! (DEM-019B); background work — the scheduled fetch — never reads it (DEM-031).
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};

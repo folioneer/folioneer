@@ -5,9 +5,9 @@ Usage: just dev-seed [--replace]
 
 The installed application's folder is only ever read: its files are copied, and every
 change is made to the copy. The copy is detached from what would make a development run
-act as the real computer — its membership of the sync folder is removed and its daily
-price fetch is disabled. Close the installed application first: files copied while it
-writes can form a torn copy, which the integrity check then refuses.
+act as the real computer: its daily price fetch is disabled. Close the installed
+application first: files copied while it writes can form a torn copy, which the
+integrity check then refuses.
 """
 
 import argparse
@@ -77,15 +77,13 @@ def remove_database(folder):
 
 
 def detach(database):
-    """Remove the sync membership and disable the daily fetch, then check the copy is sound."""
+    """Disable the daily fetch, then check the copy is sound."""
     connection = sqlite3.connect(database)
     try:
         tables = {
             row[0]
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
-        if "sync_device" in tables:
-            connection.execute("DELETE FROM sync_device")
         if "scheduled_fetch_configuration" in tables:
             connection.execute("UPDATE scheduled_fetch_configuration SET enabled = 0")
         connection.commit()
@@ -112,7 +110,7 @@ def main():
     except (SeedRefused, sqlite3.Error) as refusal:
         print(f"❌ {refusal}", file=sys.stderr)
         return 1
-    print(f"✅ {target} seeded from {installed} (sync membership removed, daily fetch disabled)")
+    print(f"✅ {target} seeded from {installed} (daily fetch disabled)")
     return 0
 
 

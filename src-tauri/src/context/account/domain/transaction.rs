@@ -119,7 +119,7 @@ impl TransactionType {
 
 /// A single financial event affecting an asset's quantity and cost basis within an account.
 /// All financial fields are stored as i64 micro-units (ADR-001, TRX-024).
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Clone)]
 pub struct Transaction {
     /// Unique identifier.
     pub id: String,
@@ -149,55 +149,40 @@ pub struct Transaction {
     pub realized_pnl: Option<i64>,
     /// ISO 8601 timestamp of record creation — used for same-date tie-breaking (SEL-024).
     pub created_at: String,
-    /// Why a write-off's quantity left (WOF entity); `None` on every other type. Absent
-    /// from a change written before data format 7, read as `None` (SYN-038).
-    #[serde(default)]
+    /// Why a write-off's quantity left (WOF entity); `None` on every other type.
     pub write_off_reason: Option<WriteOffReason>,
     /// The transfer this transaction is a part of (TRF entity): its two sides and its fee in
-    /// kind share it; `None` on every other transaction, and on a change written before it.
-    #[serde(default)]
+    /// kind share it; `None` on every other transaction.
     pub transfer_id: Option<String>,
     /// IMP-051 — a deposit the import added before a purchase the file left unfunded;
-    /// `false` on every other transaction, and on a change written before data format 11.
-    #[serde(default)]
+    /// `false` on every other transaction.
     pub added_deposit: bool,
-    /// SPL-010 — a split's factor (micro-units); `None` on every other type. Absent from a
-    /// change written before data format 13, which carries it in `quantity` (SYN-038).
-    #[serde(default)]
+    /// SPL-010 — a split's factor (micro-units); `None` on every other type.
     pub split_factor: Option<i64>,
-    /// DIV-023 — a dividend's net amount, in the currency it was entered in (micro-units); `None` on every
-    /// other type. Absent from a change written before data format 13, which carries it in
-    /// `quantity` (SYN-038).
-    #[serde(default)]
+    /// DIV-023 — a dividend's net amount, in the currency it was entered in (micro-units);
+    /// `None` on every other type.
     pub dividend_amount: Option<i64>,
     /// CBM-024 — the lots a transfer's side moved, oldest first: under FIFO in the sending
-    /// account; none on every other transaction, from an account under the weighted average,
-    /// and on a change written before data format 19 (SYN-038).
-    #[serde(default)]
+    /// account; none on every other transaction and from an account under the weighted average.
     pub carried_lots: Vec<CarriedLot>,
     /// The share exchange this transaction is a part of (SHX entity): its given side, its
-    /// received side and its cash part share it; `None` on every other transaction, and on a
-    /// change written before data format 21 (SYN-038).
-    #[serde(default)]
+    /// received side and its cash part share it; `None` on every other transaction.
     pub share_exchange_id: Option<String>,
     /// SHX-011 — on a share exchange's received side, the value of one share received on its
     /// date in the received asset's currency (micro-units); `None` on every other transaction.
-    #[serde(default)]
     pub value_received: Option<i64>,
     /// SHX-010B — on a spin-off's given side, the percentage of the original's cost the
-    /// company published, in millionths of a percent; `None` on every other transaction, on a
-    /// spin-off given none, and on a change written before data format 22 (SYN-038).
-    #[serde(default)]
+    /// company published, in millionths of a percent; `None` on every other transaction and on
+    /// a spin-off given none.
     pub spin_off_percentage: Option<i64>,
     /// FRA-012 / FRA-024 — the operation group this line is in, shared by the lines of one
-    /// operation; `None` in no group, as on a change written before data format 23 (SYN-038).
+    /// operation; `None` in no group.
     /// Loose metadata: nothing is refused by it (FRA-012).
-    #[serde(default)]
     pub operation_group_id: Option<String>,
 }
 
 /// A transaction as a surface reads it: its fields, with `quantity` as decimal text
-/// (TRX-024A, TRX-024B). `Transaction` itself is what storage and a sync change hold.
+/// (TRX-024A, TRX-024B). `Transaction` itself is what storage holds.
 #[derive(Debug, Serialize, Clone, Type)]
 #[specta(rename = "Transaction")]
 pub struct TransactionView {
@@ -594,7 +579,7 @@ impl Transaction {
         if factor == 1_000_000 {
             return Err(AccountError::SplitFactorIsOne);
         }
-        // SYN-034 — no larger than every device reads.
+        // SPL-011 — no larger than the largest amount.
         if factor > crate::shared::domain::amount::LARGEST_AMOUNT {
             return Err(AccountError::AmountOutOfRange);
         }
@@ -713,8 +698,8 @@ impl Transaction {
     }
 
     /// Factory: builds a generated ManagementFee deduction (FEE-040) under the
-    /// deterministic identity FEE-048 assigns it, so two devices generating the same
-    /// period converge on one transaction. Same zero-cost packing and FEE-021
+    /// deterministic identity FEE-048 assigns it, so a period generated
+    /// twice is one transaction. Same zero-cost packing and FEE-021
     /// validation as `management_fee`.
     pub fn generated_management_fee(
         id: String,
@@ -1108,8 +1093,7 @@ impl Transaction {
     }
 
     /// SPL-010 / DIV-023 — a split's factor and a dividend's amount, in their fields, as
-    /// recording and a change written before data format 13 (SYN-038) carry them in
-    /// `quantity`. Any other type, and a record already in its fields, is left as it is.
+    /// recording carries them in `quantity`. Any other type, and a record already in its fields, is left as it is.
     pub fn with_figure_in_its_field(mut self) -> Self {
         match self.transaction_type {
             TransactionType::Split if self.split_factor.is_none() => {
@@ -1272,7 +1256,7 @@ impl Transaction {
         Ok(())
     }
 
-    /// TRX-020, SYN-034 — a figure of money no larger than every device reads.
+    /// TRX-020 — a figure of money no larger than the largest amount.
     pub fn ensure_amount(amount: i64) -> StdResult<(), AccountError> {
         if amount > crate::shared::domain::amount::LARGEST_AMOUNT {
             return Err(AccountError::AmountOutOfRange);
@@ -1280,7 +1264,7 @@ impl Transaction {
         Ok(())
     }
 
-    /// TRX-020, TRX-024C — a quantity is strictly positive and no larger than every device reads.
+    /// TRX-020, TRX-024C — a quantity is strictly positive and no larger than the largest quantity.
     pub fn ensure_quantity(quantity: i64) -> StdResult<(), AccountError> {
         if quantity <= 0 {
             return Err(AccountError::QuantityNotPositive);
@@ -1326,8 +1310,7 @@ pub trait TransactionRepository: Send + Sync {
     async fn get_asset_ids_for_account(&self, account_id: &str) -> Result<Vec<String>>;
     /// Returns sum of realized_pnl grouped by asset_id for Sell transactions in the account (SEL-038).
     async fn get_realized_pnl_by_account(&self, account_id: &str) -> Result<Vec<(String, i64)>>;
-    /// Deletes every transaction of the account inside `unit`, each with its change
-    /// (ADR-006).
+    /// Deletes every transaction of the account inside `unit` (ADR-006).
     async fn delete_all_of_account_in(&self, unit: &mut UnitOfWork, account_id: &str)
         -> Result<()>;
     /// Returns true if any transaction references this asset (across all accounts).
@@ -1430,10 +1413,10 @@ mod tests {
         )
     }
 
-    // TRX-020 / SYN-034 — a figure of money passing a billion units, what every device
-    // reads, is refused; one at the limit is recorded.
+    // TRX-020 — a figure of money passing the largest amount is refused; one at the limit is
+    // recorded.
     #[test]
-    fn a_figure_past_what_every_device_reads_is_refused() {
+    fn a_figure_past_the_largest_amount_is_refused() {
         use crate::shared::domain::amount::LARGEST_AMOUNT;
         let micro = 1_000_000i64;
         let past = LARGEST_AMOUNT + 1;
@@ -1998,7 +1981,7 @@ mod tests {
         }
     }
 
-    // SYN-034 — a split's factor past what every device reads is refused; the limit stands.
+    // SPL-011 — a split's factor past the largest amount is refused; the limit stands.
     #[test]
     fn split_factory_holds_the_factor_to_the_limit() {
         use crate::shared::domain::amount::LARGEST_AMOUNT;

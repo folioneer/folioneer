@@ -1,0 +1,166 @@
+//! Verifies migration 202612120001 (#1080): sync's own tables go, with whatever they held, and
+//! every other table keeps its definition and its rows, on a portfolio where sync was never set
+//! up and on one where it was.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use folioneer_lib::core::Database;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use sqlx::SqlitePool;
+
+/// The last migration before the one under test.
+const BEFORE: i64 = 202611290002;
+
+const SYNC_TABLES: [&str; 7] = [
+    "changes",
+    "conflict_notices",
+    "held_back_changes",
+    "sync_cursors",
+    "sync_device",
+    "sync_received_states",
+    "tombstones",
+];
+
+/// A portfolio holding a row of each kind of record, as the last release before left it.
+const PORTFOLIO: &str = "
+    INSERT INTO accounts (id, name, bank_name, currency, country)
+        VALUES ('account-1', 'Invented account', 'Invented bank', 'EUR', 'FR');
+    INSERT INTO categories (id, name) VALUES ('category-1', 'Invented category');
+    INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, category_id)
+        VALUES ('asset-1', 'Invented asset', 'INV', 'Stocks', 'USD', 3, 'category-1');
+    INSERT INTO transactions
+        (id, account_id, asset_id, date, quantity, unit_price, exchange_rate, total_amount)
+        VALUES ('transaction-1', 'account-1', 'asset-1', '2026-01-05', 1000000000, 12340000,
+                900000, 111060000);
+    INSERT INTO holdings (id, account_id, asset_id, quantity, average_price)
+        VALUES ('holding-1', 'account-1', 'asset-1', 1000000000, 11106000);
+    INSERT INTO asset_prices (asset_id, date, price, source)
+        VALUES ('asset-1', '2026-02-02', 13000000, 'Manual');
+    INSERT INTO currency_pairs (from_currency, to_currency) VALUES ('USD', 'EUR');
+    INSERT INTO currency_rates (from_currency, to_currency, date, rate, source)
+        VALUES ('USD', 'EUR', '2026-02-02', 900000, 'Manual');
+    INSERT INTO holding_notes (account_id, asset_id, text)
+        VALUES ('account-1', 'asset-1', 'Invented note');
+    INSERT INTO fee_schedules (id, account_id, asset_id, annual_rate_micros, frequency, start_date)
+        VALUES ('schedule-1', 'account-1', 'asset-1', 5000, 'Monthly', '2026-01-31');
+    INSERT INTO fee_catch_up_positions (account_id, asset_id, last_applied_period)
+        VALUES ('account-1', 'asset-1', '2026-01-31');
+    INSERT INTO reported_splits (asset_id, date, new, old)
+        VALUES ('asset-1', '2026-01-20', 2, 1);
+    INSERT INTO portfolio_settings (name, value) VALUES ('reference_currency', 'CHF');";
+
+/// What a computer that shared the portfolio held besides: its membership, a change of each
+/// state, and the rank of a record.
+const SYNC_CONFIGURED: &str = "
+    INSERT INTO sync_device
+        (id, device_id, device_name, folder, joined_at, portfolio_created_at, derived_key,
+         data_format_version)
+        VALUES (1, 'device-1', 'Invented computer', '/invented', '2026-01-01T00:00:00Z',
+                '2026-01-01T00:00:00Z', x'00', 23);
+    INSERT INTO changes
+        (device_id, sequence, logical_timestamp, record_kind, record_identity, operation, origin)
+        VALUES ('device-1', 1, '00000000000000000001', 'Account', 'account-1', 'Created', 'User');
+    INSERT INTO tombstones VALUES ('Asset', 'gone', '00000000000000000002', 'User', 'device-2');
+    INSERT INTO sync_cursors VALUES ('device-2', 4, '2026-01-02T00:00:00Z');
+    INSERT INTO held_back_changes
+        VALUES ('held-1', 'device-2', 5, '{}', 'Asset', 'missing', '2026-01-02T00:00:00Z');
+    INSERT INTO conflict_notices
+        (notice_id, kind, record_kind, record_identity, record_label, other_device_id,
+         other_device_name, raised_at)
+        VALUES ('notice-1', 'Edit', 'Account', 'account-1', 'Invented account', 'device-2',
+                'Other computer', '2026-01-02T00:00:00Z');
+    INSERT INTO sync_received_states VALUES ('Account', 'account-1', '00000000000000000001');
+    UPDATE accounts SET sync_logical_timestamp = '00000000000000000001', sync_origin = 'User',
+        sync_device_id = 'device-1' WHERE id = 'account-1';";
+
+/// Each table's definition and rows, by its name.
+async fn contents(pool: &SqlitePool) -> BTreeMap<String, (String, Vec<String>)> {
+    let tables: Vec<(String, String)> = sqlx::query_as(
+        "SELECT name, sql FROM sqlite_master
+         WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '_sqlx_migrations'",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    let mut contents = BTreeMap::new();
+    for (table, definition) in tables {
+        let row: String = sqlx::query_scalar(
+            "SELECT group_concat('quote(\"' || name || '\")', ' || '','' || ')
+             FROM pragma_table_info(?)",
+        )
+        .bind(&table)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        let rows = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT {row} FROM {table} ORDER BY 1"
+        )))
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        contents.insert(table, (definition, rows));
+    }
+    contents
+}
+
+/// Writes `seeds` into a portfolio as the last release before left it, and reads it back.
+async fn portfolio_of_the_release_before(
+    folder: &Path,
+    seeds: &[&'static str],
+) -> BTreeMap<String, (String, Vec<String>)> {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            SqliteConnectOptions::new()
+                .filename(folder.join("portfolio"))
+                .create_if_missing(true),
+        )
+        .await
+        .unwrap();
+    sqlx::migrate!("./migrations")
+        .run_to(BEFORE, &pool)
+        .await
+        .unwrap();
+    for seed in seeds {
+        sqlx::raw_sql(*seed).execute(&pool).await.unwrap();
+    }
+    let written = contents(&pool).await;
+    pool.close().await;
+    written
+}
+
+async fn opens_with_everything_but_sync(seeds: &[&'static str], rows_of_sync: usize) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut expected = portfolio_of_the_release_before(folder.path(), seeds).await;
+    let mut held_by_sync = 0;
+    for table in SYNC_TABLES {
+        let (_, rows) = expected.remove(table).expect(table);
+        held_by_sync += rows.len();
+    }
+    assert_eq!(held_by_sync, rows_of_sync, "the rows the seed gave sync");
+    for table in [
+        "accounts",
+        "transactions",
+        "asset_prices",
+        "portfolio_settings",
+    ] {
+        assert!(!expected[table].1.is_empty(), "{table} is seeded");
+    }
+
+    let opened = Database::new(folder.path().to_path_buf()).await.unwrap();
+
+    assert_eq!(contents(&opened.pool).await, expected);
+}
+
+// #1080 — sync was never set up: its empty tables go, nothing else moves.
+#[tokio::test]
+async fn a_portfolio_that_never_synced_opens_with_all_it_held() {
+    opens_with_everything_but_sync(&[PORTFOLIO], 0).await;
+}
+
+// #1080 — sync was set up: what it noted goes with its tables, the portfolio stays.
+#[tokio::test]
+async fn a_portfolio_that_was_synced_opens_with_all_it_held() {
+    opens_with_everything_but_sync(&[PORTFOLIO, SYNC_CONFIGURED], SYNC_TABLES.len()).await;
+}

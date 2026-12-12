@@ -21,8 +21,8 @@ struct AccountRow {
     country: Option<String>,
     wrapper: Option<String>,
     cost_basis_method: String,
-    /// PFL-061 — read as the default profile ('default-profile', DEFAULT_PROFILE_ID) when the
-    /// profile it names was removed on another device; the stored value is left as it is.
+    /// Read as the default profile ('default-profile', DEFAULT_PROFILE_ID) when the profile it
+    /// names is gone; the stored value is left as it is.
     profile_id: String,
     holder: Option<String>,
 }
@@ -687,19 +687,6 @@ impl AccountRepository for SqliteAccountRepository {
         };
         Ok(row)
     }
-
-    async fn remove_profile(&self, conn: &mut SqliteConnection, id: &str) -> Result<()> {
-        // PFL-011 — the default profile ('default-profile', DEFAULT_PROFILE_ID) is never removed;
-        // its accounts left behind read as the default one (PFL-061).
-        sqlx::query!(
-            "DELETE FROM profiles WHERE id = ? AND id != 'default-profile'",
-            id
-        )
-        .execute(conn)
-        .await
-        .context("Failed to remove profile")?;
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -742,8 +729,8 @@ mod tests {
         .unwrap()
     }
 
-    // CFR-041 — transactions load in `date, created_at, id` order: two transactions dated
-    // and created identically load in id order (the total-order fix this PR adds).
+    // TRX-036 — transactions load in `date, created_at, id` order: two transactions dated
+    // and created identically load in id order.
     #[tokio::test]
     async fn get_with_holdings_and_transactions_orders_by_date_created_at_id() {
         let pool = make_pool().await;
@@ -752,7 +739,7 @@ mod tests {
         setup_repo.create(account.clone()).await.unwrap();
         seed_asset(&pool, "asset-1").await;
 
-        // Same date, same created_at — only `id` decides the order (CFR-041).
+        // Same date, same created_at — only `id` decides the order (TRX-036).
         for id in ["tx-b", "tx-a"] {
             sqlx::query!(
                 r#"INSERT INTO transactions (id, account_id, asset_id, transaction_type, date, quantity,
@@ -775,7 +762,7 @@ mod tests {
         assert_eq!(
             ids,
             vec!["tx-a", "tx-b"],
-            "CFR-041: equal date and created_at fall back to transaction id order"
+            "TRX-036: equal date and created_at fall back to transaction id order"
         );
     }
 }

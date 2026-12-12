@@ -56,16 +56,16 @@ impl CurrencyService {
         }
     }
 
-    /// Attaches the portfolio settings (GPF-011, SYN-021); the application always does. Without
-    /// them — a test's service only — the reference currency is the default, and storing or
-    /// applying a setting fails.
+    /// Attaches the portfolio settings (GPF-011); the application always does. Without
+    /// them — a test's service only — the reference currency is the default, and storing a
+    /// setting fails.
     pub fn with_setting_repo(mut self, setting_repo: Box<dyn PortfolioSettingRepository>) -> Self {
         self.setting_repo = Some(setting_repo);
         self
     }
 
     /// GPF-011 — the currency the portfolio is reported in: the one chosen, else EUR — also
-    /// when what another device synced is not an ISO 4217 code, so no total breaks on it.
+    /// when the value stored is not an ISO 4217 code, so no total breaks on it.
     pub async fn reference_currency(&self) -> StdResult<String, CurrencyError> {
         let Some(repo) = &self.setting_repo else {
             return Ok(DEFAULT_REFERENCE_CURRENCY.to_string());
@@ -84,8 +84,7 @@ impl CurrencyService {
         })
     }
 
-    /// GPF-011 — chooses the currency the portfolio is reported in, an ISO 4217 code; the
-    /// choice is synced (SYN-021).
+    /// GPF-011 — chooses the currency the portfolio is reported in, an ISO 4217 code.
     pub async fn set_reference_currency(&self, currency: &str) -> StdResult<(), CurrencyError> {
         validate_iso4217(currency)?;
         let Some(repo) = &self.setting_repo else {
@@ -108,9 +107,8 @@ impl CurrencyService {
         Ok(())
     }
 
-    /// ACC-041A — the portfolio's country: the one set, else France — also when what another
-    /// device synced is not two upper-case letters, so no account's country breaks on it
-    /// (ACC-041F).
+    /// ACC-041A — the portfolio's country: the one set, else France — also when the value
+    /// stored is not two upper-case letters, so no account's country breaks on it.
     pub async fn portfolio_country(&self) -> StdResult<String, CurrencyError> {
         let Some(repo) = &self.setting_repo else {
             return Ok(DEFAULT_PORTFOLIO_COUNTRY.to_string());
@@ -130,7 +128,7 @@ impl CurrencyService {
     }
 
     /// ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters; the same
-    /// country again changes nothing. Synced (SYN-021).
+    /// country again changes nothing.
     pub async fn set_portfolio_country(&self, country: &str) -> StdResult<(), CurrencyError> {
         if !country_well_formed(country) {
             return Err(CurrencyError::InvalidCountry {
@@ -194,7 +192,7 @@ impl CurrencyService {
         }
     }
 
-    /// Publishes `CurrencyPairUpdated` when an event bus is attached (FXR-054, SYN-064).
+    /// Publishes `CurrencyPairUpdated` when an event bus is attached (FXR-054).
     fn notify_pair_updated(&self) {
         if let Some(bus) = &self.event_bus {
             bus.publish(Event::CurrencyPairUpdated);
@@ -216,10 +214,6 @@ impl CurrencyService {
         self.notify_pair_updated();
         Ok(pair)
     }
-
-    // -------------------------------------------------------------------------
-    // Apply entry points (CFR-017) — merge executor writes; no entry guards run
-    // -------------------------------------------------------------------------
 
     /// Records a rate for a pair, ensuring the pair exists first (FXR-013 ergonomics).
     /// Sets `source = Manual` (FXR-101). Upserts by `(from, to, date)` (FXR-025).
@@ -565,7 +559,7 @@ impl CurrencyService {
                 );
                 continue;
             };
-            // FXR-073 / SYN-034 — a rate the factory refuses is not stored; skip the pair.
+            // FXR-073 — a rate the factory refuses is not stored; skip the pair.
             let rate = match CurrencyRate::new(
                 pair.from_currency,
                 pair.to_currency,
@@ -699,7 +693,7 @@ impl CurrencyService {
                     // SPF-038 — a missing EUR leg makes the pair unfetchable that day; skip it.
                     continue;
                 };
-                // SPF-038 / SYN-034 — a rate the factory refuses is not stored that day.
+                // SPF-038 — a rate the factory refuses is not stored that day.
                 let rate = match CurrencyRate::new(
                     pair.from_currency.clone(),
                     pair.to_currency.clone(),
@@ -740,8 +734,8 @@ mod tests {
         CurrencyService::new(Box::new(pair_repo), Box::new(rate_repo))
     }
 
-    // GPF-011 / FXR-122–124 — a portfolio that never chose is reported in EUR; a chosen code is
-    // read back; a code that is not ISO 4217 is refused and nothing is stored; a synced value
+    // GPF-011 / FXR-122–123 — a portfolio that never chose is reported in EUR; a chosen code is
+    // read back; a code that is not ISO 4217 is refused and nothing is stored; a stored value
     // that is not one reads as the default.
     #[tokio::test]
     async fn gpf_011_the_reference_currency_defaults_to_eur_and_refuses_a_bad_code() {
@@ -778,15 +772,16 @@ mod tests {
             Err(CurrencyError::InvalidCurrency { .. })
         ));
 
-        let mut synced = crate::context::currency::domain::MockPortfolioSettingRepository::new();
-        synced
+        let mut unreadable =
+            crate::context::currency::domain::MockPortfolioSettingRepository::new();
+        unreadable
             .expect_get()
             .returning(|_| Ok(Some("not-a-code".to_string())));
         let malformed = make_service(
             MockCurrencyPairRepository::new(),
             MockCurrencyRateRepository::new(),
         )
-        .with_setting_repo(Box::new(synced));
+        .with_setting_repo(Box::new(unreadable));
         assert_eq!(
             malformed
                 .reference_currency()
@@ -1934,7 +1929,7 @@ mod tests {
         );
     }
 
-    // FXR-073 / SYN-034 — a cross rate past what every device reads is not stored; the
+    // FXR-073 — a cross rate past the largest amount is not stored; the
     // pair is skipped without an error.
     #[tokio::test]
     async fn refresh_all_rates_skips_a_rate_past_the_limit() {
@@ -2305,7 +2300,7 @@ mod tests {
         );
     }
 
-    // SPF-038 / SYN-034 — a pair whose rate that day passes the limit is skipped for that
+    // SPF-038 — a pair whose rate that day passes the limit is skipped for that
     // day; the run continues.
     #[tokio::test]
     async fn refresh_all_rates_range_skips_a_rate_past_the_limit() {
@@ -2585,12 +2580,7 @@ mod tests {
         assert_eq!(written, 0);
     }
 
-    // -------------------------------------------------------------------------
-    // CFR-017 — apply entry points bypass entry guards
-    // -------------------------------------------------------------------------
-
-    // FXR-054 — declaring a pair announces it, so a view listing pairs can refresh
-    // precisely instead of on the bare SyncCompleted marker.
+    // FXR-054 — declaring a pair announces it, so a view listing pairs can refresh.
     #[tokio::test]
     async fn declare_currency_pair_publishes_currency_pair_updated() {
         let mut pair_repo = MockCurrencyPairRepository::new();
@@ -2626,9 +2616,9 @@ mod tests {
         .with_setting_repo(Box::new(settings))
     }
 
-    // ACC-041A — France until one is set; ACC-041F — a malformed synced country reads as France.
+    // ACC-041A — France until one is set; a malformed stored country reads as France.
     #[tokio::test]
-    async fn acc_041a_acc_041f_the_portfolio_country_reads_france_until_one_is_set() {
+    async fn acc_041a_the_portfolio_country_reads_france_until_one_is_set() {
         let read = |svc: CurrencyService| async move { svc.portfolio_country().await.ok() };
         assert_eq!(read(with_country(None, 0)).await, Some("FR".to_string()));
         assert_eq!(

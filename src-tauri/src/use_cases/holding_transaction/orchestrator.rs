@@ -4775,7 +4775,7 @@ mod name_lookup_tests {
     }
 
     // CLI-011 — accounts match by name, case ignored for every letter; two accounts sharing a
-    // name after a merge are ambiguous rather than a silent pick.
+    // name are ambiguous rather than a silent pick.
     #[test]
     fn cli_011_accounts_match_by_name_and_refuse_a_shared_one() {
         let accounts = vec![

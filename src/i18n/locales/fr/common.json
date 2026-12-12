@@ -1345,7 +1345,7 @@
       "rename": "Renommer {{name}}",
       "remove": "Supprimer {{name}}",
       "remove_confirm_title": "Supprimer ce profil ?",
-      "remove_confirm_message": "« {{name}} » ne contient aucun compte. Il est supprimé sur tous les appareils.",
+      "remove_confirm_message": "« {{name}} » ne contient aucun compte.",
       "remove_hint": "Un profil se supprime une fois qu'il ne contient plus aucun compte.",
       "add": "Ajouter un profil"
     },

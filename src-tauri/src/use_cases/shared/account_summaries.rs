@@ -54,8 +54,8 @@ pub struct AccountSummary {
     pub ytd_performance_pct: Option<i64>,
     /// MKT-206 — how many of the account's active holdings have an outdated price (MKT-205).
     pub outdated_price_count: i64,
-    /// AGT-069 — the agent and the session that created the account on this computer; none
-    /// for an account the owner created, or one created on another computer.
+    /// AGT-069 — the agent and the session that created the account; none for an
+    /// account the owner created.
     pub created_by: Option<AgentRecording>,
 }
 

@@ -4,7 +4,7 @@ pub mod cross_rate;
 pub mod currency_pair;
 /// CurrencyRate aggregate, repository trait, and CurrencyRateSource.
 pub mod currency_rate;
-/// Portfolio-wide settings and their repository trait (GPF-011, SYN-021).
+/// Portfolio-wide settings and their repository trait (GPF-011).
 pub mod portfolio_setting;
 /// RateProvider trait and EurSnapshot (ADR-009, FXR-070).
 pub mod rate_provider;

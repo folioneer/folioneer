@@ -247,9 +247,9 @@ mod tests {
         assert_eq!(repo.get_by_account("acc-2").await.unwrap().len(), 1);
     }
 
-    // CFR-044 — merging an OLDER incoming period never moves the stored cursor backwards.
+    // FEE-043 — an OLDER incoming period never moves the stored cursor backwards.
     #[tokio::test]
-    async fn upsert_merges_by_maximum_never_moves_backwards() {
+    async fn upsert_never_moves_backwards() {
         let pool = setup_pool().await;
         seed_account_and_asset(&pool, "acc-1", "asset-1").await;
         let repo = SqliteFeeCatchUpRepository::new(pool);
@@ -269,13 +269,13 @@ mod tests {
             .unwrap();
         assert_eq!(
             stored.last_applied_period, "2026-08-31",
-            "CFR-044: the maximum of stored and incoming prevails, regardless of arrival order"
+            "FEE-043: the later of stored and incoming prevails"
         );
     }
 
-    // CFR-044 — merging a NEWER incoming period advances the cursor (the symmetric case).
+    // FEE-043 — a NEWER incoming period advances the cursor (the symmetric case).
     #[tokio::test]
-    async fn upsert_merges_by_maximum_advances_on_newer_incoming() {
+    async fn upsert_advances_on_newer_incoming() {
         let pool = setup_pool().await;
         seed_account_and_asset(&pool, "acc-1", "asset-1").await;
         let repo = SqliteFeeCatchUpRepository::new(pool);

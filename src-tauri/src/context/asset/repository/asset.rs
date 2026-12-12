@@ -451,14 +451,8 @@ mod tests {
         assert!(!after.price_refresh_blocked);
     }
 
-    // -------------------------------------------------------------------------
-    // CFR-030 — an asset whose category stands removed (tombstoned by another device's
-    // merge) resolves to the default category on read, instead of disappearing under an
-    // INNER JOIN. `get_all`, `get_all_including_archived`, and `get_by_id` all read
-    // `categories` through `JOIN … WHERE c.is_deleted = 0` today, which drops the asset
-    // entirely once its category is tombstoned — the fix is a `LEFT JOIN` resolving to
-    // `SYSTEM_CATEGORY_ID`, derived on read, nothing rewritten.
-    // -------------------------------------------------------------------------
+    // An asset whose category stands removed reads with the default category, derived by a
+    // `LEFT JOIN`, nothing rewritten, instead of disappearing.
 
     use crate::context::asset::SYSTEM_CATEGORY_ID;
 
@@ -477,16 +471,14 @@ mod tests {
         .execute(pool)
         .await
         .expect("seed asset");
-        // Simulates the category's tombstone having applied on this device (CFR-030)
-        // before the asset row itself was ever visited — the state a joining/syncing
-        // device can genuinely be in between applying the two changes.
+        // The category goes without its assets being reassigned.
         sqlx::query("UPDATE categories SET is_deleted = 1 WHERE id = 'cat-removed'")
             .execute(pool)
             .await
             .expect("mark category removed");
     }
 
-    // CFR-030 — get_all must still return the asset, with the default category resolved.
+    // get_all still returns the asset, with the default category resolved.
     #[tokio::test]
     async fn get_all_resolves_a_removed_category_to_the_default_instead_of_dropping_the_asset() {
         let pool = setup_pool().await;
@@ -497,11 +489,11 @@ mod tests {
         let orphaned = assets
             .iter()
             .find(|asset| asset.id == "asset-orphaned")
-            .expect("CFR-030: the asset must not disappear when its category is tombstoned");
+            .expect("the asset must not disappear when its category is removed");
         assert_eq!(orphaned.category.id, SYSTEM_CATEGORY_ID);
     }
 
-    // CFR-030 — get_all_including_archived must likewise resolve, not drop.
+    // get_all_including_archived likewise.
     #[tokio::test]
     async fn get_all_including_archived_resolves_a_removed_category() {
         let pool = setup_pool().await;
@@ -512,11 +504,11 @@ mod tests {
         let orphaned = assets
             .iter()
             .find(|asset| asset.id == "asset-orphaned")
-            .expect("CFR-030: the asset must not disappear when its category is tombstoned");
+            .expect("the asset must not disappear when its category is removed");
         assert_eq!(orphaned.category.id, SYSTEM_CATEGORY_ID);
     }
 
-    // CFR-030 — get_by_id must likewise resolve, not return None.
+    // get_by_id likewise.
     #[tokio::test]
     async fn get_by_id_resolves_a_removed_category() {
         let pool = setup_pool().await;
@@ -527,7 +519,7 @@ mod tests {
             .get_by_id("asset-orphaned")
             .await
             .unwrap()
-            .expect("CFR-030: the asset must still be found by id");
+            .expect("the asset must still be found by id");
         assert_eq!(asset.category.id, SYSTEM_CATEGORY_ID);
     }
 }

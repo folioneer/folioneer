@@ -193,11 +193,11 @@ async fn seed(ctx: &Ctx) -> (String, String, String) {
     (account, a, b)
 }
 
-// SYN-034 — the unit cost the shares received take (SHX-020) is held to what every device
-// reads: a cost of twenty thousand over one hundred-millionth of a share is refused, nothing
+// TRX-020 — the unit cost the shares received take (SHX-020) is held to the largest amount:
+// a cost of twenty thousand over one hundred-millionth of a share is refused, nothing
 // written; over two, at the limit, it is recorded.
 #[tokio::test]
-async fn syn_034_a_unit_cost_past_the_limit_is_refused() {
+async fn trx_020_a_unit_cost_past_the_limit_is_refused() {
     let ctx = build_ctx().await;
     let a = asset(&ctx, "AAA").await;
     let b = asset(&ctx, "BBB").await;

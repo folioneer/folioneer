@@ -6873,17 +6873,11 @@ async fn agt_036_the_owners_removal_and_an_undone_recording_reach_the_window() {
     );
 }
 
-/// What a write would change: the rows of every table a recording, a holding, an asset
-/// seeded or a change recorded for sync touches.
+/// What a write would change: the rows of every table a recording, a holding or an asset
+/// seeded touches.
 async fn written_rows(bench: &Workbench) -> Vec<i64> {
     let mut sizes = Vec::new();
-    for table in [
-        "transactions",
-        "holdings",
-        "assets",
-        "changes",
-        "agent_recordings",
-    ] {
+    for table in ["transactions", "holdings", "assets", "agent_recordings"] {
         let rows: i64 =
             sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
                 .fetch_one(&bench.pool)

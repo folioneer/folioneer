@@ -525,9 +525,8 @@ impl AssetService {
         label: &str,
     ) -> StdResult<AssetCategory, AssetError> {
         let existing = load_category_for_crud(&*self.category_repo, id).await?;
-        // CFR-035 — the uniqueness rule (CAT-001) binds the label being set: a label that
-        // already clashes after a merge is accepted unchanged, a rename into another
-        // category's label is rejected.
+        // CAT-001 — a rename into another category's label is rejected. No rule: a stored label
+        // that already clashes is accepted unchanged.
         let label_changes = !same_name(&existing.name, label);
         let candidate = existing.update_from(label.to_string())?;
         if label_changes {
@@ -798,7 +797,7 @@ impl AssetService {
     ) -> StdResult<u32, AssetError> {
         let mut written: u32 = 0;
         for close in closes {
-            // MKT-021 / SYN-034 — a close the factory refuses is skipped, the others kept.
+            // MKT-021 — a close the factory refuses is skipped, the others kept.
             let record = match AssetPrice::new(
                 asset_id.to_string(),
                 close.date,
@@ -844,7 +843,7 @@ impl AssetService {
                 fill.already_priced += 1;
                 continue;
             }
-            // MKT-021 / SYN-034 — a close the factory refuses is skipped, the others kept.
+            // MKT-021 — a close the factory refuses is skipped, the others kept.
             let record = match AssetPrice::new(
                 asset_id.to_string(),
                 close.date,
@@ -905,10 +904,6 @@ impl AssetService {
                 AssetError::DatabaseError
             })
     }
-
-    // -------------------------------------------------------------------------
-    // Apply entry points (CFR-017) — merge executor writes; no entry guards run
-    // -------------------------------------------------------------------------
 }
 
 /// The system Cash category (CSH-017).
@@ -3584,7 +3579,7 @@ mod tests {
         assert_eq!(count, 2, "SPF-050 relies on this count for updated_count");
     }
 
-    // MKT-021 / SYN-034 — a close past what every device reads is skipped, not stored, by
+    // MKT-021 — a close past the largest amount is skipped, not stored, by
     // the daily closes and by the backfill; the others are written.
     #[tokio::test]
     async fn a_close_past_the_limit_is_skipped() {
@@ -3799,10 +3794,7 @@ mod tests {
         assert!(matches!(err, AssetError::DatabaseError), "got: {err:?}");
     }
 
-    // -------------------------------------------------------------------------
-    // CFR-017 — apply entry points bypass entry guards
-    // -------------------------------------------------------------------------
-
+    // No rule — a stored label that already clashes is accepted unchanged.
     #[tokio::test]
     async fn update_category_accepts_the_unchanged_label_even_when_it_already_clashes() {
         let mut cr = MockAssetCategoryRepository::new();
@@ -3828,11 +3820,11 @@ mod tests {
         let result = svc.update_category("cat-1", "Tech").await;
         assert!(
             result.is_ok(),
-            "CFR-035: the unchanged label must be accepted despite the clash, got {result:?}"
+            "the unchanged label must be accepted despite the clash, got {result:?}"
         );
     }
 
-    // CFR-035 — changing the label TO one another category already holds is still
+    // CAT-001 — changing the label TO one another category already holds is still
     // rejected: the guard binds the label being set.
     #[tokio::test]
     async fn update_category_still_rejects_changing_the_label_to_one_another_category_holds() {

@@ -346,6 +346,32 @@ mod tests {
         .expect("seed asset");
     }
 
+    // MKT-025, ADR-012 — the last price written for an asset and a day is the one kept,
+    // whether a typed one follows a fetched one or the reverse.
+    #[tokio::test]
+    async fn adr_012_the_latest_price_wins_whatever_the_source() {
+        use crate::context::asset::AssetPriceSource::{Manual, YahooFinance};
+        for (first, second) in [(YahooFinance, Manual), (Manual, YahooFinance)] {
+            let pool = setup_pool().await;
+            seed_asset(&pool, "asset-1").await;
+            let repo = SqliteAssetPriceRepository::new(pool);
+            let price = |micros, source| {
+                AssetPrice::restore("asset-1".into(), "2026-01-01".into(), micros, source)
+            };
+            repo.upsert(price(100_000_000, first.clone()))
+                .await
+                .unwrap();
+            repo.upsert(price(110_000_000, second.clone()))
+                .await
+                .unwrap();
+
+            let all = repo.get_all_for_asset("asset-1").await.unwrap();
+            assert_eq!(all.len(), 1, "overwrite, not append");
+            assert_eq!(all[0].price, 110_000_000, "{second:?} after {first:?}");
+            assert_eq!(all[0].source, second);
+        }
+    }
+
     // -------------------------------------------------------------------------
     // MKT-100 — source column round-trips through upsert → get_latest / get_all_for_asset
     // / get_by_asset_and_date. These fail until the migration adds the column and

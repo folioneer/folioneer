@@ -57,9 +57,9 @@ pub enum AccountError {
     ArchivedAssetSell,
 
     /// A price, a rate, fees, a total, a dividend's amount, a split's factor, a note's
-    /// threshold, or a figure the replay computes from them passes a trillion, what every
-    /// device reads (TRX-020, HNO-011, SYN-034).
-    #[error("An amount is larger than every device reads")]
+    /// threshold, or a figure the replay computes from them passes a trillion (TRX-020,
+    /// HNO-011).
+    #[error("An amount is larger than a trillion")]
     AmountOutOfRange,
 
     // --- Account aggregate operations (buy/sell/correct/cancel/cash) ---
