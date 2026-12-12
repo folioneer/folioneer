@@ -93,7 +93,6 @@ const makeSummary = (overrides: Partial<AccountSummary> = {}): AccountSummary =>
   total_global_value: 100_000_000,
   total_unrealized_pnl: null,
   ytd_performance_pct: null,
-  has_inconsistent_holding: false,
   outdated_price_count: 0,
   created_by: null,
   ...overrides,

@@ -12,7 +12,6 @@ use std::collections::HashMap;
 use crate::use_cases::shared::global_value::{
     account_global_value, AssetValuationFacts, ValuationSnapshot,
 };
-use crate::use_cases::shared::inconsistency::holding_inconsistency;
 use crate::use_cases::shared::valuation::{compute_current_ytd_pct, convert_at_rate};
 use serde::Serialize;
 use specta::Type;
@@ -53,9 +52,6 @@ pub struct AccountSummary {
     /// not positive (PRF-032). A first-calendar-year account uses a year-start
     /// baseline of 0 and is present.
     pub ytd_performance_pct: Option<i64>,
-    /// Whether any holding of this account carries a derived inconsistency (SYN-040,
-    /// CFR-042) — marks the account row in the Accounts list.
-    pub has_inconsistent_holding: bool,
     /// MKT-206 — how many of the account's active holdings have an outdated price (MKT-205).
     pub outdated_price_count: i64,
     /// AGT-069 — the agent and the session that created the account on this computer; none
@@ -150,13 +146,6 @@ impl SummaryReader {
                 today,
             )
             .await?;
-            // CFR-042/SYN-040 — derived from the replayed holdings, never stored.
-            let has_inconsistent_holding = self
-                .account_service
-                .get_holdings_for_account(&account.id)
-                .await?
-                .iter()
-                .any(|holding| holding_inconsistency(holding).is_some());
             let outdated_price_count = self.count_outdated_prices(&account, today).await?;
             let created_by = creators.remove(&account.id);
             summaries.push(AccountSummary {
@@ -168,7 +157,6 @@ impl SummaryReader {
                 total_global_value,
                 total_unrealized_pnl,
                 ytd_performance_pct,
-                has_inconsistent_holding,
                 outdated_price_count,
                 created_by,
             });

@@ -211,8 +211,7 @@ pub fn run() {
                 ));
                 let sync_service = Arc::new(
                     SyncService::new(Arc::clone(&sync_state_repo), Arc::clone(&sync_folder_store))
-                        .with_run(Arc::clone(&sync_run))
-                        .with_event_bus(Arc::clone(&event_bus)),
+                        .with_run(Arc::clone(&sync_run)),
                 );
                 let AppContainer {
                     account_service,

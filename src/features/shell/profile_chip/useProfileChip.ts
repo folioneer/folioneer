@@ -11,8 +11,7 @@ type ProfileDialog = "add" | "manage" | null;
 
 /**
  * PFL-012 / PFL-023 / PFL-032 — the header's profile chip: the profiles and the one in use,
- * read on mount and again on `ProfileUpdated`, `AccountUpdated` (the counts) and
- * `SyncCompleted` (another device's changes, SYN-064).
+ * read on mount and again on `ProfileUpdated` and `AccountUpdated` (the counts).
  */
 export function useProfileChip() {
   const navigate = useNavigate();

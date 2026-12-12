@@ -56,8 +56,6 @@ const baseRow: HoldingRowViewModel = {
   noteText: null,
   noteHasAlarm: false,
   noteAlarmTriggered: false,
-  inconsistency: null,
-  inconsistencyLabel: null,
   priceOutdated: false,
   unrecordedSplits: [],
   fetchFailure: null,

@@ -70,7 +70,6 @@ const makeHolding = (overrides: Partial<HoldingDetail> = {}): HoldingDetail => (
   note_alarm_triggered: false,
   current_value: null,
   weight_pct: null,
-  inconsistency: null,
   period_performance: {
     ytd: null,
     one_year: null,
@@ -1131,40 +1130,6 @@ describe("performanceColumnKey (ACD-054)", () => {
     expect(performanceColumnKey("ten_years")).toBe(
       "account_details.column_performance_pct_ten_years",
     );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// toHoldingRow — SYN-040/CFR-042: derived holding inconsistency carried into
-// the row view model, with an i18n message for display (F27).
-// ---------------------------------------------------------------------------
-
-describe("toHoldingRow — inconsistency (SYN-040, CFR-042)", () => {
-  it("carries inconsistency as null and inconsistencyLabel as null when the holding is consistent", () => {
-    const row = toHoldingRow(makeHolding({ inconsistency: null }));
-    expect(row.inconsistency).toBeNull();
-    expect(row.inconsistencyLabel).toBeNull();
-  });
-
-  it("carries an Oversold inconsistency through with a formatted i18n message", () => {
-    const row = toHoldingRow(makeHolding({ inconsistency: { Oversold: { quantity: "-3" } } }));
-    expect(row.inconsistency).toEqual({ Oversold: { quantity: "-3" } });
-    expect(row.inconsistencyLabel).toEqual({
-      key: "sync.inconsistency.oversold",
-      vars: { quantity: "-3" },
-    });
-  });
-
-  it("carries a CashOverdrawn inconsistency on the cash row through with a formatted i18n message", () => {
-    const row = toHoldingRow(
-      makeCashHolding({ inconsistency: { CashOverdrawn: { amount: -50_250_000 } } }),
-    );
-    expect(row.isCash).toBe(true);
-    expect(row.inconsistency).toEqual({ CashOverdrawn: { amount: -50_250_000 } });
-    expect(row.inconsistencyLabel).toEqual({
-      key: "sync.inconsistency.cash_overdrawn",
-      vars: { amount: "-50,25" },
-    });
   });
 });
 

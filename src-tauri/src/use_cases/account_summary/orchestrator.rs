@@ -1147,49 +1147,6 @@ mod tests {
         );
     }
 
-    // CFR-042/SYN-040 — an account with an overdrawn cash holding (a merge-only state, no
-    // single write's guard reaches it) must have `has_inconsistent_holding = true`, not a
-    // hardcoded `false`.
-    #[tokio::test]
-    async fn account_with_overdrawn_cash_holding_has_inconsistent_holding_flag_set() {
-        let pool = make_pool().await;
-        let (account_svc, asset_svc) = setup(&pool).await;
-        let account = account_svc
-            .create(
-                "Inconsistent".to_string(),
-                String::new(),
-                "EUR".to_string(),
-                false,
-            )
-            .await
-            .unwrap();
-        asset_svc.seed_cash_asset("EUR").await.unwrap();
-        account_svc
-            .record_deposit(&account.id, "2026-01-01".to_string(), 1_000_000, None)
-            .await
-            .unwrap();
-        let cash_asset_id = crate::core::cash::system_cash_asset_id("EUR");
-        sqlx::query(
-            "UPDATE holdings SET quantity = -5000000 WHERE account_id = ? AND asset_id = ?",
-        )
-        .bind(&account.id)
-        .bind(&cash_asset_id)
-        .execute(&pool)
-        .await
-        .unwrap();
-
-        let uc = AccountSummaryUseCase::new(
-            account_svc,
-            asset_svc,
-            make_currency_service_with_no_rate(),
-        );
-        let summaries = uc.get_account_summaries().await.unwrap().summaries;
-        assert!(
-            summaries[0].has_inconsistent_holding,
-            "CFR-042/SYN-040: an overdrawn cash holding must set has_inconsistent_holding"
-        );
-    }
-
     // ── ACC-027 / ACC-028 — portfolio total ─────────────────────────────────
 
     fn summary(currency: &str, global_value: i64, unrealized_pnl: Option<i64>) -> AccountSummary {
@@ -1202,7 +1159,6 @@ mod tests {
             total_global_value: global_value,
             total_unrealized_pnl: unrealized_pnl,
             ytd_performance_pct: None,
-            has_inconsistent_holding: false,
             outdated_price_count: 0,
             created_by: None,
         }

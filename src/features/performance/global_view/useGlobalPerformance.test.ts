@@ -118,7 +118,6 @@ const makeHolding = (overrides: Partial<HoldingDetail> = {}): HoldingDetail => (
   note_alarm_triggered: false,
   current_value: null,
   weight_pct: null,
-  inconsistency: null,
   period_performance: {
     ytd: null,
     one_year: null,
@@ -217,27 +216,6 @@ describe("useGlobalPerformance", () => {
         { assetId: "asset-1", assetName: "Apple Inc" },
         { assetId: "asset-2", assetName: "Microsoft Corp" },
       ]),
-    );
-  });
-
-  // TODO-020 / SYN-064 — changes applied from another device arrive as one SyncCompleted.
-  it("re-fetches once when a sync completes", async () => {
-    let capturedCallback: ((type: Event["type"]) => void) | null = null;
-    vi.mocked(gateway.globalPerformanceGateway.subscribeToEvents).mockImplementation((cb) => {
-      capturedCallback = cb;
-      return Promise.resolve(() => {});
-    });
-    const { result } = renderHook(() => useGlobalPerformance());
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    const before = vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mock.calls
-      .length;
-
-    await act(async () => {
-      capturedCallback?.("SyncCompleted");
-    });
-
-    expect(vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mock.calls.length).toBe(
-      before + 1,
     );
   });
 

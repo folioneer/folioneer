@@ -351,19 +351,6 @@ describe("useTransactionList", () => {
     expect(result.current.transactions).toHaveLength(1);
   });
 
-  // TODO-020 / SYN-064 — changes applied from another device arrive as one SyncCompleted.
-  it("re-fetches transactions once when a sync completes", async () => {
-    renderHook(() => useTransactionList());
-    await act(async () => {});
-    expect(mockGetTransactions).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      eventCallback?.("SyncCompleted");
-    });
-
-    expect(mockGetTransactions).toHaveBeenCalledTimes(2);
-  });
-
   // Unrelated events do not trigger a re-fetch.
   it("ignores events other than TransactionUpdated", async () => {
     renderHook(() => useTransactionList());

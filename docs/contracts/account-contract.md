@@ -777,7 +777,6 @@ struct HoldingDetail {
     market_value: Option<i64>,          // micros, account currency; the holding's contribution to total_global_value; with no recorded price, its cost basis (PRF-022A); None for a foreign holding with a recorded price and no usable rate (ACD-052B)
     current_value: Option<i64>,         // micros, asset currency; current_price × quantity; with no recorded price, the holding's cost basis when the asset is in the account's currency (PRF-022A), None otherwise (MKT-143)
     weight_pct: Option<i64>,            // micro-percent; market_value × 100 / total_global_value; None when market_value is None or the Global Value is not positive (ACD-052)
-    inconsistency: Option<HoldingInconsistency>, // derived on read; Some when the merged ledger oversells the position or overdraws cash (SYN-040, CFR-042); None otherwise — see sync-contract.md
     current_price_source: Option<AssetPriceSource>, // where current_price comes from (asset contract); None when there is no price (MKT-142)
     price_outdated: bool,                      // the latest price is outdated for the asset (MKT-205); false without a price, for cash and in a read with a date (MKT-206)
     unrecorded_splits: Vec<UnrecordedSplit>,   // the reported splits the account held through without recording a split or free shares, oldest first (MKT-231); empty for cash and in a read with a date, today included (MKT-206); a closed position (ClosedHoldingDetail) carries none
@@ -844,7 +843,6 @@ struct AccountSummary {
     total_global_value: i64,                   // micros, account currency: same algorithm as AccountDetailsResponse.total_global_value (CSH-094)
     total_unrealized_pnl: Option<i64>,         // micros, account currency: account-wide unrealized P&L, same algorithm as AccountDetailsResponse.total_unrealized_pnl (MKT-040 / ACC-023); None when no holding qualifies
     ytd_performance_pct: Option<i64>,          // micro-percent: year-to-date net-of-flows performance since Jan 1, reusing PRF-034 (ACC-024); first-year accounts use an inception baseline (present, not None); None only when the Simple-Dietz denominator is 0 (PRF-032)
-    has_inconsistent_holding: bool,            // derived on read; true when any holding of the account carries an inconsistency (SYN-040, CFR-042)
     outdated_price_count: i64,                 // the account's active holdings whose price is outdated (MKT-205, MKT-206)
     created_by: Option<AgentRecording>,        // the agent session that created the account on this computer; None for the owner's own, or one created on another computer (AGT-069)
 }
@@ -1099,22 +1097,22 @@ struct AccountJournal {
 
 ### Subscribed (frontend re-fetch triggers)
 
-| Event                 | Payload | Rule                                                                                                                           |
-| --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `AccountUpdated`      | —       | ACC-021, PRF-060                                                                                                               |
-| `TransactionUpdated`  | —       | ACD-039, ACC-021, PRF-060, FEE-026                                                                                             |
-| `AssetUpdated`        | —       | ACD-040                                                                                                                        |
-| `AssetPriceUpdated`   | —       | MKT-036, PRF-060                                                                                                               |
-| `CurrencyRateUpdated` | —       | FXR-037, ACC-033                                                                                                               |
-| `FeeScheduleUpdated`  | —       | FEE-064 (Account Details re-fetch)                                                                                             |
-| `HoldingNoteUpdated`  | —       | HNO-043 (Account Details re-fetch)                                                                                             |
-| `CurrencyPairUpdated` | —       | FXR-056 (Account Details re-fetch — a removed pair takes its rates with it), ACC-033                                           |
-| `SyncCompleted`       | —       | SYN-064 — every account view (details, list, performance, transactions, journal) re-fetches once for everything a sync applied |
+| Event                 | Payload | Rule                                                                                 |
+| --------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `AccountUpdated`      | —       | ACC-021, PRF-060                                                                     |
+| `TransactionUpdated`  | —       | ACD-039, ACC-021, PRF-060, FEE-026                                                   |
+| `AssetUpdated`        | —       | ACD-040                                                                              |
+| `AssetPriceUpdated`   | —       | MKT-036, PRF-060                                                                     |
+| `CurrencyRateUpdated` | —       | FXR-037, ACC-033                                                                     |
+| `FeeScheduleUpdated`  | —       | FEE-064 (Account Details re-fetch)                                                   |
+| `HoldingNoteUpdated`  | —       | HNO-043 (Account Details re-fetch)                                                   |
+| `CurrencyPairUpdated` | —       | FXR-056 (Account Details re-fetch — a removed pair takes its rates with it), ACC-033 |
 
 ---
 
 ## Changelog
 
+- 2026-12-12 — #1077: sync leaves the window — `HoldingDetail.inconsistency`, `AccountSummary.has_inconsistent_holding` and the `SyncCompleted` event are removed.
 - 2026-12-11 — #1075 (ACC-040, ACC-045, ACD-033, ACD-046, ADR-027): `WrapperLists.countries` and `WrapperLists.offered` come by country code, the form ordering them; holdings and closed holdings come by asset name, then asset identifier. No command or type changed.
 - 2026-12-06 — #505 (ACC-041A, ACC-041E): `get_wrapper_lists` reads the portfolio's country, a setting the `currency` context keeps, and may answer `DatabaseError`; `get_implied_cost_basis` reads it too and stays infallible (France when it cannot be read). `WrapperLists.portfolio_country` is the one set, France until then.
 - 2026-12-05 — #619 (TRF-072B): `preview_cash_transfer` and `preview_cash_transfer_correction` (`CashTransferPreview`).

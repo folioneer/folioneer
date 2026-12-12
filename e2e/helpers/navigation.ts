@@ -45,9 +45,7 @@ export async function navigateToAccountDetails(accountId: string): Promise<void>
  * Opens the Settings dialog on one of its sections, the way a user does: the sidebar
  * button (`#nav-settings`), then the section.
  */
-async function openSettingsSection(
-  section: "general" | "prices" | "sync" | "your_data",
-): Promise<void> {
+async function openSettingsSection(section: "general" | "prices" | "your_data"): Promise<void> {
   const settingsNav = await $("#nav-settings");
   await settingsNav.waitForExist({ timeout: 15000 });
   await settingsNav.click();
@@ -100,20 +98,6 @@ export async function closeSettings(): Promise<void> {
   await close.waitForExist({ timeout: 10000 });
   await close.click();
   await close.waitForExist({ timeout: 10000, reverse: true });
-}
-
-/**
- * Opens Settings on its Sync section, the way a user does. Waits for the section's own
- * content — "Enable sync" while disabled, the status otherwise.
- */
-export async function navigateToSync(): Promise<void> {
-  await openSettingsSection("sync");
-  await browser.waitUntil(
-    async () =>
-      (await (await $("#sync-enable")).isExisting()) ||
-      (await (await $("#sync-status")).isExisting()),
-    { timeout: 10000, timeoutMsg: "the Sync section did not show Enable sync nor its status" },
-  );
 }
 
 /**

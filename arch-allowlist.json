@@ -87,7 +87,6 @@
     "src/features/currency/declare_pair/DeclarePairModal.tsx": 1,
     "src/features/currency/record_rate/RecordRateModal.tsx": 2,
     "src/features/design-system/DesignSystemPage.tsx": 49,
-    "src/features/settings/sync/enable_modal/EnableSyncModal.tsx": 2,
     "src/features/shell/Header.tsx": 1,
     "src/features/shell/Sidebar.tsx": 1,
     "src/features/transactions/account_journal/AccountJournalPage.tsx": 1,

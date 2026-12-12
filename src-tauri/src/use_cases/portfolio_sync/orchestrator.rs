@@ -194,7 +194,6 @@ impl PortfolioSyncOrchestrator {
             .sync_run
             .join(&self.applier, folder, passphrase, device_name)
             .await?;
-        self.sync_service.announce_join();
         Ok(status.into())
     }
 

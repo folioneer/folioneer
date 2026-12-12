@@ -129,7 +129,6 @@ struct CurrencyPairSummary {
 | Event                      | Payload | Rule                                                                                                                                                                                                     |
 | -------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CurrencyRateUpdated`      | —       | FXR-036 — Currency Rates view re-fetches; **also** consumed by the `account` domain's account details view and accounts list (cross-contract wiring, see Notes)                                          |
-| `SyncCompleted`            | —       | SYN-064 — Currency Rates view re-fetches its pair list and the selected pair's rates once for everything a sync applied                                                                                  |
 | `CurrencyPairUpdated`      | —       | FXR-056 — Currency Rates view re-fetches its pair list                                                                                                                                                   |
 | `ReferenceCurrencyUpdated` | —       | FXR-126 — the accounts list re-reads its summaries and portfolio total; the global performance view re-reads; the app store re-reads the currency the new-account and new-asset forms start in (FXR-128) |
 | `PortfolioCountryUpdated`  | —       | DEM-011, ACC-041B — the app store re-reads whether a demo is offered                                                                                                                                     |
@@ -147,6 +146,7 @@ struct CurrencyPairSummary {
 
 ## Changelog
 
+- 2026-12-12 — #1077: sync leaves the window — the `SyncCompleted` event is removed.
 - 2026-12-06 — #505 (ACC-041A to ACC-041G): `set_portfolio_country`, `CurrencyError` gains `InvalidCountry`, event `PortfolioCountryUpdated`.
 - 2026-11-28 — #887 (FXR-100, FXR-103): `CurrencyRateSource` gains `Agent`, the source of a rate an AI agent records (AGT-104); it reaches the window through `get_currency_rates` and `get_currency_pairs` (`latest_rate_source`). No command changed.
 - 2026-11-07 — #748 (FXR-021, SYN-034): `CurrencyError` gains `RateOutOfRange`, a rate above a trillion, refused by `record_currency_rate` and `update_currency_rate`.

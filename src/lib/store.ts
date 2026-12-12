@@ -360,16 +360,6 @@ export const useAppStore = create<AppState>((set, get) => {
           fetchAccounts();
           fetchFirstSteps();
         },
-        // SYN-064 — a bare marker: a run applied other devices' changes, so every
-        // cached slice is re-read.
-        SyncCompleted: () => {
-          fetchAssets();
-          fetchCategories();
-          fetchAccounts();
-          fetchReferenceCurrency();
-          fetchDemoState();
-          fetchFirstSteps();
-        },
         // DEM-011, ACC-041B — whether a demo is offered follows the portfolio's country.
         PortfolioCountryUpdated: fetchDemoState,
         // DEM-016 — the portfolio read changed: every cached slice is re-read from it.

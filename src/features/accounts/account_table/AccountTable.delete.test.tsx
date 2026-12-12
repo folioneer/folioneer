@@ -22,7 +22,6 @@ const summaries: AccountSummary[] = [
     total_global_value: 0,
     total_unrealized_pnl: null,
     ytd_performance_pct: null,
-    has_inconsistent_holding: false,
     outdated_price_count: 0,
     created_by: null,
   },

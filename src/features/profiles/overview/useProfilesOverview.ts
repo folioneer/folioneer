@@ -9,7 +9,7 @@ import { profileErrorToI18n } from "../shared/presenter";
 
 /**
  * PFL-055 — every profile with its own figures, read on mount and again whenever a profile,
- * an account, a transaction, a price or a rate changes, or a sync applied changes.
+ * an account, a transaction, a price or a rate changes.
  */
 export function useProfilesOverview() {
   const navigate = useNavigate();
@@ -40,8 +40,7 @@ export function useProfilesOverview() {
         type === "TransactionUpdated" ||
         type === "AssetPriceUpdated" ||
         type === "CurrencyRateUpdated" ||
-        type === "ReferenceCurrencyUpdated" ||
-        type === "SyncCompleted"
+        type === "ReferenceCurrencyUpdated"
       ) {
         void load();
       }

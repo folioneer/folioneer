@@ -11,7 +11,6 @@ import type {
   FeeGenerationError,
   FirstSteps,
   MigrationFailure,
-  PortfolioSyncError,
   PriceFreshness,
   PriceFreshnessError,
   ProfileList,
@@ -19,7 +18,6 @@ import type {
   ReferenceCurrency,
   Result,
   SessionRemoval,
-  SyncStatusView,
   WrapperLists,
 } from "@/bindings";
 import { commands, events } from "@/bindings";
@@ -27,20 +25,6 @@ import { commands, events } from "@/bindings";
 // MKT-211 — what this build can do, read once at start-up by the app store.
 export function getCapabilities(): Promise<Capabilities> {
   return commands.getCapabilities();
-}
-
-// SYN-063 — the shell indicator reads the sync status through its own gateway (F26).
-export function getSyncStatus(): Promise<Result<SyncStatusView, PortfolioSyncError>> {
-  return commands.getSyncStatus();
-}
-
-// SYN-064 — a run that applied changes or changed the device's state has completed.
-export function onSyncCompleted(callback: () => void): Promise<UnlistenFn> {
-  return events.event.listen((event) => {
-    if (event.payload.type === "SyncCompleted") {
-      callback();
-    }
-  });
 }
 
 // FST-010 — which first steps are done, read by the app store for the drawer and its page.
@@ -68,11 +52,11 @@ export function setProfileInUse(profileId: string): Promise<Result<null, Account
   return commands.setProfileInUse(profileId);
 }
 
-// PFL-034 — the profiles or their counts changed, here or by a sync (SYN-064).
+// PFL-034 — the profiles or their counts changed.
 export function onProfilesChanged(callback: () => void): Promise<UnlistenFn> {
   return events.event.listen((event) => {
     const type = event.payload.type;
-    if (type === "ProfileUpdated" || type === "AccountUpdated" || type === "SyncCompleted") {
+    if (type === "ProfileUpdated" || type === "AccountUpdated") {
       callback();
     }
   });
@@ -163,8 +147,6 @@ export const shellGateway = {
     return commands.applyDueFeeDeductions();
   },
 
-  getSyncStatus,
-  onSyncCompleted,
   getDemoState,
   getFirstSteps,
   leaveDemo,

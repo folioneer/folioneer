@@ -27,7 +27,7 @@ use folioneer_lib::context::sync::{
     SqliteSyncStateRepository, SyncFailure, SyncRun, SyncService, SyncStateRepository,
     DATA_FORMAT_VERSION,
 };
-use folioneer_lib::core::{Event, SideEffectEventBus};
+use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::infrastructure::change_recorder::ChangeRecorder;
 use folioneer_lib::use_cases::portfolio_sync::{
     PortfolioSyncDependencies, PortfolioSyncOrchestrator, ServicePortfolioSnapshot,
@@ -131,9 +131,7 @@ async fn build_ctx_on_bus(folder: &std::path::Path, bus: Arc<SideEffectEventBus>
         folder_store.clone(),
     ));
     let sync_service = Arc::new(
-        SyncService::new(state_repo.clone(), folder_store.clone())
-            .with_run(sync_run.clone())
-            .with_event_bus(bus),
+        SyncService::new(state_repo.clone(), folder_store.clone()).with_run(sync_run.clone()),
     );
     let snapshot = Arc::new(ServicePortfolioSnapshot::new(
         account_service.clone(),
@@ -228,8 +226,6 @@ async fn join_produces_a_byte_identical_portfolio() {
 
     let laptop_bus = Arc::new(SideEffectEventBus::new());
     let laptop = build_ctx_on_bus(dir.path(), laptop_bus.clone()).await;
-    // The bus delivers an event only to who was subscribed when it was published.
-    let mut laptop_events = laptop_bus.subscribe();
     laptop
         .orchestrator
         .enable_sync(
@@ -239,11 +235,6 @@ async fn join_produces_a_byte_identical_portfolio() {
         )
         .await
         .expect("SYN-014/036: a fresh Laptop must join and rebuild the shared portfolio");
-    assert_eq!(
-        laptop_events.drain(),
-        vec![Event::SyncCompleted],
-        "SYN-064: a join announces the rebuilt portfolio with one SyncCompleted"
-    );
 
     let desktop_accounts = desktop.account_service.get_all().await.unwrap();
     let laptop_accounts = laptop.account_service.get_all().await.unwrap();
@@ -775,82 +766,6 @@ async fn fee_catch_up_positions_converge_by_maximum() {
             .first()
             .map(|p| p.last_applied_period.clone()),
         "CFR-044: both devices must converge on the same maximum"
-    );
-}
-
-// TODO-020 / SYN-064 — a sync that catches up many records announces itself once, after the
-// apply commits: the number of events a subscriber sees does not grow with the number of
-// applied records.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_catch_up_sync_announces_itself_once_whatever_the_number_of_applied_records() {
-    const PRICE_COUNT: u32 = 1_500;
-    let dir = tempfile::tempdir().unwrap();
-    let desktop = build_ctx(dir.path()).await;
-    let (_, asset_id) = seed_small_portfolio(&desktop).await;
-    desktop
-        .orchestrator
-        .enable_sync(
-            dir.path().to_string_lossy().to_string(),
-            PASSPHRASE.into(),
-            "Desktop".into(),
-        )
-        .await
-        .expect("Desktop must enable as the first device");
-    let laptop_bus = Arc::new(SideEffectEventBus::new());
-    let laptop = build_ctx_on_bus(dir.path(), laptop_bus.clone()).await;
-    laptop
-        .orchestrator
-        .enable_sync(
-            dir.path().to_string_lossy().to_string(),
-            PASSPHRASE.into(),
-            "Laptop".into(),
-        )
-        .await
-        .expect("Laptop must join the shared portfolio");
-
-    // Desktop records weeks of daily prices while Laptop is away.
-    let first_day = chrono::NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
-    for offset in 0..PRICE_COUNT {
-        let date = first_day + chrono::Duration::days(i64::from(offset));
-        desktop
-            .asset_service
-            .record_asset_price(&asset_id, &date.to_string(), 100.0 + f64::from(offset))
-            .await
-            .unwrap();
-    }
-    desktop.orchestrator.sync_now().await.unwrap();
-
-    let seen = Arc::new(std::sync::Mutex::new(Vec::<Event>::new()));
-    let observer = {
-        let seen = seen.clone();
-        let mut events = laptop_bus.subscribe();
-        tokio::spawn(async move {
-            while let Some(event) = events.next().await {
-                seen.lock().unwrap().push(event);
-            }
-        })
-    };
-
-    let report = laptop.orchestrator.sync_now().await.unwrap();
-    assert!(
-        report.applied_changes >= PRICE_COUNT,
-        "precondition: Laptop must have applied every price, applied {}",
-        report.applied_changes
-    );
-    tokio::time::timeout(std::time::Duration::from_secs(2), async {
-        while seen.lock().unwrap().last() != Some(&Event::SyncCompleted) {
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("SYN-064: a sync that applied changes must raise SyncCompleted");
-    observer.abort();
-
-    let seen = seen.lock().unwrap();
-    assert_eq!(
-        (seen.len(), seen.last()),
-        (1, Some(&Event::SyncCompleted)),
-        "TODO-020: {PRICE_COUNT} applied records must reach subscribers as one SyncCompleted"
     );
 }
 
