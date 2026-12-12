@@ -6,6 +6,7 @@ import { CalcField } from "@/ui/components/field/CalcField";
 import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { DateField } from "@/ui/components/field/DateField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import type { PriceableAsset } from "../shared/types";
 import { usePriceModal } from "./usePriceModal";
 
@@ -32,7 +33,7 @@ export function PriceModal({
   onSubmitSuccess,
   onRecorded,
 }: PriceModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     assetId,
     date,
@@ -87,6 +88,12 @@ export function PriceModal({
     [isSubmitting, isFormValid, t, onClose, handleAddAnother],
   );
 
+  // F34 — the picker's entries by name.
+  const sortedAssets = useMemo(
+    () => sortedByName(assets, (a) => a.assetName, i18n.language),
+    [assets, i18n.language],
+  );
+
   return (
     <FormModal
       id="price-modal"
@@ -101,7 +108,7 @@ export function PriceModal({
         <ComboboxField
           id="price-modal-asset"
           label={t("price_modal.asset_label")}
-          items={assets}
+          items={sortedAssets}
           displayKey="assetName"
           idKey="assetId"
           value={assetId}

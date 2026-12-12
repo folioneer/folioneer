@@ -13,6 +13,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { TransferDestination, TransferTarget } from "../shared/types";
 import { type TransferEditMode, useTransfer } from "./useTransfer";
@@ -66,12 +67,12 @@ export function TransferModal({
   const accountOptions = useMemo(
     () => [
       ...(formData.toAccountId === "" ? [{ label: "", value: "" }] : []),
-      ...destinations.map((d) => ({
+      ...sortedByName(destinations, (d) => d.name, i18n.language).map((d) => ({
         label: t("transfer.account_option", { name: d.name, currency: d.currency }),
         value: d.id,
       })),
     ],
-    [destinations, formData.toAccountId, t],
+    [destinations, formData.toAccountId, t, i18n.language],
   );
 
   const held = formatQuantity(heldQuantity);

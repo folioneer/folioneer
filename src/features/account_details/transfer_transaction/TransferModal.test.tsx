@@ -74,8 +74,9 @@ const renderModal = () =>
 describe("TransferModal (TRF-051 to TRF-055)", () => {
   beforeEach(() => mockUseTransfer.mockReset());
 
-  // TRF-051 — the other accounts to choose from, an empty choice first while none is chosen.
-  it("offers the other accounts, none chosen by default", () => {
+  // TRF-051 — the other accounts to choose from, an empty choice first while none is chosen;
+  // #1074 — by name (F34).
+  it("offers the other accounts by name, none chosen by default", () => {
     mockUseTransfer.mockReturnValue(
       hookReturn({
         formData: { ...hookReturn().formData, toAccountId: "" },
@@ -85,7 +86,7 @@ describe("TransferModal (TRF-051 to TRF-055)", () => {
     );
     renderModal();
     const options = [...document.querySelectorAll("#transfer-to-account option")];
-    expect(options.map((o) => o.getAttribute("value"))).toEqual(["", "acc-wallet", "acc-usd"]);
+    expect(options.map((o) => o.getAttribute("value"))).toEqual(["", "acc-usd", "acc-wallet"]);
     expect(document.querySelector("#transfer-rate")).toBeNull();
   });
 

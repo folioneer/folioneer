@@ -10,6 +10,7 @@ import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { DateField } from "@/ui/components/field/DateField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import { FractionFields } from "../shared/fraction/FractionFields";
 import {
   fractionSoldMessage,
@@ -100,7 +101,7 @@ export function ShareExchangeModal({
 
   const items = useMemo(
     () =>
-      choices.map((a) => ({
+      sortedByName(choices, (a) => a.name, i18n.language).map((a) => ({
         id: a.id,
         label: t("share_exchange.asset_option", {
           name: a.name,
@@ -108,7 +109,7 @@ export function ShareExchangeModal({
           currency: a.currency,
         }),
       })),
-    [choices, t],
+    [choices, t, i18n.language],
   );
 
   const held = formatQuantity(heldQuantity);

@@ -8,6 +8,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { ManagementFeeHolding } from "./useManagementFee";
 import { useManagementFee } from "./useManagementFee";
@@ -49,9 +50,12 @@ export function ManagementFeeModal({
   const assetOptions = useMemo(
     () => [
       { label: t("management_fee.form_select_asset"), value: "" },
-      ...heldAssets.map((a) => ({ label: a.assetName, value: a.assetId })),
+      ...sortedByName(heldAssets, (a) => a.assetName, i18n.language).map((a) => ({
+        label: a.assetName,
+        value: a.assetId,
+      })),
     ],
-    [heldAssets, t],
+    [heldAssets, t, i18n.language],
   );
 
   const footer = useMemo(

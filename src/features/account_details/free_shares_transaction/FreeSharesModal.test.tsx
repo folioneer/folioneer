@@ -26,8 +26,8 @@ vi.mock("@/lib/logger", () => ({
 
 // ── Shared fixtures ────────────────────────────────────────────────────────────
 const heldAssets = [
-  { assetId: "asset-equity-1", assetName: "Apple Inc", assetCurrency: "EUR" },
   { assetId: "asset-equity-2", assetName: "Tesla Inc", assetCurrency: "USD" },
+  { assetId: "asset-equity-1", assetName: "apple Inc", assetCurrency: "EUR" },
 ];
 
 const TODAY = todayIso();
@@ -70,8 +70,11 @@ describe("FreeSharesModal (FSD-020/021/025)", () => {
   it("renders the asset selector with all held non-cash assets (FSD-020)", () => {
     render(<FreeSharesModal {...BASE_PROPS} />);
     expect(screen.getByTestId("free-shares-asset-select")).toBeInTheDocument();
-    expect(screen.getByText("Apple Inc")).toBeInTheDocument();
-    expect(screen.getByText("Tesla Inc")).toBeInTheDocument();
+    // F34 — by name, whatever the order given.
+    const options = Array.from(
+      (screen.getByTestId("free-shares-asset-select") as HTMLSelectElement).options,
+    );
+    expect(options.map((o) => o.value)).toEqual(["", "asset-equity-1", "asset-equity-2"]);
   });
 
   // FSD-020 — date field present with stable id (F25)

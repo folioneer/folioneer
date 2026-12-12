@@ -1,9 +1,11 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { JournalOperation, Transaction } from "@/bindings";
 import { accountMutationErrorToI18n } from "@/features/accounts/shared/presenter";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
 import { rowOperation, type TransactionRowViewModel, toTransactionRow } from "../shared/presenter";
@@ -11,6 +13,7 @@ import { rowOperation, type TransactionRowViewModel, toTransactionRow } from "..
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 
 export function useTransactionList() {
+  const { i18n } = useTranslation();
   const { accountId, assetId } = useParams({
     from: "/accounts/$accountId/transactions/$assetId",
   });
@@ -255,16 +258,19 @@ export function useTransactionList() {
     return map;
   }, [transactions]);
 
+  // F34 — both pickers by name.
   const assetOptions = useMemo(() => {
-    return assetIdsForAccount.map((id) => {
+    const options = assetIdsForAccount.map((id) => {
       const asset = assets.find((a) => a.id === id);
       return { value: id, label: asset?.name ?? id };
     });
-  }, [assetIdsForAccount, assets]);
+    return sortedByName(options, (option) => option.label, i18n.language);
+  }, [assetIdsForAccount, assets, i18n.language]);
 
   const accountOptions = useMemo(() => {
-    return accounts.map((a) => ({ value: a.id, label: a.name }));
-  }, [accounts]);
+    const options = accounts.map((a) => ({ value: a.id, label: a.name }));
+    return sortedByName(options, (option) => option.label, i18n.language);
+  }, [accounts, i18n.language]);
 
   return {
     selectedAccountId,

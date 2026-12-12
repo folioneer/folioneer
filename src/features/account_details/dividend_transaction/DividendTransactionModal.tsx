@@ -7,6 +7,7 @@ import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { DateField } from "@/ui/components/field/DateField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import type { DividendPayingAsset } from "./useDividendTransaction";
 import { useDividendTransaction } from "./useDividendTransaction";
 
@@ -31,7 +32,7 @@ export function DividendTransactionModal({
   onSubmitSuccess,
   onRecorded,
 }: DividendTransactionModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   useEffect(() => {
     logger.info("[DividendTransactionModal] mounted");
@@ -89,6 +90,12 @@ export function DividendTransactionModal({
     [isSubmitting, isFormValid, t, onClose, handleAddAnother],
   );
 
+  // F34 — the picker's entries by name.
+  const sortedAssets = useMemo(
+    () => sortedByName(heldAssets, (a) => a.assetName, i18n.language),
+    [heldAssets, i18n.language],
+  );
+
   return (
     <FormModal
       id="dividend-transaction-modal"
@@ -103,7 +110,7 @@ export function DividendTransactionModal({
         <ComboboxField
           id="dividend-trx-asset"
           label={t("dividend.form_asset_label")}
-          items={heldAssets}
+          items={sortedAssets}
           displayKey="assetName"
           idKey="assetId"
           value={formData.assetId}

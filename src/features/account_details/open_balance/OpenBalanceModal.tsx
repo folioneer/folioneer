@@ -8,6 +8,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { FormProblem } from "@/ui/components/modal/FormProblem";
+import { sortedByName } from "@/ui/format/choiceOptions";
 import { todayIso } from "@/ui/format/date";
 import { messageText } from "@/ui/format/i18n";
 import { useOpenBalance } from "./useOpenBalance";
@@ -33,7 +34,7 @@ export function OpenBalanceModal({
   assetName,
   onSubmitSuccess,
 }: OpenBalanceModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const assets = useAppStore((state) => state.assets);
 
   const {
@@ -81,7 +82,11 @@ export function OpenBalanceModal({
             id="ob-asset-select"
             label={t("transaction.form_asset_label")}
             // CSH-018/061 — Cash Assets are not eligible for OpeningBalance; suppress them.
-            items={assets.filter((a) => !a.is_archived && a.class !== "Cash")}
+            items={sortedByName(
+              assets.filter((a) => !a.is_archived && a.class !== "Cash"),
+              (a) => a.name,
+              i18n.language,
+            )}
             displayKey="name"
             idKey="id"
             value={formData.assetId}

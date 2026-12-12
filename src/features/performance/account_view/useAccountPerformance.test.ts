@@ -169,6 +169,27 @@ describe("useAccountPerformance — asset scope", () => {
     );
   });
 
+  // F34 — the asset picker by name, case ignored, whatever the core's order (ACD-033).
+  it("offers the holdings by name", async () => {
+    vi.mocked(gateway.accountPerformanceGateway.getAccountHoldings).mockResolvedValue({
+      status: "ok",
+      data: makeDetailsResponse({
+        holdings: [
+          makeHolding({ asset_id: "asset-z", asset_name: "Zebra" }),
+          makeHolding({ asset_id: "asset-a", asset_name: "apple" }),
+        ],
+      }),
+    });
+    const { result } = renderHook(() => useAccountPerformance("account-1"));
+
+    await waitFor(() =>
+      expect(result.current.assetOptions.map((option) => option.assetId)).toEqual([
+        "asset-a",
+        "asset-z",
+      ]),
+    );
+  });
+
   // TODO-020 / SYN-064 — changes applied from another device arrive as one SyncCompleted.
   it("re-fetches once when a sync completes", async () => {
     let capturedCallback: ((type: Event["type"]) => void) | null = null;
