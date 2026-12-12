@@ -94,9 +94,8 @@ describe("useCurrencyRatesView", () => {
     });
   });
 
-  // FXR-054/SYN-064 — a pair declared here announces itself; pairs and rates applied from
-  // another device arrive as one SyncCompleted per sync (TODO-020).
-  it("re-fetches pairs on CurrencyPairUpdated and once on SyncCompleted", async () => {
+  // FXR-026/054 — a rate or a pair recorded here announces itself.
+  it("re-fetches pairs and rates on CurrencyRateUpdated, and pairs on CurrencyPairUpdated", async () => {
     const { result } = renderHook(() => useCurrencyRatesView());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     act(() => result.current.selectPair("USD", "EUR"));
@@ -104,7 +103,7 @@ describe("useCurrencyRatesView", () => {
 
     vi.mocked(gateway.getCurrencyPairs).mockClear();
     vi.mocked(gateway.getCurrencyRates).mockClear();
-    act(() => eventCallback?.("SyncCompleted"));
+    act(() => eventCallback?.("CurrencyRateUpdated"));
     await waitFor(() => {
       expect(gateway.getCurrencyPairs).toHaveBeenCalledTimes(1);
       expect(gateway.getCurrencyRates).toHaveBeenCalledWith("USD", "EUR");

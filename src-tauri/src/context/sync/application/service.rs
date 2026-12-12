@@ -10,7 +10,7 @@ use crate::context::sync::domain::{
     SyncStatusView,
 };
 use crate::context::sync::error::SyncError;
-use crate::core::{Event, SideEffectEventBus, BACKEND};
+use crate::core::BACKEND;
 
 /// What the last run of this process left behind for `SyncStatus` (SYN-063): what needs
 /// attention and the roster it read. When the last successful sync ended is stored.
@@ -18,7 +18,6 @@ use crate::core::{Event, SideEffectEventBus, BACKEND};
 struct LastRun {
     failures: Vec<SyncFailure>,
     roster: Vec<RosterEntry>,
-    paused: bool,
     held_back_count: u32,
     notice_count: usize,
 }
@@ -28,7 +27,6 @@ pub struct SyncService {
     state_repo: Arc<dyn SyncStateRepository>,
     folder_store: Arc<dyn FolderStore>,
     sync_run: Option<Arc<SyncRun>>,
-    event_bus: Option<Arc<SideEffectEventBus>>,
     last_run: Mutex<Option<LastRun>>,
 }
 
@@ -42,15 +40,8 @@ impl SyncService {
             state_repo,
             folder_store,
             sync_run: None,
-            event_bus: None,
             last_run: Mutex::new(None),
         }
-    }
-
-    /// Attaches the bus `SyncCompleted` is raised on (SYN-064).
-    pub fn with_event_bus(mut self, event_bus: Arc<SideEffectEventBus>) -> Self {
-        self.event_bus = Some(event_bus);
-        self
     }
 
     /// Attaches the publish run `leave_sync` flushes unpublished changes through (SYN-082).
@@ -75,14 +66,10 @@ impl SyncService {
             .ok_or(SyncError::SyncDisabled)
     }
 
-    /// Keeps the run for `SyncStatus` (SYN-063/069) and raises `SyncCompleted` when the run
-    /// applied at least one change or left different failures, paused state, held-back count
-    /// or notice count than the previous one (SYN-064) — so a reset, a format gate, an
-    /// unavailable folder, a change held back or a notice reaches the shell without polling.
-    /// Held-back changes and notices that cannot be read keep the previous run's counts. A run
-    /// that ended without a failure is recorded as the last sync; a failed one is not a sync
-    /// (SYN-063), so the status the report carries back to the caller states the last
-    /// successful sync, not the attempt.
+    /// Keeps the run for `SyncStatus` (SYN-063/069). Held-back changes and notices that
+    /// cannot be read keep the previous run's counts. A run that ended without a failure is
+    /// recorded as the last sync; a failed one is not a sync (SYN-063), so the status the
+    /// report carries back to the caller states the last successful sync, not the attempt.
     pub async fn remember_run(&self, report: &mut SyncReport) {
         let pending = match self.fill_pending(&mut report.status).await {
             Ok(()) => Some((report.status.held_back_count, report.status.notices.len())),
@@ -93,7 +80,7 @@ impl SyncService {
         };
         // One lock for the read and the swap: a concurrent run cannot slip between them. The
         // block ends the lock before the awaits below.
-        let (previous, held_back_count, notice_count) = {
+        {
             let mut last_run = self.last_run.lock().unwrap_or_else(PoisonError::into_inner);
             let (held_back_count, notice_count) = pending
                 .or_else(|| {
@@ -102,21 +89,13 @@ impl SyncService {
                         .map(|run| (run.held_back_count, run.notice_count))
                 })
                 .unwrap_or_default();
-            let previous = last_run.replace(LastRun {
+            *last_run = Some(LastRun {
                 failures: report.failures.clone(),
                 roster: report.status.roster.clone(),
-                paused: report.status.paused,
                 held_back_count,
                 notice_count,
             });
-            (previous, held_back_count, notice_count)
-        };
-        let changed = previous.as_ref().is_none_or(|previous| {
-            previous.failures != report.failures
-                || previous.paused != report.status.paused
-                || previous.held_back_count != held_back_count
-                || previous.notice_count != notice_count
-        });
+        }
         let recorded = report.failures.is_empty()
             && self
                 .state_repo
@@ -128,19 +107,6 @@ impl SyncService {
         } else {
             self.last_sync().await
         };
-        if report.applied_changes > 0 || changed {
-            if let Some(bus) = &self.event_bus {
-                bus.publish(Event::SyncCompleted);
-            }
-        }
-    }
-
-    /// Raises `SyncCompleted` for a join (SYN-064): the rebuilt portfolio reaches every
-    /// view as one event, like a run that applied changes.
-    pub fn announce_join(&self) {
-        if let Some(bus) = &self.event_bus {
-            bus.publish(Event::SyncCompleted);
-        }
     }
 
     fn last_run(&self) -> Option<LastRun> {
@@ -274,8 +240,6 @@ mod tests {
     use super::*;
     use crate::context::sync::domain::MockFolderStore;
     use crate::context::sync::domain::MockSyncStateRepository;
-    use crate::context::sync::domain::{ConflictNotice, ConflictNoticeKind, HeldBackChange};
-    use crate::shared::domain::record_change::RecordKind;
 
     fn paused_device() -> SyncDevice {
         SyncDevice::restore(crate::context::sync::StoredDevice {
@@ -302,179 +266,6 @@ mod tests {
             completed_at: completed_at.into(),
             status: SyncStatus::for_device(&active_device(), None, vec![]),
         }
-    }
-
-    fn service_with_bus() -> (SyncService, Arc<SideEffectEventBus>) {
-        let bus = Arc::new(SideEffectEventBus::new());
-        let service = SyncService::new(
-            Arc::new(repository_remembering_syncs()),
-            Arc::new(MockFolderStore::new()),
-        )
-        .with_event_bus(Arc::clone(&bus));
-        (service, bus)
-    }
-
-    #[tokio::test]
-    async fn first_remembered_run_raises_sync_completed() {
-        let (service, bus) = service_with_bus();
-        let mut rx = bus.subscribe();
-
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:00Z"))
-            .await;
-
-        assert_eq!(rx.drain(), vec![Event::SyncCompleted]);
-    }
-
-    // SYN-064 — a join announces the rebuilt portfolio like a run that applied changes.
-    #[test]
-    fn announce_join_raises_sync_completed() {
-        let (service, bus) = service_with_bus();
-        let mut rx = bus.subscribe();
-
-        service.announce_join();
-
-        assert_eq!(rx.drain(), vec![Event::SyncCompleted]);
-    }
-
-    #[tokio::test]
-    async fn a_quiet_publish_after_an_identical_run_raises_nothing() {
-        let (service, bus) = service_with_bus();
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:00Z"))
-            .await;
-        let mut rx = bus.subscribe();
-
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:05Z"))
-            .await;
-
-        assert!(rx.drain().is_empty());
-    }
-
-    #[tokio::test]
-    async fn applied_changes_or_new_failures_raise_sync_completed() {
-        let (service, bus) = service_with_bus();
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:00Z"))
-            .await;
-        let mut rx = bus.subscribe();
-
-        let mut applied = quiet_report("2026-08-22T10:00:05Z");
-        applied.applied_changes = 1;
-        service.remember_run(&mut applied).await;
-        assert_eq!(rx.drain(), vec![Event::SyncCompleted]);
-
-        let mut failed = quiet_report("2026-08-22T10:00:10Z");
-        failed.failures = vec![SyncFailure::PortfolioReset];
-        service.remember_run(&mut failed).await;
-        assert_eq!(rx.drain(), vec![Event::SyncCompleted]);
-
-        // SYN-064A — the paused state alone differing is announced too.
-        let mut paused = quiet_report("2026-08-22T10:00:15Z");
-        paused.failures = vec![SyncFailure::PortfolioReset];
-        paused.status = SyncStatus::for_device(&paused_device(), None, vec![]);
-        service.remember_run(&mut paused).await;
-        assert_eq!(rx.drain(), vec![Event::SyncCompleted], "paused");
-    }
-
-    // #425 / SYN-064 — a sync that applied nothing but leaves a different number of changes
-    // held back, or of notices, than the previous one is announced: the indicator follows it.
-    #[tokio::test]
-    async fn a_new_held_back_count_or_notice_count_raises_sync_completed() {
-        let held_back: Arc<Mutex<Vec<HeldBackChange>>> = Arc::default();
-        let notices: Arc<Mutex<Vec<ConflictNotice>>> = Arc::default();
-        let mut state_repo = MockSyncStateRepository::new();
-        state_repo.expect_record_last_sync().returning(|_| Ok(()));
-        state_repo.expect_get_last_sync().returning(|| Ok(None));
-        let stored = Arc::clone(&held_back);
-        state_repo
-            .expect_list_held_back()
-            .returning(move || Ok(stored.lock().unwrap().clone()));
-        let stored = Arc::clone(&notices);
-        state_repo
-            .expect_list_undismissed_notices()
-            .returning(move || Ok(stored.lock().unwrap().clone()));
-        let bus = Arc::new(SideEffectEventBus::new());
-        let service = SyncService::new(Arc::new(state_repo), Arc::new(MockFolderStore::new()))
-            .with_event_bus(Arc::clone(&bus));
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:00Z"))
-            .await;
-        let mut rx = bus.subscribe();
-
-        held_back.lock().unwrap().push(HeldBackChange {
-            id: "held-1".into(),
-            origin_device_id: "laptop-device".into(),
-            sequence: 4,
-            payload: "{}".into(),
-            waiting_kind: RecordKind::Account,
-            waiting_identity: "account-1".into(),
-            held_since: "2026-08-22T10:00:05Z".into(),
-        });
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:05Z"))
-            .await;
-        assert_eq!(rx.drain(), vec![Event::SyncCompleted], "a change held back");
-
-        notices.lock().unwrap().push(ConflictNotice {
-            notice_id: "notice-1".into(),
-            kind: ConflictNoticeKind::OverruledEdit,
-            record_kind: RecordKind::Account,
-            record_identity: "account-1".into(),
-            record_label: "Savings".into(),
-            other_device_id: "laptop-device".into(),
-            other_device_name: "Laptop".into(),
-            raised_at: "2026-08-22T10:00:10Z".into(),
-        });
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:10Z"))
-            .await;
-        assert_eq!(rx.drain(), vec![Event::SyncCompleted], "a notice raised");
-
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:15Z"))
-            .await;
-        assert!(rx.drain().is_empty(), "nothing new");
-    }
-
-    // #425 — held-back changes or notices that cannot be read keep the previous run's counts:
-    // the failed read is not announced as a change.
-    #[tokio::test]
-    async fn an_unreadable_held_back_list_announces_nothing() {
-        let unreadable = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let mut state_repo = MockSyncStateRepository::new();
-        state_repo.expect_record_last_sync().returning(|_| Ok(()));
-        state_repo.expect_get_last_sync().returning(|| Ok(None));
-        state_repo
-            .expect_list_undismissed_notices()
-            .returning(|| Ok(vec![]));
-        let failing = Arc::clone(&unreadable);
-        state_repo.expect_list_held_back().returning(move || {
-            if failing.load(std::sync::atomic::Ordering::SeqCst) {
-                Err(SyncError::DatabaseError)
-            } else {
-                Ok(vec![])
-            }
-        });
-        let bus = Arc::new(SideEffectEventBus::new());
-        let service = SyncService::new(Arc::new(state_repo), Arc::new(MockFolderStore::new()))
-            .with_event_bus(Arc::clone(&bus));
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:00Z"))
-            .await;
-        let mut rx = bus.subscribe();
-
-        unreadable.store(true, std::sync::atomic::Ordering::SeqCst);
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:05Z"))
-            .await;
-        unreadable.store(false, std::sync::atomic::Ordering::SeqCst);
-        service
-            .remember_run(&mut quiet_report("2026-08-22T10:00:10Z"))
-            .await;
-
-        assert!(rx.drain().is_empty());
     }
 
     fn repository_remembering_syncs() -> MockSyncStateRepository {

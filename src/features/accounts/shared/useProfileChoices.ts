@@ -31,7 +31,7 @@ export function useProfileChoices(): { list: ProfileList | null; error: I18nMess
     };
     void load();
     const unlisten = accountGateway.subscribeToEvents((type) => {
-      if (type === "ProfileUpdated" || type === "SyncCompleted") void load();
+      if (type === "ProfileUpdated") void load();
     });
     return () => {
       isMounted = false;

@@ -32,7 +32,7 @@ export function useReceivableAssets(enabled: boolean): ReceivableAsset[] {
     if (!enabled) return;
     void load();
     const unlisten = accountDetailsGateway.subscribeToEvents((type) => {
-      if (type === "AssetUpdated" || type === "SyncCompleted") void load();
+      if (type === "AssetUpdated") void load();
     });
     return () => {
       void unlisten.then((stop) => stop());

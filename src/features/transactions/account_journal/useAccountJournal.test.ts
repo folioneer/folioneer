@@ -367,15 +367,6 @@ describe("useAccountJournal", () => {
     );
   });
 
-  it("re-fetches once when a sync completes", async () => {
-    renderHook(() => useAccountJournal());
-    await act(async () => {});
-    await act(async () => {
-      eventCallback?.("SyncCompleted");
-    });
-    expect(mockGetJournal).toHaveBeenCalledTimes(2);
-  });
-
   it("surfaces an i18n error when the load fails", async () => {
     mockGetJournal.mockResolvedValue({ status: "error", error: { code: "DatabaseError" } });
     const { result } = renderHook(() => useAccountJournal());

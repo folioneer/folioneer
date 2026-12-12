@@ -160,8 +160,7 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
     };
   }, [scope.accountId, showSnackbar, t]);
 
-  // Re-fetch on data mutations, mirroring the per-account page (PRF-060 / MKT-181), and
-  // once on SyncCompleted for everything a sync applied (SYN-064).
+  // Re-fetch on data mutations, mirroring the per-account page (PRF-060 / MKT-181).
   useEffect(() => {
     const unlistenPromise = globalPerformanceGateway.subscribeToEvents((type) => {
       if (type === "AssetPriceUpdated" && useAppStore.getState().priceFetch.active) {
@@ -174,8 +173,7 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
         type === "AssetPriceFetchCompleted" ||
         type === "AccountUpdated" ||
         // PFL-050 — another profile in use: its accounts' figures are read.
-        type === "ProfileUpdated" ||
-        type === "SyncCompleted"
+        type === "ProfileUpdated"
       ) {
         fetchPerformance();
       }

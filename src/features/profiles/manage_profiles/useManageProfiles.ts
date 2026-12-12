@@ -10,7 +10,7 @@ type NameDialog = { open: false } | { open: true; profile: Profile | null };
 
 /**
  * PFL-023 / PFL-030 / PFL-040 — the Profiles dialog: every profile with its account count,
- * read when it opens and again on `ProfileUpdated`, `AccountUpdated` and `SyncCompleted`.
+ * read when it opens and again on `ProfileUpdated` and `AccountUpdated`.
  */
 export function useManageProfiles(isOpen: boolean) {
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
@@ -39,7 +39,7 @@ export function useManageProfiles(isOpen: boolean) {
     void load();
     const unlisten = profileGateway.subscribeToEvents((type) => {
       if (!isMounted) return;
-      if (type === "ProfileUpdated" || type === "AccountUpdated" || type === "SyncCompleted") {
+      if (type === "ProfileUpdated" || type === "AccountUpdated") {
         void load();
       }
     });

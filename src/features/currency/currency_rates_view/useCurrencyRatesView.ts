@@ -81,15 +81,10 @@ export function useCurrencyRatesView(): UseCurrencyRatesViewResult {
     void fetchPairs();
   }, [fetchPairs]);
 
-  // FXR-026/037/054 — re-fetch when a rate or a pair is recorded/updated/deleted
-  // here, and once when a sync applied changes from another device (SYN-064).
+  // FXR-026/037/054 — re-fetch when a rate or a pair is recorded/updated/deleted.
   useEffect(() => {
     const unlistenPromise = subscribeToEvents((type) => {
-      if (
-        type === "CurrencyRateUpdated" ||
-        type === "CurrencyPairUpdated" ||
-        type === "SyncCompleted"
-      ) {
+      if (type === "CurrencyRateUpdated" || type === "CurrencyPairUpdated") {
         void fetchPairs();
         setSelectedPair((current) => {
           if (current) void fetchRates(current.fromCurrency, current.toCurrency);

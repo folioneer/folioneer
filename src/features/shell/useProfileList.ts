@@ -7,8 +7,8 @@ import { profileErrorToI18n } from "./shared/presenter";
 
 /**
  * #768 / #770 — the profiles and the one in use, for the sidebar's "Profiles" entry and the
- * agent's connection dialog; read again when the profiles change (PFL-034) or a sync applied
- * changes. `list` is null until read, or when they cannot be; `error` then says why (F27).
+ * agent's connection dialog; read again when the profiles change (PFL-034). `list` is null
+ * until read, or when they cannot be; `error` then says why (F27).
  */
 export function useProfileList(): { list: ProfileList | null; error: I18nMessage | null } {
   const [list, setList] = useState<ProfileList | null>(null);

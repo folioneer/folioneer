@@ -1,15 +1,15 @@
 use crate::{
     agent_connection,
-    context::{account, account_import, asset, currency, sync},
+    context::{account, account_import, asset, currency},
     core::{logger, Event},
     demo,
     use_cases::{
         account_creation, account_deletion, account_details, account_performance, account_summary,
         archive_asset, asset_price_fetch, asset_web_lookup, capabilities, csv_import, data_export,
         delete_asset, fee_generation, first_steps, global_performance, holding_transaction,
-        portfolio_sync, price_fetch_failures, price_freshness, price_history_backfill,
-        price_provider_choice, rate_history_backfill, rate_refresh, scheduled_fetch,
-        share_exchange, transfer, update_checker,
+        price_fetch_failures, price_freshness, price_history_backfill, price_provider_choice,
+        rate_history_backfill, rate_refresh, scheduled_fetch, share_exchange, transfer,
+        update_checker,
     },
 };
 
@@ -85,22 +85,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<csv_import::RowStatus>()
         .typ::<csv_import::RowReason>()
         .typ::<csv_import::PreviewCounts>()
-        // ----- sync BC (SYN/CFR) -----
-        .typ::<sync::SyncFolderState>()
-        .typ::<sync::FolderProblem>()
-        .typ::<sync::SyncStatus>()
-        .typ::<sync::RosterEntry>()
-        .typ::<sync::ConflictNotice>()
-        .typ::<sync::ConflictNoticeKind>()
-        .typ::<crate::shared::domain::RecordKind>()
-        .typ::<sync::SyncFailure>()
-        .typ::<sync::InconsistentHolding>()
-        .typ::<sync::HoldingInconsistency>()
-        .typ::<sync::SyncReport>()
-        .typ::<sync::SyncError>()
-        // ----- use cases -----
-        .typ::<portfolio_sync::PortfolioSyncError>()
-        .typ::<portfolio_sync::PortfolioSyncTask>()
         .typ::<archive_asset::ArchiveAssetTask>()
         .typ::<archive_asset::ArchiveAssetError>()
         .typ::<delete_asset::DeleteAssetTask>()
@@ -218,19 +202,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             csv_import::read_import_file,
             csv_import::preview_import,
             csv_import::confirm_import,
-            // ----- sync BC (SYN/CFR) -----
-            sync::pause_sync,
-            sync::leave_sync,
-            sync::rename_sync_device,
-            sync::dismiss_conflict_notice,
-            // ----- use cases -----
-            portfolio_sync::inspect_sync_folder,
-            portfolio_sync::enable_sync,
-            portfolio_sync::start_sync_over,
-            portfolio_sync::change_sync_folder,
-            portfolio_sync::sync_now,
-            portfolio_sync::resume_sync,
-            portfolio_sync::get_sync_status,
             archive_asset::archive_asset,
             delete_asset::delete_asset,
             holding_transaction::open_holding,

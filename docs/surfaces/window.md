@@ -212,13 +212,6 @@ No E2E screenshot yet: the General section of the Settings dialog.
 - Rules: FXR-129 to FXR-131, ACC-041A, ACC-041E; the countries in the account form's order
   (ACC-045).
 
-## sync-section
-
-- Mocks: #569 `569/` (sync off, on, scrolled).
-- Rules: SYN-010 to SYN-019, SYN-053, SYN-054, SYN-061, SYN-063, SYN-066, SYN-069 to
-  SYN-075.
-- Variant: `sync-rename-over-settings` (#569 `569/`, the rename).
-
 ## profiles
 
 No E2E screenshot yet: the profile switcher in the header and the profiles overview.

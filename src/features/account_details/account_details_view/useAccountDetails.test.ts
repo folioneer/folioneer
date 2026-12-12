@@ -158,7 +158,6 @@ const makeHolding = (overrides: Partial<HoldingDetail> = {}): HoldingDetail => (
   note_alarm_triggered: false,
   current_value: null,
   weight_pct: null,
-  inconsistency: null,
   period_performance: {
     ytd: null,
     one_year: null,
@@ -329,8 +328,7 @@ describe("useAccountDetails — market price events (MKT)", () => {
     expect(mockGetAccountDetails.mock.calls.length).toBeGreaterThan(firstCallCount);
   });
 
-  // ACC-021/SYN-064 — the header renders the account's name, so a rename — local or
-  // applied from another device — re-fetches the view.
+  // ACC-021 — the header renders the account's name, so a rename re-fetches the view.
   it("re-fetches when AccountUpdated is received", async () => {
     let capturedCallback: ((type: string) => void) | null = null;
     const { accountDetailsGateway } = await import("../gateway");
@@ -353,9 +351,8 @@ describe("useAccountDetails — market price events (MKT)", () => {
     expect(mockGetAccountDetails.mock.calls.length).toBeGreaterThan(firstCallCount);
   });
 
-  // HNO-020/SYN-064 — a note written here announces itself; changes applied from another
-  // device arrive as one SyncCompleted per sync (TODO-020).
-  it("HNO-020/SYN-064 — re-fetches on HoldingNoteUpdated and once on SyncCompleted", async () => {
+  // HNO-020 — a note written here announces itself.
+  it("HNO-020 — re-fetches on HoldingNoteUpdated", async () => {
     let capturedCallback: ((type: string) => void) | null = null;
     const { accountDetailsGateway } = await import("../gateway");
     (accountDetailsGateway.subscribeToEvents as ReturnType<typeof vi.fn>).mockImplementation(
@@ -371,15 +368,9 @@ describe("useAccountDetails — market price events (MKT)", () => {
     const firstCallCount = mockGetAccountDetails.mock.calls.length;
 
     await act(async () => {
-      capturedCallback?.("SyncCompleted");
-    });
-    expect(mockGetAccountDetails.mock.calls.length).toBe(firstCallCount + 1);
-
-    const afterSync = mockGetAccountDetails.mock.calls.length;
-    await act(async () => {
       capturedCallback?.("HoldingNoteUpdated");
     });
-    expect(mockGetAccountDetails.mock.calls.length).toBeGreaterThan(afterSync);
+    expect(mockGetAccountDetails.mock.calls.length).toBeGreaterThan(firstCallCount);
 
     // FXR-056 — a pair removed elsewhere takes its rates with it; the valuation must follow.
     const afterNote = mockGetAccountDetails.mock.calls.length;

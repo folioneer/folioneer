@@ -16,14 +16,13 @@ import { PortfolioCountrySection } from "./portfolio_country/PortfolioCountrySec
 import { PriceProviderSection } from "./price_provider/PriceProviderSection";
 import { ReferenceCurrencySection } from "./reference_currency/ReferenceCurrencySection";
 import { ScheduledFetchSection } from "./scheduled_fetch/ScheduledFetchSection";
-import { SyncSection } from "./sync/SyncSection";
 import { useSettings } from "./useSettings";
 import { WelcomeEntry } from "./welcome_entry/WelcomeEntry";
 import { YourDataSection } from "./your_data/YourDataSection";
 
-type SettingsSection = "general" | "prices" | "sync" | "agents" | "your_data";
+type SettingsSection = "general" | "prices" | "agents" | "your_data";
 
-const SECTIONS: SettingsSection[] = ["general", "prices", "sync", "agents", "your_data"];
+const SECTIONS: SettingsSection[] = ["general", "prices", "agents", "your_data"];
 
 /** The section a caller asks for, General when it names none of them. */
 function sectionOf(asked: string | undefined): SettingsSection {
@@ -139,7 +138,6 @@ function SettingsContent({
         <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
           {section === "general" && <GeneralSection onClose={onClose} />}
           {section === "prices" && <PricesSection />}
-          {section === "sync" && <SyncSection />}
           {section === "agents" && <AgentsAllowedSetting />}
           {section === "your_data" && (
             <>

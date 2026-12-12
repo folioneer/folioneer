@@ -1,4 +1,4 @@
-import { AlertTriangle, Bot, ChevronRight, Edit2, Trash2, X } from "lucide-react";
+import { Bot, ChevronRight, Edit2, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AgentRecording } from "@/bindings";
@@ -129,16 +129,6 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
             >
               <Bot size={14} aria-hidden="true" />
             </span>
-          )}
-          {/* SYN-040 — the account holds an inconsistent holding after a merge */}
-          {account.has_inconsistent_holding && (
-            <AlertTriangle
-              id={`account-inconsistent-${account.id}`}
-              size={14}
-              className="shrink-0 text-m3-error"
-              role="img"
-              aria-label={t("account.inconsistent_holding")}
-            />
           )}
           <ChevronRight
             size={14}

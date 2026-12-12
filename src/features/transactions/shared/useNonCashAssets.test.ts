@@ -63,7 +63,7 @@ describe("useNonCashAssets", () => {
 
     mockGetNonCash.mockRejectedValueOnce(new Error("down"));
     await act(async () => {
-      eventCallback?.("SyncCompleted");
+      eventCallback?.("AssetUpdated");
     });
     expect(mockLogError).toHaveBeenCalledTimes(2);
   });

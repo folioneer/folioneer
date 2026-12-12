@@ -55,7 +55,6 @@ describe("usePriceFreshness (MKT-202/203)", () => {
     "AssetPriceFetchCompleted",
     "AssetPriceUpdated",
     "TransactionUpdated",
-    "SyncCompleted",
   ] as const)("MKT-203: reads again on %s", async (type) => {
     renderHook(() => usePriceFreshness());
     await waitFor(() => expect(gateway.getPriceFreshness).toHaveBeenCalledTimes(1));

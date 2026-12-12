@@ -16,7 +16,7 @@ export interface UsePriceFreshnessResult {
 /**
  * MKT-202/203 — the header's price item: reads the two figures on mount and again after
  * whatever changes them — a completed fetch task, a price recorded outside one, a
- * transaction changing what is held, a sync that applied changes.
+ * transaction changing what is held.
  */
 export function usePriceFreshness(): UsePriceFreshnessResult {
   const [freshness, setFreshness] = useState<PriceFreshness | null>(null);
@@ -43,8 +43,7 @@ export function usePriceFreshness(): UsePriceFreshnessResult {
         type === "AssetPriceUpdated" ||
         type === "TransactionUpdated" ||
         // PFL-050 — another profile in use: its accounts' figures are read.
-        type === "ProfileUpdated" ||
-        type === "SyncCompleted"
+        type === "ProfileUpdated"
       ) {
         void refresh();
       }

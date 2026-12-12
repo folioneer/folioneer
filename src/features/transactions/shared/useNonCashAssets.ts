@@ -32,7 +32,7 @@ export function useNonCashAssets(): Asset[] {
   useEffect(() => {
     load();
     const unlistenPromise = transactionGateway.subscribeToEvents((type) => {
-      if (type === "AssetUpdated" || type === "SyncCompleted") load();
+      if (type === "AssetUpdated") load();
     });
     return () => {
       void unlistenPromise.then((unlisten) => unlisten());

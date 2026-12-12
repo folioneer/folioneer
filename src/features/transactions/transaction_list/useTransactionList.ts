@@ -192,11 +192,10 @@ export function useTransactionList() {
     [selectedAccountId, selectedAssetId, sortDirection, fetchTransactions],
   );
 
-  // Re-fetch on TransactionUpdated so a correction/move reflects without a navigate-away,
-  // and once on SyncCompleted for everything a sync applied (SYN-064).
+  // Re-fetch on TransactionUpdated so a correction/move reflects without a navigate-away.
   useEffect(() => {
     const unlistenPromise = transactionGateway.subscribeToEvents((type) => {
-      if (type === "TransactionUpdated" || type === "SyncCompleted") {
+      if (type === "TransactionUpdated") {
         refreshTransactions();
       }
     });

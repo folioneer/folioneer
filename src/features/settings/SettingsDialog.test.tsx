@@ -42,9 +42,6 @@ vi.mock("./welcome_entry/WelcomeEntry", () => ({
 vi.mock("./first_steps_entry/FirstStepsEntry", () => ({
   FirstStepsEntry: () => <div data-testid="first-steps-entry-mounted" />,
 }));
-vi.mock("./sync/SyncSection", () => ({
-  SyncSection: () => <div data-testid="sync-section-mounted" />,
-}));
 vi.mock("./your_data/YourDataSection", () => ({
   YourDataSection: () => <div id="your-data-section" />,
 }));
@@ -164,12 +161,17 @@ describe("SettingsDialog", () => {
     expect(screen.queryByTestId("scheduled-fetch-section-mounted")).toBeNull();
   });
 
-  it("holds the whole of sync in its Sync section", () => {
+  // #1077 — Settings offers these four sections, none of them about sync.
+  it("offers no sync section", () => {
     render(<SettingsDialog isOpen onClose={vi.fn()} />);
 
-    open("settings-section-sync");
-
-    expect(screen.getByTestId("sync-section-mounted")).toBeInTheDocument();
+    const sections = Array.from(document.querySelectorAll("nav button")).map((button) => button.id);
+    expect(sections).toEqual([
+      "settings-section-general",
+      "settings-section-prices",
+      "settings-section-agents",
+      "settings-section-your_data",
+    ]);
   });
 
   it("closes from its button", () => {

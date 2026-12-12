@@ -95,9 +95,7 @@ export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountD
   // ACD-039/040/MKT-036/FXR-036/FEE-064/HNO-020 — re-fetch on AccountUpdated (the
   // header renders the account's own name), TransactionUpdated, AssetUpdated,
   // AssetPriceUpdated, CurrencyRateUpdated, CurrencyPairUpdated (a removed pair
-  // takes its rates with it), FeeScheduleUpdated, or HoldingNoteUpdated — each
-  // raised by a local write — and once on SyncCompleted, the single event a sync
-  // raises for everything it applied (SYN-064).
+  // takes its rates with it), FeeScheduleUpdated, or HoldingNoteUpdated.
   useEffect(() => {
     const unlistenPromise = accountDetailsGateway.subscribeToEvents((type) => {
       // MKT-181 — while a bulk price fetch runs, per-asset AssetPriceUpdated
@@ -114,8 +112,7 @@ export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountD
         type === "CurrencyRateUpdated" ||
         type === "CurrencyPairUpdated" ||
         type === "FeeScheduleUpdated" ||
-        type === "HoldingNoteUpdated" ||
-        type === "SyncCompleted"
+        type === "HoldingNoteUpdated"
       ) {
         fetchDetails();
       }

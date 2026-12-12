@@ -9,9 +9,7 @@ import {
   type DemoError,
   type ExportFormat,
   type ExportReport,
-  events,
   type FetchAllAssetPricesError,
-  type PortfolioSyncError,
   type PriceProviderChoice,
   type PriceProviderChoiceError,
   type RateHistoryBackfillError,
@@ -19,18 +17,13 @@ import {
   type Result,
   type ScheduledFetchError,
   type ScheduledFetchStatus,
-  type SyncError,
-  type SyncFolderState,
-  type SyncReportView,
-  type SyncStatusView,
   type WrapperLists,
 } from "../../bindings";
 
 /**
- * Gateway for the Settings feature's scheduled-fetch (SPF-010–061) and sync
- * (SYN) commands. Centralizes all Tauri command calls for the feature (the only
- * file allowed to touch `commands.*`, F3). Each function is a pass-through
- * (F27) matching the `bindings.ts` signature.
+ * Gateway for the Settings feature's commands. Centralizes all Tauri command calls for
+ * the feature (the only file allowed to touch `commands.*`, F3). Each function is a
+ * pass-through (F27) matching the `bindings.ts` signature.
  */
 export async function getPriceProviderChoice(): Promise<PriceProviderChoice> {
   return await commands.getPriceProviderChoice();
@@ -58,79 +51,6 @@ export async function getScheduledFetchStatus(): Promise<
   Result<ScheduledFetchStatus, ScheduledFetchError>
 > {
   return await commands.getScheduledFetchStatus();
-}
-
-export async function inspectSyncFolder(
-  folder: string,
-): Promise<Result<SyncFolderState, PortfolioSyncError>> {
-  return await commands.inspectSyncFolder(folder);
-}
-
-export async function enableSync(
-  folder: string,
-  passphrase: string,
-  deviceName: string,
-): Promise<Result<SyncStatusView, PortfolioSyncError>> {
-  return await commands.enableSync(folder, passphrase, deviceName);
-}
-
-export async function startSyncOver(
-  folder: string,
-  passphrase: string,
-  deviceName: string,
-): Promise<Result<SyncStatusView, PortfolioSyncError>> {
-  return await commands.startSyncOver(folder, passphrase, deviceName);
-}
-
-export async function leaveSync(): Promise<Result<null, SyncError>> {
-  return await commands.leaveSync();
-}
-
-export async function syncNow(): Promise<Result<SyncReportView, PortfolioSyncError>> {
-  return await commands.syncNow();
-}
-
-export async function pauseSync(): Promise<Result<SyncStatusView, SyncError>> {
-  return await commands.pauseSync();
-}
-
-export async function resumeSync(): Promise<Result<SyncReportView, PortfolioSyncError>> {
-  return await commands.resumeSync();
-}
-
-// SYN-064 — a sync announces itself once, by `SyncCompleted`; the returned function stops listening.
-export async function onSyncCompleted(callback: () => void): Promise<() => void> {
-  return events.event.listen((event) => {
-    if (event.payload.type === "SyncCompleted") callback();
-  });
-}
-
-export async function getSyncStatus(): Promise<Result<SyncStatusView, PortfolioSyncError>> {
-  return await commands.getSyncStatus();
-}
-
-export async function renameSyncDevice(
-  deviceName: string,
-): Promise<Result<SyncStatusView, SyncError>> {
-  return await commands.renameSyncDevice(deviceName);
-}
-
-export async function changeSyncFolder(
-  folder: string,
-): Promise<Result<SyncStatusView, PortfolioSyncError>> {
-  return await commands.changeSyncFolder(folder);
-}
-
-export async function dismissConflictNotice(noticeId: string): Promise<Result<null, SyncError>> {
-  return await commands.dismissConflictNotice(noticeId);
-}
-
-/**
- * D11 — the native folder picker only fills the folder field; the chosen path
- * is validated by `inspectSyncFolder` like a typed one. `null` when cancelled.
- */
-export async function pickSyncFolder(): Promise<string | null> {
-  return await open({ directory: true, multiple: false });
 }
 
 // #509 (the validated mock) — the folder an export is written into; `null` when the picker is closed.
@@ -168,18 +88,6 @@ export const settingsGateway = {
   getAgentConnectionState,
   setAgentsAllowed,
   getScheduledFetchStatus,
-  inspectSyncFolder,
-  enableSync,
-  startSyncOver,
-  leaveSync,
-  syncNow,
-  pauseSync,
-  resumeSync,
-  getSyncStatus,
-  renameSyncDevice,
-  changeSyncFolder,
-  dismissConflictNotice,
-  pickSyncFolder,
   pickExportFolder,
   exportPortfolio,
   openDemo,

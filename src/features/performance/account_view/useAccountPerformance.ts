@@ -97,7 +97,7 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
         setViewMode(resolveViewMode(getPerfViewMode(accountId)));
         // PRF-015 — the year selector starts on the most recent year of the monthly data,
         // and keeps the year the user chose when a later fetch for the same account still
-        // carries it: a price update, a sync or another asset scope must not move the
+        // carries it: a price update or another asset scope must not move the
         // table back to the current year. Another account opens on its own default.
         const years = result.data.monthly.map((row) => row.year);
         const latest = years.reduce<number | null>(
@@ -170,8 +170,7 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
         type === "TransactionUpdated" ||
         type === "AssetPriceUpdated" ||
         type === "AssetPriceFetchCompleted" ||
-        type === "AccountUpdated" ||
-        type === "SyncCompleted"
+        type === "AccountUpdated"
       ) {
         fetchPerformance();
       }

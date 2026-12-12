@@ -92,11 +92,10 @@ export function useAccountJournal() {
     fetchJournal();
   }, [accountId, fetchJournal]);
 
-  // Re-fetch on TransactionUpdated so an edit/delete reflects without navigating away,
-  // and once on SyncCompleted for everything a sync applied (SYN-064).
+  // Re-fetch on TransactionUpdated so an edit/delete reflects without navigating away.
   useEffect(() => {
     const unlistenPromise = transactionGateway.subscribeToEvents((type) => {
-      if (type === "TransactionUpdated" || type === "SyncCompleted") {
+      if (type === "TransactionUpdated") {
         fetchJournal();
       }
     });

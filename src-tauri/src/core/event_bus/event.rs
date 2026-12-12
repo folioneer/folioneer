@@ -63,11 +63,6 @@ pub enum Event {
     HoldingNoteUpdated,
     /// A fee schedule was created, updated, paused, reactivated, or deleted (FEE-064).
     FeeScheduleUpdated,
-    /// A sync run completed — automatic, launch, `sync_now`, or `resume_sync` — that applied
-    /// at least one change or whose failures/paused state changed since the previous run
-    /// (SYN-063/064). A bare marker: the frontend treats it as a global refresh and re-reads
-    /// `get_sync_status`.
-    SyncCompleted,
     /// The agent connection changed: the setting, a request waiting for the owner's answer,
     /// a session opened or ended, a tool called (AGT-036). A bare marker: the frontend
     /// re-reads `get_agent_connection_state`.
@@ -165,14 +160,14 @@ pub struct PriceMovementRow {
 mod tests {
     use super::*;
 
-    // SYN-064/D10 — SyncCompleted serializes with the `#[serde(tag = "type")]` discriminator
-    // this enum already uses for every other variant, and carries no payload.
+    // AGT-036 — a bare marker serializes with the `#[serde(tag = "type")]` discriminator
+    // every variant uses, and carries no payload.
     #[test]
-    fn sync_completed_serializes_with_its_type_tag() {
-        let value = serde_json::to_value(Event::SyncCompleted).unwrap();
+    fn a_bare_marker_serializes_with_its_type_tag() {
+        let value = serde_json::to_value(Event::AgentConnectionChanged).unwrap();
         assert_eq!(
             value.get("type").and_then(|t| t.as_str()),
-            Some("SyncCompleted")
+            Some("AgentConnectionChanged")
         );
         assert_eq!(value.as_object().map(|fields| fields.len()), Some(1));
     }

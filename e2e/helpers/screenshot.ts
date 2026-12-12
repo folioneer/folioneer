@@ -52,12 +52,10 @@ export async function captureScreen(name: string): Promise<void> {
 }
 
 // Text the app shows that changes between runs without any change to the screen: the
-// application's version (a release changes it, and its wider digits move the sync
-// page's columns — 0.46 % of the screen on the release of v0.12.0, PR #321) and the
-// sync folder a run creates under a random temporary name. Each is replaced by one
-// fixed placeholder for the capture, then given back its text. Their font, colour and
-// place are still compared; their own width is not, so a folder path that wraps is not.
-const CHANGING_TEXT_IDS = ["sidebar-version", "sync-status-app-version", "sync-status-folder"];
+// application's version (a release changes it — PR #321). It is replaced by one fixed
+// placeholder for the capture, then given back its text. Its font, colour and place are
+// still compared; its own width is not.
+const CHANGING_TEXT_IDS = ["sidebar-version"];
 
 async function maskChangingText(masked: boolean): Promise<void> {
   await browser.execute(

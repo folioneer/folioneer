@@ -68,7 +68,7 @@ export function useAccountSummaries(holder: string | null = null): UseAccountSum
   // covers value drift from manual price entries + auto-fetch (MKT-036);
   // AssetUpdated covers asset currency changes that flip the same-currency filter;
   // CurrencyRateUpdated / CurrencyPairUpdated move the converted values and the
-  // portfolio total (ACC-033); SyncCompleted covers everything a sync applied (SYN-064).
+  // portfolio total (ACC-033).
   useEffect(() => {
     const unlistenPromise = accountGateway.subscribeToEvents((type) => {
       // MKT-181 — coalesce per-asset events while a bulk price fetch runs.
@@ -85,8 +85,7 @@ export function useAccountSummaries(holder: string | null = null): UseAccountSum
         type === "AssetPriceFetchCompleted" ||
         type === "TransactionUpdated" ||
         // PFL-050 — another profile in use: its accounts' figures are read.
-        type === "ProfileUpdated" ||
-        type === "SyncCompleted"
+        type === "ProfileUpdated"
       ) {
         fetchSummaries();
       }
