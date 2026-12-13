@@ -132,7 +132,8 @@ async fn portfolio_of_the_release_before(
 
 async fn opens_with_everything_but_sync(seeds: &[&'static str], rows_of_sync: usize) {
     let folder = tempfile::tempdir().unwrap();
-    let mut expected = portfolio_of_the_release_before(folder.path(), seeds).await;
+    let written = portfolio_of_the_release_before(folder.path(), seeds).await;
+    let mut expected = written.clone();
     let mut held_by_sync = 0;
     for table in SYNC_TABLES {
         let (_, rows) = expected.remove(table).expect(table);
@@ -151,6 +152,26 @@ async fn opens_with_everything_but_sync(seeds: &[&'static str], rows_of_sync: us
     let opened = Database::new(folder.path().to_path_buf()).await.unwrap();
 
     assert_eq!(contents(&opened.pool).await, expected);
+    assert_eq!(copy_before_the_update(folder.path()).await, written);
+}
+
+/// What the one copy made before the update holds.
+async fn copy_before_the_update(folder: &Path) -> BTreeMap<String, (String, Vec<String>)> {
+    let copies: Vec<_> = std::fs::read_dir(folder.join("backups"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(copies.len(), 1, "{copies:?}");
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(
+            SqliteConnectOptions::new()
+                .filename(&copies[0])
+                .read_only(true),
+        )
+        .await
+        .unwrap();
+    contents(&pool).await
 }
 
 // #1080 — sync was never set up: its empty tables go, nothing else moves.
@@ -159,8 +180,9 @@ async fn a_portfolio_that_never_synced_opens_with_all_it_held() {
     opens_with_everything_but_sync(&[PORTFOLIO], 0).await;
 }
 
-// #1080 — sync was set up: what it noted goes with its tables, the portfolio stays.
+// #1080, UPD-S4, UPD-015 — sync was set up: what it noted goes with its tables and is left
+// in the copy made before the update alone, the portfolio stays.
 #[tokio::test]
-async fn a_portfolio_that_was_synced_opens_with_all_it_held() {
+async fn upd_s4_a_portfolio_that_was_synced_opens_with_all_it_held() {
     opens_with_everything_but_sync(&[PORTFOLIO, SYNC_CONFIGURED], SYNC_TABLES.len()).await;
 }

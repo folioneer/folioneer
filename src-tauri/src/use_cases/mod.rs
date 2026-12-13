@@ -60,6 +60,6 @@ pub mod share_exchange;
 pub mod shared;
 /// Transfer: a holding moved from one account to another at its cost (TRF spec).
 pub mod transfer;
-/// Application auto-update: detection, download, and installation (R1–R27).
+/// Application auto-update: detection, download, and installation (UPD spec).
 #[cfg(feature = "app")]
 pub mod update_checker;

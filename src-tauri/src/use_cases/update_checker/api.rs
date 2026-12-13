@@ -8,7 +8,7 @@ use tauri::AppHandle;
 use super::error::UpdateError;
 use super::service::{self, StartupFailure, UpdateInfo, UpdateState};
 
-/// Checks whether a new application version is available (R1, R25).
+/// Checks whether a new application version is available (UPD-001, UPD-025).
 ///
 /// Returns `None` if the application is up to date; `AccessRefused` when the update
 /// server refuses this build's access (UPD-028), `OperationFailed` for any other failure
@@ -20,13 +20,13 @@ pub async fn check_for_update(app_handle: AppHandle) -> Result<Option<UpdateInfo
     service::check(&app_handle).await
 }
 
-/// Starts downloading the available update in the background (R6).
+/// Starts downloading the available update in the background (UPD-006).
 ///
 /// Returns immediately — the download runs as a detached async task.
-/// Progress is reported via `"update:progress"` events (R8).
-/// On success, emits `"update:complete"` (R11).
-/// On failure, emits `"update:error"` (R23).
-/// Concurrent download requests are silently ignored (R10).
+/// Progress is reported via `"update:progress"` events (UPD-008).
+/// On success, emits `"update:complete"` (UPD-011).
+/// On failure, emits `"update:error"` (UPD-023).
+/// Concurrent download requests are silently ignored (UPD-010).
 #[tauri::command]
 #[specta::specta]
 pub async fn download_update(
@@ -41,7 +41,7 @@ pub async fn download_update(
     Ok(())
 }
 
-/// Installs the downloaded update and restarts the application (R13).
+/// Installs the downloaded update and restarts the application (UPD-013).
 ///
 /// Must be called after `download_update` has completed successfully.
 /// Returns an error if no downloaded update is available.

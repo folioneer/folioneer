@@ -5,7 +5,7 @@ use std::sync::{
     Arc, Mutex,
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime, Url};
-use tauri_plugin_updater::{Updater, UpdaterExt};
+use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 
 use super::error::UpdateError;
 use crate::core::BACKEND;
@@ -18,8 +18,8 @@ pub struct UpdateInfo {
 }
 
 /// The channel a build's updates come from (ADR-020), managed on the app handle by the
-/// composition root. No endpoint means the endpoint of `tauri.conf.json`; the headers
-/// travel with the check and with the download.
+/// composition root. No endpoint means the endpoint of `tauri.conf.json` (UPD-028A); the
+/// headers travel with the check and with the download.
 ///
 /// Credentials go in the `Authorization` header and nowhere else: it is the header the
 /// HTTP client drops when a redirect leaves the host (release downloads do redirect),
@@ -33,16 +33,23 @@ pub struct UpdateChannel {
     pub headers: Vec<(String, String)>,
 }
 
+/// A downloaded installer and the update it was downloaded as, whose signature its bytes are
+/// judged on at installation (UPD-013B). No `Debug`: the update carries the channel's headers.
+pub struct Downloaded {
+    update: Update,
+    bytes: Vec<u8>,
+}
+
 /// Shared state for the update lifecycle, managed across Tauri commands.
 ///
-/// Tracks whether a download is in progress (R10) and stores downloaded bytes
+/// Tracks whether a download is in progress (UPD-010) and keeps what was downloaded
 /// between the download command and the install command.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct UpdateState {
-    /// True while a download is in progress — prevents concurrent downloads (R10).
+    /// True while a download is in progress — prevents concurrent downloads (UPD-010).
     pub is_downloading: AtomicBool,
-    /// Downloaded installer bytes stored after a successful download (R9).
-    downloaded_bytes: Mutex<Option<Vec<u8>>>,
+    /// What the last successful download left, until an installation takes it (UPD-013A).
+    downloaded: Mutex<Option<Downloaded>>,
 }
 
 impl UpdateState {
@@ -51,16 +58,18 @@ impl UpdateState {
         Self::default()
     }
 
-    /// Stores downloaded bytes for later installation.
-    pub fn set_bytes(&self, bytes: Vec<u8>) {
-        if let Ok(mut guard) = self.downloaded_bytes.lock() {
-            *guard = Some(bytes);
-        }
+    /// Keeps a download for a later installation.
+    fn keep(&self, downloaded: Downloaded) {
+        // A poisoned lock still holds a usable value: losing the download would hide it.
+        *self.downloaded.lock().unwrap_or_else(|e| e.into_inner()) = Some(downloaded);
     }
 
-    /// Takes the downloaded bytes, clearing the stored value.
-    pub fn take_bytes(&self) -> Option<Vec<u8>> {
-        self.downloaded_bytes.lock().ok()?.take()
+    /// Takes the download, which is then no longer kept.
+    fn take(&self) -> Option<Downloaded> {
+        self.downloaded
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
     }
 }
 
@@ -87,7 +96,7 @@ impl StartupFailure {
     }
 }
 
-/// R8 — the share of the download done once `chunk` more bytes have arrived, as a
+/// UPD-008 — the share of the download done once `chunk` more bytes have arrived, as a
 /// percentage from 0 to 100; 0 while the total size is not known.
 fn progress_after(
     downloaded: &std::sync::atomic::AtomicU64,
@@ -101,19 +110,40 @@ fn progress_after(
         .unwrap_or(0)
 }
 
-/// The channel the composition root manages, or the configured one when none is.
+/// The channel the composition root manages, with the configured endpoints when it lists
+/// none (UPD-028A) or when none is managed.
 fn managed_channel<R: Runtime>(app_handle: &AppHandle<R>) -> UpdateChannel {
-    app_handle
+    let mut channel = app_handle
         .try_state::<UpdateChannel>()
         .map(|channel| channel.inner().clone())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    if channel.endpoints.is_empty() {
+        channel.endpoints = configured_endpoints(app_handle);
+    }
+    channel
+}
+
+/// The endpoints of `tauri.conf.json`, the public build's.
+fn configured_endpoints<R: Runtime>(app_handle: &AppHandle<R>) -> Vec<Url> {
+    app_handle
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|updater| updater.get("endpoints")?.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|endpoint| endpoint.as_str()?.parse().ok())
+        .collect()
 }
 
 /// The updater of a channel: its endpoints replace the configured one, its headers
-/// join every request the updater sends.
+/// join every request the updater sends. With `at_least`, it finds that version or a newer
+/// one, and nothing older.
 fn channel_updater<R: Runtime>(
     app_handle: &AppHandle<R>,
     channel: &UpdateChannel,
+    at_least: Option<String>,
 ) -> tauri_plugin_updater::Result<Updater> {
     let mut builder = app_handle.updater_builder();
     if !channel.endpoints.is_empty() {
@@ -121,6 +151,13 @@ fn channel_updater<R: Runtime>(
     }
     for (name, value) in &channel.headers {
         builder = builder.header(name.as_str(), value.as_str())?;
+    }
+    if let Some(at_least) = at_least {
+        builder = builder.version_comparator(move |_running, offered| {
+            at_least
+                .parse()
+                .is_ok_and(|at_least| offered.version >= at_least)
+        });
     }
     builder.build()
 }
@@ -203,10 +240,10 @@ pub async fn check<R: Runtime>(
     app_handle: &AppHandle<R>,
 ) -> Result<Option<UpdateInfo>, UpdateError> {
     let channel = managed_channel(app_handle);
-    let updater = match channel_updater(app_handle, &channel) {
+    let updater = match channel_updater(app_handle, &channel, None) {
         Ok(u) => u,
         Err(e) => {
-            tracing::warn!(target: BACKEND, error = %e, "Failed to initialize updater (R22)");
+            tracing::warn!(target: BACKEND, error = %e, "Failed to initialize updater (UPD-022)");
             return Err(UpdateError::OperationFailed);
         }
     };
@@ -224,7 +261,7 @@ pub async fn check<R: Runtime>(
             Ok(None)
         }
         Err(e) => {
-            tracing::warn!(target: BACKEND, error = %e, "Update check failed (R21, R22)");
+            tracing::warn!(target: BACKEND, error = %e, "Update check failed (UPD-021, UPD-022)");
             let failure = failure_of(access_refused(&channel).await);
             if matches!(failure, UpdateError::AccessRefused) {
                 let _ = app_handle.emit("update:error", &UpdateError::AccessRefused);
@@ -234,23 +271,23 @@ pub async fn check<R: Runtime>(
     }
 }
 
-/// Downloads the available update in the background, emitting progress events (R8).
+/// Downloads the available update in the background, emitting progress events (UPD-008).
 ///
-/// Does nothing if a download is already in progress (R10).
+/// Does nothing if a download is already in progress (UPD-010).
 /// Emits `"update:progress"` (percent 0–100) during download,
-/// `"update:complete"` on success, or `"update:error"` on failure (R23).
-/// Checksum verification is performed by the Tauri updater plugin (R9).
+/// `"update:complete"` on success, or `"update:error"` on failure (UPD-023).
+/// Checksum verification is performed by the Tauri updater plugin (UPD-009).
 pub async fn download<R: Runtime>(
     app_handle: AppHandle<R>,
     state: Arc<UpdateState>,
 ) -> Result<(), UpdateError> {
-    // R10 — prevent concurrent downloads
+    // UPD-010 — prevent concurrent downloads
     if state
         .is_downloading
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        tracing::warn!(target: BACKEND, "Download already in progress — ignoring (R10)");
+        tracing::warn!(target: BACKEND, "Download already in progress — ignoring (UPD-010)");
         return Ok(());
     }
 
@@ -259,7 +296,7 @@ pub async fn download<R: Runtime>(
 
     if let Err(ref error) = result {
         // The underlying cause is logged inside do_download; emit the typed error
-        // (never the raw cause string) so the renderer can localise it (R23).
+        // (never the raw cause string) so the renderer can localise it (UPD-023).
         let _ = app_handle.emit("update:error", error);
     }
 
@@ -271,27 +308,27 @@ async fn do_download<R: Runtime>(
     state: &UpdateState,
 ) -> Result<(), UpdateError> {
     let channel = managed_channel(app_handle);
-    let updater = channel_updater(app_handle, &channel).map_err(|e| {
-        tracing::error!(target: BACKEND, error = %e, "Failed to initialize updater (R23)");
+    let updater = channel_updater(app_handle, &channel, None).map_err(|e| {
+        tracing::error!(target: BACKEND, error = %e, "Failed to initialize updater (UPD-023)");
         UpdateError::OperationFailed
     })?;
 
     let update = match updater.check().await {
         Ok(update) => update,
         Err(e) => {
-            tracing::error!(target: BACKEND, error = %e, "Failed to check for update during download (R23)");
+            tracing::error!(target: BACKEND, error = %e, "Failed to check for update during download (UPD-023)");
             return Err(failure_of(access_refused(&channel).await));
         }
     }
         .ok_or_else(|| {
-            tracing::error!(target: BACKEND, "No update available to download (R23)");
+            tracing::error!(target: BACKEND, "No update available to download (UPD-023)");
             UpdateError::OperationFailed
         })?;
 
     let downloaded = Arc::new(std::sync::atomic::AtomicU64::new(0));
     let ah = app_handle.clone();
 
-    // R8 — emit progress events; checksum is verified by the plugin (R9)
+    // UPD-008 — emit progress events; checksum is verified by the plugin (UPD-009)
     let installer_address = update.download_url.clone();
     let bytes = match update
         .download(
@@ -307,56 +344,66 @@ async fn do_download<R: Runtime>(
     {
         Ok(bytes) => bytes,
         Err(e) => {
-            tracing::error!(target: BACKEND, error = %e, "Download or checksum verification failed (R9, R23)");
+            tracing::error!(target: BACKEND, error = %e, "Download or checksum verification failed (UPD-009, UPD-023)");
             return Err(failure_of(
                 access_refused_at(&installer_address, &channel).await,
             ));
         }
     };
 
-    // Store bytes BEFORE emitting complete — prevents install racing (R11)
-    state.set_bytes(bytes);
+    // Kept BEFORE emitting complete — prevents install racing (UPD-011)
+    state.keep(Downloaded { update, bytes });
     let _ = app_handle.emit("update:complete", ());
-    tracing::info!(target: BACKEND, "Update downloaded and checksum verified (R9)");
+    tracing::info!(target: BACKEND, "Update downloaded and checksum verified (UPD-009)");
     Ok(())
 }
 
-/// Installs the previously downloaded update and restarts the application (R13).
+/// Installs the previously downloaded update and restarts the application (UPD-013).
 ///
-/// Re-checks for the update to obtain a fresh handle for the install call.
-/// Requires that `download` has been called successfully beforehand.
+/// Requires that `download` has been called successfully beforehand. Whatever comes next,
+/// the attempt uses the download up: trying again downloads anew (UPD-013A, UPD-024).
 pub async fn install<R: Runtime>(
     app_handle: AppHandle<R>,
     state: Arc<UpdateState>,
 ) -> Result<(), UpdateError> {
-    // UPD-013A — the attempt uses the download up; trying again downloads anew (UPD-024).
-    let bytes = state.take_bytes().ok_or(UpdateError::NoDownloadedUpdate)?;
-
-    let channel = managed_channel(&app_handle);
-    let updater = channel_updater(&app_handle, &channel).map_err(|e| {
-        tracing::error!(target: BACKEND, error = %e, "Failed to initialize updater for install");
-        UpdateError::OperationFailed
-    })?;
-
-    // UPD-013C / UPD-028 — a refused access at the re-check is a refusal, as for a check or a download.
-    let found = match updater.check().await {
-        Ok(found) => found,
-        Err(e) => {
-            tracing::error!(target: BACKEND, error = %e, "Failed to get update for installation");
-            return Err(failure_of(access_refused(&channel).await));
-        }
-    };
-    let update = found.ok_or_else(|| {
-        tracing::error!(target: BACKEND, "No update found for installation");
-        UpdateError::OperationFailed
-    })?;
+    let Downloaded { update, bytes } = confirmed(&app_handle, &state).await?;
 
     update.install(bytes).map_err(|e| {
         tracing::error!(target: BACKEND, error = %e, "Installation failed");
         UpdateError::OperationFailed
     })?;
-    tracing::info!(target: BACKEND, "Update installed — restarting application (R13)");
+    tracing::info!(target: BACKEND, version = %update.version, "Update installed — restarting application (UPD-013)");
     app_handle.restart();
+}
+
+/// The download to install, once the update server was asked again (UPD-013C): the one that
+/// was downloaded, also when a newer version is offered by now (UPD-013B). Rejected when
+/// nothing was downloaded, or when the server offers neither that version nor a newer one.
+async fn confirmed<R: Runtime>(
+    app_handle: &AppHandle<R>,
+    state: &UpdateState,
+) -> Result<Downloaded, UpdateError> {
+    let downloaded = state.take().ok_or(UpdateError::NoDownloadedUpdate)?;
+
+    let channel = managed_channel(app_handle);
+    let at_least = Some(downloaded.update.version.clone());
+    let updater = channel_updater(app_handle, &channel, at_least).map_err(|e| {
+        tracing::error!(target: BACKEND, error = %e, "Failed to initialize updater for install");
+        UpdateError::OperationFailed
+    })?;
+
+    // UPD-028 — a refused access at the re-check is a refusal, as for a check or a download.
+    match updater.check().await {
+        Ok(Some(_)) => Ok(downloaded),
+        Ok(None) => {
+            tracing::error!(target: BACKEND, version = %downloaded.update.version, "Downloaded version no longer offered (UPD-013A)");
+            Err(UpdateError::OperationFailed)
+        }
+        Err(e) => {
+            tracing::error!(target: BACKEND, error = %e, "Failed to ask for the update again before installing");
+            Err(failure_of(access_refused(&channel).await))
+        }
+    }
 }
 
 #[cfg(test)]
