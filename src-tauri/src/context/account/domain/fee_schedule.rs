@@ -70,8 +70,12 @@ impl FeeFrequency {
 pub fn generated_deduction_id(account_id: &str, asset_id: &str, period_boundary: &str) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(format!("{account_id}|{asset_id}|{period_boundary}"));
-    let hex = format!("{digest:x}");
-    format!("fee-{}", &hex[..32])
+    let hex: String = digest
+        .iter()
+        .take(16)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("fee-{hex}")
 }
 
 /// Last calendar day of `year`/`month`. `None` only at the ceiling of representable dates.
@@ -295,12 +299,12 @@ mod rate_bound_tests {
     use super::*;
 
     // FEE-048 — same (account, asset, period) always yields the same id, so a period
-    // generated twice is one transaction.
+    // generated twice is one transaction. The value is written out (SHA-256, computed apart):
+    // the ids already in a portfolio must come out the same in every version.
     #[test]
     fn generated_deduction_id_is_stable_for_the_same_holding_and_period() {
         let first = generated_deduction_id("acc-1", "asset-1", "2026-08-31");
-        let second = generated_deduction_id("acc-1", "asset-1", "2026-08-31");
-        assert_eq!(first, second);
+        assert_eq!(first, "fee-653e65a685916651ca6bc96a6c59a487");
     }
 
     // FEE-048 — a different period boundary yields a different id.

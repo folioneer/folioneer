@@ -68,7 +68,7 @@ anyhow = "1.0.101"
 thiserror = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
-dirs = "6"
+dirs = "7"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 tauri-plugin-window-state = { version = "2.4.1", optional = true }
@@ -76,13 +76,13 @@ tauri-plugin-window-state = { version = "2.4.1", optional = true }
 # (RUSTSEC-2026-0367/0368/0369, fixed in zip 9). The feature only unpacks zipped or gzipped
 # artifacts; `createUpdaterArtifacts: true` publishes them raw, and must stay so.
 tauri-plugin-updater = { version = "2.14.1", optional = true, default-features = false, features = ["rustls-tls"] }
-iso_currency = { version = "0.5.3", features = ["iterator"] }
+iso_currency = { version = "0.7.1", features = ["iterator"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "cookies"] }
 semver = "1"
-sha2 = "0.10"
-quick-xml = "0.41"
-strum = "0.27.2"
-strum_macros = "0.27.2"
+sha2 = "0.11"
+quick-xml = "0.42"
+strum = "0.28.0"
+strum_macros = "0.28.0"
 unicode-normalization = "0.1.25"
 tauri-plugin-dialog = { version = "2.9", optional = true }
 # Opens the email program (REP-034). On Windows through the shell itself: a console command
@@ -94,10 +94,10 @@ os_info = { version = "3", default-features = false }
 # The agent connection's channel on Windows (AGT-021): who a process runs as, and a pipe
 # only that user may open.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Pipes", "Win32_System_Threading"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Pipes", "Win32_System_Threading"] }
 
 [dev-dependencies]
-mockall = "0.13"
+mockall = "0.15"
 tauri = { version = "2.13", features = ["test"] }
 tempfile = "3"
 tokio = { version = "1", features = ["test-util"] }
