@@ -7,8 +7,8 @@ import { FormProblem } from "./FormProblem";
 import { useModalStack } from "./useModalStack";
 
 interface DialogProps {
-  /** F25 — stable id for the dialog surface, targetable from E2E. */
-  id?: string;
+  /** F25 — stable id for the dialog surface, targetable from E2E; its close button is `{id}-close`. */
+  id: string;
   isOpen: boolean;
   onClose: () => void;
   title: React.ReactNode;
@@ -39,6 +39,7 @@ export function Dialog({
     <div className="fixed inset-0 z-100 flex items-center justify-center p-4">
       {/* Backdrop */}
       <button
+        id={`${id}-backdrop`}
         type="button"
         aria-hidden="true"
         tabIndex={-1}
@@ -66,7 +67,7 @@ export function Dialog({
               type="button"
               onClick={onClose}
               aria-label={t("action.close")}
-              id="modal-close-btn"
+              id={`${id}-close`}
               className="p-2 hover:bg-m3-on-surface/5 rounded-full text-m3-on-surface-variant transition-colors"
             >
               <X size={20} />
@@ -97,7 +98,8 @@ interface ConfirmationDialogProps {
   confirmLabel: string;
   cancelLabel: string;
   variant?: "default" | "danger";
-  confirmId?: string;
+  /** The confirm button's id; the dialog is `{confirmId}-dialog`. */
+  confirmId: string;
   /** Why the confirmed action was refused, told beside the actions (`{confirmId}-error`). */
   error?: string | null;
   /** A second way to confirm, between cancelling and confirming (`{confirmId}-secondary`). */
@@ -122,15 +124,15 @@ export function ConfirmationDialog({
 }: ConfirmationDialogProps) {
   const actions = (
     <div className="flex w-full flex-wrap items-center justify-end gap-3">
-      <FormProblem idPrefix={confirmId ?? "confirmation"} error={error ?? undefined} />
-      <Button variant="ghost" onClick={onCancel}>
+      <FormProblem idPrefix={confirmId} error={error ?? undefined} />
+      <Button id={`${confirmId}-cancel`} variant="ghost" onClick={onCancel}>
         {cancelLabel}
       </Button>
       {secondary && (
         <Button
           variant="secondary"
-          id={confirmId ? `${confirmId}-secondary` : undefined}
-          data-testid={confirmId ? `${confirmId}-secondary` : undefined}
+          id={`${confirmId}-secondary`}
+          data-testid={`${confirmId}-secondary`}
           onClick={secondary.onClick}
           disabled={busy}
         >
@@ -151,7 +153,7 @@ export function ConfirmationDialog({
 
   return (
     <Dialog
-      id={confirmId ? `${confirmId}-dialog` : undefined}
+      id={`${confirmId}-dialog`}
       isOpen={isOpen}
       onClose={onCancel}
       title={title}

@@ -215,7 +215,7 @@ describe("AgentConnectionMount", () => {
     hook.mockReturnValue(state({ request, user: null }));
     render(<AgentConnectionMount />);
 
-    expect(document.getElementById("modal-close-btn")).toBeNull();
+    expect(document.getElementById("agent-connection-dialog-close")).toBeNull();
     expect(screen.getByRole("dialog")).toHaveTextContent("agent.connection_started_by_unknown");
 
     fireEvent.click(screen.getByText("agent.connection_refuse"));
@@ -301,7 +301,7 @@ describe("AgentConnectionMount", () => {
     expect(dialog).toHaveTextContent("EUR");
     expect(dialog).toHaveTextContent("agent.removal_becomes_removed");
     expect(dialog).toHaveTextContent("agent.removal_covers");
-    expect(document.getElementById("modal-close-btn")).toBeNull();
+    expect(document.getElementById("agent-removal-dialog-close")).toBeNull();
     expect(document.getElementById("agent-removal-refuse")).toHaveFocus();
     const remove = document.getElementById("agent-removal-remove") as HTMLButtonElement;
     expect(remove).toBeDisabled();
@@ -360,7 +360,7 @@ describe("AgentConnectionMount", () => {
     expect(document.getElementById("agent-change-was-account")).not.toHaveClass("line-through");
     expect(dialog).toHaveTextContent("agent.change_becomes_changed");
     expect(dialog).toHaveTextContent("agent.change_covers");
-    expect(document.getElementById("modal-close-btn")).toBeNull();
+    expect(document.getElementById("agent-change-dialog-close")).toBeNull();
     expect(document.getElementById("agent-change-refuse")).toHaveFocus();
     const change = document.getElementById("agent-change-change") as HTMLButtonElement;
     expect(change).toBeDisabled();
@@ -484,7 +484,7 @@ describe("AgentConnectionMount", () => {
     expect(dialog).toHaveTextContent("agent.replacement_becomes(Bitcoin,Hardware wallet)");
     expect(document.getElementById("agent-replacement-fee-in-kind")).toBeNull();
     expect(dialog).toHaveTextContent("agent.replacement_covers");
-    expect(document.getElementById("modal-close-btn")).toBeNull();
+    expect(document.getElementById("agent-replacement-dialog-close")).toBeNull();
     expect(document.getElementById("agent-replacement-refuse")).toHaveFocus();
     const replace = document.getElementById("agent-replacement-replace") as HTMLButtonElement;
     expect(replace).toBeDisabled();

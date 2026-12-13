@@ -1,7 +1,7 @@
 import { $, browser } from "@wdio/globals";
 
 /** The close button of any dialog, the Settings dialog's included. */
-const CLOSE_BUTTONS = "#modal-close-btn, #settings-close";
+const CLOSE_BUTTONS = '[role="dialog"] [id$="-close"]';
 
 /** Whether a modal's close button is on the page; `null` when the page changed under the lookup. */
 async function closeButtonExists(): Promise<boolean | null> {

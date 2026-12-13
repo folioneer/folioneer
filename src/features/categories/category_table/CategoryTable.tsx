@@ -102,7 +102,12 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
                   <p role="alert" className="text-sm text-m3-error">
                     {t("category.error_load")}
                   </p>
-                  <Button variant="outline" size="sm" onClick={fetchCategories}>
+                  <Button
+                    id="category-table-retry"
+                    variant="outline"
+                    size="sm"
+                    onClick={fetchCategories}
+                  >
                     {t("action.retry")}
                   </Button>
                 </div>
@@ -135,6 +140,7 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
                   <td className="m3-td text-right">
                     <div className="flex items-center justify-end gap-1">
                       <IconButton
+                        id={`action-edit-category-${category.id}`}
                         icon={<Edit2 size={16} />}
                         variant="ghost"
                         shape="square"
@@ -147,6 +153,7 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
                         }}
                       />
                       <IconButton
+                        id={`action-delete-category-${category.id}`}
                         icon={<Trash2 size={16} />}
                         variant="danger"
                         shape="square"
@@ -180,6 +187,7 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
       />
 
       <Dialog
+        id="delete-category-dialog"
         isOpen={!!deleteData}
         onClose={() => {
           if (!isDeleting) {
@@ -192,6 +200,7 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
         actions={
           <div className="flex items-center justify-end gap-3">
             <Button
+              id="delete-category-cancel"
               variant="ghost"
               onClick={() => {
                 setDeleteData(null);
@@ -202,6 +211,7 @@ export function CategoryTable({ searchTerm }: CategoryTableProps) {
               {t("action.cancel")}
             </Button>
             <Button
+              id="delete-category-confirm"
               variant="danger"
               onClick={handleDeleteConfirm}
               loading={isDeleting}
