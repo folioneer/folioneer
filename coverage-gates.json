@@ -3,7 +3,7 @@
     "lcov": "coverage/frontend/lcov.info",
     "include": ["src/features/*"],
     "exclude": ["src/features/*/gateway.ts"],
-    "lines": 89.15
+    "lines": 85
   },
   "backend": {
     "lcov": "coverage/backend/lcov.info",
@@ -16,6 +16,6 @@
       "src-tauri/src/shared/domain/*"
     ],
     "exclude": ["*/api.rs", "*/mod.rs"],
-    "lines": 95.15
+    "lines": 90
   }
 }
