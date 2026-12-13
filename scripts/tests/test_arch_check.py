@@ -1,11 +1,16 @@
-"""Tests for scripts/arch-check.py's A12 — feature code makes no business decision (F32,
-ADR-027) — run with `just test-scripts`."""
+"""Tests for scripts/arch-check.py — feature code makes no business decision (A12), the
+backend's text dates and argument allowances never grow (A13, A14) — run with
+`just test-scripts`."""
 
+import contextlib
 import importlib.util
+import io
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "arch-check.py"
 spec = importlib.util.spec_from_file_location("arch_check", SCRIPT)
@@ -58,6 +63,75 @@ class A12DecisionSites(unittest.TestCase):
             self.counts({"a/shared/validateRow.ts": "export const ok = true;\n"}),
             {"src/features/a/shared/validateRow.ts": 1},
         )
+
+
+class BackendDebt(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        backend = self.root / "src-tauri" / "src"
+        patched = {
+            "ROOT": self.root,
+            "ALLOWLIST": self.root / "arch-allowlist.json",
+            "FEATURES": self.root / "src" / "features",
+            "CONTEXTS": backend / "context",
+            "USE_CASES": backend / "use_cases",
+        }
+        patcher = mock.patch.multiple(arch_check, **patched)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, name: str, text: str) -> str:
+        path = self.root / "src-tauri" / "src" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return f"src-tauri/src/{name}"
+
+    def run_check(self, *arguments: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with mock.patch.object(sys, "argv", ["arch-check.py", *arguments]), contextlib.redirect_stdout(output):
+            code = arch_check.main()
+        return code, output.getvalue()
+
+    # A13 — each way a date is typed as text is counted, what only looks like one is not.
+    def test_a_date_carried_as_text_is_counted(self):
+        text = (
+            "pub struct Row {\n    pub date: String,\n    pub price_date: Option<String>,\n    pub dates: Vec<String>,\n}\n"
+            "fn f(today: &str, as_of: Option<&str>, acquired_on: &'a str, _date: &[String]) {}\n"
+            "fn g(date: NaiveDate, update: String, from: &str, created_at: String) {}\n"
+            "// date: String\n"
+        )
+        file = self.write("context/account/service.rs", text)
+        self.assertEqual(arch_check.a13_text_dates(), {file: 7})
+
+    # A13 — the text a command receives, and a test, are no debt.
+    def test_a_command_and_a_test_may_carry_a_date_as_text(self):
+        field = "fn f(date: String) {}\n"
+        self.write("context/account/api.rs", field)
+        self.write("context/account/service_tests.rs", field)
+        self.write(
+            "use_cases/transfer/orchestrator.rs",
+            f'#[cfg(test)]\nmod tests {{\n    const JSON: &str = r#"}}\n"#;\n    {field}}}\n',
+        )
+        self.assertEqual(arch_check.a13_text_dates(), {})
+
+    # A13, A14 — the check fails on one more than is frozen, and no option freezes it.
+    def test_a_count_above_its_frozen_figure_fails_and_cannot_be_frozen(self):
+        one = {"text_dates": "fn f(date: String) {}\n", "argument_allowances": "#[allow(clippy::too_many_arguments)]\n"}
+        for section, line in one.items():
+            with self.subTest(section):
+                file = self.write("use_cases/transfer/orchestrator.rs", line)
+                frozen = {**dict.fromkeys(arch_check.SECTIONS, {}), section: {file: 1}}
+                arch_check.ALLOWLIST.write_text(json.dumps(frozen), encoding="utf-8")
+                self.assertEqual(self.run_check()[0], 0)
+
+                self.write("use_cases/transfer/orchestrator.rs", line * 2)
+                code, output = self.run_check()
+                self.assertEqual(code, 1)
+                self.assertIn(f"{file}: 2 ", output)
+                self.assertEqual(self.run_check("--write-allowlist")[0], 1)
+                self.assertEqual(json.loads(arch_check.ALLOWLIST.read_text(encoding="utf-8")), frozen)
 
 
 if __name__ == "__main__":

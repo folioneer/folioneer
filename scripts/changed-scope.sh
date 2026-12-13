@@ -6,7 +6,8 @@
 #   none      nothing a local check covers (workflows, scripts, hooks, justfile)
 #   docs      Markdown only (the hooks run prettier on Markdown whenever any is
 #             present, whatever the scope)
-#   frontend  src/, e2e/, package.json, the TS/Vite/Biome configs, root web files
+#   frontend  src/, e2e/, package.json, the TS/Vite/Biome configs, root web files,
+#             the JSON files Biome checks (the root's, .claude/'s)
 #   backend   src-tauri/ (except Markdown)
 #   both      frontend and backend
 #
@@ -26,7 +27,7 @@ while IFS= read -r path; do
         scripts/*|.github/*|.githooks/*|docs/*|screenshots/*) ;;
         src-tauri/*) backend=1 ;;
         src/*|e2e/*|public/*|package.json|package-lock.json|index.html|biome.json|\
-        tsconfig*.json|vite.config.*|vitest.config.*|wdio.conf.*|*.css|*.ts|*.tsx|*.js|*.mjs)
+        tsconfig*.json|vite.config.*|vitest.config.*|wdio.conf.*|*.css|*.ts|*.tsx|*.js|*.mjs|*.json)
             frontend=1 ;;
         *) ;;
     esac
