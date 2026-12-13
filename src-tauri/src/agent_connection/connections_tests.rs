@@ -117,9 +117,9 @@ async fn agt_034_ending_a_session_tells_its_connection() {
     connections.answer(request.id, true);
     let granted = asked.await.expect("asked").expect("granted");
 
-    connections.count_call(granted.session_id);
-    connections.count_call(granted.session_id);
-    connections.count_call(999);
+    assert!(connections.begin_call(granted.session_id).is_some());
+    assert!(connections.begin_call(granted.session_id).is_some());
+    assert!(connections.begin_call(999).is_none());
     assert_eq!(connections.sessions()[0].calls, 2);
 
     assert!(connections.end(granted.session_id));
@@ -316,4 +316,58 @@ async fn agt_036_a_request_arriving_answered_or_withdrawn_tells_the_window() {
     let _ = other_change.await;
     assert!(connections.changes().is_empty());
     assert_eq!(told(), before + 8);
+}
+
+// BAK-027 — a restore ends every session and waiting request, then waits for what an agent
+// was recording, even once the call that asked for it is gone (AGT-049); agents may ask
+// again after.
+#[tokio::test]
+async fn bak_027_a_restore_waits_for_the_recording_under_way() {
+    use crate::agent_connection::restore::ServedAgents;
+    use crate::agent_connection::under_way::{serving, spawn_until_recorded};
+    use crate::use_cases::backup::AgentsConnected;
+
+    let (connections, _) = counted();
+    let asking = Arc::clone(&connections);
+    let asked = tokio::spawn(async move { asking.ask("claude-code").await });
+    let request = waiting(&connections).await;
+    connections.answer(request.id, true);
+    let granted = asked.await.expect("asked").expect("granted");
+    let asking = Arc::clone(&connections);
+    let also_asked = tokio::spawn(async move { asking.ask("other").await });
+    waiting(&connections).await;
+    let agents = Arc::new(ServedAgents::new(Arc::clone(&connections)));
+    assert_eq!(agents.names(), ["claude-code"]);
+
+    let call = connections.begin_call(granted.session_id).expect("a call");
+    let (finish, finished) = oneshot::channel::<()>();
+    serving(call, async {
+        spawn_until_recorded(async move {
+            let _ = finished.await;
+        });
+    })
+    .await;
+
+    let restoring = Arc::clone(&agents);
+    let mut disconnecting = tokio::spawn(async move { restoring.disconnect().await });
+    let early = tokio::time::timeout(Duration::from_millis(50), &mut disconnecting).await;
+    assert!(early.is_err(), "the recording is under way");
+    assert!(connections.sessions().is_empty());
+    let refused = also_asked.await.expect("asked");
+    assert!(refused.is_none());
+    assert!(connections.begin_call(granted.session_id).is_none());
+
+    finish.send(()).expect("finishing");
+    let kept_out = tokio::time::timeout(Duration::from_secs(5), disconnecting)
+        .await
+        .expect("the recording ended")
+        .expect("disconnected");
+    assert!(connections.ask("claude-code").await.is_none());
+    drop(kept_out);
+    let asking = Arc::clone(&connections);
+    let asked = tokio::spawn(async move { asking.ask("claude-code").await });
+    let request = waiting(&connections).await;
+    connections.answer(request.id, true);
+    let granted = asked.await.expect("asked");
+    assert!(granted.is_some());
 }

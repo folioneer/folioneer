@@ -16,9 +16,11 @@ pub mod connections;
 mod definitions;
 pub mod gate;
 mod mcp;
+pub mod restore;
 mod rules;
 pub mod server;
 pub mod tools;
+mod under_way;
 mod wire;
 
 #[cfg(all(test, any(unix, windows)))]

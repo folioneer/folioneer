@@ -20,6 +20,8 @@ pub mod archive_asset;
 pub mod asset_price_fetch;
 /// Asset Web Lookup: OpenFIGI search to pre-fill the Add Asset form (WEB).
 pub mod asset_web_lookup;
+/// The whole portfolio saved to one file, and restored from one or from a kept copy (BAK spec).
+pub mod backup;
 /// What this build can do, read by the interface (MKT-211).
 pub mod capabilities;
 /// CSV import: a broker's export read through an import mapper and previewed (IMP).

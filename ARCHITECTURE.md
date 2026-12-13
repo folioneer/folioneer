@@ -23,6 +23,8 @@ context/account/domain/country/  what differs by country (ADR-025): one file per
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
 use_cases/shared/    what use cases share (Global Value, the account summaries, the cross-account performance, price movement, fetch scope, the chosen External provider, the fraction a surface sends with its operation)
 core/                legacy shared bucket: db.rs, portfolio_copy.rs (the copy at each change of version),
+                     portfolio_store.rs (the portfolio saved and replaced whole), portfolio_candidate.rs (what may
+                     replace it, checked apart),
                      event_bus/ (Event enum), logger.rs,
                      specta_builder.rs (the command registry), cash.rs
 shared/              gold shared code: domain/ (amount.rs, quantity.rs; name.rs, whether two names are one),

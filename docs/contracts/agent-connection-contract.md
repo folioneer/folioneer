@@ -1,7 +1,7 @@
 # Contract — AI Agent Connection
 
 > Domain: `agent-connection`
-> Last updated by: agent-connection (AGT-022–036, AGT-039, AGT-045, AGT-052–054, AGT-064, AGT-081, AGT-082, AGT-084, AGT-088, AGT-091, AGT-103–106) — `financial-asset-transaction` (TRX-024B), `fx-rate` (FXR-103)
+> Last updated by: agent-connection (AGT-022–036, AGT-039, AGT-045, AGT-052–054, AGT-064, AGT-081, AGT-082, AGT-084, AGT-088, AGT-091, AGT-103–106) — `financial-asset-transaction` (TRX-024B), `fx-rate` (FXR-103), `backup` (BAK-027)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object; a variant with fields carries them beside `code`, as `TransactionNotRemoved { reason }` does. The FE matches on `code`.
 >
@@ -188,14 +188,15 @@ enum AgentConnectionError {
 
 ## Events
 
-| Event                    | Payload | Published when                                                                                                                                                                                                                                                                           |
-| ------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AgentConnectionChanged` | —       | the setting is switched; a request arrives, is answered or is withdrawn; a session opens, calls a tool or ends (AGT-036); the owner removes what a session recorded (AGT-053); a removal, change or replacement request arrives, is answered or is withdrawn (AGT-081, AGT-088, AGT-091) |
+| Event                    | Payload | Published when                                                                                                                                                                                                                                                                                                                               |
+| ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AgentConnectionChanged` | —       | the setting is switched; a request arrives, is answered or is withdrawn; a session opens, calls a tool or ends (AGT-036); the owner removes what a session recorded (AGT-053); a removal, change or replacement request arrives, is answered or is withdrawn (AGT-081, AGT-088, AGT-091); a restore ends every session and request (BAK-027) |
 
 The mark of a transaction an AI agent recorded (AGT-045) reaches the window in the account journal: `JournalRow.recorded_by` in `account-contract.md`.
 
 ## Changelog
 
+- 2026-12-13 — #508 (BAK-027): a restore ends every session and waiting request. No command or type changed.
 - 2026-11-30 — #884: the tool `record_fraction` (AGT-065D), the `fraction` of `record_split` and `record_free_shares` (AGT-063A) and the spin-off and `fraction` of `record_share_exchange` (AGT-065C) are no Tauri command; their lines reach the window as `AgentSession.recordings` and `transactions_recorded` count them. No command, type or error changes.
 - 2026-11-29 — #521: the window's own `record_share_exchange` is a Tauri command of the account contract, as `record_transfer` is beside the tool of AGT-065A; the tool `record_share_exchange` (AGT-065B) is unchanged and still no Tauri command. No command, type or error changes here.
 - 2026-11-28 — #522: the tool `record_share_exchange` (AGT-065B) is no Tauri command; its parts reach the window as `AgentSession.recordings` and `transactions_recorded` count them. No command, type or error changes.

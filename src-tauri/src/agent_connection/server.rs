@@ -11,6 +11,7 @@ use crate::core::BACKEND;
 
 use super::connections::{AgentConnections, Granted};
 use super::tools::{AgentTools, Refusal};
+use super::under_way::serving;
 use super::wire::{read_frame, shown_name, write_frame, Answer, Request};
 
 /// AGT-038 — how long a connection may stay without asking to connect.
@@ -105,8 +106,11 @@ pub async fn serve_connection<S>(
             }
             (Request::Call { .. }, None) => refused("NotConnected", "not connected"),
             (Request::Call { tool, arguments }, Some(granted)) => {
-                connections.count_call(granted.session_id);
-                let running = tools.run(granted, &tool, &arguments);
+                // AGT-034 — ended between the call's arrival and here: it is not run.
+                let Some(call) = connections.begin_call(granted.session_id) else {
+                    break;
+                };
+                let running = serving(call, tools.run(granted, &tool, &arguments));
                 tokio::pin!(running);
                 // AGT-082 / AGT-085 — a call whose bridge left is given up: what it waits
                 // for — a removal request — is withdrawn as the call is dropped, and the

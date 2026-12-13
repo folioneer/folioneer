@@ -45,6 +45,28 @@ export function formatIsoDateTime(isoDateTime: string, locale: string): string {
 }
 
 /**
+ * Format an ISO date (YYYY-MM-DD) in full — e.g. `12 décembre 2026` for `fr`. Anchored at noon
+ * like `formatIsoDateNumeric`; returns the raw input unchanged if it does not parse.
+ */
+export function formatIsoDateLong(isoDate: string, locale: string): string {
+  const date = new Date(`${isoDate}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? isoDate
+    : new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(date);
+}
+
+/**
+ * Format an ISO date-time in full — e.g. `10 décembre 2026 à 18:02` for `fr`. Returns the raw
+ * input unchanged if it does not parse.
+ */
+export function formatIsoDateTimeLong(isoDateTime: string, locale: string): string {
+  const date = new Date(isoDateTime);
+  return Number.isNaN(date.getTime())
+    ? isoDateTime
+    : new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short" }).format(date);
+}
+
+/**
  * Format an ISO date-time (YYYY-MM-DDTHH:MM:SS) as a locale-numeric date followed by
  * the locale's short time — e.g. `19/09/2026 08:14` for `fr`, `9/19/2026 8:14 AM` for
  * `en`: the compact form for a moment shown beside other figures. Returns the raw input

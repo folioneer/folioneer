@@ -13,7 +13,7 @@ use super::portfolio_copy::{
 };
 use crate::core::logger::BACKEND;
 
-static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
+pub(super) static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 /// UPD-034 — a migration failed and the copy made before it was put back.
 #[derive(Debug, thiserror::Error)]

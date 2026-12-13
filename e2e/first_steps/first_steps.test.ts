@@ -4,7 +4,7 @@
  * General bringing it back. The suite's portfolio is shared, so a step is either done or offers
  * its screen: each state is pinned by the unit tests of the use case and the page.
  *
- * Spec rules covered: FST-010, FST-011, FST-013, FST-014-E1.
+ * Spec rules covered: FST-010, FST-011, FST-013, FST-014; BAK-010 on its screen.
  */
 import assert from "node:assert";
 import { $, $$, browser } from "@wdio/globals";
@@ -12,24 +12,28 @@ import { dismissLeftoverModal } from "../helpers/modal";
 import { closeSettings, navigateToFirstSteps } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
 
-const STEPS = ["first-steps-account", "first-steps-holdings", "first-steps-prices"];
+const STEPS = [
+  "first-steps-account",
+  "first-steps-holdings",
+  "first-steps-prices",
+  "first-steps-backup",
+];
 
 describe("the first steps", () => {
   beforeEach(async () => {
     await dismissLeftoverModal();
   });
 
-  // FST-010, FST-014-E1 — three steps, no backup step; the drawer counts the steps done.
-  it("lists three steps, counted in the drawer", async () => {
+  // FST-010 — four steps; the drawer counts the steps done.
+  it("lists four steps, counted in the drawer", async () => {
     await navigateToFirstSteps();
     for (const id of STEPS) {
       await (await $(`#${id}`)).waitForExist({ timeout: 10000 });
     }
-    assert.strictEqual(await (await $("#first-steps-backup")).isExisting(), false);
     const done = (await $$('#first-steps li[data-done="true"]')).length;
     const count = await $("#nav-first-steps-count");
     await count.waitForExist({ timeout: 10000 });
-    assert.strictEqual(await count.getText(), `${done}/3`);
+    assert.strictEqual(await count.getText(), `${done}/4`);
     await captureScreen("first-steps");
   });
 
@@ -62,6 +66,23 @@ describe("the first steps", () => {
     } else {
       await (await $("#first-steps-prices-done")).waitForExist({ timeout: 10000 });
     }
+  });
+
+  // FST-014 — "Save a backup" opens Settings on Your data, which offers the save and the
+  // restore; or the step says "Done".
+  it("opens the backup from its step, or shows it done", async () => {
+    await navigateToFirstSteps();
+    const action = await $("#first-steps-action-backup");
+    if (!(await action.isExisting())) {
+      await (await $("#first-steps-backup-done")).waitForExist({ timeout: 10000 });
+      return;
+    }
+    await action.click();
+    const save = await $("#settings-save-backup");
+    await save.waitForEnabled({ timeout: 10000 });
+    await (await $("#settings-restore-file")).waitForEnabled({ timeout: 10000 });
+    await captureScreen("your-data");
+    await closeSettings();
   });
 
   // #1030 — "Hide from the menu" takes the entry out; Settings › General brings it back.

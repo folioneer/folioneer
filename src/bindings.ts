@@ -1302,7 +1302,7 @@ async fetchAccountAssetPrices(accountId: string) : Promise<Result<null, FetchAcc
 }
 },
 /**
- * Checks whether a new application version is available (R1, R25).
+ * Checks whether a new application version is available (UPD-001, UPD-025).
  * 
  * Returns `None` if the application is up to date; `AccessRefused` when the update
  * server refuses this build's access (UPD-028), `OperationFailed` for any other failure
@@ -1318,13 +1318,13 @@ async checkForUpdate() : Promise<Result<UpdateInfo | null, UpdateError>> {
 }
 },
 /**
- * Starts downloading the available update in the background (R6).
+ * Starts downloading the available update in the background (UPD-006).
  * 
  * Returns immediately — the download runs as a detached async task.
- * Progress is reported via `"update:progress"` events (R8).
- * On success, emits `"update:complete"` (R11).
- * On failure, emits `"update:error"` (R23).
- * Concurrent download requests are silently ignored (R10).
+ * Progress is reported via `"update:progress"` events (UPD-008).
+ * On success, emits `"update:complete"` (UPD-011).
+ * On failure, emits `"update:error"` (UPD-023).
+ * Concurrent download requests are silently ignored (UPD-010).
  */
 async downloadUpdate() : Promise<Result<null, UpdateError>> {
     try {
@@ -1335,7 +1335,7 @@ async downloadUpdate() : Promise<Result<null, UpdateError>> {
 }
 },
 /**
- * Installs the downloaded update and restarts the application (R13).
+ * Installs the downloaded update and restarts the application (UPD-013).
  * 
  * Must be called after `download_update` has completed successfully.
  * Returns an error if no downloaded update is available.
@@ -1444,6 +1444,50 @@ async getFirstSteps() : Promise<FirstSteps> {
 async exportPortfolio(format: ExportFormat, folder: string) : Promise<Result<ExportReport, DataExportError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("export_portfolio", { format, folder }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * BAK-010 to BAK-013 — saves the whole portfolio to one file in `folder`.
+ */
+async saveBackup(folder: string) : Promise<Result<BackupReport, BackupError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_backup", { folder }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * BAK-030 — the copies of the portfolio kept on this computer.
+ */
+async getKeptCopies() : Promise<Result<KeptCopy[], BackupError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_kept_copies") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * BAK-020, BAK-027 — what the portfolio in place and `source` hold, before a restore.
+ */
+async compareRestore(source: RestoreSource) : Promise<Result<RestoreComparison, BackupError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("compare_restore", { source }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * BAK-021 to BAK-027 — replaces the portfolio in place with `source`, once put aside.
+ */
+async restorePortfolio(source: RestoreSource) : Promise<Result<RestoreReport, BackupError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_portfolio", { source }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1624,9 +1668,9 @@ event: "event"
 
 /** user-defined constants **/
 
-export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
-export const DEFAULT_PROFILE_ID = "default-profile" as const;
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
+export const DEFAULT_PROFILE_ID = "default-profile" as const;
+export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 
 /** user-defined types **/
 
@@ -2992,6 +3036,72 @@ asset: Asset;
  */
 problem: KindProblem }
 /**
+ * Flat error enum for the backup commands; serializes as `{ "code": "..." }`. Whatever a
+ * restore is refused for, the portfolio in place is untouched.
+ */
+export type BackupError = 
+/**
+ * BAK-013 — the chosen folder does not exist or is not a folder.
+ */
+{ code: "FolderUnavailable" } | 
+/**
+ * BAK-013 — writing failed; nothing of the backup is left behind.
+ */
+{ code: "WriteFailed" } | 
+/**
+ * BAK-022 — what is restored cannot be read, is not a whole portfolio, or cannot be
+ * brought up to date.
+ */
+{ code: "Unreadable" } | 
+/**
+ * BAK-022 — it holds data a newer version wrote that this one does not know.
+ */
+{ code: "NewerVersion"; version: string | null } | 
+/**
+ * BAK-021 — the copy is no longer kept on this computer.
+ */
+{ code: "CopyGone" } | 
+/**
+ * BAK-023 — the portfolio in place could not be put aside.
+ */
+{ code: "NotPutAside" } | 
+/**
+ * BAK-024 — the replacement failed and was undone whole.
+ */
+{ code: "NotReplaced" } | 
+/**
+ * A read failed; the cause is logged server-side.
+ */
+{ code: "DatabaseError" }
+/**
+ * BAK-013 — the file a save wrote.
+ */
+export type BackupReport = { 
+/**
+ * The file written.
+ */
+written_to: string }
+/**
+ * BAK — what tells two portfolios apart before one replaces the other.
+ */
+export type BackupSummary = { 
+/**
+ * The version of the application that last opened it, absent when not known.
+ */
+app_version: string | null; 
+/**
+ * How many accounts it holds, over every profile.
+ */
+accounts: number; 
+/**
+ * How many transactions they hold.
+ */
+transactions: number; 
+/**
+ * The date of the latest one, absent when there is none.
+ */
+latest_transaction: string | null }
+/**
  * Parameters for recording a purchase of an asset into an account.
  */
 export type BuyHoldingDTO = { 
@@ -4050,6 +4160,10 @@ export type Event =
  */
 { type: "AgentConnectionChanged" } | 
 /**
+ * BAK-026 — a restore replaced the portfolio: every read answers from the restored one.
+ */
+{ type: "PortfolioRestored" } | 
+/**
  * DEM-018 — the demo was opened: every read now answers from it.
  */
 { type: "DemoOpened" } | 
@@ -4320,9 +4434,9 @@ holdings: boolean;
  */
 prices: boolean; 
 /**
- * FST-014 — absent while the application cannot save a backup.
+ * FST-014 — the portfolio was saved to a backup file, or restored from one.
  */
-backup: boolean | null }
+backup: boolean }
 /**
  * Parameters for recording or previewing a Fraction alone (FRA-010, FRA-025A).
  */
@@ -5033,6 +5147,38 @@ share_exchange_spin_off: boolean;
  * operation; none otherwise.
  */
 operation: JournalOperation | null }
+/**
+ * BAK-030 — a copy of the portfolio kept on this computer.
+ */
+export type KeptCopy = { 
+/**
+ * Names it when it is restored.
+ */
+id: string; 
+/**
+ * Where it comes from.
+ */
+origin: KeptCopyOrigin; 
+/**
+ * The version that last opened the portfolio copied, absent when not known.
+ */
+app_version: string | null; 
+/**
+ * When it was made, as an RFC 3339 timestamp.
+ */
+made_at: string }
+/**
+ * Where a kept copy comes from.
+ */
+export type KeptCopyOrigin = 
+/**
+ * Made before an update (UPD-032).
+ */
+"BeforeUpdate" | 
+/**
+ * Put aside by a restore (BAK-023).
+ */
+"PutAside"
 /**
  * The rule an asset to settle breaks (AST-035): one of what its kind forbids (AST-031), or
  * being the same as another asset (AST-032).
@@ -6156,6 +6302,47 @@ transactions: ReplacedShown[];
  * The transfer recorded in their place.
  */
 transfer: TransferShown }
+/**
+ * BAK-020, BAK-027 — what the user reads before confirming a restore.
+ */
+export type RestoreComparison = { 
+/**
+ * The portfolio in place.
+ */
+in_place: BackupSummary; 
+/**
+ * What would replace it.
+ */
+restored: BackupSummary; 
+/**
+ * BAK-023 — whether the portfolio in place is put aside: one with no account and no asset
+ * is not.
+ */
+puts_aside: boolean; 
+/**
+ * The AI agents the restore disconnects, by name.
+ */
+connected_agents: string[] }
+/**
+ * BAK-023 — what a restore did.
+ */
+export type RestoreReport = { 
+/**
+ * Whether the portfolio in place was put aside: one with no account and no asset is not.
+ */
+put_aside: boolean }
+/**
+ * BAK-021 — what a restore reads.
+ */
+export type RestoreSource = 
+/**
+ * A backup file.
+ */
+{ kind: "File"; path: string } | 
+/**
+ * A copy kept on this computer (BAK-030).
+ */
+{ kind: "KeptCopy"; id: string }
 /**
  * IMP-031 — a row's figures for its type, in micro-units, signs ignored.
  */

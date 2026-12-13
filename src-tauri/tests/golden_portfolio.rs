@@ -34,13 +34,16 @@ use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
 use folioneer_lib::core::event_bus::Event;
-use folioneer_lib::core::SideEffectEventBus;
+use folioneer_lib::core::{Database, PortfolioStore, SideEffectEventBus};
 use folioneer_lib::use_cases::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
 use folioneer_lib::use_cases::account_summary::AccountSummaryUseCase;
 use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
 use folioneer_lib::use_cases::asset_price_fetch::{
     AssetPriceFetchUseCase, FetchGuard, FetchTrigger,
+};
+use folioneer_lib::use_cases::backup::{
+    AgentsConnected, AgentsKeptOut, BackupUseCase, RestoreSource,
 };
 use folioneer_lib::use_cases::fee_generation::FeeGenerationOrchestrator;
 use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
@@ -117,7 +120,11 @@ fn month_end(month_index: u32) -> String {
 /// Builds the portfolio. Every figure downstream derives from what happens here;
 /// change it only together with `expected.json` and the entry that asks for it.
 async fn build_portfolio() -> Portfolio {
-    let pool = make_pool().await;
+    build_portfolio_on(make_pool().await).await
+}
+
+/// The services over the portfolio in `pool`, whose two accounts are given by ID.
+fn open_portfolio(pool: sqlx::SqlitePool, main_eur: String, growth_usd: String) -> Portfolio {
     let bus = Arc::new(SideEffectEventBus::new());
     let account_service = Arc::new(
         AccountService::new(
@@ -139,6 +146,24 @@ async fn build_portfolio() -> Portfolio {
         Box::new(SqliteCurrencyPairRepository::new(pool.clone())),
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
+    Portfolio {
+        account_service,
+        asset_service,
+        currency_service,
+        bus,
+        pool,
+        main_eur,
+        growth_usd,
+    }
+}
+
+async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
+    let opened = open_portfolio(pool, String::new(), String::new());
+    let (account_service, asset_service, currency_service) = (
+        &opened.account_service,
+        &opened.asset_service,
+        &opened.currency_service,
+    );
 
     asset_service
         .seed_cash_asset("EUR")
@@ -375,13 +400,9 @@ async fn build_portfolio() -> Portfolio {
         .expect("sell beta");
 
     Portfolio {
-        account_service,
-        asset_service,
-        currency_service,
-        bus,
-        pool,
         main_eur,
         growth_usd,
+        ..opened
     }
 }
 
@@ -483,9 +504,8 @@ fn differences(path: &str, expected: &Value, actual: &Value, out: &mut Vec<Strin
     }
 }
 
-#[tokio::test]
-async fn golden_portfolio_figures_are_unchanged() {
-    let p = build_portfolio().await;
+/// Every pinned figure of `p`.
+async fn figures(p: &Portfolio) -> Value {
     let details = AccountDetailsUseCase::new(
         p.account_service.clone(),
         p.asset_service.clone(),
@@ -541,23 +561,85 @@ async fn golden_portfolio_figures_are_unchanged() {
     );
     actual.insert(
         format!("price_movement_{REFRESH_DAY}"),
-        refresh_report(&p).await,
+        refresh_report(p).await,
     );
+    canonical(Value::Object(actual))
+}
 
-    let actual = canonical(Value::Object(actual));
+#[tokio::test]
+async fn golden_portfolio_figures_are_unchanged() {
+    let actual = figures(&build_portfolio().await).await;
     let rendered = serde_json::to_string_pretty(&actual).expect("render") + "\n";
 
     if std::env::var_os("GOLDEN_UPDATE").is_some() {
         std::fs::write(EXPECTED, &rendered).expect("write expected.json");
         return;
     }
+    assert_golden(&actual);
+}
+
+/// No AI agent is connected.
+struct NoAgent;
+impl AgentsKeptOut for NoAgent {}
+
+#[async_trait::async_trait]
+impl AgentsConnected for NoAgent {
+    fn names(&self) -> Vec<String> {
+        Vec::new()
+    }
+    async fn disconnect(&self) -> Box<dyn AgentsKeptOut> {
+        Box::new(NoAgent)
+    }
+}
+
+/// An empty portfolio of its own in `folder`, with what saves and restores it.
+async fn computer(folder: &std::path::Path) -> (sqlx::SqlitePool, BackupUseCase) {
+    let pool = Database::new(folder.to_path_buf())
+        .await
+        .expect("portfolio")
+        .pool;
+    let backup = BackupUseCase::new(
+        Arc::new(PortfolioStore::new(
+            pool.clone(),
+            folder.to_path_buf(),
+            "0.29.0",
+        )),
+        Arc::new(NoAgent),
+        Arc::new(SideEffectEventBus::new()),
+    );
+    (pool, backup)
+}
+
+// BAK-S7, BAK-010 — saved on one computer and restored on another, the portfolio gives every
+// figure it gave: the golden ones.
+#[tokio::test]
+async fn bak_s7_a_restored_portfolio_gives_the_golden_figures() {
+    let folders: [tempfile::TempDir; 3] =
+        std::array::from_fn(|_| tempfile::tempdir().expect("folder"));
+    let (pool, saving) = computer(folders[0].path()).await;
+    let original = build_portfolio_on(pool).await;
+    let saved = saving.save(folders[2].path()).await.expect("saved");
+
+    let (pool, restoring) = computer(folders[1].path()).await;
+    restoring
+        .restore(&RestoreSource::File {
+            path: saved.written_to,
+        })
+        .await
+        .expect("restored");
+
+    let restored = open_portfolio(pool, original.main_eur, original.growth_usd);
+    assert_golden(&figures(&restored).await);
+}
+
+fn assert_golden(actual: &Value) {
     let expected: Value = serde_json::from_str(
         &std::fs::read_to_string(EXPECTED)
             .expect("tests/golden/expected.json is missing — run with GOLDEN_UPDATE=1 once"),
     )
     .expect("expected.json parses");
     let mut diffs = Vec::new();
-    differences("$", &expected, &actual, &mut diffs);
+    differences("$", &expected, actual, &mut diffs);
     assert!(
         diffs.is_empty(),
         "golden portfolio drifted in {} place(s):\n  {}\n\

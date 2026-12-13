@@ -11,17 +11,13 @@ const fetchFirstSteps = vi.fn().mockResolvedValue(undefined);
 const hideFirstSteps = vi.fn();
 let mockState: Record<string, unknown> = {};
 vi.mock("@/lib/store", () => ({
-  firstStepsProgress: (steps: { account: boolean; holdings: boolean; prices: boolean }) => ({
-    done: [steps.account, steps.holdings, steps.prices].filter(Boolean).length,
-    total: 3,
-  }),
   selectDemoOpen: (state: { demo: { open: boolean } }) => state.demo.open,
   useAppStore: (select: (state: Record<string, unknown>) => unknown) => select(mockState),
 }));
 
 const { useFirstStepsPage } = await import("./useFirstStepsPage");
 
-const steps = { account: true, holdings: false, prices: false, backup: null };
+const steps = { account: true, holdings: false, prices: false, backup: false };
 
 describe("useFirstStepsPage (FST-010, #1030)", () => {
   beforeEach(() => {
@@ -39,7 +35,7 @@ describe("useFirstStepsPage (FST-010, #1030)", () => {
   it("reads the steps again on each visit and counts them", () => {
     const { result } = renderHook(() => useFirstStepsPage());
     expect(fetchFirstSteps).toHaveBeenCalledTimes(1);
-    expect(result.current.progress).toEqual({ done: 1, total: 3 });
+    expect(result.current.progress).toEqual({ done: 1, total: 4 });
     expect(result.current.readOnly).toBe(false);
   });
 
@@ -51,6 +47,7 @@ describe("useFirstStepsPage (FST-010, #1030)", () => {
     ["by-hand", "/first-steps", { modal: "add-transaction", prefillAccountId: "acc-1" }],
     ["agent", "/first-steps", { modal: "settings", settingsSection: "agents" }],
     ["price-source", "/first-steps", { modal: "settings", settingsSection: "prices" }],
+    ["backup", "/first-steps", { modal: "settings", settingsSection: "your_data" }],
   ] as const)("%s opens its screen", (action, to, params) => {
     const { result } = renderHook(() => useFirstStepsPage());
     act(() => result.current.open(action));

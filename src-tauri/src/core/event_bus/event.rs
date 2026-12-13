@@ -65,6 +65,8 @@ pub enum Event {
     /// a session opened or ended, a tool called (AGT-036). A bare marker: the frontend
     /// re-reads `get_agent_connection_state`.
     AgentConnectionChanged,
+    /// BAK-026 — a restore replaced the portfolio: every read answers from the restored one.
+    PortfolioRestored,
     /// DEM-018 — the demo was opened: every read now answers from it.
     DemoOpened,
     /// DEM-018 — the demo was left: every read answers from the user's portfolio again.

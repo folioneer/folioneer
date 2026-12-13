@@ -45,6 +45,8 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
     "get_demo_state",
     // FST-021 — the first steps are always the user's portfolio's.
     "get_first_steps",
+    // DEM-016 — the copies kept are the computer's; none is restored from the demo (DEM-022).
+    "get_kept_copies",
     "open_demo",
     "leave_demo",
     "get_supported_exchanges",
@@ -128,6 +130,11 @@ mod tests {
     #[test]
     fn dem_022_an_export_is_refused() {
         assert!(!allowed_while_open("export_portfolio", &json!({})));
+        for command in ["save_backup", "compare_restore", "restore_portfolio"] {
+            assert!(!allowed_while_open(command, &json!({})), "{command}");
+        }
+        // DEM-016 — the copies kept on this computer are listed all the same.
+        assert!(allowed_while_open("get_kept_copies", &json!({})));
     }
 
     // DEM-023-E1 — a provider chosen in the demo fetches for the user's portfolio.

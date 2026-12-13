@@ -118,7 +118,7 @@ export function rateHistoryErrorToI18n(error: RateHistoryBackfillError): I18nMes
 }
 
 /** #509 (the validated mock) — the last part of a path, whatever its separator. */
-function lastPart(path: string): string {
+export function lastPart(path: string): string {
   return (
     path
       .replace(/[\\/]+$/, "")

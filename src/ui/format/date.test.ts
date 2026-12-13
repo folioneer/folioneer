@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  formatIsoDateLong,
   formatIsoDateMedium,
   formatIsoDateNumeric,
   formatIsoDateTime,
+  formatIsoDateTimeLong,
   formatIsoDateTimeNumeric,
   formatIsoTime,
   todayIso,
@@ -90,6 +92,18 @@ describe("formatIsoDateTime", () => {
 
   it("returns the raw input unchanged when it does not parse", () => {
     expect(formatIsoDateTime("not-a-timestamp", "fr")).toBe("not-a-timestamp");
+  });
+});
+
+describe("formatIsoDateLong and formatIsoDateTimeLong", () => {
+  it("write the date in full, in the language", () => {
+    expect(formatIsoDateLong("2026-12-12", "fr")).toBe("12 décembre 2026");
+    expect(formatIsoDateTimeLong("2026-12-10T18:02:00", "fr")).toBe("10 décembre 2026 à 18:02");
+  });
+
+  it("return the raw input unchanged when it does not parse", () => {
+    expect(formatIsoDateLong("soon", "fr")).toBe("soon");
+    expect(formatIsoDateTimeLong("soon", "fr")).toBe("soon");
   });
 });
 

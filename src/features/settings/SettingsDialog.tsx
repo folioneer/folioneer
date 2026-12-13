@@ -10,6 +10,7 @@ import { CheckboxField } from "@/ui/components/field/CheckboxField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { ModalContainer } from "@/ui/components/modal/ModalContainer";
 import { AgentsAllowedSetting } from "./agent_connection/AgentsAllowedSetting";
+import { BackupSection } from "./backup/BackupSection";
 import { DemoSection } from "./demo/DemoSection";
 import { FirstStepsEntry } from "./first_steps_entry/FirstStepsEntry";
 import { PortfolioCountrySection } from "./portfolio_country/PortfolioCountrySection";
@@ -141,6 +142,7 @@ function SettingsContent({
           {section === "agents" && <AgentsAllowedSetting />}
           {section === "your_data" && (
             <>
+              <BackupSection />
               <YourDataSection />
               <DemoSection onOpened={onClose} />
             </>

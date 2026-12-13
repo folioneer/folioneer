@@ -10,7 +10,7 @@ const FORMATS: { value: ExportFormat; labelKey: string }[] = [
 ];
 
 /**
- * #509 (the validated mock) — Settings' "Your data": the format, the Export… action and one line
+ * #509, #508 (the validated mocks) — Settings › Your data: the export, its format, its action and one line
  * saying where the export went, or that nothing was written. Stable ids per F25:
  * `settings-your-data-format`, `settings-your-data-export`, `settings-your-data-outcome`.
  */
@@ -20,7 +20,13 @@ export function YourDataSection() {
   const working = outcome.kind === "working";
 
   return (
-    <div className="flex flex-col gap-4">
+    <section
+      aria-labelledby="settings-export-title"
+      className="flex flex-col gap-3 border-t border-m3-outline/20 pt-4"
+    >
+      <h3 id="settings-export-title" className="text-sm font-medium text-m3-on-surface">
+        {t("settings.your_data.title")}
+      </h3>
       <p className="text-sm text-m3-on-surface-variant">{t("settings.your_data.description")}</p>
       <SelectField
         id="settings-your-data-format"
@@ -50,6 +56,6 @@ export function YourDataSection() {
           {t(outcome.message.key, outcome.message.vars)}
         </p>
       )}
-    </div>
+    </section>
   );
 }

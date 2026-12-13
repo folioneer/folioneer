@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use serde::Serialize;
 use specta::Type;
 
 use crate::context::account::AccountServiceContract;
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
+use crate::core::PortfolioStore;
 
 /// FST-010 — the steps a new portfolio goes through, each done or not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -19,18 +21,34 @@ pub struct FirstSteps {
     /// FST-013 — an External provider is chosen on this computer, or an asset has a recorded
     /// price.
     pub prices: bool,
-    /// FST-014 — absent while the application cannot save a backup.
-    pub backup: Option<bool>,
+    /// FST-014 — the portfolio was saved to a backup file, or restored from one.
+    pub backup: bool,
 }
 
 /// Whether an External provider is chosen on this computer (MKT-214).
 pub type ProviderChosen = Arc<dyn Fn() -> bool + Send + Sync>;
+
+/// FST-014 — what the portfolio keeps of its backups.
+#[cfg_attr(test, mockall::automock)]
+#[async_trait]
+pub trait BackupsKept: Send + Sync {
+    /// Whether the portfolio was saved to a backup, or restored from one.
+    async fn was_backed_up(&self) -> anyhow::Result<bool>;
+}
+
+#[async_trait]
+impl BackupsKept for PortfolioStore {
+    async fn was_backed_up(&self) -> anyhow::Result<bool> {
+        PortfolioStore::was_backed_up(self).await
+    }
+}
 
 /// Cross-context read over the user's accounts, the assets' prices and the provider choice.
 pub struct FirstStepsUseCase {
     account_service: Arc<dyn AccountServiceContract>,
     asset_service: Arc<dyn AssetServiceContract>,
     provider_chosen: ProviderChosen,
+    backups: Arc<dyn BackupsKept>,
 }
 
 impl FirstStepsUseCase {
@@ -39,11 +57,13 @@ impl FirstStepsUseCase {
         account_service: Arc<dyn AccountServiceContract>,
         asset_service: Arc<dyn AssetServiceContract>,
         provider_chosen: ProviderChosen,
+        backups: Arc<dyn BackupsKept>,
     ) -> Self {
         Self {
             account_service,
             asset_service,
             provider_chosen,
+            backups,
         }
     }
 
@@ -78,8 +98,16 @@ impl FirstStepsUseCase {
             account: !accounts.is_empty(),
             holdings,
             prices: (self.provider_chosen)() || self.a_price_is_recorded().await,
-            backup: None,
+            backup: self.a_backup_was_saved().await,
         }
+    }
+
+    /// FST-014 — whether the portfolio was saved to a backup, or restored from one.
+    async fn a_backup_was_saved(&self) -> bool {
+        self.backups.was_backed_up().await.unwrap_or_else(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "first_steps: whether a backup was saved could not be read");
+            false
+        })
     }
 
     /// FST-013 — whether an asset of the portfolio has a recorded price, whatever recorded it.
@@ -210,14 +238,41 @@ mod tests {
         assets: MockAssetServiceContract,
         chosen: bool,
     ) -> FirstStepsUseCase {
+        with_backup(accounts, assets, chosen, Some(false))
+    }
+
+    /// `saved`: whether a backup was (`None`: unreadable).
+    fn with_backup(
+        accounts: MockAccountServiceContract,
+        assets: MockAssetServiceContract,
+        chosen: bool,
+        saved: Option<bool>,
+    ) -> FirstStepsUseCase {
+        let mut backups = MockBackupsKept::new();
+        backups
+            .expect_was_backed_up()
+            .returning(move || saved.ok_or_else(|| anyhow::anyhow!("unreadable")));
         FirstStepsUseCase::new(
             Arc::new(accounts),
             Arc::new(assets),
             Arc::new(move || chosen),
+            Arc::new(backups),
         )
     }
 
-    // FST-011-E1, FST-014-E1 — a new portfolio: nothing done, and no backup step.
+    // FST-014, FST-022 — done once the portfolio says a backup was saved; not done when that
+    // cannot be read.
+    #[tokio::test]
+    async fn fst_014_a_saved_backup_is_done() {
+        for (saved, done) in [(Some(true), true), (Some(false), false), (None, false)] {
+            let steps = with_backup(accounts(vec![]), assets(vec![]), false, saved)
+                .read()
+                .await;
+            assert_eq!(steps.backup, done, "{saved:?}");
+        }
+    }
+
+    // FST-011-E1 — a new portfolio: nothing done.
     #[tokio::test]
     async fn fst_011_e1_a_new_portfolio_has_no_step_done() {
         let steps = read_with(accounts(vec![]), assets(vec![]), false)
@@ -229,7 +284,7 @@ mod tests {
                 account: false,
                 holdings: false,
                 prices: false,
-                backup: None,
+                backup: false,
             }
         );
     }
@@ -311,7 +366,7 @@ mod tests {
                 account: false,
                 holdings: false,
                 prices: false,
-                backup: None,
+                backup: false,
             }
         );
     }
