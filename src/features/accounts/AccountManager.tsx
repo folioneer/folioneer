@@ -96,7 +96,7 @@ export function AccountManager() {
       <AddAccountModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} />
       {!demoOpen && priceMovement.report !== null && (
         <PriceMovementDialog
-          report={!demoOpen && priceMovement.report}
+          report={priceMovement.report}
           isOpen={!isUnpricedModalOpen}
           onDismiss={priceMovement.dismiss}
         />

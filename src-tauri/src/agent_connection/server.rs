@@ -205,7 +205,7 @@ mod tests {
         fn answers_now(&self) -> Result<(), Refusal> {
             if self.in_demo.load(Ordering::SeqCst) {
                 return Err(Refusal {
-                    code: "DemoOpen".to_string(),
+                    code: super::super::wire::DEMO_OPEN.to_string(),
                     message: "in the demo".to_string(),
                 });
             }
