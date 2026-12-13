@@ -25,12 +25,11 @@ import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
 
 /** Reads the asset's recorded prices through IPC, after the action ran. */
 async function readAssetPrices(assetId: string): Promise<unknown[]> {
-  const result = (await browser.executeAsync((astId: string, done: (r: unknown) => void) => {
+  const result = (await browser.execute(async (astId: string) => {
     // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-    window.__TAURI_INTERNALS__
+    return window.__TAURI_INTERNALS__
       .invoke("get_asset_prices", { assetId: astId })
-      .then(done)
-      .catch((err: unknown) => done({ __error: String(err) }));
+      .catch((err: unknown) => ({ __error: String(err) }));
   }, assetId)) as unknown[] | { __error: string };
   assert.ok(Array.isArray(result), `get_asset_prices failed: ${JSON.stringify(result)}`);
   return result;

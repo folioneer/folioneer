@@ -122,12 +122,11 @@ describe("assets", () => {
     const assetId = await seedAsset(ASSET_NAME, categoryId);
 
     // Archive the asset via IPC so we start in the archived state.
-    await browser.executeAsync((id: string, done: (r: unknown) => void) => {
+    await browser.execute(async (id: string) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("archive_asset", { id })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     }, assetId);
 
     await navigateToAssets();

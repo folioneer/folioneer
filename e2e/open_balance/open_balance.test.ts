@@ -48,7 +48,7 @@ describe("open_balance", () => {
     });
     // Make the account non-empty so the open-balance trigger button is visible.
     // The ids are stored in closure variables and passed explicitly to avoid
-    // any serialization issue with executeAsync argument passing.
+    // any serialization issue with execute's argument passing.
     const storedAccountId = accountId;
     const storedAssetId = assetId;
     // seedBuy auto-deposits cash on (date − 1) so the buy passes the CSH-041
@@ -159,10 +159,10 @@ describe("open_balance", () => {
   // -------------------------------------------------------------------------
   it("TRX-043: happy path — open_holding IPC creates the transaction", async () => {
     type IpcResult = { id: string } | { __error: string } | { code: string };
-    const result = (await browser.executeAsync(
-      (accId: string, astId: string, done: (r: IpcResult) => void) => {
+    const result = (await browser.execute(
+      async (accId: string, astId: string) => {
         // @ts-expect-error __TAURI_INTERNALS__ is injected by the Tauri WebView
-        window.__TAURI_INTERNALS__
+        return window.__TAURI_INTERNALS__
           .invoke("open_holding", {
             dto: {
               account_id: accId,
@@ -172,8 +172,7 @@ describe("open_balance", () => {
               total_cost: 500_000_000, // 500.00 total in micro-units
             },
           })
-          .then((r: IpcResult) => done(r))
-          .catch((err: unknown) => done(err as IpcResult));
+          .catch((err: unknown) => err as IpcResult);
       },
       accountId,
       assetId,
@@ -198,10 +197,10 @@ describe("open_balance", () => {
   // -------------------------------------------------------------------------
   it("TRX-044: open_holding IPC returns QuantityNotPositive for quantity=0", async () => {
     type IpcResult = { __error: string } | { code: string };
-    const result = (await browser.executeAsync(
-      (accId: string, astId: string, done: (r: IpcResult) => void) => {
+    const result = (await browser.execute(
+      async (accId: string, astId: string) => {
         // @ts-expect-error __TAURI_INTERNALS__ is injected by the Tauri WebView
-        window.__TAURI_INTERNALS__
+        return window.__TAURI_INTERNALS__
           .invoke("open_holding", {
             dto: {
               account_id: accId,
@@ -211,8 +210,8 @@ describe("open_balance", () => {
               total_cost: 100_000_000,
             },
           })
-          .then((r: unknown) => done({ __error: `unexpected success: ${JSON.stringify(r)}` }))
-          .catch((err: unknown) => done(err as IpcResult));
+          .then((r: unknown) => ({ __error: `unexpected success: ${JSON.stringify(r)}` }))
+          .catch((err: unknown) => err as IpcResult);
       },
       accountId,
       assetId,

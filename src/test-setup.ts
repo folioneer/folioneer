@@ -1,4 +1,4 @@
-import "@testing-library/jest-dom";
+import "@testing-library/jest-dom/vitest";
 import { vi } from "vitest";
 
 // Stub the Tauri runtime globally. `bindings.ts` imports `invoke`/`Channel` at

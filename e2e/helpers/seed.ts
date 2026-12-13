@@ -2,12 +2,11 @@ import assert from "node:assert";
 import { browser } from "@wdio/globals";
 
 export async function seedCategory(label: string): Promise<string> {
-  const cat = (await browser.executeAsync((lbl: string, done: (r: unknown) => void) => {
+  const cat = (await browser.execute(async (lbl: string) => {
     // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-    window.__TAURI_INTERNALS__
+    return window.__TAURI_INTERNALS__
       .invoke("add_category", { label: lbl })
-      .then(done)
-      .catch((err: unknown) => done({ __error: String(err) }));
+      .catch((err: unknown) => ({ __error: String(err) }));
   }, label)) as { id: string };
   assert.ok(!("__error" in cat), `seedCategory failed: ${JSON.stringify(cat)}`);
   return cat.id;
@@ -18,10 +17,10 @@ export async function seedAccount(
   currency = "EUR",
   managementFeesEnabled = false,
 ): Promise<string> {
-  const acc = (await browser.executeAsync(
-    (n: string, c: string, fees: boolean, done: (r: unknown) => void) => {
+  const acc = (await browser.execute(
+    async (n: string, c: string, fees: boolean) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("add_account", {
           dto: {
             name: n,
@@ -30,8 +29,7 @@ export async function seedAccount(
             bank_name: "",
           },
         })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     },
     name,
     currency,
@@ -48,10 +46,10 @@ export async function seedAsset(
 ): Promise<string> {
   const reference = options?.reference ?? name.toUpperCase().replace(/[^A-Z0-9]+/g, "-");
   const assetClass = options?.assetClass ?? "Stocks";
-  const asset = (await browser.executeAsync(
-    (n: string, ref: string, catId: string, cls: string, done: (r: unknown) => void) => {
+  const asset = (await browser.execute(
+    async (n: string, ref: string, catId: string, cls: string) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("add_asset", {
           dto: {
             name: n,
@@ -63,8 +61,7 @@ export async function seedAsset(
             interest_bearing: false,
           },
         })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     },
     name,
     reference,
@@ -77,9 +74,9 @@ export async function seedAsset(
 
 /** Saves the import mapper of `e2e/account_import/broker.csv` (IMP-020); returns its id. */
 export async function seedImportMapper(provider: string): Promise<string> {
-  const mapper = (await browser.executeAsync((name: string, done: (r: unknown) => void) => {
+  const mapper = (await browser.execute(async (name: string) => {
     // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-    window.__TAURI_INTERNALS__
+    return window.__TAURI_INTERNALS__
       .invoke("save_import_mapper", {
         mapperId: null,
         draft: {
@@ -110,8 +107,7 @@ export async function seedImportMapper(provider: string): Promise<string> {
           asset_matches: [],
         },
       })
-      .then(done)
-      .catch((err: unknown) => done({ __error: String(err) }));
+      .catch((err: unknown) => ({ __error: String(err) }));
   }, provider)) as { id: string };
   assert.ok(!("__error" in mapper), `seedImportMapper failed: ${JSON.stringify(mapper)}`);
   return mapper.id;
@@ -127,10 +123,10 @@ export async function seedDeposit(
   date: string,
   amountMicros: number,
 ): Promise<void> {
-  const result = (await browser.executeAsync(
-    (accId: string, d: string, amt: number, done: (r: unknown) => void) => {
+  const result = (await browser.execute(
+    async (accId: string, d: string, amt: number) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("record_deposit", {
           dto: {
             account_id: accId,
@@ -139,8 +135,7 @@ export async function seedDeposit(
             note: "",
           },
         })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     },
     accountId,
     date,
@@ -163,10 +158,10 @@ export async function seedBuy(
   const depositDate = cashSeedDate.toISOString().slice(0, 10);
   await seedDeposit(accountId, depositDate, 1_000_000_000_000);
 
-  const result = (await browser.executeAsync(
-    (accId: string, astId: string, d: string, qty: number, done: (r: unknown) => void) => {
+  const result = (await browser.execute(
+    async (accId: string, astId: string, d: string, qty: number) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("buy_holding", {
           dto: {
             account_id: accId,
@@ -180,8 +175,7 @@ export async function seedBuy(
             note: "",
           },
         })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     },
     accountId,
     assetId,
@@ -206,10 +200,10 @@ export async function seedSplit(
   date: string,
   factorMicro: number,
 ): Promise<string> {
-  const result = (await browser.executeAsync(
-    (accId: string, astId: string, d: string, factor: number, done: (r: unknown) => void) => {
+  const result = (await browser.execute(
+    async (accId: string, astId: string, d: string, factor: number) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("record_split", {
           dto: {
             account_id: accId,
@@ -220,8 +214,7 @@ export async function seedSplit(
             fraction: null,
           },
         })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     },
     accountId,
     assetId,
@@ -252,10 +245,10 @@ export async function seedDividend(
   date: string,
   amountMicros: number,
 ): Promise<void> {
-  const result = (await browser.executeAsync(
-    (accId: string, astId: string, d: string, amount: number, done: (r: unknown) => void) => {
+  const result = (await browser.execute(
+    async (accId: string, astId: string, d: string, amount: number) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("record_dividend", {
           dto: {
             account_id: accId,
@@ -266,8 +259,7 @@ export async function seedDividend(
             note: "",
           },
         })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     },
     accountId,
     assetId,
@@ -290,13 +282,12 @@ export async function seedDividend(
  * @param price    - human-readable decimal (e.g. 42.5); backend converts to i64 micros
  */
 export async function seedAssetPrice(assetId: string, date: string, price: number): Promise<void> {
-  const result = (await browser.executeAsync(
-    (astId: string, d: string, p: number, done: (r: unknown) => void) => {
+  const result = (await browser.execute(
+    async (astId: string, d: string, p: number) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("record_asset_price", { assetId: astId, date: d, price: p })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     },
     assetId,
     date,
@@ -327,13 +318,12 @@ export async function seedCurrencyRate(
   date: string,
   rate: number,
 ): Promise<void> {
-  const result = (await browser.executeAsync(
-    (from: string, to: string, d: string, r: number, done: (res: unknown) => void) => {
+  const result = (await browser.execute(
+    async (from: string, to: string, d: string, r: number) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("record_currency_rate", { fromCurrency: from, toCurrency: to, date: d, rate: r })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     },
     fromCurrency,
     toCurrency,
@@ -356,10 +346,10 @@ export async function seedCashTransfer(
   date: string,
   amountMicros: number,
 ): Promise<string> {
-  const result = (await browser.executeAsync(
-    (from: string, to: string, d: string, amt: number, done: (r: unknown) => void) => {
+  const result = (await browser.execute(
+    async (from: string, to: string, d: string, amt: number) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-      window.__TAURI_INTERNALS__
+      return window.__TAURI_INTERNALS__
         .invoke("record_cash_transfer", {
           dto: {
             from_account_id: from,
@@ -370,8 +360,7 @@ export async function seedCashTransfer(
             note: null,
           },
         })
-        .then(done)
-        .catch((err: unknown) => done({ __error: String(err) }));
+        .catch((err: unknown) => ({ __error: String(err) }));
     },
     fromAccountId,
     toAccountId,

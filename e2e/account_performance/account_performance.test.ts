@@ -95,9 +95,9 @@ describe("account_performance", () => {
       "Performance table must be present after navigation (PRF-010)",
     );
 
-    // At least one row must be rendered (deposit gives a data span). The full row
-    // id ends with a backend-derived period key, so match on the stable id prefix.
-    const firstRow = await $('[id^="account-performance-row-"]');
+    // At least one row must be rendered (deposit gives a data span). A row's id ends with a
+    // backend-derived period key: match the stable prefix and take the first row.
+    const firstRow = await $('[id^="account-performance-row-"]', { strict: false });
     await firstRow.waitForExist({ timeout: 8000 });
     assert.ok(await firstRow.isExisting(), "At least one period row must render (PRF-040)");
 

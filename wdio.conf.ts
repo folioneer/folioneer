@@ -58,7 +58,7 @@ export const config: Options.Testrunner = {
   capabilities: [
     {
       maxInstances: 1,
-      // Prevent WebdriverIO v9 from injecting webSocketUrl:true (BiDi) —
+      // Prevent WebdriverIO from injecting webSocketUrl:true (BiDi) —
       // WebKitWebDriver on Linux does not support BiDi and rejects the session.
       "wdio:enforceWebDriverClassic": true,
       // @ts-expect-error tauri-specific capability not in @wdio/types
