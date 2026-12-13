@@ -67,13 +67,12 @@ pub(super) async fn keep_opened_by(
     Ok(())
 }
 
-/// UPD-032 — copies the open portfolio, last opened by `last`, into `copies_dir`, then keeps
-/// what UPD-033 and UPD-039 say for a launch of `running`.
-pub(super) async fn copy_portfolio(
+/// Copies the portfolio open on `conn`, last opened by `last`, whole, into `copies_dir`: the
+/// copy's name says that version and the time.
+pub(super) async fn write_copy(
     conn: &mut SqliteConnection,
     copies_dir: &Path,
     last: Option<&str>,
-    running: &str,
 ) -> anyhow::Result<PathBuf> {
     fs::create_dir_all(copies_dir).with_context(|| format!("Failed to create {copies_dir:?}"))?;
     let stamp = chrono::Utc::now().format(STAMP_FORMAT);
@@ -91,6 +90,18 @@ pub(super) async fn copy_portfolio(
         let _ = fs::remove_file(&partial);
         return Err(e.context(format!("Failed to copy the portfolio to {copy:?}")));
     }
+    Ok(copy)
+}
+
+/// UPD-032 — copies the open portfolio, last opened by `last`, into `copies_dir`, then keeps
+/// what UPD-033 and UPD-039 say for a launch of `running`.
+pub(super) async fn copy_portfolio(
+    conn: &mut SqliteConnection,
+    copies_dir: &Path,
+    last: Option<&str>,
+    running: &str,
+) -> anyhow::Result<PathBuf> {
+    let copy = write_copy(conn, copies_dir, last).await?;
     tracing::info!(target: BACKEND, copy = %copy.display(), "Portfolio copied before this version opens it (UPD-032)");
     // A copy that cannot be deleted is harmless; it never stops the launch.
     if let Err(e) = keep_latest_copies(copies_dir, &copy, is_older(running, last)) {
@@ -110,10 +121,10 @@ fn is_older(running: &str, last: Option<&str>) -> bool {
 
 /// A copy as its name describes it: `portfolio-{version}-{stamp}`, or `portfolio-{stamp}` for
 /// one made before the name said the version.
-struct Copy {
-    path: PathBuf,
-    version: Option<String>,
-    stamp: String,
+pub(super) struct Copy {
+    pub(super) path: PathBuf,
+    pub(super) version: Option<String>,
+    pub(super) made_at: chrono::NaiveDateTime,
 }
 
 impl Copy {
@@ -125,17 +136,29 @@ impl Copy {
             Some((version, stamp)) => (Some(version), stamp),
             None => (None, rest),
         };
-        chrono::NaiveDateTime::parse_from_str(stamp, STAMP_FORMAT).ok()?;
+        let made_at = chrono::NaiveDateTime::parse_from_str(stamp, STAMP_FORMAT).ok()?;
         let version = version
             .filter(|version| *version != UNKNOWN_VERSION)
             .map(str::to_string);
-        let stamp = stamp.to_string();
         Some(Self {
             path,
             version,
-            stamp,
+            made_at,
         })
     }
+}
+
+/// The copies `copies_dir` holds, latest first; none when there is no such folder.
+pub(super) fn copies_in(copies_dir: &Path) -> anyhow::Result<Vec<Copy>> {
+    if !copies_dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut copies: Vec<Copy> = fs::read_dir(copies_dir)
+        .with_context(|| format!("Failed to list {copies_dir:?}"))?
+        .filter_map(|entry| Copy::at(entry.ok()?.path()))
+        .collect();
+    copies.sort_by_key(|copy| Reverse(copy.made_at));
+    Ok(copies)
 }
 
 /// UPD-033 — keeps the latest copy of each of the two versions copied last, an unknown version
@@ -143,11 +166,8 @@ impl Copy {
 /// the version just copied. `current`, the copy just made, is the latest even when the clock
 /// went back. A copy that cannot be deleted is left, and the others are still deleted.
 fn keep_latest_copies(copies_dir: &Path, current: &Path, going_back: bool) -> anyhow::Result<()> {
-    let mut copies: Vec<Copy> = fs::read_dir(copies_dir)
-        .with_context(|| format!("Failed to list {copies_dir:?}"))?
-        .filter_map(|entry| Copy::at(entry.ok()?.path()))
-        .collect();
-    copies.sort_by_cached_key(|copy| (copy.path != current, Reverse(copy.stamp.clone())));
+    let mut copies = copies_in(copies_dir)?;
+    copies.sort_by_key(|copy| (copy.path != current, Reverse(copy.made_at)));
 
     let mut versions: Vec<Option<String>> = Vec::new();
     for copy in copies {

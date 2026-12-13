@@ -1,4 +1,4 @@
-import { Check, FileUp, LineChart, Wallet } from "lucide-react";
+import { Check, FileUp, LineChart, Save, Wallet } from "lucide-react";
 import { type ElementType, type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
@@ -63,7 +63,7 @@ function Step({ id, number, icon: Icon, title, text, done, keepTextWhenDone, act
  * #1030 (the validated mock) — "First steps": each step ticks itself from what the portfolio
  * holds (FST-010 to FST-014) and opens the screen that already does it; "Hide from the menu"
  * takes the entry out of the drawer. Stable ids per F25: `first-steps`, `first-steps-progress`,
- * `first-steps-hide`, `first-steps-{account,holdings,prices}` and each action's.
+ * `first-steps-hide`, `first-steps-{account,holdings,prices,backup}` and each action's.
  */
 export function FirstStepsPage() {
   const page = useFirstStepsPage();
@@ -175,6 +175,15 @@ function FirstStepsView({ steps, progress, readOnly, open, hide }: UseFirstSteps
               text={t("first_steps.prices_text")}
               done={steps.prices}
               actions={actions(action("price-source", t("first_steps.prices_action"), "outline"))}
+            />
+            <Step
+              id="first-steps-backup"
+              number={4}
+              icon={Save}
+              title={t("first_steps.backup_title")}
+              text={t("first_steps.backup_text")}
+              done={steps.backup}
+              actions={actions(action("backup", t("first_steps.backup_action"), "outline"))}
             />
           </ol>
         )}

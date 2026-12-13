@@ -19,7 +19,7 @@ const page = (
   readOnly = false,
 ): UseFirstStepsPageResult => ({
   steps,
-  progress: steps ? { done: 0, total: 3 } : null,
+  progress: steps ? { done: 0, total: 4 } : null,
   readOnly,
   open,
   hide,
@@ -30,12 +30,11 @@ describe("FirstStepsPage (#1030, the validated mock)", () => {
     vi.clearAllMocks();
   });
 
-  // FST-011-E1, FST-014-E1 — a new portfolio: three steps, none done; the holdings wait for an
-  // account.
-  it("lists three steps, the holdings waiting for the first account", () => {
-    mockPage = page({ account: false, holdings: false, prices: false, backup: null });
+  // FST-011-E1 — a new portfolio: four steps, none done; the holdings wait for an account.
+  it("lists four steps, the holdings waiting for the first account", () => {
+    mockPage = page({ account: false, holdings: false, prices: false, backup: false });
     render(<FirstStepsPage />);
-    expect(document.querySelectorAll("#first-steps li")).toHaveLength(3);
+    expect(document.querySelectorAll("#first-steps li")).toHaveLength(4);
     expect(element("first-steps-progress")).not.toBeNull();
     expect(element("first-steps-action-opening-balance")).toBeDisabled();
     fireEvent.click(element("first-steps-action-create-account") as HTMLElement);
@@ -44,7 +43,7 @@ describe("FirstStepsPage (#1030, the validated mock)", () => {
 
   // FST-011-E2 — a step done says "Done" and offers nothing more.
   it("marks a done step and offers nothing for it", () => {
-    mockPage = page({ account: true, holdings: false, prices: false, backup: null });
+    mockPage = page({ account: true, holdings: false, prices: false, backup: false });
     render(<FirstStepsPage />);
     expect(element("first-steps-account-done")).not.toBeNull();
     expect(element("first-steps-action-create-account")).toBeNull();
@@ -53,9 +52,24 @@ describe("FirstStepsPage (#1030, the validated mock)", () => {
     expect(open).toHaveBeenCalledWith("price-source");
   });
 
+  // FST-014, #508 (the validated mock) — the backup step opens its screen until it is done.
+  it("offers a backup until one is saved", () => {
+    const steps = { account: true, holdings: true, prices: true };
+    mockPage = page({ ...steps, backup: false });
+    const { unmount } = render(<FirstStepsPage />);
+    fireEvent.click(element("first-steps-action-backup") as HTMLElement);
+    expect(open).toHaveBeenCalledWith("backup");
+    unmount();
+
+    mockPage = page({ ...steps, backup: true });
+    render(<FirstStepsPage />);
+    expect(element("first-steps-backup-done")).not.toBeNull();
+    expect(element("first-steps-action-backup")).toBeNull();
+  });
+
   // DEM-020 — in the demo the steps show with no action.
   it("offers no action while the demo is open", () => {
-    mockPage = page({ account: false, holdings: false, prices: false, backup: null }, true);
+    mockPage = page({ account: false, holdings: false, prices: false, backup: false }, true);
     render(<FirstStepsPage />);
     expect(document.querySelectorAll("[id^='first-steps-action-']")).toHaveLength(0);
   });

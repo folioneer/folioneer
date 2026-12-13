@@ -8,6 +8,7 @@ use serde::Serialize;
 use specta::Type;
 use tokio::sync::{oneshot, Notify};
 
+use super::under_way::{Call, CallsUnderWay};
 use crate::context::account::{Transaction, TransactionType, TransferView};
 use crate::use_cases::holding_transaction::CorrectionFields;
 use crate::use_cases::transfer::Replacement;
@@ -489,6 +490,8 @@ struct State {
 /// the window can be told (AGT-036).
 pub struct AgentConnections {
     state: Mutex<State>,
+    /// The tool calls under way, until the last recording they started ends (AGT-049).
+    calls: CallsUnderWay,
     changed: Box<dyn Fn() + Send + Sync>,
 }
 
@@ -565,6 +568,7 @@ impl AgentConnections {
     pub fn new(changed: impl Fn() + Send + Sync + 'static) -> Self {
         Self {
             state: Mutex::new(State::default()),
+            calls: CallsUnderWay::default(),
             changed: Box::new(changed),
         }
     }
@@ -691,20 +695,25 @@ impl AgentConnections {
         }
     }
 
-    /// AGT-033 — counts one tool call of a session.
-    pub fn count_call(&self, session_id: u32) {
-        let counted = {
+    /// AGT-033 — counts one tool call of a session, under way until what is returned drops;
+    /// none when the session is no longer open.
+    pub(super) fn begin_call(&self, session_id: u32) -> Option<Arc<Call>> {
+        let call = {
             let mut state = self.state();
-            state
+            let open = state
                 .open
                 .iter_mut()
-                .find(|open| open.session.id == session_id)
-                .map(|open| open.session.calls = open.session.calls.saturating_add(1))
-                .is_some()
+                .find(|open| open.session.id == session_id)?;
+            open.session.calls = open.session.calls.saturating_add(1);
+            self.calls.begin()
         };
-        if counted {
-            (self.changed)();
-        }
+        (self.changed)();
+        Some(call)
+    }
+
+    /// BAK-027 — waits for the tool calls under way, and for what they began to record.
+    pub(super) async fn calls_ended(&self) {
+        self.calls.none_left().await;
     }
 
     /// AGT-034 — ends a session, on the owner's word or because its connection closed;
@@ -743,11 +752,12 @@ impl AgentConnections {
     }
 
     /// AGT-035 — stops admitting agents, refuses every request and ends every session.
-    pub fn end_all(&self) {
-        let (pending, open, removals, changes, replacements) = {
+    /// Whether agents were admitted until then.
+    pub fn end_all(&self) -> bool {
+        let (admitted, pending, open, removals, changes, replacements) = {
             let mut state = self.state();
-            state.admitting = false;
             (
+                std::mem::take(&mut state.admitting),
                 std::mem::take(&mut state.pending),
                 std::mem::take(&mut state.open),
                 std::mem::take(&mut state.removals),
@@ -761,7 +771,7 @@ impl AgentConnections {
             && changes.is_empty()
             && replacements.is_empty()
         {
-            return;
+            return admitted;
         }
         for pending in pending {
             let _ = pending.answer.send(false);
@@ -775,6 +785,7 @@ impl AgentConnections {
         drop(changes);
         drop(replacements);
         (self.changed)();
+        admitted
     }
 
     /// AGT-080 — the session `granted` asks the owner to remove the transaction `shown`

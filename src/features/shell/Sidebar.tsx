@@ -5,9 +5,10 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AboutModal } from "@/features/about";
 import { SettingsDialog } from "@/features/settings";
+import { firstStepsProgress } from "@/lib/firstSteps";
 import { logger } from "@/lib/logger";
 import { patchModalSearch } from "@/lib/modalSearch";
-import { firstStepsProgress, useAppStore } from "@/lib/store";
+import { useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components";
 import { BrandMark } from "./BrandMark";
 import { FIRST_STEPS_NAV_ITEM, NAV_ITEMS, PROFILES_NAV_ITEM } from "./navItems";
@@ -66,6 +67,7 @@ export function Sidebar({ isOpen, toggleDrawer }: SidebarProps) {
     >
       <div className="p-4 flex items-center h-16">
         <IconButton
+          id="sidebar-toggle"
           variant="ghost"
           shape="round"
           size="md"

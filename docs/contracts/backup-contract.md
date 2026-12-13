@@ -1,0 +1,88 @@
+# Contract — Backup
+
+> Domain: `backup` (a use case over the whole portfolio and the copies kept on this computer; no aggregate of its own)
+> Last updated by: `backup` spec (BAK-010 to BAK-032)
+
+> **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`. Whatever a restore is refused for, the portfolio in place is untouched.
+
+---
+
+## Commands
+
+| Command             | Args                    | Return              | Errors                                                                                                                                                                                                                                     |
+| ------------------- | ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `save_backup`       | `folder: String`        | `BackupReport`      | `FolderUnavailable` (BAK-013), `WriteFailed` (BAK-013)                                                                                                                                                                                     |
+| `get_kept_copies`   | —                       | `Vec<KeptCopy>`     | `DatabaseError` _(no rule — the folder of the copies cannot be listed)_                                                                                                                                                                    |
+| `compare_restore`   | `source: RestoreSource` | `RestoreComparison` | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (BAK-023, no room to read it apart), `DatabaseError` _(no rule — the copies cannot be listed, or the portfolio in place cannot be read)_ |
+| `restore_portfolio` | `source: RestoreSource` | `RestoreReport`     | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (BAK-023), `NotReplaced` (BAK-024), `DatabaseError` _(the copies, as above)_                                                             |
+
+Traceability:
+
+- `save_backup` ← BAK-010, BAK-011 (what is in it), BAK-012 (its name), BAK-013 (complete or nothing). The portfolio then counts as saved (FST-014).
+- `get_kept_copies` ← BAK-030: the portfolios put aside, then the copies made before an update, each latest first. Answered while the demo is open (DEM-016).
+- `compare_restore` ← BAK-020 (both summaries, nothing changed), BAK-025 (an older version's data brought up to date apart), BAK-027 (the AI agents connected).
+- `restore_portfolio` ← BAK-021 to BAK-028, BAK-031, BAK-032. Publishes `PortfolioRestored`.
+
+The folder and the file are chosen in the system's picker by the window; closing it calls nothing. Saving, comparing and restoring are refused while the demo is open (DEM-022, `demo-contract.md`).
+
+---
+
+## Shared Types
+
+`NewerVersion { version: Option<String> }`: None when the portfolio did not keep the version that wrote it.
+
+```rust
+struct BackupReport {
+    written_to: String,   // the full path of the file written (BAK-013)
+}
+
+struct BackupSummary {
+    app_version: Option<String>,          // the version that last opened it; None when not known
+    accounts: u32,                        // over every profile
+    transactions: u32,
+    latest_transaction: Option<String>,   // YYYY-MM-DD; None when there is no transaction
+}
+
+struct RestoreComparison {
+    in_place: BackupSummary,
+    restored: BackupSummary,
+    puts_aside: bool,                 // BAK-023 — false when the portfolio in place holds no account and no asset
+    connected_agents: Vec<String>,    // BAK-027 — by the name each gave
+}
+
+// Tagged by `kind` (BAK-021).
+enum RestoreSource {
+    File { path: String },
+    KeptCopy { id: String },   // a `KeptCopy.id`
+}
+
+struct RestoreReport {
+    put_aside: bool,   // BAK-023
+}
+
+enum KeptCopyOrigin {
+    BeforeUpdate,   // UPD-032
+    PutAside,       // BAK-023
+}
+
+struct KeptCopy {
+    id: String,                    // names it in `RestoreSource::KeptCopy`
+    origin: KeptCopyOrigin,
+    app_version: Option<String>,   // the version that last opened the portfolio copied; None when not known
+    made_at: String,               // RFC 3339
+}
+```
+
+---
+
+## Events
+
+| Event               | Payload | Published when                                                                                                                |
+| ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `PortfolioRestored` | —       | a restore replaced the portfolio: every read answers from the restored one, and the window reads all it shows again (BAK-026) |
+
+---
+
+## Changelog
+
+- 2026-12-13 — Added by `backup` (#508): `save_backup`, `get_kept_copies`, `compare_restore`, `restore_portfolio`; the event `PortfolioRestored`.

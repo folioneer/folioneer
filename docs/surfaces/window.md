@@ -228,16 +228,16 @@ No E2E screenshot yet: an AI agent's connection, its session and its request dia
 - Rules: AGT-022, AGT-023, AGT-033, AGT-034, AGT-036, AGT-039, AGT-044, AGT-045,
   AGT-054, AGT-083, AGT-084, AGT-089, AGT-092.
 
-## export
+## your-data
 
-No E2E screenshot yet: exporting accounts, assets, transactions and prices.
-
-- Mocks: #506 `506/` (Explore the demo, under the export), #509 `509/` (exported, failed).
-- Rules: DEM-011, DEM-022.
+- Mocks: #508 `508/` (the backup: saved, the copies kept, the comparison before a restore,
+  restored, refused, in the demo), #506 `506/` (Explore the demo, under the export), #509
+  `509/` (the export: done, failed).
+- Rules: BAK-010 to BAK-013, BAK-020 to BAK-023, BAK-027, BAK-030; DEM-011, DEM-016, DEM-022.
 
 ## first-steps
 
-- Mocks: #1030 `1030/` (the drawer's entry and its count, the page, a step done).
+- Mocks: #508 `508/` (the backup step), #1030 `1030/` (the drawer's entry and its count, the page, a step done).
 - Rules: FST-010 to FST-014, FST-020 to FST-022; the entry hidden or finished is the
   window's own, on this computer.
 - Variant: `first-steps-progress` (#1030 `1030/`, two steps done).

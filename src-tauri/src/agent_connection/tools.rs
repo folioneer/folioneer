@@ -8,8 +8,8 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::context::account::{
-    spawn_within_profile, within_profile, Account, AccountError, AccountServiceContract,
-    AgentRecording, CostBasisMethod, Transaction, TransactionType, TransactionView, WriteOffReason,
+    within_profile, Account, AccountError, AccountServiceContract, AgentRecording, CostBasisMethod,
+    Transaction, TransactionType, TransactionView, WriteOffReason,
 };
 use crate::context::asset::{
     Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
@@ -36,7 +36,7 @@ use super::connections::{
     AgentConnections, ChangeAnswer, Granted, LastRecording, RemovalAnswer, TransactionShown,
     MAX_RECORDINGS,
 };
-use super::{definitions, wire};
+use super::{definitions, under_way::spawn_until_recorded, wire};
 use crate::context::account::FractionPart;
 
 /// AGT-063A / AGT-065D — a fraction sold for cash an agent records.
@@ -397,7 +397,7 @@ impl AgentTools {
         // becomes of the connection that asked: a disconnect or a closing application
         // never leaves a transaction between its two writes.
         let recorder = Arc::clone(&self.recorder);
-        let outcome = spawn_within_profile(async move {
+        let outcome = spawn_until_recorded(async move {
             recorder
                 .record_named_by_agent(recording, &today, &mark)
                 .await
@@ -440,7 +440,7 @@ impl AgentTools {
         }
         // As a recording (AGT-049, AGT-086): once started, the write runs to its end.
         let recorder = Arc::clone(&self.recorder);
-        let recorded = spawn_within_profile(async move {
+        let recorded = spawn_until_recorded(async move {
             recorder.record_price_named_by_agent(typed, &today()).await
         })
         .await
@@ -532,7 +532,7 @@ impl AgentTools {
         }
         // As a recording (AGT-049): once started, the write runs to its end.
         let service = Arc::clone(&self.currency_service);
-        let recorded = spawn_within_profile(async move {
+        let recorded = spawn_until_recorded(async move {
             service
                 .record_currency_rate_by_agent(from, to, date, rate)
                 .await
@@ -865,7 +865,7 @@ impl AgentTools {
         }
         // As a recording (AGT-049, AGT-086): once started, the addition runs to its end.
         let assets = Arc::clone(&self.asset_service);
-        let added = spawn_within_profile(async move { assets.add_named_asset(named).await })
+        let added = spawn_until_recorded(async move { assets.add_named_asset(named).await })
             .await
             .map_err(|error| {
                 tracing::error!(target: BACKEND, err = ?error, "agent adding an asset: the task ended early");
@@ -925,7 +925,7 @@ impl AgentTools {
         };
         // As a recording (AGT-049, AGT-086): once started, the creation runs to its end.
         let creation = Arc::clone(&self.creation);
-        let created = spawn_within_profile(async move {
+        let created = spawn_until_recorded(async move {
             creation
                 .create_by_agent(
                     AccountAskedByAgent {
@@ -990,7 +990,7 @@ impl AgentTools {
         let transaction_id = text(arguments, "transaction")?.to_string();
         let recorder = Arc::clone(&self.recorder);
         // As a recording (AGT-049): once started, the cancelling runs to its end.
-        let cancelled = spawn_within_profile(async move {
+        let cancelled = spawn_until_recorded(async move {
             recorder
                 .cancel_recorded_by_agent(&transaction_id)
                 .await
@@ -1162,7 +1162,7 @@ impl AgentTools {
     async fn correct(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
         let (transaction_id, change, reason) = correction_of(arguments)?;
         let recorder = Arc::clone(&self.recorder);
-        let corrected = spawn_within_profile(async move {
+        let corrected = spawn_until_recorded(async move {
             recorder
                 .correct_recorded_by_agent(&transaction_id, change, reason)
                 .await

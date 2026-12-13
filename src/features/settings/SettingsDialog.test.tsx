@@ -42,6 +42,9 @@ vi.mock("./welcome_entry/WelcomeEntry", () => ({
 vi.mock("./first_steps_entry/FirstStepsEntry", () => ({
   FirstStepsEntry: () => <div data-testid="first-steps-entry-mounted" />,
 }));
+vi.mock("./backup/BackupSection", () => ({
+  BackupSection: () => <div id="backup-section" />,
+}));
 vi.mock("./your_data/YourDataSection", () => ({
   YourDataSection: () => <div id="your-data-section" />,
 }));
@@ -130,6 +133,7 @@ describe("SettingsDialog", () => {
     const sections = Array.from(document.querySelectorAll("nav button")).map((button) => button.id);
     expect(sections.at(-1)).toBe("settings-section-your_data");
     open("settings-section-your_data");
+    expect(element("backup-section")).toBeInTheDocument();
     expect(element("your-data-section")).toBeInTheDocument();
   });
 

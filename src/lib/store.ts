@@ -19,6 +19,7 @@ import {
   getReferenceCurrency,
 } from "../features/shell/gateway";
 import { type SnackbarVariant, useSnackbarStore } from "../ui/components/snackbar/snackbarStore";
+import { firstStepsProgress } from "./firstSteps";
 import {
   clearFirstStepsLeft,
   firstStepsKept,
@@ -68,6 +69,8 @@ interface AppState {
   // DEM-018 — whether a demo exists for the portfolio's country, and whether it is open: while
   // it is, every screen reads as the as-of view does, at its date, and records nothing.
   demo: { available: boolean; open: boolean; date?: string };
+  // BAK-026 — how many restores since the start: the header and the page are mounted again at each.
+  restores: number;
   // FST-010 — which first steps are done, always the user's portfolio's (FST-021); null until read.
   firstSteps: FirstSteps | null;
   // #1030 — whether "First steps" is in the drawer: neither hidden nor finished on this computer.
@@ -128,16 +131,6 @@ export const selectHasExternalProvider = (state: AppState): boolean => state.has
 /** DEM-020 — whether the demo is open: the screens offer no action that would record. */
 export const selectDemoOpen = (state: AppState): boolean => state.demo.open;
 
-/**
- * FST-010, FST-014 — how many of the steps reported are done: the backup step counts only once
- * the core reports it.
- */
-export function firstStepsProgress(steps: FirstSteps): { done: number; total: number } {
-  const states = [steps.account, steps.holdings, steps.prices];
-  if (steps.backup !== null) states.push(steps.backup);
-  return { done: states.filter(Boolean).length, total: states.length };
-}
-
 /** TRF-050 / TRF-051 — the portfolio's accounts a holding of `accountId` can be transferred to. */
 export const otherAccounts = (accounts: Account[], accountId: string): Account[] =>
   accounts.filter((a) => a.id !== accountId);
@@ -158,6 +151,7 @@ export const useAppStore = create<AppState>((set, get) => {
     referenceCurrency: "EUR",
     // DEM-015 — a launch starts on the user's portfolio.
     demo: { available: false, open: false },
+    restores: 0,
     firstSteps: null,
     firstStepsInMenu: !firstStepsLeftTheMenu(),
     isLoadingAssets: false,
@@ -365,6 +359,12 @@ export const useAppStore = create<AppState>((set, get) => {
         // DEM-016 — the portfolio read changed: every cached slice is re-read from it.
         DemoOpened: reReadThePortfolio,
         DemoLeft: reReadThePortfolio,
+        // BAK-026 — another portfolio took this one's place.
+        PortfolioRestored: () => {
+          set({ restores: get().restores + 1 });
+          reReadThePortfolio();
+          fetchFirstSteps();
+        },
       };
 
       // Events handled locally by feature hooks (e.g. useAccountDetails) — not global store concerns

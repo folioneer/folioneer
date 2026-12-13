@@ -25,12 +25,13 @@ Traceability:
 `{ code: "DemoOpen" }`, but for the reads DEM-016 answers from the demo and what acts on this
 computer alone (the guard's lists, `demo/guard.rs`). Refused: what records, corrects or removes
 (DEM-020), with the previews and draft checks that prepare it; a refresh or a backfill asked in
-the demo (DEM-021); an export (DEM-022); the profile in use (DEM-023A); an AI agent's asks and
+the demo (DEM-021); an export, a backup saved or
+restored (DEM-022); the profile in use (DEM-023A); an AI agent's asks and
 sessions, answered or ended once the demo is left (DEM-032A). Still answered: this computer's
 settings — the External provider, the scheduled fetch, AI agents allowed (DEM-023,
 DEM-031) —, a fetch under the `Launch` trigger, which an External provider just chosen
-starts for the user's portfolio (MKT-218), and the first steps, read from the user's portfolio
-(`get_first_steps`, FST-021). An AI agent's call is refused with the same code
+starts for the user's portfolio (MKT-218), the first steps, read from the user's portfolio
+(`get_first_steps`, FST-021), and the copies kept on this computer (`get_kept_copies`, DEM-016). An AI agent's call is refused with the same code
 (DEM-032).
 
 ---
@@ -71,6 +72,7 @@ enum DemoRefusal {
 
 ## Changelog
 
+- 2026-12-13 — #508 (DEM-016, DEM-022): `get_kept_copies` is answered while the demo is open; `save_backup`, `compare_restore` and `restore_portfolio` are refused.
 - 2026-12-12 — #1080: the settings still answered no longer name sync. No signature changed.
 - 2026-12-06 — #1030 (FST-021): `get_first_steps` is still answered while the demo is open, from the user's portfolio.
 - 2026-12-06 — #505 (ACC-041A, DEM-011): `get_demo_state` and `open_demo` read the portfolio's country; one that cannot be read offers no demo.

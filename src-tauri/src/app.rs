@@ -3,6 +3,7 @@
 
 use crate::agent_connection::connections::AgentConnections;
 use crate::agent_connection::gate::AgentGate;
+use crate::agent_connection::restore::ServedAgents;
 use crate::agent_connection::tools::AgentTools;
 use crate::context::account::AccountService;
 use crate::context::account_import::{
@@ -13,7 +14,9 @@ use crate::context::asset::{
 };
 use crate::context::currency::CurrencyService;
 use crate::core::event_bus::Event;
-use crate::core::{create_specta_builder, Database, MigrationFailure, SideEffectEventBus, BACKEND};
+use crate::core::{
+    create_specta_builder, Database, MigrationFailure, PortfolioStore, SideEffectEventBus, BACKEND,
+};
 use crate::demo::guard::allowed_while_open;
 use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
 use crate::shared::infrastructure::container::AppContainer;
@@ -28,6 +31,7 @@ use crate::use_cases::archive_asset::ArchiveAssetUseCase;
 use crate::use_cases::asset_price_fetch::dispatcher::Dispatcher as PriceFetchDispatcher;
 use crate::use_cases::asset_price_fetch::{AssetPriceFetchUseCase, FetchGuard};
 use crate::use_cases::asset_web_lookup::AssetWebLookupUseCase;
+use crate::use_cases::backup::BackupUseCase;
 use crate::use_cases::capabilities::Capabilities;
 use crate::use_cases::csv_import::CsvImportUseCase;
 use crate::use_cases::data_export::DataExportUseCase;
@@ -335,12 +339,20 @@ pub fn run() {
                     asset_service.clone(),
                     Arc::clone(&price_fetch_log),
                 )));
+                // BAK — the user's portfolio as a whole, never the demo's (DEM-022).
+                let portfolio_store = Arc::new(PortfolioStore::new(
+                    db.pool.clone(),
+                    agent_data_dir.clone(),
+                    env!("CARGO_PKG_VERSION"),
+                ));
+                portfolio_store.sweep_leftovers();
                 // FST-010 — the first steps, read from the user's portfolio (FST-021).
                 let provider_chosen = Arc::clone(&chosen_price_provider);
                 app_handle.manage(Arc::new(FirstStepsUseCase::new(
                     account_service.clone(),
                     asset_service.clone(),
                     Arc::new(move || provider_chosen.is_on()),
+                    Arc::clone(&portfolio_store) as _,
                 )));
                 // MKT-220 — why this device's last fetch left each asset unpriced,
                 // written by both fetch paths and read whether or not anything can fetch.
@@ -392,6 +404,12 @@ pub fn run() {
                 let agent_connections = Arc::new(AgentConnections::new(move || {
                     agent_events.publish(Event::AgentConnectionChanged);
                 }));
+                // BAK-027 — a restore disconnects the agents first.
+                app_handle.manage(Arc::new(BackupUseCase::new(
+                    portfolio_store,
+                    Arc::new(ServedAgents::new(Arc::clone(&agent_connections))),
+                    Arc::clone(&event_bus),
+                )));
                 let agent_gate = Arc::new(AgentGate::new(
                     agent_data_dir,
                     Arc::clone(&agent_connections),
@@ -619,142 +637,5 @@ fn create_app_dirs(app: &tauri::AppHandle) -> anyhow::Result<AppDirectories> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::context::asset::MockPriceProvider;
-    use crate::use_cases::shared::chosen_price_provider::{OfferedPriceProvider, PriceProviders};
-
-    async fn parts() -> PriceFetchingParts {
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect("sqlite::memory:")
-            .await
-            .expect("pool");
-        sqlx::migrate!("./migrations")
-            .run(&pool)
-            .await
-            .expect("migrations");
-        let AppContainer {
-            account_service,
-            asset_service,
-            currency_service,
-            ..
-        } = AppContainer::build(pool.clone(), None, None, None);
-        PriceFetchingParts {
-            price_fetch_log: Arc::new(SqlitePriceFetchLogRepository::new(pool.clone())),
-            price_fetch_failures: Arc::new(SqlitePriceFetchFailureRepository::new(pool.clone())),
-            pool,
-            account_service,
-            asset_service,
-            currency_service,
-            event_bus: Arc::new(SideEffectEventBus::new()),
-        }
-    }
-
-    fn offering_one(default: Option<&'static str>) -> Arc<ChosenPriceProvider> {
-        // A mock with no expectation panics if a fetch reaches it.
-        Arc::new(ChosenPriceProvider::of(
-            PriceProviders {
-                offered: vec![OfferedPriceProvider {
-                    id: "first",
-                    provider: Arc::new(MockPriceProvider::new()),
-                }],
-                default,
-            },
-            None,
-        ))
-    }
-
-    async fn managed(chosen: Arc<ChosenPriceProvider>) -> tauri::App<tauri::test::MockRuntime> {
-        let app = tauri::test::mock_app();
-        let file = tempfile::tempdir().expect("folder").keep().join("choice");
-        manage_price_fetching(app.handle(), chosen, file, parts().await);
-        app
-    }
-
-    fn code_of(error: impl serde::Serialize) -> String {
-        serde_json::to_value(error).expect("serialized")["code"]
-            .as_str()
-            .expect("code")
-            .to_string()
-    }
-
-    // MKT-210, SPF-073 — with no provider chosen, every path that fetches is refused before
-    // any work: the mock would panic, and the account named does not even exist.
-    #[tokio::test]
-    async fn with_no_provider_chosen_every_fetching_command_is_refused() {
-        let app = managed(offering_one(None)).await;
-        const REFUSED: &str = "NoExternalProvider";
-
-        let error = crate::use_cases::asset_price_fetch::fetch_all_asset_prices(
-            app.state(),
-            app.state(),
-            crate::use_cases::asset_price_fetch::FetchTrigger::Manual,
-        )
-        .await
-        .expect_err("refused");
-        assert_eq!(code_of(error), REFUSED);
-        let error = crate::use_cases::asset_price_fetch::fetch_account_asset_prices(
-            app.state(),
-            app.state(),
-            "nobody".to_string(),
-        )
-        .await
-        .expect_err("refused");
-        assert_eq!(code_of(error), REFUSED);
-        let error = crate::use_cases::price_history_backfill::backfill_holding_price_history(
-            app.state(),
-            app.state(),
-            "nobody".to_string(),
-            "nothing".to_string(),
-        )
-        .await
-        .expect_err("refused");
-        assert_eq!(code_of(error), REFUSED);
-        let error = crate::use_cases::scheduled_fetch::configure_scheduled_fetch(
-            app.state(),
-            app.state(),
-            true,
-            "08:00".to_string(),
-        )
-        .await
-        .expect_err("refused");
-        assert_eq!(code_of(error), REFUSED);
-        let error =
-            crate::use_cases::scheduled_fetch::get_scheduled_fetch_status(app.state(), app.state())
-                .await
-                .expect_err("refused");
-        assert_eq!(code_of(error), REFUSED);
-    }
-
-    // MKT-211 — the answer the interface reads follows the choice, without a restart.
-    #[tokio::test]
-    async fn the_capabilities_follow_the_choice() {
-        let chosen = offering_one(None);
-        let app = managed(Arc::clone(&chosen)).await;
-        app.manage(Capabilities::of(false, None));
-
-        let answer = crate::use_cases::capabilities::get_capabilities(app.state(), app.state());
-        assert!(!answer.external_provider);
-        chosen.choose(Some("first"));
-        let answer = crate::use_cases::capabilities::get_capabilities(app.state(), app.state());
-        assert!(answer.external_provider);
-    }
-
-    // MKT-214 — the three fetching paths and the choice exist on or off, so choosing a
-    // provider needs no restart.
-    #[tokio::test]
-    async fn the_fetching_use_cases_exist_on_or_off() {
-        for default in [None, Some("first")] {
-            let app = managed(offering_one(default)).await;
-
-            assert!(app.try_state::<Arc<AssetPriceFetchUseCase>>().is_some());
-            assert!(app.try_state::<Arc<ScheduledFetchOrchestrator>>().is_some());
-            assert!(app
-                .try_state::<Arc<PriceHistoryBackfillUseCase>>()
-                .is_some());
-            assert!(app.try_state::<Arc<PriceProviderChoiceUseCase>>().is_some());
-            assert!(app.try_state::<Arc<ChosenPriceProvider>>().is_some());
-        }
-    }
-}
+#[path = "app_tests.rs"]
+mod tests;

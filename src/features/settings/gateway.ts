@@ -3,6 +3,8 @@ import {
   type AccountError,
   type AgentConnectionError,
   type AgentConnectionState,
+  type BackupError,
+  type BackupReport,
   type CurrencyError,
   commands,
   type DataExportError,
@@ -10,10 +12,14 @@ import {
   type ExportFormat,
   type ExportReport,
   type FetchAllAssetPricesError,
+  type KeptCopy,
   type PriceProviderChoice,
   type PriceProviderChoiceError,
   type RateHistoryBackfillError,
   type ReferenceCurrency,
+  type RestoreComparison,
+  type RestoreReport,
+  type RestoreSource,
   type Result,
   type ScheduledFetchError,
   type ScheduledFetchStatus,
@@ -53,7 +59,7 @@ export async function getScheduledFetchStatus(): Promise<
   return await commands.getScheduledFetchStatus();
 }
 
-// #509 (the validated mock) — the folder an export is written into; `null` when the picker is closed.
+// #509, #508 (the validated mocks) — the folder an export or a backup is written into; `null` when the picker is closed.
 export async function pickExportFolder(): Promise<string | null> {
   return await open({ directory: true, multiple: false });
 }
@@ -64,6 +70,39 @@ export async function exportPortfolio(
   folder: string,
 ): Promise<Result<ExportReport, DataExportError>> {
   return await commands.exportPortfolio(format, folder);
+}
+
+// #508 (the validated mock) — the backup file to restore; `null` when the picker is closed.
+export async function pickBackupFile(extensionLabel: string): Promise<string | null> {
+  return await open({
+    directory: false,
+    multiple: false,
+    filters: [{ name: extensionLabel, extensions: ["folioneer"] }],
+  });
+}
+
+// BAK-010 to BAK-013 — saves the whole portfolio to one file in `folder`.
+export async function saveBackup(folder: string): Promise<Result<BackupReport, BackupError>> {
+  return await commands.saveBackup(folder);
+}
+
+// BAK-030 — the copies of the portfolio kept on this computer.
+export async function getKeptCopies(): Promise<Result<KeptCopy[], BackupError>> {
+  return await commands.getKeptCopies();
+}
+
+// BAK-020, BAK-027 — what the portfolio in place and `source` hold, before a restore.
+export async function compareRestore(
+  source: RestoreSource,
+): Promise<Result<RestoreComparison, BackupError>> {
+  return await commands.compareRestore(source);
+}
+
+// BAK-021 to BAK-027 — replaces the portfolio in place with `source`.
+export async function restorePortfolio(
+  source: RestoreSource,
+): Promise<Result<RestoreReport, BackupError>> {
+  return await commands.restorePortfolio(source);
 }
 
 // AGT-036 — the owner's setting, and whether this system has an agent connection.

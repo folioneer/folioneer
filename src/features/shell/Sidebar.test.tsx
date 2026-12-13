@@ -61,7 +61,7 @@ describe("Sidebar", () => {
   // drawer; hidden or finished, it is gone.
   it("shows the first steps entry first with its count while it is in the drawer", () => {
     useAppStore.setState({
-      firstSteps: { account: true, holdings: false, prices: false, backup: null },
+      firstSteps: { account: true, holdings: false, prices: false, backup: false },
       firstStepsInMenu: true,
     });
     const { unmount } = render(<Sidebar isOpen toggleDrawer={vi.fn()} />);

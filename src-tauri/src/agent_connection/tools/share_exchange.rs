@@ -63,7 +63,7 @@ impl AgentTools {
         let account_id = given.account_id.clone();
         // AGT-049 — once started, the exchange and its marks run to their end, whatever
         // becomes of the connection that asked.
-        let outcome = crate::context::account::spawn_within_profile(async move {
+        let outcome = crate::agent_connection::under_way::spawn_until_recorded(async move {
             exchange
                 .record_share_exchange_by_agent(&account_id, request, &mark)
                 .await

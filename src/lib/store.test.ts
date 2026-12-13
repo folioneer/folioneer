@@ -38,7 +38,7 @@ const mockGetDemoState = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ available: true, open: false, date: "2026-06-30" }),
 );
 const mockGetFirstSteps = vi.hoisted(() =>
-  vi.fn().mockResolvedValue({ account: false, holdings: false, prices: false, backup: null }),
+  vi.fn().mockResolvedValue({ account: false, holdings: false, prices: false, backup: false }),
 );
 vi.mock("../features/shell/gateway", () => ({
   getCapabilities: mockGetCapabilities,
@@ -89,7 +89,8 @@ vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn().mockResolvedValue("0.0.0"),
 }));
 
-const { firstStepsProgress, otherAccounts, useAppStore } = await import("./store");
+const { otherAccounts, useAppStore } = await import("./store");
+const { firstStepsProgress } = await import("./firstSteps");
 
 describe("store — locallyHandledEvents (FXR-037)", () => {
   beforeEach(() => {
@@ -608,6 +609,25 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
     cleanup();
   });
 
+  // BAK-026 — a restore: every slice and the first steps are read again, and the screens are
+  // told to mount afresh.
+  it("PortfolioRestored re-reads everything from the restored portfolio", async () => {
+    const cleanup = useAppStore.getState().init();
+    await new Promise((r) => setTimeout(r, 0));
+    const { accountGateway } = await import("../features/accounts/gateway");
+    vi.mocked(accountGateway.getAccounts).mockClear();
+    mockGetFirstSteps.mockClear();
+    const before = useAppStore.getState().restores;
+
+    capturedEventListener?.({ payload: { type: "PortfolioRestored" } });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(accountGateway.getAccounts).toHaveBeenCalledTimes(1);
+    expect(mockGetFirstSteps).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().restores).toBe(before + 1);
+    cleanup();
+  });
+
   // DEM-011, ACC-041B-E1 — a new portfolio country re-reads whether a demo is offered.
   it.each(["PortfolioCountryUpdated"])("%s re-reads the demo's state", async (type) => {
     const cleanup = useAppStore.getState().init();
@@ -645,27 +665,18 @@ describe("store — the first steps (FST-010, FST-020, #1030)", () => {
     useAppStore.setState({ isInitialized: false, firstSteps: null, firstStepsInMenu: true });
   });
 
-  const steps = (account: boolean, holdings: boolean, prices: boolean) => ({
+  const steps = (account: boolean, holdings: boolean, prices: boolean, backup = false) => ({
     account,
     holdings,
     prices,
-    backup: null,
+    backup,
   });
 
-  // FST-014 — the backup step counts once the core reports it.
-  it("counts the steps reported", () => {
-    expect(firstStepsProgress(steps(true, false, false))).toEqual({ done: 1, total: 3 });
-    expect(firstStepsProgress({ ...steps(true, true, true), backup: false })).toEqual({
-      done: 3,
-      total: 4,
-    });
-  });
-
-  // FST-011-E1 — a new portfolio: the entry shows 0/3.
+  // FST-011-E1 — a new portfolio: the entry shows 0/4.
   it("reads the steps at start and shows the entry with its count", async () => {
     const cleanup = useAppStore.getState().init();
     await new Promise((r) => setTimeout(r, 0));
-    expect(entry()).toEqual({ done: 0, total: 3 });
+    expect(entry()).toEqual({ done: 0, total: 4 });
     cleanup();
   });
 
@@ -694,12 +705,12 @@ describe("store — the first steps (FST-010, FST-020, #1030)", () => {
     mockGetFirstSteps.mockResolvedValueOnce(steps(true, false, false));
     capturedEventListener?.({ payload: { type: "AccountUpdated" } });
     await new Promise((r) => setTimeout(r, 0));
-    expect(entry()).toEqual({ done: 1, total: 3 });
+    expect(entry()).toEqual({ done: 1, total: 4 });
 
     mockGetFirstSteps.mockResolvedValueOnce(steps(false, false, false));
     capturedEventListener?.({ payload: { type: "AccountUpdated" } });
     await new Promise((r) => setTimeout(r, 0));
-    expect(entry()).toEqual({ done: 0, total: 3 });
+    expect(entry()).toEqual({ done: 0, total: 4 });
     cleanup();
   });
 
@@ -733,7 +744,7 @@ describe("store — the first steps (FST-010, FST-020, #1030)", () => {
 
   // #1030 — every step done: the entry leaves the drawer, for good on this computer.
   it("takes the entry out of the drawer once every step is done", async () => {
-    mockGetFirstSteps.mockResolvedValueOnce(steps(true, true, true));
+    mockGetFirstSteps.mockResolvedValueOnce(steps(true, true, true, true));
     await useAppStore.getState().fetchFirstSteps();
     expect(entry()).toBeNull();
 
@@ -750,16 +761,16 @@ describe("store — the first steps (FST-010, FST-020, #1030)", () => {
     expect(localStorage.getItem("first_steps_hidden")).toBe("true");
 
     useAppStore.getState().showFirstSteps();
-    expect(entry()).toEqual({ done: 0, total: 3 });
+    expect(entry()).toEqual({ done: 0, total: 4 });
     expect(localStorage.getItem("first_steps_hidden")).toBeNull();
   });
 
   // #1030 — brought back from Settings, it stays though every step is done, until hidden.
   it("keeps the entry brought back, every step done", async () => {
     useAppStore.getState().showFirstSteps();
-    mockGetFirstSteps.mockResolvedValueOnce(steps(true, true, true));
+    mockGetFirstSteps.mockResolvedValueOnce(steps(true, true, true, true));
     await useAppStore.getState().fetchFirstSteps();
-    expect(entry()).toEqual({ done: 3, total: 3 });
+    expect(entry()).toEqual({ done: 4, total: 4 });
 
     useAppStore.getState().hideFirstSteps();
     expect(entry()).toBeNull();

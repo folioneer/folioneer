@@ -9,4 +9,4 @@ pub mod orchestrator;
 
 #[cfg(feature = "app")]
 pub use api::*;
-pub use orchestrator::{FirstSteps, FirstStepsUseCase};
+pub use orchestrator::{BackupsKept, FirstSteps, FirstStepsUseCase};

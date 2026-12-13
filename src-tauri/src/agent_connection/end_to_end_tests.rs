@@ -855,23 +855,23 @@ async fn a_bridge_reaches_no_application_in_an_empty_folder() {
 }
 
 /// The tools over the portfolio of `data_dir`, with what the tests read and the owner uses.
-struct Workbench {
-    tools: AgentTools,
-    connections: Arc<AgentConnections>,
-    accounts: Arc<crate::context::account::AccountService>,
+pub(super) struct Workbench {
+    pub(super) tools: AgentTools,
+    pub(super) connections: Arc<AgentConnections>,
+    pub(super) accounts: Arc<crate::context::account::AccountService>,
     assets: Arc<crate::context::asset::AssetService>,
     recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase,
     /// The window's transfer, which the owner's answer to a replacement records through.
     transfers: crate::use_cases::transfer::TransferUseCase,
     /// The portfolio's database, for a test that makes it unreadable.
-    pool: sqlx::SqlitePool,
+    pub(super) pool: sqlx::SqlitePool,
     /// The units of work of the window's account creation (ADR-006).
     transactions: Arc<dyn crate::shared::infrastructure::uow::TransactionManager>,
     /// The window's currency rates, which the owner types (FXR-025).
     currencies: Arc<crate::context::currency::CurrencyService>,
 }
 
-async fn workbench(data_dir: &Path) -> Workbench {
+pub(super) async fn workbench(data_dir: &Path) -> Workbench {
     // Seeds the account, its cash and the asset.
     drop(application_with_accounts(data_dir).await);
     let database = Database::new(data_dir.to_path_buf())
@@ -909,7 +909,7 @@ async fn workbench(data_dir: &Path) -> Workbench {
 }
 
 /// A session the owner allowed.
-async fn session(connections: &Arc<AgentConnections>) -> super::connections::Granted {
+pub(super) async fn session(connections: &Arc<AgentConnections>) -> super::connections::Granted {
     let asking = Arc::clone(connections);
     let asked = tokio::spawn(async move { asking.ask("claude-code").await });
     let request = loop {
@@ -9481,6 +9481,11 @@ async fn fst_021_e1_the_first_steps_read_the_users_portfolio_while_the_demo_is_o
         Arc::clone(&bench.accounts) as _,
         Arc::clone(&bench.assets) as _,
         Arc::new(|| false),
+        Arc::new(crate::core::PortfolioStore::new(
+            bench.pool.clone(),
+            data_dir.path().to_path_buf(),
+            "0.29.0",
+        )),
     );
     let demo = DemoPortfolio::new(
         Arc::new(PortfolioSwitch::default()),

@@ -5,11 +5,11 @@ use crate::{
     demo,
     use_cases::{
         account_creation, account_deletion, account_details, account_performance, account_summary,
-        archive_asset, asset_price_fetch, asset_web_lookup, capabilities, csv_import, data_export,
-        delete_asset, fee_generation, first_steps, global_performance, holding_transaction,
-        price_fetch_failures, price_freshness, price_history_backfill, price_provider_choice,
-        rate_history_backfill, rate_refresh, scheduled_fetch, share_exchange, transfer,
-        update_checker,
+        archive_asset, asset_price_fetch, asset_web_lookup, backup, capabilities, csv_import,
+        data_export, delete_asset, fee_generation, first_steps, global_performance,
+        holding_transaction, price_fetch_failures, price_freshness, price_history_backfill,
+        price_provider_choice, rate_history_backfill, rate_refresh, scheduled_fetch,
+        share_exchange, transfer, update_checker,
     },
 };
 
@@ -263,6 +263,10 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             price_freshness::get_price_freshness,
             first_steps::get_first_steps,
             data_export::export_portfolio,
+            backup::save_backup,
+            backup::get_kept_copies,
+            backup::compare_restore,
+            backup::restore_portfolio,
             demo::get_demo_state,
             demo::open_demo,
             demo::leave_demo,

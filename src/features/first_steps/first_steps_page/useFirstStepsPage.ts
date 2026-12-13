@@ -1,9 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import type { FirstSteps } from "@/bindings";
+import { firstStepsProgress } from "@/lib/firstSteps";
 import { logger } from "@/lib/logger";
 import { navigateWithModal } from "@/lib/modalSearch";
-import { firstStepsProgress, selectDemoOpen, useAppStore } from "@/lib/store";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 
 /** The screens a step opens: each already does what the step asks (FST context). */
 export type FirstStepAction =
@@ -12,7 +13,8 @@ export type FirstStepAction =
   | "import"
   | "agent"
   | "by-hand"
-  | "price-source";
+  | "price-source"
+  | "backup";
 
 export interface UseFirstStepsPageResult {
   /** The steps as the core reports them; null until read. */
@@ -76,6 +78,12 @@ export function useFirstStepsPage(): UseFirstStepsPageResult {
           navigateWithModal(navigate, "/first-steps", {
             modal: "settings",
             settingsSection: "prices",
+          });
+          return;
+        case "backup":
+          navigateWithModal(navigate, "/first-steps", {
+            modal: "settings",
+            settingsSection: "your_data",
           });
           return;
       }

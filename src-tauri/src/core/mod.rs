@@ -11,6 +11,15 @@ pub use db::{Database, MigrationFailure};
 /// The copies of the portfolio made at each change of version (UPD-032).
 mod portfolio_copy;
 
+/// The portfolio saved whole, and replaced whole by another (BAK).
+mod portfolio_store;
+pub use portfolio_store::{
+    Candidate, CandidateRefused, CopyOrigin, KeptFile, PortfolioStore, PortfolioSummary,
+    ReplaceRefused,
+};
+/// What a replacement may take the portfolio's place from (BAK-022, BAK-025).
+mod portfolio_candidate;
+
 /// Cross-context cash constants (CSH-014, CSH-017).
 pub mod cash;
 

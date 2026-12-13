@@ -34,9 +34,10 @@ export function MainLayout({ children }: MainLayoutProps) {
   // FEE-040 — apply due recurring management-fee deductions once on app start.
   useFeeGeneration();
 
-  // DEM-016 — opening or leaving the demo changes the portfolio read: the page is mounted again,
-  // so every screen reads it afresh.
+  // DEM-016, BAK-026 — opening or leaving the demo and a restore change the portfolio read: the
+  // page is mounted again, so every screen reads it afresh; so is the header after a restore.
   const demoOpen = useAppStore(selectDemoOpen);
+  const restores = useAppStore((state) => state.restores);
 
   return (
     <div className="flex h-screen overflow-hidden bg-m3-surface">
@@ -44,7 +45,7 @@ export function MainLayout({ children }: MainLayoutProps) {
 
       {/* Main Container */}
       <div className="flex-1 flex flex-col min-w-0">
-        <Header />
+        <Header key={restores} />
 
         {/* MKT-180 — market-price fetch progress, visible on every page */}
         <PriceFetchProgressBar />
@@ -55,7 +56,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         {/* DEM-012 — the demo's banner, with the way back to the user's portfolio */}
         <DemoBanner />
 
-        <Content key={demoOpen ? "demo" : "portfolio"}>{children}</Content>
+        <Content key={demoOpen ? "demo" : `portfolio-${restores}`}>{children}</Content>
       </div>
 
       <Snackbar />

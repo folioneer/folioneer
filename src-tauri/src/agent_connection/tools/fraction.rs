@@ -31,7 +31,7 @@ impl AgentTools {
         let recorder = Arc::clone(&self.recorder);
         let today = today();
         // AGT-049 — once started, the lines and their marks run to their end.
-        let recorded = crate::context::account::spawn_within_profile(async move {
+        let recorded = crate::agent_connection::under_way::spawn_until_recorded(async move {
             recorder
                 .record_with_fraction_named_by_agent(recording, fraction, &today, &mark)
                 .await
@@ -86,7 +86,7 @@ impl AgentTools {
         let mark = mark_of(granted);
         let recorder = Arc::clone(&self.recorder);
         let today = today();
-        let recorded = crate::context::account::spawn_within_profile(async move {
+        let recorded = crate::agent_connection::under_way::spawn_until_recorded(async move {
             recorder
                 .record_fraction_named_by_agent(typed, &today, &mark)
                 .await
