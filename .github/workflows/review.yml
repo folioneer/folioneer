@@ -48,7 +48,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: lanes
-        uses: phileggel/daneel/plugins/app/actions/lanes@086fcfb9c08f7dc0751de2694961f7350aeb8db0  # app--v0.25.0
+        uses: phileggel/daneel/plugins/app/actions/lanes@ec64181ea8718de1b8afc5ff33d1e601f044199a  # app--v0.27.0
 
   rules:
     name: Common rules
@@ -59,7 +59,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: phileggel/daneel/plugins/app/actions/checks@086fcfb9c08f7dc0751de2694961f7350aeb8db0  # app--v0.25.0
+      - uses: phileggel/daneel/plugins/app/actions/checks@ec64181ea8718de1b8afc5ff33d1e601f044199a  # app--v0.27.0
 
   review:
     name: reviewer-${{ matrix.lane }}
@@ -97,7 +97,7 @@ jobs:
           path: docs/spec
           persist-credentials: false
 
-      - uses: phileggel/daneel/plugins/app/actions/review@086fcfb9c08f7dc0751de2694961f7350aeb8db0  # app--v0.25.0
+      - uses: phileggel/daneel/plugins/app/actions/review@ec64181ea8718de1b8afc5ff33d1e601f044199a  # app--v0.27.0
         if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
         with:
           lane: ${{ matrix.lane }}
