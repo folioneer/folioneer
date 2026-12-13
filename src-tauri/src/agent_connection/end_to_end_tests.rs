@@ -9334,6 +9334,15 @@ async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
     assert_eq!(read["yearly"][0]["year"], json!(2026));
     assert!(read["yearly"][0]["end_value"].is_string());
 
+    // TRF-076A — no read is scoped to an account's cash: nothing shows a cash transfer as its flow.
+    let cash = call(
+        "get_performance",
+        json!({ "account": "pea", "asset": "Cash EUR" }),
+    )
+    .await
+    .expect_err("no tool names the cash as an asset");
+    assert_eq!(cash.code, "AssetNotFound");
+
     // The portfolio's, with no account.
     let portfolio = call("get_performance", json!({})).await.expect("read");
     let whole = figures_as_text(

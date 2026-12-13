@@ -7,6 +7,7 @@ use crate::context::account::{
 };
 use crate::context::asset::{AssetClass, AssetPrice, AssetServiceContract};
 use crate::context::currency::CurrencyService;
+use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use chrono::{Datelike, NaiveDate};
@@ -855,6 +856,9 @@ pub(crate) fn position_flows(asset_transactions: &[&Transaction]) -> PositionFlo
             continue;
         };
         match transaction.transaction_type {
+            // TRF-076A — a cash transfer is no flow of a position, as a deposit is not.
+            TransactionType::TransferIn | TransactionType::TransferOut
+                if is_cash_asset(&transaction.asset_id) => {}
             // TRF-027 — a transfer is an inflow or an outflow of the position at its cost.
             TransactionType::Purchase
             | TransactionType::OpeningBalance
@@ -910,6 +914,9 @@ pub(crate) fn position_flows_windowed(
             continue;
         };
         match transaction.transaction_type {
+            // TRF-076A — a cash transfer is no flow of a position, as a deposit is not.
+            TransactionType::TransferIn | TransactionType::TransferOut
+                if is_cash_asset(&transaction.asset_id) => {}
             TransactionType::Purchase => trades.push(DatedFlow {
                 date,
                 amount: transaction.total_amount,

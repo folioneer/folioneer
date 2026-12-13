@@ -8,6 +8,7 @@ use crate::context::account::{
 };
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
+use crate::core::cash::is_cash_asset;
 use crate::use_cases::shared::valuation::{
     end_value_as_of, holding_close_date_as_of, holding_end_value_as_of,
     holding_performance_for_span, holding_performance_for_span_windowed, load_priced_assets,
@@ -727,6 +728,9 @@ fn holding_period_bridge(
             continue;
         }
         match transaction.transaction_type {
+            // TRF-076A — a cash transfer is no flow of a position, as a deposit is not.
+            TransactionType::TransferIn | TransactionType::TransferOut
+                if is_cash_asset(&transaction.asset_id) => {}
             TransactionType::Purchase => {
                 cash_flow += transaction.total_amount as i128;
             }
