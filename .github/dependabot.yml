@@ -15,3 +15,31 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # Minor and patch versions together, majors together: a major that breaks holds back
+  # nothing else.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      npm:
+        update-types: [minor, patch]
+      npm-majors:
+        update-types: [major]
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    # Release candidates that move together and change the generated bindings: by hand (#366).
+    ignore:
+      - dependency-name: "specta*"
+      - dependency-name: "tauri-specta"
+    groups:
+      cargo:
+        update-types: [minor, patch]
+      cargo-majors:
+        update-types: [major]

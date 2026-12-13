@@ -15,6 +15,7 @@ class ChangedScope(unittest.TestCase):
             ".claude/daneel.json": "frontend",
             "src/App.tsx": "frontend",
             "src-tauri/tauri.conf.json": "backend",
+            "rust-toolchain.toml": "backend",
             "docs/workflow.md": "docs",
             "scripts/check.py": "none",
             "coverage-gates.json\nsrc-tauri/src/app.rs": "both",

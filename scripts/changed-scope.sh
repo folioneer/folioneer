@@ -8,7 +8,7 @@
 #             present, whatever the scope)
 #   frontend  src/, e2e/, package.json, the TS/Vite/Biome configs, root web files,
 #             the JSON files Biome checks (the root's, .claude/'s)
-#   backend   src-tauri/ (except Markdown)
+#   backend   src-tauri/ (except Markdown), the Rust version
 #   both      frontend and backend
 #
 # Use:
@@ -25,7 +25,7 @@ while IFS= read -r path; do
     case "$path" in
         *.md) docs=1 ;;
         scripts/*|.github/*|.githooks/*|docs/*|screenshots/*) ;;
-        src-tauri/*) backend=1 ;;
+        src-tauri/*|rust-toolchain.toml) backend=1 ;;
         src/*|e2e/*|public/*|package.json|package-lock.json|index.html|biome.json|\
         tsconfig*.json|vite.config.*|vitest.config.*|wdio.conf.*|*.css|*.ts|*.tsx|*.js|*.mjs|*.json)
             frontend=1 ;;
