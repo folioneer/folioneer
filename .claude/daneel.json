@@ -54,7 +54,11 @@
       "infra": ["docs/workflow.md"]
     },
     "lanes": {
-      "infra": ["^contract-gaps\\.json$"]
+      "infra": [
+        "^contract-gaps\\.json$",
+        "^licence-allowlist\\.json$",
+        "^src-tauri/\\.cargo/audit\\.toml$"
+      ]
     }
   },
   "run-entry": {
@@ -87,6 +91,9 @@
   },
   "spec-proposal": {
     "repo": "folioneer/folioneer-spec"
+  },
+  "proposal-view": {
+    "folder": "~/Downloads/proposals"
   },
   "visual-proof": {
     "vite_preview_port": 1422,

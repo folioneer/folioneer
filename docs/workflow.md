@@ -127,6 +127,8 @@ beside its own checks:
 
 - `contract-gaps.json` is a harness record: an entry appearing or growing 🔴, as for
   `arch-allowlist.json`;
+- `licence-allowlist.json` and `src-tauri/.cargo/audit.toml` hold the accepted exceptions: an
+  entry added with no reason in the file or in the pull request's body 🔴;
 - a recipe needs a caller — CI, a git hook, a skill, a script — or a line in `CLAUDE.md`
   § Commands as a tool people run 🟡; a change that removes a recipe's last caller removes
   the recipe;
