@@ -124,7 +124,7 @@ pub(crate) struct CostBasis {
     /// Σ cost, in money micro-units × `QUANTITY_UNIT` — the VWAP numerator (TRX-030).
     cost: i128,
     lots: Vec<Lot>,
-    /// CBM-034 — the lots taken whole, oldest first, kept to be shown.
+    /// CBM-034 — the lots taken whole, in the order they were, kept to be shown.
     spent: Vec<Lot>,
     /// EXP-026 — what the last removal took, lot by lot; empty under the weighted average.
     last_takes: Vec<LotTake>,
@@ -354,9 +354,12 @@ impl CostBasis {
     }
 
     /// CBM-034 — every lot, those taken whole included, oldest first; none under the
-    /// weighted average. A lot taken whole is always older than the lots still held.
+    /// weighted average. A lot carried in can be older than one taken whole; the same day, the
+    /// lots keep the order of the replay (CBM-021): one taken whole came before one held.
     pub(crate) fn history(&self) -> Vec<Lot> {
-        self.spent.iter().chain(self.lots.iter()).cloned().collect()
+        let mut lots: Vec<Lot> = self.spent.iter().chain(&self.lots).cloned().collect();
+        lots.sort_by(|one, other| one.acquired_on.cmp(&other.acquired_on));
+        lots
     }
 }
 
