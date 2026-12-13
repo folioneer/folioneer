@@ -149,6 +149,14 @@ async fn opens_with_everything_but_sync(seeds: &[&'static str], rows_of_sync: us
         assert!(!expected[table].1.is_empty(), "{table} is seeded");
     }
 
+    // UPD-037 — the one row the opening adds: the version that did it.
+    let settings = &mut expected.get_mut("portfolio_settings").unwrap().1;
+    settings.push(format!(
+        "'last_opened_by','{}',NULL,NULL,NULL",
+        env!("CARGO_PKG_VERSION")
+    ));
+    settings.sort();
+
     let opened = Database::new(folder.path().to_path_buf()).await.unwrap();
 
     assert_eq!(contents(&opened.pool).await, expected);

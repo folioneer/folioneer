@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use super::*;
 
 // TODO-040 — `just dev --reset-db` sets the variable; a debug build obeys it.
@@ -46,225 +48,321 @@ async fn migrator_of(migrations: &[(&str, &str)]) -> (tempfile::TempDir, Migrato
 
 const FIRST: (&str, &str) = (
     "1_first.sql",
-    "CREATE TABLE kept (name TEXT); INSERT INTO kept VALUES ('history');",
+    "CREATE TABLE kept (name TEXT); INSERT INTO kept VALUES ('history');
+     CREATE TABLE portfolio_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);",
 );
 const SECOND: (&str, &str) = ("2_second.sql", "CREATE TABLE added (name TEXT);");
 const BROKEN: (&str, &str) = ("3_broken.sql", "INSERT INTO missing VALUES (1);");
 
-fn copies_in(app_data_dir: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(app_data_dir.join(BACKUPS_DIRNAME)) else {
+/// A launch of `version`, which brings `migrations`: what it answers, the portfolio closed.
+async fn launch(folder: &Path, version: &str, migrations: &[(&str, &str)]) -> anyhow::Result<()> {
+    let (_migrations, migrator) = migrator_of(migrations).await;
+    let opened = Database::open_with(folder.to_path_buf(), &migrator, version).await?;
+    opened.pool.close().await;
+    Ok(())
+}
+
+/// The portfolio of `folder`, changed as the user or a fault would.
+async fn write(folder: &Path, sql: &'static str) {
+    let mut conn = SqliteConnectOptions::new()
+        .filename(folder.join(DATABASE_FILENAME))
+        .connect()
+        .await
+        .expect("open");
+    sqlx::raw_sql(sql).execute(&mut conn).await.expect("write");
+    conn.close().await.expect("close");
+}
+
+/// What the portfolio file `path` holds: its `kept` rows, and whether `added` is there.
+async fn read(path: &Path) -> (Vec<String>, bool) {
+    let mut conn = SqliteConnectOptions::new()
+        .filename(path)
+        .read_only(true)
+        .connect()
+        .await
+        .expect("open");
+    let kept = sqlx::query_scalar("SELECT name FROM kept ORDER BY rowid")
+        .fetch_all(&mut conn)
+        .await
+        .expect("kept");
+    let added: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'added'")
+        .fetch_one(&mut conn)
+        .await
+        .expect("tables");
+    (kept, added == 1)
+}
+
+fn portfolio(folder: &Path) -> PathBuf {
+    folder.join(DATABASE_FILENAME)
+}
+
+/// The copies beside the portfolio, by the version their name says.
+fn copies(folder: &Path) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = fs::read_dir(folder.join(COPIES_DIRNAME)) else {
         return Vec::new();
     };
-    entries.map(|entry| entry.expect("entry").path()).collect()
+    let mut copies: Vec<(String, PathBuf)> = entries
+        .map(|entry| entry.expect("entry").path())
+        .map(|path| {
+            let name = path.file_name().expect("name").to_string_lossy();
+            let version = name
+                .strip_prefix("portfolio-")
+                .and_then(|rest| rest.rsplit_once('-'))
+                .map_or_else(|| name.to_string(), |(version, _)| version.to_string());
+            (version, path)
+        })
+        .collect();
+    copies.sort();
+    copies
 }
 
-async fn table_exists(db: &Database, name: &str) -> bool {
-    let (count,): (i64,) =
-        sqlx::query_as("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?")
-            .bind(name)
-            .fetch_one(&db.pool)
-            .await
-            .expect("table query");
-    count == 1
+fn versions(folder: &Path) -> Vec<String> {
+    copies(folder)
+        .into_iter()
+        .map(|(version, _)| version)
+        .collect()
 }
 
-// UPD-032 — a new portfolio, and a launch with nothing to apply, copy nothing.
+/// A file where the copies' folder goes: no copy can be made.
+fn leave_no_room(folder: &Path) {
+    let _ = fs::remove_dir_all(folder.join(COPIES_DIRNAME));
+    fs::write(folder.join(COPIES_DIRNAME), "").expect("a file where the folder goes");
+}
+
+// UPD-032, UPD-037 — a new portfolio, and a launch of the version that last opened it, copy nothing.
 #[tokio::test]
-async fn nothing_to_migrate_copies_nothing() {
+async fn upd_032_a_new_portfolio_and_the_same_version_copy_nothing() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let (_m, first) = migrator_of(&[FIRST]).await;
-    Database::open_with(dir.path().to_path_buf(), &first)
-        .await
-        .expect("new")
-        .pool
-        .close()
-        .await;
-    Database::open_with(dir.path().to_path_buf(), &first)
-        .await
-        .expect("again")
-        .pool
-        .close()
-        .await;
-    assert!(copies_in(dir.path()).is_empty());
+    launch(dir.path(), "0.30.0", &[FIRST]).await.expect("new");
+    launch(dir.path(), "0.30.0", &[FIRST]).await.expect("again");
+    assert!(versions(dir.path()).is_empty());
 }
 
-// UPD-032 — a migration to apply is preceded by a copy of the portfolio as it was.
+// UPD-032 — the copy holds the portfolio as it was before the migration.
 #[tokio::test]
-async fn a_migration_to_apply_is_preceded_by_a_copy() {
+async fn upd_032_a_migration_is_preceded_by_a_copy() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let (_m1, first) = migrator_of(&[FIRST]).await;
-    Database::open_with(dir.path().to_path_buf(), &first)
+    launch(dir.path(), "0.29.0", &[FIRST])
         .await
-        .expect("v1")
-        .pool
-        .close()
-        .await;
-
-    let (_m2, second) = migrator_of(&[FIRST, SECOND]).await;
-    let db = Database::open_with(dir.path().to_path_buf(), &second)
+        .expect("0.29.0");
+    launch(dir.path(), "0.30.0", &[FIRST, SECOND])
         .await
-        .expect("v2");
-    assert!(table_exists(&db, "added").await);
+        .expect("0.30.0");
 
-    let copies = copies_in(dir.path());
+    assert!(
+        read(&portfolio(dir.path())).await.1,
+        "the portfolio is migrated"
+    );
+    let copies = copies(dir.path());
     assert_eq!(copies.len(), 1);
-    let copy_dir = tempfile::tempdir().expect("copy dir");
-    fs::copy(&copies[0], copy_dir.path().join(DATABASE_FILENAME)).expect("copy");
-    let copy = Database::open_read_only(copy_dir.path())
-        .await
-        .expect("open copy");
-    assert!(table_exists(&copy, "kept").await);
-    assert!(!table_exists(&copy, "added").await);
+    assert_eq!(
+        read(&copies[0].1).await,
+        (vec!["history".to_string()], false)
+    );
 }
 
-// UPD-034 — a failed migration puts the copy back: what the run had applied is gone,
-// the history is there, and the error says where the copies are.
 #[tokio::test]
-async fn a_failed_migration_puts_the_portfolio_back() {
+async fn upd_s5_the_copies_of_the_two_versions_before_are_kept() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let (_m1, first) = migrator_of(&[FIRST]).await;
-    Database::open_with(dir.path().to_path_buf(), &first)
-        .await
-        .expect("v1")
-        .pool
-        .close()
-        .await;
+    for version in ["0.28.0", "0.29.0", "0.30.0", "0.31.0"] {
+        launch(dir.path(), version, &[FIRST]).await.expect(version);
+    }
+    assert_eq!(versions(dir.path()), ["0.29.0", "0.30.0"]);
+}
 
-    let (_m2, broken) = migrator_of(&[FIRST, SECOND, BROKEN]).await;
-    let error = Database::open_with(dir.path().to_path_buf(), &broken)
+// UPD-S6, UPD-034 — each failed launch puts the portfolio back and names the folder.
+#[tokio::test]
+async fn upd_s6_a_faulty_version_started_again_pushes_out_no_other_copy() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    launch(dir.path(), "0.28.0", &[FIRST])
         .await
-        .err()
-        .expect("the broken migration fails");
-    let failure = MigrationFailure::from_error(&error);
+        .expect("0.28.0");
+    launch(dir.path(), "0.29.0", &[FIRST])
+        .await
+        .expect("0.29.0");
+
+    for _ in 0..5 {
+        let error = launch(dir.path(), "0.30.0", &[FIRST, SECOND, BROKEN])
+            .await
+            .expect_err("the broken migration fails");
+        assert_eq!(
+            MigrationFailure::from_error(&error).backups_dir,
+            Some(
+                dir.path()
+                    .join(COPIES_DIRNAME)
+                    .to_string_lossy()
+                    .into_owned()
+            )
+        );
+    }
+
     assert_eq!(
-        failure.backups_dir.as_deref(),
-        Some(dir.path().join(BACKUPS_DIRNAME).to_string_lossy().as_ref())
+        read(&portfolio(dir.path())).await,
+        (vec!["history".to_string()], false)
+    );
+    assert_eq!(versions(dir.path()), ["0.28.0", "0.29.0"]);
+}
+
+// UPD-S7 — up to the copies: putting one back from the window is #508's.
+#[tokio::test]
+async fn upd_s7_a_version_that_leaves_the_data_as_it_was_is_preceded_by_a_copy() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    launch(dir.path(), "0.30.0", &[FIRST])
+        .await
+        .expect("0.30.0");
+    launch(dir.path(), "0.30.1", &[FIRST])
+        .await
+        .expect("0.30.1");
+    write(dir.path(), "INSERT INTO kept VALUES ('wrong');").await;
+    launch(dir.path(), "0.30.2", &[FIRST])
+        .await
+        .expect("0.30.2");
+
+    let copies = copies(dir.path());
+    assert_eq!(versions(dir.path()), ["0.30.0", "0.30.1"]);
+    assert_eq!(read(&copies[0].1).await.0, ["history"]);
+    assert_eq!(read(&copies[1].1).await.0, ["history", "wrong"]);
+}
+
+#[tokio::test]
+async fn upd_s8_the_first_update_leaves_one_copy_of_an_unknown_version() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    launch(dir.path(), "0.28.0", &[FIRST])
+        .await
+        .expect("0.28.0");
+    write(dir.path(), "DELETE FROM portfolio_settings;").await;
+    let backups = dir.path().join(COPIES_DIRNAME);
+    fs::create_dir(&backups).expect("folder");
+    for day in 1..=5 {
+        fs::write(
+            backups.join(format!("portfolio-2026110{day}T000000000Z")),
+            "",
+        )
+        .expect("old copy");
+    }
+
+    launch(dir.path(), "0.29.0", &[FIRST, SECOND])
+        .await
+        .expect("0.29.0");
+
+    let copies = copies(dir.path());
+    assert_eq!(versions(dir.path()), ["unknown"]);
+    assert_eq!(
+        read(&copies[0].1).await,
+        (vec!["history".to_string()], false)
+    );
+}
+
+#[tokio::test]
+async fn upd_s9_going_back_to_an_older_version_deletes_no_other_copy() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    launch(dir.path(), "0.29.0", &[FIRST])
+        .await
+        .expect("0.29.0");
+    launch(dir.path(), "0.30.0", &[FIRST])
+        .await
+        .expect("0.30.0");
+    launch(dir.path(), "0.31.0", &[FIRST, SECOND])
+        .await
+        .expect("0.31.0");
+
+    for _ in 0..2 {
+        launch(dir.path(), "0.29.0", &[FIRST])
+            .await
+            .expect_err("0.29.0 cannot read 0.31.0's data");
+    }
+
+    assert_eq!(
+        read(&portfolio(dir.path())).await,
+        (vec!["history".to_string()], true)
+    );
+    assert_eq!(versions(dir.path()), ["0.29.0", "0.30.0", "0.31.0"]);
+}
+
+#[tokio::test]
+async fn upd_s10_with_no_room_for_the_copy_an_unchanged_portfolio_opens() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    launch(dir.path(), "0.29.0", &[FIRST])
+        .await
+        .expect("0.29.0");
+    leave_no_room(dir.path());
+
+    launch(dir.path(), "0.30.0", &[FIRST])
+        .await
+        .expect("0.30.0 opens");
+
+    assert_eq!(read(&portfolio(dir.path())).await.0, ["history"]);
+    assert!(versions(dir.path()).is_empty());
+}
+
+// UPD-S11, UPD-018 — the failure names no folder: nothing was put back.
+#[tokio::test]
+async fn upd_s11_with_no_room_for_the_copy_no_migration_runs() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    launch(dir.path(), "0.29.0", &[FIRST])
+        .await
+        .expect("0.29.0");
+    leave_no_room(dir.path());
+
+    let error = launch(dir.path(), "0.30.0", &[FIRST, SECOND])
+        .await
+        .expect_err("no copy, no launch");
+    assert_eq!(MigrationFailure::from_error(&error).backups_dir, None);
+    assert_eq!(
+        read(&portfolio(dir.path())).await,
+        (vec!["history".to_string()], false)
     );
 
-    let db = Database::open_with(dir.path().to_path_buf(), &first)
+    fs::remove_file(dir.path().join(COPIES_DIRNAME)).expect("room again");
+    launch(dir.path(), "0.30.0", &[FIRST, SECOND])
         .await
-        .expect("v1 again");
-    assert!(table_exists(&db, "kept").await);
-    assert!(!table_exists(&db, "added").await);
-    let (name,): (String,) = sqlx::query_as("SELECT name FROM kept")
-        .fetch_one(&db.pool)
+        .expect("0.30.0 opens");
+    assert!(read(&portfolio(dir.path())).await.1);
+    assert_eq!(versions(dir.path()), ["0.29.0"]);
+}
+
+// UPD-034, UPD-035 — a copy that cannot be put back stays in its folder; the failure names no
+// folder and still says what the migration failed on.
+#[tokio::test]
+async fn upd_034_a_copy_that_cannot_be_put_back_stays() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    launch(dir.path(), "0.29.0", &[FIRST])
         .await
-        .expect("history");
-    assert_eq!(name, "history");
+        .expect("0.29.0");
+    fs::create_dir(dir.path().join("portfolio.restoring")).expect("in the way of the put-back");
+
+    let error = launch(dir.path(), "0.30.0", &[FIRST, SECOND, BROKEN])
+        .await
+        .expect_err("the broken migration fails");
+
+    let failure = MigrationFailure::from_error(&error);
+    assert_eq!(failure.backups_dir, None);
+    assert!(failure.detail.contains("missing"), "{}", failure.detail);
+    assert_eq!(versions(dir.path()), ["0.29.0"]);
+}
+
+// UPD-037 — a portfolio older than its settings table has an unknown version.
+#[tokio::test]
+async fn upd_037_a_portfolio_without_settings_has_an_unknown_version() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    launch(dir.path(), "0.28.0", &[FIRST])
+        .await
+        .expect("0.28.0");
+    write(dir.path(), "DROP TABLE portfolio_settings;").await;
+
+    launch(dir.path(), "0.29.0", &[FIRST, SECOND])
+        .await
+        .expect("0.29.0 opens");
+
+    assert_eq!(versions(dir.path()), ["unknown"]);
 }
 
 // UPD-035 — a failure with no copy (a new portfolio) names no folder.
 #[tokio::test]
-async fn a_failure_without_a_copy_names_no_folder() {
+async fn upd_035_a_failure_without_a_copy_names_no_folder() {
     let dir = tempfile::tempdir().expect("temp dir");
-    let (_m, broken) = migrator_of(&[FIRST, BROKEN]).await;
-    let error = Database::open_with(dir.path().to_path_buf(), &broken)
+    let error = launch(dir.path(), "0.30.0", &[FIRST, BROKEN])
         .await
-        .err()
-        .expect("the broken migration fails");
+        .expect_err("the broken migration fails");
     assert_eq!(MigrationFailure::from_error(&error).backups_dir, None);
-}
-
-// UPD-018 / UPD-032 — a copy that cannot be made stops the launch before any migration,
-// and the failure names no folder.
-#[tokio::test]
-async fn no_migration_runs_when_the_copy_cannot_be_made() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let (_m1, first) = migrator_of(&[FIRST]).await;
-    Database::open_with(dir.path().to_path_buf(), &first)
-        .await
-        .expect("v1")
-        .pool
-        .close()
-        .await;
-    fs::write(dir.path().join(BACKUPS_DIRNAME), "").expect("a file where the folder goes");
-
-    let (_m2, second) = migrator_of(&[FIRST, SECOND]).await;
-    let error = Database::open_with(dir.path().to_path_buf(), &second)
-        .await
-        .err()
-        .expect("no copy, no launch");
-    assert_eq!(MigrationFailure::from_error(&error).backups_dir, None);
-
-    fs::remove_file(dir.path().join(BACKUPS_DIRNAME)).expect("clear");
-    let db = Database::open_with(dir.path().to_path_buf(), &first)
-        .await
-        .expect("v1 again");
-    assert!(!table_exists(&db, "added").await, "nothing was migrated");
-}
-
-// UPD-033 — a copy that cannot be deleted is left; the older ones are still deleted.
-#[test]
-fn a_copy_that_cannot_be_deleted_leaves_the_others_pruned() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let path = |stamp: u32| {
-        dir.path()
-            .join(format!("{DATABASE_FILENAME}-2026102{stamp}T000000000Z"))
-    };
-    fs::create_dir(path(1)).expect("a copy that cannot be deleted as a file");
-    for stamp in 2..=4 {
-        fs::write(path(stamp), "").expect("copy");
-    }
-
-    prune_backups(dir.path(), 1, &path(4)).expect("prune");
-
-    assert!(path(1).exists(), "the undeletable copy is left");
-    assert!(
-        !path(2).exists() && !path(3).exists(),
-        "the others are deleted"
-    );
-    assert!(path(4).exists());
-}
-
-// UPD-033 — the copy just made is kept even when the clock went back.
-#[test]
-fn the_copy_just_made_is_never_pruned() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let path = |stamp: u32| {
-        dir.path()
-            .join(format!("{DATABASE_FILENAME}-2026102{stamp}T000000000Z"))
-    };
-    for stamp in 2..=3 {
-        fs::write(path(stamp), "").expect("copy");
-    }
-
-    prune_backups(dir.path(), 1, &path(2)).expect("prune");
-
-    assert!(path(2).exists(), "the copy just made is kept");
-}
-
-// UPD-033 — only the newest copies are kept.
-#[test]
-fn only_the_newest_copies_are_kept() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    for stamp in 1..=7 {
-        fs::write(
-            dir.path()
-                .join(format!("{DATABASE_FILENAME}-2026102{stamp}T000000000Z")),
-            "",
-        )
-        .expect("copy");
-    }
-    fs::write(dir.path().join("notes.txt"), "").expect("other file");
-
-    let newest = dir
-        .path()
-        .join(format!("{DATABASE_FILENAME}-20261027T000000000Z"));
-    prune_backups(dir.path(), 5, &newest).expect("prune");
-
-    let mut names: Vec<String> = fs::read_dir(dir.path())
-        .expect("list")
-        .map(|entry| {
-            entry
-                .expect("entry")
-                .file_name()
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect();
-    names.sort();
-    let expected: Vec<String> = std::iter::once("notes.txt".to_string())
-        .chain((3..=7).map(|stamp| format!("{DATABASE_FILENAME}-2026102{stamp}T000000000Z")))
-        .collect();
-    assert_eq!(names, expected);
 }

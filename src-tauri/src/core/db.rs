@@ -1,7 +1,4 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 use anyhow::Context;
 use serde::Serialize;
@@ -11,15 +8,10 @@ use sqlx::{
     ConnectOptions, Connection, Pool, Sqlite,
 };
 
+use super::portfolio_copy::{
+    copy_portfolio, keep_opened_by, last_opened_by, restore, COPIES_DIRNAME, DATABASE_FILENAME,
+};
 use crate::core::logger::BACKEND;
-
-const DATABASE_FILENAME: &str = "portfolio";
-
-/// UPD-032 — the folder beside the portfolio that holds the copies made before a migration.
-const BACKUPS_DIRNAME: &str = "backups";
-
-/// UPD-033 — how many copies are kept.
-const BACKUPS_KEPT: usize = 5;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
@@ -86,10 +78,14 @@ impl Database {
 
     /// Initializes the database at the specified path and runs pending migrations.
     pub async fn new(app_data_dir: PathBuf) -> anyhow::Result<Self> {
-        Self::open_with(app_data_dir, &MIGRATOR).await
+        Self::open_with(app_data_dir, &MIGRATOR, env!("CARGO_PKG_VERSION")).await
     }
 
-    async fn open_with(app_data_dir: PathBuf, migrator: &Migrator) -> anyhow::Result<Self> {
+    async fn open_with(
+        app_data_dir: PathBuf,
+        migrator: &Migrator,
+        version: &str,
+    ) -> anyhow::Result<Self> {
         let is_db_reset = reset_requested(
             cfg!(debug_assertions),
             std::env::var("RESET_DATABASE").ok().as_deref(),
@@ -133,13 +129,30 @@ impl Database {
             .connect()
             .await
             .with_context(|| format!("Failed to connect to SQLite at {:?}", db_path))?;
-        let backups_dir = app_data_dir.join(BACKUPS_DIRNAME);
-        let copy = if has_pending_migrations(&mut migration_conn, migrator).await? {
-            Some(back_up(&mut migration_conn, &backups_dir).await?)
+        let backups_dir = app_data_dir.join(COPIES_DIRNAME);
+        let state = MigrationState::read(&mut migration_conn, migrator).await?;
+        let last = last_opened_by(&mut migration_conn).await?;
+        let changed = last.as_deref() != Some(version);
+        let copy = if state != MigrationState::New && changed {
+            match copy_portfolio(&mut migration_conn, &backups_dir, last.as_deref(), version).await
+            {
+                Ok(copy) => Some(copy),
+                Err(e) if state == MigrationState::Pending => return Err(e),
+                Err(e) => {
+                    tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Portfolio opened without a copy (UPD-038)");
+                    None
+                }
+            }
         } else {
             None
         };
         let migrated = migrator.run(&mut migration_conn).await;
+        if migrated.is_ok() && changed {
+            // Not kept, the next launch copies once more: no reason to stop this one.
+            if let Err(e) = keep_opened_by(&mut migration_conn, version).await {
+                tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Version that opened the portfolio not kept (UPD-037)");
+            }
+        }
         let closed = migration_conn.close().await;
 
         if let Err(source) = migrated {
@@ -149,7 +162,8 @@ impl Database {
             if let Err(e) = closed {
                 tracing::warn!(target: BACKEND, err = %e, "Migration connection not closed cleanly");
             }
-            restore(&db_path, &copy)?;
+            restore(&db_path, &copy)
+                .with_context(|| format!("Failed to run database migrations: {source}"))?;
             tracing::warn!(target: BACKEND, copy = %copy.display(), "Migration failed: portfolio put back (UPD-034)");
             return Err(MigrationRestored {
                 backups_dir,
@@ -169,102 +183,47 @@ impl Database {
     }
 }
 
-/// UPD-032 — an existing portfolio with a migration not yet applied. A new portfolio
-/// (no migration table yet) has nothing to copy.
-async fn has_pending_migrations(
-    conn: &mut SqliteConnection,
-    migrator: &Migrator,
-) -> anyhow::Result<bool> {
-    let (tracked,): (i64,) = sqlx::query_as(
-        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'",
-    )
-    .fetch_one(&mut *conn)
-    .await
-    .context("Failed to read the migration table")?;
-    if tracked == 0 {
-        return Ok(false);
-    }
-    let applied: Vec<(i64,)> =
-        sqlx::query_as("SELECT version FROM _sqlx_migrations WHERE success = 1")
-            .fetch_all(&mut *conn)
-            .await
-            .context("Failed to read the applied migrations")?;
-    Ok(migrator
-        .iter()
-        .filter(|migration| migration.migration_type.is_up_migration())
-        .any(|migration| {
-            !applied
-                .iter()
-                .any(|(version,)| *version == migration.version)
-        }))
+/// Where the portfolio stands before this version's migrations.
+#[derive(Debug, PartialEq, Eq)]
+enum MigrationState {
+    /// No migration table yet: there is nothing to copy (UPD-032).
+    New,
+    /// A migration of this version is not yet applied.
+    Pending,
+    /// None is.
+    UpToDate,
 }
 
-/// UPD-032 — a consistent copy of the open portfolio into `backups_dir`, named by the
-/// time of the copy, then only the newest `BACKUPS_KEPT` kept.
-async fn back_up(conn: &mut SqliteConnection, backups_dir: &Path) -> anyhow::Result<PathBuf> {
-    fs::create_dir_all(backups_dir)
-        .with_context(|| format!("Failed to create {:?}", backups_dir))?;
-    let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ");
-    let copy = backups_dir.join(format!("{DATABASE_FILENAME}-{stamp}"));
-    sqlx::query("VACUUM INTO ?")
-        .bind(copy.to_string_lossy().into_owned())
-        .execute(&mut *conn)
+impl MigrationState {
+    async fn read(conn: &mut SqliteConnection, migrator: &Migrator) -> anyhow::Result<Self> {
+        let (tracked,): (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations'",
+        )
+        .fetch_one(&mut *conn)
         .await
-        .with_context(|| format!("Failed to copy the portfolio to {:?}", copy))?;
-    tracing::info!(target: BACKEND, copy = %copy.display(), "Portfolio copied before migrating (UPD-032)");
-    // A copy that cannot be pruned is harmless; it never stops the migration.
-    if let Err(e) = prune_backups(backups_dir, BACKUPS_KEPT, &copy) {
-        tracing::warn!(target: BACKEND, err = %e, "Older portfolio copies not pruned (UPD-033)");
-    }
-    Ok(copy)
-}
-
-/// UPD-033 — deletes all but the newest `kept` copies (their names sort by time); a copy
-/// that cannot be deleted is left, and the others are still deleted.
-fn prune_backups(backups_dir: &Path, kept: usize, current: &Path) -> anyhow::Result<()> {
-    let prefix = format!("{DATABASE_FILENAME}-");
-    let mut copies: Vec<PathBuf> = fs::read_dir(backups_dir)
-        .with_context(|| format!("Failed to list {:?}", backups_dir))?
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with(&prefix))
+        .context("Failed to read the migration table")?;
+        if tracked == 0 {
+            return Ok(Self::New);
+        }
+        let applied: Vec<(i64,)> =
+            sqlx::query_as("SELECT version FROM _sqlx_migrations WHERE success = 1")
+                .fetch_all(&mut *conn)
+                .await
+                .context("Failed to read the applied migrations")?;
+        let pending = migrator
+            .iter()
+            .filter(|migration| migration.migration_type.is_up_migration())
+            .any(|migration| {
+                !applied
+                    .iter()
+                    .any(|(version,)| *version == migration.version)
+            });
+        Ok(if pending {
+            Self::Pending
+        } else {
+            Self::UpToDate
         })
-        .collect();
-    copies.sort();
-    let excess = copies.len().saturating_sub(kept);
-    // The copy just made is never pruned, even when the clock went back.
-    for old in copies.iter().take(excess).filter(|old| *old != current) {
-        if let Err(e) = fs::remove_file(old) {
-            tracing::warn!(target: BACKEND, copy = %old.display(), err = %e, "Older portfolio copy not deleted (UPD-033)");
-        }
     }
-    Ok(())
-}
-
-/// The WAL side files of the portfolio at `db_path`.
-fn side_files(db_path: &Path) -> [PathBuf; 2] {
-    ["-wal", "-shm"].map(|suffix| PathBuf::from(format!("{}{suffix}", db_path.to_string_lossy())))
-}
-
-/// UPD-034 — puts `copy` back in place of the closed portfolio at `db_path`.
-fn restore(db_path: &Path, copy: &Path) -> anyhow::Result<()> {
-    for side in side_files(db_path) {
-        match fs::remove_file(&side) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                return Err(e).with_context(|| format!("Failed to delete {:?}", side));
-            }
-            _ => {}
-        }
-    }
-    // Copied beside the portfolio, then renamed over it: a crash leaves either file whole.
-    let restoring = db_path.with_extension("restoring");
-    fs::copy(copy, &restoring)
-        .with_context(|| format!("Failed to copy {:?} beside the portfolio", copy))?;
-    fs::rename(&restoring, db_path)
-        .with_context(|| format!("Failed to put {:?} back in place of the portfolio", copy))?;
-    Ok(())
 }
 
 /// Whether `RESET_DATABASE` asks for the database to be deleted before it is opened.
