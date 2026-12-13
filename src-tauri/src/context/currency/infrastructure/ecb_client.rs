@@ -62,13 +62,13 @@ pub(crate) fn parse_ecb_snapshot(body: &str) -> Result<EurSnapshot> {
     loop {
         match reader.read_event().context("ECB XML parse failed")? {
             Event::Eof => break,
-            Event::Start(element) | Event::Empty(element) if element.name().as_ref() == b"Cube" => {
+            Event::Start(element) | Event::Empty(element) if element.name().as_ref() == "Cube" => {
                 let mut currency: Option<String> = None;
                 let mut rate: Option<f64> = None;
                 for attribute in element.attributes() {
                     let attribute = attribute.context("ECB XML attribute parse failed")?;
                     match attribute.key.as_ref() {
-                        b"time" => {
+                        "time" => {
                             date = Some(
                                 attribute
                                     .normalized_value(quick_xml::XmlVersion::Implicit1_0)
@@ -76,7 +76,7 @@ pub(crate) fn parse_ecb_snapshot(body: &str) -> Result<EurSnapshot> {
                                     .into_owned(),
                             );
                         }
-                        b"currency" => {
+                        "currency" => {
                             currency = Some(
                                 attribute
                                     .normalized_value(quick_xml::XmlVersion::Implicit1_0)
@@ -84,7 +84,7 @@ pub(crate) fn parse_ecb_snapshot(body: &str) -> Result<EurSnapshot> {
                                     .into_owned(),
                             );
                         }
-                        b"rate" => {
+                        "rate" => {
                             let raw = attribute
                                 .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                                 .context("ECB rate attribute decode failed")?;
