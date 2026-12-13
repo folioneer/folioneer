@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Account } from "@/bindings";
+import type { Account, AccountError, Result } from "@/bindings";
 import { logger } from "@/lib/logger";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountGateway } from "../gateway";
@@ -8,6 +8,8 @@ import { accountMutationErrorToI18n } from "../shared/presenter";
 import { useProfileChoices } from "../shared/useProfileChoices";
 import { validateAccountCurrency, validateAccountName } from "../shared/validateAccount";
 import { useAccounts } from "../useAccounts";
+
+const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 
 interface UseEditAccountModalProps {
   account: Account | null;
@@ -30,20 +32,24 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
   });
   const [error, setError] = useState<I18nMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // ACC-014 — what the account is once a part of the save went through: a later Save compares the
+  // form with it, so a value put back after a partial save is saved too.
+  const [lastSaved, setLastSaved] = useState<Account | null>(null);
+  const current = lastSaved ?? account;
   // #515 (the validated mock) — the method differs from the account's: its gains recompute.
   const costBasisChanged =
-    account !== null &&
+    current !== null &&
     formData.cost_basis_method !== "" &&
-    formData.cost_basis_method !== (account.cost_basis_method ?? "WeightedAverage");
+    formData.cost_basis_method !== (current.cost_basis_method ?? "WeightedAverage");
   // PFL-031 — the profiles to choose from; a different one moves the account with its history.
   const { list: profiles, error: profilesError } = useProfileChoices();
 
   const profileChanged =
-    account !== null && formData.profile_id !== "" && formData.profile_id !== account.profile_id;
+    current !== null && formData.profile_id !== "" && formData.profile_id !== current.profile_id;
   const profileOf = (id: string | undefined) =>
     profiles?.profiles.find((summary) => summary.profile.id === id)?.profile ?? null;
   const profileMove = profileChanged
-    ? { from: profileOf(account?.profile_id), to: profileOf(formData.profile_id) }
+    ? { from: profileOf(current?.profile_id), to: profileOf(formData.profile_id) }
     : null;
 
   // Sync form data when account changes; reset error (R13)
@@ -60,6 +66,7 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
         profile_id: account.profile_id ?? "",
         holder: account.holder ?? "",
       });
+      setLastSaved(null);
       setError(null);
     }
   }, [account]);
@@ -74,6 +81,33 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
 
   // ACC-043 — a change of country keeps the wrapper: any account may hold any wrapper.
   const setCountry = (country: string) => setFormData((prev) => ({ ...prev, country }));
+
+  // ACC-014 — one action of the save: false when it was refused or threw, its error told in the
+  // form and Save free again.
+  const run = async (
+    what: string,
+    action: () => Promise<Result<Account, AccountError>>,
+    messageOf: (error: AccountError | null) => I18nMessage,
+  ): Promise<boolean> => {
+    setIsSubmitting(true);
+    try {
+      const result = await action();
+      if (result.status === "ok") {
+        setLastSaved(result.data);
+        return true;
+      }
+      logger.warn(`[useEditAccountModal] ${what} refused`, { code: result.error.code });
+      setError(messageOf(result.error));
+    } catch (err) {
+      logger.error(`[useEditAccountModal] ${what} threw`, { err });
+      setError(messageOf(null));
+    } finally {
+      setIsSubmitting(false);
+    }
+    return false;
+  };
+  const told = (error: AccountError | null) =>
+    error ? accountMutationErrorToI18n(error) : UNKNOWN_ERROR;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,14 +125,8 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
     // PFL-031 — a move is its own action, made first: the account and its whole history go to the
     // profile, and a refused move leaves every other field unsaved.
     if (profileChanged) {
-      setIsSubmitting(true);
-      const moved = await accountGateway.moveAccountToProfile(account.id, formData.profile_id);
-      setIsSubmitting(false);
-      if (moved.status === "error") {
-        logger.warn("[useEditAccountModal] the account was not moved", { code: moved.error.code });
-        setError(accountMutationErrorToI18n(moved.error));
-        return;
-      }
+      const move = () => accountGateway.moveAccountToProfile(account.id, formData.profile_id);
+      if (!(await run("the move", move, told))) return;
     }
 
     setIsSubmitting(true);
@@ -121,40 +149,20 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
       return;
     }
 
+    setLastSaved(result.data);
+
     // ACC-050 — a changed holder is its own action; no figure moves.
-    if (formData.holder.trim() !== (account.holder ?? "")) {
-      setIsSubmitting(true);
-      const named = await accountGateway.setAccountHolder(account.id, formData.holder || null);
-      setIsSubmitting(false);
-      if (named.status === "error") {
-        logger.warn("[useEditAccountModal] the holder was not set", { code: named.error.code });
-        setError(accountMutationErrorToI18n(named.error));
-        return;
-      }
+    if (formData.holder.trim() !== (current?.holder ?? "")) {
+      const name = () => accountGateway.setAccountHolder(account.id, formData.holder || null);
+      if (!(await run("the change of holder", name, told))) return;
     }
 
     // CBM-030 — a changed method is its own action: the account's history recomputes.
-    if (costBasisChanged && formData.cost_basis_method !== "") {
-      setIsSubmitting(true);
-      try {
-        const changed = await accountGateway.setAccountCostBasisMethod(
-          account.id,
-          formData.cost_basis_method,
-        );
-        if (changed.status === "error") {
-          logger.warn("[useEditAccountModal] the method was not changed", {
-            code: changed.error.code,
-          });
-          setError({ key: "account.form_cost_basis_change_failed" });
-          return;
-        }
-      } catch (err) {
-        logger.error("[useEditAccountModal] the change of method threw", { err });
-        setError({ key: "account.form_cost_basis_change_failed" });
-        return;
-      } finally {
-        setIsSubmitting(false);
-      }
+    const method = formData.cost_basis_method;
+    if (costBasisChanged && method !== "") {
+      const change = () => accountGateway.setAccountCostBasisMethod(account.id, method);
+      const failed = () => ({ key: "account.form_cost_basis_change_failed" });
+      if (!(await run("the change of method", change, failed))) return;
     }
 
     onClose();

@@ -306,4 +306,87 @@ describe("useEditAccountModal — country and wrapper (ACC-043, ACC-044)", () =>
     });
     expect(mockSetHolder).toHaveBeenCalledWith("account-1", "Claire");
   });
+
+  // ACC-014 — a call that throws is told, and Save is free again.
+  it.each([
+    ["profile_id", "p-parent", mockMove],
+    ["holder", "Claire", mockSetHolder],
+    ["cost_basis_method", "Fifo", mockSetMethod],
+  ])("tells a call that throws and frees Save: %s", async (name, value, call) => {
+    mockUpdateAccount.mockResolvedValue({ data: mockAccount, error: null });
+    call.mockRejectedValueOnce(new Error("boom"));
+    const onClose = vi.fn();
+    const { result } = renderHook(() => useEditAccountModal({ account: mockAccount, onClose }));
+    act(() => {
+      result.current.handleChange({
+        target: { name, value },
+      } as React.ChangeEvent<HTMLInputElement>);
+    });
+
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+
+    expect(result.current.error).not.toBeNull();
+    expect(result.current.isSubmitting).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // ACC-014 — a save refused halfway left its first part written: a value put back is compared
+  // with what was written, so it is saved too.
+  it("PFL-031: moves the account back after a save refused once it had moved", async () => {
+    const moved = { ...mockAccount, profile_id: "p-parent" };
+    mockMove.mockReset();
+    mockMove.mockResolvedValueOnce({ status: "ok", data: moved });
+    mockMove.mockResolvedValueOnce({ status: "ok", data: mockAccount });
+    mockUpdateAccount.mockResolvedValueOnce({ data: null, error: { key: "error.DatabaseError" } });
+    mockUpdateAccount.mockResolvedValueOnce({ data: mockAccount, error: null });
+    const onClose = vi.fn();
+    const { result } = renderHook(() => useEditAccountModal({ account: mockAccount, onClose }));
+    const choose = (value: string) =>
+      act(() =>
+        result.current.handleChange({
+          target: { name: "profile_id", value },
+        } as React.ChangeEvent<HTMLSelectElement>),
+      );
+    const save = () => act(async () => result.current.handleSubmit(fakeSubmit));
+
+    choose("p-parent");
+    await save();
+    expect(onClose).not.toHaveBeenCalled();
+    choose("default-profile");
+    await save();
+
+    expect(mockMove).toHaveBeenLastCalledWith("account-1", "default-profile");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("ACC-050: clears a holder written by a save refused after it", async () => {
+    const named = { ...mockAccount, holder: "Claire" };
+    mockSetHolder.mockReset();
+    mockSetHolder.mockResolvedValueOnce({ status: "ok", data: named });
+    mockSetHolder.mockResolvedValueOnce({ status: "ok", data: mockAccount });
+    mockUpdateAccount.mockResolvedValueOnce({ data: mockAccount, error: null });
+    mockUpdateAccount.mockResolvedValueOnce({ data: named, error: null });
+    mockSetMethod.mockResolvedValueOnce({ status: "error", error: { code: "DatabaseError" } });
+    const { result } = renderHook(() =>
+      useEditAccountModal({ account: mockAccount, onClose: vi.fn() }),
+    );
+    const type = (name: string, value: string) =>
+      act(() =>
+        result.current.handleChange({
+          target: { name, value },
+        } as React.ChangeEvent<HTMLInputElement>),
+      );
+    const save = () => act(async () => result.current.handleSubmit(fakeSubmit));
+
+    type("holder", "Claire");
+    type("cost_basis_method", "Fifo");
+    await save();
+    type("holder", "");
+    type("cost_basis_method", "WeightedAverage");
+    await save();
+
+    expect(mockSetHolder).toHaveBeenLastCalledWith("account-1", null);
+  });
 });

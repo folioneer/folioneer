@@ -92,6 +92,37 @@ describe("useAccountSummaries", () => {
     });
   });
 
+  // ACC-013B — after a failed first read, an event's re-read never shows the empty state: the
+  // error stays until a read succeeds.
+  it("keeps the error while an event reads again, and clears it on success", async () => {
+    let onEvent: ((type: string) => void) | null = null;
+    mockSubscribeToEvents.mockImplementation((cb: (type: string) => void) => {
+      onEvent = cb;
+      return Promise.resolve(() => {});
+    });
+    mockGetAccountSummaries.mockResolvedValueOnce({
+      status: "error",
+      error: { code: "DatabaseError" },
+    });
+    const { result } = renderHook(() => useAccountSummaries());
+    await act(async () => {});
+
+    let answer: (value: unknown) => void = () => {};
+    mockGetAccountSummaries.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await act(async () => onEvent?.("AccountUpdated"));
+    expect(result.current.error).toEqual({ key: "error.DatabaseError" });
+
+    await act(async () =>
+      answer({ status: "ok", data: { summaries: [makeSummary()], total: null, holders: [] } }),
+    );
+    expect(result.current.error).toBeNull();
+    expect(result.current.summaries).toHaveLength(1);
+  });
+
   // ACC-021 — re-fetches when AccountUpdated / AssetPriceUpdated events fire
   it("re-fetches summaries when relevant events arrive", async () => {
     let capturedCallback: ((type: string) => void) | null = null;

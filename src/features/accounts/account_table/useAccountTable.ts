@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { Account, AccountDeletionSummary, AccountSummary } from "@/bindings";
+import { logger } from "@/lib/logger";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 
@@ -103,6 +104,7 @@ export function useAccountTable(
   );
 
   const storeAccounts = useAppStore((state) => state.accounts);
+  const fetchAccounts = useAppStore((state) => state.fetchAccounts);
   // DEM-020 — in the demo, no row offers an edit or a deletion.
   const readOnly = useAppStore(selectDemoOpen);
 
@@ -116,30 +118,29 @@ export function useAccountTable(
     return lookup;
   }, [storeAccounts]);
 
+  // F29 — the form is the last row's asked for, whichever read ends first.
+  const latestEdit = useRef(0);
   const handleEditClick = useCallback(
-    (e: MouseEvent, account: AccountSummary) => {
+    async (e: MouseEvent, { id }: AccountSummary) => {
       e.stopPropagation();
-      // EditAccountModal expects a full Account; the summary row lacks
-      // bank_name (ACC-026), management_fees_enabled (FEE-075) and the country
-      // (ACC-041), so they are read from the loaded account catalog to prefill the
-      // edit form — an edit must not clear what it did not show.
-      const { id, name, currency } = account;
-      const catalogAccount = storeAccounts.find((a) => a.id === id);
-      const bank_name = catalogAccount?.bank_name ?? "";
-      const management_fees_enabled = catalogAccount?.management_fees_enabled ?? false;
-      setEditData({
-        id,
-        name,
-        bank_name,
-        currency,
-        management_fees_enabled,
-        country: catalogAccount?.country ?? null,
-        wrapper: catalogAccount?.wrapper ?? null,
-        // ACC-050 — the edit form starts from the account's holder.
-        holder: catalogAccount?.holder ?? null,
-      });
+      const asked = ++latestEdit.current;
+      setActionError(null);
+      // ACC-017 — the form gets the account whole, never rebuilt from its row: an edit must not
+      // clear what it did not show. One the catalog lacks is read again, else not edited.
+      let account = storeAccounts.find((a) => a.id === id);
+      if (!account) {
+        try {
+          await fetchAccounts();
+        } catch (err) {
+          logger.error("[useAccountTable] the accounts could not be read", { err });
+        }
+        if (asked !== latestEdit.current) return;
+        account = useAppStore.getState().accounts.find((a) => a.id === id);
+      }
+      if (account) setEditData(account);
+      else setActionError(UNKNOWN_ERROR);
     },
-    [storeAccounts],
+    [storeAccounts, fetchAccounts],
   );
 
   const handleEditClose = useCallback(() => setEditData(null), []);
@@ -186,8 +187,9 @@ export function useAccountTable(
   }, [deleteData, deleteAccount]);
 
   const sortedAndFilteredAccounts = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
     const filtered = accounts
-      .filter((a) => a.name.toLowerCase().includes(searchTerm.toLowerCase()))
+      .filter((a) => a.name.toLowerCase().includes(term))
       .map((a) => ({ ...a, bank_name: bankNameByAccountId.get(a.id) ?? "" }));
 
     const byName = (a: AccountSummary, b: AccountSummary) =>

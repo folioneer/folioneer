@@ -172,41 +172,74 @@ describe("useAccountTable", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("handleEditClick stops propagation and sets editData", () => {
+  it("handleEditClick stops propagation and gives the account whole; handleEditClose clears it", async () => {
+    const account: Account = {
+      id: "1",
+      name: "Alpha",
+      bank_name: "Fortuneo",
+      currency: "EUR",
+      management_fees_enabled: true,
+      country: "DE",
+      wrapper: "de_bav",
+      cost_basis_method: "Fifo",
+      profile_id: "p-parent",
+      holder: "Claire",
+    };
+    useAppStore.setState({ accounts: [account] });
     const { result } = renderHook(() =>
       useAccountTable(accounts, "", noopDelete, noopSummary, noopAccountClick),
     );
     const e = makeMouseEvent();
-    const account = accounts[0];
 
-    act(() => result.current.handleEditClick(e, account));
+    await act(async () => result.current.handleEditClick(e, accounts[0]));
 
     expect(e.stopPropagation).toHaveBeenCalled();
-    // editData carries only the bare Account-shape (no total_global_value), so we
-    // assert structural equality on those fields rather than reference identity.
-    // ACC-026 / FEE-075 — bank_name falls back to "" and the flag to false when
-    // the account catalog has no entry.
-    expect(result.current.editData).toEqual({
-      id: account.id,
-      name: account.name,
-      bank_name: "",
-      currency: account.currency,
-      management_fees_enabled: false,
-      country: null,
-      wrapper: null,
-      holder: null,
-    });
+    expect(result.current.editData).toEqual(account);
+
+    act(() => result.current.handleEditClose());
+    expect(result.current.editData).toBeNull();
+    useAppStore.setState({ accounts: [] });
   });
 
-  it("handleEditClose clears editData", () => {
+  // F29 — a read asked for by one row never replaces the form another row opened since.
+  it("keeps the form of the last row asked for when an earlier row's read ends late", async () => {
+    const [first, second] = ["1", "2"].map((id) => ({
+      id,
+      name: id,
+      bank_name: "",
+      currency: "EUR",
+      management_fees_enabled: false,
+    })) as [Account, Account];
+    let readEnds = () => {};
+    const fetchAccounts = () =>
+      new Promise<void>((resolve) => {
+        readEnds = resolve;
+      });
+    useAppStore.setState({ accounts: [second], fetchAccounts });
     const { result } = renderHook(() =>
       useAccountTable(accounts, "", noopDelete, noopSummary, noopAccountClick),
     );
 
-    act(() => result.current.handleEditClick(makeMouseEvent(), accounts[0]));
-    act(() => result.current.handleEditClose());
+    act(() => void result.current.handleEditClick(makeMouseEvent(), accounts[0]));
+    await act(async () => result.current.handleEditClick(makeMouseEvent(), accounts[1]));
+    useAppStore.setState({ accounts: [first, second] });
+    await act(async () => readEnds());
 
-    expect(result.current.editData).toBeNull();
+    expect(result.current.editData?.id).toBe("2");
+    useAppStore.setState({ accounts: [] });
+  });
+
+  // ACC-011 — spaces alone are no search: every account shows.
+  it("lists every account for a search of spaces, and ignores the spaces around a term", () => {
+    const { result, rerender } = renderHook(
+      ({ term }) => useAccountTable(accounts, term, noopDelete, noopSummary, noopAccountClick),
+      { initialProps: { term: "   " } },
+    );
+    expect(result.current.sortedAndFilteredAccounts).toHaveLength(accounts.length);
+    expect(result.current.hasNoSearchResults).toBe(false);
+
+    rerender({ term: " beta " });
+    expect(result.current.sortedAndFilteredAccounts.map((a) => a.name)).toEqual(["Beta"]);
   });
 
   // ACC-018 — empty account: handleDeleteClick fetches summary and opens standard dialog
@@ -528,32 +561,6 @@ describe("useAccountTable — bank name column (ACC-026, ACC-008)", () => {
 
     act(() => result.current.handleBankNameKeyDown(makeKeyEvent("Tab")));
     expect(result.current.sortConfig.direction).toBe("desc");
-  });
-
-  it("handleEditClick prefills editData.bank_name from the account catalog", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(bankAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-
-    act(() => result.current.handleEditClick(makeMouseEvent(), bankAccounts[0]));
-
-    expect(result.current.editData?.bank_name).toBe("Fortuneo");
-  });
-
-  // ACC-044 — an edit must not clear what it did not show: the country and the wrapper come
-  // from the account catalog, the list row carrying no country.
-  it("handleEditClick prefills the country and the wrapper from the account catalog", () => {
-    useAppStore.setState({
-      accounts: [{ ...makeCatalogAccount("a", "Alpha", ""), country: "DE", wrapper: "de_bav" }],
-    });
-    const { result } = renderHook(() =>
-      useAccountTable(bankAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-
-    act(() => result.current.handleEditClick(makeMouseEvent(), bankAccounts[0]));
-
-    expect(result.current.editData?.country).toBe("DE");
-    expect(result.current.editData?.wrapper).toBe("de_bav");
   });
 });
 
