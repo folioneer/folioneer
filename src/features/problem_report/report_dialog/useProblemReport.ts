@@ -23,7 +23,7 @@ export function useProblemReport() {
   const [text, setTextState] = useState("");
   // REP-022 — masked each time the dialog opens.
   const [masked, setMaskedState] = useState(true);
-  const [report, setReport] = useState<ProblemReport | null>(null);
+  const [read, setRead] = useState<{ report: ProblemReport; masked: boolean } | null>(null);
   const [outcome, setOutcome] = useState<ReportOutcome>(null);
   const [sending, setSending] = useState(false);
   const asOf = useRef<string | null>(null);
@@ -42,20 +42,23 @@ export function useProblemReport() {
         if (!isLatest) return;
         if (result.status === "error") {
           logger.error("[ProblemReport] reading failed", { code: result.error.code });
+          setRead(null);
           setOutcome("unavailable");
           return;
         }
         asOf.current = result.data.as_of;
-        setReport(result.data);
+        setRead({ report: result.data, masked });
       })
       .catch((err) => {
         logger.error("[ProblemReport] reading threw", { err });
-        if (isLatest) setOutcome("unavailable");
+        if (!isLatest) return;
+        setRead(null);
+        setOutcome("unavailable");
       });
     return () => {
       isLatest = false;
     };
-  }, [request]);
+  }, [request, masked]);
 
   const setText = useCallback((value: string) => {
     setTextState(value);
@@ -104,10 +107,11 @@ export function useProblemReport() {
     setText,
     masked,
     setMasked,
-    report,
+    report: read?.report ?? null,
     outcome,
-    // REP-033 — nothing leaves that was not shown.
-    canLeave: report !== null && text.trim() !== "" && !sending,
+    // REP-033 — nothing leaves that was not shown: no value before it is on screen. The lines
+    // of a text just changed are among those shown, or fewer.
+    canLeave: read?.masked === masked && text.trim() !== "" && !sending,
     copy,
     send,
   };

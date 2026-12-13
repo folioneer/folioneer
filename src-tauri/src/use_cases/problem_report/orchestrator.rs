@@ -35,12 +35,19 @@ pub enum EmailPlace {
     Gmail,
     /// Outlook.com, in the browser.
     OutlookCom,
+    /// Proton Mail, in the browser.
+    ProtonMail,
     /// The computer's email program.
     EmailProgram,
 }
 
 impl EmailPlace {
-    const ALL: [Self; 3] = [Self::Gmail, Self::OutlookCom, Self::EmailProgram];
+    const ALL: [Self; 4] = [
+        Self::Gmail,
+        Self::OutlookCom,
+        Self::ProtonMail,
+        Self::EmailProgram,
+    ];
 
     /// The link that opens a new email there, its subject and its body already encoded.
     fn link(self, subject: &str, body: &str) -> String {
@@ -50,6 +57,11 @@ impl EmailPlace {
             ),
             Self::OutlookCom => format!(
                 "https://outlook.live.com/mail/0/deeplink/compose?to={RECIPIENT}&subject={subject}&body={body}"
+            ),
+            // Proton Mail reads an email program's link, after the `#`.
+            Self::ProtonMail => format!(
+                "https://mail.proton.me/inbox/#mailto={}",
+                Self::EmailProgram.link(subject, body)
             ),
             Self::EmailProgram => format!("mailto:{RECIPIENT}?subject={subject}&body={body}"),
         }

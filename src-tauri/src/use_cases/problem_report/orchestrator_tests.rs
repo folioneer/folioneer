@@ -158,7 +158,7 @@ fn rep_014_a_line_of_another_day_tells_its_date() {
 // REP-S2, REP-S10, REP-033, REP-035, REP-036 — wherever it opens, the email is addressed, its subject names the build alone, and
 // its body is the message copied and the lines shown, whatever was logged since.
 #[tokio::test]
-async fn rep_s2_the_email_holds_what_was_shown() {
+async fn rep_s2_rep_s10_the_email_holds_what_was_shown() {
     let folder = tempfile::tempdir().expect("folder");
     logged(folder.path(), || {
         tracing::info!(target: BACKEND, name = %"PEA & Phil", "creating account");
@@ -191,6 +191,7 @@ async fn rep_s2_the_email_holds_what_was_shown() {
     for (link, start) in opened.iter().zip([
         "https://mail.google.com/mail/?view=cm&",
         "https://outlook.live.com/mail/0/deeplink/compose?",
+        "https://mail.proton.me/inbox/#mailto=mailto:contact@folioneer.com?",
         "mailto:contact@folioneer.com?",
     ]) {
         assert!(link.starts_with(start), "{link}");
@@ -200,7 +201,7 @@ async fn rep_s2_the_email_holds_what_was_shown() {
         assert_eq!(body, copied.replace('\n', "\r\n"));
         assert!(!link.contains([' ', '\n', '"']));
     }
-    assert_eq!(opened.len(), 3);
+    assert_eq!(opened.len(), 4);
 }
 
 // REP-012 — no text, or one over its limit, is neither copied nor sent.
@@ -242,8 +243,15 @@ async fn rep_s5_the_oldest_lines_give_way_to_a_long_text() {
         uc.send(&long, place).await.expect("sent");
     }
 
-    assert!(!report.log_lines.is_empty() && report.log_lines.len() < short.log_lines.len());
-    assert_eq!(report.log_lines.last(), short.log_lines.last());
+    // The lines kept are the latest, and one more would not fit.
+    let left_out = short.log_lines.len() - report.log_lines.len();
+    assert!(left_out > 0 && !report.log_lines.is_empty());
+    assert_eq!(report.log_lines, short.log_lines[left_out..]);
+    let one_more = ProblemReport {
+        log_lines: short.log_lines[left_out - 1..].to_vec(),
+        ..report.clone()
+    };
+    assert!(uc.fits(&long, &report) && !uc.fits(&long, &one_more));
     assert!(report.has_log);
     let opened = email_opener.opened.lock().unwrap();
     for link in opened.iter() {

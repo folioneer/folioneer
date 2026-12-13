@@ -77,6 +77,7 @@ describe("ProblemReportDialog (REP, #1031)", () => {
   it.each([
     ["gmail", "Gmail"],
     ["outlook", "OutlookCom"],
+    ["proton", "ProtonMail"],
     ["email-program", "EmailProgram"],
   ])("opens it with %s, with the lines first shown, and asks whether it did (REP-033, REP-036, REP-S11)", async (id, place) => {
     await open();
@@ -112,12 +113,19 @@ describe("ProblemReportDialog (REP, #1031)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("copies the whole message and says so", async () => {
+  it("copies the whole message shown, the address on screen for another webmail (REP-033, REP-S4)", async () => {
     await open();
     write("text");
     await act(async () => fireEvent.click(byId("problem-report-copy")));
 
+    expect(gateway.message).toHaveBeenCalledExactlyOnceWith({
+      text: "text",
+      masked: true,
+      as_of: AS_OF,
+      without_log: "problem_report.no_log",
+    });
     expect(writeText).toHaveBeenCalledWith("the whole message");
+    expect(byId("problem-report-recipient")).toHaveTextContent("contact@folioneer.com");
     expect(byId("problem-report-copy")).toHaveTextContent("problem_report.copied");
   });
 
@@ -154,6 +162,36 @@ describe("ProblemReportDialog (REP, #1031)", () => {
     write("text");
     expect(byId("problem-report-gmail")).toBeDisabled();
     expect(byId("problem-report-copy")).toBeDisabled();
+  });
+
+  it("shows the fewer lines a long text leaves room for (REP-031, REP-S5)", async () => {
+    await open();
+    gateway.read.mockResolvedValue({ status: "ok", data: { ...report, log_lines: [] } });
+    write("a long text");
+
+    await waitFor(() => expect(byId("problem-report-log")).toBeNull());
+    expect(gateway.read).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: "a long text", as_of: AS_OF }),
+    );
+  });
+
+  it("lets nothing leave until the values shown on purpose are on screen (REP-033)", async () => {
+    await open();
+    write("text");
+    expect(byId("problem-report-gmail")).toBeEnabled();
+    let refuse: (reason: Error) => void = () => {};
+    gateway.read.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+    );
+    fireEvent.click(byId("problem-report-mask"));
+    expect(byId("problem-report-gmail")).toBeDisabled();
+
+    await act(async () => refuse(new Error("gone")));
+    expect(byId("problem-report-gmail")).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("problem_report.error.unavailable");
   });
 
   it("keeps the latest answer when an earlier one comes late", async () => {

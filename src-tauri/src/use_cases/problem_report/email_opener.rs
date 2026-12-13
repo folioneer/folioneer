@@ -18,27 +18,33 @@ impl EmailOpener for SystemEmailOpener {
     }
 }
 
+/// On Windows, the shell itself opens the link and answers whether it could.
 #[cfg(not(target_os = "linux"))]
 fn open_link(link: &str) -> std::io::Result<()> {
-    open::that(link)
+    open::that_detached(link)
+}
+
+#[cfg(target_os = "linux")]
+fn open_link(link: &str) -> std::io::Result<()> {
+    let mut openers = open::commands(link);
+    if std::env::var_os("APPIMAGE").is_some() {
+        // What the image sets for its own libraries would break another program.
+        for opener in &mut openers {
+            for variable in APP_IMAGE_VARIABLES {
+                opener.env_remove(variable);
+            }
+        }
+    }
+    open_with(openers)
 }
 
 /// Asks each opener of the desktop in turn, until one says that it opened the link: the
 /// first one present is not enough, it may know no program for it.
 #[cfg(target_os = "linux")]
-fn open_link(link: &str) -> std::io::Result<()> {
-    let inside_an_app_image = std::env::var_os("APPIMAGE").is_some();
-    open::commands(link)
+fn open_with(openers: Vec<std::process::Command>) -> std::io::Result<()> {
+    openers
         .into_iter()
-        .any(|mut opener| {
-            if inside_an_app_image {
-                // What the image sets for its own libraries would break another program.
-                for variable in APP_IMAGE_VARIABLES {
-                    opener.env_remove(variable);
-                }
-            }
-            opened(opener, ANSWER_DELAY)
-        })
+        .any(|opener| opened(opener, ANSWER_DELAY))
         .then_some(())
         .ok_or_else(|| std::io::ErrorKind::NotFound.into())
 }
@@ -84,21 +90,5 @@ fn opened(mut opener: std::process::Command, answer_delay: std::time::Duration) 
 }
 
 #[cfg(all(test, target_os = "linux"))]
-mod tests {
-    use super::*;
-    use std::process::Command;
-
-    // REP-034 — an opener that fails, or is not there, opened nothing; one still running did.
-    #[test]
-    fn rep_034_only_an_opener_that_did_not_fail_opened_the_link() {
-        assert!(opened(Command::new("true"), ANSWER_DELAY));
-        assert!(!opened(Command::new("false"), ANSWER_DELAY));
-        assert!(!opened(
-            Command::new("folioneer-no-such-opener"),
-            ANSWER_DELAY
-        ));
-        let mut email_program = Command::new("sleep");
-        email_program.arg("2");
-        assert!(opened(email_program, std::time::Duration::from_millis(100)));
-    }
-}
+#[path = "email_opener_tests.rs"]
+mod tests;

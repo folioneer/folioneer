@@ -31,23 +31,24 @@ The three are answered while the demo is open (REP-011, the guard's list in `dem
 struct ReportRequest {
     text: String,               // what the user wrote
     masked: bool,               // REP-022 — whether the values of the log lines are masked
-    as_of: Option<DateTime>,    // the report's `as_of` once it was read: the same lines are read again (REP-033)
+    as_of: Option<String>,    // the report's `as_of` once it was read: the same lines are read again (REP-033)
     without_log: String,        // REP-013 — the sentence saying that the log is missing, in the user's language
 }
 
 struct ProblemReport {
     build: String,              // "Folioneer 0.29.0 Alpha" (UPD-030)
-    system: String,             // the operating system and its version
+    system: String,             // the operating system and its version _(no rule)_
     log_lines: Vec<String>,     // the latest lines that fit in the email, wherever it opens, oldest first (REP-010, REP-031)
     has_log: bool,              // REP-013 — false when the log cannot be read or holds no line that counts
-    as_of: DateTime,            // when the log was read
-    recipient: String,          // the address the report goes to
+    as_of: String,            // when the log was read, RFC 3339 in UTC
+    recipient: String,          // the address the report goes to _(no rule; REP-S2 shows it)_
 }
 
 // REP-036 — where the user reads their email.
 enum EmailPlace {
     Gmail,                      // in the browser
     OutlookCom,                 // in the browser
+    ProtonMail,                 // in the browser
     EmailProgram,               // the computer's own
 }
 

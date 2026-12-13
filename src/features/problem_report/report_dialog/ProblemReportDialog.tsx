@@ -41,44 +41,49 @@ export function ProblemReportDialog({ onClose }: ProblemReportDialogProps) {
           <p id="problem-report-places" className="text-sm font-medium text-m3-on-surface">
             {t("problem_report.send_with")}
           </p>
-          <fieldset
-            aria-labelledby="problem-report-places"
-            className="flex w-full flex-wrap items-center gap-2"
-          >
+          <div className="flex w-full flex-wrap items-center gap-2">
+            <fieldset aria-labelledby="problem-report-places" className="contents">
+              <Button
+                id="problem-report-gmail"
+                disabled={!canLeave}
+                onClick={() => void send("Gmail")}
+              >
+                {t("problem_report.gmail")}
+              </Button>
+              <Button
+                id="problem-report-outlook"
+                disabled={!canLeave}
+                onClick={() => void send("OutlookCom")}
+              >
+                {t("problem_report.outlook")}
+              </Button>
+              <Button
+                id="problem-report-proton"
+                disabled={!canLeave}
+                onClick={() => void send("ProtonMail")}
+              >
+                {t("problem_report.proton")}
+              </Button>
+              <Button
+                id="problem-report-email-program"
+                disabled={!canLeave}
+                onClick={() => void send("EmailProgram")}
+              >
+                {t("problem_report.email_program")}
+              </Button>
+            </fieldset>
             <Button
-              id="problem-report-gmail"
+              id="problem-report-copy"
+              variant="outline"
               disabled={!canLeave}
-              onClick={() => void send("Gmail")}
+              icon={
+                outcome === "copied" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />
+              }
+              onClick={() => void copy()}
             >
-              {t("problem_report.gmail")}
+              {outcome === "copied" ? t("problem_report.copied") : t("problem_report.copy")}
             </Button>
-            <Button
-              id="problem-report-outlook"
-              disabled={!canLeave}
-              onClick={() => void send("OutlookCom")}
-            >
-              {t("problem_report.outlook")}
-            </Button>
-            <Button
-              id="problem-report-email-program"
-              disabled={!canLeave}
-              onClick={() => void send("EmailProgram")}
-            >
-              {t("problem_report.email_program")}
-            </Button>
-          </fieldset>
-          <Button
-            id="problem-report-copy"
-            variant="outline"
-            className="self-start"
-            disabled={!canLeave}
-            icon={
-              outcome === "copied" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />
-            }
-            onClick={() => void copy()}
-          >
-            {outcome === "copied" ? t("problem_report.copied") : t("problem_report.copy")}
-          </Button>
+          </div>
         </div>
       }
     >

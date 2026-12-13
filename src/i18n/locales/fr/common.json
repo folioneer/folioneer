@@ -234,6 +234,7 @@
     "send_with": "Envoyer avec",
     "gmail": "Gmail",
     "outlook": "Outlook.com",
+    "proton": "Proton Mail",
     "email_program": "Logiciel de messagerie",
     "error": {
       "NotOpened": "Le message n'a pas pu s'ouvrir dans votre messagerie. Copiez le message et envoyez-le à l'adresse ci-dessous.",
