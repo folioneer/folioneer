@@ -8,6 +8,9 @@ pub use event_bus::{Event, SideEffectEventBus};
 mod db;
 pub use db::{Database, MigrationFailure};
 
+/// The copies of the portfolio made at each change of version (UPD-032).
+mod portfolio_copy;
+
 /// Cross-context cash constants (CSH-014, CSH-017).
 pub mod cash;
 
