@@ -104,6 +104,7 @@ export function PriceHistoryModal({
           /* MKT-075 — always-visible "Add price" action */
           <div className="flex justify-end">
             <Button
+              id="price-history-add"
               variant="primary"
               size="sm"
               icon={<Plus size={14} />}
@@ -126,7 +127,7 @@ export function PriceHistoryModal({
             <p role="alert" className="text-sm text-m3-error">
               {t("price_history.fetch_error")}
             </p>
-            <Button variant="secondary" size="sm" onClick={reload}>
+            <Button id="price-history-retry" variant="secondary" size="sm" onClick={reload}>
               {t("action.retry")}
             </Button>
           </div>
@@ -135,6 +136,7 @@ export function PriceHistoryModal({
           <div className="flex flex-col items-center gap-3 py-4">
             <p className="text-sm text-m3-on-surface-variant italic">{t("price_history.empty")}</p>
             <Button
+              id="price-history-empty-add"
               variant="primary"
               size="sm"
               icon={<Plus size={14} />}
@@ -174,12 +176,14 @@ export function PriceHistoryModal({
                     <td className="m3-td">
                       <div className="flex items-center gap-1 justify-end">
                         <IconButton
+                          id={`price-history-edit-${row.date}`}
                           icon={<Pencil size={14} />}
                           size="sm"
                           aria-label={t("price_history.action_edit")}
                           onClick={() => setEditTarget(row)}
                         />
                         <IconButton
+                          id={`price-history-delete-${row.date}`}
                           icon={<Trash2 size={14} />}
                           size="sm"
                           variant="error"
@@ -223,6 +227,7 @@ export function PriceHistoryModal({
       {/* MKT-089/093 — Delete confirmation */}
       {deleteTarget && (
         <ConfirmationDialog
+          confirmId="price-history-delete-confirm"
           isOpen
           onCancel={() => setDeleteTarget(null)}
           onConfirm={handleDeleteConfirm}

@@ -72,7 +72,7 @@ describe("ModalContainer", () => {
         <ModalContainer isOpen onClose={closeUnder}>
           under
         </ModalContainer>
-        <Dialog isOpen onClose={vi.fn()} title="over">
+        <Dialog id="over" isOpen onClose={vi.fn()} title="over">
           over
         </Dialog>
       </>,

@@ -17,6 +17,7 @@
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
 import { isoToDisplayDate } from "../helpers/date";
+import { dismissLeftoverModal } from "../helpers/modal";
 import {
   clickHeaderAction,
   navigateToAccountDetails,
@@ -58,12 +59,7 @@ describe("open_balance", () => {
 
   // Navigate to Account Details and dismiss any leftover modal before each test.
   beforeEach(async () => {
-    const closeBtn = await $("#modal-close-btn");
-    if (await closeBtn.isExisting()) {
-      // ModalContainer handles Escape and closes the modal — no click needed.
-      await browser.keys(["Escape"]);
-      await closeBtn.waitForExist({ timeout: 3000, reverse: true });
-    }
+    await dismissLeftoverModal();
     await navigateToAccounts();
     await navigateToAccountDetails(accountId);
   });

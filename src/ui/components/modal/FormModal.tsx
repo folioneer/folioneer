@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { ModalContainer } from "./ModalContainer";
 
 interface FormModalProps {
-  /** F25 — stable id for the modal panel, targetable from E2E. */
-  id?: string;
+  /** F25 — stable id for the modal panel, targetable from E2E; its close button is `{id}-close`. */
+  id: string;
   isOpen: boolean;
   onClose: () => void;
   title: string;
@@ -52,7 +52,7 @@ export function FormModal({
           type="button"
           onClick={onClose}
           aria-label={t("action.close")}
-          id="modal-close-btn"
+          id={`${id}-close`}
           className="p-1 hover:bg-m3-on-surface/5 text-m3-on-surface-variant rounded-full transition-colors"
         >
           <X size={20} />

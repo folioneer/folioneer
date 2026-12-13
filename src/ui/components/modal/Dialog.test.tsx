@@ -16,7 +16,7 @@ describe("Dialog — stable ids (F25)", () => {
     const surface = document.querySelector("#sample-dialog");
     expect(surface).not.toBeNull();
     expect(surface?.getAttribute("role")).toBe("dialog");
-    expect(document.querySelector("#modal-close-btn")).not.toBeNull();
+    expect(document.querySelector("#sample-dialog-close")).not.toBeNull();
   });
 
   it("derives the ConfirmationDialog surface id from confirmId", () => {
