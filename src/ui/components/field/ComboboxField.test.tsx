@@ -39,6 +39,24 @@ function Harness({
   );
 }
 
+function CreateHarness({ onCreateNew }: { onCreateNew: () => void }) {
+  const [value, setValue] = useState("");
+  return (
+    <ComboboxField
+      id="asset"
+      label="Asset"
+      items={items}
+      displayKey="assetName"
+      idKey="assetId"
+      value={value}
+      onChange={setValue}
+      searchKeys={["assetName"]}
+      onCreateNew={onCreateNew}
+      createLabel="+ New asset"
+    />
+  );
+}
+
 describe("ComboboxField", () => {
   it("shows the selected item's display value", () => {
     render(<Harness initial="2" />);
@@ -60,24 +78,7 @@ describe("ComboboxField", () => {
   it("offers the create-new option on focus without typing", async () => {
     const user = userEvent.setup();
     const onCreateNew = vi.fn();
-    function CreateHarness() {
-      const [value, setValue] = useState("");
-      return (
-        <ComboboxField
-          id="asset"
-          label="Asset"
-          items={items}
-          displayKey="assetName"
-          idKey="assetId"
-          value={value}
-          onChange={setValue}
-          searchKeys={["assetName"]}
-          onCreateNew={onCreateNew}
-          createLabel="+ New asset"
-        />
-      );
-    }
-    render(<CreateHarness />);
+    render(<CreateHarness onCreateNew={onCreateNew} />);
 
     await user.click(screen.getByLabelText("Asset"));
     await user.click(await screen.findByRole("option", { name: "+ New asset" }));

@@ -43,14 +43,12 @@ describe("accountMutationErrorToI18n", () => {
     });
   });
 
-  it.each([
-    "NameEmpty",
-    "NameAlreadyExists",
-    "CurrencyNotChangeable",
-    "DatabaseError",
-  ] as const)("%s unit variant maps to its flat error key", (code) => {
-    expect(accountMutationErrorToI18n({ code })).toEqual({ key: `error.${code}` });
-  });
+  it.each(["NameEmpty", "NameAlreadyExists", "CurrencyNotChangeable", "DatabaseError"] as const)(
+    "%s unit variant maps to its flat error key",
+    (code) => {
+      expect(accountMutationErrorToI18n({ code })).toEqual({ key: `error.${code}` });
+    },
+  );
 
   it("an unreachable BC-wide code falls back to error.Unknown", () => {
     expect(
@@ -98,16 +96,15 @@ describe("fetchPriceErrorToI18n", () => {
     });
   });
 
-  it.each([
-    "DatabaseError",
-    "UnknownError",
-    "NameAlreadyExists",
-  ] as const)("%s falls through to the generic DatabaseError snackbar", (code) => {
-    expect(fetchPriceErrorToI18n({ code })).toEqual({
-      key: "error.DatabaseError",
-      severity: "error",
-    });
-  });
+  it.each(["DatabaseError", "UnknownError", "NameAlreadyExists"] as const)(
+    "%s falls through to the generic DatabaseError snackbar",
+    (code) => {
+      expect(fetchPriceErrorToI18n({ code })).toEqual({
+        key: "error.DatabaseError",
+        severity: "error",
+      });
+    },
+  );
 
   it("an unreachable BC-wide code falls back to the generic error.Unknown snackbar", () => {
     expect(

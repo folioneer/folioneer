@@ -51,18 +51,17 @@ describe("usePriceFreshness (MKT-202/203)", () => {
     expect(result.current.visible).toBe(false);
   });
 
-  it.each([
-    "AssetPriceFetchCompleted",
-    "AssetPriceUpdated",
-    "TransactionUpdated",
-  ] as const)("MKT-203: reads again on %s", async (type) => {
-    renderHook(() => usePriceFreshness());
-    await waitFor(() => expect(gateway.getPriceFreshness).toHaveBeenCalledTimes(1));
+  it.each(["AssetPriceFetchCompleted", "AssetPriceUpdated", "TransactionUpdated"] as const)(
+    "MKT-203: reads again on %s",
+    async (type) => {
+      renderHook(() => usePriceFreshness());
+      await waitFor(() => expect(gateway.getPriceFreshness).toHaveBeenCalledTimes(1));
 
-    await fire(type);
+      await fire(type);
 
-    await waitFor(() => expect(gateway.getPriceFreshness).toHaveBeenCalledTimes(2));
-  });
+      await waitFor(() => expect(gateway.getPriceFreshness).toHaveBeenCalledTimes(2));
+    },
+  );
 
   it("MKT-203: ignores AssetPriceUpdated while a fetch task runs", async () => {
     renderHook(() => usePriceFreshness());

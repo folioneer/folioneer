@@ -1,12 +1,22 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.4.14/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!src-tauri", "!node_modules", "!dist", "!src/bindings.ts", "!coverage"]
+    "includes": [
+      "**",
+      "!src-tauri",
+      "!node_modules",
+      "!dist",
+      "!src/bindings.ts",
+      "!coverage",
+      "!**/*.md",
+      "!**/*.yml",
+      "!**/*.svg"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -23,7 +33,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true
+      "preset": "recommended"
     }
   },
   "assist": {

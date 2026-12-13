@@ -34,9 +34,9 @@ describe("ProblemReportDialogMount (#1031)", () => {
     render(<ProblemReportDialogMount />);
     fireEvent.click(screen.getByTestId("report"));
 
-    const { search: patch } = navigate.mock.calls[0]?.[0] as {
-      search: (previous: object) => object;
-    };
-    expect(patch(search.value)).toEqual({ modal: undefined, year: "2026" });
+    const target = navigate.mock.calls[0]?.[0] as
+      | { search: (previous: object) => object }
+      | undefined;
+    expect(target?.search(search.value)).toEqual({ modal: undefined, year: "2026" });
   });
 });
