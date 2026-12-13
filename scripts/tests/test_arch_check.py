@@ -116,6 +116,17 @@ class BackendDebt(unittest.TestCase):
         )
         self.assertEqual(arch_check.a13_text_dates(), {})
 
+    # A9 — a test may use an implementation, inline or in a file of its own; the code it tests may not.
+    def test_only_a_test_of_a_use_case_may_use_an_implementation(self):
+        self.write("context/account/repository.rs", "pub struct SqliteAccountRepository;\n")
+        line = "fn f(r: SqliteAccountRepository) {}\n"
+        self.write("use_cases/transfer/orchestrator_tests.rs", line)
+        self.write("use_cases/transfer/api.rs", f"#[cfg(test)]\nmod tests {{\n    {line}}}\n")
+        self.assertEqual(arch_check.a9_use_cases_call_services(), [])
+        file = self.write("use_cases/transfer/orchestrator.rs", line)
+        self.assertEqual(len(arch_check.a9_use_cases_call_services()), 1)
+        self.assertIn(f"{file}:1", arch_check.a9_use_cases_call_services()[0])
+
     # A13, A14 — the check fails on one more than is frozen, and no option freezes it.
     def test_a_count_above_its_frozen_figure_fails_and_cannot_be_frozen(self):
         one = {"text_dates": "fn f(date: String) {}\n", "argument_allowances": "#[allow(clippy::too_many_arguments)]\n"}

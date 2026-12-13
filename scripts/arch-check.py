@@ -128,7 +128,7 @@ def a9_use_cases_call_services() -> list[str]:
     implementations = context_implementations()
     hits = []
     for path in sorted(USE_CASES.rglob("*.rs")):
-        if rel(path) in A9_COMPOSITION_ROOTS:
+        if rel(path) in A9_COMPOSITION_ROOTS or path.name.endswith("_tests.rs"):
             continue
         for number, line in production_lines(path):
             for match in re.finditer(r"crate::context::(\w+)::(repository|infrastructure)\b", line):
