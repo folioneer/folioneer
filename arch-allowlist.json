@@ -77,7 +77,6 @@
     "src/features/account_details/sell_transaction/SellTransactionModal.tsx": 2,
     "src/features/account_details/withdrawal_transaction/WithdrawalTransactionModal.tsx": 2,
     "src/features/accounts/account_table/AccountTable.tsx": 2,
-    "src/features/accounts/add_account/AddAccountModal.tsx": 2,
     "src/features/accounts/edit_account_modal/EditAccountModal.tsx": 2,
     "src/features/assets/asset_table/AssetTable.tsx": 2,
     "src/features/categories/CategoryManager.tsx": 1,

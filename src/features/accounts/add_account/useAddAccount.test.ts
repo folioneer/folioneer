@@ -265,6 +265,22 @@ describe("useAddAccount — reference currency (FXR-128)", () => {
   });
 
   // CBM-014 — the method the country and wrapper imply is read again when either changes.
+  it("reads the implied method again when the portfolio's country changes", async () => {
+    // #1044 — the form stays mounted while closed: its method follows the country it names.
+    mockImplied.mockResolvedValue({ method: "WeightedAverage", country: "FR" });
+    const { result, rerender } = renderHook((props) => useAddAccount(props), {
+      initialProps: { portfolioCountry: "FR" },
+    });
+    await waitFor(() => expect(result.current.impliedCostBasis?.country).toBe("FR"));
+
+    mockImplied.mockResolvedValue({ method: "Fifo", country: "DE" });
+    rerender({ portfolioCountry: "DE" });
+
+    await waitFor(() => expect(result.current.impliedCostBasis?.method).toBe("Fifo"));
+    expect(mockImplied).toHaveBeenLastCalledWith("DE", null);
+  });
+
+  // CBM-014 — and for the account's own country and wrapper.
   it("reads the implied method for the country and the wrapper", async () => {
     mockImplied.mockResolvedValue({ method: "WeightedAverage", country: "FR" });
     const { result } = renderHook(() => useAddAccount());

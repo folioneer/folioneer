@@ -30,15 +30,17 @@ export function AddAccountModal({ isOpen, onClose }: AddAccountModalProps) {
     profiles,
   } = useAddAccount({
     defaultProfileName: t("profile.default_name"),
+    portfolioCountry: wrapperLists?.portfolio_country,
     onSubmitSuccess: onClose,
   });
 
   const actions = (
     <>
-      <Button variant="secondary" onClick={onClose}>
+      <Button id="add-account-cancel" variant="secondary" onClick={onClose}>
         {t("action.cancel")}
       </Button>
       <Button
+        id="add-account-submit"
         type="submit"
         form="add-account-form"
         variant="primary"

@@ -13,11 +13,14 @@ interface UseAddAccountProps {
   onSubmitSuccess?: () => void;
   /** PFL-011 — the default profile's name in the window's language, for the holder's prefill. */
   defaultProfileName?: string;
+  /** The portfolio's country, once read: the one of an account that names none (ACC-041). */
+  portfolioCountry?: string;
 }
 
 export function useAddAccount({
   onSubmitSuccess,
   defaultProfileName = "",
+  portfolioCountry,
 }: UseAddAccountProps = {}) {
   const { addAccount } = useAccounts();
   // FXR-128 — a new account's currency starts as the reference currency.
@@ -50,13 +53,15 @@ export function useAddAccount({
         prev.profile_id ? prev : { ...prev, profile_id: inUse, holder: prev.holder || inUseName },
       );
   }, [inUse, inUseName]);
-  // CBM-014 — the method the country and wrapper imply, read again when either changes.
+  // CBM-014 — the method the country and wrapper imply, read again when either changes, the
+  // portfolio's country included (ACC-041B).
   const [impliedCostBasis, setImpliedCostBasis] = useState<ImpliedCostBasis | null>(null);
-  const { country, wrapper } = formData;
+  const { wrapper } = formData;
+  const country = formData.country || portfolioCountry || null;
   useEffect(() => {
     let current = true;
     accountGateway
-      .getImpliedCostBasis(country || null, wrapper || null)
+      .getImpliedCostBasis(country, wrapper || null)
       .then((implied) => {
         if (current) setImpliedCostBasis(implied);
       })
