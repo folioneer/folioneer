@@ -12,8 +12,9 @@ import {
   type StoredPerfPeriod,
 } from "@/lib/perfPeriodStorage";
 import { otherAccounts, selectDemoOpen, useAppStore } from "@/lib/store";
+import { useToday } from "@/lib/useToday";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
-import { formatIsoDateNumeric, todayIso } from "@/ui/format/date";
+import { formatIsoDateNumeric } from "@/ui/format/date";
 import { accountDetailsGateway, useCachedAssets } from "../gateway";
 import { toLotsTarget } from "../holding_lots/presenter";
 import type { ShareExchangeTarget } from "../share_exchange_transaction/useShareExchange";
@@ -48,11 +49,10 @@ import { useAccountDetails } from "./useAccountDetails";
  */
 export function useAccountDetailsView(accountId: string) {
   const navigate = useNavigate();
-  // As-of valuation date: "" = live view (today); a non-empty ISO date loads a
-  // read-only reconstruction. `isAsOf` is true only for a non-today date — picking
-  // today (or clearing) keeps the live, mutable view.
+  // As-of valuation date: none, or today (DEM-017), is the live view; another is read-only.
   const [asOfDate, setAsOfDate] = useState("");
-  const isAsOf = asOfDate !== "" && asOfDate !== todayIso();
+  const today = useToday();
+  const isAsOf = asOfDate !== "" && asOfDate !== today;
   // DEM-020 — the demo reads as the as-of view does: no action that would record.
   const demoOpen = useAppStore(selectDemoOpen);
   const readOnly = isAsOf || demoOpen;

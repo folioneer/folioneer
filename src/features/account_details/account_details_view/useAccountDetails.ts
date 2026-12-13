@@ -3,6 +3,7 @@ import type { AccountDetailsResponse, HoldingDetail, PriceFetchFailure } from "@
 import { accountMutationErrorToI18n } from "@/features/accounts/shared/presenter";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
+import { useToday } from "@/lib/useToday";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway, useCachedAssets } from "../gateway";
 import {
@@ -54,6 +55,8 @@ export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountD
   const [fetchFailures, setFetchFailures] = useState<PriceFetchFailure[]>([]);
   // ACD-051 — asset class is read from the loaded asset catalog to group holdings.
   const assets = useCachedAssets();
+  // DEM-017 — the prices and the rates have their age at this date.
+  const today = useToday();
 
   // F29 — only the answer to the latest request is shown; an earlier one arriving late is dropped.
   const latestRequest = useRef(0);
@@ -135,9 +138,11 @@ export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountD
     };
     const failureById = new Map(fetchFailures.map((failure) => [failure.asset_id, failure]));
     return data.holdings
-      .map((detail) => withFetchFailure(toHoldingRow(detail), failureById.get(detail.asset_id)))
+      .map((detail) =>
+        withFetchFailure(toHoldingRow(detail, today), failureById.get(detail.asset_id)),
+      )
       .sort((a, b) => groupRank(a) - groupRank(b));
-  }, [data, assets, fetchFailures]);
+  }, [data, assets, fetchFailures, today]);
 
   const closedHoldings = useMemo<ClosedHoldingRowViewModel[]>(
     () => (data ? data.closed_holdings.map(toClosedHoldingRow) : []),

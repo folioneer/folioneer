@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPerfPeriod, setPerfPeriod } from "@/lib/perfPeriodStorage";
 import { useAppStore } from "@/lib/store";
+import { todayIso } from "@/ui/format/date";
 import { useAccountDetailsView } from "./useAccountDetailsView";
 
 const mockBlock = vi.fn();
@@ -661,6 +662,21 @@ describe("useAccountDetailsView — as-of read-only mode", () => {
     expect(result.current.importOpen).toBe(false);
     expect(result.current.buyTarget).toBeNull();
     expect(result.current.sellTarget).toBeNull();
+  });
+
+  // DEM-017, DEM-020 (#1043) — in the demo, its date is the live view and this computer's is not;
+  // both are read-only.
+  it("takes the demo's date as the live view, read-only", () => {
+    useAppStore.setState({ demo: { available: true, open: true, date: "2020-06-30" } });
+    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+
+    act(() => result.current.setAsOfDate("2020-06-30"));
+    expect(result.current.isAsOf).toBe(false);
+    expect(result.current.readOnly).toBe(true);
+    act(() => result.current.setAsOfDate(todayIso()));
+    expect(result.current.isAsOf).toBe(true);
+
+    useAppStore.setState({ demo: { available: false, open: false } });
   });
 
   it("clearing the date returns to the live view", () => {

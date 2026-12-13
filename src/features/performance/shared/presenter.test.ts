@@ -272,6 +272,14 @@ describe("presentPeriodRow — the current year (PRF-044)", () => {
     expect(presentPeriodRow(makeYearRow({ year: 2025 })).isCurrentYear).toBe(false);
     expect(presentPeriodRow(makeMonthRow({ year: 2026 })).isCurrentYear).toBe(false);
   });
+
+  // DEM-017 (#1043) — today is the date given: the demo's, while it is open.
+  it("takes the current year from the date given", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 0, 7, 12));
+    expect(presentPeriodRow(makeYearRow({ year: 2026 }), "2026-06-30").isCurrentYear).toBe(true);
+    expect(presentPeriodRow(makeYearRow({ year: 2027 }), "2026-06-30").isCurrentYear).toBe(false);
+  });
 });
 
 describe("presentPeriodRow — month row", () => {

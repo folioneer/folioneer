@@ -651,3 +651,31 @@ describe("useAccountDetails — holdings display grouping (ACD-051)", () => {
     expect(result.current.isLoading).toBe(false);
   });
 });
+
+describe("useAccountDetails — the demo (DEM-017)", () => {
+  afterEach(() => {
+    useAppStore.setState({ demo: { available: false, open: false } });
+  });
+
+  // DEM-017-E1 (#1043) — the demo is dated 30 June 2026, whatever this computer's date: the
+  // ages of its prices and rates are read at that date.
+  it("reads the age of a price and of a rate at the demo's date", async () => {
+    useAppStore.setState({ demo: { available: true, open: true, date: "2026-06-30" } });
+    mockGetAccountDetails.mockResolvedValue({
+      status: "ok",
+      data: makeResponse({
+        holdings: [makeHolding({ current_price_date: "2026-06-30", fx_rate_date: "2026-06-28" })],
+      }),
+    });
+
+    const { result } = renderHook(() => useAccountDetails("account-1"));
+    await act(async () => {});
+
+    const row = result.current.holdings.at(0);
+    expect(row?.staleness).toEqual({ key: "mkt.staleness_today" });
+    expect(row?.fxStaleness).toEqual({
+      key: "currency.rate_staleness_days_old",
+      params: { days: 2 },
+    });
+  });
+});

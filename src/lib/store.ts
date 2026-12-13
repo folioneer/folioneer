@@ -66,8 +66,8 @@ interface AppState {
   // preselect it. EUR until it is read (FXR-122).
   referenceCurrency: string;
   // DEM-018 — whether a demo exists for the portfolio's country, and whether it is open: while
-  // it is, every screen reads as the as-of view does, with no action that would record.
-  demo: { available: boolean; open: boolean };
+  // it is, every screen reads as the as-of view does, at its date, and records nothing.
+  demo: { available: boolean; open: boolean; date?: string };
   // FST-010 — which first steps are done, always the user's portfolio's (FST-021); null until read.
   firstSteps: FirstSteps | null;
   // #1030 — whether "First steps" is in the drawer: neither hidden nor finished on this computer.
@@ -239,7 +239,7 @@ export const useAppStore = create<AppState>((set, get) => {
     fetchDemoState: async () => {
       try {
         const state = await getDemoState();
-        set({ demo: { available: state.available, open: state.open } });
+        set({ demo: { available: state.available, open: state.open, date: state.date } });
       } catch (e) {
         logger.error("[store] failed to read the demo's state", e);
       }

@@ -475,6 +475,20 @@ describe("useGlobalPerformance", () => {
     expect(result.current.rows[0]?.year).toBe(2025);
     expect(result.current.isLoading).toBe(false);
   });
+  // DEM-017 (#1043) — the demo's year is the current one at the demo's date, whatever this
+  // computer's.
+  it("marks the demo's year as the current one", async () => {
+    useAppStore.setState({ demo: { available: true, open: true, date: "2020-06-30" } });
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse({ yearly: [makeYearRow({ year: 2020 })] }),
+    });
+    const { result } = renderHook(() => useGlobalPerformance());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.setViewMode("year"));
+    expect(result.current.rows[0]?.isCurrentYear).toBe(true);
+    useAppStore.setState({ demo: { available: false, open: false } });
+  });
   // F29 — a change re-fetches the performance without a loading state.
   it("keeps the performance on screen while a change re-fetches it", async () => {
     let capturedCallback: ((type: Event["type"]) => void) | null = null;

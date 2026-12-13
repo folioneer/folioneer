@@ -244,16 +244,20 @@ export function presentValueChartSeries(periods: PerformancePeriod[]): ValueChar
 
 /**
  * PRF-036 / PRF-037 / PRF-041 / PRF-042 — Maps a backend PerformancePeriod to a
- * row view model. Year rows (month === null) omit the year-to-date cell.
+ * row view model. Year rows (month === null) omit the year-to-date cell; the current one is
+ * `today`'s (DEM-017: the demo's date, while it is open).
  */
-export function presentPeriodRow(period: PerformancePeriod): PeriodRowViewModel {
+export function presentPeriodRow(
+  period: PerformancePeriod,
+  today: string = todayIso(),
+): PeriodRowViewModel {
   const isYearRow = period.month === null;
   return {
     rowKey: isYearRow ? String(period.year) : `${period.year}-${period.month}`,
     year: period.year,
     month: period.month,
     periodLabel: period.month !== null ? monthLabel(period.month) : String(period.year),
-    isCurrentYear: isYearRow && String(period.year) === todayIso().slice(0, 4),
+    isCurrentYear: isYearRow && String(period.year) === today.slice(0, 4),
     endValueFormatted: formatEndValue(period.end_value),
     previousValueFormatted: formatEndValue(period.previous_value),
     externalFlow: toPnlCell(period.cash_flow + period.asset_flow),

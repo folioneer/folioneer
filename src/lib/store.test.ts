@@ -569,7 +569,11 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
   it("reads the demo's state at launch", async () => {
     const cleanup = useAppStore.getState().init();
     await new Promise((r) => setTimeout(r, 0));
-    expect(useAppStore.getState().demo).toEqual({ available: true, open: false });
+    expect(useAppStore.getState().demo).toEqual({
+      available: true,
+      open: false,
+      date: "2026-06-30",
+    });
     cleanup();
   });
 
