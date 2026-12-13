@@ -35,9 +35,10 @@ import {
   microToFormattedPrice,
 } from "@/lib/microUnits";
 import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
-import { formatIsoDateNumeric } from "@/ui/format/date";
+import { formatIsoDateNumeric, todayIso } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
-import { formatStalenessLabel, type StalenessLabel } from "@/ui/format/staleness";
+import type { StalenessLabel } from "@/ui/format/staleness";
+import { formatFxStaleness, formatStaleness } from "./staleness";
 import type { PriceableAsset } from "./types";
 
 /**
@@ -418,33 +419,6 @@ export interface AccountSummaryViewModel {
 }
 
 /**
- * MKT-140 — i18n descriptor for the staleness of the current price, via the
- * shared `formatStalenessLabel` with the price-specific `mkt.staleness_*` keys.
- */
-export function formatStaleness(
-  currentPriceDate: string | null,
-  today: Date,
-): StalenessLabel | null {
-  return formatStalenessLabel(currentPriceDate, today, {
-    today: "mkt.staleness_today",
-    daysAgo: "mkt.staleness_days_ago",
-  });
-}
-
-/**
- * FXR-090 — Staleness label for the FX rate used to value a foreign holding in
- * the account currency. `null` when no FX rate date is present (same-currency,
- * no usable rate, or cash). Emits the `currency.rate_staleness_*` i18n keys
- * shared with the currency feature (key strings only — no cross-feature import).
- */
-export function formatFxStaleness(fxRateDate: string | null, today: Date): StalenessLabel | null {
-  return formatStalenessLabel(fxRateDate, today, {
-    today: "currency.rate_staleness_today",
-    daysAgo: "currency.rate_staleness_days_old",
-  });
-}
-
-/**
  * MKT-032 — Derives the Current Price cell state from a holding's data.
  * Pure function: no i18n; price formatting delegates to `microToFormattedPrice`.
  */
@@ -553,7 +527,11 @@ export function performanceColumnKey(period: StoredPerfPeriod): string {
     : `account_details.column_performance_pct_${period}`;
 }
 
-export function toHoldingRow(detail: HoldingDetail): HoldingRowViewModel {
+export function toHoldingRow(
+  detail: HoldingDetail,
+  today: string = todayIso(),
+): HoldingRowViewModel {
+  const readOn = new Date(`${today}T00:00:00`);
   const isCash = isCashAsset(detail.asset_id);
   if (isCash) {
     // Cash row variant (CSH-090/091): no cost basis, average price, realized PnL or
@@ -636,7 +614,7 @@ export function toHoldingRow(detail: HoldingDetail): HoldingRowViewModel {
       detail.total_return_pct !== null ? `${microToFormatted(detail.total_return_pct, 2)}%` : DASH,
     totalReturnPctRaw: detail.total_return_pct,
     isCash: false,
-    staleness: formatStaleness(detail.current_price_date, new Date()),
+    staleness: formatStaleness(detail.current_price_date, readOn),
     priceOutdated: detail.price_outdated,
     unrecordedSplits: detail.unrecorded_splits,
     fetchFailure: null,
@@ -644,7 +622,7 @@ export function toHoldingRow(detail: HoldingDetail): HoldingRowViewModel {
     sourceLabel: formatSource(detail.current_price_source),
     // FXR-090 — staleness of the FX rate used to value this holding; null for
     // same-currency / no-rate holdings (fx_rate_date is None).
-    fxStaleness: formatFxStaleness(detail.fx_rate_date, new Date()),
+    fxStaleness: formatFxStaleness(detail.fx_rate_date, readOn),
     // HNO-041 — note line under the asset name; the alarm fields come as a pair
     // (both or neither, HNO-011), so the threshold alone signals an alarm.
     noteText: detail.note_text,
