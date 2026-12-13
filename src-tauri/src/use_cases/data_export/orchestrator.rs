@@ -2,7 +2,7 @@
 //! them as CSV or JSON in the chosen folder, complete or not at all.
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -10,8 +10,8 @@ use specta::Type;
 
 use super::error::DataExportError;
 use super::format::{
-    account_file_names, csv, fills, format_file, free_name, import_mapper_file, json, money,
-    quantity, Cell, Table,
+    account_file_names, csv, fills, format_file, import_mapper_file, json, money, quantity, Cell,
+    Table,
 };
 use crate::context::account::{
     Account, AccountServiceContract, RemovalLot, Transaction, TransactionType,
@@ -20,6 +20,7 @@ use crate::context::asset::{Asset, AssetPrice, AssetServiceContract};
 use crate::context::currency::{CurrencyRate, CurrencyService};
 use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
+use crate::shared::infrastructure::chosen_folder::{write_file, write_folder};
 
 /// EXP-010 — the export's form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -186,12 +187,19 @@ impl DataExportUseCase {
         let written_to = match format {
             ExportFormat::Csv => {
                 let files = csv_files(&tables, &snapshot, &exported_at, &today)?;
-                write_folder(folder, &stem, files).await?
+                write_folder(folder, &stem, files).await
             }
             ExportFormat::Json => {
-                write_file(folder, &stem, json(&tables, &exported_at).into_bytes()).await?
+                write_file(
+                    folder,
+                    &stem,
+                    "json",
+                    json(&tables, &exported_at).as_bytes(),
+                )
+                .await
             }
-        };
+        }
+        .map_err(write_failed)?;
         let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
         Ok(ExportReport {
             written_to: written_to.to_string_lossy().into_owned(),
@@ -698,112 +706,6 @@ fn csv_files(
 fn write_failed(e: std::io::Error) -> DataExportError {
     tracing::error!(target: BACKEND, err = ?e, "data export: write failed");
     DataExportError::WriteFailed
-}
-
-/// EXP-014 — the names the chosen folder holds now, read without blocking.
-async fn names_in(folder: &Path) -> std::io::Result<HashSet<String>> {
-    let mut names = HashSet::new();
-    let mut entries = tokio::fs::read_dir(folder).await?;
-    while let Some(entry) = entries.next_entry().await? {
-        names.insert(entry.file_name().to_string_lossy().into_owned());
-    }
-    Ok(names)
-}
-
-/// A temporary name in `folder` no other export can take: hidden, and unique.
-fn partial_in(folder: &Path, stem: &str) -> PathBuf {
-    folder.join(format!(".{stem}.partial-{}", uuid::Uuid::new_v4()))
-}
-
-/// EXP-014 / EXP-015 — gives what was written at `partial` the first free name, never over
-/// what is there: a file is linked to its name, which refuses one that exists; a folder is
-/// renamed once the name is checked free again. Tried until a name is taken.
-async fn place(
-    folder: &Path,
-    stem: &str,
-    extension: Option<&str>,
-    partial: &Path,
-) -> std::io::Result<PathBuf> {
-    for _ in 0..100 {
-        let taken = names_in(folder).await?;
-        let name = free_name(stem, extension, |name| taken.contains(name));
-        let target = folder.join(&name);
-        if extension.is_some() {
-            match tokio::fs::hard_link(partial, &target).await {
-                Ok(()) => {
-                    let _ = tokio::fs::remove_file(partial).await;
-                    return Ok(target);
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                // A drive without links (a FAT USB key): renamed once checked free.
-                Err(_) => {}
-            }
-        }
-        if tokio::fs::symlink_metadata(&target).await.is_ok() {
-            continue;
-        }
-        tokio::fs::rename(partial, &target).await?;
-        return Ok(target);
-    }
-    Err(std::io::Error::other("no free name"))
-}
-
-/// Writes `bytes` to a new file at `path`, refusing one that exists and never following a
-/// link, then flushes it to the disk.
-async fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use tokio::io::AsyncWriteExt;
-    let mut file = tokio::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .await?;
-    file.write_all(bytes).await?;
-    file.sync_all().await
-}
-
-/// EXP-015 — the folder is written under a hidden temporary name, then named; a failure
-/// removes what this export wrote, and only that.
-async fn write_folder(
-    folder: &Path,
-    stem: &str,
-    files: Vec<(String, Vec<u8>)>,
-) -> Result<PathBuf, DataExportError> {
-    let partial = partial_in(folder, stem);
-    tokio::fs::create_dir(&partial)
-        .await
-        .map_err(write_failed)?;
-    let written = async {
-        for (file, bytes) in &files {
-            write_new(&partial.join(file), bytes).await?;
-        }
-        place(folder, stem, None, &partial).await
-    }
-    .await;
-    match written {
-        Ok(path) => Ok(path),
-        Err(e) => {
-            let _ = tokio::fs::remove_dir_all(&partial).await;
-            Err(write_failed(e))
-        }
-    }
-}
-
-/// EXP-015 — the file is written under a hidden temporary name, then named; a failure
-/// removes what this export wrote, and only that.
-async fn write_file(folder: &Path, stem: &str, bytes: Vec<u8>) -> Result<PathBuf, DataExportError> {
-    let partial = partial_in(folder, stem);
-    let written = async {
-        write_new(&partial, &bytes).await?;
-        place(folder, stem, Some("json"), &partial).await
-    }
-    .await;
-    match written {
-        Ok(path) => Ok(path),
-        Err(e) => {
-            let _ = tokio::fs::remove_file(&partial).await;
-            Err(write_failed(e))
-        }
-    }
 }
 
 #[cfg(test)]
