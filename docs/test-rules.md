@@ -19,6 +19,14 @@ cargo test --manifest-path src-tauri/Cargo.toml   # Backend (Rust)
 <your-check-command>           # Full check: lint + type-check + tests
 ```
 
+### What gets no test, in any layer
+
+- A trivial getter or constructor: it returns what it was given, it does not panic
+- The structure of a screen alone
+- A line run without checking a behaviour: an empty input that comes back empty, a call with no assertion
+- A test helper
+- Anything written only to lift the coverage figure. The floors (`coverage-gates.json`) are fixed by the owner; a figure above them asks for nothing
+
 ---
 
 ## Frontend Testing (Vitest + React Testing Library)
@@ -31,11 +39,6 @@ Test **behavior**, not implementation:
 - Gateway call arguments — correct command, correct params, correct order
 - Success and error handling — snackbar shown, form reset, modal closed
 - Async flows — loading, race conditions, late-resolving promises
-
-Do **not** write tests for:
-
-- Rendering / DOM structure only
-- Trivial getters or constructors
 
 ### Mocking gateway modules
 
@@ -293,15 +296,6 @@ async fn build_ctx() -> Ctx {
 **Purpose:** Validate UI flows end-to-end against an ephemeral database (per B36).
 
 See [`e2e-rules.md`](e2e-rules.md) for the full rule set (E1–E10) — selector discipline, React controlled-input helpers, locale-formatted date pickers, deterministic test values.
-
----
-
-### What not to test (all tiers)
-
-- A constructor doesn't panic
-- An empty input returns empty output (no logic traversed)
-- A getter returns what was just passed in
-- A test helper disguised as a test
 
 ---
 

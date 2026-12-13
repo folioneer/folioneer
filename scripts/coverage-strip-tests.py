@@ -27,63 +27,31 @@ ITEM_LINE = re.compile(
 )
 
 
+# What may hold a brace that opens or closes nothing — a comment, a string literal, raw or not,
+# over as many lines as it takes, a char literal — or a brace that does.
+TOKEN = re.compile(
+    r"""//[^\n]*
+      | /\*.*?\*/
+      | (?<!\w)(?:b|c)?r(?P<hashes>\#*)".*?"(?P=hashes)
+      | "(?:\\.|[^"\\])*"
+      | '(?:\\u\{[^}]*\}|\\.|[^'\\])'
+      | [{}]""",
+    re.DOTALL | re.VERBOSE,
+)
+
+
 def _brace_end(lines: list[str], start: int) -> int:
-    """0-based index of the line closing the block opened on `lines[start]`.
-
-    Braces inside string literals and comments are skipped so a `{` in a test
-    fixture cannot shift the range.
-    """
+    """0-based index of the line closing the block opened on `lines[start]`."""
+    text = "\n".join(lines[start:])
     depth = 0
-    in_block_comment = False
-    for index in range(start, len(lines)):
-        line = lines[index]
-        position = 0
-        while position < len(line):
-            rest = line[position:]
-            if in_block_comment:
-                close = rest.find("*/")
-                if close == -1:
-                    break
-                position += close + 2
-                in_block_comment = False
-                continue
-            if rest.startswith("//"):
-                break
-            if rest.startswith("/*"):
-                in_block_comment = True
-                position += 2
-                continue
-            if rest.startswith('"') or re.match(r'r#*"', rest):
-                position += _string_length(rest)
-                continue
-            if rest[0] == "'" and len(rest) > 2 and rest[2] == "'":
-                position += 3  # a char literal such as '{'
-                continue
-            if rest[0] == "{":
-                depth += 1
-            elif rest[0] == "}":
-                depth -= 1
-                if depth == 0:
-                    return index
-            position += 1
+    for token in TOKEN.finditer(text):
+        if token.group() == "{":
+            depth += 1
+        elif token.group() == "}":
+            depth -= 1
+            if depth == 0:
+                return start + text.count("\n", 0, token.start())
     return len(lines) - 1
-
-
-def _string_length(rest: str) -> int:
-    """Length of the string literal that starts `rest`, on this line."""
-    raw = re.match(r'r(#*)"', rest)
-    if raw:
-        close = rest.find('"' + raw.group(1), raw.end())
-        return len(rest) if close == -1 else close + 1 + len(raw.group(1))
-    position = 1
-    while position < len(rest):
-        if rest[position] == "\\":
-            position += 2
-            continue
-        if rest[position] == '"':
-            return position + 1
-        position += 1
-    return len(rest)
 
 
 def _item_end(lines: list[str], start: int) -> int:
