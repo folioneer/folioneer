@@ -5,9 +5,9 @@ import { aboutGateway } from "../gateway";
 export type CheckStatus = "idle" | "checking" | "up_to_date" | "error";
 
 export interface AboutPageData {
-  /** Status of the last manual update check (R26, R27). */
+  /** Status of the last manual update check (UPD-026, #873's mock). */
   checkStatus: CheckStatus;
-  /** Triggers a manual update check (R25). */
+  /** Triggers a manual update check (UPD-025). */
   handleCheckForUpdate: () => Promise<void>;
 }
 
@@ -18,7 +18,7 @@ export function useAboutPage(): AboutPageData {
     logger.info("[AboutPage] mounted");
   }, []);
 
-  // R25 — manual check; R26 — button disabled while checking
+  // UPD-025 — manual check; UPD-026 — button disabled while checking
   const handleCheckForUpdate = useCallback(async () => {
     if (checkStatus === "checking") return;
     setCheckStatus("checking");
@@ -30,7 +30,7 @@ export function useAboutPage(): AboutPageData {
         setCheckStatus("error");
         return;
       }
-      // R27 — if update found, banner shows automatically via update:available event
+      // UPD-003 — if update found, banner shows automatically via update:available event
       // If no update, show "up to date" message
       setCheckStatus(result.data ? "idle" : "up_to_date");
     } catch (e) {

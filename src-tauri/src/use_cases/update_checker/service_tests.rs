@@ -2,17 +2,21 @@ use super::*;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-// R9 — the downloaded installer is kept until it is taken, once.
-#[test]
-fn the_downloaded_installer_is_kept_until_it_is_taken_once() {
-    let state = UpdateState::new();
-    assert_eq!(state.take_bytes(), None);
-    state.set_bytes(vec![7, 8, 9]);
-    assert_eq!(state.take_bytes(), Some(vec![7, 8, 9]));
-    assert_eq!(state.take_bytes(), None);
+// UPD-013A — the downloaded installer is kept until an installation takes it, once.
+#[tokio::test]
+async fn upd_013a_the_downloaded_installer_is_kept_until_it_is_taken_once() {
+    assert!(UpdateState::new().take().is_none());
+
+    let state = downloaded().await;
+
+    assert_eq!(
+        state.take().map(|kept| kept.bytes).as_deref(),
+        Some(INSTALLER)
+    );
+    assert!(state.take().is_none());
 }
 
-// R8 — progress is the share of the bytes received so far, chunk after chunk: 250
+// UPD-008 — progress is the share of the bytes received so far, chunk after chunk: 250
 // then 500 of 1 000 bytes are 25 % then 75 %; never above 100, and 0 while the size
 // is not known or is nothing.
 #[test]
@@ -23,6 +27,57 @@ fn progress_is_the_share_of_the_bytes_received_so_far() {
     assert_eq!(progress_after(&downloaded, 500, Some(1_000)), 100);
     assert_eq!(progress_after(&downloaded, 1, None), 0);
     assert_eq!(progress_after(&downloaded, 1, Some(0)), 0);
+}
+
+/// The installer of 0.30.0, its signature, and the public key it verifies against: made
+/// for these tests, they sign nothing else.
+const INSTALLER: &[u8] = b"the installer of 0.30.0";
+const INSTALLER_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUeUtHMTArZEhma2xTZjJyVngwRWdRejJyeWhRNlBFUnNIL1crYnZNZWRrUW03R3E0K0liV1JmTDNZakJnRUdhTTFGNExhcWtDMXNEdWV2dzROQlI2Mmp0MmRMR1doOGdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTU3NjQ4CWZpbGU6aW5zdGFsbGVyCk0raTREVERZQWRaSTgrSEZhR3M0c1BzRnpzVU9XYlJpR0hMMDh6bzRoek5ydEdUalBaVVJJbWFDUmVjN3hBamZoaE91bnFicVFMWEd3VXJFVzAxVUR3PT0K";
+const TEST_PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkyREZEMUY5NzQ2RDI4RjIKUldUeUtHMTArZEhma2dJSVIxUTAzWGpjRHp4cHFmMHhPVVNibi9hcytRQ2ZHVG1tSHU3REN4NCsK";
+
+/// An update server whose latest release is `version`, signed with `signature`: it answers
+/// its manifest, and [`INSTALLER`] at the installer's address, for as long as the test runs.
+async fn offering(version: &str, signature: &str) -> Url {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let address = listener.local_addr().expect("address");
+    let manifest = serde_json::json!({
+        "version": version,
+        "url": format!("http://{address}/installer"),
+        "signature": signature,
+    })
+    .to_string();
+    tokio::spawn(async move {
+        loop {
+            let (mut stream, _) = listener.accept().await.expect("accept");
+            let mut buffer = vec![0; 8192];
+            let read = stream.read(&mut buffer).await.expect("read");
+            let body = if buffer[..read].starts_with(b"GET /installer ") {
+                INSTALLER
+            } else {
+                manifest.as_bytes()
+            };
+            let head = format!(
+                "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                body.len()
+            );
+            stream.write_all(head.as_bytes()).await.expect("head");
+            stream.write_all(body).await.expect("body");
+        }
+    });
+    format!("http://{address}/latest.json")
+        .parse()
+        .expect("url")
+}
+
+/// The state once 0.30.0 was downloaded.
+async fn downloaded() -> Arc<UpdateState> {
+    let endpoint = offering("0.30.0", INSTALLER_SIGNATURE).await;
+    let app = app_with(Some(channel(endpoint, &[])));
+    let state = Arc::new(UpdateState::new());
+    download(app.handle().clone(), Arc::clone(&state))
+        .await
+        .expect("downloaded");
+    state
 }
 
 /// A server that answers its one request with `status` and hands the request text back.
@@ -69,12 +124,24 @@ fn channel(endpoint: Url, headers: &[(&str, &str)]) -> UpdateChannel {
 
 /// A mock application carrying the updater plugin and, optionally, a channel.
 fn app_with(channel: Option<UpdateChannel>) -> tauri::App<tauri::test::MockRuntime> {
+    let configured = "https://configured.invalid/latest.json"
+        .parse()
+        .expect("url");
+    app_configured(&configured, channel)
+}
+
+/// [`app_with`], `configured` the endpoint of its configuration.
+fn app_configured(
+    configured: &Url,
+    channel: Option<UpdateChannel>,
+) -> tauri::App<tauri::test::MockRuntime> {
     let mut context = tauri::test::mock_context(tauri::test::noop_assets());
     context.config_mut().plugins.0.insert(
         "updater".into(),
         serde_json::json!({
-            "pubkey": "unused",
-            "endpoints": ["https://configured.invalid/latest.json"]
+            "pubkey": TEST_PUBLIC_KEY,
+            "endpoints": [configured],
+            "dangerousInsecureTransportProtocol": true
         }),
     );
     let app = tauri::test::mock_builder()
@@ -130,8 +197,7 @@ async fn upd_013a_an_update_no_longer_offered_or_a_failed_check_uses_the_downloa
     for answer in ["204 No Content", "500 Internal Server Error"] {
         let (endpoint, _served) = serve_once(answer).await;
         let app = app_with(Some(channel(endpoint, &[])));
-        let state = Arc::new(UpdateState::new());
-        state.set_bytes(vec![1, 2, 3]);
+        let state = downloaded().await;
 
         let refused = install(app.handle().clone(), Arc::clone(&state)).await;
 
@@ -139,8 +205,108 @@ async fn upd_013a_an_update_no_longer_offered_or_a_failed_check_uses_the_downloa
             matches!(refused, Err(UpdateError::OperationFailed)),
             "{answer}: {refused:?}"
         );
-        assert_eq!(state.take_bytes(), None, "{answer}");
+        assert!(state.take().is_none(), "{answer}");
     }
+}
+
+// UPD-S1, UPD-013B, UPD-020 (#894) — 0.31.0 is published between the download of 0.30.0 and the
+// restart: 0.30.0 is what is installed, its bytes judged on its own signature.
+#[tokio::test]
+async fn upd_s1_the_downloaded_version_is_installed_when_a_newer_one_is_offered() {
+    let state = downloaded().await;
+    let endpoint = offering("0.31.0", "the signature of another installer").await;
+    let app = app_with(Some(channel(endpoint, &[])));
+
+    let installed = confirmed(app.handle(), &state).await.expect("confirmed");
+
+    assert_eq!(installed.update.version, "0.30.0");
+    assert!(installed.update.verify(&installed.bytes).is_ok());
+    let next = check(app.handle()).await.expect("check");
+    assert_eq!(next.map(|update| update.version).as_deref(), Some("0.31.0"));
+}
+
+// UPD-S2, UPD-013A (#894) — no network at the restart: nothing is installed, and the
+// download is used up.
+#[tokio::test]
+async fn upd_s2_an_update_server_out_of_reach_installs_nothing() {
+    let state = downloaded().await;
+    let unreachable = "http://127.0.0.1:9/latest.json".parse().expect("url");
+    let app = app_with(Some(channel(unreachable, &[])));
+
+    let refused = install(app.handle().clone(), Arc::clone(&state)).await;
+
+    assert!(
+        matches!(refused, Err(UpdateError::OperationFailed)),
+        "{refused:?}"
+    );
+    assert!(state.take().is_none());
+}
+
+// UPD-S3, UPD-013A (#894) — 0.30.0 is withdrawn once downloaded and 0.29.0 is offered
+// again: the withdrawn version is not installed.
+#[tokio::test]
+async fn upd_s3_a_withdrawn_version_is_not_installed() {
+    let state = downloaded().await;
+    let endpoint = offering("0.29.0", INSTALLER_SIGNATURE).await;
+    let app = app_with(Some(channel(endpoint, &[])));
+
+    let refused = confirmed(app.handle(), &state).await;
+
+    assert!(
+        matches!(refused, Err(UpdateError::OperationFailed)),
+        "{:?}",
+        refused.err()
+    );
+    assert!(state.take().is_none());
+
+    download(app.handle().clone(), Arc::clone(&state))
+        .await
+        .expect("downloaded");
+    let next = state.take().expect("the next download");
+    assert_eq!(next.update.version, "0.29.0");
+}
+
+// UPD-013A (#894) — the installation itself fails, here on bytes that are not those
+// signed: nothing restarts, the failure is said, the download is used up.
+#[tokio::test]
+async fn upd_013a_an_installation_that_fails_is_rejected() {
+    let state = downloaded().await;
+    let Downloaded { update, .. } = state.take().expect("downloaded");
+    state.keep(Downloaded {
+        update,
+        bytes: b"other bytes".to_vec(),
+    });
+    let endpoint = offering("0.30.0", INSTALLER_SIGNATURE).await;
+    let app = app_with(Some(channel(endpoint, &[])));
+
+    let refused = install(app.handle().clone(), Arc::clone(&state)).await;
+
+    assert!(
+        matches!(refused, Err(UpdateError::OperationFailed)),
+        "{refused:?}"
+    );
+    assert!(state.take().is_none());
+}
+
+// UPD-028A (#894) — a channel that sends credentials and lists no endpoint is asked at
+// the public build's, so its refusal is recognised.
+#[tokio::test]
+async fn upd_028a_a_channel_without_endpoints_is_asked_at_the_configured_one() {
+    let (endpoint, _served) = serve("401 Unauthorized", 2).await;
+    let app = app_configured(
+        &endpoint,
+        Some(UpdateChannel {
+            endpoints: Vec::new(),
+            headers: vec![("authorization".into(), "Bearer revoked".into())],
+        }),
+    );
+
+    let outcome = check(app.handle()).await;
+
+    assert!(
+        matches!(outcome, Err(UpdateError::AccessRefused)),
+        "{outcome:?}"
+    );
 }
 
 // TODO-037 — a build that manages no channel updates from the configured endpoint.
@@ -150,7 +316,10 @@ fn a_build_without_a_managed_channel_reads_the_configured_one() {
 
     let channel = managed_channel(app.handle());
 
-    assert!(channel.endpoints.is_empty());
+    let configured: Url = "https://configured.invalid/latest.json"
+        .parse()
+        .expect("url");
+    assert_eq!(channel.endpoints, [configured]);
     assert!(channel.headers.is_empty());
 }
 
@@ -184,6 +353,27 @@ async fn a_refused_check_returns_the_refusal() {
     let outcome = check(app.handle()).await;
 
     assert!(matches!(outcome, Err(UpdateError::AccessRefused)));
+}
+
+// UPD-029 (#894) — a refusal is not remembered: the next check asks the server again (two
+// requests a check: the updater's, then the probe) and is refused again.
+#[tokio::test]
+async fn upd_029_the_check_after_a_refusal_asks_the_server_again() {
+    let (endpoint, served) = serve("401 Unauthorized", 4).await;
+    let app = app_with(Some(channel(
+        endpoint,
+        &[("authorization", "Bearer expired")],
+    )));
+
+    for _ in 0..2 {
+        let outcome = check(app.handle()).await;
+        assert!(
+            matches!(outcome, Err(UpdateError::AccessRefused)),
+            "{outcome:?}"
+        );
+    }
+
+    served.await.expect("the four requests arrived");
 }
 
 // UPD-036 — a check that fails is reported as a failure, never as "up to date";
@@ -248,7 +438,7 @@ async fn upd_028_a_refused_download_is_a_refusal_and_frees_the_next_attempt() {
         "{refused:?}"
     );
     assert!(!state.is_downloading.load(Ordering::SeqCst));
-    assert!(state.take_bytes().is_none());
+    assert!(state.take().is_none());
 }
 
 // UPD-010 — a download already under way is not started twice.
@@ -273,8 +463,7 @@ async fn upd_028_a_refusal_at_install_is_a_refusal() {
         endpoint,
         &[("authorization", "Bearer expired")],
     )));
-    let state = Arc::new(UpdateState::new());
-    state.set_bytes(vec![1, 2, 3]);
+    let state = downloaded().await;
 
     let refused = install(app.handle().clone(), Arc::clone(&state)).await;
 
@@ -282,7 +471,7 @@ async fn upd_028_a_refusal_at_install_is_a_refusal() {
         matches!(refused, Err(UpdateError::AccessRefused)),
         "{refused:?}"
     );
-    assert!(state.take_bytes().is_none());
+    assert!(state.take().is_none());
 }
 
 // TODO-037 — the endpoint and the headers of the channel are the ones the updater's own
@@ -295,6 +484,7 @@ async fn a_replaced_endpoint_and_header_reach_the_update_request() {
     let updater = channel_updater(
         app.handle(),
         &channel(endpoint, &[("authorization", "Bearer channel-token")]),
+        None,
     )
     .expect("updater");
     let update = updater.check().await.expect("check");

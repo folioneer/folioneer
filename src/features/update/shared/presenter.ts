@@ -10,7 +10,7 @@ export function presentUpdateError(error: UpdateError): string {
   }
 }
 
-/** Whether trying again can succeed: a refused access cannot, until the application restarts. */
+/** Whether the banner offers to try again: not after a refused access (#873's mock). */
 export function isRetryable(error: UpdateError): boolean {
   return error.code !== "AccessRefused";
 }
