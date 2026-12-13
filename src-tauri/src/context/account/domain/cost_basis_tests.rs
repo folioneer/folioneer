@@ -211,6 +211,36 @@ fn the_history_keeps_every_lot() {
     assert!(CostBasis::new(WeightedAverage).history().is_empty());
 }
 
+// CBM-034 / CBM-021 (#1042) — the history reads in acquisition order: a lot a transfer carries
+// in can be older than a lot already taken whole; the same day, in the order of the replay.
+#[test]
+fn the_history_reads_in_acquisition_order() {
+    let mut basis = CostBasis::new(Fifo);
+    basis.acquire("2024-03-01", units(5), money(500));
+    basis.take(units(5));
+    let carried = |acquired_on: &str, quantity: i64| CarriedLot {
+        acquired_on: acquired_on.to_string(),
+        quantity: units(quantity),
+        cost: money(100),
+        free: false,
+    };
+    basis.acquire_carried(&[carried("2024-02-01", 2), carried("2024-03-01", 3)]);
+
+    let history = basis.history();
+    let seen: Vec<(&str, i128)> = history
+        .iter()
+        .map(|lot| (lot.acquired_on.as_str(), lot.acquired))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("2024-02-01", units(2) as i128),
+            ("2024-03-01", units(5) as i128),
+            ("2024-03-01", units(3) as i128),
+        ]
+    );
+}
+
 // EXP-026 — a removal names the lots it took: one taken whole, then one in part.
 #[test]
 fn a_removal_names_the_lots_it_took() {
