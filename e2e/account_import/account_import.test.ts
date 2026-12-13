@@ -107,7 +107,9 @@ describe("account_import", () => {
 
     await waitForSnackbarGone();
     await (await $("#account-details-journal")).click();
-    await (await $('[id^="txl-added-deposit-chip-"]')).waitForExist({ timeout: 8000 });
+    await (await $('[id^="txl-added-deposit-chip-"]', { strict: false })).waitForExist({
+      timeout: 8000,
+    });
     await captureScreen("account-import-journal");
   });
 });

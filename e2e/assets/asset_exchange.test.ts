@@ -132,10 +132,10 @@ describe("asset_exchange", () => {
     });
 
     // Set exchange to XPAR via IPC so we can assert a change to XNAS.
-    await browser.executeAsync(
-      (id: string, catId: string, done: (r: unknown) => void) => {
+    await browser.execute(
+      async (id: string, catId: string) => {
         // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-        window.__TAURI_INTERNALS__
+        return window.__TAURI_INTERNALS__
           .invoke("update_asset", {
             dto: {
               asset_id: id,
@@ -151,8 +151,7 @@ describe("asset_exchange", () => {
               exchange: { code: "XPAR", label: "Euronext Paris" },
             },
           })
-          .then(done)
-          .catch((err: unknown) => done({ __error: String(err) }));
+          .catch((err: unknown) => ({ __error: String(err) }));
       },
       assetId,
       sharedCategoryId,
@@ -221,10 +220,10 @@ describe("asset_exchange", () => {
       reference: "XPRCLR",
     });
 
-    await browser.executeAsync(
-      (id: string, catId: string, done: (r: unknown) => void) => {
+    await browser.execute(
+      async (id: string, catId: string) => {
         // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-        window.__TAURI_INTERNALS__
+        return window.__TAURI_INTERNALS__
           .invoke("update_asset", {
             dto: {
               asset_id: id,
@@ -240,8 +239,7 @@ describe("asset_exchange", () => {
               exchange: { code: "XPAR", label: "Euronext Paris" },
             },
           })
-          .then(done)
-          .catch((err: unknown) => done({ __error: String(err) }));
+          .catch((err: unknown) => ({ __error: String(err) }));
       },
       assetId,
       sharedCategoryId,

@@ -136,7 +136,7 @@ async function setDark(dark: boolean): Promise<void> {
 // styled, the second runs after that frame painted. Tracks the WebView's own
 // paint instead of guessing a delay that headless GTK rendering may exceed.
 async function waitForRepaint(): Promise<void> {
-  await browser.executeAsync((done: () => void) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => done()));
+  await browser.execute(async () => {
+    await new Promise((painted) => requestAnimationFrame(() => requestAnimationFrame(painted)));
   });
 }
