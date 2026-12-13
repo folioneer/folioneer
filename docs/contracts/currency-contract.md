@@ -131,7 +131,7 @@ struct CurrencyPairSummary {
 | `CurrencyRateUpdated`      | —       | FXR-036 — Currency Rates view re-fetches; **also** consumed by the `account` domain's account details view and accounts list (cross-contract wiring, see Notes)                                          |
 | `CurrencyPairUpdated`      | —       | FXR-056 — Currency Rates view re-fetches its pair list                                                                                                                                                   |
 | `ReferenceCurrencyUpdated` | —       | FXR-126 — the accounts list re-reads its summaries and portfolio total; the global performance view re-reads; the app store re-reads the currency the new-account and new-asset forms start in (FXR-128) |
-| `PortfolioCountryUpdated`  | —       | DEM-011, ACC-041B — the app store re-reads whether a demo is offered                                                                                                                                     |
+| `PortfolioCountryUpdated`  | —       | DEM-011 — the app store re-reads whether a demo is offered; ACC-041B — the accounts list and the account forms read the wrapper lists again                                                              |
 
 ---
 
@@ -146,6 +146,7 @@ struct CurrencyPairSummary {
 
 ## Changelog
 
+- 2026-12-13 — #1044 (ACC-041B): the accounts list and the account forms read again on `PortfolioCountryUpdated`. No signature changed.
 - 2026-12-12 — #1080: the rules of multi-device sync leave this contract. No signature changed.
 - 2026-12-12 — #1077: sync leaves the window — the `SyncCompleted` event is removed.
 - 2026-12-06 — #505 (ACC-041A to ACC-041G): `set_portfolio_country`, `CurrencyError` gains `InvalidCountry`, event `PortfolioCountryUpdated`.
