@@ -212,6 +212,17 @@ impl AgentTools {
         self
     }
 
+    /// DEM-032 — in the demo no call and no new connection is answered; a session stays open.
+    pub fn answers_now(&self) -> Result<(), Refusal> {
+        match &self.demo {
+            Some(switch) if switch.is_open() => Err(Refusal {
+                code: wire::DEMO_OPEN.to_string(),
+                message: "the owner is looking at the demo portfolio in the application: try again once they leave it".to_string(),
+            }),
+            _ => Ok(()),
+        }
+    }
+
     /// AGT-100 — the profile in use as the owner allows a session: the one it works in; none
     /// when it cannot be read (AGT-100A).
     pub async fn profile_in_use(&self) -> Option<String> {
@@ -232,10 +243,7 @@ impl AgentTools {
         tool: &str,
         arguments: &Value,
     ) -> Result<Value, Refusal> {
-        // DEM-032 — while the demo is open, no call is answered; the session stays open.
-        if self.demo.as_ref().is_some_and(|switch| switch.is_open()) {
-            return Err(demo_open());
-        }
+        self.answers_now()?;
         // AGT-100 — every tool runs in the profile the session was allowed in.
         within_profile(
             granted.profile_id.clone(),
@@ -1208,14 +1216,6 @@ impl AgentTools {
             });
         }
         Ok(found.id.clone())
-    }
-}
-
-/// DEM-032 — the refusal of a call while the demo is open.
-fn demo_open() -> Refusal {
-    Refusal {
-        code: "DemoOpen".to_string(),
-        message: "the owner is looking at the demo portfolio in the application: try again once they leave it".to_string(),
     }
 }
 

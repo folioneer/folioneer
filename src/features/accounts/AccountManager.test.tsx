@@ -144,6 +144,15 @@ describe("AccountManager — price movement dialog (PMV-013/018)", () => {
     expect(screen.getByTestId("price-movement-dialog-stub")).toBeInTheDocument();
   });
 
+  // DEM-016 (#1114) — a refresh of the user's own prices that ends in the demo shows nothing there.
+  it("DEM-016: shows no report of the user's own prices", () => {
+    mockStoreState.demo = { available: true, open: true };
+    mockUsePriceMovementReport.mockReturnValue({ report: makeReport(), dismiss: vi.fn() });
+    render(<AccountManager />);
+    expect(screen.queryByTestId("price-movement-dialog-stub")).not.toBeInTheDocument();
+    mockStoreState.demo = { available: true, open: false };
+  });
+
   // PMV-061 — dismissing routes through the hook, which is the only place
   // that decides the report is gone for good.
   it("wires the hook's dismiss into the dialog", () => {

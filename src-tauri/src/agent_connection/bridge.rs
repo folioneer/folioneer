@@ -13,7 +13,7 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWrite
 
 use super::definitions;
 use super::mcp::{Conversation, ToolHost, ToolOutcome};
-use super::wire::{read_frame, write_frame, Answer, Request, MAX_FRAME_BYTES};
+use super::wire::{read_frame, write_frame, Answer, Request, DEMO_OPEN, MAX_FRAME_BYTES};
 
 /// AGT-011 — what an agent reads when no application answers.
 pub const NOT_OPEN: &str = "Folioneer is not open, or agents are not allowed to connect: open Folioneer and switch on \"Allow agents to connect\" in its settings.";
@@ -64,6 +64,10 @@ impl Application {
                 self.channel = Some(channel);
                 self.granted.store(true, Ordering::SeqCst);
                 Ok(())
+            }
+            // DEM-032 — nobody refused: the agent reads why, and its next call asks again.
+            Some(Answer::Refused { code, message }) if code == DEMO_OPEN => {
+                Err(ToolOutcome::refusal(message))
             }
             Some(Answer::Refused { .. }) => Err(ToolOutcome::refusal(NOT_ALLOWED)),
             Some(Answer::Result { .. }) | None => Err(ToolOutcome::refusal(NOT_OPEN)),
@@ -449,5 +453,25 @@ mod tests {
         assert_eq!(refused.await.expect("played").len(), 1);
         assert_eq!(closed.await.expect("played").len(), 1);
         assert_eq!(allowed.await.expect("played").len(), 2);
+    }
+    // DEM-032 (#1114) — a connection refused because the demo is open says why, not that the
+    // owner refused, and the next call asks again.
+    #[tokio::test]
+    async fn dem_032_a_connection_refused_by_the_demo_says_why_and_is_asked_again() {
+        let (in_demo, _) = application_answering(vec![Answer::Refused {
+            code: DEMO_OPEN.to_string(),
+            message: "in the demo".to_string(),
+        }]);
+        let (left, _) =
+            application_answering(vec![Answer::Granted, Answer::Result { content: json!([]) }]);
+        let client = format!("{CALL}\n{CALL}\n");
+
+        let answers = said(&client, reaching(vec![left, in_demo])).await;
+
+        assert_eq!(
+            answers[0]["result"],
+            json!({ "content": [{ "type": "text", "text": "in the demo" }], "isError": true })
+        );
+        assert_eq!(answers[1]["result"]["isError"], false);
     }
 }
