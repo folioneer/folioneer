@@ -116,11 +116,11 @@ interface AppState {
 }
 
 /**
- * MKT-172 / PMV-018 — whether the manual-fill modal holds the screen. The one
- * definition its shell mount and every other reader consume.
+ * MKT-172 / PMV-018 — whether the manual-fill modal holds the screen, the one definition of it.
+ * DEM-016 — the user's own assets wait while the demo is open.
  */
 export const selectUnpricedModalOpen = (state: AppState): boolean =>
-  state.unpricedAssets.length > 0;
+  !state.demo.open && state.unpricedAssets.length > 0;
 
 /**
  * MKT-212 — whether the interface may offer what needs an External provider: a fetch

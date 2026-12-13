@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useAppStore } from "@/lib/store";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -155,6 +156,18 @@ describe("AgentConnectionMount", () => {
     hook.mockReturnValue(state());
     const { container } = render(<AgentConnectionMount />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  // DEM-032A — a request waiting when the demo opens is asked once the demo is left.
+  it("DEM-032A: keeps the request off the demo, then asks", () => {
+    const before = useAppStore.getState().demo;
+    hook.mockReturnValue(state({ request }));
+    useAppStore.setState({ demo: { ...before, open: true } });
+    render(<AgentConnectionMount />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    act(() => useAppStore.setState({ demo: before }));
+    expect(screen.getByRole("dialog")).toHaveAttribute("id", "agent-connection-dialog");
   });
 
   // AGT-032 / #770 mock — the dialog names the agent, who started it and when, and says

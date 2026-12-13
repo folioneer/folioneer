@@ -45,6 +45,9 @@ pub enum Answer {
     },
 }
 
+/// DEM-032 — the code of a connection or a call refused because the demo is open.
+pub const DEMO_OPEN: &str = "DemoOpen";
+
 /// The name an agent is shown under when it gives none.
 pub const UNNAMED_AGENT: &str = "An agent";
 /// The longest agent name kept, in characters.

@@ -30,7 +30,8 @@ export function AccountManager() {
   const isUnpricedModalOpen = useAppStore(selectUnpricedModalOpen);
   // MKT-212 — without an External provider there is no global refresh to offer.
   const hasExternalProvider = useAppStore(selectHasExternalProvider);
-  // DEM-020, DEM-021 — in the demo, nothing to add or refresh.
+  // DEM-020, DEM-021 — in the demo, nothing to add or refresh; DEM-016 — nor the report of a
+  // refresh of the user's own prices that ends meanwhile.
   const demoOpen = useAppStore(selectDemoOpen);
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -93,9 +94,9 @@ export function AccountManager() {
         />
       )}
       <AddAccountModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} />
-      {priceMovement.report !== null && (
+      {!demoOpen && priceMovement.report !== null && (
         <PriceMovementDialog
-          report={priceMovement.report}
+          report={!demoOpen && priceMovement.report}
           isOpen={!isUnpricedModalOpen}
           onDismiss={priceMovement.dismiss}
         />

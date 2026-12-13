@@ -24,6 +24,9 @@ pub trait ToolRunner: Send + Sync {
     async fn run(&self, granted: &Granted, tool: &str, arguments: &Value)
         -> Result<Value, Refusal>;
 
+    /// DEM-032 — whether agents are answered now; else the refusal they get.
+    fn answers_now(&self) -> Result<(), Refusal>;
+
     /// AGT-100 — the profile a session allowed now works in; none when it cannot be read.
     async fn profile_in_use(&self) -> Option<String>;
 }
@@ -37,6 +40,10 @@ impl ToolRunner for AgentTools {
         arguments: &Value,
     ) -> Result<Value, Refusal> {
         self.call(granted, tool, arguments).await
+    }
+
+    fn answers_now(&self) -> Result<(), Refusal> {
+        AgentTools::answers_now(self)
     }
 
     async fn profile_in_use(&self) -> Option<String> {
@@ -87,20 +94,27 @@ pub async fn serve_connection<S>(
                 // AGT-037 — the name is cleaned here too: a program may speak to the
                 // channel without the bridge.
                 let client = shown_name(&client);
-                let granted = tokio::select! {
-                    granted = connections.ask_in_profile(&client, tools.profile_in_use()) => granted,
-                    // The bridge left, or spoke out of turn, while the owner was asked.
-                    _ = reading.fill_buf() => break,
-                };
-                match granted {
-                    Some(granted) => {
-                        tracing::info!(target: BACKEND, client = %client, session = granted.session_id, "agent connection allowed");
-                        session = Some(granted);
-                        Answer::Granted
-                    }
-                    None => {
-                        tracing::info!(target: BACKEND, client = %client, "agent connection refused");
-                        refused("ConnectionRefused", "the connection was refused")
+                // DEM-032 — the owner is not asked while the demo is open; one already asked
+                // keeps waiting (DEM-032A).
+                if let Err(refusal) = tools.answers_now() {
+                    tracing::info!(target: BACKEND, client = %client, code = %refusal.code, "agent connection not asked");
+                    refused(&refusal.code, &refusal.message)
+                } else {
+                    let granted = tokio::select! {
+                        granted = connections.ask_in_profile(&client, tools.profile_in_use()) => granted,
+                        // The bridge left, or spoke out of turn, while the owner was asked.
+                        _ = reading.fill_buf() => break,
+                    };
+                    match granted {
+                        Some(granted) => {
+                            tracing::info!(target: BACKEND, client = %client, session = granted.session_id, "agent connection allowed");
+                            session = Some(granted);
+                            Answer::Granted
+                        }
+                        None => {
+                            tracing::info!(target: BACKEND, client = %client, "agent connection refused");
+                            refused("ConnectionRefused", "the connection was refused")
+                        }
                     }
                 }
             }
@@ -162,10 +176,13 @@ pub async fn serve_connection<S>(
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
     use tokio::io::{duplex, DuplexStream};
 
-    struct Echo;
+    struct Echo {
+        in_demo: Arc<AtomicBool>,
+    }
 
     #[async_trait::async_trait]
     impl ToolRunner for Echo {
@@ -185,6 +202,16 @@ mod tests {
             }
         }
 
+        fn answers_now(&self) -> Result<(), Refusal> {
+            if self.in_demo.load(Ordering::SeqCst) {
+                return Err(Refusal {
+                    code: "DemoOpen".to_string(),
+                    message: "in the demo".to_string(),
+                });
+            }
+            Ok(())
+        }
+
         async fn profile_in_use(&self) -> Option<String> {
             Some(crate::context::account::default_profile_id())
         }
@@ -193,6 +220,7 @@ mod tests {
     struct Bridge {
         channel: BufReader<DuplexStream>,
         connections: Arc<AgentConnections>,
+        in_demo: Arc<AtomicBool>,
         served: tokio::task::JoinHandle<()>,
     }
 
@@ -200,14 +228,18 @@ mod tests {
         let (bridge_end, application_end) = duplex(64 * 1024);
         let connections = Arc::new(AgentConnections::new(|| {}));
         connections.admit();
+        let in_demo = Arc::new(AtomicBool::new(false));
         let served = tokio::spawn(serve_connection(
             application_end,
             Arc::clone(&connections),
-            Arc::new(Echo),
+            Arc::new(Echo {
+                in_demo: Arc::clone(&in_demo),
+            }),
         ));
         Bridge {
             channel: BufReader::new(bridge_end),
             connections,
+            in_demo,
             served,
         }
     }
@@ -247,6 +279,45 @@ mod tests {
             tool: tool.to_string(),
             arguments: json!({ "a": 1 }),
         }
+    }
+
+    // DEM-032 (#1114) — an agent that asks to connect while the demo is open is told so at
+    // once, the owner not asked; once the demo is left, it asks as usual.
+    #[tokio::test]
+    async fn dem_032_a_connection_asked_in_the_demo_is_refused_at_once() {
+        let mut bridge = bridge();
+        bridge.in_demo.store(true, Ordering::SeqCst);
+
+        bridge.send(&connect()).await;
+        assert_eq!(
+            bridge.answer().await,
+            Some(refused("DemoOpen", "in the demo"))
+        );
+        assert!(bridge.connections.requests().is_empty());
+
+        bridge.in_demo.store(false, Ordering::SeqCst);
+        bridge.send(&connect()).await;
+        bridge.owner_answers(true).await;
+        assert_eq!(bridge.answer().await, Some(Answer::Granted));
+    }
+
+    // DEM-032A — a request already waiting when the demo opens keeps waiting for the owner.
+    #[tokio::test]
+    async fn dem_032a_a_request_waiting_when_the_demo_opens_still_waits() {
+        let mut bridge = bridge();
+        bridge.send(&connect()).await;
+        for _ in 0..200 {
+            if !bridge.connections.requests().is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+
+        bridge.in_demo.store(true, Ordering::SeqCst);
+        assert_eq!(bridge.connections.requests().len(), 1);
+        bridge.owner_answers(true).await;
+
+        assert_eq!(bridge.answer().await, Some(Answer::Granted));
     }
 
     // AGT-031 — nothing is run for a bridge the owner has not allowed: a call before the
