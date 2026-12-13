@@ -378,7 +378,7 @@ async fn trf_076_a_cash_transfer_is_an_asset_flow_of_each_account() {
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
-        account_svc,
+        Arc::clone(&account_svc) as _,
         asset_svc,
         make_currency_service_with_no_rate(),
     );
@@ -423,6 +423,47 @@ async fn trf_076_a_cash_transfer_is_an_asset_flow_of_each_account() {
         0,
         "the position's lifetime figures count the purchase alone (PRF-083)"
     );
+
+    // TRF-076A — a transfer inside a later window, for the figures against an earlier period.
+    account_svc
+        .record_cash_transfer(
+            &receiving,
+            &sending,
+            CashTransferFigures {
+                date: "2025-03-10".to_string(),
+                amount: 50_000_000,
+                exchange_rate: 1_000_000,
+                note: None,
+            },
+        )
+        .await
+        .unwrap();
+    let mut against_an_earlier_period = 0;
+    for account in [&sending, &receiving] {
+        let cash = uc
+            .get_account_performance(account, Some("system-cash-eur"))
+            .await
+            .unwrap();
+        assert!(!cash.yearly.is_empty() && !cash.monthly.is_empty());
+        for period in cash.yearly.into_iter().chain(cash.monthly) {
+            let when = (period.year, period.month);
+            assert_eq!(
+                (period.cash_flow, period.asset_flow, period.pnl),
+                (0, 0, 0),
+                "{when:?}: the transfer is no flow of the cash, nor a gain"
+            );
+            let windowed = [period.period_over_period, period.year_to_date];
+            against_an_earlier_period += windowed.iter().flatten().count();
+            for metric in windowed
+                .into_iter()
+                .chain([period.since_inception])
+                .flatten()
+            {
+                assert_eq!(metric.gain, 0, "{when:?}");
+            }
+        }
+    }
+    assert!(against_an_earlier_period > 0);
 }
 
 // PRF-030 / PRF-031 — gain = end − start − net_flow; for a single deposit period:

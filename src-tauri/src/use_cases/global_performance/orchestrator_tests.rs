@@ -227,6 +227,17 @@ async fn trf_076b_a_cash_transfer_is_no_portfolio_flow() {
         row.end_value - 1_000_000_000,
         "net invested is the deposit alone"
     );
+
+    // TRF-076A — nor of the cash, read on its own.
+    let cash = uc
+        .get_global_performance(None, Some("system-cash-eur"))
+        .await
+        .unwrap();
+    assert!(!cash.yearly.is_empty());
+    for period in cash.yearly.iter().chain(&cash.monthly) {
+        assert_eq!((period.cash_flow, period.asset_flow, period.pnl), (0, 0, 0));
+        assert_eq!(period.since_inception.as_ref().map_or(0, |m| m.gain), 0);
+    }
 }
 
 // GPF-020 — two reference-currency accounts sum exactly, with no conversion.
