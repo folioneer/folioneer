@@ -218,23 +218,6 @@ pub fn account_file_names(accounts: &[(String, String)]) -> HashMap<String, Stri
     names
 }
 
-/// EXP-014 — the first name `taken` does not hold: `stem`, then `stem (2)`, `stem (3)`…,
-/// before the extension when there is one.
-pub fn free_name(stem: &str, extension: Option<&str>, taken: impl Fn(&str) -> bool) -> String {
-    let named = |suffix: &str| match extension {
-        Some(extension) => format!("{stem}{suffix}.{extension}"),
-        None => format!("{stem}{suffix}"),
-    };
-    let first = named("");
-    if !taken(&first) {
-        return first;
-    }
-    (2..)
-        .map(|n| named(&format!(" ({n})")))
-        .find(|name| !taken(name))
-        .unwrap_or(first)
-}
-
 /// EXP-051 — the import mapper that reads the per-account files of the export of `date`.
 pub fn import_mapper_file(date: &str) -> serde_json::Result<Vec<u8>> {
     let column = |name: &str| Some(name.to_string());
@@ -437,23 +420,6 @@ mod tests {
         assert_eq!(names["a2"], "transactions-Main-a2.csv");
         assert_eq!(names["a3"], "transactions-main-a3.csv");
         assert_eq!(names["a4"], format!("transactions-{}.csv", "x".repeat(64)));
-    }
-
-    // EXP-014 — never over what is there: the first free " (n)".
-    #[test]
-    fn a_taken_name_takes_the_first_free_number() {
-        let taken = [
-            "folioneer-export-2026-11-07.json",
-            "folioneer-export-2026-11-07 (2).json",
-        ];
-        let free = free_name("folioneer-export-2026-11-07", Some("json"), |name| {
-            taken.contains(&name)
-        });
-        assert_eq!(free, "folioneer-export-2026-11-07 (3).json");
-        assert_eq!(
-            free_name("folioneer-export-2026-11-07", None, |_| false),
-            "folioneer-export-2026-11-07"
-        );
     }
 
     // EXP-051 — the mapper written beside the export is one the import takes.

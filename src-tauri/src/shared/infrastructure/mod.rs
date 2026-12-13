@@ -2,6 +2,8 @@
 
 /// Where a build keeps its data and logs — development folders of their own for a debug build.
 pub mod app_directories;
+/// Writing into a folder the user chose: complete or nothing, never over a file (EXP-014/015).
+pub mod chosen_folder;
 /// Composition root wiring repositories into application services.
 pub mod container;
 /// The isolated data folder an E2E run injects (debug builds only).
