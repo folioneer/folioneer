@@ -5,7 +5,6 @@ import { logger } from "@/lib/logger";
 export type ThemeMode = "day" | "night" | "auto";
 
 const STORAGE_KEY = "theme-mode";
-const TAG = "[useThemeToggle]";
 const CYCLE: ThemeMode[] = ["day", "night", "auto"];
 
 function getStoredMode(): ThemeMode {
@@ -30,7 +29,7 @@ export function useThemeToggle() {
   const [mode, setMode] = useState<ThemeMode>(() => getStoredMode());
 
   useEffect(() => {
-    logger.info(TAG, "hook mounted");
+    logger.info("[useThemeToggle] hook mounted");
   }, []);
 
   // Apply theme whenever mode changes
@@ -44,7 +43,7 @@ export function useThemeToggle() {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = (e: MediaQueryListEvent) => {
       document.documentElement.classList.toggle("dark", e.matches);
-      logger.info(TAG, "OS theme changed", { dark: e.matches });
+      logger.info("[useThemeToggle] OS theme changed", { dark: e.matches });
     };
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
@@ -60,7 +59,7 @@ export function useThemeToggle() {
   // Persist and log whenever mode changes (kept outside updater to avoid Strict Mode double-fire)
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, mode);
-    logger.info(TAG, "theme mode changed", { mode });
+    logger.info("[useThemeToggle] theme mode changed", { mode });
   }, [mode]);
 
   return { mode, cycle };

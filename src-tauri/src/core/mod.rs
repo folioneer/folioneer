@@ -26,6 +26,8 @@ pub mod cash;
 /// Logging infrastructure and frontend log bridge.
 pub mod logger;
 pub use logger::{BACKEND, FRONTEND};
+/// The log kept line by line, its values apart (REP-010).
+pub mod log_lines;
 
 /// The date a read takes as today (DEM-017).
 pub mod today;

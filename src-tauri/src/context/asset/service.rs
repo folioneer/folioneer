@@ -202,7 +202,7 @@ impl AssetService {
             tracing::error!(target: BACKEND, err = ?e, "create_asset: repository failure");
             AssetError::DatabaseError
         })?;
-        tracing::info!(target: BACKEND, asset_id = %asset.id, name = ?asset.name, "Asset created");
+        tracing::info!(target: BACKEND, asset_id = %asset.id, name = %asset.name, "Asset created");
 
         if let Some(bus) = &self.event_bus {
             bus.publish(Event::AssetUpdated);

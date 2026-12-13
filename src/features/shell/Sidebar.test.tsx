@@ -44,6 +44,21 @@ describe("Sidebar", () => {
     expect(screen.getByTestId("settings-dialog").closest("aside")).toBeNull();
   });
 
+  // #1031 (the validated mock) — the report is asked from the drawer, above Settings, its icon
+  // alone when the drawer is collapsed.
+  it("asks for the problem report, above Settings", () => {
+    render(<Sidebar isOpen={false} toggleDrawer={vi.fn()} />);
+    const entry = document.getElementById("nav-problem-report") as HTMLElement;
+
+    expect(entry.nextElementSibling?.id).toBe("nav-settings");
+    expect(entry).toHaveAccessibleName("problem_report.action");
+    expect(entry).toHaveTextContent("");
+    fireEvent.click(entry);
+
+    const { search } = mockNavigate.mock.calls.at(-1)?.[0] as { search: (p: object) => object };
+    expect(search({})).toEqual({ modal: "problem-report" });
+  });
+
   // #768 (the validated mock) — the "Profiles" entry shows first, from two profiles on.
   it("shows the Profiles entry first from two profiles on", () => {
     mockProfileCount = 1;

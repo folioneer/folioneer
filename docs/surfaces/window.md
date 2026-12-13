@@ -265,4 +265,21 @@ No E2E screenshot yet.
 No E2E screenshot yet: the update banner and the manual check.
 
 - Mocks: #873 `873/` (available again, check failed, install failed, ready kept).
-- Rules: UPD-031, UPD-035.
+- Rules: UPD-035.
+
+## build-name
+
+No E2E screenshot yet: the drawer's footer and About.
+
+- Mocks: #1031 `1031/` (the drawer, About).
+- Rules: UPD-030.
+- The window's own: a build of a distribution channel shows its channel's name after its
+  version, in the drawer's footer ("Version: 0.29.0 · Alpha", on a second line when the
+  drawer is collapsed) and as a chip in About; a build of none shows its version alone.
+
+## problem-report
+
+- Mocks: #1031 `1031/` (empty, written, values shown, opened, not opened, copied, no log).
+- Rules: REP-010 to REP-014, REP-020 to REP-022, REP-030 to REP-036.
+- The window's own: opened from the drawer, above Settings, and from About; every action waits
+  for a text; after a choice, it says what to do if nothing opened.

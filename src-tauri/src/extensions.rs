@@ -91,11 +91,11 @@ pub fn update_channel() -> UpdateChannel {
 
 /// The name of the distribution channel this build belongs to, shown beside its version
 /// (UPD-030) — which build this is, unlike the update channel above, which says where its
-/// updates come from. The public build belongs to none.
+/// updates come from. The public build belongs to the alpha until the MVP.
 // Read only by the Tauri shell; the headless core leaves it unread.
 #[cfg_attr(not(feature = "app"), allow(dead_code))]
 pub fn distribution_channel() -> Option<&'static str> {
-    None
+    Some("alpha")
 }
 
 #[cfg(test)]
@@ -155,9 +155,9 @@ mod tests {
         assert!(channel.headers.is_empty());
     }
 
-    // UPD-030 — the public build names no channel: its version shows alone.
+    // UPD-030 — the public build belongs to the alpha.
     #[test]
-    fn the_public_build_names_no_distribution_channel() {
-        assert_eq!(distribution_channel(), None);
+    fn the_public_build_belongs_to_the_alpha() {
+        assert_eq!(distribution_channel(), Some("alpha"));
     }
 }

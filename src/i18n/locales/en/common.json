@@ -207,6 +207,7 @@
     "title": "About",
     "description": "Folioneer is a personal portfolio manager designed to track your financial assets across multiple accounts. It lets you record purchases, monitor your positions, and follow your cost basis over time. All data is stored locally on your device.",
     "version_label": "Version",
+    "channel_alpha": "Alpha",
     "channel_private": "Private build",
     "check_updates": "Check for updates",
     "checking": "Checking…",
@@ -214,6 +215,34 @@
     "check_failed": "Check failed. Please try again.",
     "whats_new": "What's new",
     "license": "AGPL-3.0-or-later — © 2026 Philippe Eggel"
+  },
+  "problem_report": {
+    "action": "Report a problem",
+    "title": "Report a problem or give an opinion",
+    "text": "What happened, or what do you think?",
+    "placeholder": "For example: I clicked “Import” and nothing happened.",
+    "added": "What is added to your text",
+    "mask": "Mask names and amounts",
+    "masked": "Accounts, assets, amounts and folders cannot be read.",
+    "shown": "Accounts, assets, amounts and folders can be read in this message.",
+    "you_send": "Your email opens with the message ready; you are the one who sends it.",
+    "opened": "Nothing opened? Copy the message and send it to the address below.",
+    "no_log": "The application's log could not be read: the message goes without it.",
+    "recipient": "To:",
+    "copy": "Copy the message",
+    "copied": "Message copied",
+    "send_with": "Send with",
+    "gmail": "Gmail",
+    "outlook": "Outlook.com",
+    "proton": "Proton Mail",
+    "email_program": "Email program",
+    "error": {
+      "NotOpened": "The message could not be opened in your email. Copy the message and send it to the address below.",
+      "EmptyText": "Write what happened first.",
+      "TextTooLong": "The text is too long: 1,000 characters at most.",
+      "copy_failed": "The message could not be copied.",
+      "unavailable": "The message could not be prepared. Close this window and try again."
+    }
   },
   "field": {
     "datePlaceholder": "MM/DD/YYYY",
@@ -456,6 +485,7 @@
     "sidebar_expand": "Expand menu",
     "sidebar_version": "Version: {{version}}",
     "sidebar_version_channel": "Version: {{version}} · {{channel}}",
+    "channel_alpha": "Alpha",
     "channel_private": "private"
   },
   "app": {

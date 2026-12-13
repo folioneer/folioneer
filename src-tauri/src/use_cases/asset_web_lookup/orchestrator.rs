@@ -365,16 +365,16 @@ fn translate_client_error(err: anyhow::Error, query: &str, site: &str) -> WebLoo
     if err.downcast_ref::<RateLimitedError>().is_some() {
         tracing::warn!(
             target: BACKEND,
-            query = %query,
-            "{site} rate-limited (WEB-025)",
+            site, query = %query,
+            "web lookup rate-limited (WEB-025)",
         );
         WebLookupError::RateLimited
     } else {
         tracing::warn!(
             target: BACKEND,
-            query = %query,
+            site, query = %query,
             err = ?err,
-            "{site} failed (WEB-025)",
+            "web lookup failed (WEB-025)",
         );
         WebLookupError::NetworkError
     }

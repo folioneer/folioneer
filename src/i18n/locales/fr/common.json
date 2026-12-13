@@ -207,6 +207,7 @@
     "title": "À propos",
     "description": "Folioneer est un gestionnaire de portefeuille personnel conçu pour suivre vos actifs financiers sur plusieurs comptes. Il vous permet d'enregistrer vos achats, de surveiller vos positions et de suivre votre coût de revient dans le temps. Toutes les données sont stockées localement sur votre appareil.",
     "version_label": "Version",
+    "channel_alpha": "Alpha",
     "channel_private": "Build privé",
     "check_updates": "Vérifier les mises à jour",
     "checking": "Vérification…",
@@ -214,6 +215,34 @@
     "check_failed": "La vérification a échoué. Veuillez réessayer.",
     "whats_new": "Nouveautés",
     "license": "Licence AGPL-3.0 ou ultérieure — © 2026 Philippe Eggel"
+  },
+  "problem_report": {
+    "action": "Signaler un problème",
+    "title": "Signaler un problème ou donner un avis",
+    "text": "Que s'est-il passé, ou qu'en pensez-vous ?",
+    "placeholder": "Par exemple : j'ai cliqué sur « Importer » et rien ne s'est passé.",
+    "added": "Ce qui sera joint à votre texte",
+    "mask": "Masquer les noms et les montants",
+    "masked": "Les comptes, les actifs, les montants et les dossiers ne sont pas lisibles.",
+    "shown": "Les comptes, les actifs, les montants et les dossiers sont lisibles dans ce message.",
+    "you_send": "Votre messagerie s'ouvre avec le message prêt ; c'est vous qui l'envoyez.",
+    "opened": "Rien ne s'est ouvert ? Copiez le message et envoyez-le à l'adresse ci-dessous.",
+    "no_log": "Le journal de l'application n'a pas pu être lu : le message part sans lui.",
+    "recipient": "Destinataire :",
+    "copy": "Copier le message",
+    "copied": "Message copié",
+    "send_with": "Envoyer avec",
+    "gmail": "Gmail",
+    "outlook": "Outlook.com",
+    "proton": "Proton Mail",
+    "email_program": "Logiciel de messagerie",
+    "error": {
+      "NotOpened": "Le message n'a pas pu s'ouvrir dans votre messagerie. Copiez le message et envoyez-le à l'adresse ci-dessous.",
+      "EmptyText": "Écrivez d'abord ce qui s'est passé.",
+      "TextTooLong": "Le texte est trop long : 1 000 caractères au plus.",
+      "copy_failed": "Le message n'a pas pu être copié.",
+      "unavailable": "Le message n'a pas pu être préparé. Fermez cette fenêtre et recommencez."
+    }
   },
   "field": {
     "datePlaceholder": "JJ/MM/AAAA",
@@ -456,6 +485,7 @@
     "sidebar_expand": "Développer le menu",
     "sidebar_version": "Version : {{version}}",
     "sidebar_version_channel": "Version : {{version}} · {{channel}}",
+    "channel_alpha": "Alpha",
     "channel_private": "privé"
   },
   "app": {

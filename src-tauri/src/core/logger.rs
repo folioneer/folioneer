@@ -31,18 +31,19 @@ fn as_one_line(message: &str) -> String {
 
 /// Tauri command allowing the frontend to emit structured log entries
 /// into the backend tracing system (visible in app logs and collect-logs output).
+/// `message` is the fixed text alone; `values` is what it tells, as JSON (REP-020).
 #[cfg(feature = "app")]
 #[tauri::command]
 #[specta::specta]
-pub fn log_frontend(level: String, message: String) {
+pub fn log_frontend(level: String, message: String, values: Option<String>) {
     let message = as_one_line(&message);
+    let values = values.as_deref().map(as_one_line);
     match level.as_str() {
-        "trace" => tracing::trace!(target: FRONTEND, "{}", message),
-        "debug" => tracing::debug!(target: FRONTEND, "{}", message),
-        "info" => tracing::info!(target: FRONTEND, "{}", message),
-        "warn" => tracing::warn!(target: FRONTEND, "{}", message),
-        "error" => tracing::error!(target: FRONTEND, "{}", message),
-        _ => tracing::info!(target: FRONTEND, "{}", message),
+        "trace" => tracing::trace!(target: FRONTEND, values, "{}", message),
+        "debug" => tracing::debug!(target: FRONTEND, values, "{}", message),
+        "warn" => tracing::warn!(target: FRONTEND, values, "{}", message),
+        "error" => tracing::error!(target: FRONTEND, values, "{}", message),
+        _ => tracing::info!(target: FRONTEND, values, "{}", message),
     }
 }
 

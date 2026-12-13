@@ -2,12 +2,12 @@ import { useTranslation } from "react-i18next";
 
 interface SidebarVersionProps {
   appVersion: string;
-  /** The build's distribution channel; null for the public build (UPD-031). */
+  /** The build's distribution channel; null for a build of none (UPD-030). */
   distributionChannel: string | null;
   isOpen: boolean;
 }
 
-/** The version in the sidebar footer, followed by the build's channel when it has one (UPD-031). */
+/** The version in the sidebar footer, followed by the build's channel when it has one (#1031). */
 export function SidebarVersion({ appVersion, distributionChannel, isOpen }: SidebarVersionProps) {
   const { t } = useTranslation("common");
   const channelName = distributionChannel

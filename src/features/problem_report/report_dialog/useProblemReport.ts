@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { EmailPlace, ProblemReport, ProblemReportError } from "@/bindings";
+import { logger } from "@/lib/logger";
+import { problemReportGateway } from "../gateway";
+
+/** What the last action ended in. */
+export type ReportOutcome =
+  | "copied"
+  | "opened"
+  | "copy_failed"
+  | "unavailable"
+  | ProblemReportError["code"]
+  | null;
+
+/**
+ * REP — the report of one opening of the dialog: the text, what is added to it as the core
+ * prepares it, and its ways out. The log is read once: each later request names that
+ * moment, so what is copied or sent is what was shown (REP-033).
+ */
+export function useProblemReport() {
+  const { t } = useTranslation();
+  const [text, setTextState] = useState("");
+  // REP-022 — masked each time the dialog opens.
+  const [masked, setMaskedState] = useState(true);
+  const [read, setRead] = useState<{ report: ProblemReport; masked: boolean } | null>(null);
+  const [outcome, setOutcome] = useState<ReportOutcome>(null);
+  const [sending, setSending] = useState(false);
+  const asOf = useRef<string | null>(null);
+  const withoutLog = t("problem_report.no_log");
+
+  const request = useCallback(
+    () => ({ text, masked, as_of: asOf.current, without_log: withoutLog }),
+    [text, masked, withoutLog],
+  );
+
+  useEffect(() => {
+    let isLatest = true;
+    problemReportGateway
+      .read(request())
+      .then((result) => {
+        if (!isLatest) return;
+        if (result.status === "error") {
+          logger.error("[ProblemReport] reading failed", { code: result.error.code });
+          setRead(null);
+          setOutcome("unavailable");
+          return;
+        }
+        asOf.current = result.data.as_of;
+        setRead({ report: result.data, masked });
+      })
+      .catch((err) => {
+        logger.error("[ProblemReport] reading threw", { err });
+        if (!isLatest) return;
+        setRead(null);
+        setOutcome("unavailable");
+      });
+    return () => {
+      isLatest = false;
+    };
+  }, [request, masked]);
+
+  const setText = useCallback((value: string) => {
+    setTextState(value);
+    setOutcome(null);
+  }, []);
+  const setMasked = useCallback((value: boolean) => {
+    setMaskedState(value);
+    setOutcome(null);
+  }, []);
+
+  const copy = useCallback(async () => {
+    try {
+      const result = await problemReportGateway.message(request());
+      if (result.status === "error") {
+        setOutcome(result.error.code);
+        return;
+      }
+      await navigator.clipboard.writeText(result.data);
+      setOutcome("copied");
+    } catch (err) {
+      logger.error("[ProblemReport] copying threw", { err });
+      setOutcome("copy_failed");
+    }
+  }, [request]);
+
+  const send = useCallback(
+    async (place: EmailPlace) => {
+      setOutcome(null);
+      setSending(true);
+      try {
+        const result = await problemReportGateway.send(request(), place);
+        // REP-034 — the computer may say so when nothing shows: the dialog asks.
+        setOutcome(result.status === "error" ? result.error.code : "opened");
+      } catch (err) {
+        logger.error("[ProblemReport] sending threw", { err });
+        setOutcome("NotOpened");
+      } finally {
+        setSending(false);
+      }
+    },
+    [request],
+  );
+
+  return {
+    text,
+    setText,
+    masked,
+    setMasked,
+    report: read?.report ?? null,
+    outcome,
+    // REP-033 — nothing leaves that was not shown: no value before it is on screen. The lines
+    // of a text just changed are among those shown, or fewer.
+    canLeave: read?.masked === masked && text.trim() !== "" && !sending,
+    copy,
+    send,
+  };
+}

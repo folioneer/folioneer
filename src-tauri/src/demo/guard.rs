@@ -53,6 +53,10 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
     "get_capabilities",
     "get_startup_failure",
     "log_frontend",
+    // REP-011 — a problem met in the demo is reported from it.
+    "get_problem_report",
+    "get_problem_report_message",
+    "send_problem_report",
     "check_for_update",
     "download_update",
     "install_update",
@@ -92,6 +96,18 @@ mod tests {
     #[test]
     fn fst_021_the_first_steps_run_while_the_demo_is_open() {
         assert!(allowed_while_open("get_first_steps", &json!({})));
+    }
+
+    // REP-011, REP-S8 — a problem met in the demo is reported without leaving it.
+    #[test]
+    fn rep_011_a_problem_is_reported_from_the_demo() {
+        for command in [
+            "get_problem_report",
+            "get_problem_report_message",
+            "send_problem_report",
+        ] {
+            assert!(allowed_while_open(command, &json!({})), "{command}");
+        }
     }
 
     // DEM-020 — a recording, a correction or a removal is refused.

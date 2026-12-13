@@ -1,10 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("../about_page/useAboutPage", () => ({
   useAboutPage: () => ({ checkStatus: "idle", handleCheckForUpdate: vi.fn() }),
 }));
@@ -12,22 +13,32 @@ vi.mock("../about_page/useAboutPage", () => ({
 const { AboutModal } = await import("./AboutModal");
 const { useAppStore } = await import("@/lib/store");
 
-describe("AboutModal — the build's channel beside its version (UPD-031)", () => {
+describe("AboutModal — the build's channel beside its version (UPD-030)", () => {
   afterEach(() => {
     useAppStore.setState({ distributionChannel: null });
   });
 
-  it("shows no channel in the public build", () => {
+  it("shows no channel for a build of none", () => {
     useAppStore.setState({ appVersion: "0.2.0", distributionChannel: null });
     render(<AboutModal isOpen onClose={vi.fn()} />);
 
     expect(screen.queryByTestId("about-channel")).toBeNull();
   });
 
-  it("names the channel of a build that belongs to one", () => {
-    useAppStore.setState({ appVersion: "0.2.0", distributionChannel: "private" });
+  it("names the alpha (UPD-S12)", () => {
+    useAppStore.setState({ appVersion: "0.2.0", distributionChannel: "alpha" });
     render(<AboutModal isOpen onClose={vi.fn()} />);
 
-    expect(screen.getByTestId("about-channel")).toHaveTextContent("about.channel_private");
+    expect(screen.getByTestId("about-channel")).toHaveTextContent("about.channel_alpha");
+  });
+
+  it("leaves its place to the problem report (#1031)", () => {
+    const close = vi.fn();
+    render(<AboutModal isOpen onClose={close} />);
+    fireEvent.click(document.getElementById("about-problem-report") as HTMLElement);
+
+    expect(close).toHaveBeenCalledTimes(1);
+    const { search } = navigate.mock.calls.at(-1)?.[0] as { search: (p: object) => object };
+    expect(search({})).toEqual({ modal: "problem-report" });
   });
 });

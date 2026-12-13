@@ -1494,6 +1494,39 @@ async restorePortfolio(source: RestoreSource) : Promise<Result<RestoreReport, Ba
 }
 },
 /**
+ * REP-010 to REP-022 — all that is added to the user's text, as it will be sent.
+ */
+async getProblemReport(request: ReportRequest) : Promise<Result<ProblemReport, ProblemReportError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_problem_report", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * REP-012, REP-033 — the whole message, for the user to copy.
+ */
+async getProblemReportMessage(request: ReportRequest) : Promise<Result<string, ProblemReportError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_problem_report_message", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * REP-030 to REP-036 — opens the message, ready to be sent, in the place the user chose.
+ */
+async sendProblemReport(request: ReportRequest, place: EmailPlace) : Promise<Result<null, ProblemReportError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("send_problem_report", { request, place }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * DEM-018 — whether a demo is available for the portfolio's country, whether it is open,
  * and its date.
  */
@@ -1651,9 +1684,10 @@ async removeAgentRecordings(sessionId: number) : Promise<Result<SessionRemoval, 
 /**
  * Tauri command allowing the frontend to emit structured log entries
  * into the backend tracing system (visible in app logs and collect-logs output).
+ * `message` is the fixed text alone; `values` is what it tells, as JSON (REP-020).
  */
-async logFrontend(level: string, message: string) : Promise<void> {
-    await TAURI_INVOKE("log_frontend", { level, message });
+async logFrontend(level: string, message: string, values: string | null) : Promise<void> {
+    await TAURI_INVOKE("log_frontend", { level, message, values });
 }
 }
 
@@ -1668,9 +1702,9 @@ event: "event"
 
 /** user-defined constants **/
 
+export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
-export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 
 /** user-defined types **/
 
@@ -3062,7 +3096,8 @@ export type BackupError =
  */
 { code: "CopyGone" } | 
 /**
- * BAK-023 — the portfolio in place could not be put aside.
+ * BAK-023 — the portfolio in place could not be put aside, or this computer has no room to
+ * read what would replace it.
  */
 { code: "NotPutAside" } | 
 /**
@@ -3168,7 +3203,7 @@ export type Capabilities = {
 external_provider: boolean; 
 /**
  * The distribution channel this build belongs to, shown beside its version;
- * `None` for the public build (UPD-030).
+ * `None` for a build of none (UPD-030).
  */
 distribution_channel: string | null }
 /**
@@ -4057,6 +4092,26 @@ export type DraftKind =
  * what was entered is a unit price with its rate — a dividend has no typed total.
  */
 "Dividend"
+/**
+ * REP-036 — where the user reads their email.
+ */
+export type EmailPlace = 
+/**
+ * Gmail, in the browser.
+ */
+"Gmail" | 
+/**
+ * Outlook.com, in the browser.
+ */
+"OutlookCom" | 
+/**
+ * Proton Mail, in the browser.
+ */
+"ProtonMail" | 
+/**
+ * The computer's email program.
+ */
+"EmailProgram"
 /**
  * How a file's text is written (IMP-011).
  */
@@ -6026,6 +6081,50 @@ export type PriceProviderChoiceError =
  */
 { code: "NotSaved" }
 /**
+ * ProblemReport — all that is added to the user's text.
+ */
+export type ProblemReport = { 
+/**
+ * The version, followed by its distribution channel (UPD-030).
+ */
+build: string; 
+/**
+ * The operating system and its version.
+ */
+system: string; 
+/**
+ * The latest lines of the log that fit in the email, oldest first (REP-010, REP-031).
+ */
+log_lines: string[]; 
+/**
+ * REP-013 — whether the log could be read and holds a line that counts.
+ */
+has_log: boolean; 
+/**
+ * When the log was read.
+ */
+as_of: string; 
+/**
+ * Where it goes.
+ */
+recipient: string }
+/**
+ * Flat error enum for the report's commands; serializes as `{ "code": "..." }`.
+ */
+export type ProblemReportError = 
+/**
+ * REP-012 — nothing was written.
+ */
+{ code: "EmptyText" } | 
+/**
+ * REP-012 — the text is over its limit.
+ */
+{ code: "TextTooLong" } | 
+/**
+ * REP-032, REP-034 — the computer could not open it, or it would not fit in a link.
+ */
+{ code: "NotOpened" }
+/**
  * PFL — a set of accounts, named or, for the default profile, not yet named.
  */
 export type Profile = { 
@@ -6302,6 +6401,26 @@ transactions: ReplacedShown[];
  * The transfer recorded in their place.
  */
 transfer: TransferShown }
+/**
+ * What the window asks a report for.
+ */
+export type ReportRequest = { 
+/**
+ * What the user wrote.
+ */
+text: string; 
+/**
+ * REP-022 — whether the values of the log lines are masked.
+ */
+masked: boolean; 
+/**
+ * The report's `as_of`, once it was read: the same lines are then read again.
+ */
+as_of: string | null; 
+/**
+ * REP-013 — the sentence that says the log is missing, in the user's language.
+ */
+without_log: string }
 /**
  * BAK-020, BAK-027 — what the user reads before confirming a restore.
  */
