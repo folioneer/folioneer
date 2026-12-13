@@ -579,12 +579,12 @@ describe("priceRefreshBlockedErrorToI18n", () => {
     });
   });
 
-  it.each([
-    "CashAssetNotEditable",
-    "DatabaseError",
-  ] as const)("%s unit variant maps to its flat error key", (code) => {
-    expect(priceRefreshBlockedErrorToI18n({ code })).toEqual({ key: `error.${code}` });
-  });
+  it.each(["CashAssetNotEditable", "DatabaseError"] as const)(
+    "%s unit variant maps to its flat error key",
+    (code) => {
+      expect(priceRefreshBlockedErrorToI18n({ code })).toEqual({ key: `error.${code}` });
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -662,12 +662,12 @@ describe("dividendErrorToI18n", () => {
 
   // DIV-021 / TRX-020 (#465) — a dividend's amount past a trillion, recorded or corrected:
   // its quantity is its amount, so both codes say the figure is too large.
-  it.each([
-    "QuantityOutOfRange",
-    "AmountOutOfRange",
-  ] as const)("%s maps to the figure above a trillion", (code) => {
-    expect(dividendErrorToI18n({ code })).toEqual({ key: "error.AmountOutOfRange" });
-  });
+  it.each(["QuantityOutOfRange", "AmountOutOfRange"] as const)(
+    "%s maps to the figure above a trillion",
+    (code) => {
+      expect(dividendErrorToI18n({ code })).toEqual({ key: "error.AmountOutOfRange" });
+    },
+  );
 
   it("an unrecognised code falls through to error.Unknown", () => {
     // Cast needed because TypeScript narrows to known union members — this
@@ -738,19 +738,19 @@ describe("freeSharesErrorToI18n", () => {
     expect(freeSharesErrorToI18n({ code } as never)).toEqual({ key: `error.${code}` });
   });
 
-  it.each([
-    "CascadingOversell",
-    "TransactionNotFound",
-  ] as const)("edit-path %s maps to its flat error key", (code) => {
-    expect(freeSharesErrorToI18n({ code } as never)).toEqual({ key: `error.${code}` });
-  });
+  it.each(["CascadingOversell", "TransactionNotFound"] as const)(
+    "edit-path %s maps to its flat error key",
+    (code) => {
+      expect(freeSharesErrorToI18n({ code } as never)).toEqual({ key: `error.${code}` });
+    },
+  );
 
-  it.each([
-    "NegativeQuantity",
-    "NegativeAveragePrice",
-  ] as const)("keyless holding-internal code %s falls back to error.Unknown", (code) => {
-    expect(freeSharesErrorToI18n({ code } as never)).toEqual({ key: "error.Unknown" });
-  });
+  it.each(["NegativeQuantity", "NegativeAveragePrice"] as const)(
+    "keyless holding-internal code %s falls back to error.Unknown",
+    (code) => {
+      expect(freeSharesErrorToI18n({ code } as never)).toEqual({ key: "error.Unknown" });
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -782,19 +782,19 @@ describe("interestErrorToI18n (INT-021/011/040)", () => {
     expect(interestErrorToI18n({ code } as never)).toEqual({ key: `error.${code}` });
   });
 
-  it.each([
-    "CascadingOversell",
-    "TransactionNotFound",
-  ] as const)("edit-path %s maps to its flat error key", (code) => {
-    expect(interestErrorToI18n({ code } as never)).toEqual({ key: `error.${code}` });
-  });
+  it.each(["CascadingOversell", "TransactionNotFound"] as const)(
+    "edit-path %s maps to its flat error key",
+    (code) => {
+      expect(interestErrorToI18n({ code } as never)).toEqual({ key: `error.${code}` });
+    },
+  );
 
-  it.each([
-    "NegativeQuantity",
-    "NegativeAveragePrice",
-  ] as const)("keyless holding-internal code %s falls back to error.Unknown", (code) => {
-    expect(interestErrorToI18n({ code } as never)).toEqual({ key: "error.Unknown" });
-  });
+  it.each(["NegativeQuantity", "NegativeAveragePrice"] as const)(
+    "keyless holding-internal code %s falls back to error.Unknown",
+    (code) => {
+      expect(interestErrorToI18n({ code } as never)).toEqual({ key: "error.Unknown" });
+    },
+  );
 });
 
 describe("managementFeeErrorToI18n (FEE-021/011/027)", () => {
@@ -843,12 +843,12 @@ describe("holdingNoteErrorToI18n (HNO-011/020/021)", () => {
     expect(holdingNoteErrorToI18n({ code } as never)).toEqual({ key: `error.${code}` });
   });
 
-  it.each([
-    "NegativeQuantity",
-    "NegativeAveragePrice",
-  ] as const)("keyless holding-internal code %s falls back to error.Unknown", (code) => {
-    expect(holdingNoteErrorToI18n({ code } as never)).toEqual({ key: "error.Unknown" });
-  });
+  it.each(["NegativeQuantity", "NegativeAveragePrice"] as const)(
+    "keyless holding-internal code %s falls back to error.Unknown",
+    (code) => {
+      expect(holdingNoteErrorToI18n({ code } as never)).toEqual({ key: "error.Unknown" });
+    },
+  );
 });
 
 describe("toHoldingRow — management fees (FEE-052)", () => {
@@ -1159,13 +1159,12 @@ describe("priceHistoryBackfillErrorToI18n (MKT-196)", () => {
     });
   });
 
-  it.each([
-    "CashAssetNotEditable",
-    "Archived",
-    "DatabaseError",
-  ] as const)("%s maps to its flat error key", (code) => {
-    expect(priceHistoryBackfillErrorToI18n({ code })).toEqual({ key: `error.${code}` });
-  });
+  it.each(["CashAssetNotEditable", "Archived", "DatabaseError"] as const)(
+    "%s maps to its flat error key",
+    (code) => {
+      expect(priceHistoryBackfillErrorToI18n({ code })).toEqual({ key: `error.${code}` });
+    },
+  );
 });
 
 describe("hasNoPeriodFigure (ACD-057)", () => {

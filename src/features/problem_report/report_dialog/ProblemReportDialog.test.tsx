@@ -79,27 +79,30 @@ describe("ProblemReportDialog (REP, #1031)", () => {
     ["outlook", "OutlookCom"],
     ["proton", "ProtonMail"],
     ["email-program", "EmailProgram"],
-  ])("opens it with %s, with the lines first shown, and asks whether it did (REP-033, REP-036, REP-S11)", async (id, place) => {
-    await open();
-    expect(byId("problem-report-hint")).toHaveTextContent("problem_report.you_send");
-    write("The button stayed grey.");
-    fireEvent.click(byId(`problem-report-${id}`));
+  ])(
+    "opens it with %s, with the lines first shown, and asks whether it did (REP-033, REP-036, REP-S11)",
+    async (id, place) => {
+      await open();
+      expect(byId("problem-report-hint")).toHaveTextContent("problem_report.you_send");
+      write("The button stayed grey.");
+      fireEvent.click(byId(`problem-report-${id}`));
 
-    await waitFor(() =>
-      expect(byId("problem-report-hint")).toHaveTextContent("problem_report.opened"),
-    );
-    expect(gateway.send).toHaveBeenCalledExactlyOnceWith(
-      {
-        text: "The button stayed grey.",
-        masked: true,
-        as_of: AS_OF,
-        without_log: "problem_report.no_log",
-      },
-      place,
-    );
-    expect(byId(`problem-report-${id}`)).toBeEnabled();
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
+      await waitFor(() =>
+        expect(byId("problem-report-hint")).toHaveTextContent("problem_report.opened"),
+      );
+      expect(gateway.send).toHaveBeenCalledExactlyOnceWith(
+        {
+          text: "The button stayed grey.",
+          masked: true,
+          as_of: AS_OF,
+          without_log: "problem_report.no_log",
+        },
+        place,
+      );
+      expect(byId(`problem-report-${id}`)).toBeEnabled();
+      expect(screen.queryByRole("alert")).toBeNull();
+    },
+  );
 
   it("says that the email was not opened, until the text changes (REP-034)", async () => {
     gateway.send.mockResolvedValue({ status: "error", error: { code: "NotOpened" } });

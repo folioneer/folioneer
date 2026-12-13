@@ -55,8 +55,10 @@ describe("Sidebar", () => {
     expect(entry).toHaveTextContent("");
     fireEvent.click(entry);
 
-    const { search } = mockNavigate.mock.calls.at(-1)?.[0] as { search: (p: object) => object };
-    expect(search({})).toEqual({ modal: "problem-report" });
+    const target = mockNavigate.mock.calls.at(-1)?.[0] as
+      | { search: (p: object) => object }
+      | undefined;
+    expect(target?.search({})).toEqual({ modal: "problem-report" });
   });
 
   // #768 (the validated mock) — the "Profiles" entry shows first, from two profiles on.

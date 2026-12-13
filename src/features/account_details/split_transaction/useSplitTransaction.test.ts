@@ -166,17 +166,17 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
 
   // SPL-011 — the core refuses a factor that is not positive or is 1: the ratio is
   // flagged and nothing can be saved.
-  it.each([
-    "SplitFactorNotPositive",
-    "SplitFactorIsOne",
-  ])("flags the ratio when the core answers %s", async (code) => {
-    mockValidateStockSplitDraft.mockResolvedValue(problem(code));
-    const { result } = renderHook(() => useSplitTransaction(BASE_PROPS));
-    await waitFor(() => expect(result.current.ratioError).not.toBeNull());
-    expect(result.current.isFormValid).toBe(false);
-    expect(result.current.preview).toBeNull();
-    expect(result.current.error).toBeNull();
-  });
+  it.each(["SplitFactorNotPositive", "SplitFactorIsOne"])(
+    "flags the ratio when the core answers %s",
+    async (code) => {
+      mockValidateStockSplitDraft.mockResolvedValue(problem(code));
+      const { result } = renderHook(() => useSplitTransaction(BASE_PROPS));
+      await waitFor(() => expect(result.current.ratioError).not.toBeNull());
+      expect(result.current.isFormValid).toBe(false);
+      expect(result.current.preview).toBeNull();
+      expect(result.current.error).toBeNull();
+    },
+  );
 
   // SPL-021 — a split the core says leaves nothing is stated, with its own message.
   it("states a split the core says leaves nothing", async () => {

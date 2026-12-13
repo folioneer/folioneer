@@ -1,4 +1,4 @@
-import { $, browser } from "@wdio/globals";
+import { $ } from "@wdio/globals";
 
 /** Navigates to the Assets page and waits for the Add Asset FAB to confirm the route is active. */
 export async function navigateToAssets(): Promise<void> {

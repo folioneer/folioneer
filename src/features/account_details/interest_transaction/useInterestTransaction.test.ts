@@ -111,22 +111,22 @@ describe("useInterestTransaction (INT-020/021/025)", () => {
   });
 
   // INT-021, TRX-024J — a zero quantity, or one left at zero, surfaces as an inline error on submit.
-  it.each([
-    "0",
-    "0.000000001",
-  ])("surfaces an error on submit for %s, the gate open", async (typed) => {
-    const { result } = renderHook(() => useInterestTransaction(BASE_PROPS));
-    act(() => {
-      result.current.handleChange("assetId", "asset-fund-1");
-      result.current.handleChange("quantity", typed);
-    });
-    expect(result.current.isFormValid).toBe(true);
-    await act(async () => {
-      await result.current.handleSubmit(fakeSubmit);
-    });
-    expect(result.current.error).not.toBeNull();
-    expect(mockRecordInterest).not.toHaveBeenCalled();
-  });
+  it.each(["0", "0.000000001"])(
+    "surfaces an error on submit for %s, the gate open",
+    async (typed) => {
+      const { result } = renderHook(() => useInterestTransaction(BASE_PROPS));
+      act(() => {
+        result.current.handleChange("assetId", "asset-fund-1");
+        result.current.handleChange("quantity", typed);
+      });
+      expect(result.current.isFormValid).toBe(true);
+      await act(async () => {
+        await result.current.handleSubmit(fakeSubmit);
+      });
+      expect(result.current.error).not.toBeNull();
+      expect(mockRecordInterest).not.toHaveBeenCalled();
+    },
+  );
 
   // INT-021 — form valid with asset + percent only
   it("isFormValid true when asset selected, percent positive, and quantity blank", () => {

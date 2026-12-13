@@ -38,7 +38,7 @@ describe("AboutModal — the build's channel beside its version (UPD-030)", () =
     fireEvent.click(document.getElementById("about-problem-report") as HTMLElement);
 
     expect(close).toHaveBeenCalledTimes(1);
-    const { search } = navigate.mock.calls.at(-1)?.[0] as { search: (p: object) => object };
-    expect(search({})).toEqual({ modal: "problem-report" });
+    const target = navigate.mock.calls.at(-1)?.[0] as { search: (p: object) => object } | undefined;
+    expect(target?.search({})).toEqual({ modal: "problem-report" });
   });
 });

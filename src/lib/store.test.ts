@@ -145,22 +145,22 @@ describe("store — locallyHandledEvents (FXR-037)", () => {
   // HNO-043 / FXR-056 — the events raised by note and pair writes are
   // handled by their own views; the global store must neither re-fetch nor log them as
   // unhandled.
-  it.each([
-    "HoldingNoteUpdated",
-    "CurrencyPairUpdated",
-  ])("%s is listed as locally handled (no debug log emitted)", async (type) => {
-    const cleanup = useAppStore.getState().init();
-    await new Promise((r) => setTimeout(r, 0));
+  it.each(["HoldingNoteUpdated", "CurrencyPairUpdated"])(
+    "%s is listed as locally handled (no debug log emitted)",
+    async (type) => {
+      const cleanup = useAppStore.getState().init();
+      await new Promise((r) => setTimeout(r, 0));
 
-    capturedEventListener?.({ payload: { type } });
+      capturedEventListener?.({ payload: { type } });
 
-    expect(mockDebug).not.toHaveBeenCalledWith(
-      "[store] unhandled event",
-      expect.objectContaining({ type }),
-    );
+      expect(mockDebug).not.toHaveBeenCalledWith(
+        "[store] unhandled event",
+        expect.objectContaining({ type }),
+      );
 
-    cleanup();
-  });
+      cleanup();
+    },
+  );
 
   // Sanity: AssetUpdated still triggers fetchAssets (regression guard)
   it("AssetUpdated still triggers fetchAssets (regression guard for FXR-037 scope)", async () => {
@@ -579,35 +579,35 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
   });
 
   // DEM-016 — opening or leaving the demo changes the portfolio read: every slice is re-read.
-  it.each([
-    "DemoOpened",
-    "DemoLeft",
-  ])("%s re-reads the demo's state and every slice", async (type) => {
-    const cleanup = useAppStore.getState().init();
-    await new Promise((r) => setTimeout(r, 0));
-    const { assetGateway } = await import("../features/assets/gateway");
-    const { accountGateway } = await import("../features/accounts/gateway");
-    const { categoryGateway } = await import("../features/categories/gateway");
-    vi.mocked(assetGateway.getAssetsWithArchived).mockClear();
-    vi.mocked(accountGateway.getAccounts).mockClear();
-    vi.mocked(categoryGateway.getCategories).mockClear();
-    mockGetReferenceCurrency.mockClear();
-    mockGetDemoState.mockResolvedValueOnce({
-      available: true,
-      open: type === "DemoOpened",
-      date: "2026-06-30",
-    });
+  it.each(["DemoOpened", "DemoLeft"])(
+    "%s re-reads the demo's state and every slice",
+    async (type) => {
+      const cleanup = useAppStore.getState().init();
+      await new Promise((r) => setTimeout(r, 0));
+      const { assetGateway } = await import("../features/assets/gateway");
+      const { accountGateway } = await import("../features/accounts/gateway");
+      const { categoryGateway } = await import("../features/categories/gateway");
+      vi.mocked(assetGateway.getAssetsWithArchived).mockClear();
+      vi.mocked(accountGateway.getAccounts).mockClear();
+      vi.mocked(categoryGateway.getCategories).mockClear();
+      mockGetReferenceCurrency.mockClear();
+      mockGetDemoState.mockResolvedValueOnce({
+        available: true,
+        open: type === "DemoOpened",
+        date: "2026-06-30",
+      });
 
-    capturedEventListener?.({ payload: { type } });
-    await new Promise((r) => setTimeout(r, 0));
+      capturedEventListener?.({ payload: { type } });
+      await new Promise((r) => setTimeout(r, 0));
 
-    expect(useAppStore.getState().demo.open).toBe(type === "DemoOpened");
-    expect(assetGateway.getAssetsWithArchived).toHaveBeenCalledTimes(1);
-    expect(accountGateway.getAccounts).toHaveBeenCalledTimes(1);
-    expect(categoryGateway.getCategories).toHaveBeenCalledTimes(1);
-    expect(mockGetReferenceCurrency).toHaveBeenCalledTimes(1);
-    cleanup();
-  });
+      expect(useAppStore.getState().demo.open).toBe(type === "DemoOpened");
+      expect(assetGateway.getAssetsWithArchived).toHaveBeenCalledTimes(1);
+      expect(accountGateway.getAccounts).toHaveBeenCalledTimes(1);
+      expect(categoryGateway.getCategories).toHaveBeenCalledTimes(1);
+      expect(mockGetReferenceCurrency).toHaveBeenCalledTimes(1);
+      cleanup();
+    },
+  );
 
   // BAK-026 — a restore: every slice and the first steps are read again, and the screens are
   // told to mount afresh.
@@ -681,22 +681,20 @@ describe("store — the first steps (FST-010, FST-020, #1030)", () => {
   });
 
   // FST-020 — each change that can move a step reads them again.
-  it.each([
-    "AccountUpdated",
-    "TransactionUpdated",
-    "AssetPriceUpdated",
-    "ProfileUpdated",
-  ])("%s reads the steps again", async (type) => {
-    const cleanup = useAppStore.getState().init();
-    await new Promise((r) => setTimeout(r, 0));
-    mockGetFirstSteps.mockResolvedValueOnce(steps(true, false, false));
+  it.each(["AccountUpdated", "TransactionUpdated", "AssetPriceUpdated", "ProfileUpdated"])(
+    "%s reads the steps again",
+    async (type) => {
+      const cleanup = useAppStore.getState().init();
+      await new Promise((r) => setTimeout(r, 0));
+      mockGetFirstSteps.mockResolvedValueOnce(steps(true, false, false));
 
-    capturedEventListener?.({ payload: { type } });
-    await new Promise((r) => setTimeout(r, 0));
+      capturedEventListener?.({ payload: { type } });
+      await new Promise((r) => setTimeout(r, 0));
 
-    expect(useAppStore.getState().firstSteps?.account).toBe(true);
-    cleanup();
-  });
+      expect(useAppStore.getState().firstSteps?.account).toBe(true);
+      cleanup();
+    },
+  );
 
   // FST-020-E1 — the only account removed: its step is to do again.
   it("shows a step done to do again once the portfolio no longer meets it", async () => {
