@@ -35,7 +35,6 @@ export function useAccountSummaries(holder: string | null = null): UseAccountSum
 
   const fetchSummaries = useCallback(async () => {
     const request = ++latestRequest.current;
-    setError(null);
     try {
       const result = await accountGateway.getAccountSummaries(holder);
       if (request !== latestRequest.current) return;
@@ -43,6 +42,8 @@ export function useAccountSummaries(holder: string | null = null): UseAccountSum
         setSummaries(result.data.summaries);
         setPortfolioTotal(result.data.total);
         setHolders(result.data.holders);
+        // ACC-013B — a failure stays told until a read succeeds, never the empty state meanwhile.
+        setError(null);
       } else {
         logger.error("[useAccountSummaries] fetch failed", { error: result.error });
         setError(accountMutationErrorToI18n(result.error));
