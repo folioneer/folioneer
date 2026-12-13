@@ -207,6 +207,7 @@
     "title": "Über",
     "description": "Folioneer ist ein persönlicher Portfolio-Manager, mit dem Sie Ihre Finanzanlagen über mehrere Konten hinweg verfolgen. Sie erfassen Käufe, überwachen Ihre Positionen und verfolgen Ihren Einstandswert über die Zeit. Alle Daten werden lokal auf Ihrem Gerät gespeichert.",
     "version_label": "Version",
+    "channel_alpha": "Alpha",
     "channel_private": "Private Version",
     "check_updates": "Nach Updates suchen",
     "checking": "Suche läuft…",
@@ -214,6 +215,33 @@
     "check_failed": "Die Suche ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "whats_new": "Neuigkeiten",
     "license": "AGPL-3.0-or-later — © 2026 Philippe Eggel"
+  },
+  "problem_report": {
+    "action": "Problem melden",
+    "title": "Ein Problem melden oder Ihre Meinung sagen",
+    "text": "Was ist passiert, oder was denken Sie?",
+    "placeholder": "Zum Beispiel: Ich habe auf „Importieren“ geklickt und nichts ist passiert.",
+    "added": "Was Ihrem Text beigefügt wird",
+    "mask": "Namen und Beträge unkenntlich machen",
+    "masked": "Konten, Vermögenswerte, Beträge und Ordner sind nicht lesbar.",
+    "shown": "Konten, Vermögenswerte, Beträge und Ordner sind in dieser Nachricht lesbar.",
+    "you_send": "Ihr E-Mail-Dienst öffnet sich mit der fertigen Nachricht; abgeschickt wird sie von Ihnen.",
+    "opened": "Nichts hat sich geöffnet? Kopieren Sie die Nachricht und senden Sie sie an die Adresse unten.",
+    "no_log": "Das Protokoll der Anwendung konnte nicht gelesen werden: Die Nachricht geht ohne es ab.",
+    "recipient": "An:",
+    "copy": "Nachricht kopieren",
+    "copied": "Nachricht kopiert",
+    "send_with": "Senden mit",
+    "gmail": "Gmail",
+    "outlook": "Outlook.com",
+    "email_program": "E-Mail-Programm",
+    "error": {
+      "NotOpened": "Die Nachricht konnte in Ihrem E-Mail-Dienst nicht geöffnet werden. Kopieren Sie die Nachricht und senden Sie sie an die Adresse unten.",
+      "EmptyText": "Schreiben Sie zuerst, was passiert ist.",
+      "TextTooLong": "Der Text ist zu lang: höchstens 1.000 Zeichen.",
+      "copy_failed": "Die Nachricht konnte nicht kopiert werden.",
+      "unavailable": "Die Nachricht konnte nicht vorbereitet werden. Schließen Sie dieses Fenster und versuchen Sie es erneut."
+    }
   },
   "field": {
     "datePlaceholder": "TT.MM.JJJJ",
@@ -456,6 +484,7 @@
     "sidebar_expand": "Menü ausklappen",
     "sidebar_version": "Version: {{version}}",
     "sidebar_version_channel": "Version: {{version}} · {{channel}}",
+    "channel_alpha": "Alpha",
     "channel_private": "privat"
   },
   "app": {

@@ -1,0 +1,347 @@
+use super::*;
+use crate::core::log_lines::LogLinesLayer;
+use chrono::Duration;
+use std::path::Path;
+use std::sync::Mutex;
+use tracing_subscriber::prelude::*;
+
+#[derive(Default)]
+struct FakeEmailOpener {
+    missing: bool,
+    opened: Mutex<Vec<String>>,
+}
+
+impl FakeEmailOpener {
+    fn times_opened(&self) -> usize {
+        self.opened.lock().unwrap().len()
+    }
+}
+
+#[async_trait]
+impl EmailOpener for FakeEmailOpener {
+    async fn open(&self, link: &str) -> std::io::Result<()> {
+        if self.missing {
+            return Err(std::io::ErrorKind::NotFound.into());
+        }
+        self.opened.lock().unwrap().push(link.to_string());
+        Ok(())
+    }
+}
+
+fn use_case(folder: &Path, email_opener: &Arc<FakeEmailOpener>) -> ProblemReportUseCase {
+    ProblemReportUseCase::new(
+        LogLines::new(folder),
+        "0.29.0",
+        Some("alpha"),
+        "Windows 11".to_string(),
+        Arc::clone(email_opener) as _,
+    )
+}
+
+fn logged(folder: &Path, write: impl FnOnce()) {
+    let layer = LogLinesLayer::open(folder).expect("log");
+    tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), write);
+}
+
+fn request(text: &str) -> ReportRequest {
+    ReportRequest {
+        text: text.to_string(),
+        masked: true,
+        as_of: None,
+        without_log: "The log could not be read.".to_string(),
+    }
+}
+
+/// What a link opens a new email with: its address, its subject and its body.
+fn read_email(link: &str) -> (String, String, String) {
+    let link = link.replace(
+        "mailto:contact@folioneer.com?",
+        "mailto:?to=contact@folioneer.com&",
+    );
+    let fields = link.split_once('?').expect("fields").1;
+    let field = |names: [&str; 2]| {
+        let encoded = fields
+            .split('&')
+            .filter_map(|field| field.split_once('='))
+            .find(|(name, _)| names.contains(name))
+            .expect("the field")
+            .1;
+        percent_encoding::percent_decode_str(encoded)
+            .decode_utf8()
+            .expect("utf-8")
+            .into_owned()
+    };
+    (
+        field(["to", "to"]),
+        field(["su", "subject"]),
+        field(["body", "body"]),
+    )
+}
+
+// REP-S1 — the account, the amounts and the currency are masked; what was done, when and why
+// it was refused is not.
+#[tokio::test]
+async fn rep_s1_names_and_amounts_are_masked_in_the_log() {
+    let folder = tempfile::tempdir().expect("folder");
+    logged(folder.path(), || {
+        tracing::info!(target: BACKEND, name = %"PEA Phil", "creating account");
+        tracing::info!(target: BACKEND, amount = 12_450_000_000_i64, "record_deposit");
+        tracing::error!(target: BACKEND, err = r#"InsufficientCash { currency: "EUR", balance: 12450000000 }"#, "withdrawal refused");
+    });
+    let email_opener = Arc::new(FakeEmailOpener::default());
+    let uc = use_case(folder.path(), &email_opener);
+
+    let report = uc.report(&request(""));
+
+    assert_eq!(report.build, "Folioneer 0.29.0 Alpha");
+    assert_eq!(report.system, "Windows 11");
+    assert!(report.has_log);
+    // REP-014 — a time alone for today's line, then the level, the text and the values.
+    let after_time: Vec<&str> = report
+        .log_lines
+        .iter()
+        .map(|line| line.split_once("  ").expect("a time").1)
+        .collect();
+    assert_eq!(
+        after_time,
+        [
+            "INFO  creating account  name=Pxxxxxxxxx",
+            "INFO  record_deposit  amount=xxxxxxxxxx",
+            "ERROR withdrawal refused  InsufficientCash  currency=Exxxxxxxxx  balance=xxxxxxxxxx",
+        ]
+    );
+    assert_eq!(
+        report.log_lines[0]
+            .split_once("  ")
+            .expect("a time")
+            .0
+            .len(),
+        8
+    );
+
+    // REP-022, REP-S9 — shown on purpose.
+    let shown = uc.report(&ReportRequest {
+        masked: false,
+        ..request("")
+    });
+    assert!(shown.log_lines[0].ends_with("name=PEA Phil"));
+    assert!(shown.log_lines[1].ends_with("amount=12450000000"));
+    uc.send(
+        &ReportRequest {
+            masked: false,
+            ..request("text")
+        },
+        EmailPlace::Gmail,
+    )
+    .await
+    .expect("sent");
+    let body = read_email(&email_opener.opened.lock().unwrap()[0]).2;
+    assert!(body.contains("name=PEA Phil"));
+}
+
+// REP-014 — a line of another day tells its date.
+#[test]
+fn rep_014_a_line_of_another_day_tells_its_date() {
+    let line = LogLine {
+        at: Utc::now(),
+        level: "WARN".to_string(),
+        target: BACKEND.to_string(),
+        text: "late".to_string(),
+        values: Vec::new(),
+    };
+    let today = line.at.with_timezone(&Local).date_naive();
+    assert!(!written(&line, true, today).starts_with(&today.to_string()));
+    let tomorrow = today + Duration::days(1);
+    assert!(written(&line, true, tomorrow).starts_with(&format!("{today} ")));
+}
+
+// REP-S2, REP-S10, REP-033, REP-035, REP-036 — wherever it opens, the email is addressed, its subject names the build alone, and
+// its body is the message copied and the lines shown, whatever was logged since.
+#[tokio::test]
+async fn rep_s2_the_email_holds_what_was_shown() {
+    let folder = tempfile::tempdir().expect("folder");
+    logged(folder.path(), || {
+        tracing::info!(target: BACKEND, name = %"PEA & Phil", "creating account");
+    });
+    let email_opener = Arc::new(FakeEmailOpener::default());
+    let uc = use_case(folder.path(), &email_opener);
+    let shown = uc.report(&request(""));
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    logged(folder.path(), || {
+        tracing::info!(target: BACKEND, "after the report was shown");
+    });
+    let asked = ReportRequest {
+        as_of: Some(shown.as_of),
+        ..request("Rien ne s'est passé & 100 % gris ?\nDeux fois.")
+    };
+
+    let copied = uc.message(&asked).expect("message");
+    for place in EmailPlace::ALL {
+        uc.send(&asked, place).await.expect("sent");
+    }
+
+    assert_eq!(
+        copied,
+        format!(
+            "Rien ne s'est passé & 100 % gris ?\nDeux fois.\n\nFolioneer 0.29.0 Alpha · Windows 11\n\n{}",
+            shown.log_lines.join("\n")
+        )
+    );
+    let opened = email_opener.opened.lock().unwrap();
+    for (link, start) in opened.iter().zip([
+        "https://mail.google.com/mail/?view=cm&",
+        "https://outlook.live.com/mail/0/deeplink/compose?",
+        "mailto:contact@folioneer.com?",
+    ]) {
+        assert!(link.starts_with(start), "{link}");
+        let (address, subject, body) = read_email(link);
+        assert_eq!(address, "contact@folioneer.com");
+        assert_eq!(subject, "Folioneer 0.29.0 Alpha");
+        assert_eq!(body, copied.replace('\n', "\r\n"));
+        assert!(!link.contains([' ', '\n', '"']));
+    }
+    assert_eq!(opened.len(), 3);
+}
+
+// REP-012 — no text, or one over its limit, is neither copied nor sent.
+#[tokio::test]
+async fn rep_012_a_report_without_a_text_is_refused() {
+    let folder = tempfile::tempdir().expect("folder");
+    let email_opener = Arc::new(FakeEmailOpener::default());
+    let uc = use_case(folder.path(), &email_opener);
+    for (text, refused) in [
+        (" \n\t".to_string(), ProblemReportError::EmptyText),
+        ("é".repeat(1_001), ProblemReportError::TextTooLong),
+    ] {
+        assert_eq!(uc.message(&request(&text)), Err(refused.clone()));
+        assert_eq!(
+            uc.send(&request(&text), EmailPlace::Gmail).await,
+            Err(refused)
+        );
+    }
+    assert_eq!(email_opener.times_opened(), 0);
+    assert!(uc.message(&request(&"e".repeat(1_000))).is_ok());
+}
+
+// REP-S5, REP-030, REP-031 — the whole text leaves, the oldest lines give way to it.
+#[tokio::test]
+async fn rep_s5_the_oldest_lines_give_way_to_a_long_text() {
+    let folder = tempfile::tempdir().expect("folder");
+    logged(folder.path(), || {
+        for number in 0..10 {
+            tracing::info!(target: BACKEND, number, "a line of the log, long enough to count in the email");
+        }
+    });
+    let email_opener = Arc::new(FakeEmailOpener::default());
+    let uc = use_case(folder.path(), &email_opener);
+    let short = uc.report(&request("short"));
+    let long = request(&"e".repeat(1_000));
+
+    let report = uc.report(&long);
+    for place in EmailPlace::ALL {
+        uc.send(&long, place).await.expect("sent");
+    }
+
+    assert!(!report.log_lines.is_empty() && report.log_lines.len() < short.log_lines.len());
+    assert_eq!(report.log_lines.last(), short.log_lines.last());
+    assert!(report.has_log);
+    let opened = email_opener.opened.lock().unwrap();
+    for link in opened.iter() {
+        assert!(link.len() <= 2_000, "{}", link.len());
+        assert!(read_email(link).2.starts_with(&long.text));
+    }
+}
+
+// REP-S6, REP-032 — a text that fills the email alone opens nothing, and is copied whole.
+#[tokio::test]
+async fn rep_s6_a_text_too_long_once_encoded_is_copied_instead() {
+    let folder = tempfile::tempdir().expect("folder");
+    logged(folder.path(), || {
+        tracing::info!(target: BACKEND, "a line");
+    });
+    let email_opener = Arc::new(FakeEmailOpener::default());
+    let uc = use_case(folder.path(), &email_opener);
+    let greek = request(&"ω".repeat(900));
+
+    assert_eq!(
+        uc.send(&greek, EmailPlace::Gmail).await,
+        Err(ProblemReportError::NotOpened)
+    );
+    assert_eq!(email_opener.times_opened(), 0);
+    let copied = uc.message(&greek).expect("message");
+    assert!(copied.starts_with(&greek.text));
+    assert!(!copied.contains("a line"));
+}
+
+// REP-S7, REP-013 — without a log, the report says so and still leaves.
+#[tokio::test]
+async fn rep_s7_a_report_leaves_without_the_log() {
+    let folder = tempfile::tempdir().expect("folder");
+    let email_opener = Arc::new(FakeEmailOpener::default());
+    let uc = use_case(folder.path(), &email_opener);
+
+    let report = uc.report(&request("text"));
+    uc.send(&request("text"), EmailPlace::Gmail)
+        .await
+        .expect("sent");
+
+    assert!(!report.has_log && report.log_lines.is_empty());
+    let body = read_email(&email_opener.opened.lock().unwrap()[0]).2;
+    assert!(body.ends_with("\r\n\r\nThe log could not be read."));
+
+    // A log that only says what is on screen holds nothing to report.
+    logged(folder.path(), || {
+        tracing::info!(target: crate::core::logger::FRONTEND, "[Page] mounted");
+    });
+    assert!(!uc.report(&request("text")).has_log);
+}
+
+// REP-014, REP-033 — shown before midnight and sent after it, the lines are those shown.
+#[test]
+fn rep_033_the_lines_shown_before_midnight_are_those_sent() {
+    let folder = tempfile::tempdir().expect("folder");
+    let written = chrono::Local::now() - Duration::days(1);
+    std::fs::write(
+        folder.path().join("lines.jsonl"),
+        format!(
+            r#"{{"at":"{}","level":"INFO","target":"{BACKEND}","text":"a line","values":[]}}"#,
+            written.to_rfc3339()
+        ),
+    )
+    .expect("written");
+    let uc = use_case(folder.path(), &Arc::new(FakeEmailOpener::default()));
+
+    let sent = uc.report(&ReportRequest {
+        as_of: Some(written.to_utc()),
+        ..request("text")
+    });
+
+    assert_eq!(
+        sent.log_lines,
+        [format!("{}  INFO  a line", written.format("%H:%M:%S"))]
+    );
+}
+
+// REP-034 — the computer could not open it: told, and the message can still be copied.
+#[tokio::test]
+async fn rep_034_an_email_not_opened_is_told() {
+    let folder = tempfile::tempdir().expect("folder");
+    let email_opener = Arc::new(FakeEmailOpener {
+        missing: true,
+        ..FakeEmailOpener::default()
+    });
+    let uc = use_case(folder.path(), &email_opener);
+
+    assert_eq!(
+        uc.send(&request("text"), EmailPlace::Gmail).await,
+        Err(ProblemReportError::NotOpened)
+    );
+    assert!(uc.message(&request("text")).is_ok());
+}
+
+// UPD-030 — a build of no channel is named by its version alone.
+#[test]
+fn a_build_of_no_channel_is_its_version() {
+    assert_eq!(build_name("1.0.0", None), "Folioneer 1.0.0");
+    assert!(!system_name().is_empty());
+}

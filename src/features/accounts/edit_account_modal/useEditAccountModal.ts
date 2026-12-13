@@ -96,10 +96,10 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
         setLastSaved(result.data);
         return true;
       }
-      logger.warn(`[useEditAccountModal] ${what} refused`, { code: result.error.code });
+      logger.warn("[useEditAccountModal] refused", { what, code: result.error.code });
       setError(messageOf(result.error));
     } catch (err) {
-      logger.error(`[useEditAccountModal] ${what} threw`, { err });
+      logger.error("[useEditAccountModal] threw", { what, err });
       setError(messageOf(null));
     } finally {
       setIsSubmitting(false);

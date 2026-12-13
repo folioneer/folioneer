@@ -16,13 +16,16 @@ use crate::context::asset::AssetService;
 use crate::core::{SideEffectEventBus, BACKEND};
 use anyhow::Context;
 use std::{fs, sync::Arc};
-use tracing_subscriber::{fmt, prelude::*, EnvFilter};
+use tracing_subscriber::{filter::LevelFilter, fmt, prelude::*, EnvFilter};
 
 /// The agent connection: an interface beside the window, reached through a bridge (AGT).
 mod agent_connection;
 /// The Tauri shell: window, commands, updater (feature `app`).
 #[cfg(feature = "app")]
 mod app;
+/// The folders of this run of the window.
+#[cfg(feature = "app")]
+mod app_folders;
 /// The command line: an interface beside the window, calling the same use cases (CLI).
 mod command_line;
 /// DDD Bounded Contexts
@@ -153,7 +156,8 @@ pub(crate) fn initialize_tracing(log_dir: &std::path::Path) -> anyhow::Result<()
     initialize_tracing_to(log_dir, true)
 }
 
-/// Initialize tracing: append to `app.log`, and to stderr when `echo_to_stderr`.
+/// Initialize tracing: append to `app.log` and to the lines a problem report reads
+/// (REP-010), and to stderr when `echo_to_stderr`.
 fn initialize_tracing_to(log_dir: &std::path::Path, echo_to_stderr: bool) -> anyhow::Result<()> {
     let log_file = log_dir.join("app.log");
 
@@ -163,14 +167,29 @@ fn initialize_tracing_to(log_dir: &std::path::Path, echo_to_stderr: bool) -> any
         .open(&log_file)
         .with_context(|| "Failed to open log file")?;
 
+    let chosen_level = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let (report_lines, not_kept) = match core::log_lines::LogLinesLayer::open(log_dir) {
+        Ok(layer) => (Some(layer), None),
+        Err(error) => (None, Some(error)),
+    };
+
+    // REP-010 — `RUST_LOG` sets what `app.log` holds, never what a report does.
     tracing_subscriber::registry()
-        .with(fmt::layer().with_ansi(false).with_writer(file))
-        .with(echo_to_stderr.then(|| fmt::layer().with_writer(std::io::stderr)))
-        .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with(
+            fmt::layer()
+                .with_ansi(false)
+                .with_writer(file)
+                .and_then(echo_to_stderr.then(|| fmt::layer().with_writer(std::io::stderr)))
+                .with_filter(chosen_level),
+        )
+        .with(report_lines.with_filter(LevelFilter::INFO))
         .try_init()
         .with_context(|| "Failed to install the tracing subscriber")?;
 
-    tracing::trace!(target: BACKEND, "Logging initialized. Log file: {}", log_file.display());
+    if let Some(error) = not_kept {
+        tracing::warn!(target: BACKEND, err = ?error.kind(), "the lines of a problem report are not kept");
+    }
+    tracing::trace!(target: BACKEND, path = %log_file.display(), "Logging initialized");
     Ok(())
 }
 

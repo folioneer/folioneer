@@ -1,0 +1,161 @@
+import { Check, Copy } from "lucide-react";
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { logger } from "@/lib/logger";
+import { Button } from "@/ui/components";
+import { CheckboxField, TextareaField } from "@/ui/components/field";
+import { Dialog } from "@/ui/components/modal/Dialog";
+import { useProblemReport } from "./useProblemReport";
+
+/** REP-012 — the longest text the core takes. */
+const LONGEST_TEXT = 1_000;
+
+interface ProblemReportDialogProps {
+  onClose: () => void;
+}
+
+/**
+ * REP, #1031 (the validated mock) — a problem or an opinion, with all that is added to it
+ * shown, opened where the user reads their email (REP-036) or copied. Mounted while it is open: each opening
+ * starts a new report, masked (REP-022).
+ */
+export function ProblemReportDialog({ onClose }: ProblemReportDialogProps) {
+  const { t } = useTranslation();
+  const { text, setText, masked, setMasked, report, outcome, canLeave, copy, send } =
+    useProblemReport();
+  const failure = outcome === null || outcome === "copied" || outcome === "opened" ? null : outcome;
+
+  useEffect(() => {
+    logger.info("[ProblemReportDialog] mounted");
+  }, []);
+
+  return (
+    <Dialog
+      id="problem-report-dialog"
+      isOpen
+      onClose={onClose}
+      maxWidth="max-w-xl"
+      title={t("problem_report.title")}
+      actions={
+        <div className="flex w-full flex-col gap-3">
+          <p id="problem-report-places" className="text-sm font-medium text-m3-on-surface">
+            {t("problem_report.send_with")}
+          </p>
+          <fieldset
+            aria-labelledby="problem-report-places"
+            className="flex w-full flex-wrap items-center gap-2"
+          >
+            <Button
+              id="problem-report-gmail"
+              disabled={!canLeave}
+              onClick={() => void send("Gmail")}
+            >
+              {t("problem_report.gmail")}
+            </Button>
+            <Button
+              id="problem-report-outlook"
+              disabled={!canLeave}
+              onClick={() => void send("OutlookCom")}
+            >
+              {t("problem_report.outlook")}
+            </Button>
+            <Button
+              id="problem-report-email-program"
+              disabled={!canLeave}
+              onClick={() => void send("EmailProgram")}
+            >
+              {t("problem_report.email_program")}
+            </Button>
+          </fieldset>
+          <Button
+            id="problem-report-copy"
+            variant="outline"
+            className="self-start"
+            disabled={!canLeave}
+            icon={
+              outcome === "copied" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />
+            }
+            onClick={() => void copy()}
+          >
+            {outcome === "copied" ? t("problem_report.copied") : t("problem_report.copy")}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <TextareaField
+          id="problem-report-text"
+          label={t("problem_report.text")}
+          placeholder={t("problem_report.placeholder")}
+          rows={4}
+          maxLength={LONGEST_TEXT}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        {report && (
+          <div className="flex flex-col gap-2 rounded-2xl bg-m3-surface-container p-4">
+            <p className="text-sm font-medium text-m3-on-surface">{t("problem_report.added")}</p>
+            <p id="problem-report-build" className="text-sm">
+              {report.build} · {report.system}
+            </p>
+            {report.has_log ? (
+              <>
+                {report.log_lines.length > 0 && (
+                  <pre
+                    id="problem-report-log"
+                    className="rounded-xl bg-m3-surface-container-highest p-3 font-mono text-xs text-m3-on-surface"
+                  >
+                    {/* All that is sent shows: a long line goes on under its text. */}
+                    {report.log_lines.map((line, index) => (
+                      <span
+                        // biome-ignore lint/suspicious/noArrayIndexKey: two lines may be alike, and none moves
+                        key={index}
+                        className="block whitespace-pre-wrap break-words pl-[16ch] -indent-[16ch]"
+                      >
+                        {line}
+                      </span>
+                    ))}
+                  </pre>
+                )}
+                <CheckboxField
+                  id="problem-report-mask"
+                  label={t("problem_report.mask")}
+                  description={masked ? t("problem_report.masked") : t("problem_report.shown")}
+                  checked={masked}
+                  onChange={setMasked}
+                />
+              </>
+            ) : (
+              <p id="problem-report-no-log" className="text-sm">
+                {t("problem_report.no_log")}
+              </p>
+            )}
+          </div>
+        )}
+        {failure && (
+          <p id="problem-report-error" className="text-sm text-m3-error" role="alert">
+            {t(`problem_report.error.${failure}`)}
+          </p>
+        )}
+        <p
+          id="problem-report-hint"
+          role="status"
+          className={outcome === "opened" ? "text-sm text-m3-on-surface" : "text-xs"}
+        >
+          {outcome === "opened" ? t("problem_report.opened") : t("problem_report.you_send")}
+        </p>
+        {report && (
+          <p className="text-sm">
+            {t("problem_report.recipient")}{" "}
+            <span
+              id="problem-report-recipient"
+              className="select-all font-medium text-m3-on-surface"
+            >
+              {report.recipient}
+            </span>
+          </p>
+        )}
+      </div>
+    </Dialog>
+  );
+}

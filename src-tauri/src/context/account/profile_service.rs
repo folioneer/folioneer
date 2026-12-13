@@ -13,7 +13,7 @@ pub struct ProfileService {
 }
 
 fn database(what: &str, e: anyhow::Error) -> AccountError {
-    tracing::error!(target: BACKEND, err = ?e, "{what}: repository failure");
+    tracing::error!(target: BACKEND, read = what, err = ?e, "profiles: repository failure");
     AccountError::DatabaseError
 }
 

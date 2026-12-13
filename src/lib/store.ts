@@ -61,7 +61,7 @@ interface AppState {
   priceFetch: { active: boolean; done: number; total: number };
   // MKT-211 — whether this build has an External provider; read before the router mounts.
   hasExternalProvider: boolean;
-  // UPD-030/031 — the distribution channel this build belongs to; null for the public build.
+  // UPD-030 — the distribution channel this build belongs to; null for a build of none.
   distributionChannel: string | null;
   // GPF-011 / FXR-128 — the portfolio's reference currency; new-account and new-asset forms
   // preselect it. EUR until it is read (FXR-122).

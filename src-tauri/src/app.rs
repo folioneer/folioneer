@@ -5,6 +5,7 @@ use crate::agent_connection::connections::AgentConnections;
 use crate::agent_connection::gate::AgentGate;
 use crate::agent_connection::restore::ServedAgents;
 use crate::agent_connection::tools::AgentTools;
+use crate::app_folders::create_app_dirs;
 use crate::context::account::AccountService;
 use crate::context::account_import::{
     built_in_presets, AccountImportService, FsImportMapperStore, SqliteMapperChoiceRepository,
@@ -44,6 +45,7 @@ use crate::use_cases::price_fetch_failures::PriceFetchFailuresUseCase;
 use crate::use_cases::price_freshness::PriceFreshnessUseCase;
 use crate::use_cases::price_history_backfill::PriceHistoryBackfillUseCase;
 use crate::use_cases::price_provider_choice::{FetchScheduleFollower, PriceProviderChoiceUseCase};
+use crate::use_cases::problem_report;
 use crate::use_cases::rate_history_backfill::RateHistoryBackfillUseCase;
 use crate::use_cases::rate_refresh::RateRefreshUseCase;
 use crate::use_cases::scheduled_fetch::{
@@ -59,9 +61,8 @@ use crate::use_cases::shared::price_fetch_log::{
 };
 use crate::use_cases::transfer::TransferUseCase;
 use crate::use_cases::update_checker::UpdateState;
-use crate::{extensions, shared, AppState};
-use anyhow::Context;
-use std::{fs, path::PathBuf, sync::Arc};
+use crate::{extensions, AppState};
+use std::{path::PathBuf, sync::Arc};
 use tauri::{Emitter, Manager};
 use tauri_specta::Event as _;
 
@@ -108,6 +109,8 @@ pub fn run() {
             crate::initialize_tracing(&dirs.log_dir)?;
             tracing::info!(target: BACKEND, "Initializing application backend");
             tracing::trace!(target: BACKEND, data_dir = ?dirs.local_data_dir, log_dir = ?dirs.log_dir, "Application directories");
+            // REP — before the portfolio is opened: the report needs none of it.
+            app_handle.manage(Arc::new(problem_report::of_this_computer(&dirs.log_dir)));
 
             // CLI-030 — the window owns the portfolio while it runs: a command-line write
             // finding the lock held refuses. Held until the process ends.
@@ -595,46 +598,9 @@ impl FetchScheduleFollower for ScheduleFollowsChoice {
     }
 }
 
-/// Application directory paths resolved at startup.
-#[derive(Debug, Clone)]
-struct AppDirectories {
-    /// Path to the app-scoped local data directory (database location).
-    local_data_dir: PathBuf,
-    /// Path to the app-scoped log directory (log file location).
-    log_dir: PathBuf,
-}
-
 /// The data folder lock this window holds for as long as it runs (CLI-030).
 // Held only for its release when the window's process ends; never read.
 struct HeldWindowLock(#[allow(dead_code)] WindowLock);
-
-fn create_app_dirs(app: &tauri::AppHandle) -> anyhow::Result<AppDirectories> {
-    use shared::infrastructure::{app_directories, e2e_run};
-
-    // A debug build keeps its data and logs in development folders of its own; an E2E
-    // run injects an isolated data folder so each run starts from a clean database.
-    // Only a release build opens the installed application's folders.
-    let (local_data_dir, log_dir) = if cfg!(debug_assertions) {
-        app_directories::development_directories(e2e_run::e2e_data_dir())
-            .with_context(|| "Failed to get the development directories")?
-    } else {
-        let path_resolver = app.path();
-        let local_data_dir = path_resolver
-            .app_local_data_dir()
-            .with_context(|| "Failed to get app local data directory")?;
-        let log_dir = path_resolver
-            .app_log_dir()
-            .with_context(|| "Failed to get app log directory")?;
-        (local_data_dir, log_dir)
-    };
-    fs::create_dir_all(&local_data_dir).with_context(|| "Failed to create data directory")?;
-    fs::create_dir_all(&log_dir).with_context(|| "Failed to create log directory")?;
-
-    Ok(AppDirectories {
-        local_data_dir,
-        log_dir,
-    })
-}
 
 #[cfg(test)]
 #[path = "app_tests.rs"]

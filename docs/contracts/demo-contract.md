@@ -31,7 +31,8 @@ sessions, answered or ended once the demo is left (DEM-032A). Still answered: th
 settings — the External provider, the scheduled fetch, AI agents allowed (DEM-023,
 DEM-031) —, a fetch under the `Launch` trigger, which an External provider just chosen
 starts for the user's portfolio (MKT-218), the first steps, read from the user's portfolio
-(`get_first_steps`, FST-021), and the copies kept on this computer (`get_kept_copies`, DEM-016). An AI agent's call is refused with the same code
+(`get_first_steps`, FST-021), the copies kept on this computer (`get_kept_copies`, DEM-016), and the problem report
+(`get_problem_report`, `get_problem_report_message`, `send_problem_report`, REP-011). An AI agent's call is refused with the same code
 (DEM-032).
 
 ---
@@ -72,6 +73,7 @@ enum DemoRefusal {
 
 ## Changelog
 
+- 2026-12-13 — #1031 (REP-011): the three commands of the problem report are answered while the demo is open.
 - 2026-12-13 — #508 (DEM-016, DEM-022): `get_kept_copies` is answered while the demo is open; `save_backup`, `compare_restore` and `restore_portfolio` are refused.
 - 2026-12-12 — #1080: the settings still answered no longer name sync. No signature changed.
 - 2026-12-06 — #1030 (FST-021): `get_first_steps` is still answered while the demo is open, from the user's portfolio.

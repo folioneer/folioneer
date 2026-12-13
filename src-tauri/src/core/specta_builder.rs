@@ -8,8 +8,8 @@ use crate::{
         archive_asset, asset_price_fetch, asset_web_lookup, backup, capabilities, csv_import,
         data_export, delete_asset, fee_generation, first_steps, global_performance,
         holding_transaction, price_fetch_failures, price_freshness, price_history_backfill,
-        price_provider_choice, rate_history_backfill, rate_refresh, scheduled_fetch,
-        share_exchange, transfer, update_checker,
+        price_provider_choice, problem_report, rate_history_backfill, rate_refresh,
+        scheduled_fetch, share_exchange, transfer, update_checker,
     },
 };
 
@@ -267,6 +267,9 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             backup::get_kept_copies,
             backup::compare_restore,
             backup::restore_portfolio,
+            problem_report::get_problem_report,
+            problem_report::get_problem_report_message,
+            problem_report::send_problem_report,
             demo::get_demo_state,
             demo::open_demo,
             demo::leave_demo,

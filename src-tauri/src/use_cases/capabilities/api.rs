@@ -15,7 +15,7 @@ pub struct Capabilities {
     /// offers none of them (MKT-212).
     pub external_provider: bool,
     /// The distribution channel this build belongs to, shown beside its version;
-    /// `None` for the public build (UPD-030).
+    /// `None` for a build of none (UPD-030).
     pub distribution_channel: Option<String>,
 }
 
@@ -53,8 +53,8 @@ mod tests {
         assert!(private.external_provider);
         assert_eq!(private.distribution_channel.as_deref(), Some("private"));
 
-        let public = Capabilities::of(false, None);
-        assert!(!public.external_provider);
-        assert_eq!(public.distribution_channel, None);
+        let of_none = Capabilities::of(false, None);
+        assert!(!of_none.external_provider);
+        assert_eq!(of_none.distribution_channel, None);
     }
 }

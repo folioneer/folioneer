@@ -108,7 +108,7 @@ impl Database {
             }
         }
 
-        tracing::trace!(target: BACKEND, "Connecting to database: {}", db_path.to_string_lossy());
+        tracing::trace!(target: BACKEND, path = %db_path.display(), "Connecting to database");
 
         // WAL + busy_timeout: the OS-scheduled headless run (SPF-020/023) can
         // execute while the interactive app holds the same database — WAL lets

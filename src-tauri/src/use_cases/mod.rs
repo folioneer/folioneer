@@ -46,6 +46,8 @@ pub mod price_freshness;
 pub mod price_history_backfill;
 /// The External provider chosen on this computer (MKT-214).
 pub mod price_provider_choice;
+/// Problem report (REP): what a user tells the maintainer, handed to their email program.
+pub mod problem_report;
 /// An account moved into another profile, checked against the profiles (PFL-031).
 pub mod profile_move;
 /// Every profile with its own figures, never added across profiles (PFL-055).

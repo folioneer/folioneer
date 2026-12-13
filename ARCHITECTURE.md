@@ -25,13 +25,13 @@ use_cases/shared/    what use cases share (Global Value, the account summaries, 
 core/                legacy shared bucket: db.rs, portfolio_copy.rs (the copy at each change of version),
                      portfolio_store.rs (the portfolio saved and replaced whole), portfolio_candidate.rs (what may
                      replace it, checked apart),
-                     event_bus/ (Event enum), logger.rs,
+                     event_bus/ (Event enum), logger.rs, log_lines.rs (the log a problem report reads),
                      specta_builder.rs (the command registry), cash.rs
 shared/              gold shared code: domain/ (amount.rs, quantity.rs; name.rs, whether two names are one),
                      infrastructure/ (app_directories, container, e2e_run, http, scheduler/, uow, window_lock)
 lib.rs               the crate root: modules, the headless entry, tracing — the application core
 app.rs               the Tauri shell (feature `app`, B46): wires services, use cases and dispatchers
-                     into the window
+                     into the window; app_folders.rs, the folders of its run
 command_line/        the command line (CLI): an interface beside the shell, calling the same use cases without a window
 demo/                the demo (DEM, ADR-026): its dataset, its read-only database, the switch (`in_portfolio!`)
                      every read command goes through, and the guard listing what runs while it is open

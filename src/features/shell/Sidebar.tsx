@@ -1,5 +1,5 @@
 import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
-import { Info, Menu, Settings, X } from "lucide-react";
+import { Info, Menu, MessageSquareWarning, Settings, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -10,6 +10,7 @@ import { logger } from "@/lib/logger";
 import { patchModalSearch } from "@/lib/modalSearch";
 import { useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components";
+import { NavigationItem } from "@/ui/components/navigation/NavigationItem";
 import { BrandMark } from "./BrandMark";
 import { FIRST_STEPS_NAV_ITEM, NAV_ITEMS, PROFILES_NAV_ITEM } from "./navItems";
 import { SidebarVersion } from "./SidebarVersion";
@@ -132,32 +133,34 @@ export function Sidebar({ isOpen, toggleDrawer }: SidebarProps) {
           );
         })}
 
-        <button
-          type="button"
+        <NavigationItem
           id="nav-about"
+          icon={Info}
+          label={t("nav.about")}
+          isOpen={isOpen}
           onClick={() => setAboutOpen(true)}
-          aria-label={t("nav.about")}
-          className={`w-full m3-navigation-item ${!isOpen && "justify-center px-0"}`}
-        >
-          <Info size={24} />
-          {isOpen && <span>{t("nav.about")}</span>}
-        </button>
+        />
       </nav>
 
-      <nav aria-label={t("nav.settings")} className="px-3 pb-2">
-        <button
-          type="button"
+      <nav aria-label={t("nav.settings")} className="px-3 pb-2 space-y-1">
+        <NavigationItem
+          id="nav-problem-report"
+          icon={MessageSquareWarning}
+          label={t("problem_report.action")}
+          isOpen={isOpen}
+          onClick={() => patchModalSearch(navigate, { modal: "problem-report" })}
+        />
+        <NavigationItem
           id="nav-settings"
+          icon={Settings}
+          label={t("nav.settings")}
+          isOpen={isOpen}
+          isActive={settingsOpen}
           onClick={() => {
             setSettingsSection(undefined);
             setSettingsOpen(true);
           }}
-          aria-label={t("nav.settings")}
-          className={`w-full m3-navigation-item ${settingsOpen ? "m3-navigation-item-active" : ""} ${!isOpen && "justify-center px-0"}`}
-        >
-          <Settings size={24} />
-          {isOpen && <span>{t("nav.settings")}</span>}
-        </button>
+        />
       </nav>
 
       <SidebarVersion

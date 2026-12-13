@@ -250,7 +250,7 @@ enum PriceFetchFailureReason {
 ```rust
 struct Capabilities {
     external_provider: bool, // whether an External provider is chosen on this computer (MKT-211)
-    distribution_channel: Option<String>, // the distribution channel the build belongs to, shown beside its version (UPD-030); None for the public build
+    distribution_channel: Option<String>, // the distribution channel the build belongs to, shown beside its version (UPD-030); None for a build of none
 }
 ```
 
@@ -409,6 +409,7 @@ struct AssetClassDefault {
 
 ## Changelog
 
+- 2026-12-13 — #1031 (UPD-030): the public build belongs to the alpha; `distribution_channel` is `None` only for a build of no channel. No signature changed.
 - 2026-12-12 — #1080: the rules of multi-device sync leave this contract. No signature changed.
 - 2026-12-12 — #1077: sync leaves the window — the `SyncCompleted` event is removed.
 - 2026-11-08 — #766 (PFL-050): `get_price_freshness` and the price movement report read the accounts of the profile in use. No signature changed.
