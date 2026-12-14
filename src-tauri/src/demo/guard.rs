@@ -155,7 +155,13 @@ mod tests {
     #[test]
     fn dem_022_an_export_is_refused() {
         assert!(!allowed_while_open("export_portfolio", &json!({})));
-        for command in ["save_backup", "compare_restore", "restore_portfolio"] {
+        for command in [
+            "pick_export_folder",
+            "pick_backup_file",
+            "save_backup",
+            "compare_restore",
+            "restore_portfolio",
+        ] {
             assert!(!allowed_while_open(command, &json!({})), "{command}");
         }
         // DEM-016 — the copies kept on this computer are listed all the same.

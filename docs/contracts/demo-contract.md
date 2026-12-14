@@ -26,7 +26,7 @@ Traceability:
 computer alone (the guard's lists, `demo/guard.rs`). Refused: what records, corrects or removes
 (DEM-020), with the previews and draft checks that prepare it; a refresh or a backfill asked in
 the demo (DEM-021); an export, a backup saved or
-restored (DEM-022); the profile in use (DEM-023A); an AI agent's asks and
+restored, with the pickers of their folder and file (DEM-022); the profile in use (DEM-023A); an AI agent's asks and
 sessions, answered or ended once the demo is left (DEM-032A). Still answered: this computer's
 settings — the External provider, the scheduled fetch, AI agents allowed (DEM-023,
 DEM-031) —, a fetch under the `Launch` trigger, which an External provider just chosen
@@ -76,6 +76,7 @@ enum DemoRefusal {
 
 ## Changelog
 
+- 2026-12-14 — #656 (DEM-022): `pick_export_folder` and `pick_backup_file` are refused while the demo is open.
 - 2026-12-14 — #1144 (UPD-047): `get_failed_update` and `forget_failed_update` are still answered in the demo.
 - 2026-12-14 — #1125 (UPD-047): `get_restored_at_start` and `forget_restored_at_start` are still answered in the demo.
 - 2026-12-13 — #1031 (REP-011): the three commands of the problem report are answered while the demo is open.

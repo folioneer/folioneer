@@ -1,4 +1,3 @@
-import { open } from "@tauri-apps/plugin-dialog";
 import {
   type AccountError,
   type AgentConnectionError,
@@ -61,7 +60,7 @@ export async function getScheduledFetchStatus(): Promise<
 
 // #509, #508 (the validated mocks) — the folder an export or a backup is written into; `null` when the picker is closed.
 export async function pickExportFolder(): Promise<string | null> {
-  return await open({ directory: true, multiple: false });
+  return await commands.pickExportFolder();
 }
 
 // EXP-011 to EXP-016 — writes every account, asset, transaction and price into `folder`.
@@ -72,13 +71,9 @@ export async function exportPortfolio(
   return await commands.exportPortfolio(format, folder);
 }
 
-// #508 (the validated mock) — the backup file to restore; `null` when the picker is closed.
-export async function pickBackupFile(extensionLabel: string): Promise<string | null> {
-  return await open({
-    directory: false,
-    multiple: false,
-    filters: [{ name: extensionLabel, extensions: ["folioneer"] }],
-  });
+// #508 (the validated mock) — the backup file to restore, its kind named `kind`; `null` when the picker is closed.
+export async function pickBackupFile(kind: string): Promise<string | null> {
+  return await commands.pickBackupFile(kind);
 }
 
 // BAK-010 to BAK-013 — saves the whole portfolio to one file in `folder`.

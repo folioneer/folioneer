@@ -7,7 +7,7 @@ use specta::Type;
 #[derive(Debug, thiserror::Error, Serialize, Type, Clone, PartialEq)]
 #[serde(tag = "code")]
 pub enum DataExportError {
-    /// EXP-015 — the chosen folder does not exist or is not a folder.
+    /// EXP-015 — the chosen folder does not exist, is not a folder, or is not the one picked.
     #[error("The chosen folder is not available")]
     FolderUnavailable,
     /// EXP-015 — writing failed (a folder that cannot be written, a full disk); nothing of

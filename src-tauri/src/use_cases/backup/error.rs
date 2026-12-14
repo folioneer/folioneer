@@ -8,14 +8,14 @@ use specta::Type;
 #[derive(Debug, thiserror::Error, Serialize, Type, Clone, PartialEq)]
 #[serde(tag = "code")]
 pub enum BackupError {
-    /// BAK-013 — the chosen folder does not exist or is not a folder.
+    /// BAK-013 — the chosen folder does not exist, is not a folder, or is not the one picked.
     #[error("The chosen folder is not available")]
     FolderUnavailable,
     /// BAK-013 — writing failed; nothing of the backup is left behind.
     #[error("The backup could not be written")]
     WriteFailed,
-    /// BAK-022 — what is restored cannot be read, is not a whole portfolio, or cannot be
-    /// brought up to date.
+    /// BAK-022 — what is restored cannot be read, is not a whole portfolio, cannot be brought
+    /// up to date, or is a file the user did not pick.
     #[error("What is restored cannot be read as a whole portfolio")]
     Unreadable,
     /// BAK-022 — it holds data a newer version wrote that this one does not know.

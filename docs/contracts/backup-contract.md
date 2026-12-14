@@ -11,6 +11,7 @@
 
 | Command                    | Args                    | Return                    | Errors                                                                                                                                                                                                                                              |
 | -------------------------- | ----------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pick_backup_file`         | `kind: String`          | `Option<String>`          | _(infallible — `None` when the user closes the picker, or when what was picked has no path: logged)_                                                                                                                                                |
 | `save_backup`              | `folder: String`        | `BackupReport`            | `FolderUnavailable` (BAK-013), `WriteFailed` (BAK-013)                                                                                                                                                                                              |
 | `get_kept_copies`          | —                       | `Vec<KeptCopy>`           | `DatabaseError` _(no rule — the folder of the copies cannot be listed)_                                                                                                                                                                             |
 | `compare_restore`          | `source: RestoreSource` | `RestoreComparison`       | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (BAK-023, no room to read it apart), `DatabaseError` _(no rule — the copies cannot be listed, or the portfolio in place cannot be read)_          |
@@ -23,6 +24,7 @@
 
 Traceability:
 
+- `pick_backup_file` ← BAK-020, BAK-029: the file to restore.
 - `save_backup` ← BAK-010, BAK-011 (what is in it), BAK-012 (its name), BAK-013 (complete or nothing). The portfolio then counts as saved (FST-014).
 - `get_kept_copies` ← BAK-030: the portfolios put aside, then the copies made before an update, each latest first. Answered while the demo is open (DEM-016).
 - `compare_restore` ← BAK-020 (both summaries, nothing changed), BAK-025 (an older version's data brought up to date apart), BAK-027 (the AI agents connected).
@@ -30,7 +32,7 @@ Traceability:
 - `get_offered_copy`, `read_restore_at_start`, `restore_at_start` ← UPD-040, UPD-041, BAK-029, BAK-033. Answered only while the start is refused for a portfolio too recent (UPD-040): at any other time the call itself is rejected, without a code. `restore_at_start` restarts the application, so only a refusal is answered.
 - `get_restored_at_start`, `forget_restored_at_start` ← UPD-047: the restore of such a start, until the restarted application has told it. Answered while the demo is open.
 
-The folder and the file are chosen in the system's picker by the window; closing it calls nothing. Saving, comparing and restoring are refused while the demo is open (DEM-022, `demo-contract.md`).
+The folder and the file are chosen in the system's picker, opened by `pick_export_folder` (`data-export-contract.md`) and `pick_backup_file` (`kind`: how the picker names a backup file, in the window's language); closing it calls nothing more. Only the last path picked is taken: another folder is `FolderUnavailable`, another file `Unreadable`. Both pickers open at a refused start too. Picking, saving, comparing and restoring are refused while the demo is open (DEM-022, `demo-contract.md`).
 
 ---
 
@@ -104,5 +106,6 @@ struct RestoredAtStart {            // UPD-047
 
 ## Changelog
 
+- 2026-12-14 — #656: `pick_backup_file`; `save_backup`, `compare_restore`, `restore_portfolio`, `read_restore_at_start` and `restore_at_start` take only the last path picked.
 - 2026-12-14 — #1125 (UPD-041, UPD-047, BAK-029, BAK-033): `get_offered_copy`, `read_restore_at_start`, `restore_at_start`, `get_restored_at_start`, `forget_restored_at_start`.
 - 2026-12-13 — Added by `backup` (#508): `save_backup`, `get_kept_copies`, `compare_restore`, `restore_portfolio`; the event `PortfolioRestored`.

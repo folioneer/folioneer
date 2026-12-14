@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use crate::core::logger::BACKEND;
 use crate::core::{RestoredAtStart, WayBack};
-use tauri::{AppHandle, State};
+use crate::shared::infrastructure::picked_path::PickedPaths;
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use super::at_start::{OfferedCopy, RestoreAtStartUseCase};
 use super::error::BackupError;
@@ -15,14 +16,46 @@ use super::orchestrator::{
     RestoreSource,
 };
 
-/// BAK-010 to BAK-013 — saves the whole portfolio to one file in `folder`.
+/// BAK-020, BAK-029 — the system's picker opened for the backup file to restore, its kind named
+/// `kind`: its path, or none when the user closes it. Only a file picked here is read.
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_backup_file(window: WebviewWindow, kind: String) -> Option<String> {
+    window
+        .state::<PickedPaths>()
+        .pick_backup(&window, &kind)
+        .await
+}
+
+/// Refuses a backup file that is not the last one picked; a copy kept is named by its identifier.
+fn picked_or_kept(picked: &PickedPaths, source: &RestoreSource) -> Result<(), BackupError> {
+    match source {
+        RestoreSource::File { path } => picked
+            .backup
+            .picked(path)
+            .map(|_| ())
+            .ok_or(BackupError::Unreadable),
+        RestoreSource::KeptCopy { .. } => Ok(()),
+    }
+}
+
+/// BAK-012 — `folder` once it is known to be the last one picked.
+fn picked_folder(picked: &PickedPaths, folder: &str) -> Result<PathBuf, BackupError> {
+    picked
+        .folder
+        .picked(folder)
+        .ok_or(BackupError::FolderUnavailable)
+}
+
+/// BAK-010 to BAK-013 — saves the whole portfolio to one file in `folder`, the last one picked.
 #[tauri::command]
 #[specta::specta]
 pub async fn save_backup(
     uc: State<'_, Arc<BackupUseCase>>,
+    picked: State<'_, PickedPaths>,
     folder: String,
 ) -> Result<BackupReport, BackupError> {
-    uc.save(&PathBuf::from(folder)).await
+    uc.save(&picked_folder(&picked, &folder)?).await
 }
 
 /// BAK-030 — the copies of the portfolio kept on this computer.
@@ -39,8 +72,10 @@ pub async fn get_kept_copies(
 #[specta::specta]
 pub async fn compare_restore(
     uc: State<'_, Arc<BackupUseCase>>,
+    picked: State<'_, PickedPaths>,
     source: RestoreSource,
 ) -> Result<RestoreComparison, BackupError> {
+    picked_or_kept(&picked, &source)?;
     uc.compare(&source).await
 }
 
@@ -49,8 +84,10 @@ pub async fn compare_restore(
 #[specta::specta]
 pub async fn restore_portfolio(
     uc: State<'_, Arc<BackupUseCase>>,
+    picked: State<'_, PickedPaths>,
     source: RestoreSource,
 ) -> Result<RestoreReport, BackupError> {
+    picked_or_kept(&picked, &source)?;
     uc.restore(&source).await
 }
 
@@ -69,8 +106,10 @@ pub async fn get_offered_copy(
 #[specta::specta]
 pub async fn read_restore_at_start(
     uc: State<'_, Arc<RestoreAtStartUseCase>>,
+    picked: State<'_, PickedPaths>,
     source: RestoreSource,
 ) -> Result<BackupSummary, BackupError> {
+    picked_or_kept(&picked, &source)?;
     uc.holds(&source).await
 }
 
@@ -81,8 +120,10 @@ pub async fn read_restore_at_start(
 pub async fn restore_at_start(
     app_handle: AppHandle,
     uc: State<'_, Arc<RestoreAtStartUseCase>>,
+    picked: State<'_, PickedPaths>,
     source: RestoreSource,
 ) -> Result<(), BackupError> {
+    picked_or_kept(&picked, &source)?;
     uc.restore(&source).await?;
     app_handle.restart()
 }
@@ -102,3 +143,7 @@ pub fn forget_restored_at_start(way_back: State<'_, WayBack>) {
         tracing::warn!(target: BACKEND, err = ?e, "a restore told is not forgotten (UPD-047)");
     }
 }
+
+#[cfg(test)]
+#[path = "api_tests.rs"]
+mod tests;

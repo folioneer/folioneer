@@ -1,9 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 const mockInvoke = vi.mocked(invoke);
 const gateway = await import("../gateway");
@@ -13,17 +11,21 @@ describe("the settings gateway's backup calls (BAK)", () => {
     vi.clearAllMocks();
   });
 
-  // BAK-012 — the picker offers the backup files.
-  it("picks a backup file by its extension", async () => {
-    vi.mocked(open).mockResolvedValue("/media/key/a.folioneer");
+  // EXP-010, BAK-012 — the folder written into is the one the core's picker gives.
+  it("picks a folder, none when the picker is closed", async () => {
+    mockInvoke.mockResolvedValueOnce("/media/key").mockResolvedValueOnce(null);
+    await expect(gateway.pickExportFolder()).resolves.toBe("/media/key");
+    await expect(gateway.pickExportFolder()).resolves.toBeNull();
+    expect(mockInvoke).toHaveBeenCalledWith("pick_export_folder");
+  });
+
+  // BAK-020 — so is the backup file, its kind named in the window's language.
+  it("picks a backup file", async () => {
+    mockInvoke.mockResolvedValue("/media/key/a.folioneer");
     await expect(gateway.pickBackupFile("Folioneer backup")).resolves.toBe(
       "/media/key/a.folioneer",
     );
-    expect(open).toHaveBeenCalledWith({
-      directory: false,
-      multiple: false,
-      filters: [{ name: "Folioneer backup", extensions: ["folioneer"] }],
-    });
+    expect(mockInvoke).toHaveBeenCalledWith("pick_backup_file", { kind: "Folioneer backup" });
   });
 
   const source = { kind: "KeptCopy", id: "update/one" } as const;
