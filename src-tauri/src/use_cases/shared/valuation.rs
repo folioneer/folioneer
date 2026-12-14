@@ -1151,11 +1151,7 @@ pub(crate) fn holding_close_date_as_of(
         .iter()
         .filter(|t| parse_date(&t.date).is_some_and(|d| d <= period_end))
         .collect();
-    dated.sort_by(|a, b| {
-        a.date
-            .cmp(&b.date)
-            .then_with(|| a.created_at.cmp(&b.created_at))
-    });
+    dated.sort_by(|a, b| a.replay_order(b));
 
     let mut quantity: i128 = 0;
     let mut close_date: Option<NaiveDate> = None;

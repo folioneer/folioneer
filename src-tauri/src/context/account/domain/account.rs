@@ -835,7 +835,7 @@ impl Account {
                 line.asset_id == asset_id && Self::takes_a_fraction(line.transaction_type)
             })
             .collect();
-        operations.sort_by(|a, b| (&b.date, &b.created_at).cmp(&(&a.date, &a.created_at)));
+        operations.sort_by(|a, b| b.replay_order(a));
         operations
     }
 
@@ -1071,10 +1071,7 @@ impl Account {
                 .transactions
                 .iter()
                 .filter(|t| {
-                    t.id != tx_id
-                        && t.asset_id == asset_id
-                        && (t.date < updated_tx.date
-                            || (t.date == updated_tx.date && t.created_at < updated_tx.created_at))
+                    t.id != tx_id && t.asset_id == asset_id && t.replay_order(&updated_tx).is_lt()
                 })
                 .cloned()
                 .collect();
@@ -2846,23 +2843,19 @@ impl Account {
         Ok((holding, pnl_map, carried))
     }
 
-    /// One (account, asset) pair replayed in chronological order (SEL-024: date, then the
-    /// moment entered, TRX-036) under `method` (CBM): its quantity, average price, realized
-    /// P&L and last sale date, and for each sale and write-off its realized P&L and for each
-    /// transfer out the cost it moved, by id (TRF-020/023). `enforced`, a sale, a fee or a
-    /// transfer beyond the position, a split on a closed position or one that collapses it
-    /// is refused (SEL-030/031, FEE-027, SPL-012/021); otherwise the arithmetic stands.
+    /// One (account, asset) pair replayed in chronological order (SEL-024, TRX-036) under
+    /// `method` (CBM): its quantity, average price, realized P&L and last sale date, and for
+    /// each sale and write-off its realized P&L and for each transfer out the cost it moved, by
+    /// id (TRF-020/023). `enforced`, a sale, a fee or a transfer beyond the position, a split on
+    /// a closed position or one that collapses it is refused (SEL-030/031, FEE-027,
+    /// SPL-012/021); otherwise the arithmetic stands.
     fn replay_pair(
         transactions: &[&Transaction],
         method: CostBasisMethod,
         enforced: bool,
     ) -> Result<ReplayedPair> {
         let mut txs_by_date: Vec<&Transaction> = transactions.to_vec();
-        txs_by_date.sort_by(|a, b| {
-            a.date
-                .cmp(&b.date)
-                .then_with(|| a.created_at.cmp(&b.created_at))
-        });
+        txs_by_date.sort_by(|a, b| a.replay_order(b));
         let mut basis = CostBasis::new(method);
         let mut last_vwap: i64 = 0;
         let mut pnl_map = std::collections::HashMap::new();
