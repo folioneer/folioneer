@@ -264,7 +264,9 @@ No E2E screenshot yet.
 
 No E2E screenshot yet: the update banner and the manual check.
 
-- Mocks: #873 `873/` (available again, check failed, install failed, ready kept).
+- Mocks: #873 `873/` (available again, check failed, install failed, ready kept), #1125 `1125/`
+  (a failed download, reported).
+- Rules: REP-015.
 
 ## blocked-start
 
@@ -293,7 +295,10 @@ No E2E screenshot yet: the drawer's footer and About.
 
 ## problem-report
 
-- Mocks: #1031 `1031/` (empty, written, values shown, opened, not opened, copied, no log).
-- Rules: REP-010 to REP-014, REP-020 to REP-022, REP-030 to REP-036.
+- Mocks: #1031 `1031/` (empty, written, values shown, opened, not opened, copied, no log), #1125
+  `1125/` (about an update).
+- Rules: REP-010 to REP-022, REP-030 to REP-036.
 - The window's own: opened from the drawer, above Settings, and from About; every action waits
-  for a text; after a choice, it says what to do if nothing opened.
+  for a text; after a choice, it says what to do if nothing opened. About an update, it is opened
+  from a blocked start, the line after a failed update or a restore, and the update banner; what
+  happened is under the build, a fact a line, and no action waits for a text.

@@ -6,6 +6,11 @@ vi.mock("../gateway", () => ({
   getRestoredAtStart: vi.fn(),
   forgetRestoredAtStart: vi.fn(() => Promise.resolve()),
 }));
+vi.mock("@/features/problem_report/report_dialog/ProblemReportDialog", () => ({
+  ProblemReportDialog: ({ update }: { update: unknown }) => (
+    <div id="report">{JSON.stringify(update)}</div>
+  ),
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) =>
@@ -51,6 +56,18 @@ describe("RestoredBanner", () => {
 
     fireEvent.click(document.getElementById("restored-dismiss") as HTMLElement);
     expect(banner()).toBeNull();
+  });
+
+  it("reports that the user went back (REP-S14)", async () => {
+    await open(RESTORED);
+    fireEvent.click(document.getElementById("restored-report") as HTMLElement);
+    expect(JSON.parse(document.getElementById("report")?.textContent ?? "null")).toEqual({
+      from: "0.31.0",
+      to: "0.30.0",
+      failure: null,
+      portfolio: "restored",
+      since: null,
+    });
   });
 
   it("says what it knows of a backup file or an unknown version", async () => {

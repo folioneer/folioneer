@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProblemReport, ReportRequest } from "@/bindings";
+import type { ReportedUpdate } from "../update_failure/presenter";
 
 vi.mock("react-i18next", () => {
   const t = (key: string) => key;
@@ -66,6 +67,26 @@ describe("ProblemReportDialog (REP, #1031)", () => {
     expect(byId("problem-report-text")).toHaveAttribute("maxlength", "1000");
   });
 
+  it("tells what happened to an update, and can go without a text (REP-016, REP-S12)", async () => {
+    const update: ReportedUpdate = {
+      from: "0.30.0",
+      to: "0.31.0",
+      failure: { step: "Migration", error: "MigrationFailed" },
+      portfolio: "put_back",
+      since: null,
+    };
+    render(<ProblemReportDialog update={update} onClose={vi.fn()} />);
+    await waitFor(() => expect(byId("problem-report-gmail")).toBeEnabled());
+
+    expect(screen.getByText("problem_report.text_optional")).toBeInTheDocument();
+    expect(byId("problem-report-update-error")).toHaveTextContent("MigrationFailed");
+    fireEvent.click(byId("problem-report-gmail"));
+    await waitFor(() => expect(gateway.send).toHaveBeenCalledTimes(1));
+    const sent: ReportRequest = gateway.send.mock.calls[0]?.[0];
+    expect(sent.text).toBe("");
+    expect(sent.update_failure).toHaveLength(4);
+  });
+
   it("starts masked at each opening, the values shown on purpose (REP-022)", async () => {
     const { unmount } = await open();
     expect(byId("problem-report-mask")).toBeChecked();
@@ -102,6 +123,7 @@ describe("ProblemReportDialog (REP, #1031)", () => {
           masked: true,
           as_of: AS_OF,
           without_log: "problem_report.no_log",
+          update_failure: [],
         },
         place,
       );
@@ -132,6 +154,7 @@ describe("ProblemReportDialog (REP, #1031)", () => {
       masked: true,
       as_of: AS_OF,
       without_log: "problem_report.no_log",
+      update_failure: [],
     });
     expect(writeText).toHaveBeenCalledWith("the whole message");
     expect(byId("problem-report-recipient")).toHaveTextContent("contact@folioneer.com");

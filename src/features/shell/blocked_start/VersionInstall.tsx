@@ -1,5 +1,7 @@
 import { ExternalLink, Loader2, RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { StartFailure } from "@/bindings";
+import { ofStart, ReportProblemButton } from "@/features/problem_report";
 import { Button } from "@/ui/components/button/Button";
 import { ProgressBar } from "@/ui/components/progress/ProgressBar";
 import type { I18nMessage } from "@/ui/format/i18n";
@@ -8,12 +10,8 @@ import { byHandMessage, canRetry, naming } from "./presenter";
 import { useVersionInstall } from "./useVersionInstall";
 
 interface VersionInstallProps {
-  /** The version running, which cannot open the portfolio. */
-  running: string;
-  /** The version installed in its place, when known. */
-  version: string | null;
-  /** Whether it goes back by itself after a failed update, or the user asked for `version`. */
-  automatic: boolean;
+  /** What stopped the start: after a failed update it goes back by itself, else the user asked. */
+  failure: Exclude<StartFailure, { kind: "NotOpened" }>;
 }
 
 /** The download, or the wait for the installation when nothing is downloaded. */
@@ -48,7 +46,9 @@ function Installing({ version, percent }: { version: string | null; percent: num
  * running one; refused, it can be tried again or downloaded by hand. Stable ids per F25:
  * `blocked-start-retry`, `blocked-start-download-page`, `blocked-start-error`.
  */
-export function VersionInstall({ running, version, automatic }: VersionInstallProps) {
+export function VersionInstall({ failure }: VersionInstallProps) {
+  const { running, version } = failure;
+  const automatic = failure.kind === "PutBack";
   const { t, i18n } = useTranslation();
   const say = ({ key, vars }: I18nMessage) => t(key, vars);
   const { refused, percent, byItself, pageRefused, retry, openPage } = useVersionInstall(automatic);
@@ -100,6 +100,7 @@ export function VersionInstall({ running, version, automatic }: VersionInstallPr
             >
               {t("blocked_start.action_download_page")}
             </Button>
+            <ReportProblemButton id="blocked-start-report" update={ofStart(failure, refused)} />
           </div>
         </>
       )}

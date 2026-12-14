@@ -49,6 +49,7 @@ fn request(text: &str) -> ReportRequest {
         masked: true,
         as_of: None,
         without_log: "The log could not be read.".to_string(),
+        update_failure: Vec::new(),
     }
 }
 
@@ -382,4 +383,83 @@ async fn rep_034_an_email_not_opened_is_told() {
 fn a_build_of_no_channel_is_its_version() {
     assert_eq!(build_name("1.0.0", None), "Folioneer 1.0.0");
     assert!(!system_name().is_empty());
+}
+
+fn about_an_update() -> Vec<String> {
+    vec![
+        "Update: from 0.30.0 to 0.31.0".to_string(),
+        "Error: MigrationFailed".to_string(),
+    ]
+}
+
+// REP-S12, REP-016, REP-019 — what happened to an update goes without a text, and unmasked.
+#[tokio::test]
+async fn rep_s12_an_update_is_reported_without_a_word() {
+    let folder = tempfile::tempdir().expect("folder");
+    let email_opener = Arc::new(FakeEmailOpener::default());
+    let uc = use_case(folder.path(), &email_opener);
+    let mut request = request("  ");
+    assert_eq!(
+        uc.message(&request).await,
+        Err(ProblemReportError::EmptyText)
+    );
+    request.update_failure = about_an_update();
+
+    let message = uc.message(&request).await.expect("a message");
+
+    assert_eq!(
+        message,
+        "Folioneer 0.29.0 Alpha · Windows 11\nUpdate: from 0.30.0 to 0.31.0\nError: MigrationFailed\n\nThe log could not be read."
+    );
+    uc.send(&request, EmailPlace::EmailProgram)
+        .await
+        .expect("opened");
+    let opened = email_opener.opened.lock().unwrap()[0].clone();
+    assert_eq!(read_email(&opened).2, message.replace('\n', "\r\n"));
+}
+
+// REP-031 — the log gives way to a long text, what happened to an update does not.
+#[tokio::test]
+async fn rep_031_what_happened_to_an_update_is_never_left_out() {
+    let folder = tempfile::tempdir().expect("folder");
+    logged(folder.path(), || {
+        for _ in 0..10 {
+            tracing::info!(target: BACKEND, "a line of the log, long enough to take room in the email");
+        }
+    });
+    let uc = use_case(folder.path(), &Arc::new(FakeEmailOpener::default()));
+    let mut request = request(&"a".repeat(LONGEST_TEXT));
+    let lines = uc.report(&request).await.log_lines.len();
+    request.update_failure = about_an_update();
+
+    let message = uc.message(&request).await.expect("a message");
+
+    assert!(message.contains("Update: from 0.30.0 to 0.31.0\nError: MigrationFailed"));
+    assert!(uc.report(&request).await.log_lines.len() < lines);
+}
+
+// REP-S15, REP-017 — sent with what stopped the opening and the latest lines of the log: the
+// report asks nothing of the portfolio.
+#[tokio::test]
+async fn rep_s15_a_portfolio_that_does_not_open_is_reported() {
+    let folder = tempfile::tempdir().expect("folder");
+    logged(folder.path(), || {
+        tracing::error!(target: BACKEND, "Database initialization failed");
+    });
+    let email_opener = Arc::new(FakeEmailOpener::default());
+    let uc = use_case(folder.path(), &email_opener);
+    let mut request = request("");
+    request.update_failure = vec!["Failed step: opening of the portfolio".to_string()];
+
+    uc.send(&request, EmailPlace::EmailProgram)
+        .await
+        .expect("opened");
+
+    let opened = email_opener.opened.lock().unwrap()[0].clone();
+    let body = read_email(&opened).2;
+    assert!(
+        body.contains("Failed step: opening of the portfolio"),
+        "{body}"
+    );
+    assert!(body.contains("Database initialization failed"), "{body}");
 }

@@ -11,6 +11,9 @@ describe("presentUpdateError", () => {
   it("keeps the generic message for any other failure", () => {
     expect(presentUpdateError({ code: "OperationFailed" })).toBe("update.error");
     expect(presentUpdateError({ code: "NoDownloadedUpdate" })).toBe("update.error");
+    expect(presentUpdateError({ code: "OperationFailed" }, "Installation")).toBe(
+      "update.error_install",
+    );
   });
 });
 

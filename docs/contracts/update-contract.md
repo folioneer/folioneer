@@ -1,7 +1,7 @@
 # Contract — Update
 
 > Domain: `update` (use case — `update_checker`)
-> Last updated by: `update` spec
+> Last updated by: `update` spec, `problem-report` spec (REP-018)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`. Per-command reachable codes are listed in the "Errors" column of the table below. This use case has no repository: a technical failure surfaces as `{ code: "OperationFailed" }` (no payload; the cause is logged server-side via `tracing::error!`).
 >
@@ -55,13 +55,18 @@ enum VersionInstallError {
 
 // UPD-047: an update that failed
 struct FailedUpdate {
-    version: String,   // the one it was going to
-    step: UpdateStep,  // the step that failed
-    error: String,     // the kind of the error: a name, never a sentence nor a detail
+    from: Option<String>,  // the one used before; None when not known
+    version: String,       // the one it was going to
+    step: UpdateStep,      // the step that failed: always `Migration`
+    error: String,         // the kind of the error: a name, never a sentence nor a detail
+    put_back: bool,        // whether the portfolio was put back (UPD-034)
 }
 
+// REP-018: the steps of a start
 enum UpdateStep {
-    Migration,  // the portfolio was put back (UPD-034)
+    Copy,       // the copy made before the migrations (UPD-038)
+    Migration,  // UPD-034
+    Opening,    // the portfolio itself (UPD-048)
 }
 
 // Tagged by `kind` (UPD-018).
@@ -75,12 +80,17 @@ enum StartFailure {
     PutBack {
         running: String,          // the version running, which could not update it
         version: Option<String>,  // the one that last opened the portfolio; None when not known
+        error: String,            // its kind: a name, never a sentence nor a detail (REP-018)
         detail: String,           // the error, as the log has it
         backups_dir: String,      // the copies' folder
     },
     // UPD-048, UPD-038: any other reason
     NotOpened {
-        detail: String,
+        running: String,          // the version running
+        version: Option<String>,  // the one that last opened the portfolio; None when not known: for `Opening`, it is known only once the migrations ran
+        step: UpdateStep,         // the step that failed; `Migration`: the portfolio could not be put back (UPD-034)
+        error: String,            // its kind: a name or a code, never a sentence (REP-018)
+        detail: String,           // the error, as the log has it
     },
 }
 ```
@@ -102,6 +112,7 @@ enum StartFailure {
 
 ## Changelog
 
+- 2026-12-14 — #1145 (REP-018): `FailedUpdate` gets `from` and `put_back`; `StartFailure::PutBack` gets `error`, `NotOpened` gets `running`, `version`, `step` and `error`; `UpdateStep` gets `Copy` and `Opening`.
 - 2026-12-14 — #1144 (UPD-042 to UPD-047, UPD-049): new `install_last_version`, `open_download_page`, `get_failed_update`, `forget_failed_update` and `version:progress`; `StartFailure::PutBack` names the version running and the one that last opened the portfolio; `check_for_update` finds no version that could not update the portfolio.
 - 2026-12-14 — #1125 (UPD-040, UPD-043, UPD-048): `StartFailure`, tagged by `kind`, replaces `MigrationFailure` in `get_startup_failure` and `db:migration_error`; `check_for_update` finds no version that was left on this computer. The commands of a start on a portfolio too recent are in `backup-contract.md`.
 - 2026-12-13 — #894 (UPD-013A, UPD-013B): `install_update` installs the version that was downloaded, also when a newer one is offered by then; it returns `OperationFailed` when only an older one is.

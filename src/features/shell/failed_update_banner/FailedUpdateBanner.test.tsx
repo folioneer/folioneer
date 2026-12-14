@@ -5,6 +5,11 @@ vi.mock("../gateway", () => ({
   getFailedUpdate: vi.fn(),
   forgetFailedUpdate: vi.fn(() => Promise.resolve()),
 }));
+vi.mock("@/features/problem_report/report_dialog/ProblemReportDialog", () => ({
+  ProblemReportDialog: ({ update }: { update: unknown }) => (
+    <div id="report">{JSON.stringify(update)}</div>
+  ),
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) =>
@@ -16,7 +21,13 @@ import type { FailedUpdate } from "@/bindings";
 import * as gateway from "../gateway";
 import { FailedUpdateBanner } from "./FailedUpdateBanner";
 
-const FAILED: FailedUpdate = { version: "0.31.0", step: "Migration", error: "MigrationMissing" };
+const FAILED: FailedUpdate = {
+  from: "0.30.0",
+  version: "0.31.0",
+  step: "Migration",
+  error: "MigrationMissing",
+  put_back: true,
+};
 const banner = () => document.getElementById("failed-update-banner");
 async function open(failed: FailedUpdate | null) {
   vi.mocked(gateway.getFailedUpdate).mockResolvedValue(failed);
@@ -35,6 +46,16 @@ describe("FailedUpdateBanner", () => {
     await open(FAILED);
     expect(banner()).toHaveTextContent('blocked_start.update_failed:{"version":"0.31.0"}');
     expect(gateway.forgetFailedUpdate).toHaveBeenCalledTimes(1);
+
+    // REP-015 — reported from there, though it was already told.
+    fireEvent.click(document.getElementById("failed-update-report") as HTMLElement);
+    expect(JSON.parse(document.getElementById("report")?.textContent ?? "null")).toEqual({
+      from: "0.30.0",
+      to: "0.31.0",
+      failure: { step: "Migration", error: "MigrationMissing" },
+      portfolio: "put_back",
+      since: null,
+    });
 
     fireEvent.click(document.getElementById("failed-update-dismiss") as HTMLElement);
     expect(banner()).toBeNull();

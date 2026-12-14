@@ -16,6 +16,7 @@ function data(overrides: Partial<UpdateBannerData>): UpdateBannerData {
     state: "idle",
     errorKey: "update.error",
     canRetry: true,
+    failed: null,
     version: "1.2.3",
     progress: 0,
     isRestarting: false,
@@ -80,9 +81,11 @@ describe("UpdateBanner", () => {
   // UPD-023 / UPD-024 — a failure offers Retry.
   it("shows the error with Retry", () => {
     const view = data({ state: "error" });
-    render(<UpdateBanner data={view} />);
+    const report = <button type="button">report</button>;
+    render(<UpdateBanner data={view} report={report} />);
 
-    expect(screen.getByText("update.error")).toBeTruthy();
+    expect(screen.getByText(/^update\.error:/)).toBeTruthy();
+    expect(screen.getByText("report")).toBeTruthy();
     fireEvent.click(screen.getByText("update.action_retry"));
     expect(view.handleRetry).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("update.action_dismiss")).toBeNull();
@@ -97,7 +100,7 @@ describe("UpdateBanner", () => {
     });
     render(<UpdateBanner data={view} />);
 
-    expect(screen.getByText("update.error_access_refused")).toBeTruthy();
+    expect(screen.getByText(/^update\.error_access_refused:/)).toBeTruthy();
     expect(screen.queryByText("update.action_retry")).toBeNull();
     fireEvent.click(screen.getByText("update.action_dismiss"));
     expect(view.handleDismiss).toHaveBeenCalledTimes(1);

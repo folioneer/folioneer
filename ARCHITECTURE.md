@@ -25,7 +25,8 @@ use_cases/shared/    what use cases share (Global Value, the account summaries, 
 core/                legacy shared bucket: db.rs, portfolio_copy.rs (the copy at each change of version),
                      portfolio_store.rs (the portfolio saved and replaced whole), portfolio_candidate.rs (what may
                      replace it, checked apart), portfolio_folder.rs (the copies kept around it),
-                     unopened_portfolio.rs (a portfolio too recent, replaced before it is open), way_back.rs
+                     unopened_portfolio.rs (a portfolio too recent, replaced before it is open), start_failure.rs
+                     (what stopped the portfolio from opening, its step and the kind of its error), way_back.rs
                      (the versions left, the failed update and the restore still to tell),
                      event_bus/ (Event enum), logger.rs, log_lines.rs (the log a problem report reads),
                      specta_builder.rs (the command registry), cash.rs

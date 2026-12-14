@@ -85,6 +85,7 @@ fn put_back(version: Option<&str>) -> Option<StartFailure> {
     Some(StartFailure::PutBack {
         running: "0.31.0".to_string(),
         version: version.map(str::to_string),
+        error: "MigrationFailed".to_string(),
         detail: "migration failed".to_string(),
         backups_dir: "/data/backups".to_string(),
     })

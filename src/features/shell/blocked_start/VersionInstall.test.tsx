@@ -7,6 +7,11 @@ vi.mock("../gateway", () => ({
   onVersionProgress: vi.fn(),
   openDownloadPage: vi.fn(),
 }));
+vi.mock("@/features/problem_report/report_dialog/ProblemReportDialog", () => ({
+  ProblemReportDialog: ({ update }: { update: unknown }) => (
+    <div id="report">{JSON.stringify(update)}</div>
+  ),
+}));
 let language = "en";
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -24,6 +29,7 @@ const PUT_BACK: StartFailure = {
   kind: "PutBack",
   running: "0.31.0",
   version: "0.30.0",
+  error: "MigrationFailed",
   detail: "migration 45 failed",
   backups_dir: "/data/backups",
 };
@@ -34,6 +40,7 @@ const click = async (id: string) => {
     fireEvent.click(byId(id) as HTMLElement);
   });
 };
+const reported = () => JSON.parse(byId("report")?.textContent ?? "null");
 const refuse = (code: VersionInstallError["code"]) =>
   vi.mocked(gateway.installLastVersion).mockResolvedValue({ status: "error", error: { code } });
 let progress: (percent: number) => void;
@@ -83,6 +90,16 @@ describe("VersionInstall", () => {
     expect(byId("blocked-start-title")).toHaveTextContent("blocked_start.install_title");
     expect(byId("blocked-start-error")).toHaveTextContent("blocked_start.install_failed");
     expect(byId("blocked-start-by-hand")).toHaveTextContent("blocked_start.retry_or_by_hand");
+
+    // REP-015, REP-018 — the report tells the migration, and the return refused since.
+    await click("blocked-start-report");
+    expect(reported()).toEqual({
+      from: "0.30.0",
+      to: "0.31.0",
+      failure: { step: "Migration", error: "MigrationFailed" },
+      portfolio: "put_back",
+      since: { version: "0.30.0", error: "DownloadFailed" },
+    });
 
     vi.mocked(gateway.installLastVersion).mockReturnValue(new Promise(() => {}));
     await click("blocked-start-retry");

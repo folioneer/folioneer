@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { StartFailure } from "@/bindings";
+import { ofStart, ReportProblemButton } from "@/features/problem_report";
 import { logger } from "@/lib/logger";
 import { Button } from "@/ui/components/button/Button";
 import { BlockedStartLayout, StartText } from "./BlockedStartLayout";
@@ -39,12 +40,19 @@ function TechnicalDetails({ detail }: { detail: string }) {
 }
 
 /** UPD-048 — a portfolio that cannot be opened. */
-function NotOpened({ detail }: { detail: string }) {
+function NotOpened({ failure }: { failure: Extract<StartFailure, { kind: "NotOpened" }> }) {
   const { t } = useTranslation();
   return (
     <BlockedStartLayout title={t("blocked_start.not_opened_title")}>
       <StartText id="blocked-start-message">{t("blocked_start.not_opened")}</StartText>
-      <TechnicalDetails detail={detail} />
+      <TechnicalDetails detail={failure.detail} />
+      <div>
+        <ReportProblemButton
+          id="blocked-start-report"
+          variant="primary"
+          update={ofStart(failure)}
+        />
+      </div>
     </BlockedStartLayout>
   );
 }
@@ -57,11 +65,11 @@ export function BlockedStart({ failure }: { failure: StartFailure }) {
 
   switch (failure.kind) {
     case "TooRecent":
-      return <TooRecentStart running={failure.running} version={failure.version} />;
+      return <TooRecentStart failure={failure} />;
     case "PutBack":
-      return <VersionInstall running={failure.running} version={failure.version} automatic />;
+      return <VersionInstall failure={failure} />;
     case "NotOpened":
-      return <NotOpened detail={failure.detail} />;
+      return <NotOpened failure={failure} />;
     default: {
       const _exhaustive: never = failure;
       return _exhaustive;

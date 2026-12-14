@@ -122,6 +122,13 @@ describe("useUpdateBanner", () => {
     });
 
     expect(result.current.state).toBe("error");
+    expect(result.current.failed).toEqual({ step: "Download", code: "OperationFailed" });
+
+    // UPD-024 — nothing has failed any more once it is tried again.
+    act(() => {
+      result.current.handleRetry();
+    });
+    expect(result.current.failed).toBeNull();
   });
 
   // UPD-028 — a refused access is announced at startup too, with no download running,
@@ -246,8 +253,10 @@ describe("useUpdateBanner", () => {
 
     expect(result.current.isRestarting).toBe(false);
     expect(result.current.state).toBe("error");
-    expect(result.current.errorKey).toBe("update.error");
+    expect(result.current.errorKey).toBe("update.error_install");
     expect(result.current.canRetry).toBe(true);
+    // REP-018 — the step and the error a report tells.
+    expect(result.current.failed).toEqual({ step: "Installation", code: "OperationFailed" });
   });
 
   // UPD-021 — a startup check that fails for any reason but a refusal shows nothing.

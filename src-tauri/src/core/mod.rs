@@ -6,7 +6,7 @@ pub use event_bus::{Event, SideEffectEventBus};
 
 /// SQLite database connection and migrations.
 mod db;
-pub use db::{Database, StartFailure};
+pub use db::Database;
 
 /// The copies of the portfolio made at each change of version (UPD-032).
 mod portfolio_copy;
@@ -22,6 +22,9 @@ mod portfolio_folder;
 /// The portfolio a newer version changed, replaced before it is open (UPD-040, BAK-029).
 mod unopened_portfolio;
 pub use unopened_portfolio::UnopenedPortfolio;
+/// What stopped the portfolio from opening, as the window is told (UPD-018).
+mod start_failure;
+pub use start_failure::StartFailure;
 /// What a way back to another version leaves on this computer (UPD-043, UPD-047).
 mod way_back;
 pub use way_back::{FailedUpdate, RestoredAtStart, UpdateStep, WayBack};

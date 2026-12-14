@@ -1,7 +1,8 @@
 import { Download, FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { BackupSummary, KeptCopy } from "@/bindings";
+import type { BackupSummary, KeptCopy, StartFailure } from "@/bindings";
+import { ofStart, ReportProblemButton } from "@/features/problem_report";
 import { Button } from "@/ui/components/button/Button";
 import { Dialog } from "@/ui/components/modal/Dialog";
 import { formatIsoDateTimeDayLong } from "@/ui/format/date";
@@ -11,12 +12,8 @@ import { heldRows, naming } from "./presenter";
 import { type AskedAtStart, useTooRecentStart } from "./useTooRecentStart";
 import { VersionInstall } from "./VersionInstall";
 
-interface TooRecentStartProps {
-  /** The version running. */
-  running: string;
-  /** The version that changed the portfolio, when known. */
-  version: string | null;
-}
+/** A start refused because a newer version changed the portfolio. */
+type TooRecent = Extract<StartFailure, { kind: "TooRecent" }>;
 
 /** What would take the portfolio's place. */
 function Held({ holds, copy }: { holds: BackupSummary; copy: KeptCopy | null }) {
@@ -102,14 +99,15 @@ function ConfirmRestore({ asked, version, restoring, onCancel, onConfirm }: Conf
  * `blocked-start-restore-file`, `blocked-start-cancel`, `blocked-start-restore`,
  * `blocked-start-error`.
  */
-export function TooRecentStart({ running, version }: TooRecentStartProps) {
+export function TooRecentStart({ failure }: { failure: TooRecent }) {
+  const { running, version } = failure;
   const { t } = useTranslation();
   const say = ({ key, vars }: I18nMessage) => t(key, vars);
   const start = useTooRecentStart();
   const { offered, asked, work, error } = start;
   const [installing, setInstalling] = useState(false);
 
-  if (installing) return <VersionInstall running={running} version={version} automatic={false} />;
+  if (installing) return <VersionInstall failure={failure} />;
 
   let found = "";
   if (offered === null) found = t("blocked_start.not_changed");
@@ -178,6 +176,11 @@ export function TooRecentStart({ running, version }: TooRecentStartProps) {
             {t("settings.backup.action_restore_file")}
           </Button>
         )}
+        <ReportProblemButton
+          id="blocked-start-report"
+          update={ofStart(failure)}
+          disabled={work !== null}
+        />
       </div>
       {asked && (
         <ConfirmRestore

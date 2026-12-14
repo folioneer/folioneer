@@ -4,7 +4,10 @@ import type { UpdateError } from "../gateway";
 import { updateGateway } from "../gateway";
 import { isRetryable, presentUpdateError } from "../shared/presenter";
 
-const GENERIC_ERROR_KEY = "update.error";
+/** What an answer that never came is taken for. */
+const UNKNOWN: UpdateError = { code: "OperationFailed" };
+
+type FailedStep = "Download" | "Installation";
 
 export type UpdateBannerState = "idle" | "available" | "downloading" | "ready" | "error";
 
@@ -14,6 +17,8 @@ export interface UpdateBannerData {
   errorKey: string;
   /** Whether the error state offers "Retry" (UPD-023) or "Dismiss" (#873's mock). */
   canRetry: boolean;
+  /** The step that failed and its error, when it can be tried again (REP-015). */
+  failed: { step: FailedStep; code: UpdateError["code"] | "NoAnswer" } | null;
   version: string | null;
   progress: number;
   isRestarting: boolean;
@@ -25,12 +30,16 @@ export interface UpdateBannerData {
 
 export function useUpdateBanner(): UpdateBannerData {
   const [state, setState] = useState<UpdateBannerState>("idle");
-  const [errorKey, setErrorKey] = useState(GENERIC_ERROR_KEY);
+  const [errorKey, setErrorKey] = useState("update.error");
   const [canRetry, setCanRetry] = useState(true);
+  const [failed, setFailed] = useState<UpdateBannerData["failed"]>(null);
 
-  const showError = useCallback((error: UpdateError | null) => {
-    setErrorKey(error ? presentUpdateError(error) : GENERIC_ERROR_KEY);
-    setCanRetry(error ? isRetryable(error) : true);
+  const showError = useCallback((error: UpdateError | null, step: FailedStep = "Download") => {
+    const shown = error ?? UNKNOWN;
+    const retryable = isRetryable(shown);
+    setErrorKey(presentUpdateError(shown, step));
+    setCanRetry(retryable);
+    setFailed(retryable ? { step, code: error?.code ?? "NoAnswer" } : null);
     setState("error");
   }, []);
   const [version, setVersion] = useState<string | null>(null);
@@ -149,12 +158,12 @@ export function useUpdateBanner(): UpdateBannerData {
       if (result.status === "error") {
         logger.error("[UpdateBanner] installUpdate refused", { error: result.error });
         setIsRestarting(false);
-        showError(result.error);
+        showError(result.error, "Installation");
       }
     } catch (e) {
       logger.error("[UpdateBanner] installUpdate failed", e);
       setIsRestarting(false);
-      showError(null);
+      showError(null, "Installation");
     }
   }, [isRestarting, showError]);
 
@@ -162,6 +171,7 @@ export function useUpdateBanner(): UpdateBannerData {
     state,
     errorKey,
     canRetry,
+    failed: state === "error" ? failed : null,
     version,
     progress,
     isRestarting,

@@ -86,6 +86,9 @@ pub struct ReportRequest {
     pub as_of: Option<DateTime<Utc>>,
     /// REP-013 — the sentence that says the log is missing, in the user's language.
     pub without_log: String,
+    /// REP-018 — what happened to an update, a line for each fact, in the user's language; none
+    /// when the report is not about one (REP-015). Never masked (REP-019) nor left out (REP-031).
+    pub update_failure: Vec<String>,
 }
 
 /// ProblemReport — all that is added to the user's text.
@@ -187,7 +190,7 @@ impl ProblemReportUseCase {
 
     /// REP-012, REP-033 — the whole message, to be copied.
     pub async fn message(&self, request: &ReportRequest) -> Result<String, ProblemReportError> {
-        ensure_text(&request.text)?;
+        ensure_text(request)?;
         Ok(body(request, &self.report(request).await))
     }
 
@@ -197,7 +200,7 @@ impl ProblemReportUseCase {
         request: &ReportRequest,
         place: EmailPlace,
     ) -> Result<(), ProblemReportError> {
-        ensure_text(&request.text)?;
+        ensure_text(request)?;
         let report = self.report(request).await;
         // REP-032 — given a longer link, a browser or an email program would cut it silently.
         if !self.fits(request, &report) {
@@ -227,10 +230,11 @@ impl ProblemReportUseCase {
     }
 }
 
-fn ensure_text(text: &str) -> Result<(), ProblemReportError> {
+fn ensure_text(request: &ReportRequest) -> Result<(), ProblemReportError> {
     // What leaves is the text without the spaces around it.
-    let text = text.trim();
-    if text.is_empty() {
+    let text = request.text.trim();
+    // REP-016 — what happened to an update says enough.
+    if text.is_empty() && request.update_failure.is_empty() {
         return Err(ProblemReportError::EmptyText);
     }
     if text.chars().count() > LONGEST_TEXT {
@@ -262,22 +266,22 @@ fn build_name(version: &str, channel: Option<&str>) -> String {
 
 /// REP-033 — the message shown, copied and sent.
 fn body(request: &ReportRequest, report: &ProblemReport) -> String {
-    let mut body = format!(
-        "{}\n\n{} · {}",
-        request.text.trim(),
-        report.build,
-        report.system
-    );
+    let mut build = format!("{} · {}", report.build, report.system);
+    for line in &request.update_failure {
+        build.push('\n');
+        build.push_str(line);
+    }
     let log = if report.has_log {
         report.log_lines.join("\n")
     } else {
         request.without_log.clone()
     };
-    if !log.is_empty() {
-        body.push_str("\n\n");
-        body.push_str(&log);
-    }
-    body
+    let parts = [request.text.trim().to_string(), build, log];
+    parts
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 /// REP-014 — a line as the report writes it.

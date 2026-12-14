@@ -163,6 +163,7 @@ fn upd_018a_a_startup_failure_stays_readable() {
     let failure = crate::core::StartFailure::PutBack {
         running: "0.31.0".to_string(),
         version: Some("0.30.0".to_string()),
+        error: "MigrationFailed".to_string(),
         detail: "migration failed".to_string(),
         backups_dir: "/data/backups".to_string(),
     };
