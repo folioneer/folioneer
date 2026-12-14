@@ -52,6 +52,9 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
     "get_supported_exchanges",
     "get_capabilities",
     "get_startup_failure",
+    // UPD-047 — a restore made before the portfolio was open, told once.
+    "get_restored_at_start",
+    "forget_restored_at_start",
     "log_frontend",
     // REP-011 — a problem met in the demo is reported from it.
     "get_problem_report",

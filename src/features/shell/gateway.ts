@@ -3,6 +3,8 @@ import type {
   AccountError,
   AgentConnectionError,
   AgentConnectionState,
+  BackupError,
+  BackupSummary,
   Capabilities,
   CurrencyError,
   DemoError,
@@ -10,14 +12,17 @@ import type {
   Event,
   FeeGenerationError,
   FirstSteps,
-  MigrationFailure,
+  OfferedCopy,
   PriceFreshness,
   PriceFreshnessError,
   ProfileList,
   RateHistoryBackfillError,
   ReferenceCurrency,
+  RestoredAtStart,
+  RestoreSource,
   Result,
   SessionRemoval,
+  StartFailure,
   WrapperLists,
 } from "@/bindings";
 import { commands, events } from "@/bindings";
@@ -130,15 +135,40 @@ export function subscribeToEvents(callback: (type: Event["type"]) => void): Prom
   return events.event.listen((event) => callback(event.payload.type));
 }
 
+// UPD-041 — the copy offered in place of a portfolio too recent; `null` when none can be read.
+export function getOfferedCopy(): Promise<Result<OfferedCopy | null, BackupError>> {
+  return commands.getOfferedCopy();
+}
+
+// BAK-029 — what a backup file or a copy holds, before it takes the portfolio's place.
+export function readRestoreAtStart(
+  source: RestoreSource,
+): Promise<Result<BackupSummary, BackupError>> {
+  return commands.readRestoreAtStart(source);
+}
+
+// BAK-029 — restores it, then the application restarts: only a refusal is answered.
+export function restoreAtStart(source: RestoreSource): Promise<Result<null, BackupError>> {
+  return commands.restoreAtStart(source);
+}
+
+// UPD-047 — the restore of a refused start, until it is told, then forgotten.
+export function getRestoredAtStart(): Promise<RestoredAtStart | null> {
+  return commands.getRestoredAtStart();
+}
+export function forgetRestoredAtStart(): Promise<void> {
+  return commands.forgetRestoredAtStart();
+}
+
 export const shellGateway = {
-  // UPD-018 / UPD-035 — the startup failure, with the copies' folder when the portfolio was put back.
-  onMigrationError(cb: (failure: MigrationFailure) => void): Promise<UnlistenFn> {
-    return listen<MigrationFailure>("db:migration_error", (event) => cb(event.payload));
+  // UPD-018 — the failure that stopped the portfolio from opening.
+  onMigrationError(cb: (failure: StartFailure) => void): Promise<UnlistenFn> {
+    return listen<StartFailure>("db:migration_error", (event) => cb(event.payload));
   },
 
   // UPD-018A — the same failure, read once the window is ready: the core opens the portfolio
   // before the window listens, so the event alone can be lost.
-  getStartupFailure(): Promise<MigrationFailure | null> {
+  getStartupFailure(): Promise<StartFailure | null> {
     return commands.getStartupFailure();
   },
 

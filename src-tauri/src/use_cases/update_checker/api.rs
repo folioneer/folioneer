@@ -54,12 +54,12 @@ pub async fn install_update(
     service::install(app_handle, Arc::clone(&update_state)).await
 }
 
-/// UPD-018A / UPD-035 — the failure that stopped the portfolio from opening at startup, if any:
+/// UPD-018A — the failure that stopped the portfolio from opening at startup, if any:
 /// the window asks for it once it is ready, as the event was sent before it listened.
 #[tauri::command]
 #[specta::specta]
 pub fn get_startup_failure(
     startup_failure: tauri::State<'_, Arc<StartupFailure>>,
-) -> Option<crate::core::MigrationFailure> {
+) -> Option<crate::core::StartFailure> {
     startup_failure.read()
 }

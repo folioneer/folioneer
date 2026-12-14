@@ -42,6 +42,7 @@ vi.mock("./bindings", async (importOriginal) => ({
     downloadUpdate: vi.fn(() => Promise.resolve({ status: "ok", data: null })),
     installUpdate: vi.fn(() => Promise.resolve({ status: "ok", data: null })),
     getStartupFailure: vi.fn(() => Promise.resolve(null)),
+    getRestoredAtStart: vi.fn(() => Promise.resolve(null)),
     applyDueFeeDeductions: vi.fn(() => Promise.resolve({ status: "ok", data: null })),
     getAgentConnectionState: vi.fn(() =>
       Promise.resolve({
@@ -86,15 +87,13 @@ test("renders Categories navigation item", async () => {
 // window asks the core for it and shows the error screen, even though the portfolio's reads fail.
 test("shows the migration error screen for a failure that happened before it listened", async () => {
   vi.mocked(commands.getStartupFailure).mockResolvedValueOnce({
+    kind: "NotOpened",
     detail: "migration 202611010002 failed",
-    backups_dir: null,
   });
   vi.mocked(commands.getAssets).mockRejectedValueOnce(new Error("no database"));
   render(<App />);
-  await waitFor(() =>
-    expect(document.querySelector("#migration-error-message")).toBeInTheDocument(),
-  );
-  expect(document.querySelector("#migration-error-detail")).toHaveTextContent(
+  await waitFor(() => expect(document.querySelector("#blocked-start-message")).toBeInTheDocument());
+  expect(document.querySelector("#blocked-start-detail")).toHaveTextContent(
     "migration 202611010002 failed",
   );
 });

@@ -9,8 +9,10 @@ use sqlx::{
 };
 
 use super::portfolio_copy::{
-    copy_portfolio, keep_opened_by, last_opened_by, restore, COPIES_DIRNAME, DATABASE_FILENAME,
+    copy_portfolio, is_older, keep_opened_by, last_opened_by, restore, COPIES_DIRNAME,
+    DATABASE_FILENAME,
 };
+use super::way_back::WayBack;
 use crate::core::logger::BACKEND;
 
 pub(super) static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
@@ -25,23 +27,56 @@ pub struct MigrationRestored {
     source: sqlx::migrate::MigrateError,
 }
 
-/// UPD-018 / UPD-035 — what the window is told when the portfolio could not be opened.
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct MigrationFailure {
-    /// The error, as the log has it.
-    pub detail: String,
-    /// The folder that holds the copies, when the portfolio was put back; null otherwise.
-    pub backups_dir: Option<String>,
+/// UPD-040 — a newer version wrote the portfolio's data in a form this one does not know; it was
+/// neither opened nor changed.
+#[derive(Debug, thiserror::Error)]
+#[error("A newer version changed the form of the portfolio's data")]
+pub struct PortfolioTooRecent {
+    /// The version that last opened it, when known.
+    pub version: Option<String>,
 }
 
-impl MigrationFailure {
-    /// The failure of `error`, naming the copies' folder when the portfolio was put back.
+/// UPD-018 — what the window is told when the portfolio could not be opened.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "kind")]
+pub enum StartFailure {
+    /// UPD-040 — a newer version changed the form of its data.
+    TooRecent {
+        /// The version running.
+        running: String,
+        /// The version that last opened the portfolio, when known.
+        version: Option<String>,
+    },
+    /// UPD-034 — a migration failed, and the portfolio was put back.
+    PutBack {
+        /// The error, as the log has it.
+        detail: String,
+        /// The folder that holds the copies.
+        backups_dir: String,
+    },
+    /// UPD-048, and a copy UPD-038 could not make: any other reason.
+    NotOpened {
+        /// The error, as the log has it.
+        detail: String,
+    },
+}
+
+impl StartFailure {
+    /// What `error`, met while opening the portfolio, is to the window.
     pub fn from_error(error: &anyhow::Error) -> Self {
-        Self {
-            detail: format!("{error:#}"),
-            backups_dir: error
-                .downcast_ref::<MigrationRestored>()
-                .map(|restored| restored.backups_dir.to_string_lossy().into_owned()),
+        if let Some(too_recent) = error.downcast_ref::<PortfolioTooRecent>() {
+            return Self::TooRecent {
+                running: env!("CARGO_PKG_VERSION").to_string(),
+                version: too_recent.version.clone(),
+            };
+        }
+        let detail = format!("{error:#}");
+        match error.downcast_ref::<MigrationRestored>() {
+            Some(restored) => Self::PutBack {
+                detail,
+                backups_dir: restored.backups_dir.to_string_lossy().into_owned(),
+            },
+            None => Self::NotOpened { detail },
         }
     }
 }
@@ -133,6 +168,12 @@ impl Database {
         let state = MigrationState::read(&mut migration_conn, migrator).await?;
         let last = last_opened_by(&mut migration_conn).await?;
         let changed = last.as_deref() != Some(version);
+        if let Some(newer) = last.as_deref().filter(|last| is_older(version, Some(last))) {
+            // Not kept, it is offered again: no reason to stop this start.
+            if let Err(e) = WayBack::in_folder(&app_data_dir).leave(newer) {
+                tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Version left not kept (UPD-043)");
+            }
+        }
         let copy = if state != MigrationState::New && changed {
             match copy_portfolio(&mut migration_conn, &backups_dir, last.as_deref(), version).await
             {
@@ -146,6 +187,12 @@ impl Database {
         } else {
             None
         };
+        if state == MigrationState::TooRecent {
+            if let Err(e) = migration_conn.close().await {
+                tracing::warn!(target: BACKEND, err = %e, "Connection not closed cleanly");
+            }
+            return Err(PortfolioTooRecent { version: last }.into());
+        }
         let migrated = migrator.run(&mut migration_conn).await;
         if migrated.is_ok() && changed {
             // Not kept, the next launch copies once more: no reason to stop this one.
@@ -192,6 +239,8 @@ enum MigrationState {
     Pending,
     /// None is.
     UpToDate,
+    /// UPD-040 — one this version does not know is applied.
+    TooRecent,
 }
 
 impl MigrationState {
@@ -210,6 +259,12 @@ impl MigrationState {
                 .fetch_all(&mut *conn)
                 .await
                 .context("Failed to read the applied migrations")?;
+        if applied
+            .iter()
+            .any(|(applied,)| !migrator.version_exists(*applied))
+        {
+            return Ok(Self::TooRecent);
+        }
         let pending = migrator
             .iter()
             .filter(|migration| migration.migration_type.is_up_migration())

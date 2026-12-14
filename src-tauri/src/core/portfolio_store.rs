@@ -4,29 +4,16 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
-use chrono::{DateTime, Utc};
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteConnection},
     ConnectOptions, Connection, Pool, Sqlite,
 };
 
-use super::db::MIGRATOR;
-use super::portfolio_candidate::WorkingFolder;
 pub use super::portfolio_candidate::{Candidate, CandidateRefused, PortfolioSummary};
-use super::portfolio_copy::{
-    copies_in, keep_opened_by, last_opened_by, write_copy, COPIES_DIRNAME,
-};
+use super::portfolio_copy::{keep_opened_by, last_opened_by};
+use super::portfolio_folder::PortfolioFolder;
+pub use super::portfolio_folder::{CopyOrigin, KeptFile};
 use crate::core::logger::BACKEND;
-
-/// BAK-023 — the folder beside the portfolio that holds the ones put aside by a restore, apart
-/// from the updates' copies (BAK-032).
-const PUT_ASIDE_DIRNAME: &str = "put-aside";
-
-/// BAK-031 — how many portfolios put aside are kept.
-const PUT_ASIDE_KEPT: usize = 3;
-
-/// Where a backup is prepared and a candidate is read, beside the portfolio.
-const WORKING_DIRNAME: &str = "restoring";
 
 /// BAK-011 — what is this computer's, not the portfolio's: left out of a backup, and left as it
 /// is by a restore. Every other table is the portfolio's.
@@ -43,28 +30,6 @@ const THIS_COMPUTERS_TABLES: [&str; 6] = [
 /// backup, or restored from one.
 const BACKED_UP: &str = "backed_up";
 
-/// Where a kept copy comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CopyOrigin {
-    /// Made before an update (UPD-032).
-    BeforeUpdate,
-    /// Put aside by a restore (BAK-023).
-    PutAside,
-}
-
-/// BAK-030 — a copy of the portfolio kept on this computer.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KeptFile {
-    /// Where it comes from.
-    pub origin: CopyOrigin,
-    /// The version that last opened the portfolio copied, when known.
-    pub app_version: Option<String>,
-    /// When the copy was made.
-    pub made_at: DateTime<Utc>,
-    /// Its file.
-    pub path: PathBuf,
-}
-
 /// Why a replacement did not take place; the portfolio in place is untouched.
 #[derive(Debug, thiserror::Error)]
 pub enum ReplaceRefused {
@@ -79,7 +44,7 @@ pub enum ReplaceRefused {
 /// The portfolio in place, its folder, and the version running.
 pub struct PortfolioStore {
     pool: Pool<Sqlite>,
-    folder: PathBuf,
+    folder: PortfolioFolder,
     version: &'static str,
 }
 
@@ -88,7 +53,7 @@ impl PortfolioStore {
     pub fn new(pool: Pool<Sqlite>, folder: PathBuf, version: &'static str) -> Self {
         Self {
             pool,
-            folder,
+            folder: PortfolioFolder::new(folder),
             version,
         }
     }
@@ -100,11 +65,7 @@ impl PortfolioStore {
 
     /// Deletes what a backup or a restore the computer stopped in left half-done.
     pub fn sweep_leftovers(&self) {
-        let _ = std::fs::remove_dir_all(self.folder.join(WORKING_DIRNAME));
-    }
-
-    fn working_folder(&self) -> anyhow::Result<WorkingFolder> {
-        WorkingFolder::new(&self.folder.join(WORKING_DIRNAME))
+        self.folder.sweep_leftovers();
     }
 
     /// BAK-020 — what the portfolio in place holds.
@@ -116,7 +77,7 @@ impl PortfolioStore {
     /// BAK-010, BAK-011 — the portfolio as one database, what is this computer's left out. It
     /// says that it was saved, so the portfolio restored from it does too (FST-014).
     pub async fn backup(&self) -> anyhow::Result<Vec<u8>> {
-        let folder = self.working_folder()?;
+        let folder = self.folder.working_folder()?;
         let file = folder.file();
         sqlx::query("VACUUM INTO ?")
             .bind(file.to_string_lossy().into_owned())
@@ -162,30 +123,13 @@ impl PortfolioStore {
     /// BAK-021, BAK-022, BAK-025 — reads what is at `path` as a portfolio that could take the
     /// place of this one.
     pub async fn candidate(&self, path: &Path) -> Result<Candidate, CandidateRefused> {
-        let folder = self.working_folder().map_err(CandidateRefused::NotCopied)?;
-        Candidate::read(path, folder, &MIGRATOR).await
+        self.folder.candidate(path).await
     }
 
     /// BAK-030 — the copies kept: the portfolios put aside, then the updates' copies, each
     /// latest first.
     pub fn kept_copies(&self) -> anyhow::Result<Vec<KeptFile>> {
-        let mut kept = Vec::new();
-        for (dirname, origin) in [
-            (PUT_ASIDE_DIRNAME, CopyOrigin::PutAside),
-            (COPIES_DIRNAME, CopyOrigin::BeforeUpdate),
-        ] {
-            kept.extend(
-                copies_in(&self.folder.join(dirname))?
-                    .into_iter()
-                    .map(|copy| KeptFile {
-                        origin,
-                        app_version: copy.version,
-                        made_at: copy.made_at.and_utc(),
-                        path: copy.path,
-                    }),
-            );
-        }
-        Ok(kept)
+        self.folder.kept_copies()
     }
 
     /// BAK-023 to BAK-025 — puts the portfolio in place aside, then replaces it with
@@ -210,7 +154,7 @@ impl PortfolioStore {
         }
         let put_aside = replaced?;
         if let Some(current) = &put_aside {
-            self.keep_three_put_aside(current);
+            self.folder.keep_three_put_aside(current);
         }
         Ok(put_aside.is_some())
     }
@@ -252,8 +196,8 @@ impl PortfolioStore {
             return Ok(None);
         }
         let last = last_opened_by(&mut conn).await?;
-        let folder = self.folder.join(PUT_ASIDE_DIRNAME);
-        write_copy(&mut conn, &folder, last.as_deref())
+        self.folder
+            .put_aside(&mut conn, last.as_deref())
             .await
             .map(Some)
     }
@@ -294,24 +238,6 @@ impl PortfolioStore {
         .await?;
         keep_opened_by(conn, self.version).await?;
         execute(conn, "COMMIT".to_string()).await
-    }
-
-    /// BAK-031 — deletes all but the latest portfolios put aside; one that cannot be is left.
-    /// `current`, the one just put aside, is the latest even when the clock went back.
-    fn keep_three_put_aside(&self, current: &Path) {
-        let mut copies = match copies_in(&self.folder.join(PUT_ASIDE_DIRNAME)) {
-            Ok(copies) => copies,
-            Err(e) => {
-                tracing::warn!(target: BACKEND, err = %e, "older portfolios put aside not deleted (BAK-031)");
-                return;
-            }
-        };
-        copies.sort_by_key(|copy| copy.path != current);
-        for copy in copies.iter().skip(PUT_ASIDE_KEPT) {
-            if let Err(e) = std::fs::remove_file(&copy.path) {
-                tracing::warn!(target: BACKEND, copy = %copy.path.display(), err = %e, "older portfolio put aside not deleted (BAK-031)");
-            }
-        }
     }
 }
 

@@ -265,7 +265,18 @@ No E2E screenshot yet.
 No E2E screenshot yet: the update banner and the manual check.
 
 - Mocks: #873 `873/` (available again, check failed, install failed, ready kept).
-- Rules: UPD-035.
+
+## blocked-start
+
+No E2E screenshot yet: the portfolio could not be opened.
+
+- Mocks: #1125 `1125/` (a portfolio too recent, its restore to confirm, refused, without a copy;
+  a portfolio that could not be opened; the line after a restore).
+- Rules: UPD-018, UPD-034, UPD-040, UPD-041, UPD-047, UPD-048, BAK-029, BAK-033.
+- The window's own: a version that is not known is called "a newer version" or "an earlier
+  version"; the error, as the log has it, is under "Technical details", closed at first. A backup
+  file is summed up in the confirmation, a copy on the page. The line after a restore is shown
+  under the header until it is closed, and is not shown at the next start.
 
 ## build-name
 

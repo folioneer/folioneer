@@ -1,10 +1,10 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import type { MigrationFailure } from "@/bindings";
+import type { StartFailure } from "@/bindings";
 import { accountGateway } from "@/features/accounts/gateway";
 import { refreshCurrencyRates } from "@/features/currency/gateway";
+import { BlockedStart } from "@/features/shell/blocked_start/BlockedStart";
 import { shellGateway } from "@/features/shell/gateway";
-import { MigrationErrorScreen } from "@/features/shell/MigrationErrorScreen";
 import { StartupScreen } from "@/features/shell/StartupScreen";
 import { getAutoFetch } from "@/lib/autoFetchStorage";
 import { logger } from "@/lib/logger";
@@ -51,7 +51,7 @@ export async function launchRateRefresh(): Promise<void> {
 }
 
 function App() {
-  const [dbError, setDbError] = useState<MigrationFailure | null>(null);
+  const [dbError, setDbError] = useState<StartFailure | null>(null);
   const init = useAppStore((state) => state.init);
   const isInitialized = useAppStore((state) => state.isInitialized);
 
@@ -90,9 +90,9 @@ function App() {
     void launchRateRefresh();
   }, [isInitialized]);
 
-  // UPD-018 — critical startup failure: app blocked with the error screen (UPD-035)
+  // UPD-018 — the portfolio could not be opened: the application is blocked
   if (dbError) {
-    return <MigrationErrorScreen failure={dbError} />;
+    return <BlockedStart failure={dbError} />;
   }
 
   // #873's mock — the startup screen while migrations/init are running

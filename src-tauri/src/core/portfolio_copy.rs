@@ -111,7 +111,7 @@ pub(super) async fn copy_portfolio(
 }
 
 /// Whether `running` is an older version than `last`; an unknown version is older than any.
-fn is_older(running: &str, last: Option<&str>) -> bool {
+pub(super) fn is_older(running: &str, last: Option<&str>) -> bool {
     let parsed = |version: &str| semver::Version::parse(version).ok();
     match (parsed(running), last.and_then(parsed)) {
         (Some(running), Some(last)) => running < last,

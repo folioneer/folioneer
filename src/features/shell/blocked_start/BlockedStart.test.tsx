@@ -1,0 +1,192 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../gateway", () => ({
+  getOfferedCopy: vi.fn(),
+  readRestoreAtStart: vi.fn(),
+  restoreAtStart: vi.fn(),
+}));
+vi.mock("@/features/settings/gateway", () => ({ pickBackupFile: vi.fn() }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, vars?: Record<string, unknown>) =>
+      vars && Object.keys(vars).length > 0 ? `${key}:${JSON.stringify(vars)}` : key,
+    i18n: { language: "en" },
+  }),
+}));
+
+import type { BackupSummary, OfferedCopy, StartFailure } from "@/bindings";
+import { pickBackupFile } from "@/features/settings/gateway";
+import * as gateway from "../gateway";
+import { BlockedStart } from "./BlockedStart";
+
+const HOLDS: BackupSummary = {
+  app_version: "0.30.0",
+  accounts: 4,
+  transactions: 214,
+  latest_transaction: "2027-01-08",
+};
+const OFFERED: OfferedCopy = {
+  copy: {
+    id: "update/portfolio-0.30.0",
+    origin: "BeforeUpdate",
+    app_version: "0.30.0",
+    made_at: "2027-01-12T08:14:00Z",
+  },
+  holds: HOLDS,
+};
+const TOO_RECENT: StartFailure = { kind: "TooRecent", running: "0.30.0", version: "0.31.0" };
+
+const byId = (id: string) => document.getElementById(id);
+const click = async (id: string) => {
+  await act(async () => {
+    fireEvent.click(byId(id) as HTMLElement);
+  });
+};
+async function open(failure: StartFailure, offered: OfferedCopy | null = OFFERED) {
+  vi.mocked(gateway.getOfferedCopy).mockResolvedValue({ status: "ok", data: offered });
+  await act(async () => {
+    render(<BlockedStart failure={failure} />);
+  });
+}
+
+describe("BlockedStart", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // UPD-034 — the copy was put back: the copies' folder is named, the error closed at first.
+  it("says the portfolio was put back and names the copies' folder", async () => {
+    await open({ kind: "PutBack", detail: "migration 45 failed", backups_dir: "/data/backups" });
+
+    expect(byId("blocked-start-message")).toHaveTextContent("app.migration_restored");
+    expect(byId("blocked-start-backups")).toHaveTextContent("/data/backups");
+    expect(byId("blocked-start-detail")).not.toBeVisible();
+    await click("blocked-start-details");
+    expect(byId("blocked-start-detail")).toBeVisible();
+    expect(byId("blocked-start-detail")).toHaveTextContent("migration 45 failed");
+  });
+
+  // UPD-048 — any other reason: no folder is named.
+  it("says the portfolio could not be opened", async () => {
+    await open({ kind: "NotOpened", detail: "disk full" });
+
+    expect(byId("blocked-start-message")).toHaveTextContent("blocked_start.not_opened");
+    expect(byId("blocked-start-backups")).toBeNull();
+    expect(byId("blocked-start-detail")).toHaveTextContent("disk full");
+    expect(gateway.getOfferedCopy).not.toHaveBeenCalled();
+  });
+
+  // UPD-040, UPD-041 — the newer version is named, and what the copy offered holds is shown.
+  it("offers the copy the running version left", async () => {
+    await open(TOO_RECENT);
+
+    const message = byId("blocked-start-message");
+    expect(message).toHaveTextContent('"version":"0.31.0"');
+    expect(message).toHaveTextContent("blocked_start.own_copy");
+    expect(byId("blocked-start-accounts")).toHaveTextContent("4");
+    expect(byId("blocked-start-transactions")).toHaveTextContent("214");
+    expect(byId("blocked-start-latest_transaction")).toHaveTextContent("January 8, 2027");
+    expect(byId("blocked-start-copied_at")).toHaveTextContent("January 12, 2027");
+  });
+
+  // UPD-041 — another version's copy is not said to be this one's.
+  it("does not claim another version's copy", async () => {
+    await open(TOO_RECENT, { ...OFFERED, copy: { ...OFFERED.copy, app_version: "0.29.0" } });
+    expect(byId("blocked-start-message")).toHaveTextContent("blocked_start.other_copy");
+  });
+
+  // UPD-040 — versions that are not known have their own words.
+  it("says a version that is not known without a name", async () => {
+    await open(
+      { ...TOO_RECENT, version: null },
+      { ...OFFERED, copy: { ...OFFERED.copy, app_version: null } },
+    );
+    expect(byId("blocked-start-message")).toHaveTextContent("blocked_start.too_recent_unknown");
+    expect(byId("blocked-start-copy-title")).toHaveTextContent("blocked_start.copy_title_unknown");
+    await click("blocked-start-restore-copy");
+    expect(screen.getByText(/confirm_put_aside_unknown/)).toBeVisible();
+    expect(screen.queryByText(/confirm_not_offered/)).toBeNull();
+  });
+
+  // BAK-029 — nothing is restored before the confirmation; then the dialog waits for the restart.
+  it("restores the copy once confirmed", async () => {
+    vi.mocked(gateway.restoreAtStart).mockResolvedValue({ status: "ok", data: null });
+    await open(TOO_RECENT);
+
+    await click("blocked-start-restore-copy");
+    await click("blocked-start-cancel");
+    expect(gateway.restoreAtStart).not.toHaveBeenCalled();
+
+    await click("blocked-start-restore-copy");
+    await click("blocked-start-restore");
+    expect(gateway.restoreAtStart).toHaveBeenCalledWith({
+      kind: "KeptCopy",
+      id: "update/portfolio-0.30.0",
+    });
+    expect(byId("blocked-start-restore")).toBeDisabled();
+  });
+
+  // BAK-024 — a restore refused says why, and can be asked again.
+  it.each([
+    ["refused", () => Promise.resolve({ status: "error", error: { code: "NotPutAside" } })],
+    ["thrown", () => Promise.reject(new Error("gone"))],
+  ])("says why a restore did not happen: %s", async (how, answer) => {
+    vi.mocked(gateway.restoreAtStart).mockImplementation(answer as never);
+    await open(TOO_RECENT);
+    await click("blocked-start-restore-copy");
+    await click("blocked-start-restore");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      how === "refused"
+        ? "settings.backup.failed.not_put_aside"
+        : "settings.backup.failed.not_replaced",
+    );
+    expect(byId("blocked-start-restore")).toBeNull();
+    expect(byId("blocked-start-restore-copy")).toBeEnabled();
+  });
+
+  // UPD-041, BAK-029 — without a copy, a backup file is summed up, then restored.
+  it("restores a backup file when no copy can be read", async () => {
+    vi.mocked(pickBackupFile).mockResolvedValue("/usb/old.folioneer");
+    vi.mocked(gateway.readRestoreAtStart).mockResolvedValue({ status: "ok", data: HOLDS });
+    vi.mocked(gateway.restoreAtStart).mockResolvedValue({ status: "ok", data: null });
+    await open(TOO_RECENT, null);
+
+    expect(byId("blocked-start-no-copy")).toBeVisible();
+    expect(byId("blocked-start-restore-copy")).toBeNull();
+    await click("blocked-start-restore-file");
+    expect(byId("blocked-start-transactions")).toHaveTextContent("214");
+    expect(byId("blocked-start-copied_at")).toBeNull();
+    await click("blocked-start-restore");
+    expect(gateway.restoreAtStart).toHaveBeenCalledWith({
+      kind: "File",
+      path: "/usb/old.folioneer",
+    });
+  });
+
+  it("asks nothing when the picker is closed or the file is refused", async () => {
+    vi.mocked(pickBackupFile).mockResolvedValueOnce(null).mockResolvedValue("/usb/note.folioneer");
+    vi.mocked(gateway.readRestoreAtStart).mockResolvedValue({
+      status: "error",
+      error: { code: "Unreadable" },
+    });
+    await open(TOO_RECENT);
+
+    await click("blocked-start-restore-file");
+    expect(gateway.readRestoreAtStart).not.toHaveBeenCalled();
+    await click("blocked-start-restore-file");
+    expect(screen.getByRole("alert")).toHaveTextContent("settings.backup.failed.unreadable");
+    expect(byId("blocked-start-restore")).toBeNull();
+  });
+
+  // UPD-041 — copies that cannot be read leave the backup file.
+  it("still takes a backup file when the copies are unreadable", async () => {
+    vi.mocked(gateway.getOfferedCopy).mockRejectedValue(new Error("gone"));
+    await act(async () => {
+      render(<BlockedStart failure={TOO_RECENT} />);
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("settings.backup.failed.copies_unreadable");
+    expect(byId("blocked-start-restore-file")).toBeEnabled();
+  });
+});

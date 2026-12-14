@@ -147,7 +147,7 @@ impl Candidate {
             .map_err(|e| CandidateRefused::Unreadable(e.into()))?;
         if applied
             .iter()
-            .any(|applied| !migrator.iter().any(|known| known.version == *applied))
+            .any(|applied| !migrator.version_exists(*applied))
         {
             // Whatever its tables are: this version may not know them.
             let version = last_opened_by(conn)

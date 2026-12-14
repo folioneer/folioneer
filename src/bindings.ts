@@ -1349,10 +1349,10 @@ async installUpdate() : Promise<Result<null, UpdateError>> {
 }
 },
 /**
- * UPD-018A / UPD-035 — the failure that stopped the portfolio from opening at startup, if any:
+ * UPD-018A — the failure that stopped the portfolio from opening at startup, if any:
  * the window asks for it once it is ready, as the event was sent before it listened.
  */
-async getStartupFailure() : Promise<MigrationFailure | null> {
+async getStartupFailure() : Promise<StartFailure | null> {
     return await TAURI_INVOKE("get_startup_failure");
 },
 /**
@@ -1492,6 +1492,53 @@ async restorePortfolio(source: RestoreSource) : Promise<Result<RestoreReport, Ba
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * UPD-041 — the copy offered in place of a portfolio too recent, if this version can read one.
+ * Known, as the two commands after it, only while the start is refused for that (UPD-040).
+ */
+async getOfferedCopy() : Promise<Result<OfferedCopy | null, BackupError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_offered_copy") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * BAK-029 — what `source` holds, before it takes the place of a portfolio too recent.
+ */
+async readRestoreAtStart(source: RestoreSource) : Promise<Result<BackupSummary, BackupError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_restore_at_start", { source }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * BAK-029 — replaces a portfolio too recent with `source`, once put aside, then restarts the
+ * application: it answers only when it is refused.
+ */
+async restoreAtStart(source: RestoreSource) : Promise<Result<null, BackupError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_at_start", { source }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * UPD-047 — the restore of a refused start, until it is told.
+ */
+async getRestoredAtStart() : Promise<RestoredAtStart | null> {
+    return await TAURI_INVOKE("get_restored_at_start");
+},
+/**
+ * UPD-047 — that restore was told: it is forgotten.
+ */
+async forgetRestoredAtStart() : Promise<void> {
+    await TAURI_INVOKE("forget_restored_at_start");
 },
 /**
  * REP-010 to REP-022 — all that is added to the user's text, as it will be sent.
@@ -1702,9 +1749,9 @@ event: "event"
 
 /** user-defined constants **/
 
-export const DEFAULT_PROFILE_ID = "default-profile" as const;
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
+export const DEFAULT_PROFILE_ID = "default-profile" as const;
 
 /** user-defined types **/
 
@@ -5498,17 +5545,17 @@ id: string;
  */
 name: string }
 /**
- * UPD-018 / UPD-035 — what the window is told when the portfolio could not be opened.
+ * UPD-041 — the copy offered in place of a portfolio too recent.
  */
-export type MigrationFailure = { 
+export type OfferedCopy = { 
 /**
- * The error, as the log has it.
+ * The copy, restored by its identifier.
  */
-detail: string; 
+copy: KeptCopy; 
 /**
- * The folder that holds the copies, when the portfolio was put back; null otherwise.
+ * What it holds.
  */
-backups_dir: string | null }
+holds: BackupSummary }
 /**
  * Parameters for recording an opening balance for an asset in an account (TRX-042).
  */
@@ -6463,6 +6510,26 @@ export type RestoreSource =
  */
 { kind: "KeptCopy"; id: string }
 /**
+ * UPD-047 — a restore made before the portfolio was open, told once.
+ */
+export type RestoredAtStart = { 
+/**
+ * When the copy restored was made, as an RFC 3339 timestamp; none for a backup file.
+ */
+copied_at: string | null; 
+/**
+ * The version that left it as it is, when known.
+ */
+left_by: string | null; 
+/**
+ * The version that had changed the portfolio, when known.
+ */
+version_left: string | null; 
+/**
+ * The version that restored it.
+ */
+version_reached: string }
+/**
  * IMP-031 — a row's figures for its type, in micro-units, signs ignored.
  */
 export type RowFigures = 
@@ -7002,6 +7069,22 @@ export type SplitTask =
  * The asset is not currently held (quantity = 0 or no holding) (SPL-012).
  */
 { code: "AssetNotHeld" }
+/**
+ * UPD-018 — what the window is told when the portfolio could not be opened.
+ */
+export type StartFailure = 
+/**
+ * UPD-040 — a newer version changed the form of its data.
+ */
+{ kind: "TooRecent"; running: string; version: string | null } | 
+/**
+ * UPD-034 — a migration failed, and the portfolio was put back.
+ */
+{ kind: "PutBack"; detail: string; backups_dir: string } | 
+/**
+ * UPD-048, and a copy UPD-038 could not make: any other reason.
+ */
+{ kind: "NotOpened"; detail: string }
 /**
  * A split as the user is still entering it (SPL-062/063). Empty strings are fields not filled
  * yet.
