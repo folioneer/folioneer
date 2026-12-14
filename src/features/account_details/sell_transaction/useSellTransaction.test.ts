@@ -65,6 +65,7 @@ const BASE_PROPS = {
   assetId: "asset-1",
   assetReference: "AAPL",
   holdingQuantity: "3", // 3 units
+  showExchangeRate: false,
 };
 
 describe("useSellTransaction", () => {
@@ -463,17 +464,38 @@ describe("useSellTransaction", () => {
     expect(result.current.formData.assetId).toBe("ast-99");
   });
 
-  // SEL-029 — default form values: date=today, exchangeRate=1.000000, fees=0
-  it("initialises defaults: date=today, exchangeRate=1.000000, fees=0 (SEL-029)", () => {
+  // SEL-029 — default form values: date=today, fees=0, the rate as TRX-023A
+  it("initialises defaults: date=today, a rate of 1 within one currency, fees=0 (SEL-029)", () => {
     const { result } = renderHook(() => useSellTransaction(BASE_PROPS));
     const expectedToday = todayIso();
     expect(result.current.formData.date).toBe(expectedToday);
-    expect(result.current.formData.exchangeRate).toBe("1.000000");
+    expect(result.current.formData.exchangeRate).toBe("1");
     expect(result.current.formData.fees).toBe("0");
   });
 
-  // SEL-036 — when exchange rate field is hidden (currencies match), default 1.000000 is submitted
-  it("submits exchangeRate=1000000 micro when using default (SEL-036)", async () => {
+  // TRX-023A — between two currencies the rate starts empty: the check gets none, and the
+  // one typed is recorded.
+  it("proposes no rate between two currencies and records the one typed", async () => {
+    mockSellHolding.mockResolvedValue({ data: { id: "tx-1" }, error: null });
+    const { result } = renderHook(() =>
+      useSellTransaction({ ...BASE_PROPS, showExchangeRate: true }),
+    );
+    expect(result.current.formData.exchangeRate).toBe("");
+    await waitFor(() =>
+      expect(mockValidateDraft).toHaveBeenLastCalledWith(
+        expect.objectContaining({ entered: expect.objectContaining({ exchange_rate: 0 }) }),
+      ),
+    );
+
+    await act(async () => result.current.handleChange("exchangeRate", "1.08"));
+    await act(async () => result.current.handleSubmit(fakeSubmit));
+    expect(mockSellHolding).toHaveBeenCalledWith(
+      expect.objectContaining({ exchange_rate: 1_080_000 }),
+    );
+  });
+
+  // SEL-036 — when exchange rate field is hidden (currencies match), a rate of 1 is submitted
+  it("submits a rate of 1 when none is asked for (SEL-036)", async () => {
     mockSellHolding.mockResolvedValue({ data: { id: "tx-3" }, error: null });
     const { result } = renderHook(() => useSellTransaction(BASE_PROPS));
 
@@ -481,7 +503,6 @@ describe("useSellTransaction", () => {
       result.current.handleChange("date", "2024-06-01");
       result.current.handleChange("quantity", "1");
       result.current.handleChange("unitPrice", "100");
-      // exchangeRate left at default "1.000000"
       result.current.handleChange("fees", "0");
     });
 

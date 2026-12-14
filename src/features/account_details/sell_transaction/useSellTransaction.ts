@@ -26,6 +26,8 @@ import { toTransactionDraft, useTransactionDraftCheck } from "../shared/useTrans
 interface UseSellTransactionProps {
   accountId: string;
   assetId: string;
+  /** The asset and the account have two currencies: the rate is typed, else it is 1 (TRX-023A). */
+  showExchangeRate: boolean;
   /** The asset's reference, named by a refusal for lack of units (SEL-021). */
   assetReference: string;
   /** Holding quantity as decimal text — shown as the maximum sellable quantity (SEL-022). */
@@ -38,6 +40,7 @@ export function useSellTransaction({
   assetId,
   assetReference,
   holdingQuantity,
+  showExchangeRate,
   onSubmitSuccess,
 }: UseSellTransactionProps) {
   const { t, i18n } = useTranslation();
@@ -50,7 +53,7 @@ export function useSellTransaction({
     date: getLastOperationDate(accountId),
     quantity: "",
     unitPrice: "",
-    exchangeRate: "1.000000",
+    exchangeRate: showExchangeRate ? "" : "1",
     fees: "0",
     note: "",
   }));

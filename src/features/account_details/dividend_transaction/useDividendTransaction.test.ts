@@ -55,13 +55,13 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
     BASE_PROPS.onSubmitSuccess.mockClear();
   });
 
-  // #734's mock — initial form has today's date, empty asset, empty amount, rate "1.000000"
-  it("initial state has today's date, no asset selected, blank amount, and default exchange rate", () => {
+  // #734's mock — initial form has today's date, empty asset, empty amount, no rate (TRX-023A)
+  it("initial state has today's date, no asset selected, blank amount, and no exchange rate", () => {
     const { result } = renderHook(() => useDividendTransaction(BASE_PROPS));
     expect(result.current.formData.date).toBe(TODAY);
     expect(result.current.formData.assetId).toBe("");
     expect(result.current.formData.amount).toBe("");
-    expect(result.current.formData.exchangeRate).toBe("1.000000");
+    expect(result.current.formData.exchangeRate).toBe("");
     expect(result.current.formData.note).toBe("");
   });
 
@@ -171,6 +171,21 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
     expect(result.current.formData.amount).toBe("");
     expect(result.current.formData.note).toBe("");
     expect(result.current.formData.assetId).toBe("asset-eur-1"); // kept for repeat entry
+  });
+
+  // TRX-023A — the next dividend is a new one: the rate of the one recorded is not proposed.
+  it("handleAddAnother proposes no rate for the next dividend", async () => {
+    mockRecordDividend.mockResolvedValue({ status: "ok", data: { id: "tx-div-1" } });
+    const { result } = renderHook(() => useDividendTransaction(BASE_PROPS));
+    act(() => {
+      result.current.handleChange("assetId", "asset-usd-1");
+      result.current.handleChange("amount", "50");
+      result.current.handleChange("exchangeRate", "1.085");
+    });
+    await act(async () => result.current.handleAddAnother());
+    expect(mockRecordDividend).toHaveBeenCalledTimes(1);
+    expect(result.current.formData.assetId).toBe("asset-usd-1");
+    expect(result.current.formData.exchangeRate).toBe("");
   });
 
   // #734's mock — error result sets inline error via presenter
@@ -304,6 +319,21 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
     expect(mockRecordDividend).toHaveBeenCalledWith(
       expect.objectContaining({ asset_id: "asset-eur-1", exchange_rate: 1_000_000 }),
     );
+  });
+
+  // TRX-023A — the rate typed for one paying asset is not proposed for the next.
+  it("forgets the rate typed when another asset is chosen", () => {
+    const { result } = renderHook(() => useDividendTransaction(BASE_PROPS));
+    act(() => {
+      result.current.handleChange("assetId", "asset-usd-1");
+      result.current.handleChange("amount", "50");
+      result.current.handleChange("exchangeRate", "1.085");
+    });
+    expect(result.current.isFormValid).toBe(true);
+    act(() => result.current.handleChange("assetId", "asset-eur-1"));
+    act(() => result.current.handleChange("assetId", "asset-usd-1"));
+    expect(result.current.formData.exchangeRate).toBe("");
+    expect(result.current.isFormValid).toBe(false);
   });
 
   // DIV-021 (#734) — a rate the form asks for is checked inline: submit stays disabled until

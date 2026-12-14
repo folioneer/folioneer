@@ -45,6 +45,7 @@ export function AddTransactionPage() {
 
   const {
     formData,
+    showExchangeRate,
     totalAmountDisplay,
     error,
     isSubmitting,
@@ -64,7 +65,6 @@ export function AddTransactionPage() {
     assets.find((a) => a.id === formData.assetId) ??
     knownAssets.find((a) => a.id === formData.assetId);
   const selectedAccount = accounts.find((a) => a.id === formData.accountId);
-  const showExchangeRate = !!selectedAsset && !!selectedAccount && selectedAsset.currency !== "EUR";
 
   const accountOptions = sortedByName(accounts, (a) => a.name, i18n.language).map((a) => ({
     label: a.name,
@@ -224,10 +224,16 @@ export function AddTransactionPage() {
 
         {/* Footer actions */}
         <div className="px-6 py-4 bg-m3-surface-container-high flex justify-end gap-2">
-          <Button variant="secondary" onClick={handleBack} disabled={isSubmitting}>
+          <Button
+            id="trx-page-cancel"
+            variant="secondary"
+            onClick={handleBack}
+            disabled={isSubmitting}
+          >
             {t("action.cancel")}
           </Button>
           <Button
+            id="trx-page-save"
             type="submit"
             form="add-transaction-form"
             variant="primary"

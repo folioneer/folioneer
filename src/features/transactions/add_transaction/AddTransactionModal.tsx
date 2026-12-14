@@ -46,6 +46,7 @@ export function AddTransactionModal({
 
   const {
     formData,
+    showExchangeRate,
     totalAmountDisplay,
     error,
     fieldErrors,
@@ -63,9 +64,6 @@ export function AddTransactionModal({
   });
 
   const selectedAsset = assets.find((a) => a.id === formData.assetId);
-  const selectedAccount = accounts.find((a) => a.id === formData.accountId);
-  const showExchangeRate =
-    selectedAsset && selectedAccount ? selectedAsset.currency !== selectedAccount.currency : true;
 
   const accountOptions = sortedByName(accounts, (a) => a.name, i18n.language).map((a) => ({
     label: a.name,
@@ -80,10 +78,11 @@ export function AddTransactionModal({
         error={messageText(t, error)}
         hint={messageText(t, problemHint)}
       />
-      <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+      <Button id="trx-cancel" variant="secondary" onClick={onClose} disabled={isSubmitting}>
         {t("action.cancel")}
       </Button>
       <Button
+        id="trx-save"
         type="submit"
         form="add-transaction-form"
         variant="primary"

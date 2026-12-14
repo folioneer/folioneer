@@ -48,7 +48,7 @@ export function useDividendTransaction({
     assetId: "",
     date: getLastOperationDate(accountId),
     amount: "",
-    exchangeRate: "1.000000",
+    exchangeRate: "",
     note: "",
   }));
   const [error, setError] = useState<I18nMessage | null>(null);
@@ -91,7 +91,12 @@ export function useDividendTransaction({
   );
 
   const handleChange = useCallback((field: keyof DividendFormData, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    // TRX-023A — a rate typed for another paying asset is not proposed for this one.
+    setFormData((prev) => ({
+      ...prev,
+      ...(field === "assetId" ? { exchangeRate: "" } : {}),
+      [field]: value,
+    }));
   }, []);
 
   // Records the dividend; returns true on success, false on validation/backend
@@ -149,12 +154,12 @@ export function useDividendTransaction({
   );
 
   // #734's mock — record and keep the modal open for the next dividend: refresh the
-  // background data, then clear the per-dividend fields (amount + note) while
-  // keeping the asset, date and rate for quick repeat entry.
+  // background data, then clear the per-dividend fields (amount, rate and note — TRX-023A
+  // proposes no rate) while keeping the asset and date for quick repeat entry.
   const handleAddAnother = useCallback(async () => {
     if (await record()) {
       onRecorded?.();
-      setFormData((prev) => ({ ...prev, amount: "", note: "" }));
+      setFormData((prev) => ({ ...prev, amount: "", exchangeRate: "", note: "" }));
     }
   }, [record, onRecorded]);
 

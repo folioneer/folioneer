@@ -43,6 +43,7 @@ vi.mock("react-i18next", () => ({
 const BASE_PROPS = {
   accountId: "account-1",
   assetId: "asset-1",
+  showExchangeRate: false,
 };
 
 // The draft check (TRX-062) is the backend's: this stand-in reports a missing account, asset
@@ -72,6 +73,36 @@ describe("useBuyTransaction", () => {
     mockGetSnapshot.mockReset();
     mockValidateDraft.mockReset().mockImplementation(fakeDraftCheck);
     mockGetSnapshot.mockResolvedValue({ status: "ok", data: { quantity: "0", average_price: 0 } });
+  });
+
+  // TRX-023A — between two currencies the rate starts empty and the one typed is recorded;
+  // within one it is 1.
+  it("proposes no rate between two currencies and records the one typed", async () => {
+    mockBuyHolding.mockResolvedValue({ data: { id: "tx-1" }, error: null });
+    const { result } = renderHook(() =>
+      useBuyTransaction({ ...BASE_PROPS, showExchangeRate: true }),
+    );
+    expect(result.current.formData.exchangeRate).toBe("");
+    await waitFor(() =>
+      expect(mockValidateDraft).toHaveBeenLastCalledWith(
+        expect.objectContaining({ entered: expect.objectContaining({ exchange_rate: 0 }) }),
+      ),
+    );
+
+    await act(async () => result.current.handleChange("exchangeRate", "1.08"));
+    await act(async () => result.current.handleSubmit(fakeSubmit));
+    expect(mockBuyHolding).toHaveBeenCalledWith(
+      expect.objectContaining({ exchange_rate: 1_080_000 }),
+    );
+  });
+
+  it("checks a purchase within one currency at a rate of 1", async () => {
+    renderHook(() => useBuyTransaction(BASE_PROPS));
+    await waitFor(() =>
+      expect(mockValidateDraft).toHaveBeenLastCalledWith(
+        expect.objectContaining({ entered: expect.objectContaining({ exchange_rate: 1_000_000 }) }),
+      ),
+    );
   });
 
   // MKT-052 — recordPrice defaults to the global toggle value at hook mount (create mode)

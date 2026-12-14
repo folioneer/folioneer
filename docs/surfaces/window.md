@@ -99,6 +99,14 @@ No E2E screenshot yet: the create and edit dialogs of an account.
   FRA-024A, FRA-024B, FRA-025, FRA-031 (the shares delivered and the fraction sold with
   them, previewed; a correction carries no fraction).
 
+## transaction-edit-form
+
+No E2E screenshot yet: a purchase, a sale, a fraction or an opening balance corrected from a
+journal; its account and its asset are named, not changed.
+
+- Mocks: #1152 `1152/` (a purchase, an opening balance).
+- Rules: TRX-032, TRX-051, TRX-061, TRX-063, TRX-067; SEL-051; FRA-030.
+
 ## open-balance-form
 
 - Mocks: none yet.
