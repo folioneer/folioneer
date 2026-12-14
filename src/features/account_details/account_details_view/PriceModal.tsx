@@ -7,6 +7,7 @@ import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { DateField } from "@/ui/components/field/DateField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { sortedByName } from "@/ui/format/choiceOptions";
+import { messageText } from "@/ui/format/i18n";
 import type { PriceableAsset } from "../shared/types";
 import { usePriceModal } from "./usePriceModal";
 
@@ -40,6 +41,8 @@ export function PriceModal({
     price,
     selectedCurrency,
     error,
+    priceError,
+    dateError,
     isSubmitting,
     isFormValid,
     handleAssetChange,
@@ -123,6 +126,7 @@ export function PriceModal({
           label={t("price_modal.date_label")}
           value={date}
           onChange={(e) => handleChange("date", e.target.value)}
+          error={messageText(t, dateError)}
           required
         />
 
@@ -132,11 +136,12 @@ export function PriceModal({
           label={`${t("price_modal.price_label")} (${selectedCurrency})`}
           value={price}
           onValueChange={(v) => handleChange("price", v)}
+          error={messageText(t, priceError)}
           placeholder={t("price_modal.form_price_placeholder")}
           required
         />
 
-        {/* Inline error (MKT-029) */}
+        {/* MKT-029 — why the price was not recorded; what is wrong with a field is under it */}
         {error && (
           <p role="alert" className="text-sm text-m3-error">
             {t(error.key, error.vars)}

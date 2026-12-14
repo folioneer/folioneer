@@ -1190,7 +1190,7 @@
     "action_delete": "Kurs löschen",
     "edit_title": "Kurs bearbeiten",
     "delete_confirm_title": "Kurs löschen",
-    "delete_confirm_message": "Den am {{date}} erfassten Kurs löschen? Dies kann nicht rückgängig gemacht werden.",
+    "delete_confirm_message": "Den am {{date}} erfassten Kurs von {{price}} löschen? Dies kann nicht rückgängig gemacht werden.",
     "save": "Speichern",
     "add_price": "Kurs hinzufügen",
     "edit_success": "Kurs aktualisiert",

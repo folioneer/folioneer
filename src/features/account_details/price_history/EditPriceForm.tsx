@@ -7,6 +7,7 @@ import { CalcField } from "@/ui/components/field/CalcField";
 import { DateField } from "@/ui/components/field/DateField";
 import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { messageText } from "@/ui/format/i18n";
 import { useEditPrice } from "./useEditPrice";
 
 interface EditPriceFormProps {
@@ -31,8 +32,18 @@ export function EditPriceForm({
   onClose,
 }: EditPriceFormProps) {
   const { t } = useTranslation();
-  const { date, price, setDate, setPrice, isValid, isSubmitting, error, handleSubmit } =
-    useEditPrice({ assetId, target, onSuccess });
+  const {
+    date,
+    price,
+    setDate,
+    setPrice,
+    isValid,
+    isSubmitting,
+    error,
+    priceError,
+    dateError,
+    handleSubmit,
+  } = useEditPrice({ assetId, target, onSuccess });
 
   useEffect(() => {
     logger.info("[EditPriceForm] mounted", { assetId, date: target.date });
@@ -47,14 +58,20 @@ export function EditPriceForm({
       maxWidth="max-w-md"
       footer={
         <div className="flex items-center justify-between gap-2">
-          <Button variant="ghost" onClick={onBack} disabled={isSubmitting}>
+          <Button id="edit-price-back" variant="ghost" onClick={onBack} disabled={isSubmitting}>
             {t("action.back")}
           </Button>
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            <Button
+              id="edit-price-cancel"
+              variant="secondary"
+              onClick={onClose}
+              disabled={isSubmitting}
+            >
               {t("action.cancel")}
             </Button>
             <Button
+              id="edit-price-save"
               type="submit"
               form="edit-price-form"
               variant="primary"
@@ -88,6 +105,7 @@ export function EditPriceForm({
           label={t("price_modal.date_label")}
           value={date}
           onChange={(e) => setDate(e.target.value)}
+          error={messageText(t, dateError)}
           required
         />
         <CalcField
@@ -95,12 +113,13 @@ export function EditPriceForm({
           label={`${t("price_modal.price_label")} (${assetCurrency})`}
           value={price}
           onValueChange={(v) => setPrice(v)}
+          error={messageText(t, priceError)}
           placeholder={t("price_modal.form_price_placeholder")}
           required
         />
         {error && (
           <p role="alert" className="text-sm text-m3-error">
-            {t(`error.${error}`, { defaultValue: error })}
+            {t(error.key, error.vars)}
           </p>
         )}
       </form>

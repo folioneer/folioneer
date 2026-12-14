@@ -65,15 +65,21 @@ export function usePriceHistory({ assetId }: UsePriceHistoryProps): UsePriceHist
   const confirmDelete = useCallback(
     async (date: string): Promise<boolean> => {
       setDeletingDate(date);
-      const result = await accountDetailsGateway.deleteAssetPrice(assetId, date);
-      setDeletingDate(null);
-      if (result.status === "ok") {
-        setDeleteError(null);
-        loadPrices();
-        return true;
+      try {
+        const result = await accountDetailsGateway.deleteAssetPrice(assetId, date);
+        if (result.status === "ok") {
+          setDeleteError(null);
+          loadPrices();
+          return true;
+        }
+        logger.error("[usePriceHistory] deleteAssetPrice failed", result.error);
+        setDeleteError(assetPriceMutationErrorToI18n(result.error));
+      } catch (err) {
+        logger.error("[usePriceHistory] deleteAssetPrice threw", { error: err });
+        setDeleteError(UNKNOWN_ERROR);
+      } finally {
+        setDeletingDate(null);
       }
-      logger.error("[usePriceHistory] deleteAssetPrice failed", result.error);
-      setDeleteError(assetPriceMutationErrorToI18n(result.error));
       return false;
     },
     [assetId, loadPrices],

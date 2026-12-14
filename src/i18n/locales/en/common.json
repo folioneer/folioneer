@@ -1190,7 +1190,7 @@
     "action_delete": "Delete price",
     "edit_title": "Edit Price",
     "delete_confirm_title": "Delete Price",
-    "delete_confirm_message": "Delete the price recorded on {{date}}? This action cannot be undone.",
+    "delete_confirm_message": "Delete the price of {{price}} recorded on {{date}}? This action cannot be undone.",
     "save": "Save",
     "add_price": "Add price",
     "edit_success": "Price updated",

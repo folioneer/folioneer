@@ -5,7 +5,9 @@ import { decimalToNumber, microToFieldDecimal } from "@/lib/microUnits";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
 import { assetPriceMutationErrorToI18n } from "../shared/presenter";
-import { isDateValid, isPriceValid } from "../shared/validatePriceForm";
+import { checkPriceForm } from "../shared/validatePriceForm";
+
+const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 
 interface UseEditPriceProps {
   assetId: string;
@@ -20,7 +22,11 @@ export interface UseEditPriceResult {
   setPrice: (v: string) => void;
   isValid: boolean;
   isSubmitting: boolean;
+  /** Why the edit was refused (MKT-087). */
   error: I18nMessage | null;
+  /** What is wrong with each field, shown under it (MKT-082, MKT-087). */
+  priceError: I18nMessage | null;
+  dateError: I18nMessage | null;
   handleSubmit: () => Promise<void>;
 }
 
@@ -34,7 +40,17 @@ export function useEditPrice({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<I18nMessage | null>(null);
 
-  const isValid = isPriceValid(price) && isDateValid(date);
+  const { isValid, priceError, dateError } = checkPriceForm(price, date);
+
+  const changeDate = useCallback((value: string) => {
+    setError(null);
+    setDate(value);
+  }, []);
+
+  const changePrice = useCallback((value: string) => {
+    setError(null);
+    setPrice(value);
+  }, []);
 
   const handleSubmit = useCallback(async () => {
     if (!isValid) return;
@@ -53,6 +69,9 @@ export function useEditPrice({
         logger.error("[useEditPrice] updateAssetPrice failed", result.error);
         setError(assetPriceMutationErrorToI18n(result.error));
       }
+    } catch (err) {
+      logger.error("[useEditPrice] updateAssetPrice threw", { error: err });
+      setError(UNKNOWN_ERROR);
     } finally {
       setIsSubmitting(false);
     }
@@ -61,11 +80,13 @@ export function useEditPrice({
   return {
     date,
     price,
-    setDate,
-    setPrice,
+    setDate: changeDate,
+    setPrice: changePrice,
     isValid,
     isSubmitting,
     error,
+    priceError,
+    dateError,
     handleSubmit,
   };
 }
