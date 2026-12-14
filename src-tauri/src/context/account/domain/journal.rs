@@ -108,12 +108,7 @@ impl AccountJournal {
     /// TXL-060 — builds the journal of an account from all its transactions: the cash
     /// balance runs over every transaction in date order, then the filter picks the rows.
     pub fn from_transactions(mut transactions: Vec<Transaction>, filter: &JournalFilter) -> Self {
-        transactions.sort_by(|a, b| {
-            a.date
-                .cmp(&b.date)
-                .then_with(|| a.created_at.cmp(&b.created_at))
-                .then_with(|| a.id.cmp(&b.id))
-        });
+        transactions.sort_by(Transaction::replay_order);
         let mut asset_ids: Vec<String> = Vec::new();
         let mut transaction_types: Vec<TransactionType> = Vec::new();
         let has_transactions = !transactions.is_empty();

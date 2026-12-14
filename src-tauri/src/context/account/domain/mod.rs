@@ -8,6 +8,7 @@ mod holding;
 mod holding_note;
 mod journal;
 mod profile;
+mod replay_order;
 mod share_exchange;
 mod transaction;
 mod transfer;

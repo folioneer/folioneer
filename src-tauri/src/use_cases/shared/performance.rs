@@ -215,11 +215,7 @@ pub(crate) fn lifetime_unavailable<'a>(
             transaction.transaction_type == TransactionType::OpeningBalance
                 && transaction.total_amount == 0
         })
-        .min_by(|a, b| {
-            a.date
-                .cmp(&b.date)
-                .then_with(|| a.created_at.cmp(&b.created_at))
-        });
+        .min_by(|a, b| a.replay_order(b));
     Some(match zero_cost {
         Some(transaction) => LifetimeUnavailable::ZeroCostOpeningBalance {
             account_id: transaction.account_id.clone(),
