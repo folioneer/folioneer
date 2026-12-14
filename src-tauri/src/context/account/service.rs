@@ -872,7 +872,7 @@ impl AccountService {
         asset_id: &str,
         date: &str,
     ) -> StdResult<HoldingSnapshot, AccountError> {
-        NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| AccountError::InvalidDate)?;
+        crate::shared::domain::iso_date::parse_iso_date(date).ok_or(AccountError::InvalidDate)?;
         // The cash line is moved by every asset's purchases, sales and dividends: its
         // balance needs the whole account, a holding only its own pair.
         let transactions = if crate::core::cash::is_cash_asset(asset_id) {
@@ -904,7 +904,7 @@ impl AccountService {
         asset_id: &str,
         date: &str,
     ) -> StdResult<bool, AccountError> {
-        NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| AccountError::InvalidDate)?;
+        crate::shared::domain::iso_date::parse_iso_date(date).ok_or(AccountError::InvalidDate)?;
         let transactions = self
             .transaction_repo
             .get_by_account_asset(account_id, asset_id)

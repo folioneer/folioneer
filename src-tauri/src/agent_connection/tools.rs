@@ -1418,7 +1418,7 @@ fn refused_rate(error: CurrencyError) -> Refusal {
 
 /// A date written `YYYY-MM-DD`.
 fn is_a_date(text: &str) -> bool {
-    chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").is_ok()
+    crate::shared::domain::iso_date::parse_iso_date(text).is_some()
 }
 
 /// AGT-043 — a date that is not one, refused as a read refuses it.

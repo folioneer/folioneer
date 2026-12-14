@@ -2,7 +2,6 @@ use super::reported_split::{DatedSplitFactor, ReportedSplit};
 use crate::context::asset::error::AssetError;
 use anyhow::Result;
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::result::Result as StdResult;
@@ -40,8 +39,8 @@ impl AssetPrice {
         if price > crate::shared::domain::amount::LARGEST_AMOUNT {
             return Err(AssetError::PriceOutOfRange);
         }
-        let parsed = NaiveDate::parse_from_str(&date, "%Y-%m-%d")
-            .map_err(|_| AssetError::InvalidDateFormat { date: date.clone() })?;
+        let parsed = crate::shared::domain::iso_date::parse_iso_date(&date)
+            .ok_or_else(|| AssetError::InvalidDateFormat { date: date.clone() })?;
         let today = chrono::Local::now().date_naive();
         if parsed > today {
             return Err(AssetError::DateInFuture);
@@ -315,6 +314,22 @@ mod tests {
         .unwrap_err();
         assert!(
             matches!(&err, AssetError::InvalidDateFormat { date } if date == "not-a-date"),
+            "got: {err:?}"
+        );
+    }
+
+    // MKT-022 — a date written without its zeros would be a second key for that day.
+    #[test]
+    fn new_rejects_a_date_written_without_its_zeros() {
+        let err = AssetPrice::new(
+            "a".to_string(),
+            "2026-4-6".to_string(),
+            1_000_000,
+            AssetPriceSource::Agent,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&err, AssetError::InvalidDateFormat { date } if date == "2026-4-6"),
             "got: {err:?}"
         );
     }

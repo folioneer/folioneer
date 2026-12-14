@@ -452,7 +452,7 @@ fn quantity_comma_hint(value: &str) -> Option<String> {
 }
 
 fn is_iso_date(text: &str) -> bool {
-    chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").is_ok() && text.len() == 10
+    crate::shared::domain::iso_date::parse_iso_date(text).is_some()
 }
 
 #[cfg(test)]

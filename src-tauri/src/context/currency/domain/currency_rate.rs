@@ -1,7 +1,6 @@
 use crate::context::currency::error::CurrencyError;
 use anyhow::Result;
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::result::Result as StdResult;
@@ -44,8 +43,8 @@ impl CurrencyRate {
         if rate_micros > crate::shared::domain::amount::LARGEST_AMOUNT {
             return Err(CurrencyError::RateOutOfRange);
         }
-        let parsed = NaiveDate::parse_from_str(&date, "%Y-%m-%d")
-            .map_err(|_| CurrencyError::InvalidDateFormat { date: date.clone() })?;
+        let parsed = crate::shared::domain::iso_date::parse_iso_date(&date)
+            .ok_or_else(|| CurrencyError::InvalidDateFormat { date: date.clone() })?;
         let today = chrono::Local::now().date_naive();
         if parsed > today {
             return Err(CurrencyError::DateInFuture);
@@ -194,21 +193,23 @@ mod tests {
         assert!(matches!(err, CurrencyError::NotPositive), "got: {err:?}");
     }
 
-    // FXR-022 — new() rejects a malformed date
+    // FXR-022 — new() rejects a malformed date, one written without its zeros included
     #[test]
     fn new_rejects_malformed_date() {
-        let err = CurrencyRate::new(
-            "USD".to_string(),
-            "EUR".to_string(),
-            "not-a-date".to_string(),
-            920_000,
-            CurrencyRateSource::Manual,
-        )
-        .unwrap_err();
-        assert!(
-            matches!(&err, CurrencyError::InvalidDateFormat { date } if date == "not-a-date"),
-            "got: {err:?}"
-        );
+        for malformed in ["not-a-date", "2026-4-6"] {
+            let err = CurrencyRate::new(
+                "USD".to_string(),
+                "EUR".to_string(),
+                malformed.to_string(),
+                920_000,
+                CurrencyRateSource::Manual,
+            )
+            .unwrap_err();
+            assert!(
+                matches!(&err, CurrencyError::InvalidDateFormat { date } if date == malformed),
+                "got: {err:?}"
+            );
+        }
     }
 
     // FXR-022 — new() rejects a future date

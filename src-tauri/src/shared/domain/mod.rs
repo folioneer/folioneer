@@ -2,6 +2,8 @@
 
 /// The largest figure of money a record carries (TRX-020).
 pub mod amount;
+/// A calendar date as the application writes it (MKT-022, TRX-020, FXR-022).
+pub mod iso_date;
 /// Whether two names a user typed are one name (ACC-003, PFL-020, CAT-001).
 pub mod name;
 pub mod quantity;
