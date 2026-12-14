@@ -2659,7 +2659,7 @@ mod tests {
         let bus = Arc::new(SideEffectEventBus::new());
         let mut rx = bus.subscribe();
         let refused = with_country(None, 0).with_event_bus(Arc::clone(&bus));
-        for bad in ["de", "DEU", "", "D1"] {
+        for bad in ["de", "DEU", "", "D1", " DE"] {
             let refusal = refused.set_portfolio_country(bad).await;
             assert!(
                 matches!(&refusal, Err(CurrencyError::InvalidCountry { country }) if country == bad),

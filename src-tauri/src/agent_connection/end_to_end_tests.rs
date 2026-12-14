@@ -3093,6 +3093,10 @@ async fn agt_068_a_session_creates_an_account() {
             "InvalidCountry",
         ),
         (
+            json!({ "name": "Other", "currency": "EUR", "country": " DE" }),
+            "InvalidCountry",
+        ),
+        (
             json!({ "name": "Other", "currency": "EUR", "wrapper": "fr_nowhere" }),
             "WrapperNotAvailable",
         ),

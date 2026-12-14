@@ -1,4 +1,6 @@
 mod account;
+#[cfg(test)]
+mod classified_tests;
 mod cost_basis;
 /// What differs by country, one file per country (ADR-025).
 pub mod country;
