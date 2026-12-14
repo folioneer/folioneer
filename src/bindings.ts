@@ -1356,6 +1356,42 @@ async getStartupFailure() : Promise<StartFailure | null> {
     return await TAURI_INVOKE("get_startup_failure");
 },
 /**
+ * UPD-042, UPD-045, UPD-046 — installs the version that last opened the portfolio this start was
+ * refused for, then restarts the application: only a refusal is answered. The `automatic`
+ * return is tried once a launch. `"version:progress"` (percent 0–100) tells a download.
+ */
+async installLastVersion(automatic: boolean) : Promise<Result<null, VersionInstallError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("install_last_version", { automatic }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * UPD-046 — opens the page every version is downloaded from, in French or else in English.
+ */
+async openDownloadPage(inFrench: boolean) : Promise<Result<null, UpdateError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_download_page", { inFrench }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * UPD-047 — the update that failed, until it is told.
+ */
+async getFailedUpdate() : Promise<FailedUpdate | null> {
+    return await TAURI_INVOKE("get_failed_update");
+},
+/**
+ * UPD-047 — it was told.
+ */
+async forgetFailedUpdate() : Promise<void> {
+    await TAURI_INVOKE("forget_failed_update");
+},
+/**
  * Applies a configuration change to the daily price download (SPF-010–013,
  * SPF-019). Registers/removes the OS schedule before persisting so the
  * configuration never contradicts the OS schedule.
@@ -4322,6 +4358,22 @@ transactions: number;
  */
 prices: number }
 /**
+ * UPD-047 — an update that failed, until the version used before has told it.
+ */
+export type FailedUpdate = { 
+/**
+ * The version it was going to.
+ */
+version: string; 
+/**
+ * The step that failed.
+ */
+step: UpdateStep; 
+/**
+ * The kind of the error: a name, never a sentence nor a detail of it.
+ */
+error: string }
+/**
  * Recurrence frequency for a management fee schedule (FEE-030).
  */
 export type FeeFrequency = 
@@ -7080,7 +7132,7 @@ export type StartFailure =
 /**
  * UPD-034 — a migration failed, and the portfolio was put back.
  */
-{ kind: "PutBack"; detail: string; backups_dir: string } | 
+{ kind: "PutBack"; running: string; version: string | null; detail: string; backups_dir: string } | 
 /**
  * UPD-048, and a copy UPD-038 could not make: any other reason.
  */
@@ -7867,6 +7919,14 @@ export type UpdateInfo = {
  */
 version: string }
 /**
+ * The step an update failed at.
+ */
+export type UpdateStep = 
+/**
+ * A migration failed, and the portfolio was put back (UPD-034).
+ */
+"Migration"
+/**
  * Parameters for creating or replacing a holding note (HNO-020).
  */
 export type UpsertHoldingNoteDTO = { 
@@ -7890,6 +7950,30 @@ threshold_price: number | null;
  * Optional alarm direction; both alarm fields or neither (HNO-011).
  */
 threshold_direction: ThresholdDirection | null }
+/**
+ * UPD-046 — why a given version could not be installed in place of the running one, which stays.
+ */
+export type VersionInstallError = 
+/**
+ * The portfolio does not say which version last opened it.
+ */
+{ code: "VersionUnknown" } | 
+/**
+ * It is no longer published, and its installer is not kept.
+ */
+{ code: "NotPublished" } | 
+/**
+ * This build was installed from a package of the system.
+ */
+{ code: "CannotReplaceItself" } | 
+/**
+ * Its download failed, or what was downloaded is not what was published.
+ */
+{ code: "DownloadFailed" } | 
+/**
+ * Its installation failed.
+ */
+{ code: "InstallationFailed" }
 /**
  * Application-layer errors raised by the asset web-lookup use case (WEB-025).
  */

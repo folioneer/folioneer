@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button, IconButton } from "@/ui/components";
+import { Button, IconButton, ProgressBar } from "@/ui/components";
 import type { UpdateBannerData } from "./useUpdateBanner";
 
 interface UpdateBannerProps {
@@ -37,14 +37,15 @@ export function UpdateBanner({ data }: UpdateBannerProps) {
         <>
           <span>{t("update.available", { version })}</span>
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="primary" onClick={handleInstall}>
+            <Button id="update-banner-install" size="sm" variant="primary" onClick={handleInstall}>
               {t("update.action_install")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={handleDismiss}>
+            <Button id="update-banner-dismiss" size="sm" variant="ghost" onClick={handleDismiss}>
               {t("update.action_dismiss")}
             </Button>
             {/* R5 — × has same effect as Ignorer */}
             <IconButton
+              id="update-banner-close"
               size="sm"
               variant="ghost"
               icon={<X size={16} />}
@@ -60,18 +61,7 @@ export function UpdateBanner({ data }: UpdateBannerProps) {
         <>
           <span>{t("update.downloading")}</span>
           <div className="flex items-center gap-3">
-            <div
-              className="w-32 h-1.5 bg-m3-outline/30 rounded-full overflow-hidden"
-              role="progressbar"
-              aria-valuenow={progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div
-                className="h-full bg-m3-primary rounded-full transition-all"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
+            <ProgressBar percent={progress} label={t("update.downloading")} className="w-32" />
             <span className="text-xs text-m3-on-secondary-container/70">
               {t("update.progress_label", { percent: progress })}
             </span>
@@ -84,6 +74,7 @@ export function UpdateBanner({ data }: UpdateBannerProps) {
         <>
           <span className="font-medium">{t("update.ready")}</span>
           <Button
+            id="update-banner-restart"
             size="sm"
             variant="primary"
             loading={isRestarting}

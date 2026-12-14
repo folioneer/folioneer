@@ -22,6 +22,27 @@ pub enum UpdateError {
     AccessRefused,
 }
 
+/// UPD-046 — why a given version could not be installed in place of the running one, which stays.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, serde::Serialize, specta::Type)]
+#[serde(tag = "code")]
+pub enum VersionInstallError {
+    /// The portfolio does not say which version last opened it.
+    #[error("The version to install is not known")]
+    VersionUnknown,
+    /// It is no longer published, and its installer is not kept.
+    #[error("The version to install is no longer published")]
+    NotPublished,
+    /// This build was installed from a package of the system.
+    #[error("The application cannot replace itself")]
+    CannotReplaceItself,
+    /// Its download failed, or what was downloaded is not what was published.
+    #[error("The version to install could not be downloaded")]
+    DownloadFailed,
+    /// Its installation failed.
+    #[error("The version could not be installed")]
+    InstallationFailed,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

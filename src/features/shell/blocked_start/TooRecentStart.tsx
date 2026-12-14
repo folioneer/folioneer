@@ -1,4 +1,5 @@
-import { FolderOpen } from "lucide-react";
+import { Download, FolderOpen } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BackupSummary, KeptCopy } from "@/bindings";
 import { Button } from "@/ui/components/button/Button";
@@ -8,6 +9,7 @@ import type { I18nMessage } from "@/ui/format/i18n";
 import { BlockedStartLayout, StartText } from "./BlockedStartLayout";
 import { heldRows, naming } from "./presenter";
 import { type AskedAtStart, useTooRecentStart } from "./useTooRecentStart";
+import { VersionInstall } from "./VersionInstall";
 
 interface TooRecentStartProps {
   /** The version running. */
@@ -95,15 +97,19 @@ function ConfirmRestore({ asked, version, restoring, onCancel, onConfirm }: Conf
 
 /**
  * UPD-040, UPD-041, BAK-029, #1125 (the validated mock) — a newer version changed the portfolio:
- * the copy offered or a backup file takes its place once confirmed. Stable ids per F25:
- * `blocked-start-restore-copy`, `blocked-start-restore-file`, `blocked-start-cancel`,
- * `blocked-start-restore`, `blocked-start-error`.
+ * the copy offered or a backup file takes its place once confirmed, or that version is installed
+ * again (UPD-042). Stable ids per F25: `blocked-start-restore-copy`, `blocked-start-install`,
+ * `blocked-start-restore-file`, `blocked-start-cancel`, `blocked-start-restore`,
+ * `blocked-start-error`.
  */
 export function TooRecentStart({ running, version }: TooRecentStartProps) {
   const { t } = useTranslation();
   const say = ({ key, vars }: I18nMessage) => t(key, vars);
   const start = useTooRecentStart();
   const { offered, asked, work, error } = start;
+  const [installing, setInstalling] = useState(false);
+
+  if (installing) return <VersionInstall running={running} version={version} automatic={false} />;
 
   let found = "";
   if (offered === null) found = t("blocked_start.not_changed");
@@ -147,6 +153,17 @@ export function TooRecentStart({ running, version }: TooRecentStartProps) {
         {offered && (
           <Button id="blocked-start-restore-copy" onClick={start.askCopy} disabled={work !== null}>
             {t("blocked_start.action_restore_copy")}
+          </Button>
+        )}
+        {offered !== undefined && version !== null && (
+          <Button
+            id="blocked-start-install"
+            variant={offered ? "outline" : "primary"}
+            icon={<Download size={16} />}
+            onClick={() => setInstalling(true)}
+            disabled={work !== null}
+          >
+            {t("blocked_start.action_install", { version })}
           </Button>
         )}
         {offered !== undefined && (

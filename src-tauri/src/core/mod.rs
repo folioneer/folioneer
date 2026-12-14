@@ -24,7 +24,7 @@ mod unopened_portfolio;
 pub use unopened_portfolio::UnopenedPortfolio;
 /// What a way back to another version leaves on this computer (UPD-043, UPD-047).
 mod way_back;
-pub use way_back::{RestoredAtStart, WayBack};
+pub use way_back::{FailedUpdate, RestoredAtStart, UpdateStep, WayBack};
 /// What a replacement may take the portfolio's place from (BAK-022, BAK-025).
 mod portfolio_candidate;
 

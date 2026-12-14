@@ -32,8 +32,8 @@ fn progress_is_the_share_of_the_bytes_received_so_far() {
 /// The installer of 0.30.0, its signature, and the public key it verifies against: made
 /// for these tests, they sign nothing else.
 const INSTALLER: &[u8] = b"the installer of 0.30.0";
-const INSTALLER_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUeUtHMTArZEhma2xTZjJyVngwRWdRejJyeWhRNlBFUnNIL1crYnZNZWRrUW03R3E0K0liV1JmTDNZakJnRUdhTTFGNExhcWtDMXNEdWV2dzROQlI2Mmp0MmRMR1doOGdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTU3NjQ4CWZpbGU6aW5zdGFsbGVyCk0raTREVERZQWRaSTgrSEZhR3M0c1BzRnpzVU9XYlJpR0hMMDh6bzRoek5ydEdUalBaVVJJbWFDUmVjN3hBamZoaE91bnFicVFMWEd3VXJFVzAxVUR3PT0K";
-const TEST_PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkyREZEMUY5NzQ2RDI4RjIKUldUeUtHMTArZEhma2dJSVIxUTAzWGpjRHp4cHFmMHhPVVNibi9hcytRQ2ZHVG1tSHU3REN4NCsK";
+const INSTALLER_SIGNATURE: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSZ1JaTTJnOURZZ1dMeUdVaW9kdnNhNjE4NWZaWmZReVh4N3JQeU5MQkIwRU5LNG9wT3FMcmpUR0dLUWxKQTdCZk1PdnVtanVnaHdnYXh0SEthblF4TDFLbytRV3EyTUFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ1ODUzCWZpbGU6aW5zdGFsbGVyCmRMRkxKa2tWWjBMeU5SY2cyZDdNYzkwT2JFd09nYytmYkttNExWaXNSa2V0cm1lZ2d1Y1RLMlU1eXlWNCs5N1VZYWZ3VWE4M1dWTk5TbzV3Q3Y2OENnPT0K";
+const TEST_PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgxRDhEMDgzMzY5MzQ1NjAKUldSZ1JaTTJnOURZZ2JjRUlKR2ltSEV3NE5vdnZyZ2RNeTZyZ01Pc1ZCa0dEZEhSZFFrVi9RaTYK";
 
 /// An update server whose latest release is `version`, signed with `signature`: it answers
 /// its manifest, and [`INSTALLER`] at the installer's address, for as long as the test runs.
@@ -161,6 +161,8 @@ fn upd_018a_a_startup_failure_stays_readable() {
     assert!(kept.read().is_none());
 
     let failure = crate::core::StartFailure::PutBack {
+        running: "0.31.0".to_string(),
+        version: Some("0.30.0".to_string()),
         detail: "migration failed".to_string(),
         backups_dir: "/data/backups".to_string(),
     };
@@ -495,7 +497,7 @@ async fn a_replaced_endpoint_and_header_reach_the_update_request() {
     let updater = channel_updater(
         app.handle(),
         &channel(endpoint, &[("authorization", "Bearer channel-token")]),
-        None,
+        Wanted::Update,
     )
     .expect("updater");
     let update = updater.check().await.expect("check");

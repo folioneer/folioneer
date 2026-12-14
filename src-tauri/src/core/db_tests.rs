@@ -198,6 +198,72 @@ async fn upd_s6_a_faulty_version_started_again_pushes_out_no_other_copy() {
     assert_eq!(versions(dir.path()), ["0.28.0", "0.29.0"]);
 }
 
+// UPD-S14, UPD-043, UPD-045, UPD-047 — the failure names the version to go back to; the one that
+// failed is left, and its failure is kept for the other to tell, until it opens the portfolio.
+#[tokio::test]
+async fn upd_s14_a_failed_update_is_kept_for_the_version_before() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let way_back = WayBack::in_folder(dir.path());
+    launch(dir.path(), "0.30.0", &[FIRST])
+        .await
+        .expect("0.30.0");
+
+    let error = launch(dir.path(), "0.31.0", &[FIRST, SECOND, BROKEN])
+        .await
+        .expect_err("the broken migration fails");
+
+    assert!(matches!(
+        StartFailure::from_error(&error),
+        StartFailure::PutBack { version: Some(version), .. } if version == "0.30.0"
+    ));
+    let failed = FailedUpdate {
+        version: "0.31.0".to_string(),
+        step: UpdateStep::Migration,
+        error: "MigrationNotExecuted".to_string(),
+    };
+    assert_eq!(way_back.failed_update(), Some(failed.clone()));
+    assert!(way_back.was_left("0.31.0"));
+
+    launch(dir.path(), "0.30.0", &[FIRST])
+        .await
+        .expect("as it was");
+    assert_eq!(way_back.failed_update(), Some(failed));
+
+    launch(dir.path(), "0.31.0", &[FIRST, SECOND])
+        .await
+        .expect("no longer broken");
+    assert_eq!(way_back.failed_update(), None);
+}
+
+// UPD-S13 — refused by the older version, the portfolio opens in the newer one as it left it.
+#[tokio::test]
+async fn upd_s13_the_newer_version_opens_again_what_it_recorded() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    launch(dir.path(), "0.30.0", &[FIRST])
+        .await
+        .expect("0.30.0");
+    launch(dir.path(), "0.31.0", &[FIRST, SECOND])
+        .await
+        .expect("0.31.0");
+    write(dir.path(), "INSERT INTO kept VALUES ('since');").await;
+
+    let error = launch(dir.path(), "0.30.0", &[FIRST])
+        .await
+        .expect_err("too recent");
+    assert!(matches!(
+        StartFailure::from_error(&error),
+        StartFailure::TooRecent { version: Some(version), .. } if version == "0.31.0"
+    ));
+
+    launch(dir.path(), "0.31.0", &[FIRST, SECOND])
+        .await
+        .expect("0.31.0 again");
+    assert_eq!(
+        read(&portfolio(dir.path())).await,
+        (vec!["history".to_string(), "since".to_string()], true)
+    );
+}
+
 // UPD-S7 — up to the copies: putting one back from the window is #508's.
 #[tokio::test]
 async fn upd_s7_a_version_that_leaves_the_data_as_it_was_is_preceded_by_a_copy() {
@@ -328,7 +394,7 @@ async fn upd_s11_with_no_room_for_the_copy_no_migration_runs() {
 }
 
 // UPD-034, UPD-048 — a copy that cannot be put back stays in its folder; the failure names no
-// folder and still says what the migration failed on.
+// folder and still says what the migration failed on. It is kept all the same (UPD-043, UPD-047).
 #[tokio::test]
 async fn upd_034_a_copy_that_cannot_be_put_back_stays() {
     let dir = tempfile::tempdir().expect("temp dir");
@@ -346,6 +412,9 @@ async fn upd_034_a_copy_that_cannot_be_put_back_stays() {
     };
     assert!(detail.contains("missing"), "{detail}");
     assert_eq!(versions(dir.path()), ["0.29.0"]);
+    let way_back = WayBack::in_folder(dir.path());
+    assert!(way_back.was_left("0.30.0"));
+    assert!(way_back.failed_update().is_some());
 }
 
 // UPD-048 — a portfolio that is not one is not opened, and stays as it is.

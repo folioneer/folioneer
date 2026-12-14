@@ -14,6 +14,7 @@ export {
 export { ManagerHeader, ManagerLayout } from "./layout";
 // Modal components
 export { ConfirmationDialog, Dialog, FormModal, ListModal, ModalContainer } from "./modal";
+export { ProgressBar } from "./progress/ProgressBar";
 export { SortIcon } from "./SortIcon";
 // Snackbar
 export { Snackbar } from "./snackbar";

@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, Url};
 use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 
 use super::error::UpdateError;
+use super::version_install::{keep_installers, replaces_itself};
 use crate::core::{WayBack, BACKEND};
 
 /// Information about an available application update.
@@ -36,8 +37,8 @@ pub struct UpdateChannel {
 /// A downloaded installer and the update it was downloaded as, whose signature its bytes are
 /// judged on at installation (UPD-013B). No `Debug`: the update carries the channel's headers.
 pub struct Downloaded {
-    update: Update,
-    bytes: Vec<u8>,
+    pub(super) update: Update,
+    pub(super) bytes: Vec<u8>,
 }
 
 /// Shared state for the update lifecycle, managed across Tauri commands.
@@ -98,7 +99,7 @@ impl StartupFailure {
 
 /// UPD-008 — the share of the download done once `chunk` more bytes have arrived, as a
 /// percentage from 0 to 100; 0 while the total size is not known.
-fn progress_after(
+pub(super) fn progress_after(
     downloaded: &std::sync::atomic::AtomicU64,
     chunk: u64,
     total: Option<u64>,
@@ -112,7 +113,7 @@ fn progress_after(
 
 /// The channel the composition root manages, with the configured endpoints when it lists
 /// none (UPD-028A) or when none is managed.
-fn managed_channel<R: Runtime>(app_handle: &AppHandle<R>) -> UpdateChannel {
+pub(super) fn managed_channel<R: Runtime>(app_handle: &AppHandle<R>) -> UpdateChannel {
     let mut channel = app_handle
         .try_state::<UpdateChannel>()
         .map(|channel| channel.inner().clone())
@@ -137,13 +138,22 @@ fn configured_endpoints<R: Runtime>(app_handle: &AppHandle<R>) -> Vec<Url> {
         .collect()
 }
 
-/// The updater of a channel: its endpoints replace the configured one, its headers
-/// join every request the updater sends. With `at_least`, it finds that version or a newer
-/// one, and nothing older; without, one newer than the running version and not left (UPD-043).
-fn channel_updater<R: Runtime>(
+/// The release an updater finds.
+pub(super) enum Wanted {
+    /// One newer than the running version, and not left (UPD-043).
+    Update,
+    /// That version or a newer one.
+    AtLeast(String),
+    /// That version alone.
+    Exactly(semver::Version),
+}
+
+/// The updater of a channel, which finds what is `wanted`: its endpoints replace the configured
+/// one, its headers join every request the updater sends.
+pub(super) fn channel_updater<R: Runtime>(
     app_handle: &AppHandle<R>,
     channel: &UpdateChannel,
-    at_least: Option<String>,
+    wanted: Wanted,
 ) -> tauri_plugin_updater::Result<Updater> {
     let way_back = app_handle
         .try_state::<WayBack>()
@@ -155,11 +165,12 @@ fn channel_updater<R: Runtime>(
     for (name, value) in &channel.headers {
         builder = builder.header(name.as_str(), value.as_str())?;
     }
-    builder = builder.version_comparator(move |running, offered| match &at_least {
-        Some(at_least) => at_least
+    builder = builder.version_comparator(move |running, offered| match &wanted {
+        Wanted::AtLeast(at_least) => at_least
             .parse()
             .is_ok_and(|at_least| offered.version >= at_least),
-        None => {
+        Wanted::Exactly(version) => offered.version == *version,
+        Wanted::Update => {
             offered.version > running
                 && !way_back
                     .as_ref()
@@ -195,6 +206,22 @@ async fn answer_at(address: &Url, channel: &UpdateChannel) -> Option<bool> {
     if channel.headers.is_empty() {
         return None;
     }
+    status_at(address, channel).await.map(|status| {
+        matches!(
+            status,
+            reqwest::StatusCode::UNAUTHORIZED
+                | reqwest::StatusCode::FORBIDDEN
+                | reqwest::StatusCode::NOT_FOUND
+        )
+    })
+}
+
+/// What one address of the channel answers; `None` when it gives no answer. The plugin tells no
+/// status, hence a request of our own, to the addresses of the channel alone (ADR-020).
+pub(super) async fn status_at(
+    address: &Url,
+    channel: &UpdateChannel,
+) -> Option<reqwest::StatusCode> {
     // The answer of the endpoint itself is the one that counts, and no header of the
     // channel may travel to another host: redirects are not followed.
     let client = match reqwest::Client::builder()
@@ -204,7 +231,7 @@ async fn answer_at(address: &Url, channel: &UpdateChannel) -> Option<bool> {
     {
         Ok(client) => client,
         Err(error) => {
-            tracing::warn!(target: BACKEND, error = %error, "Update access probe could not start");
+            tracing::warn!(target: BACKEND, error = %error, "Update channel probe could not start");
             return None;
         }
     };
@@ -213,14 +240,9 @@ async fn answer_at(address: &Url, channel: &UpdateChannel) -> Option<bool> {
         request = request.header(name, value);
     }
     match request.send().await {
-        Ok(response) => Some(matches!(
-            response.status(),
-            reqwest::StatusCode::UNAUTHORIZED
-                | reqwest::StatusCode::FORBIDDEN
-                | reqwest::StatusCode::NOT_FOUND
-        )),
+        Ok(response) => Some(response.status()),
         Err(error) => {
-            tracing::warn!(target: BACKEND, error = %error.without_url(), "Update access probe failed");
+            tracing::warn!(target: BACKEND, error = %error.without_url(), "Update channel probe failed");
             None
         }
     }
@@ -247,7 +269,7 @@ pub async fn check<R: Runtime>(
     app_handle: &AppHandle<R>,
 ) -> Result<Option<UpdateInfo>, UpdateError> {
     let channel = managed_channel(app_handle);
-    let updater = match channel_updater(app_handle, &channel, None) {
+    let updater = match channel_updater(app_handle, &channel, Wanted::Update) {
         Ok(u) => u,
         Err(e) => {
             tracing::warn!(target: BACKEND, error = %e, "Failed to initialize updater (UPD-022)");
@@ -315,7 +337,7 @@ async fn do_download<R: Runtime>(
     state: &UpdateState,
 ) -> Result<(), UpdateError> {
     let channel = managed_channel(app_handle);
-    let updater = channel_updater(app_handle, &channel, None).map_err(|e| {
+    let updater = channel_updater(app_handle, &channel, Wanted::Update).map_err(|e| {
         tracing::error!(target: BACKEND, error = %e, "Failed to initialize updater (UPD-023)");
         UpdateError::OperationFailed
     })?;
@@ -359,7 +381,11 @@ async fn do_download<R: Runtime>(
     };
 
     // Kept BEFORE emitting complete — prevents install racing (UPD-011)
-    state.keep(Downloaded { update, bytes });
+    let downloaded = Downloaded { update, bytes };
+    if replaces_itself() {
+        keep_installers(app_handle, &downloaded).await;
+    }
+    state.keep(downloaded);
     let _ = app_handle.emit("update:complete", ());
     tracing::info!(target: BACKEND, "Update downloaded and checksum verified (UPD-009)");
     Ok(())
@@ -393,7 +419,7 @@ async fn confirmed<R: Runtime>(
     let downloaded = state.take().ok_or(UpdateError::NoDownloadedUpdate)?;
 
     let channel = managed_channel(app_handle);
-    let at_least = Some(downloaded.update.version.clone());
+    let at_least = Wanted::AtLeast(downloaded.update.version.clone());
     let updater = channel_updater(app_handle, &channel, at_least).map_err(|e| {
         tracing::error!(target: BACKEND, error = %e, "Failed to initialize updater for install");
         UpdateError::OperationFailed

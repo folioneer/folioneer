@@ -32,7 +32,9 @@ settings — the External provider, the scheduled fetch, AI agents allowed (DEM-
 DEM-031) —, a fetch under the `Launch` trigger, which an External provider just chosen
 starts for the user's portfolio (MKT-218), the first steps, read from the user's portfolio
 (`get_first_steps`, FST-021), the copies kept on this computer (`get_kept_copies`, DEM-016), the restore made at a start
-(`get_restored_at_start`, `forget_restored_at_start`, UPD-047), and the problem report
+(`get_restored_at_start`, `forget_restored_at_start`, UPD-047), an update that failed
+(`get_failed_update`, `forget_failed_update`, UPD-047), this build's updates and its way back
+(`check_for_update`, `download_update`, `install_update`, `install_last_version`, `open_download_page`, `update-contract.md`), and the problem report
 (`get_problem_report`, `get_problem_report_message`, `send_problem_report`, REP-011). An AI agent's call is refused with the same code
 (DEM-032).
 
@@ -74,6 +76,7 @@ enum DemoRefusal {
 
 ## Changelog
 
+- 2026-12-14 — #1144 (UPD-047): `get_failed_update` and `forget_failed_update` are still answered in the demo.
 - 2026-12-14 — #1125 (UPD-047): `get_restored_at_start` and `forget_restored_at_start` are still answered in the demo.
 - 2026-12-13 — #1031 (REP-011): the three commands of the problem report are answered while the demo is open.
 - 2026-12-13 — #508 (DEM-016, DEM-022): `get_kept_copies` is answered while the demo is open; `save_backup`, `compare_restore` and `restore_portfolio` are refused.
