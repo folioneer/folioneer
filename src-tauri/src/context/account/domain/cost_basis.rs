@@ -256,14 +256,17 @@ impl CostBasis {
     }
 
     /// CBM-023 / FEE-023 — a fee in units: the quantity falls, the cost stays; under FIFO
-    /// every lot loses the same share of its units.
-    pub(crate) fn shrink(&mut self, quantity: i64) {
+    /// every lot loses the same share of its units. Returns the average price before it, which
+    /// a holding the fee empties keeps (CBM-027).
+    pub(crate) fn shrink(&mut self, quantity: i64) -> i64 {
+        let average_before = self.average_price().unwrap_or(0);
         let left = self.quantity - quantity as i128;
         if self.fifo() && self.quantity > 0 {
             let before = self.quantity;
             self.rescale_lots(|units| share_of(units, left.max(0), before), left.max(0));
         }
         self.quantity = left;
+        average_before
     }
 
     /// CBM-025 / SPL-020 — a split: the quantity rescales by `factor` (in millionths), the

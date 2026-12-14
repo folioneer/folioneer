@@ -137,7 +137,18 @@ fn a_fee_shrinks_every_lot() {
     odd.acquire("2024-01-01", 3, 0);
     odd.acquire("2024-01-02", 3, 0);
     odd.shrink(1);
-    assert_eq!(odd.lots().iter().map(|l| l.quantity).sum::<i128>(), 5);
+    let left: Vec<i128> = odd.lots().iter().map(|l| l.quantity).collect();
+    assert_eq!(left, [2, 3]);
+}
+
+// CBM-027 — the average price is rounded down, and a fee returns the one it found.
+#[test]
+fn a_fee_returns_the_average_price_it_found() {
+    let mut basis = CostBasis::new(Fifo);
+    basis.acquire("2024-01-01", units(1), 100);
+    basis.acquire("2024-01-02", units(2), 100);
+    assert_eq!(basis.shrink(units(3)), 66);
+    assert_eq!(basis.average_price(), None);
 }
 
 // CBM-025 — a split rescales every lot, the cost kept.
