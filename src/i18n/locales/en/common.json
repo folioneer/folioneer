@@ -239,7 +239,7 @@
     "error": {
       "NotOpened": "The message could not be opened in your email. Copy the message and send it to the address below.",
       "EmptyText": "Write what happened first.",
-      "TextTooLong": "The text is too long: 1,000 characters at most.",
+      "TextTooLong": "The text is too long: {{limit, number}} characters at most.",
       "copy_failed": "The message could not be copied.",
       "unavailable": "The message could not be prepared. Close this window and try again."
     }

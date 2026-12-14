@@ -90,7 +90,8 @@ impl LogLinesLayer {
 }
 
 /// Keeps the latest lines of a file past `LARGEST_FILE`. It is rewritten in place: another
-/// process of the application may be writing to it.
+/// process of the application may be writing to it, and what it writes between the read and the
+/// write is lost. Accepted: a few lines of a log, at most once per start.
 fn shorten(path: &Path) -> io::Result<()> {
     if !fs::metadata(path).is_ok_and(|metadata| metadata.len() > LARGEST_FILE) {
         return Ok(());
@@ -193,6 +194,7 @@ fn flatten(label: &str, value: &serde_json::Value, values: &mut Vec<LoggedValue>
 }
 
 /// The log lines of this computer, read back.
+#[derive(Clone)]
 pub struct LogLines {
     path: PathBuf,
 }

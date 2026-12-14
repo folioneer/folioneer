@@ -1,6 +1,6 @@
 //! Prepares a problem report and opens it as an email (REP-010 to REP-036).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Local, Utc};
@@ -82,7 +82,7 @@ pub struct ReportRequest {
     pub text: String,
     /// REP-022 — whether the values of the log lines are masked.
     pub masked: bool,
-    /// The report's `as_of`, once it was read: the same lines are then read again.
+    /// The report's `as_of`, once it was read: the same lines are then given again.
     pub as_of: Option<DateTime<Utc>>,
     /// REP-013 — the sentence that says the log is missing, in the user's language.
     pub without_log: String,
@@ -108,6 +108,9 @@ pub struct ProblemReport {
 /// REP — prepares the report of a problem or an opinion.
 pub struct ProblemReportUseCase {
     log: LogLines,
+    /// REP-033 — the lines last read, as the log has them, and when: a report shown, then sent,
+    /// holds the same ones.
+    last_read: Mutex<Option<(DateTime<Utc>, Vec<LogLine>)>>,
     build: String,
     system: String,
     email_opener: Arc<dyn EmailOpener>,
@@ -124,6 +127,7 @@ impl ProblemReportUseCase {
     ) -> Self {
         Self {
             log,
+            last_read: Mutex::default(),
             build: build_name(version, channel),
             system,
             email_opener,
@@ -131,15 +135,9 @@ impl ProblemReportUseCase {
     }
 
     /// REP-012 — what is added to the text, which may still be empty.
-    pub fn report(&self, request: &ReportRequest) -> ProblemReport {
+    pub async fn report(&self, request: &ReportRequest) -> ProblemReport {
         let as_of = request.as_of.unwrap_or_else(Utc::now);
-        let lines = match self.log.latest(LOG_LINES, as_of) {
-            Ok(lines) => lines,
-            Err(error) => {
-                tracing::warn!(target: BACKEND, err = ?error.kind(), "problem report: the log could not be read");
-                Vec::new()
-            }
-        };
+        let lines = self.lines(as_of).await;
         // REP-014, REP-033 — read again after midnight, the lines are still those shown.
         let today = as_of.with_timezone(&Local).date_naive();
         let mut report = ProblemReport {
@@ -160,10 +158,37 @@ impl ProblemReportUseCase {
         report
     }
 
+    /// REP-010, REP-013 — the lines written by `as_of`, read from the log once; none when it
+    /// cannot be read.
+    async fn lines(&self, as_of: DateTime<Utc>) -> Vec<LogLine> {
+        let kept = self
+            .last_read
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some((_, lines)) = kept.filter(|(read_at, _)| *read_at == as_of) {
+            return lines;
+        }
+        let log = self.log.clone();
+        let lines = tokio::task::spawn_blocking(move || log.latest(LOG_LINES, as_of))
+            .await
+            .map_err(std::io::Error::other)
+            .flatten()
+            .unwrap_or_else(|error| {
+                tracing::warn!(target: BACKEND, err = ?error.kind(), "problem report: the log could not be read");
+                Vec::new()
+            });
+        *self
+            .last_read
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some((as_of, lines.clone()));
+        lines
+    }
+
     /// REP-012, REP-033 — the whole message, to be copied.
-    pub fn message(&self, request: &ReportRequest) -> Result<String, ProblemReportError> {
+    pub async fn message(&self, request: &ReportRequest) -> Result<String, ProblemReportError> {
         ensure_text(&request.text)?;
-        Ok(body(request, &self.report(request)))
+        Ok(body(request, &self.report(request).await))
     }
 
     /// REP-030 to REP-036 — opens the message, ready to be sent, in `place`.
@@ -173,7 +198,7 @@ impl ProblemReportUseCase {
         place: EmailPlace,
     ) -> Result<(), ProblemReportError> {
         ensure_text(&request.text)?;
-        let report = self.report(request);
+        let report = self.report(request).await;
         // REP-032 — given a longer link, a browser or an email program would cut it silently.
         if !self.fits(request, &report) {
             return Err(ProblemReportError::NotOpened);
@@ -203,7 +228,9 @@ impl ProblemReportUseCase {
 }
 
 fn ensure_text(text: &str) -> Result<(), ProblemReportError> {
-    if text.trim().is_empty() {
+    // What leaves is the text without the spaces around it.
+    let text = text.trim();
+    if text.is_empty() {
         return Err(ProblemReportError::EmptyText);
     }
     if text.chars().count() > LONGEST_TEXT {

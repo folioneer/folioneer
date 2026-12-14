@@ -91,7 +91,7 @@ async fn rep_s1_names_and_amounts_are_masked_in_the_log() {
     let email_opener = Arc::new(FakeEmailOpener::default());
     let uc = use_case(folder.path(), &email_opener);
 
-    let report = uc.report(&request(""));
+    let report = uc.report(&request("")).await;
 
     assert_eq!(report.build, "Folioneer 0.29.0 Alpha");
     assert_eq!(report.system, "Windows 11");
@@ -118,25 +118,51 @@ async fn rep_s1_names_and_amounts_are_masked_in_the_log() {
             .len(),
         8
     );
+}
 
-    // REP-022, REP-S9 — shown on purpose.
-    let shown = uc.report(&ReportRequest {
-        masked: false,
-        ..request("")
+// REP-S9, REP-022 — the values shown on purpose are those the log holds, and leave with it.
+#[tokio::test]
+async fn rep_s9_the_values_shown_on_purpose_leave() {
+    let folder = tempfile::tempdir().expect("folder");
+    logged(folder.path(), || {
+        tracing::info!(target: BACKEND, name = %"PEA Phil", "creating account");
+        tracing::info!(target: BACKEND, amount = 12_450_000_000_i64, "record_deposit");
     });
+    let email_opener = Arc::new(FakeEmailOpener::default());
+    let uc = use_case(folder.path(), &email_opener);
+    let asked = ReportRequest {
+        masked: false,
+        ..request("text")
+    };
+
+    let shown = uc.report(&asked).await;
+    uc.send(&asked, EmailPlace::Gmail).await.expect("sent");
+
     assert!(shown.log_lines[0].ends_with("name=PEA Phil"));
     assert!(shown.log_lines[1].ends_with("amount=12450000000"));
-    uc.send(
-        &ReportRequest {
-            masked: false,
-            ..request("text")
-        },
-        EmailPlace::Gmail,
-    )
-    .await
-    .expect("sent");
     let body = read_email(&email_opener.opened.lock().unwrap()[0]).2;
     assert!(body.contains("name=PEA Phil"));
+}
+
+// REP-033 — the log is read once for a report: what leaves is what was shown, even once the
+// log no longer holds it.
+#[tokio::test]
+async fn rep_033_the_log_is_read_once_for_a_report() {
+    let folder = tempfile::tempdir().expect("folder");
+    logged(folder.path(), || {
+        tracing::info!(target: BACKEND, "a line");
+    });
+    let uc = use_case(folder.path(), &Arc::new(FakeEmailOpener::default()));
+    let shown = uc.report(&request("")).await;
+    std::fs::remove_file(folder.path().join("lines.jsonl")).expect("removed");
+
+    let asked = ReportRequest {
+        as_of: Some(shown.as_of),
+        ..request("text")
+    };
+    assert_eq!(uc.report(&asked).await.log_lines, shown.log_lines);
+    // The next report reads it again.
+    assert!(!uc.report(&request("text")).await.has_log);
 }
 
 // REP-014 — a line of another day tells its date.
@@ -165,8 +191,7 @@ async fn rep_s2_rep_s10_the_email_holds_what_was_shown() {
     });
     let email_opener = Arc::new(FakeEmailOpener::default());
     let uc = use_case(folder.path(), &email_opener);
-    let shown = uc.report(&request(""));
-    std::thread::sleep(std::time::Duration::from_millis(5));
+    let shown = uc.report(&request("")).await;
     logged(folder.path(), || {
         tracing::info!(target: BACKEND, "after the report was shown");
     });
@@ -175,7 +200,7 @@ async fn rep_s2_rep_s10_the_email_holds_what_was_shown() {
         ..request("Rien ne s'est passé & 100 % gris ?\nDeux fois.")
     };
 
-    let copied = uc.message(&asked).expect("message");
+    let copied = uc.message(&asked).await.expect("message");
     for place in EmailPlace::ALL {
         uc.send(&asked, place).await.expect("sent");
     }
@@ -214,14 +239,17 @@ async fn rep_012_a_report_without_a_text_is_refused() {
         (" \n\t".to_string(), ProblemReportError::EmptyText),
         ("é".repeat(1_001), ProblemReportError::TextTooLong),
     ] {
-        assert_eq!(uc.message(&request(&text)), Err(refused.clone()));
+        assert_eq!(uc.message(&request(&text)).await, Err(refused.clone()));
         assert_eq!(
             uc.send(&request(&text), EmailPlace::Gmail).await,
             Err(refused)
         );
     }
     assert_eq!(email_opener.times_opened(), 0);
-    assert!(uc.message(&request(&"e".repeat(1_000))).is_ok());
+    // Spaces around the text do not leave with it, and do not count.
+    for text in ["e".repeat(1_000), format!("  {}\n", "e".repeat(1_000))] {
+        assert!(uc.message(&request(&text)).await.is_ok());
+    }
 }
 
 // REP-S5, REP-030, REP-031 — the whole text leaves, the oldest lines give way to it.
@@ -235,10 +263,10 @@ async fn rep_s5_the_oldest_lines_give_way_to_a_long_text() {
     });
     let email_opener = Arc::new(FakeEmailOpener::default());
     let uc = use_case(folder.path(), &email_opener);
-    let short = uc.report(&request("short"));
+    let short = uc.report(&request("short")).await;
     let long = request(&"e".repeat(1_000));
 
-    let report = uc.report(&long);
+    let report = uc.report(&long).await;
     for place in EmailPlace::ALL {
         uc.send(&long, place).await.expect("sent");
     }
@@ -276,7 +304,7 @@ async fn rep_s6_a_text_too_long_once_encoded_is_copied_instead() {
         Err(ProblemReportError::NotOpened)
     );
     assert_eq!(email_opener.times_opened(), 0);
-    let copied = uc.message(&greek).expect("message");
+    let copied = uc.message(&greek).await.expect("message");
     assert!(copied.starts_with(&greek.text));
     assert!(!copied.contains("a line"));
 }
@@ -288,7 +316,7 @@ async fn rep_s7_a_report_leaves_without_the_log() {
     let email_opener = Arc::new(FakeEmailOpener::default());
     let uc = use_case(folder.path(), &email_opener);
 
-    let report = uc.report(&request("text"));
+    let report = uc.report(&request("text")).await;
     uc.send(&request("text"), EmailPlace::Gmail)
         .await
         .expect("sent");
@@ -301,12 +329,12 @@ async fn rep_s7_a_report_leaves_without_the_log() {
     logged(folder.path(), || {
         tracing::info!(target: crate::core::logger::FRONTEND, "[Page] mounted");
     });
-    assert!(!uc.report(&request("text")).has_log);
+    assert!(!uc.report(&request("text")).await.has_log);
 }
 
 // REP-014, REP-033 — shown before midnight and sent after it, the lines are those shown.
-#[test]
-fn rep_033_the_lines_shown_before_midnight_are_those_sent() {
+#[tokio::test]
+async fn rep_033_the_lines_shown_before_midnight_are_those_sent() {
     let folder = tempfile::tempdir().expect("folder");
     let written = chrono::Local::now() - Duration::days(1);
     std::fs::write(
@@ -319,10 +347,12 @@ fn rep_033_the_lines_shown_before_midnight_are_those_sent() {
     .expect("written");
     let uc = use_case(folder.path(), &Arc::new(FakeEmailOpener::default()));
 
-    let sent = uc.report(&ReportRequest {
-        as_of: Some(written.to_utc()),
-        ..request("text")
-    });
+    let sent = uc
+        .report(&ReportRequest {
+            as_of: Some(written.to_utc()),
+            ..request("text")
+        })
+        .await;
 
     assert_eq!(
         sent.log_lines,
@@ -344,7 +374,7 @@ async fn rep_034_an_email_not_opened_is_told() {
         uc.send(&request("text"), EmailPlace::Gmail).await,
         Err(ProblemReportError::NotOpened)
     );
-    assert!(uc.message(&request("text")).is_ok());
+    assert!(uc.message(&request("text")).await.is_ok());
 }
 
 // UPD-030 — a build of no channel is named by its version alone.

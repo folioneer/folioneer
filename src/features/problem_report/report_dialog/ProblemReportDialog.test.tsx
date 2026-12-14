@@ -25,6 +25,12 @@ const byId = (id: string) => document.getElementById(id) as HTMLElement;
 const write = (text: string) =>
   fireEvent.change(byId("problem-report-text"), { target: { value: text } });
 
+/** Writes a text and waits until what goes with it is on screen. */
+async function writeAndRead(text: string) {
+  write(text);
+  await waitFor(() => expect(byId("problem-report-gmail")).toBeEnabled());
+}
+
 async function open() {
   const view = render(<ProblemReportDialog onClose={vi.fn()} />);
   await screen.findByText("Folioneer 0.29.0 Alpha · Windows 11");
@@ -84,7 +90,7 @@ describe("ProblemReportDialog (REP, #1031)", () => {
     async (id, place) => {
       await open();
       expect(byId("problem-report-hint")).toHaveTextContent("problem_report.you_send");
-      write("The button stayed grey.");
+      await writeAndRead("The button stayed grey.");
       fireEvent.click(byId(`problem-report-${id}`));
 
       await waitFor(() =>
@@ -107,7 +113,7 @@ describe("ProblemReportDialog (REP, #1031)", () => {
   it("says that the email was not opened, until the text changes (REP-034)", async () => {
     gateway.send.mockResolvedValue({ status: "error", error: { code: "NotOpened" } });
     await open();
-    write("text");
+    await writeAndRead("text");
     fireEvent.click(byId("problem-report-gmail"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("problem_report.error.NotOpened");
@@ -118,7 +124,7 @@ describe("ProblemReportDialog (REP, #1031)", () => {
 
   it("copies the whole message shown, the address on screen for another webmail (REP-033, REP-S4)", async () => {
     await open();
-    write("text");
+    await writeAndRead("text");
     await act(async () => fireEvent.click(byId("problem-report-copy")));
 
     expect(gateway.message).toHaveBeenCalledExactlyOnceWith({
@@ -135,7 +141,7 @@ describe("ProblemReportDialog (REP, #1031)", () => {
   it("says that the message could not be copied", async () => {
     writeText.mockRejectedValue(new Error("refused"));
     await open();
-    write("text");
+    await writeAndRead("text");
     await act(async () => fireEvent.click(byId("problem-report-copy")));
 
     expect(screen.getByRole("alert")).toHaveTextContent("problem_report.error.copy_failed");
@@ -147,7 +153,7 @@ describe("ProblemReportDialog (REP, #1031)", () => {
       data: { ...report, log_lines: [], has_log: false },
     });
     await open();
-    write("text");
+    await writeAndRead("text");
 
     expect(byId("problem-report-no-log")).toHaveTextContent("problem_report.no_log");
     expect(byId("problem-report-mask")).toBeNull();
@@ -178,10 +184,36 @@ describe("ProblemReportDialog (REP, #1031)", () => {
     );
   });
 
+  it("lets nothing leave until the lines that go with a shorter text are on screen (REP-033)", async () => {
+    const shownFirst = { ...report, log_lines: ["the latest line"] };
+    gateway.read.mockResolvedValue({ status: "ok", data: shownFirst });
+    await open();
+    await writeAndRead("a long text");
+    let answer: (value: unknown) => void = () => {};
+    gateway.read.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+
+    write("a");
+    expect(byId("problem-report-gmail")).toBeDisabled();
+    expect(byId("problem-report-copy")).toBeDisabled();
+
+    await act(async () =>
+      answer({
+        status: "ok",
+        data: { ...report, log_lines: ["an older line", "the latest line"] },
+      }),
+    );
+    expect(byId("problem-report-log")).toHaveTextContent("an older line");
+    expect(byId("problem-report-gmail")).toBeEnabled();
+  });
+
   it("lets nothing leave until the values shown on purpose are on screen (REP-033)", async () => {
     await open();
-    write("text");
-    expect(byId("problem-report-gmail")).toBeEnabled();
+    await writeAndRead("text");
     let refuse: (reason: Error) => void = () => {};
     gateway.read.mockImplementation(
       () =>

@@ -98,9 +98,9 @@ mod tests {
         assert!(allowed_while_open("get_first_steps", &json!({})));
     }
 
-    // REP-011, REP-S8 — a problem met in the demo is reported without leaving it.
+    // REP-S8, REP-011 — a problem met in the demo is reported without leaving it.
     #[test]
-    fn rep_011_a_problem_is_reported_from_the_demo() {
+    fn rep_s8_a_problem_is_reported_from_the_demo() {
         for command in [
             "get_problem_report",
             "get_problem_report_message",

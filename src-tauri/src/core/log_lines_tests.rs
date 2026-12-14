@@ -23,7 +23,7 @@ fn run(folder: &Path, write: impl FnOnce()) {
 // REP-010, REP-S3 — what was written before the application closed is read back, its values
 // apart from its text; a debug line is not kept.
 #[test]
-fn rep_010_the_lines_of_an_earlier_run_are_read_back() {
+fn rep_s3_the_lines_of_an_earlier_run_are_read_back() {
     let folder = tempfile::tempdir().expect("folder");
     run(folder.path(), || {
         tracing::info!(target: BACKEND, name = %"PEA Phil", count = 2, "creating account");
@@ -62,11 +62,23 @@ fn rep_010_only_the_latest_lines_that_count_are_read() {
     });
     let log = LogLines::new(folder.path());
     let read_at = Utc::now();
-    std::thread::sleep(std::time::Duration::from_millis(5));
-    run(folder.path(), || {
-        tracing::warn!(target: FRONTEND, "[Page] mounted twice? no: refused");
-        tracing::warn!(target: FRONTEND, "[Page] save refused");
-    });
+    let later = |text: &str| LogLine {
+        at: read_at + Duration::seconds(1),
+        level: "WARN".to_string(),
+        target: FRONTEND.to_string(),
+        text: text.to_string(),
+        values: Vec::new(),
+    };
+    let path = folder.path().join(FILE_NAME);
+    let mut written = fs::read_to_string(&path).expect("text");
+    for line in [
+        later("[Page] mounted twice? no: refused"),
+        later("[Page] save refused"),
+    ] {
+        written.push_str(&serde_json::to_string(&line).expect("json"));
+        written.push('\n');
+    }
+    fs::write(&path, written).expect("written");
 
     let lines = log.latest(10, read_at).expect("lines");
     assert_eq!(
@@ -76,7 +88,9 @@ fn rep_010_only_the_latest_lines_that_count_are_read() {
             "line 10", "line 11"
         ]
     );
-    let later = log.latest(1, Utc::now()).expect("lines");
+    let later = log
+        .latest(1, read_at + Duration::seconds(2))
+        .expect("lines");
     assert_eq!(texts(&later), ["[Page] save refused"]);
 }
 

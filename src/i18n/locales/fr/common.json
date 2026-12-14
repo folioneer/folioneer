@@ -239,7 +239,7 @@
     "error": {
       "NotOpened": "Le message n'a pas pu s'ouvrir dans votre messagerie. Copiez le message et envoyez-le à l'adresse ci-dessous.",
       "EmptyText": "Écrivez d'abord ce qui s'est passé.",
-      "TextTooLong": "Le texte est trop long : 1 000 caractères au plus.",
+      "TextTooLong": "Le texte est trop long : {{limit, number}} caractères au plus.",
       "copy_failed": "Le message n'a pas pu être copié.",
       "unavailable": "Le message n'a pas pu être préparé. Fermez cette fenêtre et recommencez."
     }

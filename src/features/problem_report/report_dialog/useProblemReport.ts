@@ -15,7 +15,7 @@ export type ReportOutcome =
 
 /**
  * REP — the report of one opening of the dialog: the text, what is added to it as the core
- * prepares it, and its ways out. The log is read once: each later request names that
+ * prepares it, and its ways out. The core reads the log once: each later request names that
  * moment, so what is copied or sent is what was shown (REP-033).
  */
 export function useProblemReport() {
@@ -23,7 +23,11 @@ export function useProblemReport() {
   const [text, setTextState] = useState("");
   // REP-022 — masked each time the dialog opens.
   const [masked, setMaskedState] = useState(true);
-  const [read, setRead] = useState<{ report: ProblemReport; masked: boolean } | null>(null);
+  const [read, setRead] = useState<{
+    report: ProblemReport;
+    text: string;
+    masked: boolean;
+  } | null>(null);
   const [outcome, setOutcome] = useState<ReportOutcome>(null);
   const [sending, setSending] = useState(false);
   const asOf = useRef<string | null>(null);
@@ -47,7 +51,7 @@ export function useProblemReport() {
           return;
         }
         asOf.current = result.data.as_of;
-        setRead({ report: result.data, masked });
+        setRead({ report: result.data, text, masked });
       })
       .catch((err) => {
         logger.error("[ProblemReport] reading threw", { err });
@@ -58,7 +62,7 @@ export function useProblemReport() {
     return () => {
       isLatest = false;
     };
-  }, [request, masked]);
+  }, [request, text, masked]);
 
   const setText = useCallback((value: string) => {
     setTextState(value);
@@ -109,9 +113,9 @@ export function useProblemReport() {
     setMasked,
     report: read?.report ?? null,
     outcome,
-    // REP-033 — nothing leaves that was not shown: no value before it is on screen. The lines
-    // of a text just changed are among those shown, or fewer.
-    canLeave: read?.masked === masked && text.trim() !== "" && !sending,
+    // REP-033 — nothing leaves that was not shown: what is on screen is the report of this
+    // text, masked as asked.
+    canLeave: read?.text === text && read.masked === masked && text.trim() !== "" && !sending,
     copy,
     send,
   };

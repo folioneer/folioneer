@@ -14,7 +14,7 @@ pub async fn get_problem_report(
     uc: State<'_, Arc<ProblemReportUseCase>>,
     request: ReportRequest,
 ) -> Result<ProblemReport, ProblemReportError> {
-    Ok(uc.report(&request))
+    Ok(uc.report(&request).await)
 }
 
 /// REP-012, REP-033 — the whole message, for the user to copy.
@@ -24,7 +24,7 @@ pub async fn get_problem_report_message(
     uc: State<'_, Arc<ProblemReportUseCase>>,
     request: ReportRequest,
 ) -> Result<String, ProblemReportError> {
-    uc.message(&request)
+    uc.message(&request).await
 }
 
 /// REP-030 to REP-036 — opens the message, ready to be sent, in the place the user chose.

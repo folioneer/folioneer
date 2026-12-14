@@ -139,7 +139,7 @@ export function ProblemReportDialog({ onClose }: ProblemReportDialogProps) {
         )}
         {failure && (
           <p id="problem-report-error" className="text-sm text-m3-error" role="alert">
-            {t(`problem_report.error.${failure}`)}
+            {t(`problem_report.error.${failure}`, { limit: LONGEST_TEXT })}
           </p>
         )}
         <p
