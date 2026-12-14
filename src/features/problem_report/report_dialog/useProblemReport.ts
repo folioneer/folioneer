@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { EmailPlace, ProblemReport, ProblemReportError } from "@/bindings";
 import { logger } from "@/lib/logger";
+import type { I18nMessage } from "@/ui/format/i18n";
 import { problemReportGateway } from "../gateway";
+import { type ReportedUpdate, reportedRows } from "../update_failure/presenter";
 
 /** What the last action ended in. */
 export type ReportOutcome =
@@ -16,9 +18,10 @@ export type ReportOutcome =
 /**
  * REP — the report of one opening of the dialog: the text, what is added to it as the core
  * prepares it, and its ways out. The core reads the log once: each later request names that
- * moment, so what is copied or sent is what was shown (REP-033).
+ * moment, so what is copied or sent is what was shown (REP-033). `update` is what happened to an
+ * update, when it is about one (REP-015).
  */
-export function useProblemReport() {
+export function useProblemReport(update: ReportedUpdate | null = null) {
   const { t } = useTranslation();
   const [text, setTextState] = useState("");
   // REP-022 — masked each time the dialog opens.
@@ -33,9 +36,27 @@ export function useProblemReport() {
   const asOf = useRef<string | null>(null);
   const withoutLog = t("problem_report.no_log");
 
+  const updateRows = useMemo(() => {
+    const say = (said: I18nMessage | string) =>
+      typeof said === "string" ? said : t(said.key, said.vars);
+    return (update === null ? [] : reportedRows(update)).map(({ id, label, value }) => ({
+      id,
+      label: say(label),
+      value: say(value),
+    }));
+  }, [update, t]);
+
   const request = useCallback(
-    () => ({ text, masked, as_of: asOf.current, without_log: withoutLog }),
-    [text, masked, withoutLog],
+    () => ({
+      text,
+      masked,
+      as_of: asOf.current,
+      without_log: withoutLog,
+      update_failure: updateRows.map(({ label, value }) =>
+        t("problem_report.update.line", { label, value }),
+      ),
+    }),
+    [text, masked, withoutLog, updateRows, t],
   );
 
   useEffect(() => {
@@ -112,10 +133,16 @@ export function useProblemReport() {
     masked,
     setMasked,
     report: read?.report ?? null,
+    updateRows,
     outcome,
     // REP-033 — nothing leaves that was not shown: what is on screen is the report of this
     // text, masked as asked.
-    canLeave: read?.text === text && read.masked === masked && text.trim() !== "" && !sending,
+    canLeave:
+      read?.text === text &&
+      read.masked === masked &&
+      // REP-016 — what happened to an update says enough.
+      (text.trim() !== "" || updateRows.length > 0) &&
+      !sending,
     copy,
     send,
   };

@@ -201,7 +201,8 @@
     "action_dismiss": "Dismiss",
     "action_restart": "Restart now",
     "action_retry": "Retry",
-    "progress_label": "{{percent}}%"
+    "progress_label": "{{percent}}%",
+    "error_install": "Version {{version}} could not be installed."
   },
   "about": {
     "title": "About",
@@ -242,6 +243,37 @@
       "TextTooLong": "The text is too long: {{limit, number}} characters at most.",
       "copy_failed": "The message could not be copied.",
       "unavailable": "The message could not be prepared. Close this window and try again."
+    },
+    "action_this": "Report the problem",
+    "text_optional": "Anything to add? (optional)",
+    "placeholder_update": "For example: I had been using Folioneer {{version}} for a month without trouble.",
+    "update": {
+      "line": "{{label}}: {{value}}",
+      "update": "Update",
+      "version": "Version",
+      "went_back": "Went back",
+      "from_to": "from {{from}} to {{to}}",
+      "to": "to {{to}}",
+      "failed_step": "Failed step",
+      "step": {
+        "Download": "download",
+        "Installation": "installation",
+        "Copy": "copy of the portfolio",
+        "Migration": "update of the portfolio",
+        "Opening": "opening of the portfolio"
+      },
+      "error": "Error",
+      "put_back": "Portfolio put back",
+      "portfolio": "Portfolio",
+      "portfolio_is": {
+        "put_back": "yes",
+        "not_put_back": "no",
+        "restored": "restored",
+        "untouched": "as it was"
+      },
+      "since": "Installation of version {{version}}",
+      "since_unknown": "Installation of the other version",
+      "refused": "failed ({{error}})"
     }
   },
   "field": {

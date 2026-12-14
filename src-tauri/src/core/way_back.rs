@@ -28,19 +28,27 @@ pub struct RestoredAtStart {
 /// UPD-047 — an update that failed, until the version used before has told it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct FailedUpdate {
+    /// The version used before, when known.
+    pub from: Option<String>,
     /// The version it was going to.
     pub version: String,
     /// The step that failed.
     pub step: UpdateStep,
     /// The kind of the error: a name, never a sentence nor a detail of it.
     pub error: String,
+    /// Whether the portfolio was put back (UPD-034).
+    pub put_back: bool,
 }
 
 /// The step an update failed at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub enum UpdateStep {
-    /// A migration failed, and the portfolio was put back (UPD-034).
+    /// The copy made before the migrations (UPD-032).
+    Copy,
+    /// A migration (UPD-034).
     Migration,
+    /// The opening of the portfolio, whatever its form (UPD-048).
+    Opening,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

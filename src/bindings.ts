@@ -1785,8 +1785,8 @@ event: "event"
 
 /** user-defined constants **/
 
-export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
+export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
 
 /** user-defined types **/
@@ -4362,6 +4362,10 @@ prices: number }
  */
 export type FailedUpdate = { 
 /**
+ * The version used before, when known.
+ */
+from: string | null; 
+/**
  * The version it was going to.
  */
 version: string; 
@@ -4372,7 +4376,11 @@ step: UpdateStep;
 /**
  * The kind of the error: a name, never a sentence nor a detail of it.
  */
-error: string }
+error: string; 
+/**
+ * Whether the portfolio was put back (UPD-034).
+ */
+put_back: boolean }
 /**
  * Recurrence frequency for a management fee schedule (FEE-030).
  */
@@ -6519,7 +6527,12 @@ as_of: string | null;
 /**
  * REP-013 — the sentence that says the log is missing, in the user's language.
  */
-without_log: string }
+without_log: string; 
+/**
+ * REP-018 — what happened to an update, a line for each fact, in the user's language; none
+ * when the report is not about one (REP-015). Never masked (REP-019) nor left out (REP-031).
+ */
+update_failure: string[] }
 /**
  * BAK-020, BAK-027 — what the user reads before confirming a restore.
  */
@@ -7132,11 +7145,11 @@ export type StartFailure =
 /**
  * UPD-034 — a migration failed, and the portfolio was put back.
  */
-{ kind: "PutBack"; running: string; version: string | null; detail: string; backups_dir: string } | 
+{ kind: "PutBack"; running: string; version: string | null; error: string; detail: string; backups_dir: string } | 
 /**
  * UPD-048, and a copy UPD-038 could not make: any other reason.
  */
-{ kind: "NotOpened"; detail: string }
+{ kind: "NotOpened"; running: string; version: string | null; step: UpdateStep; error: string; detail: string }
 /**
  * A split as the user is still entering it (SPL-062/063). Empty strings are fields not filled
  * yet.
@@ -7923,9 +7936,17 @@ version: string }
  */
 export type UpdateStep = 
 /**
- * A migration failed, and the portfolio was put back (UPD-034).
+ * The copy made before the migrations (UPD-032).
  */
-"Migration"
+"Copy" | 
+/**
+ * A migration (UPD-034).
+ */
+"Migration" | 
+/**
+ * The opening of the portfolio, whatever its form (UPD-048).
+ */
+"Opening"
 /**
  * Parameters for creating or replacing a holding note (HNO-020).
  */

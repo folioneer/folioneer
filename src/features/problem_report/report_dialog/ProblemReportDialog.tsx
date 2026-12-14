@@ -5,12 +5,15 @@ import { logger } from "@/lib/logger";
 import { Button } from "@/ui/components";
 import { CheckboxField, TextareaField } from "@/ui/components/field";
 import { Dialog } from "@/ui/components/modal/Dialog";
+import type { ReportedUpdate } from "../update_failure/presenter";
 import { useProblemReport } from "./useProblemReport";
 
 /** REP-012 — the longest text the core takes. */
 const LONGEST_TEXT = 1_000;
 
 interface ProblemReportDialogProps {
+  /** REP-015 — what happened to an update, when the report is about one. */
+  update?: ReportedUpdate;
   onClose: () => void;
 }
 
@@ -19,10 +22,11 @@ interface ProblemReportDialogProps {
  * shown, opened where the user reads their email (REP-036) or copied. Mounted while it is open: each opening
  * starts a new report, masked (REP-022).
  */
-export function ProblemReportDialog({ onClose }: ProblemReportDialogProps) {
+export function ProblemReportDialog({ update, onClose }: ProblemReportDialogProps) {
   const { t } = useTranslation();
-  const { text, setText, masked, setMasked, report, outcome, canLeave, copy, send } =
-    useProblemReport();
+  const { text, setText, masked, setMasked, report, updateRows, outcome, canLeave, copy, send } =
+    useProblemReport(update);
+  const worked = update?.failure ? update.from : null;
   const failure = outcome === null || outcome === "copied" || outcome === "opened" ? null : outcome;
 
   useEffect(() => {
@@ -90,8 +94,12 @@ export function ProblemReportDialog({ onClose }: ProblemReportDialogProps) {
       <div className="flex flex-col gap-4">
         <TextareaField
           id="problem-report-text"
-          label={t("problem_report.text")}
-          placeholder={t("problem_report.placeholder")}
+          label={update ? t("problem_report.text_optional") : t("problem_report.text")}
+          placeholder={
+            worked !== null
+              ? t("problem_report.placeholder_update", { version: worked })
+              : t("problem_report.placeholder")
+          }
           rows={4}
           maxLength={LONGEST_TEXT}
           value={text}
@@ -103,6 +111,20 @@ export function ProblemReportDialog({ onClose }: ProblemReportDialogProps) {
             <p id="problem-report-build" className="text-sm">
               {report.build} · {report.system}
             </p>
+            {updateRows.length > 0 && (
+              <dl id="problem-report-update" className="flex flex-col gap-1 text-sm">
+                {updateRows.map(({ id, label, value }) => (
+                  <div
+                    key={id}
+                    id={`problem-report-update-${id}`}
+                    className="flex justify-between gap-4"
+                  >
+                    <dt>{label}</dt>
+                    <dd className="text-right text-m3-on-surface">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             {report.has_log ? (
               <>
                 {report.log_lines.length > 0 && (

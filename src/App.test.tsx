@@ -89,6 +89,10 @@ test("renders Categories navigation item", async () => {
 test("shows the migration error screen for a failure that happened before it listened", async () => {
   vi.mocked(commands.getStartupFailure).mockResolvedValueOnce({
     kind: "NotOpened",
+    running: "0.31.0",
+    version: null,
+    step: "Opening",
+    error: "MigrationFailed",
     detail: "migration 202611010002 failed",
   });
   vi.mocked(commands.getAssets).mockRejectedValueOnce(new Error("no database"));

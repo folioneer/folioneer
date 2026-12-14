@@ -201,7 +201,8 @@
     "action_dismiss": "Ignorer",
     "action_restart": "Redémarrer maintenant",
     "action_retry": "Réessayer",
-    "progress_label": "{{percent}} %"
+    "progress_label": "{{percent}} %",
+    "error_install": "La version {{version}} n'a pas pu être installée."
   },
   "about": {
     "title": "À propos",
@@ -242,6 +243,37 @@
       "TextTooLong": "Le texte est trop long : {{limit, number}} caractères au plus.",
       "copy_failed": "Le message n'a pas pu être copié.",
       "unavailable": "Le message n'a pas pu être préparé. Fermez cette fenêtre et recommencez."
+    },
+    "action_this": "Signaler le problème",
+    "text_optional": "Voulez-vous ajouter quelque chose ? (facultatif)",
+    "placeholder_update": "Par exemple : j'utilisais Folioneer {{version}} depuis un mois sans souci.",
+    "update": {
+      "line": "{{label}} : {{value}}",
+      "update": "Mise à jour",
+      "version": "Version",
+      "went_back": "Retour en arrière",
+      "from_to": "de {{from}} vers {{to}}",
+      "to": "vers {{to}}",
+      "failed_step": "Étape en échec",
+      "step": {
+        "Download": "téléchargement",
+        "Installation": "installation",
+        "Copy": "copie du portefeuille",
+        "Migration": "mise à jour du portefeuille",
+        "Opening": "ouverture du portefeuille"
+      },
+      "error": "Erreur",
+      "put_back": "Portefeuille remis en place",
+      "portfolio": "Portefeuille",
+      "portfolio_is": {
+        "put_back": "oui",
+        "not_put_back": "non",
+        "restored": "restauré",
+        "untouched": "tel qu'il était"
+      },
+      "since": "Installation de la version {{version}}",
+      "since_unknown": "Installation de l'autre version",
+      "refused": "échec ({{error}})"
     }
   },
   "field": {

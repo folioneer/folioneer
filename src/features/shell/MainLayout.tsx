@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { UpdateBanner, useUpdateBanner } from "@/features/update";
 import { logger } from "@/lib/logger";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { Snackbar } from "@/ui/components";
@@ -11,6 +10,7 @@ import { Header } from "./Header";
 import { PriceFetchProgressBar } from "./PriceFetchProgressBar";
 import { RestoredBanner } from "./restored_banner/RestoredBanner";
 import { Sidebar } from "./Sidebar";
+import { UpdateBannerMount } from "./UpdateBannerMount";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -29,9 +29,6 @@ export function MainLayout({ children }: MainLayoutProps) {
   useEffect(() => {
     localStorage.setItem("drawer_open", isDrawerOpen.toString());
   }, [isDrawerOpen]);
-
-  // R4 — banner is part of permanent shell layout, visible on all pages
-  const updateBannerData = useUpdateBanner();
 
   // FEE-040 — apply due recurring management-fee deductions once on app start.
   useFeeGeneration();
@@ -53,7 +50,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         <PriceFetchProgressBar />
 
         {/* R3, R4 — update banner between header and content */}
-        <UpdateBanner data={updateBannerData} />
+        <UpdateBannerMount />
 
         {/* UPD-047 — a restore made before the portfolio was open, told once */}
         <RestoredBanner />

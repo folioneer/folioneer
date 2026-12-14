@@ -56,7 +56,7 @@ fn a_damaged_file_holds_nothing() {
 fn upd_043_a_failure_of_a_later_version_leaves_the_rest_readable() {
     let folder = tempfile::tempdir().expect("folder");
     let written = r#"{"versions_left":["0.40.0"],
-        "failed_update":{"version":"0.40.0","step":"NotKnownYet","error":"Other"}}"#;
+        "failed_update":{"version":"0.40.0","step":"NotKnownYet","error":"Other","put_back":true}}"#;
     std::fs::write(folder.path().join(FILE_NAME), written).expect("written");
     let way_back = WayBack::in_folder(folder.path());
 

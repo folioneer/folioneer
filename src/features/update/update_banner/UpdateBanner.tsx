@@ -1,15 +1,18 @@
 import { X } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton, ProgressBar } from "@/ui/components";
 import type { UpdateBannerData } from "./useUpdateBanner";
 
 interface UpdateBannerProps {
   data: UpdateBannerData;
+  /** REP-015 — reports the download or the installation that failed. */
+  report?: ReactNode;
 }
 
 // R2 — banner is not rendered when idle
 // R4 — banner is part of shell layout, visible on all pages
-export function UpdateBanner({ data }: UpdateBannerProps) {
+export function UpdateBanner({ data, report }: UpdateBannerProps) {
   const { t } = useTranslation();
   const {
     state,
@@ -89,11 +92,16 @@ export function UpdateBanner({ data }: UpdateBannerProps) {
       {/* UPD-023 — error state with retry; #873's mock — a refused access can only be dismissed */}
       {state === "error" && (
         <>
-          <span className="text-m3-error-on-container">{t(errorKey)}</span>
+          <span className="text-m3-error-on-container">
+            {t(errorKey, { version: version ?? "" })}
+          </span>
           {canRetry ? (
-            <Button id="update-banner-retry" size="sm" variant="primary" onClick={handleRetry}>
-              {t("update.action_retry")}
-            </Button>
+            <div className="flex items-center gap-2">
+              {report}
+              <Button id="update-banner-retry" size="sm" variant="primary" onClick={handleRetry}>
+                {t("update.action_retry")}
+              </Button>
+            </div>
           ) : (
             <Button
               id="update-banner-dismiss-refused"

@@ -1,7 +1,6 @@
 use std::{fs, path::PathBuf};
 
 use anyhow::Context;
-use serde::Serialize;
 use sqlx::{
     migrate::Migrator,
     sqlite::{SqliteConnectOptions, SqliteConnection, SqlitePoolOptions},
@@ -12,94 +11,11 @@ use super::portfolio_copy::{
     copy_portfolio, is_older, keep_opened_by, last_opened_by, restore, COPIES_DIRNAME,
     DATABASE_FILENAME,
 };
+use super::start_failure::{kind_of, MigrationRestored, PortfolioTooRecent, StoppedAt};
 use super::way_back::{FailedUpdate, UpdateStep, WayBack};
 use crate::core::logger::BACKEND;
 
 pub(super) static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
-
-/// UPD-034 — a migration failed and the copy made before it was put back.
-#[derive(Debug, thiserror::Error)]
-#[error("Failed to run database migrations")]
-pub struct MigrationRestored {
-    /// The folder that holds the copies.
-    pub backups_dir: PathBuf,
-    /// The version that last opened the portfolio, when known.
-    pub version: Option<String>,
-    #[source]
-    source: sqlx::migrate::MigrateError,
-}
-
-/// UPD-047 — the kind of a migration's error: a name, never its sentence.
-fn kind_of(error: &sqlx::migrate::MigrateError) -> &'static str {
-    use sqlx::migrate::MigrateError;
-    match error {
-        MigrateError::Execute(_) | MigrateError::ExecuteMigration(..) => "MigrationNotExecuted",
-        MigrateError::VersionMissing(_) => "MigrationMissing",
-        MigrateError::VersionMismatch(_) => "MigrationChanged",
-        MigrateError::Dirty(_) => "MigrationUnfinished",
-        _ => "Migration",
-    }
-}
-
-/// UPD-040 — a newer version wrote the portfolio's data in a form this one does not know; it was
-/// neither opened nor changed.
-#[derive(Debug, thiserror::Error)]
-#[error("A newer version changed the form of the portfolio's data")]
-pub struct PortfolioTooRecent {
-    /// The version that last opened it, when known.
-    pub version: Option<String>,
-}
-
-/// UPD-018 — what the window is told when the portfolio could not be opened.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(tag = "kind")]
-pub enum StartFailure {
-    /// UPD-040 — a newer version changed the form of its data.
-    TooRecent {
-        /// The version running.
-        running: String,
-        /// The version that last opened the portfolio, when known.
-        version: Option<String>,
-    },
-    /// UPD-034 — a migration failed, and the portfolio was put back.
-    PutBack {
-        /// The version running, which could not update the portfolio.
-        running: String,
-        /// The version that last opened the portfolio, when known.
-        version: Option<String>,
-        /// The error, as the log has it.
-        detail: String,
-        /// The folder that holds the copies.
-        backups_dir: String,
-    },
-    /// UPD-048, and a copy UPD-038 could not make: any other reason.
-    NotOpened {
-        /// The error, as the log has it.
-        detail: String,
-    },
-}
-
-impl StartFailure {
-    /// What `error`, met while opening the portfolio, is to the window.
-    pub fn from_error(error: &anyhow::Error) -> Self {
-        if let Some(too_recent) = error.downcast_ref::<PortfolioTooRecent>() {
-            return Self::TooRecent {
-                running: env!("CARGO_PKG_VERSION").to_string(),
-                version: too_recent.version.clone(),
-            };
-        }
-        let detail = format!("{error:#}");
-        match error.downcast_ref::<MigrationRestored>() {
-            Some(restored) => Self::PutBack {
-                running: env!("CARGO_PKG_VERSION").to_string(),
-                version: restored.version.clone(),
-                detail,
-                backups_dir: restored.backups_dir.to_string_lossy().into_owned(),
-            },
-            None => Self::NotOpened { detail },
-        }
-    }
-}
 
 /// Manages the SQLite database connection and migrations.
 pub struct Database {
@@ -207,7 +123,9 @@ impl Database {
             .await
             {
                 Ok(copy) => Some(copy),
-                Err(e) if state == MigrationState::Pending => return Err(e),
+                Err(e) if state == MigrationState::Pending => {
+                    return Err(StoppedAt::step(UpdateStep::Copy, last).after(e));
+                }
                 Err(e) => {
                     tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Portfolio opened without a copy (UPD-038)");
                     None
@@ -233,21 +151,27 @@ impl Database {
 
         if let Err(source) = migrated {
             let Some(copy) = copy else {
-                return Err(anyhow::Error::new(source).context("Failed to run database migrations"));
+                return Err(StoppedAt::step(UpdateStep::Migration, last).after(source.into()));
             };
             if let Err(e) = closed {
                 tracing::warn!(target: BACKEND, err = %e, "Migration connection not closed cleanly");
             }
+            let put_back = restore(&db_path, &copy);
+            let error = kind_of(&source).to_string();
             let failed = FailedUpdate {
+                from: last.clone(),
                 version: version.to_string(),
                 step: UpdateStep::Migration,
-                error: kind_of(&source).to_string(),
+                error: error.clone(),
+                put_back: put_back.is_ok(),
             };
             if let Err(e) = way_back.update_failed(failed) {
                 tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Failed update not kept (UPD-043, UPD-047)");
             }
-            restore(&db_path, &copy)
-                .with_context(|| format!("Failed to run database migrations: {source}"))?;
+            if let Err(e) = put_back {
+                let stopped = StoppedAt::step(UpdateStep::Migration, last).with_error(error);
+                return Err(stopped.after(e.context(source.to_string())));
+            }
             tracing::warn!(target: BACKEND, copy = %copy.display(), "Migration failed: portfolio put back (UPD-034)");
             return Err(MigrationRestored {
                 backups_dir,
@@ -256,7 +180,10 @@ impl Database {
             }
             .into());
         }
-        closed.context("Failed to close the migration connection")?;
+        if let Err(e) = closed {
+            let e = anyhow::Error::from(e).context("Failed to close the migration connection");
+            return Err(StoppedAt::step(UpdateStep::Opening, last).after(e));
+        }
         if let Err(e) = way_back.opened_by(version) {
             tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Failed update not forgotten (UPD-047)");
         }
@@ -265,7 +192,8 @@ impl Database {
             .max_connections(5)
             .connect_with(connect_options)
             .await
-            .with_context(|| format!("Failed to connect to SQLite at {:?}", db_path))?;
+            .with_context(|| format!("Failed to connect to SQLite at {:?}", db_path))
+            .map_err(|e| StoppedAt::step(UpdateStep::Opening, last).after(e))?;
 
         Ok(Database { pool })
     }

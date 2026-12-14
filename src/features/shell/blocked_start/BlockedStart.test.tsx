@@ -10,6 +10,11 @@ vi.mock("../gateway", () => ({
   openDownloadPage: vi.fn(),
 }));
 vi.mock("@/features/settings/gateway", () => ({ pickBackupFile: vi.fn() }));
+vi.mock("@/features/problem_report/report_dialog/ProblemReportDialog", () => ({
+  ProblemReportDialog: ({ update }: { update: unknown }) => (
+    <div id="report">{JSON.stringify(update)}</div>
+  ),
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) =>
@@ -46,6 +51,7 @@ const click = async (id: string) => {
     fireEvent.click(byId(id) as HTMLElement);
   });
 };
+const reported = () => JSON.parse(byId("report")?.textContent ?? "null");
 async function open(failure: StartFailure, offered: OfferedCopy | null = OFFERED) {
   vi.mocked(gateway.getOfferedCopy).mockResolvedValue({ status: "ok", data: offered });
   await act(async () => {
@@ -60,7 +66,14 @@ describe("BlockedStart", () => {
 
   // UPD-048 — any other reason, the error closed at first.
   it("says the portfolio could not be opened", async () => {
-    await open({ kind: "NotOpened", detail: "disk full" });
+    await open({
+      kind: "NotOpened",
+      running: "0.31.0",
+      version: "0.30.0",
+      step: "Copy",
+      error: "StorageFull",
+      detail: "disk full",
+    });
 
     expect(byId("blocked-start-message")).toHaveTextContent("blocked_start.not_opened");
     expect(byId("blocked-start-detail")).not.toBeVisible();
@@ -68,6 +81,31 @@ describe("BlockedStart", () => {
     expect(byId("blocked-start-detail")).toBeVisible();
     expect(byId("blocked-start-detail")).toHaveTextContent("disk full");
     expect(gateway.getOfferedCopy).not.toHaveBeenCalled();
+  });
+
+  it("reports a portfolio that does not open (REP-S15)", async () => {
+    await open({
+      kind: "NotOpened",
+      running: "0.31.0",
+      version: null,
+      step: "Opening",
+      error: "DatabaseError 26",
+      detail: "file is not a database",
+    });
+    await click("blocked-start-report");
+    expect(reported()).toEqual({
+      from: null,
+      to: "0.31.0",
+      failure: { step: "Opening", error: "DatabaseError 26" },
+      portfolio: "untouched",
+      since: null,
+    });
+  });
+
+  it("reports a start on a portfolio too recent (REP-015)", async () => {
+    await open(TOO_RECENT);
+    await click("blocked-start-report");
+    expect(reported()).toMatchObject({ from: "0.31.0", to: "0.30.0", failure: null });
   });
 
   // UPD-040, UPD-041 — the newer version is named, and what the copy offered holds is shown.

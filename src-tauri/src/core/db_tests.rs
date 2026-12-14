@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::*;
+use crate::core::StartFailure;
 
 // TODO-040 — `just dev --reset-db` sets the variable; a debug build obeys it.
 #[test]
@@ -217,9 +218,11 @@ async fn upd_s14_a_failed_update_is_kept_for_the_version_before() {
         StartFailure::PutBack { version: Some(version), .. } if version == "0.30.0"
     ));
     let failed = FailedUpdate {
+        from: Some("0.30.0".to_string()),
         version: "0.31.0".to_string(),
         step: UpdateStep::Migration,
-        error: "MigrationNotExecuted".to_string(),
+        error: "MigrationFailed".to_string(),
+        put_back: true,
     };
     assert_eq!(way_back.failed_update(), Some(failed.clone()));
     assert!(way_back.was_left("0.31.0"));
@@ -376,10 +379,19 @@ async fn upd_s11_with_no_room_for_the_copy_no_migration_runs() {
     let error = launch(dir.path(), "0.30.0", &[FIRST, SECOND])
         .await
         .expect_err("no copy, no launch");
-    assert!(matches!(
-        StartFailure::from_error(&error),
-        StartFailure::NotOpened { .. }
-    ));
+    // REP-018 — the copy is the step that failed, and the version left is known.
+    let StartFailure::NotOpened {
+        version,
+        step,
+        error,
+        ..
+    } = StartFailure::from_error(&error)
+    else {
+        panic!("{error:#}");
+    };
+    assert_eq!(version.as_deref(), Some("0.29.0"));
+    assert_eq!(step, UpdateStep::Copy);
+    assert!(!error.contains(' ') && error != "Other", "{error}");
     assert_eq!(
         read(&portfolio(dir.path())).await,
         (vec!["history".to_string()], false)
@@ -407,14 +419,29 @@ async fn upd_034_a_copy_that_cannot_be_put_back_stays() {
         .await
         .expect_err("the broken migration fails");
 
-    let StartFailure::NotOpened { detail } = StartFailure::from_error(&error) else {
+    let StartFailure::NotOpened {
+        version,
+        step,
+        error,
+        detail,
+        ..
+    } = StartFailure::from_error(&error)
+    else {
         panic!("{error:#}");
     };
     assert!(detail.contains("missing"), "{detail}");
+    // REP-018 — the report tells the migration's failure, not the put-back's.
+    assert_eq!(version.as_deref(), Some("0.29.0"));
+    assert_eq!(
+        (step, error.as_str()),
+        (UpdateStep::Migration, "MigrationFailed")
+    );
     assert_eq!(versions(dir.path()), ["0.29.0"]);
     let way_back = WayBack::in_folder(dir.path());
     assert!(way_back.was_left("0.30.0"));
-    assert!(way_back.failed_update().is_some());
+    assert!(way_back
+        .failed_update()
+        .is_some_and(|failed| !failed.put_back));
 }
 
 // UPD-048 — a portfolio that is not one is not opened, and stays as it is.
@@ -428,10 +455,14 @@ async fn upd_048_a_damaged_portfolio_is_left_as_it_is() {
         .await
         .expect_err("not a portfolio");
 
-    assert!(matches!(
-        StartFailure::from_error(&error),
-        StartFailure::NotOpened { .. }
-    ));
+    // REP-S15 — the opening failed; the kind is the database's code, without a sentence.
+    let StartFailure::NotOpened { step, error, .. } = StartFailure::from_error(&error) else {
+        panic!("{error:#}");
+    };
+    assert_eq!(
+        (step, error.as_str()),
+        (UpdateStep::Opening, "DatabaseError 26")
+    );
     let left = fs::read(portfolio(dir.path())).expect("read");
     assert_eq!(left, damaged.as_bytes());
 }
