@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, Url};
 use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 
 use super::error::UpdateError;
-use crate::core::BACKEND;
+use crate::core::{WayBack, BACKEND};
 
 /// Information about an available application update.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
@@ -73,22 +73,22 @@ impl UpdateState {
     }
 }
 
-/// UPD-018A / UPD-035 — the failure that stopped the portfolio from opening at startup, kept
+/// UPD-018A — the failure that stopped the portfolio from opening at startup, kept
 /// for the window: the setup fails before the window listens, so the event alone is lost.
 #[derive(Debug, Default)]
 pub struct StartupFailure {
-    failure: std::sync::Mutex<Option<crate::core::MigrationFailure>>,
+    failure: std::sync::Mutex<Option<crate::core::StartFailure>>,
 }
 
 impl StartupFailure {
     /// Keeps `failure` for the window to read.
-    pub fn record(&self, failure: crate::core::MigrationFailure) {
+    pub fn record(&self, failure: crate::core::StartFailure) {
         // A poisoned lock still holds a usable value: losing the failure would hide it.
         *self.failure.lock().unwrap_or_else(|e| e.into_inner()) = Some(failure);
     }
 
     /// The failure kept, if the portfolio could not be opened.
-    pub fn read(&self) -> Option<crate::core::MigrationFailure> {
+    pub fn read(&self) -> Option<crate::core::StartFailure> {
         self.failure
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -139,12 +139,15 @@ fn configured_endpoints<R: Runtime>(app_handle: &AppHandle<R>) -> Vec<Url> {
 
 /// The updater of a channel: its endpoints replace the configured one, its headers
 /// join every request the updater sends. With `at_least`, it finds that version or a newer
-/// one, and nothing older.
+/// one, and nothing older; without, one newer than the running version and not left (UPD-043).
 fn channel_updater<R: Runtime>(
     app_handle: &AppHandle<R>,
     channel: &UpdateChannel,
     at_least: Option<String>,
 ) -> tauri_plugin_updater::Result<Updater> {
+    let way_back = app_handle
+        .try_state::<WayBack>()
+        .map(|kept| kept.inner().clone());
     let mut builder = app_handle.updater_builder();
     if !channel.endpoints.is_empty() {
         builder = builder.endpoints(channel.endpoints.clone())?;
@@ -152,13 +155,17 @@ fn channel_updater<R: Runtime>(
     for (name, value) in &channel.headers {
         builder = builder.header(name.as_str(), value.as_str())?;
     }
-    if let Some(at_least) = at_least {
-        builder = builder.version_comparator(move |_running, offered| {
-            at_least
-                .parse()
-                .is_ok_and(|at_least| offered.version >= at_least)
-        });
-    }
+    builder = builder.version_comparator(move |running, offered| match &at_least {
+        Some(at_least) => at_least
+            .parse()
+            .is_ok_and(|at_least| offered.version >= at_least),
+        None => {
+            offered.version > running
+                && !way_back
+                    .as_ref()
+                    .is_some_and(|kept| kept.was_left(&offered.version.to_string()))
+        }
+    });
     builder.build()
 }
 

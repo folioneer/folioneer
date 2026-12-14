@@ -133,7 +133,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<price_history_backfill::PriceHistoryBackfillError>()
         .typ::<price_history_backfill::PriceHistoryBackfillTask>()
         // ----- startup -----
-        .typ::<crate::core::MigrationFailure>()
+        .typ::<crate::core::StartFailure>()
         .commands(tauri_specta::collect_commands![
             // ----- asset BC -----
             asset::get_assets,
@@ -267,6 +267,11 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             backup::get_kept_copies,
             backup::compare_restore,
             backup::restore_portfolio,
+            backup::get_offered_copy,
+            backup::read_restore_at_start,
+            backup::restore_at_start,
+            backup::get_restored_at_start,
+            backup::forget_restored_at_start,
             problem_report::get_problem_report,
             problem_report::get_problem_report_message,
             problem_report::send_problem_report,

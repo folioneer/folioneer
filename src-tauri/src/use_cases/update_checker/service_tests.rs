@@ -160,20 +160,13 @@ fn upd_018a_a_startup_failure_stays_readable() {
     let kept = StartupFailure::default();
     assert!(kept.read().is_none());
 
-    kept.record(crate::core::MigrationFailure {
+    let failure = crate::core::StartFailure::PutBack {
         detail: "migration failed".to_string(),
-        backups_dir: Some("/data/backups".to_string()),
-    });
+        backups_dir: "/data/backups".to_string(),
+    };
+    kept.record(failure.clone());
 
-    let read = kept.read();
-    assert_eq!(
-        read.as_ref().map(|f| f.detail.as_str()),
-        Some("migration failed")
-    );
-    assert_eq!(
-        read.and_then(|f| f.backups_dir).as_deref(),
-        Some("/data/backups")
-    );
+    assert_eq!(kept.read(), Some(failure));
 }
 
 // UPD-013A (#698) — installing with nothing downloaded restarts nothing and says so.
@@ -223,6 +216,24 @@ async fn upd_s1_the_downloaded_version_is_installed_when_a_newer_one_is_offered(
     assert!(installed.update.verify(&installed.bytes).is_ok());
     let next = check(app.handle()).await.expect("check");
     assert_eq!(next.map(|update| update.version).as_deref(), Some("0.31.0"));
+}
+
+// UPD-S16, UPD-043 — a version left is not offered again, at startup or by hand; a later one is.
+#[tokio::test]
+async fn upd_s16_a_version_left_is_not_offered_again() {
+    let folder = tempfile::tempdir().expect("data folder");
+    let way_back = crate::core::WayBack::in_folder(folder.path());
+    way_back.leave("0.31.0").expect("left");
+
+    for (published, offered) in [("0.31.0", None), ("0.32.0", Some("0.32.0"))] {
+        let endpoint = offering(published, INSTALLER_SIGNATURE).await;
+        let app = app_with(Some(channel(endpoint, &[])));
+        app.handle().manage(way_back.clone());
+
+        let update = check(app.handle()).await.expect("check");
+
+        assert_eq!(update.map(|update| update.version).as_deref(), offered);
+    }
 }
 
 // UPD-S2, UPD-013A (#894) — no network at the restart: nothing is installed, and the

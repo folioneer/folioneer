@@ -1,7 +1,7 @@
 # Contract — Demo Portfolio
 
 > Domain: `demo` (beside the contexts, as `agent_connection` — opens an invented portfolio, read-only, in place of the user's)
-> Last updated by: `demo-portfolio` spec (DEM-010 to DEM-032A), `account` spec (ACC-041A), `problem-report` spec (REP-011)
+> Last updated by: `demo-portfolio` spec (DEM-010 to DEM-032A), `account` spec (ACC-041A), `problem-report` spec (REP-011), `update` spec (UPD-047)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`.
 
@@ -31,7 +31,8 @@ sessions, answered or ended once the demo is left (DEM-032A). Still answered: th
 settings — the External provider, the scheduled fetch, AI agents allowed (DEM-023,
 DEM-031) —, a fetch under the `Launch` trigger, which an External provider just chosen
 starts for the user's portfolio (MKT-218), the first steps, read from the user's portfolio
-(`get_first_steps`, FST-021), the copies kept on this computer (`get_kept_copies`, DEM-016), and the problem report
+(`get_first_steps`, FST-021), the copies kept on this computer (`get_kept_copies`, DEM-016), the restore made at a start
+(`get_restored_at_start`, `forget_restored_at_start`, UPD-047), and the problem report
 (`get_problem_report`, `get_problem_report_message`, `send_problem_report`, REP-011). An AI agent's call is refused with the same code
 (DEM-032).
 
@@ -73,6 +74,7 @@ enum DemoRefusal {
 
 ## Changelog
 
+- 2026-12-14 — #1125 (UPD-047): `get_restored_at_start` and `forget_restored_at_start` are still answered in the demo.
 - 2026-12-13 — #1031 (REP-011): the three commands of the problem report are answered while the demo is open.
 - 2026-12-13 — #508 (DEM-016, DEM-022): `get_kept_copies` is answered while the demo is open; `save_backup`, `compare_restore` and `restore_portfolio` are refused.
 - 2026-12-12 — #1080: the settings still answered no longer name sync. No signature changed.

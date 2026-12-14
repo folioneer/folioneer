@@ -11,8 +11,8 @@ use super::error::BackupError;
 use crate::core::event_bus::Event;
 use crate::core::logger::BACKEND;
 use crate::core::{
-    Candidate, CandidateRefused, CopyOrigin, PortfolioStore, PortfolioSummary, ReplaceRefused,
-    SideEffectEventBus,
+    Candidate, CandidateRefused, CopyOrigin, KeptFile, PortfolioStore, PortfolioSummary,
+    ReplaceRefused, SideEffectEventBus,
 };
 use crate::shared::infrastructure::chosen_folder::write_file;
 
@@ -183,27 +183,7 @@ impl BackupUseCase {
     }
 
     fn files(&self) -> Result<Vec<(KeptCopy, PathBuf)>, BackupError> {
-        let files = self.store.kept_copies().map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "backup: the copies could not be listed");
-            BackupError::DatabaseError
-        })?;
-        Ok(files
-            .into_iter()
-            .map(|file| {
-                let (origin, folder) = match file.origin {
-                    CopyOrigin::BeforeUpdate => (KeptCopyOrigin::BeforeUpdate, "update"),
-                    CopyOrigin::PutAside => (KeptCopyOrigin::PutAside, "put-aside"),
-                };
-                let name = file.path.file_name().unwrap_or_default().to_string_lossy();
-                let copy = KeptCopy {
-                    id: format!("{folder}/{name}"),
-                    origin,
-                    app_version: file.app_version,
-                    made_at: file.made_at.to_rfc3339(),
-                };
-                (copy, file.path)
-            })
-            .collect())
+        listed(self.store.kept_copies())
     }
 
     /// BAK-020, BAK-027 — what the portfolio in place and `source` hold, and which agents a
@@ -229,13 +209,7 @@ impl BackupUseCase {
         // Read whole first: what is refused disconnects nobody.
         let candidate = self.candidate(source).await?;
         let _kept_out = self.agents.disconnect().await;
-        let put_aside = self.store.replace(&candidate).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "restore: nothing was replaced");
-            match e {
-                ReplaceRefused::NotPutAside(_) => BackupError::NotPutAside,
-                ReplaceRefused::Failed(_) => BackupError::NotReplaced,
-            }
-        })?;
+        let put_aside = self.store.replace(&candidate).await.map_err(not_replaced)?;
         tracing::info!(target: BACKEND, put_aside, "portfolio restored (BAK-024)");
         self.event_bus.publish(Event::PortfolioRestored);
         Ok(RestoreReport { put_aside })
@@ -244,20 +218,66 @@ impl BackupUseCase {
     async fn candidate(&self, source: &RestoreSource) -> Result<Candidate, BackupError> {
         let path = match source {
             RestoreSource::File { path } => PathBuf::from(path),
-            RestoreSource::KeptCopy { id } => self
-                .files()?
-                .into_iter()
-                .find(|(copy, _)| copy.id == *id)
-                .map(|(_, path)| path)
-                .ok_or(BackupError::CopyGone)?,
+            RestoreSource::KeptCopy { id } => found(self.files()?, id)?.1,
         };
-        self.store.candidate(&path).await.map_err(|e| {
-            tracing::warn!(target: BACKEND, err = ?e, "restore: refused");
-            match e {
-                CandidateRefused::Unreadable(_) => BackupError::Unreadable,
-                CandidateRefused::NotCopied(_) => BackupError::NotPutAside,
-                CandidateRefused::Newer { version } => BackupError::NewerVersion { version },
-            }
-        })
+        self.store.candidate(&path).await.map_err(refused)
+    }
+}
+
+/// BAK-030 — the copies as a surface reads them, each with its file.
+pub(super) fn listed(
+    files: anyhow::Result<Vec<KeptFile>>,
+) -> Result<Vec<(KeptCopy, PathBuf)>, BackupError> {
+    let files = files.map_err(|e| {
+        tracing::error!(target: BACKEND, err = ?e, "backup: the copies could not be listed");
+        BackupError::DatabaseError
+    })?;
+    Ok(files
+        .into_iter()
+        .map(|file| (kept_copy(&file), file.path))
+        .collect())
+}
+
+pub(super) fn kept_copy(file: &KeptFile) -> KeptCopy {
+    let (origin, folder) = match file.origin {
+        CopyOrigin::BeforeUpdate => (KeptCopyOrigin::BeforeUpdate, "update"),
+        CopyOrigin::PutAside => (KeptCopyOrigin::PutAside, "put-aside"),
+    };
+    let name = file.path.file_name().unwrap_or_default().to_string_lossy();
+    KeptCopy {
+        id: format!("{folder}/{name}"),
+        origin,
+        app_version: file.app_version.clone(),
+        made_at: file.made_at.to_rfc3339(),
+    }
+}
+
+/// BAK-021 — the copy `id` names among those listed.
+pub(super) fn found(
+    files: Vec<(KeptCopy, PathBuf)>,
+    id: &str,
+) -> Result<(KeptCopy, PathBuf), BackupError> {
+    files
+        .into_iter()
+        .find(|(copy, _)| copy.id == id)
+        .ok_or(BackupError::CopyGone)
+}
+
+/// BAK-022 — what a surface is told of a restore refused.
+pub(super) fn refused(e: CandidateRefused) -> BackupError {
+    tracing::warn!(target: BACKEND, err = ?e, "restore: refused");
+    match e {
+        CandidateRefused::Unreadable(_) => BackupError::Unreadable,
+        CandidateRefused::NotCopied(_) => BackupError::NotPutAside,
+        CandidateRefused::Newer { version } => BackupError::NewerVersion { version },
+    }
+}
+
+/// BAK-023, BAK-024 — what a surface is told of a replacement that did not take place.
+pub(super) fn not_replaced(e: ReplaceRefused) -> BackupError {
+    tracing::error!(target: BACKEND, err = ?e, "restore: nothing was replaced");
+    match e {
+        ReplaceRefused::NotPutAside(_) => BackupError::NotPutAside,
+        ReplaceRefused::Failed(_) => BackupError::NotReplaced,
     }
 }

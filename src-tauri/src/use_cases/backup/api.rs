@@ -3,11 +3,16 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::State;
 
+use crate::core::logger::BACKEND;
+use crate::core::{RestoredAtStart, WayBack};
+use tauri::{AppHandle, State};
+
+use super::at_start::{OfferedCopy, RestoreAtStartUseCase};
 use super::error::BackupError;
 use super::orchestrator::{
-    BackupReport, BackupUseCase, KeptCopy, RestoreComparison, RestoreReport, RestoreSource,
+    BackupReport, BackupSummary, BackupUseCase, KeptCopy, RestoreComparison, RestoreReport,
+    RestoreSource,
 };
 
 /// BAK-010 to BAK-013 — saves the whole portfolio to one file in `folder`.
@@ -47,4 +52,53 @@ pub async fn restore_portfolio(
     source: RestoreSource,
 ) -> Result<RestoreReport, BackupError> {
     uc.restore(&source).await
+}
+
+/// UPD-041 — the copy offered in place of a portfolio too recent, if this version can read one.
+/// Known, as the two commands after it, only while the start is refused for that (UPD-040).
+#[tauri::command]
+#[specta::specta]
+pub async fn get_offered_copy(
+    uc: State<'_, Arc<RestoreAtStartUseCase>>,
+) -> Result<Option<OfferedCopy>, BackupError> {
+    uc.offered_copy().await
+}
+
+/// BAK-029 — what `source` holds, before it takes the place of a portfolio too recent.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_restore_at_start(
+    uc: State<'_, Arc<RestoreAtStartUseCase>>,
+    source: RestoreSource,
+) -> Result<BackupSummary, BackupError> {
+    uc.holds(&source).await
+}
+
+/// BAK-029 — replaces a portfolio too recent with `source`, once put aside, then restarts the
+/// application: it answers only when it is refused.
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_at_start(
+    app_handle: AppHandle,
+    uc: State<'_, Arc<RestoreAtStartUseCase>>,
+    source: RestoreSource,
+) -> Result<(), BackupError> {
+    uc.restore(&source).await?;
+    app_handle.restart()
+}
+
+/// UPD-047 — the restore of a refused start, until it is told.
+#[tauri::command]
+#[specta::specta]
+pub fn get_restored_at_start(way_back: State<'_, WayBack>) -> Option<RestoredAtStart> {
+    way_back.restored()
+}
+
+/// UPD-047 — that restore was told: it is forgotten.
+#[tauri::command]
+#[specta::specta]
+pub fn forget_restored_at_start(way_back: State<'_, WayBack>) {
+    if let Err(e) = way_back.keep_restored(None) {
+        tracing::warn!(target: BACKEND, err = ?e, "a restore told is not forgotten (UPD-047)");
+    }
 }

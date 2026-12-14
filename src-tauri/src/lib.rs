@@ -37,6 +37,9 @@ pub mod core;
 mod demo;
 /// The one file a build differs by: external data sources and update channel (ADR-020)
 mod extensions;
+/// A start whose portfolio could not be opened.
+#[cfg(feature = "app")]
+mod refused_start;
 /// Cross-cutting infrastructure shared across bounded contexts (gold layout)
 pub mod shared;
 /// Application use cases

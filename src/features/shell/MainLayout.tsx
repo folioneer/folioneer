@@ -8,6 +8,7 @@ import { DemoBanner } from "./demo_banner/DemoBanner";
 import { useFeeGeneration } from "./fee_generation/useFeeGeneration";
 import { Header } from "./Header";
 import { PriceFetchProgressBar } from "./PriceFetchProgressBar";
+import { RestoredBanner } from "./restored_banner/RestoredBanner";
 import { Sidebar } from "./Sidebar";
 
 interface MainLayoutProps {
@@ -52,6 +53,9 @@ export function MainLayout({ children }: MainLayoutProps) {
 
         {/* R3, R4 — update banner between header and content */}
         <UpdateBanner data={updateBannerData} />
+
+        {/* UPD-047 — a restore made before the portfolio was open, told once */}
+        <RestoredBanner />
 
         {/* DEM-012 — the demo's banner, with the way back to the user's portfolio */}
         <DemoBanner />

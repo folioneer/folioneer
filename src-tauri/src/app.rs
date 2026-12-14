@@ -16,10 +16,11 @@ use crate::context::asset::{
 use crate::context::currency::CurrencyService;
 use crate::core::event_bus::Event;
 use crate::core::{
-    create_specta_builder, Database, MigrationFailure, PortfolioStore, SideEffectEventBus, BACKEND,
+    create_specta_builder, Database, PortfolioStore, SideEffectEventBus, WayBack, BACKEND,
 };
 use crate::demo::guard::allowed_while_open;
 use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
+use crate::refused_start;
 use crate::shared::infrastructure::container::AppContainer;
 use crate::shared::infrastructure::scheduler::platform_scheduler;
 use crate::shared::infrastructure::window_lock::WindowLock;
@@ -63,7 +64,7 @@ use crate::use_cases::transfer::TransferUseCase;
 use crate::use_cases::update_checker::UpdateState;
 use crate::{extensions, AppState};
 use std::{path::PathBuf, sync::Arc};
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 use tauri_specta::Event as _;
 
 /// Update lifecycle state — managed separately so it is accessible without a DB.
@@ -149,6 +150,8 @@ pub fn run() {
 
             // Manage update state before DB init so it is available even on migration failure (R10, R18)
             app_handle.manage(Arc::new(UpdateState::new()) as ManagedUpdateState);
+            // UPD-043, UPD-047 — what a way back left, read by the updater and the window.
+            app_handle.manage(WayBack::in_folder(&dirs.local_data_dir));
             // UPD-018 — kept for the window, which may not listen yet when the open fails.
             let startup_failure = Arc::new(crate::use_cases::update_checker::StartupFailure::default());
             app_handle.manage(Arc::clone(&startup_failure));
@@ -161,7 +164,7 @@ pub fn run() {
             let providers = extensions::providers()?;
 
             tauri::async_runtime::block_on(async move {
-                // UPD-018 / UPD-035 — tell the window, which stays open to show the error screen
+                // UPD-018 — tell the window, which stays open to show the error screen
                 let agent_data_dir = dirs.local_data_dir.clone();
                 // MKT-214 — read before the database opens; a failed open still has it.
                 let price_choice_file = choice_file(&dirs.local_data_dir);
@@ -173,10 +176,7 @@ pub fn run() {
                 let db = match Database::new(dirs.local_data_dir).await {
                     Ok(db) => Arc::new(db),
                     Err(e) => {
-                        tracing::error!(target: BACKEND, error = %e, "Database initialization failed (UPD-018)");
-                        let failure = MigrationFailure::from_error(&e);
-                        startup_failure.record(failure.clone());
-                        let _ = app_handle.emit("db:migration_error", failure);
+                        refused_start::tell(&app_handle, &e, agent_data_dir, &startup_failure);
                         return;
                     }
                 };

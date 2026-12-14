@@ -56,6 +56,17 @@ export function formatIsoDateLong(isoDate: string, locale: string): string {
 }
 
 /**
+ * Format the day of an ISO date-time in full, as this computer's clock has it — e.g.
+ * `12 janvier 2027` for `fr`. Returns the raw input unchanged if it does not parse.
+ */
+export function formatIsoDateTimeDayLong(isoDateTime: string, locale: string): string {
+  const date = new Date(isoDateTime);
+  return Number.isNaN(date.getTime())
+    ? isoDateTime
+    : new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(date);
+}
+
+/**
  * Format an ISO date-time in full — e.g. `10 décembre 2026 à 18:02` for `fr`. Returns the raw
  * input unchanged if it does not parse.
  */
