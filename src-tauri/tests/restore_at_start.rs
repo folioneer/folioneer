@@ -20,8 +20,10 @@ use folioneer_lib::use_cases::scheduled_fetch::{
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{ConnectOptions, Connection, SqliteConnection, SqlitePool};
 
-/// The version the user goes back to, and the one that changed the portfolio.
-const OLDER: &str = "0.29.0";
+/// The version the user goes back to, one after it, and the one that changed the portfolio: none
+/// is ever the version built, whose start on its own portfolio keeps no copy.
+const OLDER: &str = "0.0.2";
+const BETWEEN: &str = "0.0.3";
 const NEWER: &str = "99.0.0";
 
 struct NoAgent;
@@ -219,7 +221,7 @@ async fn upd_s9_the_copy_of_the_running_version_comes_first() {
     let pool = open(folder.path()).await;
     record(&pool, "PEA", 1).await;
     pool.close().await;
-    copy_left_by(folder.path(), "0.30.0").await;
+    copy_left_by(folder.path(), BETWEEN).await;
     change_form(&portfolio(folder.path())).await;
 
     let offered = |version: &'static str| {
@@ -229,8 +231,8 @@ async fn upd_s9_the_copy_of_the_running_version_comes_first() {
     let app_version = |copy: Option<OfferedCopy>| copy.and_then(|offered| offered.copy.app_version);
     assert_eq!(app_version(offered(OLDER).await).as_deref(), Some(OLDER));
     assert_eq!(
-        app_version(offered("0.28.0").await).as_deref(),
-        Some("0.30.0")
+        app_version(offered("0.0.1").await).as_deref(),
+        Some(BETWEEN)
     );
 
     // The copy offered is restored, and the other one stays.
@@ -240,8 +242,8 @@ async fn upd_s9_the_copy_of_the_running_version_comes_first() {
     start.restore(&source).await.expect("restored");
     assert_eq!(transactions(&portfolio(folder.path())).await, 0);
     assert_eq!(
-        app_version(offered("0.30.0").await).as_deref(),
-        Some("0.30.0")
+        app_version(offered(BETWEEN).await).as_deref(),
+        Some(BETWEEN)
     );
 
     make_copies_unreadable(folder.path()).await;
