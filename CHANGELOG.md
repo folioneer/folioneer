@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] - 2026-12-14
+
+### Added
+
+- [agent] an AI agent records money moved between two accounts as one transfer, and corrects or cancels it
+- the Windows installer speaks French and German, in the language of Windows
+- the welcome and the problem report lead to the getting-started guide
+- an update that failed can be reported by email, with what happened already written
+- when a new version cannot update the portfolio, Folioneer goes back to the previous one by itself
+- after going back to an older version, Folioneer offers to restore the copy that version left
+- an alpha build says so, and a problem is reported by email in one click
+- the whole portfolio can be saved to a file, and restored from it or from a copy kept here
+- [update] the portfolio is copied at each new version, the two versions before are kept
+
+### Fixed
+
+- on Linux, the daily price download starts from a folder whose name has a space
+- an account's country written with a space around it is refused, as the portfolio's is
+- under FIFO, the results of a purchase sold in several parts add up exactly to its cost
+- a correction gives the same figures as reopening the account, for operations of the same moment
+- a trade in another currency always asks for its rate; the edit window no longer offers to move it
+- a problem report leaves only with the lines its dialog shows
+- a holding emptied by a fee in units keeps its average price
+- a price edit that is refused says why, and so does an invalid price or date
+- a badly written date is refused, and a failed split answer no longer reads as no split
+- [performance] a cash transfer between accounts is no flow and no gain of an account's cash
+- [holding] the lots of a holding read from the oldest to the newest, one carried in included
+- the demo shows only the demo: unpriced assets wait, and an AI agent that connects is answered
+- [account] editing an account shows its own cost method and profile, and loses none of it
+- [account] the account forms follow the portfolio's country as soon as it changes
+- in the demo, the age of prices and the current year count from the demo's date
+- [update] a downloaded update installs even when a newer version was published since
+
 ## [0.28.0] - 2026-12-12
 
 ### Added
