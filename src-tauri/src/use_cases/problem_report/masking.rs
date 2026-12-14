@@ -50,13 +50,25 @@ fn mask(value: &str) -> String {
     }
 }
 
-/// Whether the value is a path, or ends as a file's name does.
+/// Whether the value is a path, or ends as a file's name does. A symbol with its exchange
+/// (`MC.PA`) is a name.
 fn names_a_file(value: &str) -> bool {
     value.contains(['/', '\\'])
-        || value.rsplit_once('.').is_some_and(|(_, extension)| {
+        || value.rsplit_once('.').is_some_and(|(name, extension)| {
             (1..=9).contains(&extension.chars().count())
                 && extension.chars().all(char::is_alphanumeric)
+                && !is_a_symbol(name, extension)
         })
+}
+
+/// Short and in capitals on both sides of the dot: `MC.PA`, `BRK-B.US`; `BOOK.CSV` is a file.
+/// A file that looks like one, `DATA.DB`, keeps its first letter and no more: accepted.
+fn is_a_symbol(name: &str, exchange: &str) -> bool {
+    let capitals = |text: &str| {
+        text.chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-')
+    };
+    name.len() <= 6 && exchange.len() <= 2 && capitals(name) && capitals(exchange)
 }
 
 fn on_one_line(value: &str) -> String {

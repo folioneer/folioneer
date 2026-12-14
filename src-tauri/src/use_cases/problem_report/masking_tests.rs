@@ -35,6 +35,11 @@ fn rep_020_a_value_is_masked_whatever_it_is() {
         ("/home/phil/releve.csv", "xxxxxxxxxx"),
         (r"C:\Users\Phil", "xxxxxxxxxx"),
         ("releve.csv", "xxxxxxxxxx"),
+        ("BOOK.CSV", "xxxxxxxxxx"),
+        ("DATA.DB", "Dxxxxxxxxx"),
+        ("MC.PA", "Mxxxxxxxxx"),
+        ("BRK-B.US", "Bxxxxxxxxx"),
+        ("0700.HK", "xxxxxxxxxx"),
         ("true", "txxxxxxxxx"),
     ] {
         assert_eq!(shown(&[("name", value)], true), [format!("name={masked}")]);

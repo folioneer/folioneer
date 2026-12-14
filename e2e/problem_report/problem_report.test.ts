@@ -66,7 +66,10 @@ describe("problem_report", () => {
     assert.match(masked, /creating account .*name=Zx{9}/);
     assert.match(masked, /record_deposit .*amount=x{10}/);
     assert.match(masked, /InsufficientCash/);
-    assert.doesNotMatch(masked, /Zephyr|1245|99999|EUR/);
+    // After its label, every value is a letter and nine x, or ten x.
+    assert.doesNotMatch(masked, /=(?!(?:\p{L}x{9}|x{10})(?!\p{L}))/u);
+    // Nor does one stand anywhere else, whole as the log writes it.
+    assert.doesNotMatch(masked, /Zephyr|12450000000|99999|\bEUR\b/);
 
     await captureScreen("problem-report");
 

@@ -239,7 +239,7 @@
     "error": {
       "NotOpened": "Die Nachricht konnte in Ihrem E-Mail-Dienst nicht geöffnet werden. Kopieren Sie die Nachricht und senden Sie sie an die Adresse unten.",
       "EmptyText": "Schreiben Sie zuerst, was passiert ist.",
-      "TextTooLong": "Der Text ist zu lang: höchstens 1.000 Zeichen.",
+      "TextTooLong": "Der Text ist zu lang: höchstens {{limit, number}} Zeichen.",
       "copy_failed": "Die Nachricht konnte nicht kopiert werden.",
       "unavailable": "Die Nachricht konnte nicht vorbereitet werden. Schließen Sie dieses Fenster und versuchen Sie es erneut."
     }

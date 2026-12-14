@@ -31,7 +31,7 @@ The three are answered while the demo is open (REP-011, the guard's list in `dem
 struct ReportRequest {
     text: String,               // what the user wrote
     masked: bool,               // REP-022 — whether the values of the log lines are masked
-    as_of: Option<String>,    // the report's `as_of` once it was read: the same lines are read again (REP-033)
+    as_of: Option<String>,    // the report's `as_of` once it was read: the same lines are given again (REP-033)
     without_log: String,        // REP-013 — the sentence saying that the log is missing, in the user's language
 }
 
