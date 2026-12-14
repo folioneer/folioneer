@@ -226,4 +226,19 @@ describe("useEditPrice", () => {
     expect(result.current.error).toEqual({ key: "error.DateInFuture" });
     expect(result.current.isSubmitting).toBe(false);
   });
+
+  it("says so when the request itself fails", async () => {
+    mockUpdateAssetPrice.mockRejectedValue(new Error("no answer"));
+    const onSuccess = vi.fn();
+    const { result } = renderHook(() =>
+      useEditPrice({ assetId: "asset-1", target: TARGET, onSuccess }),
+    );
+
+    await act(async () => {
+      await result.current.handleSubmit();
+    });
+
+    expect(result.current.error).toEqual({ key: "error.Unknown" });
+    expect(result.current.isSubmitting).toBe(false);
+  });
 });

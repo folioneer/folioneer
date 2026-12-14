@@ -4,11 +4,11 @@ import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationD
 import { logger } from "@/lib/logger";
 import { decimalToNumber } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
-import { todayIso } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
 import { assetPriceMutationErrorToI18n } from "../shared/presenter";
 import type { PriceableAsset } from "../shared/types";
+import { checkPriceForm } from "../shared/validatePriceForm";
 
 export interface UsePriceModalProps {
   /** Active non-cash holdings selectable in the asset combobox (MKT-011). */
@@ -31,7 +31,11 @@ export interface UsePriceModalResult {
   date: string;
   price: string;
   selectedCurrency: string;
+  /** Why the price was not recorded (MKT-029). */
   error: I18nMessage | null;
+  /** What is wrong with each field, shown under it (MKT-029). */
+  priceError: I18nMessage | null;
+  dateError: I18nMessage | null;
   isSubmitting: boolean;
   isFormValid: boolean;
   handleAssetChange: (assetId: string) => void;
@@ -41,18 +45,6 @@ export interface UsePriceModalResult {
 }
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
-
-function validatePrice(price: string): I18nMessage | null {
-  const n = decimalToNumber(price);
-  if (Number.isNaN(n) || n <= 0) return { key: "price_modal.error_price_not_positive" };
-  return null;
-}
-
-function validateDate(date: string): I18nMessage | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { key: "price_modal.error_invalid_date" };
-  if (date > todayIso()) return { key: "price_modal.error_future_date" };
-  return null;
-}
 
 export function usePriceModal({
   assets,
@@ -74,19 +66,8 @@ export function usePriceModal({
     [assets, assetId],
   );
 
-  // Inline validation — only applied to non-empty values (MKT-021, MKT-022)
-  const priceValidationError = price.length > 0 ? validatePrice(price) : null;
-  const dateValidationError = date.length > 0 ? validateDate(date) : null;
-
-  const isFormValid =
-    assetId.length > 0 &&
-    date.length > 0 &&
-    price.length > 0 &&
-    priceValidationError === null &&
-    dateValidationError === null;
-
-  // Display order: submit error then inline validation errors
-  const error = submitError ?? priceValidationError ?? dateValidationError;
+  const { isValid, priceError, dateError } = checkPriceForm(price, date);
+  const isFormValid = assetId.length > 0 && isValid;
 
   // Switching the asset clears the price — a price belongs to one asset (MKT-011).
   const handleAssetChange = useCallback((nextAssetId: string) => {
@@ -155,7 +136,9 @@ export function usePriceModal({
     date,
     price,
     selectedCurrency,
-    error,
+    error: submitError,
+    priceError,
+    dateError,
     isSubmitting,
     isFormValid,
     handleAssetChange,

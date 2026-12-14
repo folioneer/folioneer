@@ -1190,7 +1190,7 @@
     "action_delete": "Supprimer le prix",
     "edit_title": "Modifier le prix",
     "delete_confirm_title": "Supprimer le prix",
-    "delete_confirm_message": "Supprimer le prix enregistré le {{date}} ? Cette action est irréversible.",
+    "delete_confirm_message": "Supprimer le prix de {{price}} enregistré le {{date}} ? Cette action est irréversible.",
     "save": "Enregistrer",
     "add_price": "Ajouter un prix",
     "edit_success": "Prix mis à jour",

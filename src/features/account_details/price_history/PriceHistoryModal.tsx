@@ -72,10 +72,9 @@ export function PriceHistoryModal({
   const handleDeleteConfirm = useCallback(async () => {
     if (!deleteTarget) return;
     const ok = await confirmDelete(deleteTarget.date);
-    if (ok) {
-      setDeleteTarget(null);
-      showSnackbar(t("price_history.delete_success"));
-    }
+    // MKT-096 — refused, the confirmation closes too: the banner is on the list behind it.
+    setDeleteTarget(null);
+    if (ok) showSnackbar(t("price_history.delete_success"));
   }, [deleteTarget, confirmDelete, showSnackbar, t]);
 
   if (editTarget) {
@@ -115,6 +114,16 @@ export function PriceHistoryModal({
           </div>
         }
       >
+        {/* MKT-096 */}
+        {deleteError && (
+          <p
+            id="price-history-delete-error"
+            role="alert"
+            className="mb-3 rounded-xl bg-m3-error-container px-4 py-3 text-sm text-m3-on-error-container"
+          >
+            {t("price_history.delete_error")}
+          </p>
+        )}
         {isLoading ? (
           <div className="animate-pulse space-y-2 p-2">
             {[1, 2, 3].map((i) => (
@@ -199,12 +208,6 @@ export function PriceHistoryModal({
             </tbody>
           </table>
         )}
-
-        {deleteError && (
-          <p role="alert" className="text-sm text-m3-error mt-2">
-            {t("price_history.delete_error")}
-          </p>
-        )}
       </ListModal>
 
       {/* MKT-075 — "Add price" modal (same form as MKT-020–MKT-029) */}
@@ -234,7 +237,9 @@ export function PriceHistoryModal({
           title={t("price_history.delete_confirm_title")}
           message={t("price_history.delete_confirm_message", {
             date: formatIsoDateNumeric(deleteTarget.date, i18n.language),
+            price: `${microToFormattedPrice(deleteTarget.price)} ${holding.asset_currency}`,
           })}
+          busy={deletingDate !== null}
           confirmLabel={t("action.delete")}
           cancelLabel={t("action.cancel")}
           variant="danger"

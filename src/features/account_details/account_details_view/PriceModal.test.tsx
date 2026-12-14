@@ -99,7 +99,7 @@ describe("usePriceModal", () => {
     const { result } = renderHook(() => usePriceModal(BASE_PROPS));
     act(() => result.current.handleChange("price", "0"));
     expect(result.current.isFormValid).toBe(false);
-    expect(result.current.error).toEqual({ key: "price_modal.error_price_not_positive" });
+    expect(result.current.priceError).toEqual({ key: "price_modal.error_price_not_positive" });
   });
 
   // MKT-022 — future date invalid.
@@ -110,7 +110,7 @@ describe("usePriceModal", () => {
       result.current.handleChange("price", "100");
     });
     expect(result.current.isFormValid).toBe(false);
-    expect(result.current.error).toEqual({ key: "price_modal.error_future_date" });
+    expect(result.current.dateError).toEqual({ key: "price_modal.error_future_date" });
   });
 
   // MKT-022 — malformed date invalid.
@@ -121,7 +121,7 @@ describe("usePriceModal", () => {
       result.current.handleChange("price", "100");
     });
     expect(result.current.isFormValid).toBe(false);
-    expect(result.current.error).toEqual({ key: "price_modal.error_invalid_date" });
+    expect(result.current.dateError).toEqual({ key: "price_modal.error_invalid_date" });
   });
 
   // MKT-028 — calls onSubmitSuccess on successful record, with the selected asset.
