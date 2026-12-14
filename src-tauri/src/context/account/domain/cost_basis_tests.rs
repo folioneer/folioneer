@@ -112,14 +112,15 @@ fn free_shares_are_a_lot_at_no_cost() {
     assert_eq!(basis.average_price(), Some(0));
 }
 
-// CBM-022 — a lot taken in part keeps the rest of its cost, so taking it all in thirds
-// costs exactly what it cost.
+// CBM-022 (b) — a part's cost is rounded down and what is left over stays with the units
+// still held, so a lot taken in thirds costs exactly what it cost.
 #[test]
 fn a_lot_taken_in_parts_costs_exactly_its_cost() {
     let mut basis = CostBasis::new(Fifo);
     basis.acquire("2024-01-01", units(3), money(100));
-    let costs: i64 = (0..3).map(|_| basis.take(units(1)).cost).sum();
-    assert!((money(100) - costs).abs() <= 2, "{costs}");
+    let costs: Vec<i64> = (0..3).map(|_| basis.take(units(1)).cost).collect();
+    assert_eq!(costs, [33_333_333, 33_333_333, 33_333_334]);
+    assert_eq!(costs.iter().sum::<i64>(), money(100));
     assert_eq!(basis.lots().len(), 0);
 }
 
