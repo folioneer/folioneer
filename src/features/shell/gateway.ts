@@ -10,6 +10,7 @@ import type {
   DemoError,
   DemoState,
   Event,
+  FailedUpdate,
   FeeGenerationError,
   FirstSteps,
   OfferedCopy,
@@ -23,6 +24,8 @@ import type {
   Result,
   SessionRemoval,
   StartFailure,
+  UpdateError,
+  VersionInstallError,
   WrapperLists,
 } from "@/bindings";
 import { commands, events } from "@/bindings";
@@ -156,8 +159,33 @@ export function restoreAtStart(source: RestoreSource): Promise<Result<null, Back
 export function getRestoredAtStart(): Promise<RestoredAtStart | null> {
   return commands.getRestoredAtStart();
 }
+
 export function forgetRestoredAtStart(): Promise<void> {
   return commands.forgetRestoredAtStart();
+}
+
+// UPD-047 — the update that failed, until the version used before has told it.
+export function getFailedUpdate(): Promise<FailedUpdate | null> {
+  return commands.getFailedUpdate();
+}
+
+export function forgetFailedUpdate(): Promise<void> {
+  return commands.forgetFailedUpdate();
+}
+
+// UPD-042, UPD-045 — the version that last opened the portfolio takes the place of this one, then
+// the application restarts: only a refusal is answered.
+export function installLastVersion(automatic: boolean): Promise<Result<null, VersionInstallError>> {
+  return commands.installLastVersion(automatic);
+}
+
+export function onVersionProgress(cb: (percent: number) => void): Promise<UnlistenFn> {
+  return listen<number>("version:progress", (event) => cb(event.payload));
+}
+
+// UPD-046 — the page every version is downloaded from.
+export function openDownloadPage(inFrench: boolean): Promise<Result<null, UpdateError>> {
+  return commands.openDownloadPage(inFrench);
 }
 
 export const shellGateway = {

@@ -15,9 +15,7 @@ use crate::context::asset::{
 };
 use crate::context::currency::CurrencyService;
 use crate::core::event_bus::Event;
-use crate::core::{
-    create_specta_builder, Database, PortfolioStore, SideEffectEventBus, WayBack, BACKEND,
-};
+use crate::core::{create_specta_builder, Database, PortfolioStore, SideEffectEventBus, BACKEND};
 use crate::demo::guard::allowed_while_open;
 use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
 use crate::refused_start;
@@ -61,14 +59,11 @@ use crate::use_cases::shared::price_fetch_log::{
     PriceFetchLogRepository, SqlitePriceFetchLogRepository,
 };
 use crate::use_cases::transfer::TransferUseCase;
-use crate::use_cases::update_checker::UpdateState;
+use crate::use_cases::update_checker;
 use crate::{extensions, AppState};
 use std::{path::PathBuf, sync::Arc};
 use tauri::Manager;
 use tauri_specta::Event as _;
-
-/// Update lifecycle state — managed separately so it is accessible without a DB.
-pub(crate) type ManagedUpdateState = Arc<UpdateState>;
 
 /// Entry point for the Tauri application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -148,13 +143,8 @@ pub fn run() {
             let portfolio_switch = Arc::new(PortfolioSwitch::default());
             app_handle.manage(Arc::clone(&portfolio_switch));
 
-            // Manage update state before DB init so it is available even on migration failure (R10, R18)
-            app_handle.manage(Arc::new(UpdateState::new()) as ManagedUpdateState);
-            // UPD-043, UPD-047 — what a way back left, read by the updater and the window.
-            app_handle.manage(WayBack::in_folder(&dirs.local_data_dir));
-            // UPD-018 — kept for the window, which may not listen yet when the open fails.
-            let startup_failure = Arc::new(crate::use_cases::update_checker::StartupFailure::default());
-            app_handle.manage(Arc::clone(&startup_failure));
+            // Before the portfolio opens: the window asks for the failure of a start, if any.
+            let startup_failure = update_checker::manage_state(&app_handle, &dirs.local_data_dir);
 
             // The update channel and the external data sources come from `extensions.rs`
             // (ADR-020). The HTTP clients are built here, outside the keep-running async

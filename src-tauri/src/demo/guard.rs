@@ -55,6 +55,12 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
     // UPD-047 — a restore made before the portfolio was open, told once.
     "get_restored_at_start",
     "forget_restored_at_start",
+    // UPD-047 — so is an update that failed.
+    "get_failed_update",
+    "forget_failed_update",
+    // A start refused has no demo: these two are the computer's.
+    "install_last_version",
+    "open_download_page",
     "log_frontend",
     // REP-011 — a problem met in the demo is reported from it.
     "get_problem_report",

@@ -5,6 +5,9 @@ vi.mock("../gateway", () => ({
   getOfferedCopy: vi.fn(),
   readRestoreAtStart: vi.fn(),
   restoreAtStart: vi.fn(),
+  installLastVersion: vi.fn(() => new Promise(() => {})),
+  onVersionProgress: vi.fn(() => Promise.resolve(() => {})),
+  openDownloadPage: vi.fn(),
 }));
 vi.mock("@/features/settings/gateway", () => ({ pickBackupFile: vi.fn() }));
 vi.mock("react-i18next", () => ({
@@ -55,24 +58,14 @@ describe("BlockedStart", () => {
     vi.clearAllMocks();
   });
 
-  // UPD-034 — the copy was put back: the copies' folder is named, the error closed at first.
-  it("says the portfolio was put back and names the copies' folder", async () => {
-    await open({ kind: "PutBack", detail: "migration 45 failed", backups_dir: "/data/backups" });
-
-    expect(byId("blocked-start-message")).toHaveTextContent("app.migration_restored");
-    expect(byId("blocked-start-backups")).toHaveTextContent("/data/backups");
-    expect(byId("blocked-start-detail")).not.toBeVisible();
-    await click("blocked-start-details");
-    expect(byId("blocked-start-detail")).toBeVisible();
-    expect(byId("blocked-start-detail")).toHaveTextContent("migration 45 failed");
-  });
-
-  // UPD-048 — any other reason: no folder is named.
+  // UPD-048 — any other reason, the error closed at first.
   it("says the portfolio could not be opened", async () => {
     await open({ kind: "NotOpened", detail: "disk full" });
 
     expect(byId("blocked-start-message")).toHaveTextContent("blocked_start.not_opened");
-    expect(byId("blocked-start-backups")).toBeNull();
+    expect(byId("blocked-start-detail")).not.toBeVisible();
+    await click("blocked-start-details");
+    expect(byId("blocked-start-detail")).toBeVisible();
     expect(byId("blocked-start-detail")).toHaveTextContent("disk full");
     expect(gateway.getOfferedCopy).not.toHaveBeenCalled();
   });
@@ -188,5 +181,24 @@ describe("BlockedStart", () => {
     });
     expect(screen.getByRole("alert")).toHaveTextContent("settings.backup.failed.copies_unreadable");
     expect(byId("blocked-start-restore-file")).toBeEnabled();
+  });
+
+  // UPD-042 — "Install version X…": the version that changed the portfolio, when it is known.
+  it("installs the newer version again when the user asks", async () => {
+    await open(TOO_RECENT);
+    expect(gateway.installLastVersion).not.toHaveBeenCalled();
+    expect(byId("blocked-start-install")).toHaveTextContent("0.31.0");
+
+    await click("blocked-start-install");
+
+    await vi.waitFor(() => expect(gateway.installLastVersion).toHaveBeenCalledWith(false));
+    expect(byId("blocked-start-title")).toHaveTextContent("blocked_start.install_newer_title");
+    expect(byId("blocked-start-restore-copy")).toBeNull();
+  });
+
+  it("offers no installation of a version that is not known", async () => {
+    await open({ ...TOO_RECENT, version: null });
+    expect(byId("blocked-start-install")).toBeNull();
+    expect(byId("blocked-start-restore-copy")).not.toBeNull();
   });
 });

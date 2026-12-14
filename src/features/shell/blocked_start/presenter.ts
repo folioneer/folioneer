@@ -1,4 +1,4 @@
-import type { BackupSummary, KeptCopy, RestoredAtStart } from "@/bindings";
+import type { BackupSummary, KeptCopy, RestoredAtStart, VersionInstallError } from "@/bindings";
 import {
   formatIsoDateLong,
   formatIsoDateTimeDayLong,
@@ -13,6 +13,34 @@ export function naming(
   vars: Record<string, string> = {},
 ): I18nMessage {
   return version === null ? { key: `${key}_unknown`, vars } : { key, vars: { ...vars, version } };
+}
+
+/** UPD-046 — only a download or an installation that failed can be tried again. */
+export function canRetry(refused: VersionInstallError["code"]): boolean {
+  return refused === "DownloadFailed" || refused === "InstallationFailed";
+}
+
+/** UPD-046 — what the user can do themselves once the installation was refused. */
+export function byHandMessage(
+  refused: VersionInstallError["code"],
+  version: string | null,
+  running: string,
+): I18nMessage {
+  switch (refused) {
+    case "DownloadFailed":
+    case "InstallationFailed":
+      return naming("blocked_start.retry_or_by_hand", version, { running });
+    case "CannotReplaceItself":
+      return naming("blocked_start.by_hand_deb", version);
+    case "NotPublished":
+      return naming("blocked_start.not_published", version);
+    case "VersionUnknown":
+      return { key: "blocked_start.version_unknown" };
+    default: {
+      const _exhaustive: never = refused;
+      return _exhaustive;
+    }
+  }
 }
 
 /** One line of what a copy holds; a `null` value is one it does not give. */

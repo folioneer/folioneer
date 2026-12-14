@@ -3,10 +3,27 @@
 #![allow(clippy::unreachable)]
 
 use std::sync::Arc;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
-use super::error::UpdateError;
+use super::error::{UpdateError, VersionInstallError};
+use super::kept_installers::KeptInstallers;
 use super::service::{self, StartupFailure, UpdateInfo, UpdateState};
+use super::version_install::{self, VersionInstalls};
+use crate::core::{FailedUpdate, WayBack, BACKEND};
+
+/// Manages what the commands read, before the portfolio opens: all of it is needed when it
+/// does not (UPD-018). Returns where the failure of the start is kept for the window (UPD-018A).
+pub fn manage_state(app_handle: &AppHandle, data_dir: &std::path::Path) -> Arc<StartupFailure> {
+    app_handle.manage(Arc::new(UpdateState::new()));
+    // UPD-043, UPD-047 — what a way back left, read by the updater and the window.
+    app_handle.manage(WayBack::in_folder(data_dir));
+    // UPD-044, UPD-045 — the installers kept, and the installations of this launch.
+    app_handle.manage(KeptInstallers::in_folder(data_dir));
+    app_handle.manage(VersionInstalls::default());
+    let startup_failure = Arc::new(StartupFailure::default());
+    app_handle.manage(Arc::clone(&startup_failure));
+    startup_failure
+}
 
 /// Checks whether a new application version is available (UPD-001, UPD-025).
 ///
@@ -62,4 +79,42 @@ pub fn get_startup_failure(
     startup_failure: tauri::State<'_, Arc<StartupFailure>>,
 ) -> Option<crate::core::StartFailure> {
     startup_failure.read()
+}
+
+/// UPD-042, UPD-045, UPD-046 — installs the version that last opened the portfolio this start was
+/// refused for, then restarts the application: only a refusal is answered. The `automatic`
+/// return is tried once a launch. `"version:progress"` (percent 0–100) tells a download.
+#[tauri::command]
+#[specta::specta]
+pub async fn install_last_version(
+    app_handle: AppHandle,
+    startup_failure: tauri::State<'_, Arc<StartupFailure>>,
+    installs: tauri::State<'_, VersionInstalls>,
+    automatic: bool,
+) -> Result<(), VersionInstallError> {
+    let failure = startup_failure.read();
+    Err(version_install::install_last_version(&app_handle, &installs, failure, automatic).await)
+}
+
+/// UPD-046 — opens the page every version is downloaded from, in French or else in English.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_download_page(in_french: bool) -> Result<(), UpdateError> {
+    version_install::open_download_page(in_french).await
+}
+
+/// UPD-047 — the update that failed, until it is told.
+#[tauri::command]
+#[specta::specta]
+pub fn get_failed_update(way_back: tauri::State<'_, WayBack>) -> Option<FailedUpdate> {
+    way_back.failed_update()
+}
+
+/// UPD-047 — it was told.
+#[tauri::command]
+#[specta::specta]
+pub fn forget_failed_update(way_back: tauri::State<'_, WayBack>) {
+    if let Err(error) = way_back.keep_failed_update(None) {
+        tracing::warn!(target: BACKEND, err = %format!("{error:#}"), "Failed update not forgotten (UPD-047)");
+    }
 }

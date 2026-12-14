@@ -5,6 +5,7 @@ import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { Snackbar } from "@/ui/components";
 import { Content } from "./Content";
 import { DemoBanner } from "./demo_banner/DemoBanner";
+import { FailedUpdateBanner } from "./failed_update_banner/FailedUpdateBanner";
 import { useFeeGeneration } from "./fee_generation/useFeeGeneration";
 import { Header } from "./Header";
 import { PriceFetchProgressBar } from "./PriceFetchProgressBar";
@@ -56,6 +57,9 @@ export function MainLayout({ children }: MainLayoutProps) {
 
         {/* UPD-047 — a restore made before the portfolio was open, told once */}
         <RestoredBanner />
+
+        {/* UPD-047 — an update that failed, told once by the version used before */}
+        <FailedUpdateBanner />
 
         {/* DEM-012 — the demo's banner, with the way back to the user's portfolio */}
         <DemoBanner />

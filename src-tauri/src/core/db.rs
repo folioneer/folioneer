@@ -12,7 +12,7 @@ use super::portfolio_copy::{
     copy_portfolio, is_older, keep_opened_by, last_opened_by, restore, COPIES_DIRNAME,
     DATABASE_FILENAME,
 };
-use super::way_back::WayBack;
+use super::way_back::{FailedUpdate, UpdateStep, WayBack};
 use crate::core::logger::BACKEND;
 
 pub(super) static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
@@ -23,8 +23,22 @@ pub(super) static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 pub struct MigrationRestored {
     /// The folder that holds the copies.
     pub backups_dir: PathBuf,
+    /// The version that last opened the portfolio, when known.
+    pub version: Option<String>,
     #[source]
     source: sqlx::migrate::MigrateError,
+}
+
+/// UPD-047 — the kind of a migration's error: a name, never its sentence.
+fn kind_of(error: &sqlx::migrate::MigrateError) -> &'static str {
+    use sqlx::migrate::MigrateError;
+    match error {
+        MigrateError::Execute(_) | MigrateError::ExecuteMigration(..) => "MigrationNotExecuted",
+        MigrateError::VersionMissing(_) => "MigrationMissing",
+        MigrateError::VersionMismatch(_) => "MigrationChanged",
+        MigrateError::Dirty(_) => "MigrationUnfinished",
+        _ => "Migration",
+    }
 }
 
 /// UPD-040 — a newer version wrote the portfolio's data in a form this one does not know; it was
@@ -49,6 +63,10 @@ pub enum StartFailure {
     },
     /// UPD-034 — a migration failed, and the portfolio was put back.
     PutBack {
+        /// The version running, which could not update the portfolio.
+        running: String,
+        /// The version that last opened the portfolio, when known.
+        version: Option<String>,
         /// The error, as the log has it.
         detail: String,
         /// The folder that holds the copies.
@@ -73,6 +91,8 @@ impl StartFailure {
         let detail = format!("{error:#}");
         match error.downcast_ref::<MigrationRestored>() {
             Some(restored) => Self::PutBack {
+                running: env!("CARGO_PKG_VERSION").to_string(),
+                version: restored.version.clone(),
                 detail,
                 backups_dir: restored.backups_dir.to_string_lossy().into_owned(),
             },
@@ -168,9 +188,10 @@ impl Database {
         let state = MigrationState::read(&mut migration_conn, migrator).await?;
         let last = last_opened_by(&mut migration_conn).await?;
         let changed = last.as_deref() != Some(version);
+        let way_back = WayBack::in_folder(&app_data_dir);
         if let Some(newer) = last.as_deref().filter(|last| is_older(version, Some(last))) {
             // Not kept, it is offered again: no reason to stop this start.
-            if let Err(e) = WayBack::in_folder(&app_data_dir).leave(newer) {
+            if let Err(e) = way_back.leave(newer) {
                 tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Version left not kept (UPD-043)");
             }
         }
@@ -217,16 +238,28 @@ impl Database {
             if let Err(e) = closed {
                 tracing::warn!(target: BACKEND, err = %e, "Migration connection not closed cleanly");
             }
+            let failed = FailedUpdate {
+                version: version.to_string(),
+                step: UpdateStep::Migration,
+                error: kind_of(&source).to_string(),
+            };
+            if let Err(e) = way_back.update_failed(failed) {
+                tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Failed update not kept (UPD-043, UPD-047)");
+            }
             restore(&db_path, &copy)
                 .with_context(|| format!("Failed to run database migrations: {source}"))?;
             tracing::warn!(target: BACKEND, copy = %copy.display(), "Migration failed: portfolio put back (UPD-034)");
             return Err(MigrationRestored {
                 backups_dir,
+                version: last,
                 source,
             }
             .into());
         }
         closed.context("Failed to close the migration connection")?;
+        if let Err(e) = way_back.opened_by(version) {
+            tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Failed update not forgotten (UPD-047)");
+        }
 
         let pool = SqlitePoolOptions::new()
             .max_connections(5)

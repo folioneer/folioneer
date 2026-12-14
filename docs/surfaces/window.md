@@ -271,12 +271,15 @@ No E2E screenshot yet: the update banner and the manual check.
 No E2E screenshot yet: the portfolio could not be opened.
 
 - Mocks: #1125 `1125/` (a portfolio too recent, its restore to confirm, refused, without a copy;
-  a portfolio that could not be opened; the line after a restore).
-- Rules: UPD-018, UPD-034, UPD-040, UPD-041, UPD-047, UPD-048, BAK-029, BAK-033.
+  a portfolio that could not be opened; the return to the previous version, its installation,
+  failed, by hand; the line after a restore, after a return).
+- Rules: UPD-018, UPD-034, UPD-040 to UPD-042, UPD-045 to UPD-048, BAK-029, BAK-033.
 - The window's own: a version that is not known is called "a newer version" or "an earlier
   version"; the error, as the log has it, is under "Technical details", closed at first. A backup
-  file is summed up in the confirmation, a copy on the page. The line after a restore is shown
-  under the header until it is closed, and is not shown at the next start.
+  file is summed up in the confirmation, a copy on the page. The lines after a restore and
+  after a failed update are shown under the header until they are closed, and not at the next
+  start. A version downloaded by the automatic return shows no percentage; one the user asked for
+  does. The download page opens in French for a window in French, else in English.
 
 ## build-name
 

@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { Button } from "@/ui/components/button/Button";
 import { BlockedStartLayout, StartText } from "./BlockedStartLayout";
 import { TooRecentStart } from "./TooRecentStart";
+import { VersionInstall } from "./VersionInstall";
 
 /** The error as the log has it, closed at first. */
 function TechnicalDetails({ detail }: { detail: string }) {
@@ -37,22 +38,12 @@ function TechnicalDetails({ detail }: { detail: string }) {
   );
 }
 
-/** UPD-034, UPD-048 — a portfolio put back after a failed migration, or that cannot be opened. */
-function NotOpened({ detail, backupsDir }: { detail: string; backupsDir: string | null }) {
+/** UPD-048 — a portfolio that cannot be opened. */
+function NotOpened({ detail }: { detail: string }) {
   const { t } = useTranslation();
   return (
     <BlockedStartLayout title={t("blocked_start.not_opened_title")}>
-      <StartText id="blocked-start-message">
-        {backupsDir === null ? t("blocked_start.not_opened") : t("app.migration_restored")}
-      </StartText>
-      {backupsDir !== null && (
-        <div className="flex flex-col gap-1">
-          <StartText>{t("app.migration_backups")}</StartText>
-          <p id="blocked-start-backups" className="font-mono text-xs break-all text-m3-on-surface">
-            {backupsDir}
-          </p>
-        </div>
-      )}
+      <StartText id="blocked-start-message">{t("blocked_start.not_opened")}</StartText>
       <TechnicalDetails detail={detail} />
     </BlockedStartLayout>
   );
@@ -68,9 +59,9 @@ export function BlockedStart({ failure }: { failure: StartFailure }) {
     case "TooRecent":
       return <TooRecentStart running={failure.running} version={failure.version} />;
     case "PutBack":
-      return <NotOpened detail={failure.detail} backupsDir={failure.backups_dir} />;
+      return <VersionInstall running={failure.running} version={failure.version} automatic />;
     case "NotOpened":
-      return <NotOpened detail={failure.detail} backupsDir={null} />;
+      return <NotOpened detail={failure.detail} />;
     default: {
       const _exhaustive: never = failure;
       return _exhaustive;

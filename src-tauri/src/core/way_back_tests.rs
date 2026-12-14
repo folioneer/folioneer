@@ -49,3 +49,17 @@ fn a_damaged_file_holds_nothing() {
     way_back.leave("0.31.0").expect("kept");
     assert!(way_back.was_left("0.31.0"));
 }
+
+// UPD-043, UPD-047 — the version that failed writes what an older one reads: a step the older one
+// does not know loses the failure alone.
+#[test]
+fn upd_043_a_failure_of_a_later_version_leaves_the_rest_readable() {
+    let folder = tempfile::tempdir().expect("folder");
+    let written = r#"{"versions_left":["0.40.0"],
+        "failed_update":{"version":"0.40.0","step":"NotKnownYet","error":"Other"}}"#;
+    std::fs::write(folder.path().join(FILE_NAME), written).expect("written");
+    let way_back = WayBack::in_folder(folder.path());
+
+    assert!(way_back.was_left("0.40.0"));
+    assert_eq!(way_back.failed_update(), None);
+}

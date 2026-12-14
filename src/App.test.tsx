@@ -43,6 +43,7 @@ vi.mock("./bindings", async (importOriginal) => ({
     installUpdate: vi.fn(() => Promise.resolve({ status: "ok", data: null })),
     getStartupFailure: vi.fn(() => Promise.resolve(null)),
     getRestoredAtStart: vi.fn(() => Promise.resolve(null)),
+    getFailedUpdate: vi.fn(() => Promise.resolve(null)),
     applyDueFeeDeductions: vi.fn(() => Promise.resolve({ status: "ok", data: null })),
     getAgentConnectionState: vi.fn(() =>
       Promise.resolve({
