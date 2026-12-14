@@ -4,6 +4,7 @@ import { getAutoRecordPrice } from "@/lib/autoRecordPriceStorage";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
 import { microToExactDecimal, microToFormatted } from "@/lib/microUnits";
+import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
@@ -26,7 +27,7 @@ const defaultForm = (accountId: string): TransactionFormData => ({
   date: getLastOperationDate(accountId),
   quantity: "",
   unitPrice: "",
-  exchangeRate: "1.000000",
+  exchangeRate: "",
   fees: "",
   note: "",
 });
@@ -49,8 +50,30 @@ export function useAddTransaction({
   // MKT-052/053 — snapshot of the global auto-record toggle at hook mount
   const [recordPrice, setRecordPrice] = useState<boolean>(() => getAutoRecordPrice());
 
+  // TRX-023A — the rate is asked for between two currencies only, or while one is not known;
+  // otherwise it is 1, whatever the field last held.
+  const accountCurrency = useAppStore(
+    (state) => state.accounts.find((a) => a.id === formData.accountId)?.currency,
+  );
+  const assetCurrency = useAppStore(
+    (state) => state.assets.find((a) => a.id === formData.assetId)?.currency,
+  );
+  const showExchangeRate =
+    formData.accountId !== "" &&
+    formData.assetId !== "" &&
+    (!accountCurrency || !assetCurrency || accountCurrency !== assetCurrency);
+
   // TRX-063 — the draft check decides whether the purchase can be saved and what it totals.
-  const draft = useMemo(() => toTransactionDraft("Purchase", formData, "price", ""), [formData]);
+  const draft = useMemo(
+    () =>
+      toTransactionDraft(
+        "Purchase",
+        showExchangeRate ? formData : { ...formData, exchangeRate: "1" },
+        "price",
+        "",
+      ),
+    [formData, showExchangeRate],
+  );
   const check = useTransactionDraftCheck(draft);
 
   // TRX-067 — the first problem is shown on its field once typed in, as a hint before.
@@ -59,7 +82,13 @@ export function useAddTransaction({
 
   const handleChange = useCallback(
     (field: keyof TransactionFormData, value: string) => {
-      setFormData((prev) => ({ ...prev, [field]: value }));
+      // TRX-023A — a rate typed for two other currencies is not proposed for these.
+      const isOtherPair = field === "accountId" || field === "assetId";
+      setFormData((prev) => ({
+        ...prev,
+        ...(isOtherPair ? { exchangeRate: "" } : {}),
+        [field]: value,
+      }));
       const typed: Partial<Record<keyof TransactionFormData, DraftField>> = {
         accountId: "account",
         assetId: "asset",
@@ -146,6 +175,7 @@ export function useAddTransaction({
 
   return {
     formData,
+    showExchangeRate,
     /** Total amount in micro-units formatted for display (read-only, derived). */
     totalAmountDisplay: microToFormatted(check.preview?.total_amount ?? 0),
     error: error ?? problemDisplay.alert,

@@ -75,6 +75,7 @@ export function SellTransactionModal({
     assetId,
     assetReference,
     holdingQuantity,
+    showExchangeRate,
     onSubmitSuccess,
   });
 
@@ -87,10 +88,11 @@ export function SellTransactionModal({
           error={messageText(t, error)}
           hint={messageText(t, problemHint)}
         />
-        <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+        <Button id="sell-trx-cancel" variant="secondary" onClick={onClose} disabled={isSubmitting}>
           {t("action.cancel")}
         </Button>
         <Button
+          id="sell-trx-save"
           type="submit"
           form="sell-transaction-form"
           variant="primary"

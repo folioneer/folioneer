@@ -30,6 +30,7 @@ import { otherAccounts } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { formatIsoDateMedium } from "@/ui/format/date";
 import { useCachedAccounts, useCachedAssets } from "../gateway";
+import { holdingModalTarget } from "../shared/holdingModalTarget";
 import { PnlCell } from "../shared/PnlCell";
 import { PINNED_ACTIONS_CELL, PINNED_ASSET_CELL } from "../shared/pinnedColumns";
 import {
@@ -118,17 +119,16 @@ export function HoldingRow({
   const assets = useCachedAssets();
   const accounts = useCachedAccounts();
 
-  const buildTarget = useCallback((): ModalTarget => {
-    const asset = assets.find((a) => a.id === row.assetId);
-    const account = accounts.find((a) => a.id === accountId);
-    return {
-      accountName: account?.name ?? accountId,
-      assetId: row.assetId,
-      assetName: row.assetName,
-      assetCurrency: asset?.currency ?? "",
-      showExchangeRate: asset && account ? asset.currency !== account.currency : false,
-    };
-  }, [assets, accounts, accountId, row]);
+  const buildTarget = useCallback(
+    (): ModalTarget =>
+      holdingModalTarget(
+        row,
+        accounts.find((a) => a.id === accountId),
+        accountId,
+        assets.find((a) => a.id === row.assetId),
+      ),
+    [assets, accounts, accountId, row],
+  );
 
   const handleBuy = useCallback(() => {
     onBuy(buildTarget());
@@ -723,7 +723,7 @@ export function HoldingRow({
              hidden. */
           <button
             type="button"
-            data-testid={`action-record-fx-rate-${row.assetId}`}
+            id={`action-record-fx-rate-${row.assetId}`}
             onClick={handleRecordFxRate}
             className="text-m3-primary text-sm underline-offset-2 hover:underline focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-m3-primary"
           >

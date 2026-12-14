@@ -858,7 +858,7 @@ describe("HoldingRow — read-only as-of view", () => {
       },
       true,
     );
-    expect(screen.queryByTestId("action-record-fx-rate-asset-usd-1")).toBeNull();
+    expect(document.getElementById("action-record-fx-rate-asset-usd-1")).toBeNull();
   });
 });
 
@@ -886,7 +886,7 @@ describe("HoldingRow — FX shortcut on foreign-currency holding (FXR-012)", () 
 
   it("renders the FX shortcut button on a foreign-currency holding row (FXR-012)", () => {
     renderInTable(foreignRow);
-    expect(screen.getByTestId("action-record-fx-rate-asset-usd-1")).toBeInTheDocument();
+    expect(document.getElementById("action-record-fx-rate-asset-usd-1")).toBeInTheDocument();
   });
 
   it("clicking the FX shortcut navigates with modal=record-fx-rate plus fxFrom/fxTo (FXR-012)", () => {
@@ -900,7 +900,7 @@ describe("HoldingRow — FX shortcut on foreign-currency holding (FXR-012)", () 
     renderInTable({ ...foreignRow, accountId: "account-1" } as HoldingRowViewModel & {
       accountId: string;
     });
-    fireEvent.click(screen.getByTestId("action-record-fx-rate-asset-usd-1"));
+    fireEvent.click(document.getElementById("action-record-fx-rate-asset-usd-1") as HTMLElement);
 
     expect(navigateMock).toHaveBeenCalledTimes(1);
     const arg = navigateMock.mock.calls[0]?.[0] as { search: (prev: object) => object };

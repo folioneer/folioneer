@@ -39,6 +39,7 @@ vi.mock("./useAddTransaction", () => ({
       fees: "",
       note: "",
     },
+    showExchangeRate: false,
     totalAmountDisplay: "",
     error: null,
     fieldErrors: {},

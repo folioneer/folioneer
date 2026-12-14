@@ -1,25 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, Asset, Transaction } from "@/bindings";
 import { useAppStore } from "@/lib/store";
 import { EditTransactionModal } from "./EditTransactionModal";
-
-// CSH-018 / TRX-064 — the asset combobox offers the core's list of non-cash assets, so the
-// user cannot retarget a transaction onto a system Cash Asset (Deposit/Withdrawal owns
-// that flow).
-vi.mock("../shared/useNonCashAssets", () => ({
-  // TRX-064 — the core's list: every asset but the Cash Assets.
-  useNonCashAssets: () => [
-    { id: "asset-stock-1", name: "Apple", class: "Stocks", is_archived: false, currency: "USD" },
-    { id: "asset-bond-1", name: "Bond", class: "Bonds", is_archived: false, currency: "EUR" },
-  ],
-}));
-
-vi.mock("@/ui/components/field/ComboboxField", () => ({
-  ComboboxField: ({ id, items }: { id: string; items: { id: string; name: string }[] }) => (
-    <div data-testid={`combobox-${id}`} data-item-ids={items.map((i) => i.id).join(",")} />
-  ),
-}));
 
 vi.mock("./useEditTransactionModal", () => ({
   useEditTransactionModal: vi.fn(() => ({
@@ -48,7 +31,8 @@ vi.mock("./useEditTransactionModal", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, vars?: { account?: string; currency?: string }) =>
+      vars?.account ? `${key} ${vars.account} ${vars.currency}` : key,
     i18n: { language: "en" },
   }),
 }));
@@ -94,26 +78,31 @@ describe("EditTransactionModal", () => {
           is_archived: false,
           currency: "USD",
         },
-        {
-          id: "system-cash-eur",
-          name: "Cash EUR",
-          class: "Cash",
-          is_archived: false,
-          currency: "EUR",
-        },
       ] as Asset[],
       accounts: [{ id: "account-1", name: "My Account", currency: "EUR" }] as Account[],
     });
   });
 
-  // CSH-018 — Cash Assets are filtered out of the asset combobox.
-  // CSH-018 / TRX-064 — the combobox offers the core's list of non-cash assets as is
-  it("offers the core's list of non-cash assets", () => {
-    render(<EditTransactionModal isOpen onClose={() => {}} transaction={FAKE_TX} />);
-    const combobox = screen.getByTestId("combobox-edit-trx-asset");
-    const itemIds = combobox.getAttribute("data-item-ids")?.split(",") ?? [];
-    expect(itemIds).toEqual(["asset-stock-1", "asset-bond-1"]);
-  });
+  // TRX-S1 — a correction keeps the account and the asset: the window names both, says how to
+  // move the transaction, and offers to change neither.
+  it.each(["Purchase", "Sell", "OpeningBalance"] as const)(
+    "names the account and the asset of a %s without offering to change them",
+    (transaction_type) => {
+      const { container } = render(
+        <EditTransactionModal
+          isOpen
+          onClose={() => {}}
+          transaction={{ ...FAKE_TX, transaction_type }}
+        />,
+      );
+      expect(container.querySelector("#edit-trx-asset")).toHaveTextContent("Apple");
+      expect(container.querySelector("#edit-trx-locked-note")).toHaveTextContent(
+        "transaction.edit_locked_note My Account EUR",
+      );
+      expect(container.querySelector("#edit-trx-account")).toBeNull();
+      expect(container.querySelector("select, [role=combobox], input#edit-trx-asset")).toBeNull();
+    },
+  );
 
   // FRA-030 — a Fraction's rate and fees are not typed: neither is asked, and its cash is the
   // total it was corrected by.

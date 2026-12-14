@@ -62,7 +62,7 @@ export function BuyTransactionModal({
     setRecordPrice,
     handleChange,
     handleSubmit,
-  } = useBuyTransaction({ accountId, assetId, onSubmitSuccess });
+  } = useBuyTransaction({ accountId, assetId, showExchangeRate, onSubmitSuccess });
 
   const footer = useMemo(
     () => (
@@ -73,10 +73,11 @@ export function BuyTransactionModal({
           error={messageText(t, error)}
           hint={messageText(t, problemHint)}
         />
-        <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+        <Button id="buy-trx-cancel" variant="secondary" onClick={onClose} disabled={isSubmitting}>
           {t("action.cancel")}
         </Button>
         <Button
+          id="buy-trx-save"
           type="submit"
           form="buy-transaction-form"
           variant="primary"

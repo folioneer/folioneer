@@ -24,10 +24,17 @@ import { toTransactionDraft, useTransactionDraftCheck } from "../shared/useTrans
 interface UseBuyTransactionProps {
   accountId: string;
   assetId: string;
+  /** The asset and the account have two currencies: the rate is typed, else it is 1 (TRX-023A). */
+  showExchangeRate: boolean;
   onSubmitSuccess?: () => void;
 }
 
-export function useBuyTransaction({ accountId, assetId, onSubmitSuccess }: UseBuyTransactionProps) {
+export function useBuyTransaction({
+  accountId,
+  assetId,
+  showExchangeRate,
+  onSubmitSuccess,
+}: UseBuyTransactionProps) {
   const { t } = useTranslation();
   const showSnackbar = useSnackbar();
   const { buyHolding } = useTransactions();
@@ -38,7 +45,7 @@ export function useBuyTransaction({ accountId, assetId, onSubmitSuccess }: UseBu
     date: getLastOperationDate(accountId),
     quantity: "",
     unitPrice: "",
-    exchangeRate: "1.000000",
+    exchangeRate: showExchangeRate ? "" : "1",
     fees: "0",
     note: "",
   }));

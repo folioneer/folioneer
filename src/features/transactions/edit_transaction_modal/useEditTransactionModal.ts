@@ -64,7 +64,7 @@ export function useEditTransactionModal({
 
   const [error, setError] = useState<I18nMessage | null>(null);
   // SEL-046 — a sale's correction refused for lack of units, under the quantity until the
-  // date, the quantity or the asset changes.
+  // date or the quantity changes.
   const [quantityRefusal, setQuantityRefusal] = useState<I18nMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // MKT-052 — edit mode always starts OFF, regardless of the global toggle.
@@ -164,9 +164,7 @@ export function useEditTransactionModal({
   const handleChange = useCallback(
     (field: keyof TransactionFormData, value: string) => {
       setFormData((prev) => ({ ...prev, [field]: value }));
-      if (field === "date" || field === "quantity" || field === "assetId") {
-        setQuantityRefusal(null);
-      }
+      if (field === "date" || field === "quantity") setQuantityRefusal(null);
       const typed: Partial<Record<keyof TransactionFormData, DraftField>> = {
         date: "date",
         quantity: "quantity",

@@ -100,7 +100,12 @@ export function TransactionListPage() {
             ) : assetListError ? (
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-m3-error">{t("transaction.error_load_assets")}</span>
-                <Button variant="secondary" size="sm" onClick={retryAssetList}>
+                <Button
+                  id="txl-retry-assets"
+                  variant="secondary"
+                  size="sm"
+                  onClick={retryAssetList}
+                >
                   {t("action.retry")}
                 </Button>
               </div>
@@ -136,7 +141,12 @@ export function TransactionListPage() {
             /* TXL-053 — transaction fetch error */
             <div className="flex flex-col items-center justify-center h-full gap-3 py-12">
               <span className="text-m3-error text-sm">{t("transaction.error_load")}</span>
-              <Button variant="secondary" size="sm" onClick={retryTransactions}>
+              <Button
+                id="txl-retry-transactions"
+                variant="secondary"
+                size="sm"
+                onClick={retryTransactions}
+              >
                 {t("action.retry")}
               </Button>
             </div>
@@ -147,6 +157,7 @@ export function TransactionListPage() {
                 {t("transaction.no_transactions")}
               </p>
               <Button
+                id="txl-add-transaction"
                 variant="primary"
                 size="sm"
                 icon={<Plus size={14} />}
@@ -184,7 +195,6 @@ export function TransactionListPage() {
             handleEditSuccess();
           }}
           transaction={editingTransaction}
-          onCreateNewAsset={handleCreateNewAsset}
         />
       )}
 

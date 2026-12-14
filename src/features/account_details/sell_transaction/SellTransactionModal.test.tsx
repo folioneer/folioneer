@@ -82,6 +82,14 @@ describe("SellTransactionModal", () => {
     );
   });
 
+  // SEL-036 — the rate is asked for between two currencies only.
+  it("shows the exchange rate only when asked to", () => {
+    const { rerender } = render(<SellTransactionModal {...BASE_PROPS} showExchangeRate />);
+    expect(document.getElementById("sell-trx-exchange-rate")).not.toBeNull();
+    rerender(<SellTransactionModal {...BASE_PROPS} showExchangeRate={false} />);
+    expect(document.getElementById("sell-trx-exchange-rate")).toBeNull();
+  });
+
   // SEL-050 — total mode: total editable, unit price becomes a read-only derived display
   it("swaps to an editable total and a read-only derived unit price in total mode", () => {
     mockUseSellTransaction.mockReturnValue(

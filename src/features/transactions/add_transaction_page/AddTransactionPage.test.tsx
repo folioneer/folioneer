@@ -32,6 +32,7 @@ vi.mock("../add_transaction/useAddTransaction", () => ({
       fees: "",
       note: "",
     },
+    showExchangeRate: false,
     totalAmountDisplay: "",
     error: null,
     isSubmitting: false,
@@ -80,9 +81,8 @@ describe("AddTransactionPage", () => {
   });
 
   // A purchase opened on a holding names its asset at once, from the store, before the
-  // core's list has arrived — here it never holds that asset — and shows the exchange rate
-  // its currency calls for.
-  it("names the asset it was opened on and shows its exchange rate without waiting", () => {
+  // core's list has arrived — here it never holds that asset.
+  it("names the asset it was opened on without waiting", () => {
     search.mockReturnValue({ prefillAssetId: "asset-held-1", prefillAccountId: "account-1" });
     form.assetId = "asset-held-1";
     form.accountId = "account-1";
@@ -90,6 +90,5 @@ describe("AddTransactionPage", () => {
     render(<AddTransactionPage />);
 
     expect(document.getElementById("trx-asset")).toHaveValue("Tesla");
-    expect(document.getElementById("trx-exchange-rate")).not.toBeNull();
   });
 });

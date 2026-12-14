@@ -82,6 +82,14 @@ describe("BuyTransactionModal", () => {
     );
   });
 
+  // TRX-041 — the rate is asked for between two currencies only.
+  it("shows the exchange rate only when asked to", () => {
+    const { rerender } = render(<BuyTransactionModal {...BASE_PROPS} showExchangeRate />);
+    expect(document.getElementById("buy-trx-exchange-rate")).not.toBeNull();
+    rerender(<BuyTransactionModal {...BASE_PROPS} showExchangeRate={false} />);
+    expect(document.getElementById("buy-trx-exchange-rate")).toBeNull();
+  });
+
   // TRX-060 — total mode: total editable, unit price becomes a read-only derived display
   it("swaps to an editable total and a read-only derived unit price in total mode", () => {
     mockUseBuyTransaction.mockReturnValue(
