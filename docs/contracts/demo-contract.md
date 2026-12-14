@@ -33,7 +33,8 @@ DEM-031) —, a fetch under the `Launch` trigger, which an External provider jus
 starts for the user's portfolio (MKT-218), the first steps, read from the user's portfolio
 (`get_first_steps`, FST-021), the copies kept on this computer (`get_kept_copies`, DEM-016), the restore made at a start
 (`get_restored_at_start`, `forget_restored_at_start`, UPD-047), an update that failed
-(`get_failed_update`, `forget_failed_update`, UPD-047), this build's updates and its way back (`update-contract.md`), and the problem report
+(`get_failed_update`, `forget_failed_update`, UPD-047), this build's updates and its way back
+(`check_for_update`, `download_update`, `install_update`, `install_last_version`, `open_download_page`, `update-contract.md`), and the problem report
 (`get_problem_report`, `get_problem_report_message`, `send_problem_report`, REP-011). An AI agent's call is refused with the same code
 (DEM-032).
 
