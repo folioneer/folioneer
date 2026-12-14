@@ -58,6 +58,16 @@ Only the spec repository is private (owner, 2026-12-05): a rule may be quoted in
 a contract, a test or a review comment, and the folder's earlier commits stay in this
 repository's history.
 
+## The site
+
+www.folioneer.com is `folioneer/folioneer-site`, published by GitHub Pages from its `main`.
+A change to it follows this repository's flow (owner, 2026-12-14, #1154): in a clone in the
+session's scratchpad, a branch, a pull request naming the issue, its check `Pages` green, then
+`<app>/skills/run-entry/scripts/merge.py` run in that clone, whose own `required-checks.json`
+it reads. Commits there carry the GitHub account's no-reply address: GitHub merges no other.
+The site describes only what a published release holds, each page in French and in English. Its
+legal notices (the foot of `index.html` and `en/index.html`) change only on the owner's yes.
+
 ## Ending a batch
 
 - **The batch sweep** runs `app:spec-checker` on every spec the batch's items named in
