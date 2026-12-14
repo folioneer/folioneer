@@ -5,13 +5,31 @@
 # Use: just e2e [spec…]     (or: bash scripts/e2e.sh [spec…])
 #
 # wdio is called directly: through `npm run`, a --spec reaches npm and not the runner.
+#
+# The suite has a bus and a runtime folder of its own: the services that bus starts (the
+# desktop portal among them) put their sockets and mounts in XDG_RUNTIME_DIR, and in the
+# session's they take the place of the desktop's.
+#
+# No `-e`: the suite's exit code is kept, and the folder is removed after a failure too.
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/usage-log.sh"
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+
+runtime=$(mktemp -d "${TMPDIR:-/tmp}/folioneer-e2e-XXXXXX") || exit 1
+
+# The document portal and gvfs mount the user's files in it: what is still mounted is unmounted,
+# never deleted through (`--one-file-system`).
+on_exit() {
+    local mounted
+    while read -r mounted; do
+        fusermount3 -u -z "$mounted"
+    done < <(findmnt -rno TARGET | grep -F "$runtime/")
+    rm -rf --one-file-system "$runtime"
+}
 
 args=()
 for spec in "$@"; do
     args+=(--spec "$spec")
 done
-env -u WAYLAND_DISPLAY GDK_BACKEND=x11 dbus-run-session -- \
+env -u WAYLAND_DISPLAY GDK_BACKEND=x11 XDG_RUNTIME_DIR="$runtime" dbus-run-session -- \
     xvfb-run --auto-servernum npx wdio run wdio.conf.ts "${args[@]}"
