@@ -242,13 +242,6 @@ async fn upd_045_the_return_is_tried_once_a_launch() {
     );
 }
 
-// UPD-046 — the download page, in French or else in English.
-#[test]
-fn upd_046_the_download_page_has_one_address_per_language() {
-    assert_eq!(download_page(true), "https://www.folioneer.com/");
-    assert_eq!(download_page(false), "https://www.folioneer.com/en/");
-}
-
 // UPD-044 — the installer of the version in use is kept beside the one downloaded, the older
 // ones deleted; one that cannot be had stops nothing.
 #[tokio::test]

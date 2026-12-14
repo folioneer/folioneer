@@ -66,6 +66,7 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
     "get_problem_report",
     "get_problem_report_message",
     "send_problem_report",
+    "open_guide",
     "check_for_update",
     "download_update",
     "install_update",
@@ -114,6 +115,7 @@ mod tests {
             "get_problem_report",
             "get_problem_report_message",
             "send_problem_report",
+            "open_guide",
         ] {
             assert!(allowed_while_open(command, &json!({})), "{command}");
         }

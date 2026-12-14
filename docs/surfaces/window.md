@@ -252,7 +252,8 @@ No E2E screenshot yet: an AI agent's connection, its session and its request dia
 
 ## welcome
 
-- Mocks: #505 `505/` (the two ways in; the three settings to start).
+- Mocks: #505 `505/` (the two ways in; the three settings to start), #1032 `1032/` (the link to the
+  guide, on the first step).
 - Rules: ACC-041A, DEM-011; the welcome's own window part is the mocks.
 - Variant: `welcome-essentials` (#505 `505/`, the three settings).
 
@@ -304,7 +305,7 @@ No E2E screenshot yet: the drawer's footer and About.
 ## problem-report
 
 - Mocks: #1031 `1031/` (empty, written, values shown, opened, not opened, copied, no log), #1125
-  `1125/` (about an update).
+  `1125/` (about an update), #1032 `1032/` (the link to the guide).
 - Rules: REP-010 to REP-022, REP-030 to REP-036.
 - The window's own: opened from the drawer, above Settings, and from About; every action waits
   for a text; after a choice, it says what to do if nothing opened. About an update, it is opened

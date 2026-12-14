@@ -217,6 +217,11 @@
     "whats_new": "Nouveautés",
     "license": "Licence AGPL-3.0 ou ultérieure — © 2026 Philippe Eggel"
   },
+  "guide": {
+    "read": "Lire le guide de démarrage",
+    "question": "Une question sur le fonctionnement ?",
+    "not_opened": "Le guide n'a pas pu être ouvert. Son adresse est www.folioneer.com/guide.html."
+  },
   "problem_report": {
     "action": "Signaler un problème",
     "title": "Signaler un problème ou donner un avis",

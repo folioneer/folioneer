@@ -281,6 +281,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             problem_report::get_problem_report,
             problem_report::get_problem_report_message,
             problem_report::send_problem_report,
+            problem_report::open_guide,
             demo::get_demo_state,
             demo::open_demo,
             demo::leave_demo,

@@ -6,6 +6,8 @@ use tauri::State;
 
 use super::error::ProblemReportError;
 use super::orchestrator::{EmailPlace, ProblemReport, ProblemReportUseCase, ReportRequest};
+use crate::core::logger::BACKEND;
+use crate::shared::infrastructure::site;
 
 /// REP-010 to REP-022 — all that is added to the user's text, as it will be sent.
 #[tauri::command]
@@ -36,4 +38,14 @@ pub async fn send_problem_report(
     place: EmailPlace,
 ) -> Result<(), ProblemReportError> {
     uc.send(&request, place).await
+}
+
+/// #1032 — opens the getting-started guide in the browser, in French or else in English.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_guide(in_french: bool) -> Result<(), ProblemReportError> {
+    site::open(site::GUIDE, in_french).await.map_err(|error| {
+        tracing::error!(target: BACKEND, %error, "the getting-started guide is not opened");
+        ProblemReportError::NotOpened
+    })
 }

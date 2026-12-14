@@ -1,6 +1,7 @@
 import { Eye, Rocket } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { GuideLink } from "@/features/problem_report";
 import { LANGUAGE_CHOICES, type LanguageChoice } from "@/i18n/languageChoices";
 import { Button } from "@/ui/components/button/Button";
 import { SelectField } from "@/ui/components/field/SelectField";
@@ -18,8 +19,9 @@ interface WelcomeProps {
 /**
  * #505 (the validated mock) — over the whole window, on the startup screen's backdrop: the
  * demo or "Start my portfolio", then the three settings to start with. Stable ids per F25:
- * `welcome`, `welcome-explore-demo`, `welcome-start`, `welcome-skip`, `welcome-language`,
- * `welcome-country`, `welcome-currency`, `welcome-back`, `welcome-continue`, `welcome-error`.
+ * `welcome`, `welcome-explore-demo`, `welcome-start`, `welcome-skip`, `welcome-guide`,
+ * `welcome-guide-error`, `welcome-language`, `welcome-country`, `welcome-currency`,
+ * `welcome-back`, `welcome-continue`, `welcome-error`.
  */
 export function Welcome({ onAnswered, onDemo }: WelcomeProps) {
   const { t, i18n } = useTranslation();
@@ -97,6 +99,7 @@ export function Welcome({ onAnswered, onDemo }: WelcomeProps) {
             <Button id="welcome-skip" variant="ghost" onClick={w.skip} disabled={w.busy}>
               {t("welcome.skip")}
             </Button>
+            <GuideLink id="welcome-guide" />
           </>
         ) : (
           <section className="flex w-full max-w-lg flex-col gap-4 rounded-3xl bg-m3-surface-container-high p-8 shadow-elevation-1">

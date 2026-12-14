@@ -14,14 +14,16 @@
 | `get_problem_report`         | `request: ReportRequest`                    | `ProblemReport` | _(infallible — REP-013: a log that cannot be read leaves the report without it)_        |
 | `get_problem_report_message` | `request: ReportRequest`                    | `String`        | `EmptyText` (REP-012, REP-016), `TextTooLong` (REP-012)                                 |
 | `send_problem_report`        | `request: ReportRequest, place: EmailPlace` | `()`            | `EmptyText` (REP-012, REP-016), `TextTooLong` (REP-012), `NotOpened` (REP-032, REP-034) |
+| `open_guide`                 | `in_french: bool`                           | `()`            | `NotOpened` _(no rule — nothing on this computer opened the page)_                      |
 
 Traceability:
 
 - `get_problem_report` ← REP-010 (the log lines), REP-012 (read before a text is written), REP-013, REP-014 (what a line says), REP-020 to REP-022 (masked or not, as the request asks), REP-031 (the lines that fit beside the text and what happened to an update).
 - `get_problem_report_message` ← REP-012, REP-033: the whole message, which the window puts on the clipboard.
 - `send_problem_report` ← REP-030 to REP-036: opens the message, ready to be sent, in the place asked for. Nothing is sent by the application; `Ok` says that the computer answered it opened, not that the email shows.
+- `open_guide` ← #1032 _(no rule: the validated mock)_: opens the getting-started guide of the site in the browser, in French or else in English; asked from the welcome and from the report. It is answered wherever a report is: while the demo is open, and at a start whose portfolio did not open.
 
-The three are answered while the demo is open (REP-011, the guard's list in `demo/guard.rs`), and at a start whose portfolio did not open (REP-017).
+The three commands of the report are answered while the demo is open (REP-011, the guard's list in `demo/guard.rs`), and at a start whose portfolio did not open (REP-017).
 
 ---
 
@@ -71,5 +73,6 @@ None published.
 
 ## Changelog
 
+- 2026-12-14 — #1032: `open_guide`.
 - 2026-12-14 — #1145 (REP-015 to REP-019, REP-031): `ReportRequest` gets `update_failure`, with which the text may be empty.
 - 2026-12-13 — Added by `problem-report` (#1031): `get_problem_report`, `get_problem_report_message`, `send_problem_report`.
