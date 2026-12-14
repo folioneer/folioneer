@@ -1,6 +1,7 @@
 //! Running the tools an agent may call (AGT-046), in the running application: each reads or
 //! writes through the queries and commands the window uses.
 
+use self::correction::CorrectionAsked;
 use crate::demo::PortfolioSwitch;
 use crate::shared::infrastructure::uow::TransactionManager;
 use std::sync::Arc;
@@ -39,6 +40,10 @@ use super::connections::{
 use super::{definitions, under_way::spawn_until_recorded, wire};
 use crate::context::account::FractionPart;
 
+/// AGT-065E — the cash transfer tool.
+mod cash_transfer;
+/// AGT-050 — what a correction names and changes.
+mod correction;
 /// AGT-063A / AGT-065D — a fraction sold for cash an agent records.
 mod fraction;
 /// AGT-090 — the replacement of four transactions the owner typed with a transfer.
@@ -57,6 +62,15 @@ pub struct Refusal {
     pub code: String,
     /// The reason; it names only what the agent sent (AGT-042).
     pub message: String,
+}
+
+impl From<crate::use_cases::holding_transaction::Refusal> for Refusal {
+    fn from(refusal: crate::use_cases::holding_transaction::Refusal) -> Self {
+        Self {
+            code: refusal.code,
+            message: refusal.message,
+        }
+    }
 }
 
 /// An account as a tool names it.
@@ -311,6 +325,7 @@ impl AgentTools {
                 self.record(granted, recording).await
             }
             "record_transfer" => self.record_transfer(granted, arguments).await,
+            "record_cash_transfer" => self.record_cash_transfer(granted, arguments).await,
             "record_share_exchange" => self.record_share_exchange(granted, arguments).await,
             "record_price" => self.record_price(granted, arguments).await,
             "add_asset" => self.add_asset(granted, arguments).await,
@@ -456,10 +471,7 @@ impl AgentTools {
             tracing::error!(target: BACKEND, err = ?error, "agent price: the task ended early");
             portfolio_unreadable()
         })?
-        .map_err(|refusal| Refusal {
-            code: refusal.code,
-            message: refusal.message,
-        })?;
+        .map_err(Refusal::from)?;
         granted.count_recording();
         tracing::info!(target: BACKEND, session = granted.session_id, asset = %recorded.price.asset_id, date = %recorded.price.date, "agent recorded a price");
         as_json(&serde_json::json!({
@@ -593,17 +605,12 @@ impl AgentTools {
             None => None,
         };
         let asset = match &asset {
-            Some(name) => {
-                Some(
-                    self.recorder
-                        .asset_named(name)
-                        .await
-                        .map_err(|refusal| Refusal {
-                            code: refusal.code,
-                            message: refusal.message,
-                        })?,
-                )
-            }
+            Some(name) => Some(
+                self.recorder
+                    .asset_named(name)
+                    .await
+                    .map_err(Refusal::from)?,
+            ),
             None => None,
         };
         let asset_id = asset.as_ref().map(|asset| asset.id.clone());
@@ -671,10 +678,7 @@ impl AgentTools {
             .recorder
             .lots_named(text(arguments, "account")?, text(arguments, "asset")?)
             .await
-            .map_err(|refusal| Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            })?;
+            .map_err(Refusal::from)?;
         Ok(serde_json::json!({
             "status": "listed",
             "account": read.account_name,
@@ -711,10 +715,7 @@ impl AgentTools {
             .recorder
             .list_named(asked)
             .await
-            .map_err(|refusal| Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            })?;
+            .map_err(Refusal::from)?;
         let rows: Vec<Value> = listed
             .transactions
             .into_iter()
@@ -772,10 +773,7 @@ impl AgentTools {
             .recorder
             .price_named(asset, date.as_deref(), &today())
             .await
-            .map_err(|refusal| Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            })?;
+            .map_err(Refusal::from)?;
         let reported_splits = self
             .asset_service
             .reported_splits(&read.asset.id)
@@ -820,10 +818,7 @@ impl AgentTools {
                 page(arguments)?,
             )
             .await
-            .map_err(|refusal| Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            })?;
+            .map_err(Refusal::from)?;
         Ok(serde_json::json!({
             "status": "listed",
             "asset": listed.asset.reference,
@@ -1008,10 +1003,7 @@ impl AgentTools {
             tracing::error!(target: BACKEND, err = ?error, "agent cancelling: the task ended early");
             portfolio_unreadable()
         })?
-        .map_err(|refusal| Refusal {
-            code: refusal.code,
-            message: refusal.message,
-        })?;
+        .map_err(Refusal::from)?;
         self.tell_recordings(granted).await;
         tracing::info!(target: BACKEND, session = granted.session_id, transaction = %cancelled.id, "agent cancelled its recording");
         as_json(&serde_json::json!({ "status": "cancelled", "transaction": cancelled.id }))
@@ -1029,10 +1021,7 @@ impl AgentTools {
             .recorder
             .removable_by_owner(transaction_id)
             .await
-            .map_err(|refusal| Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            })?;
+            .map_err(Refusal::from)?;
         let shown = shown(&typed, &typed.transaction);
         tracing::info!(target: BACKEND, session = granted.session_id, transaction = %typed.transaction.id, "agent asks to remove a transaction the owner typed");
         match self.connections.ask_removal(granted, shown).await {
@@ -1099,12 +1088,11 @@ impl AgentTools {
         let Some(inner) = inner else {
             return Err(not_previewed());
         };
-        let refused = |refusal: crate::use_cases::holding_transaction::Refusal| Refusal {
-            code: refusal.code,
-            message: refusal.message,
-        };
         if tool == "record_transfer" {
             return self.preview_transfer(inner).await;
+        }
+        if tool == "record_cash_transfer" {
+            return self.preview_cash_transfer(inner).await;
         }
         if tool == "record_share_exchange" {
             return self.preview_share_exchange(inner).await;
@@ -1122,7 +1110,7 @@ impl AgentTools {
                 .recorder
                 .preview_price_named(price_of(inner)?, &today())
                 .await
-                .map_err(refused)?;
+                .map_err(Refusal::from)?;
             return as_json(&serde_json::json!({
                 "status": "previewed",
                 "price": previewed.price.price,
@@ -1132,12 +1120,22 @@ impl AgentTools {
             }));
         }
         let (previewed, keeps_its_id) = if tool == "correct_recording" {
-            let (transaction_id, change, reason) = correction_of(inner)?;
+            let CorrectionAsked {
+                transaction_id,
+                cash_transfer,
+                change,
+                reason,
+            } = self.correction_asked(inner).await?;
+            if let Some(transfer_id) = cash_transfer {
+                return self
+                    .preview_cash_transfer_correction(&transfer_id, change, reason)
+                    .await;
+            }
             let previewed = self
                 .recorder
                 .preview_correction_by_agent(&transaction_id, change, reason)
                 .await
-                .map_err(refused)?;
+                .map_err(Refusal::from)?;
             (previewed, true)
         } else {
             let recording = previewable(tool, inner).ok_or_else(not_previewed)??;
@@ -1145,7 +1143,7 @@ impl AgentTools {
                 .recorder
                 .preview_named(recording, &today())
                 .await
-                .map_err(refused)?;
+                .map_err(Refusal::from)?;
             (previewed, false)
         };
         let mut transaction = serde_json::to_value(TransactionView::from(&previewed.transaction))
@@ -1168,7 +1166,17 @@ impl AgentTools {
 
     /// AGT-050 — the session corrects a transaction an agent recorded.
     async fn correct(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
-        let (transaction_id, change, reason) = correction_of(arguments)?;
+        let CorrectionAsked {
+            transaction_id,
+            cash_transfer,
+            change,
+            reason,
+        } = self.correction_asked(arguments).await?;
+        if let Some(transfer_id) = cash_transfer {
+            return self
+                .correct_cash_transfer(granted, transfer_id, change, reason)
+                .await;
+        }
         let recorder = Arc::clone(&self.recorder);
         let corrected = spawn_until_recorded(async move {
             recorder
@@ -1180,10 +1188,7 @@ impl AgentTools {
             tracing::error!(target: BACKEND, err = ?error, "agent correcting: the task ended early");
             portfolio_unreadable()
         })?
-        .map_err(|refusal| Refusal {
-            code: refusal.code,
-            message: refusal.message,
-        })?;
+        .map_err(Refusal::from)?;
         self.tell_recordings(granted).await;
         tracing::info!(target: BACKEND, session = granted.session_id, transaction = %corrected.id, "agent corrected its recording");
         as_json(
@@ -1230,7 +1235,7 @@ fn session_limit_reached() -> Refusal {
 }
 
 /// Today on this computer, as a recording without a date takes it.
-fn today() -> String {
+pub(super) fn today() -> String {
     chrono::Local::now()
         .date_naive()
         .format("%Y-%m-%d")
@@ -1360,24 +1365,6 @@ fn change_of(arguments: &Value) -> Result<Change, Refusal> {
     })
 }
 
-/// AGT-050 — the transaction `correct_recording` names and what it changes, a write-off's
-/// reason included (WOF-030).
-fn correction_of(arguments: &Value) -> Result<(String, Change, Option<WriteOffReason>), Refusal> {
-    let transaction_id = text(arguments, "transaction")?.to_string();
-    let change = change_of(arguments)?;
-    let reason = match arguments.get("reason") {
-        None | Some(Value::Null) => None,
-        Some(_) => Some(write_off_reason(arguments)?),
-    };
-    if change == Change::default() && reason.is_none() {
-        return Err(Refusal {
-            code: "MissingArgument".to_string(),
-            message: "nothing to correct: give what changes".to_string(),
-        });
-    }
-    Ok((transaction_id, change, reason))
-}
-
 /// AGT-062 — the price `record_price` records.
 fn price_of(arguments: &Value) -> Result<PriceAt, Refusal> {
     Ok(PriceAt {
@@ -1439,7 +1426,7 @@ fn with_fraction(tool: &str, arguments: &Value) -> Result<Option<FractionPart>, 
 }
 
 /// AGT-072 — the calls `preview_recording` previews.
-const PREVIEWED: [&str; 14] = [
+const PREVIEWED: [&str; 15] = [
     "record_purchase",
     "record_sale",
     "record_opening_balance",
@@ -1450,6 +1437,7 @@ const PREVIEWED: [&str; 14] = [
     "record_free_shares",
     "record_write_off",
     "record_transfer",
+    "record_cash_transfer",
     "record_share_exchange",
     "record_price",
     "record_fraction",

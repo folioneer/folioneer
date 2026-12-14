@@ -4,6 +4,8 @@
 //! Checks the asset in the asset context and resolves the default rate in the currency
 //! context, then lets the account context place both sides in one write.
 
+/// AGT-065E to AGT-065H — a cash transfer an agent records, corrects or previews.
+mod agent_cash_transfer;
 /// Tauri command handlers for the transfer.
 #[cfg(feature = "app")]
 mod api;

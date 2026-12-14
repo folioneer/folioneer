@@ -19,6 +19,7 @@ use super::error::{
     ManagementFeeError, ManagementFeeTask, NameLookupError, OpenHoldingError, OpenHoldingTask,
     SplitError, SplitTask, WriteOffError, WriteOffTask,
 };
+use super::named_transfer::ensure_taken;
 use super::orchestrator::{HoldingTransactionUseCase, NamedTarget, OpeningBalanceDraft, SplitSize};
 
 const MICRO: i64 = 1_000_000;
@@ -534,33 +535,11 @@ fn change_fields(
 ) -> Result<CorrectionFields, Refusal> {
     let kind = stored.transaction_type;
     let c = &change.correction;
-    let given = [
-        ("quantity", c.quantity.is_some()),
-        ("price", c.price.is_some()),
-        ("total", c.total.is_some()),
-        ("fees", c.fees.is_some()),
-        ("rate", c.rate.is_some()),
-        ("amount", change.amount.is_some()),
-        ("new", change.new.is_some()),
-        ("old", change.old.is_some()),
-        ("reason", reason.is_some()),
-    ];
     let mut taken = changes_taken(kind).to_vec();
     if takes_reason && kind == TransactionType::WriteOff {
         taken.push("reason");
     }
-    if given
-        .iter()
-        .any(|(name, is_given)| *is_given && !taken.contains(name))
-    {
-        return Err(Refusal {
-            code: "InvalidArguments".to_string(),
-            message: format!(
-                "this transaction takes date, note, {} and nothing else",
-                taken.join(", ")
-            ),
-        });
-    }
+    ensure_taken(change, reason, &taken)?;
     if c.price.is_some() && c.total.is_some() {
         return Err(Refusal {
             code: "InvalidArguments".to_string(),
@@ -1411,32 +1390,6 @@ impl HoldingTransactionUseCase {
                 .await,
             date,
         }
-    }
-
-    /// AGT-065A — the sending account, the receiving account and the asset a transfer names,
-    /// each found as a recording finds its own (CLI-011), refused as it is.
-    pub async fn find_transfer_by_name(
-        &self,
-        from: &str,
-        to: &str,
-        asset: &str,
-    ) -> Result<(NamedTarget, NamedTarget), Refusal> {
-        let sending = self
-            .find_by_name(from, asset)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let receiving = self
-            .find_account_by_name(to)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let receiving = NamedTarget {
-            account_id: receiving.id,
-            account_name: receiving.name,
-            currency: receiving.currency,
-            asset_id: sending.asset_id.clone(),
-            asset_reference: sending.asset_reference.clone(),
-        };
-        Ok((sending, receiving))
     }
 
     /// AGT-065B — the account and the two assets a share exchange names, each found as a
@@ -2402,7 +2355,7 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
             "this write-off has no reason: correct it with one".to_string()
         }
         AccountError::TransferToSameAccount => {
-            "a transfer moves a holding to another account".to_string()
+            "a transfer goes from one account to another".to_string()
         }
         AccountError::TransferReceivedAboveSent => {
             "the quantity received cannot exceed the quantity sent".to_string()

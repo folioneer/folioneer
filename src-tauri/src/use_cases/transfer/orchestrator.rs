@@ -245,9 +245,8 @@ impl TransferUseCase {
         let figures = self
             .cash_figures(from_account_id, to_account_id, entry)
             .await?;
-        let exchange_rate = figures.exchange_rate;
-        let amount_received_micros = self
-            .account_service
+        let (exchange_rate, amount_received_micros) = (figures.exchange_rate, figures.received());
+        self.account_service
             .preview_cash_transfer(from_account_id, to_account_id, figures)
             .await?;
         Ok(CashTransferPreview {
@@ -268,9 +267,8 @@ impl TransferUseCase {
             .cash_transfer_accounts(transfer_id)
             .await?;
         let figures = self.cash_figures(&from, &to, entry).await?;
-        let exchange_rate = figures.exchange_rate;
-        let amount_received_micros = self
-            .account_service
+        let (exchange_rate, amount_received_micros) = (figures.exchange_rate, figures.received());
+        self.account_service
             .preview_cash_transfer_correction(transfer_id, figures)
             .await?;
         Ok(CashTransferPreview {
@@ -280,7 +278,7 @@ impl TransferUseCase {
     }
 
     /// The figures a cash transfer is placed from, its rate resolved (TRF-072).
-    async fn cash_figures(
+    pub(super) async fn cash_figures(
         &self,
         from_account_id: &str,
         to_account_id: &str,
@@ -303,7 +301,7 @@ impl TransferUseCase {
     }
 
     /// CSH-010 — the Cash Asset of the account's currency exists in the catalog.
-    async fn ensure_cash_asset_of(&self, account_id: &str) -> Result<(), TransferError> {
+    pub(super) async fn ensure_cash_asset_of(&self, account_id: &str) -> Result<(), TransferError> {
         let currency = self.currency_of(account_id).await?;
         self.asset_service
             .seed_cash_asset(&currency)

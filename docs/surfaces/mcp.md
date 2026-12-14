@@ -63,6 +63,29 @@ AGT-060. Input: `account`, its name, and `amount`, in the account's currency; `d
 `note`, each optional; no asset. The refusals are the recording's, among them
 `AmountNotPositive`, and `InsufficientCash` for a withdrawal (CSH-031, CSH-080). Answer: as a recording's (AGT-044), its asset `null`.
 
+## record_cash_transfer
+
+AGT-065E to AGT-065H. Title: "Record a cash transfer". Input: `from` and `to`, the sending and
+the receiving account's names, and `amount`, in the sending account's currency; `rate`, units
+of the receiving account's currency for one of the sending one's, `date` and `note`, each
+optional. What is missing or badly written, and an account not found or ambiguous, are refused
+as a recording's (AGT-048). The other refusals are the window's (TRF-071 to TRF-073), among
+them `TransferToSameAccount`, `AmountNotPositive`, `ExchangeRateNotPositive`,
+`TransferRateNotOne`, `InsufficientCash` and `TransferRateMissing` — no rate given and none
+stored, the reason asking for one. `SessionLimitReached` (AGT-047): its two sides would not
+both fit. `NotRecorded` (AGT-049): they could not be written with their marks. Answer:
+`{"status": "recorded", "transactions", "from", "from_currency", "to", "to_currency"}` — the
+transfer out, then the transfer in, each with its id.
+
+Previewed (AGT-072): `{"status": "previewed", "transactions", "date", "from", "to"}` — the two
+sides with no id, and each account, `{"account", "currency", "before", "after"}`.
+
+`correct_recording` on either side takes `date`, `note`, `amount` and `rate`, and answers
+`{"status": "corrected", "transactions"}`, the two sides; previewed, it is answered as the
+transfer is, the sides keeping their ids. `TransferNotFound`: the other side went with its
+account (TRF-075A). `cancel_recording` on either side removes both, refused with
+`InsufficientCash` when the receiving account's cash would then be short (TRF-075).
+
 ## record_dividend
 
 AGT-060. Input: `account` and `asset`, named as AGT-044 says, and `amount`, the total net

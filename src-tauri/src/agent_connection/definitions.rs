@@ -1,6 +1,9 @@
 //! The tools an agent is told of (AGT-046): fixed text, which the bridge lists on its own.
 //! Running a tool is the running application's (`tools.rs`); nothing here reaches it.
 
+/// The transfers of an asset and of cash.
+mod transfers;
+
 use serde_json::{json, Value};
 
 /// A tool as an agent client is told of it.
@@ -54,7 +57,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "list_holdings",
             title: "List an account's holdings",
             only_reads: true,
-            description: "The holdings of one account, with their quantities, costs, latest prices and gains, and the account's totals — total_capital_brought_in is what the owner brought in, cash and opening balances at cost; price_outdated says a holding's latest price is too old to trust for its kind (5 business days, 10 for a fund, never for a custom asset), and outdated_price_count how many are; unrecorded_splits lists the splits the price provider reports that this account held through without recording a split or free shares of the asset within 5 days of its date, each with its date and its factor as new for old — record it with record_split, or with record_free_shares when it is a bonus issue; nothing is recorded automatically; as they stood on a past date when `as_of` is given.",
+            description: "The holdings of one account, with their quantities, costs, latest prices and gains, and the account's totals — total_capital_brought_in is what the owner brought into the account: cash, opening balances and transfers in at cost, less what was withdrawn or transferred out; price_outdated says a holding's latest price is too old to trust for its kind (5 business days, 10 for a fund, never for a custom asset), and outdated_price_count how many are; unrecorded_splits lists the splits the price provider reports that this account held through without recording a split or free shares of the asset within 5 days of its date, each with its date and its factor as new for old — record it with record_split, or with record_free_shares when it is a bonus issue; nothing is recorded automatically; as they stood on a past date when `as_of` is given.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -344,27 +347,8 @@ pub fn definitions() -> Vec<ToolDefinition> {
                 "additionalProperties": false
             }),
         },
-        ToolDefinition {
-            name: "record_transfer",
-            title: "Record a transfer",
-            only_reads: false,
-            description: "Record an asset moved from one account of the portfolio to another — shares moved between brokers, coins sent from an exchange to a wallet: the quantity leaves the sending account at its average cost and enters the receiving one at that cost, converted at the rate between the two accounts' currencies; no cash moves and no gain is realized. When less arrives than was sent, the difference is a fee in kind, written off in the sending account. The transfer's parts follow the application's rules and are marked as recorded by this agent; cancel_recording on any of them removes the whole transfer, and a part is not corrected: cancel it and record the transfer again.",
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "from": { "type": "string", "description": "The sending account's name, as list_accounts gives it." },
-                    "to": { "type": "string", "description": "The receiving account's name, as list_accounts gives it." },
-                    "asset": { "type": "string", "description": "The asset's name, reference or ISIN, or REFERENCE@EXCHANGE when a reference is shared." },
-                    "quantity": { "type": ["string", "number"], "description": "How much of the asset left the sending account." },
-                    "received": { "type": ["string", "number"], "description": "How much reached the receiving account, not above quantity. Default: quantity." },
-                    "rate": { "type": ["string", "number"], "description": "Units of the receiving account's currency for one unit of the sending account's. Default: the rate stored for that date; give none between accounts of one currency." },
-                    "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
-                    "note": { "type": "string", "description": "A note kept with each part of the transfer." }
-                },
-                "required": ["from", "to", "asset", "quantity"],
-                "additionalProperties": false
-            }),
-        },
+        transfers::record_transfer(),
+        transfers::record_cash_transfer(),
         ToolDefinition {
             name: "record_fraction",
             title: "Record a fraction sold for cash",
@@ -520,7 +504,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "correct_recording",
             title: "Correct a recording",
             only_reads: false,
-            description: "Correct a transaction an agent recorded, in this session or an earlier one, of any type, as the window corrects it: give its id, as the recording returned it or list_transactions gives it, and only what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity and total (its total cost); a deposit or a withdrawal amount; a dividend amount (in the asset's currency) and rate; a split new and old, its ratio; free shares, interest or a management fee quantity; a write-off quantity and reason. A transaction the owner typed is refused.",
+            description: "Correct a transaction an agent recorded, in this session or an earlier one, of any type, as the window corrects it: give its id, as the recording returned it or list_transactions gives it, and only what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity and total (its total cost); a deposit or a withdrawal amount; a cash transfer, named by either side, amount (in the sending account's currency) and rate, both sides corrected; a dividend amount (in the asset's currency) and rate; a split new and old, its ratio; free shares, interest or a management fee quantity; a write-off quantity and reason. A transaction the owner typed is refused.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -529,8 +513,8 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     "price": { "type": ["string", "number"], "description": "The right unit price, in the asset's currency. Not with total." },
                     "total": { "type": ["string", "number"], "description": "The right all-in amount, in the account's currency; for an opening balance, its total cost. Not with price." },
                     "fees": { "type": ["string", "number"], "description": "The right fees, in the account's currency." },
-                    "rate": { "type": ["string", "number"], "description": "The right exchange rate from the asset's currency to the account's." },
-                    "amount": { "type": ["string", "number"], "description": "The right amount of a deposit, a withdrawal or a dividend." },
+                    "rate": { "type": ["string", "number"], "description": "The right exchange rate from the asset's currency to the account's; for a cash transfer, from the sending account's currency to the receiving one's." },
+                    "amount": { "type": ["string", "number"], "description": "The right amount of a deposit, a withdrawal, a cash transfer or a dividend." },
                     "new": { "type": ["string", "integer"], "description": "A split's shares after, for old shares before." },
                     "old": { "type": ["string", "integer"], "description": "A split's shares before." },
                     "reason": { "type": "string", "enum": ["NetworkFee", "Dust", "Lost", "Other"], "description": "A write-off's right reason." },
@@ -559,7 +543,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "preview_recording",
             title: "Preview a recording",
             only_reads: true,
-            description: "Preview what a recording, a correction or a price would do, writing nothing: give tool, one of record_purchase, record_sale, record_opening_balance, record_split, record_deposit, record_withdrawal, record_dividend, record_free_shares, record_write_off, record_transfer, record_share_exchange, record_price, record_fraction, correct_recording, and arguments, the object that tool takes. A Fraction — record_fraction, or record_split or record_free_shares given a fraction — is answered with the Fraction as it would be recorded: its fraction, date, cash, cost, realized result, what is held after it and what its operation brings in. Otherwise answered with the refusal the real call would give, or with the transaction as it would be recorded and the account on the evening of its date without it (before) and with it (after): each asset held, by reference and name, with its quantity and average price, and the cash. A transfer is answered with its parts and both accounts, from and to, each before and after. A share exchange is answered with its parts and its account before and after. A price is answered with the price it would replace at that date, or null. Read the account today with list_holdings once it is recorded.",
+            description: "Preview what a recording, a correction or a price would do, writing nothing: give tool, one of record_purchase, record_sale, record_opening_balance, record_split, record_deposit, record_withdrawal, record_dividend, record_free_shares, record_write_off, record_transfer, record_cash_transfer, record_share_exchange, record_price, record_fraction, correct_recording, and arguments, the object that tool takes. A Fraction — record_fraction, or record_split or record_free_shares given a fraction — is answered with the Fraction as it would be recorded: its fraction, date, cash, cost, realized result, what is held after it and what its operation brings in. Otherwise answered with the refusal the real call would give, or with the transaction as it would be recorded and the account on the evening of its date without it (before) and with it (after): each asset held, by reference and name, with its quantity and average price, and the cash. A transfer, of an asset or of cash, is answered with its parts and both accounts, from and to, each before and after. A share exchange is answered with its parts and its account before and after. A price is answered with the price it would replace at that date, or null. Read the account today with list_holdings once it is recorded.",
             input_schema: json!({
                 "type": "object",
                 "properties": {

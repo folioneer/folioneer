@@ -16,6 +16,8 @@ mod figures_as_text;
 mod named_listing;
 /// Recording by what a person named (CLI-011, AGT-044).
 mod named_recording;
+/// The accounts a transfer names, and what a change of one takes (AGT-065A, AGT-065E).
+mod named_transfer;
 /// Cross-BC orchestrator (one struct, one method per operation).
 mod orchestrator;
 /// Shared helpers used by the orchestrator.
@@ -41,6 +43,7 @@ pub use named_recording::{
     RecordedPrice, Recording, Refusal, SessionRecordings, SessionRemoval, StockSplit, Target,
     Trade, TradeAmount, TypedTransaction, WriteOff,
 };
+pub use named_transfer::ensure_taken;
 pub use orchestrator::{
     DraftKind, HoldingTransactionUseCase, NamedTarget, OpeningBalanceDraft, OpeningBalancePreview,
     SplitSize, StockSplitDraft, StockSplitPreview, TransactionDraft, TransactionPreview,
