@@ -174,8 +174,16 @@ impl Database {
                 tracing::warn!(target: BACKEND, err = %format!("{e:#}"), "Version left not kept (UPD-043)");
             }
         }
+        // UPD-039 — data too recent says it too, when the version that wrote it is unknown.
+        let going_back = state == MigrationState::TooRecent || is_older(version, last.as_deref());
         let copy = if state != MigrationState::New && changed {
-            match copy_portfolio(&mut migration_conn, &backups_dir, last.as_deref(), version).await
+            match copy_portfolio(
+                &mut migration_conn,
+                &backups_dir,
+                last.as_deref(),
+                going_back,
+            )
+            .await
             {
                 Ok(copy) => Some(copy),
                 Err(e) if state == MigrationState::Pending => return Err(e),

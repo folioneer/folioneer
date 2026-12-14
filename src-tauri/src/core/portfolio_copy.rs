@@ -94,17 +94,17 @@ pub(super) async fn write_copy(
 }
 
 /// UPD-032 — copies the open portfolio, last opened by `last`, into `copies_dir`, then keeps
-/// what UPD-033 and UPD-039 say for a launch of `running`.
+/// what UPD-033 says, or every other version's copy when `going_back` (UPD-039).
 pub(super) async fn copy_portfolio(
     conn: &mut SqliteConnection,
     copies_dir: &Path,
     last: Option<&str>,
-    running: &str,
+    going_back: bool,
 ) -> anyhow::Result<PathBuf> {
     let copy = write_copy(conn, copies_dir, last).await?;
     tracing::info!(target: BACKEND, copy = %copy.display(), "Portfolio copied before this version opens it (UPD-032)");
     // A copy that cannot be deleted is harmless; it never stops the launch.
-    if let Err(e) = keep_latest_copies(copies_dir, &copy, is_older(running, last)) {
+    if let Err(e) = keep_latest_copies(copies_dir, &copy, going_back) {
         tracing::warn!(target: BACKEND, err = %e, "Older portfolio copies not deleted (UPD-033)");
     }
     Ok(copy)

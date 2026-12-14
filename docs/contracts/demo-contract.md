@@ -31,7 +31,8 @@ sessions, answered or ended once the demo is left (DEM-032A). Still answered: th
 settings — the External provider, the scheduled fetch, AI agents allowed (DEM-023,
 DEM-031) —, a fetch under the `Launch` trigger, which an External provider just chosen
 starts for the user's portfolio (MKT-218), the first steps, read from the user's portfolio
-(`get_first_steps`, FST-021), the copies kept on this computer (`get_kept_copies`, DEM-016), and the problem report
+(`get_first_steps`, FST-021), the copies kept on this computer (`get_kept_copies`, DEM-016), the restore made at a start
+(`get_restored_at_start`, `forget_restored_at_start`, UPD-047), and the problem report
 (`get_problem_report`, `get_problem_report_message`, `send_problem_report`, REP-011). An AI agent's call is refused with the same code
 (DEM-032).
 

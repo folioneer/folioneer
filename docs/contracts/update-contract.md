@@ -13,7 +13,7 @@
 
 | Command               | Args | Return                 | Errors                                                                                                                                                                                                                                                                                                                                          |
 | --------------------- | ---- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check_for_update`    | —    | `Option<UpdateInfo>`   | _(UPD-043 — a version left is not found)_ `AccessRefused` _(UPD-028 — the update server refuses this build's access; also emitted as `update:error`)_, `OperationFailed` _(any other failure: updater initialisation, network, server — UPD-036; the startup check's silence is the window's, UPD-021)_                                         |
+| `check_for_update`    | —    | `Option<UpdateInfo>`   | `AccessRefused` _(UPD-028 — the update server refuses this build's access; also emitted as `update:error`)_, `OperationFailed` _(any other failure: updater initialisation, network, server — UPD-036; the startup check's silence is the window's, UPD-021)_. A version left on this computer is not found (UPD-043)                           |
 | `download_update`     | —    | `()`                   | _(none — returns immediately (UPD-006, UPD-007); failures are emitted as `update:error` with `OperationFailed` (UPD-023) or `AccessRefused` (UPD-028); re-invoke to retry per UPD-024; concurrent calls silently ignored per UPD-010)_                                                                                                          |
 | `install_update`      | —    | `()`                   | `NoDownloadedUpdate` _(precondition guard — UPD-013A: install requires a completed download)_, `AccessRefused` _(the re-check is refused — UPD-013C, UPD-028)_, `OperationFailed` _(updater initialisation, the server offers neither the downloaded version nor a newer one, or cannot be asked, or the installation itself fails — UPD-013A)_ |
 | `get_startup_failure` | —    | `Option<StartFailure>` | _(infallible — reads what is kept in memory; `None` while no failure is kept: the portfolio opened, or is still opening and `db:migration_error` brings it; UPD-018A)_                                                                                                                                                                          |
@@ -56,13 +56,13 @@ enum StartFailure {
 
 ## Events
 
-| Event                | Payload                | Rule                                                                               |
-| -------------------- | ---------------------- | ---------------------------------------------------------------------------------- |
-| `update:available`   | `UpdateInfo`           | UPD-001, UPD-025                                                                   |
-| `update:progress`    | `u64` — percent, 0–100 | UPD-008                                                                            |
-| `update:complete`    | —                      | UPD-011                                                                            |
-| `update:error`       | `UpdateError`          | UPD-009, UPD-023, UPD-028                                                          |
-| `db:migration_error` | `StartFailure`         | UPD-018, UPD-040 — sent once, during startup; `get_startup_failure` reads it again |
+| Event                | Payload                | Rule                                                                                                                    |
+| -------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `update:available`   | `UpdateInfo`           | UPD-001, UPD-025                                                                                                        |
+| `update:progress`    | `u64` — percent, 0–100 | UPD-008                                                                                                                 |
+| `update:complete`    | —                      | UPD-011                                                                                                                 |
+| `update:error`       | `UpdateError`          | UPD-009, UPD-023, UPD-028                                                                                               |
+| `db:migration_error` | `StartFailure`         | UPD-018, UPD-018A, UPD-034, UPD-038, UPD-040, UPD-048 — sent once, during startup; `get_startup_failure` reads it again |
 
 ---
 

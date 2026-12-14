@@ -1,7 +1,7 @@
 # Contract — Backup
 
 > Domain: `backup` (a use case over the whole portfolio and the copies kept on this computer; no aggregate of its own)
-> Last updated by: `backup` spec (BAK-010 to BAK-033)
+> Last updated by: `backup` spec (BAK-010 to BAK-033), `update` spec (UPD-040, UPD-041, UPD-047)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`. Whatever a restore is refused for, the portfolio in place is untouched.
 
@@ -9,17 +9,17 @@
 
 ## Commands
 
-| Command                    | Args                    | Return                    | Errors                                                                                                                                                                                                                                     |
-| -------------------------- | ----------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `save_backup`              | `folder: String`        | `BackupReport`            | `FolderUnavailable` (BAK-013), `WriteFailed` (BAK-013)                                                                                                                                                                                     |
-| `get_kept_copies`          | —                       | `Vec<KeptCopy>`           | `DatabaseError` _(no rule — the folder of the copies cannot be listed)_                                                                                                                                                                    |
-| `compare_restore`          | `source: RestoreSource` | `RestoreComparison`       | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (BAK-023, no room to read it apart), `DatabaseError` _(no rule — the copies cannot be listed, or the portfolio in place cannot be read)_ |
-| `restore_portfolio`        | `source: RestoreSource` | `RestoreReport`           | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (BAK-023), `NotReplaced` (BAK-024), `DatabaseError` _(the copies, as above)_                                                             |
-| `get_offered_copy`         | —                       | `Option<OfferedCopy>`     | `DatabaseError` _(no rule — the copies cannot be listed or read apart)_                                                                                                                                                                    |
-| `read_restore_at_start`    | `source: RestoreSource` | `BackupSummary`           | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (no room to read it apart), `DatabaseError` _(the copies cannot be listed)_                                                              |
-| `restore_at_start`         | `source: RestoreSource` | `()`                      | as `read_restore_at_start`, `NotPutAside` (BAK-023), `NotReplaced` (BAK-024, another program having the portfolio open included)                                                                                                           |
-| `get_restored_at_start`    | —                       | `Option<RestoredAtStart>` | _(infallible — `None` when there is none to tell, or it cannot be read)_                                                                                                                                                                   |
-| `forget_restored_at_start` | —                       | `void`                    | _(infallible — a failure is logged)_                                                                                                                                                                                                       |
+| Command                    | Args                    | Return                    | Errors                                                                                                                                                                                                                                              |
+| -------------------------- | ----------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `save_backup`              | `folder: String`        | `BackupReport`            | `FolderUnavailable` (BAK-013), `WriteFailed` (BAK-013)                                                                                                                                                                                              |
+| `get_kept_copies`          | —                       | `Vec<KeptCopy>`           | `DatabaseError` _(no rule — the folder of the copies cannot be listed)_                                                                                                                                                                             |
+| `compare_restore`          | `source: RestoreSource` | `RestoreComparison`       | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (BAK-023, no room to read it apart), `DatabaseError` _(no rule — the copies cannot be listed, or the portfolio in place cannot be read)_          |
+| `restore_portfolio`        | `source: RestoreSource` | `RestoreReport`           | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (BAK-023), `NotReplaced` (BAK-024), `DatabaseError` _(the copies, as above)_                                                                      |
+| `get_offered_copy`         | —                       | `Option<OfferedCopy>`     | `DatabaseError` _(no rule — the copies cannot be listed or read apart)_                                                                                                                                                                             |
+| `read_restore_at_start`    | `source: RestoreSource` | `BackupSummary`           | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (no room to read it apart), `DatabaseError` _(no rule — the copies cannot be listed)_                                                             |
+| `restore_at_start`         | `source: RestoreSource` | `()`                      | `Unreadable` (BAK-022), `NewerVersion { version }` (BAK-022), `CopyGone` (BAK-021), `NotPutAside` (BAK-023), `NotReplaced` (BAK-024, another program having the portfolio open included), `DatabaseError` _(no rule — the copies cannot be listed)_ |
+| `get_restored_at_start`    | —                       | `Option<RestoredAtStart>` | _(infallible — `None` when there is none to tell, or it cannot be read)_                                                                                                                                                                            |
+| `forget_restored_at_start` | —                       | `void`                    | _(infallible — a failure is logged)_                                                                                                                                                                                                                |
 
 Traceability:
 
@@ -27,7 +27,7 @@ Traceability:
 - `get_kept_copies` ← BAK-030: the portfolios put aside, then the copies made before an update, each latest first. Answered while the demo is open (DEM-016).
 - `compare_restore` ← BAK-020 (both summaries, nothing changed), BAK-025 (an older version's data brought up to date apart), BAK-027 (the AI agents connected).
 - `restore_portfolio` ← BAK-021 to BAK-028, BAK-031, BAK-032. Publishes `PortfolioRestored`.
-- `get_offered_copy`, `read_restore_at_start`, `restore_at_start` ← UPD-041, BAK-029, BAK-033. Answered only while the start is refused for a portfolio too recent (UPD-040): at any other time the call itself is rejected. `restore_at_start` restarts the application, so only a refusal is answered.
+- `get_offered_copy`, `read_restore_at_start`, `restore_at_start` ← UPD-040, UPD-041, BAK-029, BAK-033. Answered only while the start is refused for a portfolio too recent (UPD-040): at any other time the call itself is rejected, without a code. `restore_at_start` restarts the application, so only a refusal is answered.
 - `get_restored_at_start`, `forget_restored_at_start` ← UPD-047: the restore of such a start, until the restarted application has told it. Answered while the demo is open.
 
 The folder and the file are chosen in the system's picker by the window; closing it calls nothing. Saving, comparing and restoring are refused while the demo is open (DEM-022, `demo-contract.md`).
@@ -96,9 +96,9 @@ struct RestoredAtStart {            // UPD-047
 
 ## Events
 
-| Event               | Payload | Published when                                                                                                                |
-| ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `PortfolioRestored` | —       | a restore replaced the portfolio: every read answers from the restored one, and the window reads all it shows again (BAK-026) |
+| Event               | Payload | Published when                                                                                                                          |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `PortfolioRestored` | —       | `restore_portfolio` replaced the portfolio: every read answers from the restored one, and the window reads all it shows again (BAK-026) |
 
 ---
 

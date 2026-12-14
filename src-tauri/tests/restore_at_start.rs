@@ -14,6 +14,9 @@ use folioneer_lib::use_cases::backup::{
     AgentsConnected, AgentsKeptOut, BackupError, BackupUseCase, KeptCopyOrigin, OfferedCopy,
     RestoreAtStartUseCase, RestoreSource,
 };
+use folioneer_lib::use_cases::scheduled_fetch::{
+    ScheduledFetchRepository, SqliteScheduledFetchRepository,
+};
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{ConnectOptions, Connection, SqliteConnection, SqlitePool};
 
@@ -116,6 +119,24 @@ async fn transactions(file: &Path) -> i64 {
     count
 }
 
+/// What this computer's data holds of its fetches.
+async fn fetches(file: &Path) -> i64 {
+    let mut conn = connect(file).await;
+    let count = sqlx::query_scalar("SELECT COUNT(*) FROM price_fetch_log")
+        .fetch_one(&mut conn)
+        .await
+        .expect("counted");
+    conn.close().await.expect("closed");
+    count
+}
+
+/// Puts the copies kept in `folder` in a form unknown here.
+async fn make_copies_unreadable(folder: &Path) {
+    for copy in std::fs::read_dir(folder.join("backups")).expect("copies") {
+        change_form(&copy.expect("entry").path()).await;
+    }
+}
+
 fn going_back(folder: &Path) -> RestoreAtStartUseCase {
     RestoreAtStartUseCase::new(folder.to_path_buf(), OLDER, Some(NEWER.to_string()))
 }
@@ -179,6 +200,7 @@ async fn upd_s19_the_copy_offered_takes_the_place_of_a_portfolio_too_recent() {
     assert_eq!(transactions(&aside[0]).await, 5);
     open(folder.path()).await.close().await;
     assert_eq!(transactions(&file).await, 2);
+    assert_eq!(fetches(&file).await, 1);
 
     let told = WayBack::in_folder(folder.path()).restored().expect("kept");
     assert_eq!(told.copied_at, Some(offered.copy.made_at));
@@ -211,10 +233,18 @@ async fn upd_s9_the_copy_of_the_running_version_comes_first() {
         Some("0.30.0")
     );
 
-    let copies = std::fs::read_dir(folder.path().join("backups")).expect("copies");
-    for copy in copies {
-        change_form(&copy.expect("entry").path()).await;
-    }
+    // The copy offered is restored, and the other one stays.
+    let start = going_back(folder.path());
+    let copy = start.offered_copy().await.expect("read").expect("one").copy;
+    let source = RestoreSource::KeptCopy { id: copy.id };
+    start.restore(&source).await.expect("restored");
+    assert_eq!(transactions(&portfolio(folder.path())).await, 0);
+    assert_eq!(
+        app_version(offered("0.30.0").await).as_deref(),
+        Some("0.30.0")
+    );
+
+    make_copies_unreadable(folder.path()).await;
     assert_eq!(offered(OLDER).await, None);
 }
 
@@ -240,7 +270,9 @@ async fn upd_s17_a_backup_file_takes_the_place_of_a_portfolio_too_recent() {
     .expect("saved");
 
     let folder = changed_by_a_newer_version().await;
+    make_copies_unreadable(folder.path()).await;
     let start = going_back(folder.path());
+    assert_eq!(start.offered_copy().await, Ok(None));
     let source = RestoreSource::File {
         path: report.written_to,
     };
@@ -251,15 +283,43 @@ async fn upd_s17_a_backup_file_takes_the_place_of_a_portfolio_too_recent() {
     start.restore(&source).await.expect("restored");
 
     let pool = open(folder.path()).await;
-    let fetches: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM price_fetch_log")
-        .fetch_one(&pool)
+    let schedule = SqliteScheduledFetchRepository::new(pool.clone());
+    let settings = schedule.get_configuration().await.expect("read");
+    assert!(!settings.enabled);
+    schedule
+        .save_configuration(true, "19:00")
         .await
-        .expect("counted");
-    assert_eq!(fetches, 0);
+        .expect("saved");
+    let settings = schedule.get_configuration().await.expect("read");
+    assert!(settings.enabled);
     pool.close().await;
+    assert_eq!(fetches(&portfolio(folder.path())).await, 0);
     assert_eq!(transactions(&portfolio(folder.path())).await, 4);
     let told = WayBack::in_folder(folder.path()).restored().expect("kept");
     assert_eq!(told.copied_at, None);
+}
+
+// BAK-023, BAK-025, BAK-029 — a portfolio that holds nothing is put aside too, and the restored
+// one counts as last opened by the running version.
+#[tokio::test]
+async fn bak_029_an_empty_portfolio_is_put_aside_too() {
+    let folder = tempfile::tempdir().expect("data folder");
+    copy_left_by(folder.path(), "0.27.0").await;
+    change_form(&portfolio(folder.path())).await;
+    let start = going_back(folder.path());
+    let copy = start.offered_copy().await.expect("read").expect("one").copy;
+
+    let source = RestoreSource::KeptCopy { id: copy.id };
+    start.restore(&source).await.expect("restored");
+
+    assert_eq!(put_aside(folder.path()).len(), 1);
+    let mut conn = connect(&portfolio(folder.path())).await;
+    let last: String =
+        sqlx::query_scalar("SELECT value FROM portfolio_settings WHERE name = 'last_opened_by'")
+            .fetch_one(&mut conn)
+            .await
+            .expect("version");
+    assert_eq!(last, OLDER);
 }
 
 // BAK-022, BAK-029 — what cannot be read, or is as recent, changes nothing.

@@ -94,11 +94,22 @@ impl UnopenedPortfolio {
     async fn put_in_place(&self, candidate: &Candidate, in_place: &Path) -> anyhow::Result<()> {
         let mut conn = connect(&candidate.file()).await?;
         keep_opened_by(&mut conn, self.version).await?;
+        settings_anew(&mut conn).await?;
         conn.close()
             .await
             .context("Failed to close the candidate")?;
         restore(in_place, &candidate.file())
     }
+}
+
+/// BAK-033 — a backup holds no settings of the scheduled fetch (BAK-011): they start anew, off.
+/// The ones a kept copy holds stay.
+async fn settings_anew(conn: &mut SqliteConnection) -> anyhow::Result<()> {
+    sqlx::query("INSERT OR IGNORE INTO scheduled_fetch_configuration (id) VALUES (1)")
+        .execute(conn)
+        .await
+        .context("Failed to start the scheduled fetch's settings anew")?;
+    Ok(())
 }
 
 async fn connect(file: &Path) -> anyhow::Result<SqliteConnection> {

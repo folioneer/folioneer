@@ -348,6 +348,49 @@ async fn upd_034_a_copy_that_cannot_be_put_back_stays() {
     assert_eq!(versions(dir.path()), ["0.29.0"]);
 }
 
+// UPD-048 — a portfolio that is not one is not opened, and stays as it is.
+#[tokio::test]
+async fn upd_048_a_damaged_portfolio_is_left_as_it_is() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let damaged = "not a database, long enough to hold a header".repeat(20);
+    fs::write(portfolio(dir.path()), &damaged).expect("written");
+
+    let error = launch(dir.path(), "0.30.0", &[FIRST])
+        .await
+        .expect_err("not a portfolio");
+
+    assert!(matches!(
+        StartFailure::from_error(&error),
+        StartFailure::NotOpened { .. }
+    ));
+    let left = fs::read(portfolio(dir.path())).expect("read");
+    assert_eq!(left, damaged.as_bytes());
+}
+
+// UPD-039, UPD-040 — too recent from a version unknown: no copy is deleted, the one of the
+// running version first.
+#[tokio::test]
+async fn upd_039_a_portfolio_too_recent_deletes_no_copy_whatever_its_version() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    for version in ["0.29.0", "0.30.0"] {
+        launch(dir.path(), version, &[FIRST]).await.expect("opens");
+    }
+    launch(dir.path(), "0.31.0", &[FIRST, SECOND])
+        .await
+        .expect("0.31.0");
+    write(
+        dir.path(),
+        "DELETE FROM portfolio_settings WHERE name = 'last_opened_by';",
+    )
+    .await;
+
+    launch(dir.path(), "0.29.0", &[FIRST])
+        .await
+        .expect_err("0.29.0 cannot read 0.31.0's data");
+
+    assert_eq!(versions(dir.path()), ["0.29.0", "0.30.0", "unknown"]);
+}
+
 // UPD-037 — a portfolio older than its settings table has an unknown version.
 #[tokio::test]
 async fn upd_037_a_portfolio_without_settings_has_an_unknown_version() {
