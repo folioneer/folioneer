@@ -24,8 +24,7 @@ pub(crate) struct Lot {
     pub(crate) acquired_on: String,
     /// The units still held, in quantity units.
     pub(crate) quantity: i128,
-    /// What those units cost, in money micro-units × `QUANTITY_UNIT`, so a lot taken in part
-    /// keeps the rest of its cost exactly.
+    /// What those units cost, in money micro-units × `QUANTITY_UNIT`.
     pub(crate) cost: i128,
     /// CBM-034 — the units it brought in, rescaled by the splits since.
     pub(crate) acquired: i128,
@@ -216,8 +215,9 @@ impl CostBasis {
         }
     }
 
-    /// CBM-022 / CBM-028 — takes `wanted` units from the oldest lots and returns their cost; a
-    /// lot with no units left gives up its cost to the first units taken after it.
+    /// CBM-022 / CBM-028 — takes `wanted` units from the oldest lots and returns their cost, a
+    /// part's in whole money micro-units, the rest left to the units still held; a lot with no
+    /// units left gives up its cost to the first units taken after it.
     fn take_oldest(&mut self, mut wanted: i128) -> i128 {
         let mut taken = 0;
         self.last_takes.clear();
@@ -239,7 +239,7 @@ impl CostBasis {
                     break;
                 }
             } else {
-                let part = share_of(lot.cost, wanted, lot.quantity);
+                let part = share_of(lot.cost / QUANTITY_UNIT, wanted, lot.quantity) * QUANTITY_UNIT;
                 self.last_takes.push(LotTake {
                     acquired_on: lot.acquired_on.clone(),
                     quantity: wanted,
