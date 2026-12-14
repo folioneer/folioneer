@@ -5,6 +5,16 @@
   "bundle": {
     "externalBin": [
       "binaries/folioneer-cli"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "languages": [
+          "English",
+          "French",
+          "German"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
   }
 }
