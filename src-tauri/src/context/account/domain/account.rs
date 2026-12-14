@@ -406,9 +406,7 @@ impl Account {
         wrapper: Option<String>,
         stored_wrapper: Option<&str>,
     ) -> StdResult<Self, AccountError> {
-        let country = country
-            .map(|country| country.trim().to_string())
-            .filter(|country| !country.is_empty());
+        let country = country.filter(|country| !country.trim().is_empty());
         let wrapper = wrapper
             .map(|wrapper| wrapper.trim().to_string())
             .filter(|wrapper| !wrapper.is_empty());
