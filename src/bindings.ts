@@ -1624,6 +1624,17 @@ async sendProblemReport(request: ReportRequest, place: EmailPlace) : Promise<Res
 }
 },
 /**
+ * #1032 — opens the getting-started guide in the browser, in French or else in English.
+ */
+async openGuide(inFrench: boolean) : Promise<Result<null, ProblemReportError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_guide", { inFrench }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * DEM-018 — whether a demo is available for the portfolio's country, whether it is open,
  * and its date.
  */
@@ -6242,7 +6253,8 @@ export type ProblemReportError =
  */
 { code: "TextTooLong" } | 
 /**
- * REP-032, REP-034 — the computer could not open it, or it would not fit in a link.
+ * REP-032, REP-034 — the computer could not open the email, or it would not fit in a link;
+ * or the guide was not opened.
  */
 { code: "NotOpened" }
 /**

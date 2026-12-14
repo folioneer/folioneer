@@ -4,6 +4,7 @@ const commands = vi.hoisted(() => ({
   getProblemReport: vi.fn(),
   getProblemReportMessage: vi.fn(),
   sendProblemReport: vi.fn(),
+  openGuide: vi.fn(),
 }));
 vi.mock("@/bindings", () => ({ commands }));
 
@@ -16,6 +17,7 @@ describe("problemReportGateway", () => {
     ["read", commands.getProblemReport, [request]],
     ["message", commands.getProblemReportMessage, [request]],
     ["send", commands.sendProblemReport, [request, "Gmail"]],
+    ["openGuide", commands.openGuide, [true]],
   ] as const)("%s passes the request and the answer through", async (name, command, args) => {
     const answer = { status: "error", error: { code: "EmptyText" } };
     command.mockResolvedValueOnce(answer);

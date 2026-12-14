@@ -13,10 +13,7 @@ use super::service::{
     channel_updater, managed_channel, progress_after, status_at, Downloaded, UpdateChannel, Wanted,
 };
 use crate::core::{StartFailure, BACKEND};
-use crate::shared::infrastructure::link_opener::open_link;
-
-/// Where every version can be downloaded.
-const DOWNLOAD_PAGE: &str = "https://www.folioneer.com/";
+use crate::shared::infrastructure::site;
 
 /// Where a release's own files are, in the address of the latest one's.
 const LATEST: &str = "/releases/latest/download/";
@@ -232,20 +229,14 @@ pub(super) async fn keep_installers<R: Runtime>(app_handle: &AppHandle<R>, next:
     installers.keep_only(&versions).await;
 }
 
-fn download_page(in_french: bool) -> String {
-    format!("{DOWNLOAD_PAGE}{}", if in_french { "" } else { "en/" })
-}
-
 /// UPD-046 — opens the download page in the browser.
 pub async fn open_download_page(in_french: bool) -> Result<(), UpdateError> {
-    let opened = tokio::task::spawn_blocking(move || open_link(&download_page(in_french))).await;
-    match opened.map_err(std::io::Error::other).flatten() {
-        Ok(()) => Ok(()),
-        Err(error) => {
+    site::open(site::DOWNLOAD_PAGE, in_french)
+        .await
+        .map_err(|error| {
             tracing::error!(target: BACKEND, %error, "Download page not opened (UPD-046)");
-            Err(UpdateError::OperationFailed)
-        }
-    }
+            UpdateError::OperationFailed
+        })
 }
 
 #[cfg(test)]

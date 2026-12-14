@@ -217,6 +217,11 @@
     "whats_new": "What's new",
     "license": "AGPL-3.0-or-later — © 2026 Philippe Eggel"
   },
+  "guide": {
+    "read": "Read the getting-started guide",
+    "question": "A question about how it works?",
+    "not_opened": "The guide could not be opened. Its address is www.folioneer.com/en/guide.html."
+  },
   "problem_report": {
     "action": "Report a problem",
     "title": "Report a problem or give an opinion",

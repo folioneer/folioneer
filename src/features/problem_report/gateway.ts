@@ -18,4 +18,7 @@ export const problemReportGateway = {
   async send(request: ReportRequest, place: EmailPlace): Promise<Result<null, ProblemReportError>> {
     return await commands.sendProblemReport(request, place);
   },
+  async openGuide(inFrench: boolean): Promise<Result<null, ProblemReportError>> {
+    return await commands.openGuide(inFrench);
+  },
 };

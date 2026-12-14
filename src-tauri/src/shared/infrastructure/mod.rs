@@ -18,6 +18,9 @@ pub mod link_opener;
 pub mod picked_path;
 /// Daily fetch scheduler abstraction + platform adapters (SPF-012, SPF-017).
 pub mod scheduler;
+/// The addresses of Folioneer's site, opened in the browser.
+#[cfg(feature = "app")]
+pub mod site;
 /// Unit of work — one transaction across bounded contexts (ADR-006, B26).
 pub mod uow;
 /// The lock the application window holds on its data folder while it runs (CLI-030).

@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { Button } from "@/ui/components";
 import { CheckboxField, TextareaField } from "@/ui/components/field";
 import { Dialog } from "@/ui/components/modal/Dialog";
+import { GuideLink } from "../guide_link/GuideLink";
 import type { ReportedUpdate } from "../update_failure/presenter";
 import { useProblemReport } from "./useProblemReport";
 
@@ -92,6 +93,10 @@ export function ProblemReportDialog({ update, onClose }: ProblemReportDialogProp
       }
     >
       <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm">{t("guide.question")}</p>
+          <GuideLink id="problem-report-guide" size="sm" />
+        </div>
         <TextareaField
           id="problem-report-text"
           label={update ? t("problem_report.text_optional") : t("problem_report.text")}

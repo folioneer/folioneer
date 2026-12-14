@@ -13,7 +13,8 @@ pub enum ProblemReportError {
     /// REP-012 — the text is over its limit.
     #[error("The report's text is too long")]
     TextTooLong,
-    /// REP-032, REP-034 — the computer could not open it, or it would not fit in a link.
-    #[error("The email was not opened")]
+    /// REP-032, REP-034 — the computer could not open the email, or it would not fit in a link;
+    /// or the guide was not opened.
+    #[error("It was not opened")]
     NotOpened,
 }

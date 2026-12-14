@@ -1,3 +1,4 @@
+export { GuideLink } from "./guide_link/GuideLink";
 export { ProblemReportDialog } from "./report_dialog/ProblemReportDialog";
 export {
   ofFailedUpdate,
