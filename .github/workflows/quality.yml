@@ -11,7 +11,8 @@ on:
     branches: [main]
   # Manual trigger: `gh workflow run Quality --ref <branch>` or via Actions tab.
   # Useful when GH Actions silently drops a pull_request synchronize/reopen
-  # event (rare but happens on rebases).
+  # event (rare but happens on rebases), and to build a pull request on Windows before it
+  # lands.
   workflow_dispatch:
 
 concurrency:
@@ -67,7 +68,7 @@ jobs:
         run: |
           python3 scripts/rule-homes.py
           python3 scripts/contract-check.py
-      - uses: phileggel/tauri-ci/actions/setup-node@3c20c5522347bddc6370ab6537c18b3b2ae9c967 # v0.6.4
+      - uses: phileggel/tauri-ci/actions/setup-node@d4e24aee4aa2877db7b14c2e4fec1143846d6241 # v0.7.1
       - name: Assert the documents are formatted
         # The command of scripts/check.py.
         run: npx prettier --check "**/*.md" --ignore-path .gitignore
@@ -93,9 +94,10 @@ jobs:
   # phileggel/tauri-ci's Frontend, Backend and E2E, through the ci-* recipes of the justfile,
   # the application built on Windows, and the security audit when a lockfile changed, summed
   # up in `quality / Quality`: the check main requires and the release waits for. A pull
-  # request that changes only documents (`*.md`, `docs/`) skips them all.
+  # request that changes only documents (`*.md`, `docs/`) skips them all; on any other,
+  # Windows waits for the run of main, or for a run started by hand on its branch.
   quality:
-    uses: phileggel/tauri-ci/.github/workflows/quality.yml@3c20c5522347bddc6370ab6537c18b3b2ae9c967 # v0.6.4
+    uses: phileggel/tauri-ci/.github/workflows/quality.yml@d4e24aee4aa2877db7b14c2e4fec1143846d6241 # v0.7.1
     permissions:
       contents: read
     with:

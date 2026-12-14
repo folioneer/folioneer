@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   release:
-    uses: phileggel/tauri-ci/.github/workflows/release.yml@3c20c5522347bddc6370ab6537c18b3b2ae9c967 # v0.6.4
+    uses: phileggel/tauri-ci/.github/workflows/release.yml@d4e24aee4aa2877db7b14c2e4fec1143846d6241 # v0.7.1
     permissions:
       contents: write
       checks: read

@@ -51,10 +51,7 @@ jobs:
         shell: bash
         run: |
           echo "spec: \`$(git -C docs/spec rev-parse HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libdbus-1-dev
+      - uses: phileggel/tauri-ci/actions/setup-linux@d4e24aee4aa2877db7b14c2e4fec1143846d6241 # v0.7.1
       - name: Setup Rust
         # The version and its components: rust-toolchain.toml.
         shell: bash
