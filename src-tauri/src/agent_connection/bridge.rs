@@ -344,6 +344,7 @@ mod tests {
                 "record_free_shares",
                 "record_write_off",
                 "record_transfer",
+                "record_cash_transfer",
                 "record_fraction",
                 "record_share_exchange",
                 "record_interest",

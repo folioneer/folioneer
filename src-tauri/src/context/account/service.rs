@@ -22,6 +22,9 @@ use std::sync::Arc;
 use tracing::info;
 use uuid::Uuid;
 
+/// TRF-070 to TRF-075 — a cash transfer between two accounts.
+mod cash_transfer;
+
 /// Orchestrates business logic for the Account bounded context.
 pub struct AccountService {
     account_repo: Box<dyn AccountRepository>,
@@ -1901,122 +1904,6 @@ impl AccountService {
         TransferView::from_parts(transfer_id, &parts).ok_or(AccountError::TransferNotFound)
     }
 
-    /// TRF-070 to TRF-072A — records a cash transfer from one account to another: the
-    /// transfer out debits the sending account's cash, the transfer in credits the receiving
-    /// account's with the amount converted at the rate the caller resolved. Both accounts
-    /// are written together and `TransactionUpdated` published once; returns the two sides.
-    pub async fn record_cash_transfer(
-        &self,
-        from_account_id: &str,
-        to_account_id: &str,
-        figures: CashTransferFigures,
-    ) -> Result<Vec<Transaction>, AccountError> {
-        info!(target: BACKEND, from = %from_account_id, to = %to_account_id, "record_cash_transfer");
-        let transfer_id = Uuid::new_v4().to_string();
-        let sides = self
-            .place_cash_transfer(&transfer_id, from_account_id, to_account_id, figures)
-            .await?;
-        self.emit_transaction_updated();
-        Ok(sides)
-    }
-
-    /// TRF-074 — corrects the cash transfer `transfer_id` as one operation: its date, amount,
-    /// rate and note, checked again on the history without it; its sides keep their identity
-    /// and its accounts stay. An unknown transfer, one that lost a side (TRF-075A) and a
-    /// transfer of another asset are `TransferNotFound`.
-    pub async fn correct_cash_transfer(
-        &self,
-        transfer_id: &str,
-        figures: CashTransferFigures,
-    ) -> Result<Vec<Transaction>, AccountError> {
-        info!(target: BACKEND, transfer_id = %transfer_id, "correct_cash_transfer");
-        let (from, to) = self.cash_transfer_accounts(transfer_id).await?;
-        let sides = self
-            .place_cash_transfer(transfer_id, &from, &to, figures)
-            .await?;
-        self.emit_transaction_updated();
-        Ok(sides)
-    }
-
-    /// TRF-072B — what the receiving account would get from a cash transfer of `figures`,
-    /// with the checks of recording it (TRF-071 to TRF-073); nothing written or published.
-    /// The amount is `figures.received()`, which the staging places too: a preview and a
-    /// recording cannot differ.
-    pub async fn preview_cash_transfer(
-        &self,
-        from_account_id: &str,
-        to_account_id: &str,
-        figures: CashTransferFigures,
-    ) -> Result<i64, AccountError> {
-        let received = figures.received();
-        let transfer_id = Uuid::new_v4().to_string();
-        self.stage_cash_transfer(&transfer_id, from_account_id, to_account_id, figures)
-            .await?;
-        Ok(received)
-    }
-
-    /// TRF-072B — what the receiving account would get once the cash transfer `transfer_id`
-    /// is corrected to `figures`, with the checks of correcting it (TRF-074); nothing written
-    /// or published.
-    pub async fn preview_cash_transfer_correction(
-        &self,
-        transfer_id: &str,
-        figures: CashTransferFigures,
-    ) -> Result<i64, AccountError> {
-        let received = figures.received();
-        let (from, to) = self.cash_transfer_accounts(transfer_id).await?;
-        self.stage_cash_transfer(transfer_id, &from, &to, figures)
-            .await?;
-        Ok(received)
-    }
-
-    /// The sending and the receiving account of the cash transfer `transfer_id`; a transfer
-    /// unknown, left without a side or of another asset is not found (TRF-074).
-    pub async fn cash_transfer_accounts(
-        &self,
-        transfer_id: &str,
-    ) -> Result<(String, String), AccountError> {
-        let (from, to, asset_id) = self.transfer_sides(transfer_id).await?;
-        if !crate::core::cash::is_cash_asset(&asset_id) {
-            return Err(AccountError::TransferNotFound);
-        }
-        Ok((from, to))
-    }
-
-    /// Places the sides of the cash transfer `transfer_id` in both accounts from `figures`
-    /// (TRF-072, TRF-074) and writes both.
-    async fn place_cash_transfer(
-        &self,
-        transfer_id: &str,
-        from_account_id: &str,
-        to_account_id: &str,
-        figures: CashTransferFigures,
-    ) -> Result<Vec<Transaction>, AccountError> {
-        let mut staged = self
-            .stage_cash_transfer(transfer_id, from_account_id, to_account_id, figures)
-            .await?;
-        let mut written = vec![&mut staged.sending, &mut staged.receiving];
-        save_accounts(&*self.account_repo, &mut written).await?;
-        Ok(staged.parts)
-    }
-
-    /// Both accounts with the sides of the cash transfer `transfer_id` placed from
-    /// `figures`, checked and their cash replayed (TRF-071 to TRF-074), nothing written.
-    async fn stage_cash_transfer(
-        &self,
-        transfer_id: &str,
-        from_account_id: &str,
-        to_account_id: &str,
-        figures: CashTransferFigures,
-    ) -> Result<StagedTransfer, AccountError> {
-        if from_account_id == to_account_id {
-            return Err(AccountError::TransferToSameAccount);
-        }
-        let sending = load_account(&*self.account_repo, from_account_id).await?;
-        let receiving = load_account(&*self.account_repo, to_account_id).await?;
-        stage_cash_on(transfer_id, sending, receiving, figures)
-    }
-
     /// TRF-040 — removes every part of the transfer `transfer_id`, in every account holding
     /// one, together; a later transaction left short in the receiving account refuses it.
     pub async fn cancel_transfer(&self, transfer_id: &str) -> Result<(), AccountError> {
@@ -2545,67 +2432,6 @@ impl AccountService {
         self.emit_transaction_updated();
         Ok(Some(staged.parts))
     }
-}
-
-/// Both accounts, as loaded, with the sides of the cash transfer `transfer_id` placed from
-/// `figures`, checked and their cash replayed under the guard (TRF-071 to TRF-074), nothing
-/// written. A correction keeps each side's identity.
-fn stage_cash_on(
-    transfer_id: &str,
-    mut sending: Account,
-    mut receiving: Account,
-    figures: CashTransferFigures,
-) -> Result<StagedTransfer, AccountError> {
-    // PFL-033 — a transfer links two accounts of one profile.
-    if sending.profile_id != receiving.profile_id {
-        return Err(AccountError::TransferAcrossProfiles);
-    }
-    let received_amount = figures.received();
-    let CashTransferFigures {
-        date,
-        amount,
-        exchange_rate,
-        note,
-    } = figures;
-    // TRF-071 — the rate is named before what it would give the receiving account.
-    if exchange_rate <= 0 {
-        return Err(AccountError::ExchangeRateNotPositive);
-    }
-    Transaction::ensure_amount(exchange_rate)?;
-    if sending.currency == receiving.currency && exchange_rate != 1_000_000 {
-        return Err(AccountError::TransferRateNotOne);
-    }
-    let sending_before = sending.transactions.clone();
-    let receiving_before = receiving.transactions.clone();
-    let side = |account: &Account, kind: TransactionType, amount: i64, exchange_rate: i64| {
-        Transaction::new_cash_transfer_side(
-            account.id.clone(),
-            account.cash_asset_id(),
-            kind,
-            date.clone(),
-            amount,
-            exchange_rate,
-            note.clone(),
-            transfer_id.to_string(),
-        )
-    };
-    let sent = side(&sending, TransactionType::TransferOut, amount, 1_000_000)?;
-    // TRF-072 — the receiving account gets the amount, converted and rounded down.
-    let received = side(
-        &receiving,
-        TransactionType::TransferIn,
-        received_amount,
-        exchange_rate,
-    )?;
-    let sent = sending.place_cash_transfer_side(transfer_id, sent)?;
-    let received = receiving.place_cash_transfer_side(transfer_id, received)?;
-    Ok(StagedTransfer {
-        parts: vec![sent, received],
-        sending,
-        receiving,
-        sending_before,
-        receiving_before,
-    })
 }
 
 /// Both accounts, as loaded, with the parts of `transfer_id` placed from `figures`, checked
@@ -3819,6 +3645,14 @@ pub trait AccountServiceContract: Send + Sync {
         to_account_id: &str,
         figures: CashTransferFigures,
     ) -> StdResult<Vec<Transaction>, AccountError>;
+    /// See [`AccountService::record_cash_transfer_by_agent`].
+    async fn record_cash_transfer_by_agent(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+        mark: &AgentRecording,
+    ) -> StdResult<Vec<Transaction>, AccountError>;
     /// See [`AccountService::correct_cash_transfer`].
     async fn correct_cash_transfer(
         &self,
@@ -3831,13 +3665,13 @@ pub trait AccountServiceContract: Send + Sync {
         from_account_id: &str,
         to_account_id: &str,
         figures: CashTransferFigures,
-    ) -> StdResult<i64, AccountError>;
+    ) -> StdResult<TransferPreview, AccountError>;
     /// See [`AccountService::preview_cash_transfer_correction`].
     async fn preview_cash_transfer_correction(
         &self,
         transfer_id: &str,
         figures: CashTransferFigures,
-    ) -> StdResult<i64, AccountError>;
+    ) -> StdResult<TransferPreview, AccountError>;
     /// See [`AccountService::cash_transfer_accounts`].
     async fn cash_transfer_accounts(
         &self,
@@ -4643,6 +4477,23 @@ impl AccountServiceContract for AccountService {
         AccountService::record_cash_transfer(self, from_account_id, to_account_id, figures).await
     }
 
+    async fn record_cash_transfer_by_agent(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+        mark: &AgentRecording,
+    ) -> StdResult<Vec<Transaction>, AccountError> {
+        AccountService::record_cash_transfer_by_agent(
+            self,
+            from_account_id,
+            to_account_id,
+            figures,
+            mark,
+        )
+        .await
+    }
+
     async fn correct_cash_transfer(
         &self,
         transfer_id: &str,
@@ -4656,7 +4507,7 @@ impl AccountServiceContract for AccountService {
         from_account_id: &str,
         to_account_id: &str,
         figures: CashTransferFigures,
-    ) -> StdResult<i64, AccountError> {
+    ) -> StdResult<TransferPreview, AccountError> {
         AccountService::preview_cash_transfer(self, from_account_id, to_account_id, figures).await
     }
 
@@ -4664,7 +4515,7 @@ impl AccountServiceContract for AccountService {
         &self,
         transfer_id: &str,
         figures: CashTransferFigures,
-    ) -> StdResult<i64, AccountError> {
+    ) -> StdResult<TransferPreview, AccountError> {
         AccountService::preview_cash_transfer_correction(self, transfer_id, figures).await
     }
 

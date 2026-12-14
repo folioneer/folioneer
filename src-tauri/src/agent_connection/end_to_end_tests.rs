@@ -111,7 +111,7 @@ async fn application_on_bus(data_dir: &Path) -> (Arc<AgentGate>, EventReceiver) 
 struct OnBus {
     gate: Arc<AgentGate>,
     window: EventReceiver,
-    recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase,
+    pub(super) recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase,
     pool: sqlx::SqlitePool,
 }
 
@@ -860,7 +860,7 @@ pub(super) struct Workbench {
     pub(super) connections: Arc<AgentConnections>,
     pub(super) accounts: Arc<crate::context::account::AccountService>,
     assets: Arc<crate::context::asset::AssetService>,
-    recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase,
+    pub(super) recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase,
     /// The window's transfer, which the owner's answer to a replacement records through.
     transfers: crate::use_cases::transfer::TransferUseCase,
     /// The portfolio's database, for a test that makes it unreadable.
@@ -7051,7 +7051,7 @@ async fn agt_072_the_cash_of_an_account_built_from_opening_balances_is_previewed
 }
 
 // AGT-072 — a preview gives the refusal the real call gives, for each kind; a tool it does
-// not preview is refused, naming the four.
+// not preview is refused, naming those it does.
 #[tokio::test]
 async fn agt_072_a_preview_gives_the_refusal_of_the_real_call() {
     let data_dir = tempfile::tempdir().expect("tempdir");
@@ -7803,10 +7803,15 @@ async fn replacement_waiting(
 
 /// An account of `name` in euros, created as the window creates it.
 async fn euro_account(bench: &Workbench, name: &str) -> String {
+    account_in(bench, name, "EUR").await
+}
+
+/// An account of `name` in `currency`, created as the window creates it.
+pub(super) async fn account_in(bench: &Workbench, name: &str, currency: &str) -> String {
     let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
-        .create(name.to_string(), String::new(), "EUR".to_string(), false)
+        .create(name.to_string(), String::new(), currency.to_string(), false)
         .await
         .expect("account")
         .id
