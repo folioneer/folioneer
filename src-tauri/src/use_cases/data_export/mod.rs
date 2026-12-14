@@ -1,7 +1,7 @@
 //! Data export (EXP): every account, asset, transaction and price written as CSV or JSON in
 //! a documented format the account import reads back.
 
-/// Tauri command handler (`export_portfolio`).
+/// Tauri command handlers (`pick_export_folder`, `export_portfolio`).
 #[cfg(feature = "app")]
 pub mod api;
 /// Flat wire-facing error enum (`DataExportError`).

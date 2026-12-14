@@ -20,6 +20,7 @@ use crate::demo::guard::allowed_while_open;
 use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
 use crate::refused_start;
 use crate::shared::infrastructure::container::AppContainer;
+use crate::shared::infrastructure::picked_path::PickedPaths;
 use crate::shared::infrastructure::scheduler::platform_scheduler;
 use crate::shared::infrastructure::window_lock::WindowLock;
 use crate::use_cases::account_creation::AccountCreationUseCase;
@@ -105,6 +106,8 @@ pub fn run() {
             crate::initialize_tracing(&dirs.log_dir)?;
             tracing::info!(target: BACKEND, "Initializing application backend");
             tracing::trace!(target: BACKEND, data_dir = ?dirs.local_data_dir, log_dir = ?dirs.log_dir, "Application directories");
+            // BAK-029 — a start refused picks a backup file too.
+            app_handle.manage(PickedPaths::default());
             // REP — before the portfolio is opened: the report needs none of it.
             app_handle.manage(Arc::new(problem_report::of_this_computer(&dirs.log_dir)));
 

@@ -5,6 +5,8 @@
 use super::DailyFetchScheduler;
 use anyhow::Context;
 use async_trait::async_trait;
+use std::io::Write;
+use std::path::Path;
 use std::process::Command;
 
 /// Scheduled Task name used for the `/TN` argument.
@@ -74,13 +76,19 @@ pub fn task_definition_file(xml: &str) -> Vec<u8> {
 /// Production [`DailyFetchScheduler`] backed by `schtasks.exe` (SPF-017).
 pub struct WindowsTaskScheduler;
 
+/// Writes `content` to a file that is not there yet: neither a file nor a link put at `path`
+/// is written through.
+fn write_new(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    std::fs::File::create_new(path)?.write_all(content)
+}
+
 /// Registers `task_name` to run `exe_path` daily at `trigger_time`, from its definition
-/// written to a file of the temporary folder, removed once registered.
+/// written to a new file of the temporary folder, removed once registered.
 fn register_blocking(task_name: &str, trigger_time: &str, exe_path: &str) -> anyhow::Result<()> {
-    let xml_path = std::env::temp_dir().join(format!("{task_name}-{}.xml", std::process::id()));
-    std::fs::write(
+    let xml_path = std::env::temp_dir().join(format!("{task_name}-{}.xml", uuid::Uuid::new_v4()));
+    write_new(
         &xml_path,
-        task_definition_file(&task_definition_xml(trigger_time, exe_path)),
+        &task_definition_file(&task_definition_xml(trigger_time, exe_path)),
     )
     .context("failed to write the task definition")?;
     let status = Command::new("schtasks")
@@ -200,6 +208,18 @@ mod tests {
             .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
             .collect();
         assert_eq!(String::from_utf16(&units).expect("utf-16"), "<Task/>");
+    }
+
+    // SPF-017 — a file already at the path is left as it is, and nothing is registered from it.
+    #[test]
+    fn the_definition_is_written_to_a_new_file_alone() {
+        let folder = tempfile::tempdir().expect("folder");
+        let path = folder.path().join("task.xml");
+        write_new(&path, b"definition").expect("written");
+        let refused = write_new(&path, b"other").expect_err("refused");
+        assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
+        let kept = std::fs::read(&path).expect("read");
+        assert_eq!(kept, b"definition");
     }
 
     // SPF-017 / SPF-022 / SPF-025 — on Windows, the task registered is read back from the Task

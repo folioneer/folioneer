@@ -1474,8 +1474,15 @@ async getFirstSteps() : Promise<FirstSteps> {
     return await TAURI_INVOKE("get_first_steps");
 },
 /**
- * EXP-010 to EXP-016 — writes every account, asset, transaction and price into `folder`,
- * as CSV or JSON, and says where and how much.
+ * EXP-010, BAK-012 — the system's picker opened for the folder an export or a backup is written
+ * into: its path, or none when the user closes it. Only a folder picked here is written into.
+ */
+async pickExportFolder() : Promise<string | null> {
+    return await TAURI_INVOKE("pick_export_folder");
+},
+/**
+ * EXP-010 to EXP-016 — writes every account, asset, transaction and price into `folder`, the
+ * last one picked, as CSV or JSON, and says where and how much.
  */
 async exportPortfolio(format: ExportFormat, folder: string) : Promise<Result<ExportReport, DataExportError>> {
     try {
@@ -1486,7 +1493,14 @@ async exportPortfolio(format: ExportFormat, folder: string) : Promise<Result<Exp
 }
 },
 /**
- * BAK-010 to BAK-013 — saves the whole portfolio to one file in `folder`.
+ * BAK-020, BAK-029 — the system's picker opened for the backup file to restore, its kind named
+ * `kind`: its path, or none when the user closes it. Only a file picked here is read.
+ */
+async pickBackupFile(kind: string) : Promise<string | null> {
+    return await TAURI_INVOKE("pick_backup_file", { kind });
+},
+/**
+ * BAK-010 to BAK-013 — saves the whole portfolio to one file in `folder`, the last one picked.
  */
 async saveBackup(folder: string) : Promise<Result<BackupReport, BackupError>> {
     try {
@@ -1785,9 +1799,9 @@ event: "event"
 
 /** user-defined constants **/
 
-export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
+export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 
 /** user-defined types **/
 
@@ -3158,7 +3172,7 @@ problem: KindProblem }
  */
 export type BackupError = 
 /**
- * BAK-013 — the chosen folder does not exist or is not a folder.
+ * BAK-013 — the chosen folder does not exist, is not a folder, or is not the one picked.
  */
 { code: "FolderUnavailable" } | 
 /**
@@ -3166,8 +3180,8 @@ export type BackupError =
  */
 { code: "WriteFailed" } | 
 /**
- * BAK-022 — what is restored cannot be read, is not a whole portfolio, or cannot be
- * brought up to date.
+ * BAK-022 — what is restored cannot be read, is not a whole portfolio, cannot be brought
+ * up to date, or is a file the user did not pick.
  */
 { code: "Unreadable" } | 
 /**
@@ -3895,7 +3909,7 @@ export type CurrencyRateSource =
  */
 export type DataExportError = 
 /**
- * EXP-015 — the chosen folder does not exist or is not a folder.
+ * EXP-015 — the chosen folder does not exist, is not a folder, or is not the one picked.
  */
 { code: "FolderUnavailable" } | 
 /**

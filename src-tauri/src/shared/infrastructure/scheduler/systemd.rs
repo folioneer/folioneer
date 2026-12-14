@@ -16,9 +16,22 @@ pub const UNIT_NAME: &str = "folioneer-fetch";
 /// schedule starts — the executable, or the AppImage file of an AppImage run (SPF-017);
 /// the unit invokes it with `--scheduled-fetch` (SPF-020).
 pub fn service_unit_content(exe_path: &str) -> String {
+    let command = quoted(exe_path);
     format!(
-        "[Unit]\nDescription=Folioneer scheduled price download\n\n[Service]\nType=oneshot\nExecStart={exe_path} --scheduled-fetch\n"
+        "[Unit]\nDescription=Folioneer scheduled price download\n\n[Service]\nType=oneshot\nExecStart={command} --scheduled-fetch\n"
     )
+}
+
+/// `path` as one word of an `ExecStart=` line: quoted, with what systemd reads in a path
+/// (`\`, `"`, the `%` specifiers) written as text; a `$` is none of them, in the
+/// program's path. systemd itself refuses to start a program whose path holds a quote or a
+/// backslash.
+fn quoted(path: &str) -> String {
+    let path = path
+        .replace('\\', r"\\")
+        .replace('"', r#"\""#)
+        .replace('%', "%%");
+    format!("\"{path}\"")
 }
 
 /// Generates the `folioneer-fetch.timer` unit content. `OnCalendar` encodes
@@ -209,9 +222,29 @@ mod tests {
     fn service_unit_content_invokes_executable_with_scheduled_fetch_flag() {
         let content = service_unit_content("/opt/folioneer/folioneer");
         assert!(
-            content.contains("ExecStart=/opt/folioneer/folioneer --scheduled-fetch"),
+            content.contains("ExecStart=\"/opt/folioneer/folioneer\" --scheduled-fetch\n"),
             "must invoke the executable headlessly, got:\n{content}"
         );
+    }
+
+    // SPF-017 — a path systemd would split or expand is written so it starts that very file.
+    #[test]
+    fn service_unit_content_keeps_a_path_whole() {
+        for (path, written) in [
+            (
+                "/home/ana/My apps/folioneer",
+                "\"/home/ana/My apps/folioneer\"",
+            ),
+            ("/opt/100%h/folioneer", "\"/opt/100%%h/folioneer\""),
+            ("/opt/a$HOME/folioneer", "\"/opt/a$HOME/folioneer\""),
+            (r#"/opt/a"b\c/folioneer"#, r#""/opt/a\"b\\c/folioneer""#),
+        ] {
+            let content = service_unit_content(path);
+            assert!(
+                content.contains(&format!("ExecStart={written} --scheduled-fetch\n")),
+                "got:\n{content}"
+            );
+        }
     }
 
     // A different trigger time is reflected verbatim (re-registration on time change, SPF-012).

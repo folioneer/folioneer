@@ -912,10 +912,10 @@ impl AgentTools {
     /// window is told.
     async fn add_account(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
         let name = kept_text(arguments, "name", ACCOUNT_TEXT_LENGTH)?;
-        let currency = text(arguments, "currency")?.to_string();
+        let currency = kept_text(arguments, "currency", ACCOUNT_TEXT_LENGTH)?;
         let bank_name = optional_kept_text(arguments, "bank", ACCOUNT_TEXT_LENGTH)?;
-        let country = optional_text(arguments, "country")?;
-        let wrapper = optional_text(arguments, "wrapper")?;
+        let country = optional_kept_text(arguments, "country", ACCOUNT_TEXT_LENGTH)?;
+        let wrapper = optional_kept_text(arguments, "wrapper", ACCOUNT_TEXT_LENGTH)?;
         let management_fees = optional_flag(arguments, "management_fees")?;
         if !granted.may_record_one_more() {
             return Err(session_limit_reached());

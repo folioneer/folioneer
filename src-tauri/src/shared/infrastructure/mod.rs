@@ -13,6 +13,9 @@ pub mod http;
 /// Opens a link with the browser or the email program.
 #[cfg(feature = "app")]
 pub mod link_opener;
+/// What the user picked in the system's picker, the only paths a command takes.
+#[cfg(feature = "app")]
+pub mod picked_path;
 /// Daily fetch scheduler abstraction + platform adapters (SPF-012, SPF-017).
 pub mod scheduler;
 /// Unit of work — one transaction across bounded contexts (ADR-006, B26).

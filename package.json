@@ -29,7 +29,6 @@
     "@headlessui/react": "^2.2.9",
     "@tanstack/react-router": "^1.171.0",
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-dialog": "^2.9.0",
     "fuse.js": "^7.5.0",
     "i18next": "^27.2.11",
     "lucide-react": "^1.89.0",

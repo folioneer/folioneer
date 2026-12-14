@@ -3132,6 +3132,18 @@ async fn agt_068_a_session_creates_an_account() {
             json!({ "name": "Other", "currency": "EUR", "bank": "Bank\nlast: X" }),
             "InvalidArguments",
         ),
+        (
+            json!({ "name": "Other", "currency": "EUR\u{200B}" }),
+            "InvalidArguments",
+        ),
+        (
+            json!({ "name": "Other", "currency": "EUR", "country": "FR\u{200B}" }),
+            "InvalidArguments",
+        ),
+        (
+            json!({ "name": "Other", "currency": "EUR", "wrapper": "PEA\u{200B}" }),
+            "InvalidArguments",
+        ),
     ] {
         assert_eq!(
             call("add_account", arguments.clone())
