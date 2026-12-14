@@ -1,7 +1,7 @@
 # Contract — Demo Portfolio
 
 > Domain: `demo` (beside the contexts, as `agent_connection` — opens an invented portfolio, read-only, in place of the user's)
-> Last updated by: `demo-portfolio` spec (DEM-010 to DEM-032A), `account` spec (ACC-041A), `problem-report` spec (REP-011)
+> Last updated by: `demo-portfolio` spec (DEM-010 to DEM-032A), `account` spec (ACC-041A), `problem-report` spec (REP-011), `update` spec (UPD-047)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`.
 
@@ -74,6 +74,7 @@ enum DemoRefusal {
 
 ## Changelog
 
+- 2026-12-14 — #1125 (UPD-047): `get_restored_at_start` and `forget_restored_at_start` are still answered in the demo.
 - 2026-12-13 — #1031 (REP-011): the three commands of the problem report are answered while the demo is open.
 - 2026-12-13 — #508 (DEM-016, DEM-022): `get_kept_copies` is answered while the demo is open; `save_backup`, `compare_restore` and `restore_portfolio` are refused.
 - 2026-12-12 — #1080: the settings still answered no longer name sync. No signature changed.
