@@ -42,6 +42,8 @@ pub struct FractionByName {
     pub cash: i64,
     /// The operation group it joins, if any (FRA-013).
     pub operation_group_id: Option<String>,
+    /// The operation it names instead of a group, if any: the id of its line (FRA-013A).
+    pub operation_id: Option<String>,
     /// Optional note.
     pub note: Option<String>,
 }
@@ -236,7 +238,7 @@ impl HoldingTransactionUseCase {
             quantity: typed.quantity,
             cash: typed.cash,
             operation_group_id: typed.operation_group_id,
-            operation_id: None,
+            operation_id: typed.operation_id,
             note: typed.note,
         };
         Ok((found, entry))

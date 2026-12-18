@@ -111,10 +111,12 @@ as `record_share_exchange`'s preview gives it.
 AGT-065D. Title: "Record a fraction sold for cash". Input: `account` and `asset`, named as a
 recording names them (AGT-044); `quantity`, the fraction, below one share; `cash`, the cash
 credited in the account's currency; `date`, the day it was paid, today when omitted;
-`operation_group_id`, the
-operation it joins, as `list_transactions` gives it; `note` — all but the first four
-optional. Answer: `{"status": "recorded", "transaction", "account", "currency", "asset"}`.
-Previewed (AGT-072): `{"status": "previewed", "fraction", "account", "currency", "asset"}`.
+`operation_group_id`, the operation it joins, as `list_transactions` gives it, or instead
+`operation_id`, the operation it belongs to, named by the id of its line — a split's, free
+shares' or a share exchange's received side (FRA-013A), which takes the Fraction's group
+(FRA-013B); `note` — all but the first four optional. Answer: `{"status": "recorded", "transaction", "account", "currency", "asset"}`.
+Previewed (AGT-072): `{"status": "previewed", "fraction", "account", "currency", "asset"}`,
+the operation named given no group (FRA-025A).
 `correct_recording` takes a Fraction's `date`, `note`, `quantity` and a `price` or a `total`, its cash; a
 new quantity alone leaves the cash as recorded (FRA-030).
 

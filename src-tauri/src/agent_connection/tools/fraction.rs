@@ -153,6 +153,7 @@ fn fraction_by_name(arguments: &Value) -> Result<FractionByName, Refusal> {
         quantity: required_quantity(arguments, "quantity")?,
         cash: amount(arguments, "cash")?,
         operation_group_id: optional_text(arguments, "operation_group_id")?,
+        operation_id: optional_text(arguments, "operation_id")?,
         note: note(arguments)?,
     })
 }
