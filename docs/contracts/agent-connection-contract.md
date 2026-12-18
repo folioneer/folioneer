@@ -196,6 +196,7 @@ The mark of a transaction an AI agent recorded (AGT-045) reaches the window in t
 
 ## Changelog
 
+- 2026-12-18 — #1010: the tool `record_fraction` (AGT-065D) and its preview take `operation_id`, the operation a Fraction names by the id of its line (FRA-013A); the window's `FractionDTO.operation_id` already carried it. No command, type or error changed.
 - 2026-12-14 — #885: the tool `record_cash_transfer` (AGT-065E to AGT-065H) is no Tauri command; its two sides reach the window as `AgentSession.recordings` and `transactions_recorded` count them. No command, type or error changes.
 - 2026-12-13 — #508 (BAK-027): a restore ends every session and waiting request. No command or type changed.
 - 2026-11-30 — #884: the tool `record_fraction` (AGT-065D), the `fraction` of `record_split` and `record_free_shares` (AGT-063A) and the spin-off and `fraction` of `record_share_exchange` (AGT-065C) are no Tauri command; their lines reach the window as `AgentSession.recordings` and `transactions_recorded` count them. No command, type or error changes.

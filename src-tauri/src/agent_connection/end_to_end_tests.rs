@@ -3641,6 +3641,162 @@ async fn agt_055_a_fraction_corrected_by_its_quantity_keeps_its_cash() {
     );
 }
 
+// AGT-065D / AGT-S7, AGT-S8 — a Fraction recorded alone names its operation by the id of its
+// line: previewed (FRA-025A), then recorded, it shares a new group with free shares the owner
+// typed (FRA-013B, AGT-046); an operation of another asset, or both a group and an operation,
+// is refused as the window refuses it (FRA-013A).
+#[tokio::test]
+async fn agt_065d_a_fraction_names_its_operation() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let call = |tool: &'static str, arguments: Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move { tools.call(granted, tool, &arguments).await }
+    };
+    call(
+        "record_deposit",
+        json!({ "account": "PEA", "amount": 2000, "date": "2019-01-15" }),
+    )
+    .await
+    .expect("deposited");
+    let bought = call(
+        "record_purchase",
+        json!({ "account": "PEA", "asset": "CW8", "quantity": 25, "price": 50, "date": "2019-03-01" }),
+    )
+    .await
+    .expect("bought");
+    let (account_id, asset_id) = (
+        bought["transaction"]["account_id"]
+            .as_str()
+            .expect("an account")
+            .to_string(),
+        bought["transaction"]["asset_id"]
+            .as_str()
+            .expect("an asset")
+            .to_string(),
+    );
+    // The owner types 2.5 free shares in the window: their line carries no group.
+    let free = bench
+        .recorder
+        .record_free_shares(
+            &account_id,
+            asset_id,
+            "2019-06-12".into(),
+            250_000_000,
+            None,
+        )
+        .await
+        .expect("typed by the owner");
+    assert_eq!(free.operation_group_id, None);
+
+    let fraction = json!({ "account": "PEA", "asset": "CW8", "quantity": "0.5", "cash": "18.40",
+        "date": "2019-07-03", "operation_id": free.id.clone() });
+    let previewed = call(
+        "preview_recording",
+        json!({ "tool": "record_fraction", "arguments": fraction.clone() }),
+    )
+    .await
+    .expect("previewed");
+    assert_eq!(previewed["fraction"]["quantity"], "0.5");
+    assert_eq!(
+        previewed["fraction"]["held_after"], "27",
+        "25 bought, 2.5 free, 0.5 sold"
+    );
+    let untouched = call(
+        "list_transactions",
+        json!({ "account": "PEA", "transaction_type": "FreeShares" }),
+    )
+    .await
+    .expect("listed");
+    assert!(
+        untouched["transactions"][0]["operation_group_id"].is_null(),
+        "a preview gives the operation no group"
+    );
+    // AGT-065D — an operation left `null` is none.
+    let alone = call(
+        "preview_recording",
+        json!({ "tool": "record_fraction", "arguments": { "account": "PEA", "asset": "CW8",
+            "quantity": "0.5", "cash": "18.40", "date": "2019-07-03", "operation_id": null } }),
+    )
+    .await
+    .expect("previewed with no operation");
+    assert_eq!(alone["fraction"]["quantity"], "0.5");
+    let recorded = call("record_fraction", fraction).await.expect("recorded");
+    let group = recorded["transaction"]["operation_group_id"].clone();
+    assert!(group.is_string(), "a new group, given to both");
+    let listed = call(
+        "list_transactions",
+        json!({ "account": "PEA", "transaction_type": "FreeShares" }),
+    )
+    .await
+    .expect("listed");
+    assert_eq!(listed["transactions"][0]["operation_group_id"], group);
+    // AGT-S7 — 27 shares held, 18.40 more cash, the Fraction marked as the agent's.
+    let account = call(
+        "preview_recording",
+        json!({ "tool": "record_deposit",
+            "arguments": { "account": "PEA", "amount": 1, "date": "2019-07-04" } }),
+    )
+    .await
+    .expect("previewed");
+    assert_eq!(account["before"]["holdings"][0]["quantity"], "27");
+    assert_eq!(account["before"]["cash"], "768.4", "2000 - 25 × 50 + 18.40");
+    let fractions = call(
+        "list_transactions",
+        json!({ "account": "PEA", "transaction_type": "Fraction" }),
+    )
+    .await
+    .expect("listed");
+    assert_eq!(fractions["transactions"][0]["recorded_by"]["by"], "session");
+
+    // AGT-S8 — an operation of another asset; both a group and an operation.
+    call(
+        "add_asset",
+        json!({ "name": "Ardent", "reference": "ARD", "currency": "EUR", "kind": "Custom" }),
+    )
+    .await
+    .expect("added");
+    call(
+        "record_purchase",
+        json!({ "account": "PEA", "asset": "ARD", "quantity": 1, "price": 100, "date": "2019-03-01" }),
+    )
+    .await
+    .expect("bought another");
+    for (arguments, code, sentence) in [
+        (
+            json!({ "account": "PEA", "asset": "ARD", "quantity": "0.5", "cash": "5",
+                "date": "2019-07-03", "operation_id": free.id.clone() }),
+            "FractionOperationOfAnotherAsset",
+            "another asset",
+        ),
+        (
+            json!({ "account": "PEA", "asset": "CW8", "quantity": "0.5", "cash": "5",
+                "date": "2019-07-03", "operation_id": free.id.clone(), "operation_group_id": "g" }),
+            "FractionGroupAndOperation",
+            "not both",
+        ),
+        (
+            json!({ "account": "PEA", "asset": "CW8", "quantity": "0.5", "cash": "5",
+                "date": "2019-07-03", "operation_id": "no-such-line" }),
+            "FractionOperationNotFound",
+            "not found",
+        ),
+        (
+            json!({ "account": "PEA", "asset": "CW8", "quantity": "0.5", "cash": "5",
+                "date": "2019-07-03", "operation_id": bought["transaction"]["id"].clone() }),
+            "FractionOperationOfAnotherType",
+            "split",
+        ),
+    ] {
+        let refused = call("record_fraction", arguments)
+            .await
+            .expect_err("refused");
+        assert_eq!(refused.code, code);
+        assert!(refused.message.contains(sentence), "{}", refused.message);
+    }
+}
+
 // AGT-053 / AGT-065C — the owner's removal of a session's recordings counts each part of an
 // exchange and its Fraction removed, though the first removal of a part takes the others.
 #[tokio::test]

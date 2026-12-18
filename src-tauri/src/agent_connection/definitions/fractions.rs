@@ -8,7 +8,7 @@ pub(super) fn record_fraction() -> ToolDefinition {
         name: "record_fraction",
         title: "Record a fraction sold for cash",
         only_reads: false,
-        description: "Record a fraction of a share of an asset held in an account, sold for cash by the broker after a split, free shares or an exchange: the fraction leaves at its cost, the cash is credited in the account's currency and the rest is realized. Give operation_group_id, as list_transactions shows it, to join the operation it came from; record it with record_split, record_free_shares or record_share_exchange (fraction) when recording the operation itself. The recording follows the application's rules and is marked as recorded by this agent.",
+        description: "Record a fraction of a share of an asset held in an account, sold for cash by the broker after a split, free shares or an exchange: the fraction leaves at its cost, the cash is credited in the account's currency and the rest is realized. Give the operation it came from: operation_id, the id of that split's, free shares' or share exchange's received line as list_transactions shows it, or operation_group_id, its group — not both; record it with record_split, record_free_shares or record_share_exchange (fraction) when recording the operation itself. The recording follows the application's rules and is marked as recorded by this agent.",
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -18,6 +18,7 @@ pub(super) fn record_fraction() -> ToolDefinition {
                 "cash": { "type": ["string", "number"], "description": "The cash credited for it, in the account's currency." },
                 "date": { "type": "string", "description": "The day it was paid, YYYY-MM-DD, today or earlier. Default: today." },
                 "operation_group_id": { "type": "string", "description": "The operation it joins, as list_transactions gives it. Default: none." },
+                "operation_id": { "type": "string", "description": "The operation it belongs to: the id of a split's, free shares' or share exchange's received line, as list_transactions gives it, instead of operation_group_id. Default: none." },
                 "note": { "type": "string", "description": "A note kept with the transaction." }
             },
             "required": ["account", "asset", "quantity", "cash"],
