@@ -1,11 +1,11 @@
 # Contract — AI Agent Connection
 
 > Domain: `agent-connection`
-> Last updated by: agent-connection (AGT-022–036, AGT-039, AGT-045, AGT-052–054, AGT-064, AGT-081, AGT-082, AGT-084, AGT-088, AGT-091, AGT-103–106) — `financial-asset-transaction` (TRX-024B), `fx-rate` (FXR-103), `backup` (BAK-027)
+> Last updated by: agent-connection (AGT-022–036, AGT-039, AGT-045, AGT-052–054, AGT-064, AGT-081, AGT-082, AGT-084, AGT-088, AGT-091, AGT-096, AGT-103–106) — `financial-asset-transaction` (TRX-024B), `fx-rate` (FXR-103), `backup` (BAK-027)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object; a variant with fields carries them beside `code`, as `TransactionNotRemoved { reason }` does. The FE matches on `code`.
 >
-> This contract covers the commands between the window and the core. The bridge, the channel and the tools (AGT-010–021, AGT-037, AGT-038, AGT-040–044, AGT-046–051, AGT-060–063, AGT-063A, AGT-065A, AGT-065B, AGT-065C, AGT-065D, AGT-065E to AGT-065H, AGT-070, AGT-071, AGT-075, AGT-076, AGT-077, AGT-080, AGT-087, AGT-090, AGT-093, AGT-100–106) and the tools of AGT-064 and AGT-068 are not Tauri commands — what the window shows of an added asset is `AgentSession.assets_added` and `last_asset` here, of a created account `accounts_added` and `last_account`; what an AI agent, the bridge and the application exchange — the tools' refusal codes included — is described by the spec.
+> This contract covers the commands between the window and the core. The bridge, the channel and the tools (AGT-010–021, AGT-037, AGT-038, AGT-040–044, AGT-046–051, AGT-060–063, AGT-063A, AGT-065A, AGT-065B, AGT-065C, AGT-065D, AGT-065E to AGT-065H, AGT-070, AGT-071, AGT-075, AGT-076, AGT-077, AGT-080, AGT-087, AGT-090, AGT-093, AGT-097, AGT-100–106) and the tools of AGT-064 and AGT-068 are not Tauri commands — what the window shows of an added asset is `AgentSession.assets_added` and `last_asset` here, of a created account `accounts_added` and `last_account`; what an AI agent, the bridge and the application exchange — the tools' refusal codes included — is described by the spec.
 
 ---
 
@@ -27,7 +27,7 @@
 - `answer_agent_connection` — AGT-032; a yes fixes the session's profile, the one in use at that moment (AGT-100). `ConnectionRequestGone`: the request was already answered, or its AI agent client went away (AGT-030).
 - `answer_removal_request` — AGT-081. Removes the transaction through the deletion of the window (TRX-034) when `remove`, or refuses; either way the AI agent that asked is told (AGT-080) and the request is gone. `RemovalRequestGone`: the request was already answered, or its session ended (AGT-082). `TransactionNotRemoved`: a yes removed nothing, and the transaction stays — `reason` is the code the AI agent is given: `TransactionChanged` (it no longer stands as the owner was shown it), `TransactionNotFound` (deleted meanwhile), or the deletion's own code (a later transaction depends on it). `DatabaseError`: the portfolio could not be read or written; the request is gone all the same.
 - `answer_change_request` — AGT-088. Changes the transaction through the correction of the window (TRX-031), with what the AI agent asked, when `change`, or refuses; either way the AI agent that asked is told (AGT-087) and the request is gone. `ChangeRequestGone`: the request was already answered, or its session ended (AGT-082). `TransactionNotChanged`: a yes changed nothing, and the transaction stays as it was — `reason` is the code the AI agent is given: `TransactionChanged` (it no longer stands as the owner was shown it), `TransactionNotFound` (deleted meanwhile), or the correction's own code. `DatabaseError`: the portfolio could not be read or written; the request is gone all the same.
-- `answer_replacement_request` — AGT-091. Removes the four transactions and records the transfer in one write when `replace`, or refuses; either way the AI agent that asked is told (AGT-090) and the request is gone. `ReplacementRequestGone`: the request was already answered, or its session ended (AGT-082). `TransactionsNotReplaced`: a yes replaced nothing, and the four stay as they were — `reason` is the code the AI agent is given: `TransactionChanged` (one no longer stands as the owner was shown it), `TransactionNotFound` (one deleted meanwhile), or the transfer's own code. `DatabaseError`: the portfolio could not be read or written; nothing was replaced, and the request is gone all the same.
+- `answer_replacement_request` — AGT-091. Removes the four transactions and records the transfer, or the withdrawal and the deposit and records the cash transfer (AGT-096), in one write when `replace`, or refuses; either way the AI agent that asked is told (AGT-090) and the request is gone. `ReplacementRequestGone`: the request was already answered, or its session ended (AGT-082). `TransactionsNotReplaced`: a yes replaced nothing, and the four or the two stay as they were — `reason` is the code the AI agent is given: `TransactionChanged` (one of them no longer stands as the owner was shown it), `TransactionNotFound` (one deleted meanwhile), or the transfer's own code — for a cash transfer, TRF-071 to TRF-073's (AGT-095). `DatabaseError`: the portfolio could not be read or written; nothing was replaced, and the request is gone all the same.
 - `disconnect_agent` — AGT-034. `SessionAlreadyEnded`: the AI agent already left or was disconnected.
 - `remove_agent_recordings` — AGT-053. Removes every transaction the session recorded and that still exists, and nothing else. `SessionAlreadyEnded`: the session is no longer connected, and nothing was removed. `DatabaseError`: what it recorded could not be read, or a removal could not be saved; what was removed before the failure stays removed, and the state says what is left.
 
@@ -102,14 +102,21 @@ struct ChangeRequest {
     moved: Vec<ShownValue>,        // the values the change moves, in the order they are shown (AGT-088)
 }
 
-// AGT-090 / AGT-091 — an agent asking the owner to replace four transactions the owner typed with a transfer.
+// AGT-090 / AGT-091 — an agent asking the owner to replace four transactions the owner typed with a transfer;
+// AGT-096 — or a withdrawal and a deposit with a cash transfer.
 struct ReplacementRequest {
     id: u32,                             // shares one rising order with the removal and change requests' ids
     session: u32,                        // the `AgentSession.id` that asks
     client: String,                      // the agent's name, cleaned (AGT-037)
     asked_at: String,                    // RFC 3339, this computer's time
-    transactions: Vec<ReplacedShown>, // the four as they stood when the agent asked: the sale, the withdrawal, the deposit, the purchase
-    transfer: TransferShown,          // the transfer recorded in their place
+    transactions: Vec<ReplacedShown>, // as they stood when the agent asked: the sale, the withdrawal, the deposit, the purchase; or the withdrawal, the deposit (AGT-096)
+    transfer: ReplacedWith,           // what is recorded in their place
+}
+
+// AGT-091 / AGT-096 — what a replacement records; serialized with its `kind`.
+enum ReplacedWith {
+    Transfer(TransferShown),         // kind "Transfer": the four's transfer (AGT-091)
+    CashTransfer(CashTransferShown), // kind "CashTransfer": the cash transfer of a withdrawal and a deposit (AGT-096)
 }
 
 // AGT-092 — one of the four a replacement removes, with what it moved, signed.
@@ -134,6 +141,18 @@ struct TransferShown {
     exchange_rate: Option<i64>,   // micro-units; None between accounts of one currency
     converted_cost: Option<i64>,  // micro-units, in `to_currency`; None between accounts of one currency
     to_currency: String,          // the receiving account's currency; `from_currency` within one currency
+}
+
+// AGT-096 — the cash transfer a withdrawal and a deposit become, as the owner is shown it.
+struct CashTransferShown {
+    from_account: String,          // the withdrawal's account's name
+    to_account: String,            // the deposit's account's name
+    date: String,                  // YYYY-MM-DD: the deposit's date
+    amount_sent: i64,              // micro-units, in `from_currency`: the withdrawal's amount
+    from_currency: String,         // the sending account's currency
+    amount_received: Option<i64>,  // micro-units, in `to_currency`: the deposit's amount; None between accounts of one currency
+    exchange_rate: Option<i64>,    // micro-units: the rate the two imply; None between accounts of one currency
+    to_currency: String,           // the receiving account's currency; `from_currency` within one currency
 }
 
 // AGT-088 — a value of a shown transaction a change can move; serialized snake_case.
@@ -196,6 +215,7 @@ The mark of a transaction an AI agent recorded (AGT-045) reaches the window in t
 
 ## Changelog
 
+- 2026-12-18 — #1072 (AGT-094–097): `ReplacementRequest.transfer` is a `ReplacedWith`, the four's `TransferShown` or a withdrawal's and a deposit's `CashTransferShown`; `answer_replacement_request` replaces either. The tools `request_transfer_replacement` and `replace_with_transfer` take two or four ids; they are no Tauri command.
 - 2026-12-18 — #1010: the tool `record_fraction` (AGT-065D) and its preview take `operation_id`, the operation a Fraction names by the id of its line (FRA-013A); the window's `FractionDTO.operation_id` already carried it. No command, type or error changed.
 - 2026-12-14 — #885: the tool `record_cash_transfer` (AGT-065E to AGT-065H) is no Tauri command; its two sides reach the window as `AgentSession.recordings` and `transactions_recorded` count them. No command, type or error changes.
 - 2026-12-13 — #508 (BAK-027): a restore ends every session and waiting request. No command or type changed.

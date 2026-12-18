@@ -514,6 +514,10 @@
     "replacement_replace": "Remplacer par le transfert",
     "replacement_changed": "Une transaction a changé depuis la demande de l'agent IA : rien n'a été remplacé.",
     "replacement_gone": "Une transaction n'existe plus : rien n'a été remplacé.",
+    "replacement_cash_title": "{{client}} demande à remplacer un retrait et un dépôt que vous avez saisis par un transfert de liquidités",
+    "replacement_cash_removed": "Les deux transactions, supprimées",
+    "replacement_cash_becomes": "Un transfert de liquidités, le jour où l'argent est arrivé : les deux comptes gardent les liquidités qu'ils avaient enregistrées ; le retrait et le dépôt sortent de l'apport net des deux comptes, et le portefeuille ne compte aucun argent entré ni sorti.",
+    "replacement_cash_covers": "Votre réponse ne vaut que pour ces deux transactions. Le transfert est le vôtre, comme si vous l'aviez saisi.",
     "notice_recorded": "{{agent}} a enregistré : {{kind}} · {{asset}} · {{date}}",
     "notice_added": "{{agent}} a ajouté un actif : {{name}} ({{reference}})"
   },

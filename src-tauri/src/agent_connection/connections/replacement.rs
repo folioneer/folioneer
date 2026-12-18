@@ -8,7 +8,7 @@ use tokio::sync::oneshot;
 
 use super::{AgentConnections, Granted, RequestWithdrawal, State, TransactionShown, Waiting};
 use crate::context::account::TransferView;
-use crate::use_cases::transfer::Replacement;
+use crate::use_cases::transfer::AskedReplacement;
 
 /// An agent asking the owner to replace four transactions the owner typed with the transfer
 /// they stand for (AGT-090).
@@ -26,8 +26,8 @@ pub struct ReplacementRequest {
     /// The four as they stood when the agent asked: the sale, the withdrawal, the deposit,
     /// the purchase.
     pub transactions: Vec<ReplacedShown>,
-    /// The transfer recorded in their place.
-    pub transfer: TransferShown,
+    /// What is recorded in their place.
+    pub transfer: ReplacedWith,
 }
 
 /// AGT-092 — one of the four a replacement removes, with what it moved, signed.
@@ -40,6 +40,38 @@ pub struct ReplacedShown {
     pub holding_moved: Option<String>,
     /// The cash it moved into the account, negative out of it, in micro-units.
     pub cash_moved: i64,
+}
+
+/// AGT-091 / AGT-096 — what a replacement records, as the owner is shown it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(tag = "kind")]
+pub enum ReplacedWith {
+    /// The transfer four transactions become (AGT-091).
+    Transfer(TransferShown),
+    /// The cash transfer a withdrawal and a deposit become (AGT-096).
+    CashTransfer(CashTransferShown),
+}
+
+/// AGT-096 — the cash transfer a withdrawal and a deposit become, as the owner is shown it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct CashTransferShown {
+    /// The withdrawal's account's name.
+    pub from_account: String,
+    /// The deposit's account's name.
+    pub to_account: String,
+    /// Its date (YYYY-MM-DD): the deposit's.
+    pub date: String,
+    /// The amount sent, the withdrawal's, in the sending account's currency, in micro-units.
+    pub amount_sent: i64,
+    /// The sending account's currency.
+    pub from_currency: String,
+    /// The amount received, the deposit's, in the receiving account's currency, in
+    /// micro-units; none between accounts of one currency.
+    pub amount_received: Option<i64>,
+    /// The rate the two imply, in micro-units; none between accounts of one currency.
+    pub exchange_rate: Option<i64>,
+    /// The receiving account's currency; the sending one's within one currency.
+    pub to_currency: String,
 }
 
 /// AGT-091 — the transfer a replacement records, as the owner is shown it.
@@ -99,7 +131,7 @@ pub enum ReplacementAnswer {
 
 /// A replacement request waiting for the owner's answer, with the transfer it records
 /// (AGT-090).
-pub type WaitingReplacement = Waiting<ReplacementRequest, ReplacementAnswer, Replacement>;
+pub type WaitingReplacement = Waiting<ReplacementRequest, ReplacementAnswer, AskedReplacement>;
 
 impl State {
     fn withdraw_replacement(&mut self, request_id: u32) -> bool {
@@ -111,16 +143,16 @@ impl State {
 }
 
 impl AgentConnections {
-    /// AGT-090 — the session `granted` asks the owner to replace the four transactions
-    /// `shown` with the transfer `transfer` shows, and waits for the answer: `Refused` when
+    /// AGT-090 / AGT-096 — the session `granted` asks the owner to replace the transactions
+    /// `shown` with what `transfer` shows, and waits for the answer: `Refused` when
     /// the session is no longer open, or ends before an answer. `replacement` is what the
     /// yes records. A caller that stops waiting withdraws its request.
     pub async fn ask_replacement(
         &self,
         granted: &Granted,
         shown: Vec<ReplacedShown>,
-        transfer: TransferShown,
-        replacement: Replacement,
+        transfer: ReplacedWith,
+        replacement: AskedReplacement,
     ) -> ReplacementAnswer {
         let (answer, answered) = oneshot::channel();
         let request_id = {

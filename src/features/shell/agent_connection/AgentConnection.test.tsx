@@ -127,6 +127,7 @@ const replacement = (overrides = {}) => ({
     shown("Purchase", "Hardware wallet", 21_000_000_000, "0.5", -21_000_000_000),
   ],
   transfer: {
+    kind: "Transfer",
     from_account: "Exchange",
     to_account: "Hardware wallet",
     date: "2026-10-21",
@@ -515,6 +516,83 @@ describe("AgentConnectionMount", () => {
     );
     expect(document.getElementById("agent-replacement-fee-in-kind")).toHaveTextContent(
       /agent\.replacement_fee_in_kind\(0[.,]1,Exchange\)/,
+    );
+  });
+
+  // AGT-096 / #1072 mock — a withdrawal and a deposit become a cash transfer: the two struck
+  // through, then from, to, the deposit's date and the amount; no asset, quantity, cost or fee
+  // in kind.
+  it("shows a withdrawal and a deposit replaced with a cash transfer", () => {
+    const cash = replacement({
+      transactions: [
+        shown("Withdrawal", "Bank", 2_000_000_000, null, -2_000_000_000),
+        shown("Deposit", "PEA", 2_000_000_000, null, 2_000_000_000),
+      ],
+      transfer: {
+        kind: "CashTransfer",
+        from_account: "Bank",
+        to_account: "PEA",
+        date: "2026-03-04",
+        amount_sent: 2_000_000_000,
+        from_currency: "EUR",
+        amount_received: null,
+        exchange_rate: null,
+        to_currency: "EUR",
+      },
+    });
+    hook.mockReturnValue(state({ replacement: cash }));
+    render(<AgentConnectionMount />);
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("agent.replacement_cash_title(Claude Code)");
+    expect(dialog).toHaveTextContent("agent.replacement_cash_removed");
+    expect(document.getElementById("agent-replacement-removed-withdrawal")).toHaveTextContent(
+      /−2[\s\u202f,.]?000[.,]00 EUR/,
+    );
+    expect(document.getElementById("agent-replacement-removed-deposit")).toHaveTextContent(
+      /\+2[\s\u202f,.]?000[.,]00 EUR/,
+    );
+    expect(document.getElementById("agent-replacement-transfer-from")).toHaveTextContent("Bank");
+    expect(document.getElementById("agent-replacement-transfer-to")).toHaveTextContent("PEA");
+    expect(document.getElementById("agent-replacement-transfer-date")).toHaveTextContent(
+      /04.03.2026|03.04.2026|2026.03.04/,
+    );
+    expect(document.getElementById("agent-replacement-transfer-amount")).toHaveTextContent(
+      /^2[\s\u202f,.]?000[.,]00 EUR$/,
+    );
+    for (const key of ["asset", "quantity", "cost"]) {
+      expect(document.getElementById(`agent-replacement-transfer-${key}`)).toBeNull();
+    }
+    expect(document.getElementById("agent-replacement-fee-in-kind")).toBeNull();
+    expect(dialog).toHaveTextContent("agent.replacement_cash_becomes");
+    expect(dialog).toHaveTextContent("agent.replacement_cash_covers");
+    expect(document.getElementById("agent-replacement-refuse")).toHaveFocus();
+  });
+
+  // AGT-096 — between currencies the amount names what arrived and the rate the two imply.
+  it("shows a cash transfer between currencies at the rate implied", () => {
+    const cash = replacement({
+      transactions: [
+        shown("Withdrawal", "Bank", 1_000_000_000, null, -1_000_000_000),
+        shown("Deposit", "US Broker", 1_075_000_000, null, 1_075_000_000),
+      ],
+      transfer: {
+        kind: "CashTransfer",
+        from_account: "Bank",
+        to_account: "US Broker",
+        date: "2026-05-11",
+        amount_sent: 1_000_000_000,
+        from_currency: "EUR",
+        amount_received: 1_075_000_000,
+        exchange_rate: 1_075_000,
+        to_currency: "USD",
+      },
+    });
+    hook.mockReturnValue(state({ replacement: cash }));
+    render(<AgentConnectionMount />);
+
+    expect(document.getElementById("agent-replacement-transfer-amount")).toHaveTextContent(
+      /agent\.replacement_cost_converted\(1[\s\u202f,.]?000[.,]00 EUR,1[\s\u202f,.]?075[.,]00 USD,1[.,]075\)/,
     );
   });
 

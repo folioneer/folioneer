@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import type { ReplacedShown, TransferShown } from "@/bindings";
+import type { CashTransferShown, ReplacedShown, TransferShown } from "@/bindings";
 import { formatQuantity, microToFormatted, microToFormattedQuantity } from "@/lib/microUnits";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { TransactionRow } from "./transactionRows";
@@ -90,4 +90,30 @@ export function transferRows(
         ? null
         : formatQuantity(transfer.quantity_not_received),
   };
+}
+
+/**
+ * AGT-096 — the cash transfer a withdrawal and a deposit become: from, to, its date — the
+ * deposit's — and the amount sent; between currencies, the amount received at its rate.
+ */
+export function cashTransferRows(
+  transfer: CashTransferShown,
+  t: TFunction,
+  language: string,
+): TransactionRow[] {
+  const sent = `${microToFormatted(transfer.amount_sent, 2)} ${transfer.from_currency}`;
+  const amount =
+    transfer.exchange_rate !== null && transfer.amount_received !== null
+      ? t("agent.replacement_cost_converted", {
+          cost: sent,
+          converted: `${microToFormatted(transfer.amount_received, 2)} ${transfer.to_currency}`,
+          rate: microToFormattedQuantity(transfer.exchange_rate),
+        })
+      : sent;
+  return [
+    ["from", t("agent.replacement_from"), transfer.from_account],
+    ["to", t("agent.replacement_to"), transfer.to_account],
+    ["date", t("agent.transaction_date"), formatIsoDateNumeric(transfer.date, language)],
+    ["amount", t("agent.transaction_amount"), amount],
+  ];
 }

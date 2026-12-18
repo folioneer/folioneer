@@ -3357,6 +3357,43 @@ amount_received_micros: number;
  */
 exchange_rate: number }
 /**
+ * AGT-096 — the cash transfer a withdrawal and a deposit become, as the owner is shown it.
+ */
+export type CashTransferShown = { 
+/**
+ * The withdrawal's account's name.
+ */
+from_account: string; 
+/**
+ * The deposit's account's name.
+ */
+to_account: string; 
+/**
+ * Its date (YYYY-MM-DD): the deposit's.
+ */
+date: string; 
+/**
+ * The amount sent, the withdrawal's, in the sending account's currency, in micro-units.
+ */
+amount_sent: number; 
+/**
+ * The sending account's currency.
+ */
+from_currency: string; 
+/**
+ * The amount received, the deposit's, in the receiving account's currency, in
+ * micro-units; none between accounts of one currency.
+ */
+amount_received: number | null; 
+/**
+ * The rate the two imply, in micro-units; none between accounts of one currency.
+ */
+exchange_rate: number | null; 
+/**
+ * The receiving account's currency; the sending one's within one currency.
+ */
+to_currency: string }
+/**
  * An agent asking the owner to change a transaction the owner typed (AGT-087).
  */
 export type ChangeRequest = { 
@@ -6504,6 +6541,18 @@ holding_moved: string | null;
  */
 cash_moved: number }
 /**
+ * AGT-091 / AGT-096 — what a replacement records, as the owner is shown it.
+ */
+export type ReplacedWith = 
+/**
+ * The transfer four transactions become (AGT-091).
+ */
+({ kind: "Transfer" } & TransferShown) | 
+/**
+ * The cash transfer a withdrawal and a deposit become (AGT-096).
+ */
+({ kind: "CashTransfer" } & CashTransferShown)
+/**
  * An agent asking the owner to replace four transactions the owner typed with the transfer
  * they stand for (AGT-090).
  */
@@ -6531,9 +6580,9 @@ asked_at: string;
  */
 transactions: ReplacedShown[]; 
 /**
- * The transfer recorded in their place.
+ * What is recorded in their place.
  */
-transfer: TransferShown }
+transfer: ReplacedWith }
 /**
  * What the window asks a report for.
  */

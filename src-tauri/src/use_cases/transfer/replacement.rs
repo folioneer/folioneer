@@ -1,3 +1,4 @@
+use super::cash_replacement::CashReplacement;
 use super::error::TransferError;
 use super::orchestrator::{TransferFigures, TransferUseCase};
 use crate::context::account::{AgentRecording, Transaction, TransactionType, TransferPreview};
@@ -104,6 +105,16 @@ impl From<TransferError> for ReplacementError {
     }
 }
 
+/// AGT-090 / AGT-096 — what an agent asks to replace, waiting for the owner's answer: four
+/// transactions with a transfer, or a withdrawal and a deposit with a cash transfer.
+#[derive(Debug, Clone)]
+pub enum AskedReplacement {
+    /// Four transactions and the transfer they become (AGT-090).
+    Transfer(Box<Replacement>),
+    /// A withdrawal and a deposit and the cash transfer they become (AGT-096).
+    Cash(Box<CashReplacement>),
+}
+
 impl TransferUseCase {
     /// AGT-090 — the transfer `four` become: from the sale's account to the purchase's, of
     /// their asset, on the sale's date, the sale's quantity sent and the purchase's
@@ -174,6 +185,20 @@ impl TransferUseCase {
                 mark.cloned(),
             )
             .await?)
+    }
+}
+
+impl TransferUseCase {
+    /// AGT-091 / AGT-096 — replaces what `asked` holds, as `replace` or `replace_cash` does.
+    pub async fn replace_asked(
+        &self,
+        asked: &AskedReplacement,
+        mark: Option<&AgentRecording>,
+    ) -> Result<Option<Vec<Transaction>>, TransferError> {
+        match asked {
+            AskedReplacement::Transfer(asked) => self.replace(asked, mark).await,
+            AskedReplacement::Cash(asked) => self.replace_cash(asked, mark).await,
+        }
     }
 }
 

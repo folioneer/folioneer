@@ -514,6 +514,10 @@
     "replacement_replace": "Durch den Übertrag ersetzen",
     "replacement_changed": "Eine Transaktion hat sich geändert, seit der KI-Agent gefragt hat: Nichts wurde ersetzt.",
     "replacement_gone": "Eine Transaktion existiert nicht mehr: Nichts wurde ersetzt.",
+    "replacement_cash_title": "{{client}} bittet darum, eine von Ihnen eingegebene Auszahlung und Einzahlung durch einen Liquiditätsübertrag zu ersetzen",
+    "replacement_cash_removed": "Die zwei Transaktionen, entfernt",
+    "replacement_cash_becomes": "Ein Liquiditätsübertrag am Tag, an dem das Geld ankam: Beide Konten behalten die erfasste Liquidität; die Auszahlung und die Einzahlung verlassen die Nettoeinzahlungen beider Konten, und das Portfolio zählt kein Geld als zu- oder abgeflossen.",
+    "replacement_cash_covers": "Ihre Antwort gilt nur für diese zwei Transaktionen. Der Übertrag gehört Ihnen, als hätten Sie ihn eingegeben.",
     "notice_recorded": "{{agent}} hat erfasst: {{kind}} · {{asset}} · {{date}}",
     "notice_added": "{{agent}} hat eine Anlage hinzugefügt: {{name}} ({{reference}})"
   },
