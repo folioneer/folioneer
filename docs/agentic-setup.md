@@ -92,6 +92,8 @@ The pieces only this repository has: the tools of its build.
   report. Never: removes production lines.
 - `scripts/coverage-preflight.sh` — refuses a coverage run this machine would stop for
   lack of memory. Never: refuses a run that holds the foreground.
+- `scripts/run-log.sh` — keeps a script's whole output in a log of its own per run, the
+  last ten kept. Never: replaces the log of an earlier run.
 - `scripts/verdict.sh` — runs a command, keeps its output in a log and prints its
   verdict in one line. Never: reads the verdict from the output instead of the exit code.
 - `scripts/contract-check.py` — reports where a contract and the generated bindings
