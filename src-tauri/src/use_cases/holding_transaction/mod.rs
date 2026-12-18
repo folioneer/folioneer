@@ -18,6 +18,8 @@ mod named_fraction;
 mod named_listing;
 /// Recording by what a person named (CLI-011, AGT-044).
 mod named_recording;
+/// The code and the sentence of a refusal of a recording by name (CLI-021, AGT-044).
+mod named_refusal;
 /// The accounts a transfer names, and what a change of one takes (AGT-065A, AGT-065E).
 mod named_transfer;
 /// Cross-BC orchestrator (one struct, one method per operation).
