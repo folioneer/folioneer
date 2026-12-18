@@ -115,6 +115,8 @@ credited in the account's currency; `date`, the day it was paid, today when omit
 operation it joins, as `list_transactions` gives it; `note` — all but the first four
 optional. Answer: `{"status": "recorded", "transaction", "account", "currency", "asset"}`.
 Previewed (AGT-072): `{"status": "previewed", "fraction", "account", "currency", "asset"}`.
+`correct_recording` takes a Fraction's `date`, `note`, `quantity` and a `price` or a `total`, its cash; a
+new quantity alone leaves the cash as recorded (FRA-030).
 
 ## record_share_exchange
 

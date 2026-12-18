@@ -445,14 +445,18 @@ fn changes_taken(kind: TransactionType) -> &'static [&'static str] {
     }
 }
 
-/// AGT-050 — the unit price and the total of a corrected purchase, sale or opening balance: a
-/// stored total is kept while nothing it is made of changes; a quantity, fees or a rate that
-/// change without a new price or total make it follow the unit price — except for an opening
-/// balance, whose total cost only a new total changes.
+/// AGT-050 — the unit price and the total of a corrected purchase, sale, opening balance or
+/// Fraction: a stored total is kept while nothing it is made of changes; a quantity, fees or a
+/// rate that change without a new price or total make a purchase's or a sale's follow the unit
+/// price. An opening balance's total cost and a Fraction's cash (FRA-030) change only by a new
+/// total.
 fn price_and_total(stored: &Transaction, correction: &Correction) -> (i64, Option<i64>) {
     let follows_the_price =
         (correction.quantity.is_some() || correction.fees.is_some() || correction.rate.is_some())
-            && stored.transaction_type != TransactionType::OpeningBalance;
+            && matches!(
+                stored.transaction_type,
+                TransactionType::Purchase | TransactionType::Sell
+            );
     match (correction.price, correction.total) {
         (Some(price), _) => (price, None),
         (None, Some(total)) => (stored.unit_price, Some(total)),
