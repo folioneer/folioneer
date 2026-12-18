@@ -64,6 +64,18 @@ class NamedCommands(unittest.TestCase):
             self.assertFalse(tool.startswith("Web"), tool)
 
 
+class Concurrency(unittest.TestCase):
+    # #1053 — a manual run reviews the pull request its `pr` input names, from any ref: the
+    # group names that pull request, so it cancels only that pull request's earlier run.
+    def test_the_group_names_the_pull_request(self):
+        group = re.search(r"^concurrency:\n\s+group: (.+)$", WORKFLOW.read_text(), re.M)
+        self.assertIsNotNone(group)
+        self.assertEqual(
+            group.group(1),
+            "review-${{ github.event.pull_request.number || github.event.inputs.pr }}",
+        )
+
+
 class PinnedRelease(unittest.TestCase):
     # #704 — the reviewers, their prompts and helpers come from one daneel release, pinned
     # by commit with its tag beside it: a pull request moves the pin, never a branch.
