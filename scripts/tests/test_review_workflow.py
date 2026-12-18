@@ -31,7 +31,8 @@ class NamedCommands(unittest.TestCase):
         "nc",
         "git",
     )
-    WRITING = ("rm", "mv", "cp", "chmod", "tee", "sed -i")
+    # #1052 — `sort -o`, `uniq IN OUT` and `sed` (`-n 'w FILE'`, `-i`) write a file too: sed is refused whole.
+    WRITING = ("rm", "mv", "cp", "chmod", "tee", "sed", "sort", "uniq")
     RUNNERS = ("bash", "sh", "python", "python3", "node", "npx", "npm", "cargo", "just", "make")
 
     def shell_grants(self) -> list[str]:
