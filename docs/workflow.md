@@ -95,7 +95,8 @@ through the `ci-*` recipes), except on a pull request that changes only document
 (`cargo sqlx prepare --check`) runs only in CI and for a release: it makes cargo rebuild the
 crate, and the local offline build already fails on a query missing from `.sqlx/`. The git
 hooks run only the fast checks for the same scope; a Markdown-only change costs Prettier and
-nothing else.
+nothing else. Each run past its usage and coverage checks keeps its whole output in `tmp/harness/`, one log per run, `-failed` in
+the name of a run that failed; the next run never replaces it, and the last ten are kept.
 
 | Check                              | Where                                                                                         | Gate                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

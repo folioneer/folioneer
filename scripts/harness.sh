@@ -8,8 +8,10 @@
 # floors — before a first push, when patch coverage must hold.
 #
 # Use: just harness [--coverage]   (or: bash scripts/harness.sh [--coverage])
+# Log: tmp/harness/<time>-<pid>.log for each run, `-failed` when it failed; the last ten kept.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/usage-log.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/run-log.sh"
 
 coverage=false
 case "$#:${1:-}" in
@@ -24,6 +26,9 @@ cd "$PROJECT_ROOT"
 if [ "$coverage" = true ]; then
     bash scripts/coverage-preflight.sh
 fi
+
+# After the preflight, which reads whether a terminal is attached.
+run_log_start "$PROJECT_ROOT/tmp/harness"
 
 if [ -n "${NO_COLOR:-}" ]; then BLUE='' GREEN='' NC=''; else BLUE='\033[0;34m' GREEN='\033[0;32m' NC='\033[0m'; fi
 
