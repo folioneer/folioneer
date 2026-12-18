@@ -3575,6 +3575,72 @@ async fn agt_063a_a_session_records_a_fraction_with_its_operation_and_alone() {
     );
 }
 
+// #1170 / FRA-030 — a Fraction corrected by its quantity alone keeps the cash it brought in,
+// in the preview as in the record; a purchase's total follows its price (AGT-050).
+#[tokio::test]
+async fn agt_055_a_fraction_corrected_by_its_quantity_keeps_its_cash() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let call = |tool: &'static str, arguments: Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move { tools.call(granted, tool, &arguments).await }
+    };
+    call(
+        "record_deposit",
+        json!({ "account": "PEA", "amount": 2000, "date": "2019-01-15" }),
+    )
+    .await
+    .expect("deposited");
+    call(
+        "record_purchase",
+        json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 100, "date": "2019-03-01" }),
+    )
+    .await
+    .expect("bought");
+    let recorded = call(
+        "record_free_shares",
+        json!({ "account": "PEA", "asset": "CW8", "quantity": 1, "date": "2019-04-01",
+            "fraction": { "quantity": "0.5", "cash": "30" } }),
+    )
+    .await
+    .expect("recorded");
+    let fraction = recorded["transactions"][1]["id"]
+        .as_str()
+        .expect("an id")
+        .to_string();
+
+    let previewed = call(
+        "preview_recording",
+        json!({ "tool": "correct_recording",
+            "arguments": { "transaction": fraction.clone(), "quantity": "0.4" } }),
+    )
+    .await
+    .expect("previewed");
+    assert_eq!(previewed["transaction"]["total_amount"], "30");
+    assert_eq!(previewed["after"]["cash"], previewed["before"]["cash"]);
+
+    let corrected = call(
+        "correct_recording",
+        json!({ "transaction": fraction, "quantity": "0.4" }),
+    )
+    .await
+    .expect("corrected");
+    assert_eq!(corrected["transaction"]["quantity"], "0.4");
+    assert_eq!(corrected["transaction"]["total_amount"], "30");
+    let cash_now = call(
+        "preview_recording",
+        json!({ "tool": "record_deposit",
+            "arguments": { "account": "PEA", "amount": 1, "date": "2019-04-02" } }),
+    )
+    .await
+    .expect("previewed");
+    assert_eq!(
+        cash_now["before"]["cash"], "1030",
+        "2000 - 1000 + 30, as recorded"
+    );
+}
+
 // AGT-053 / AGT-065C — the owner's removal of a session's recordings counts each part of an
 // exchange and its Fraction removed, though the first removal of a part takes the others.
 #[tokio::test]
