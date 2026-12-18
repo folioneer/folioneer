@@ -12,6 +12,8 @@ mod api;
 mod error;
 /// What an agent and the command line's JSON read: figures as decimal text.
 mod figures_as_text;
+/// A Fraction recorded by what an AI agent named (AGT-063A, AGT-065D).
+mod named_fraction;
 /// Listing by what a person named (AGT-070).
 mod named_listing;
 /// Recording by what a person named (CLI-011, AGT-044).
@@ -32,16 +34,17 @@ pub use error::{
     WriteOffTask,
 };
 pub use figures_as_text::{figures_as_text, WHOLE_NUMBERS};
+pub use named_fraction::{FractionByName, RecordedLines};
 pub use named_listing::{
     ListedPrices, ListedTransaction, ListedTransactions, NamedLots, PriceRead, RecordedBy,
     TransactionsAsked, PRICES_PER_PAGE, TRANSACTIONS_PER_PAGE,
 };
 pub use named_recording::{
     code_of, decimal, decimal_to_micro, refusal_from_account, AccountAsOf, AsShown, CashAmount,
-    Change, ChangeAsked, Correction, CorrectionFields, DividendAmount, FractionByName, FreeShares,
-    HeldAsOf, InterestCredit, ManagementFee, Previewed, PriceAt, Recorded, RecordedLines,
-    RecordedPrice, Recording, Refusal, SessionRecordings, SessionRemoval, StockSplit, Target,
-    Trade, TradeAmount, TypedTransaction, WriteOff,
+    Change, ChangeAsked, Correction, CorrectionFields, DividendAmount, FreeShares, HeldAsOf,
+    InterestCredit, ManagementFee, Previewed, PriceAt, Recorded, RecordedPrice, Recording, Refusal,
+    SessionRecordings, SessionRemoval, StockSplit, Target, Trade, TradeAmount, TypedTransaction,
+    WriteOff,
 };
 pub use named_transfer::ensure_taken;
 pub use orchestrator::{
