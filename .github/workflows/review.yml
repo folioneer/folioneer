@@ -105,10 +105,11 @@ jobs:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # The text tools this project's lanes pipe into, after the release's grants.
           # None runs code the pull request brings: no interpreter, test runner or build
-          # tool (DEBT-082) — once one starts, the list constrains nothing.
+          # tool (DEBT-082) — once one starts, the list constrains nothing. None writes a
+          # file either (#1052): `sort -o`, `uniq IN OUT` and `sed -n 'w FILE'` would.
           tools: >-
-            "Bash(cat *)" "Bash(sort *)" "Bash(uniq *)" "Bash(cut *)" "Bash(tr *)"
-            "Bash(sed -n *)" "Bash(echo *)" "Bash(test *)" "Bash(shellcheck *)"
+            "Bash(cat *)" "Bash(cut *)" "Bash(tr *)"
+            "Bash(echo *)" "Bash(test *)" "Bash(shellcheck *)"
           prompt: |
             Include `docs/ubiquitous-language.md` in your term checks.
             Be concise: no restating of the diff, no narrative, no unrequested alternatives.
