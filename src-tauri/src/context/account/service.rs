@@ -3787,6 +3787,27 @@ pub trait AccountServiceContract: Send + Sync {
         cost_shown: i64,
         mark: Option<AgentRecording>,
     ) -> StdResult<Option<Vec<Transaction>>, AccountError>;
+    /// What replacing a withdrawal and a deposit with a cash transfer would make of its two
+    /// accounts, nothing written (AGT-095).
+    async fn preview_cash_replacement(
+        &self,
+        replaced: &[String],
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+        received: i64,
+    ) -> StdResult<TransferPreview, AccountError>;
+    /// Replaces a withdrawal and a deposit with a cash transfer in one write while each
+    /// stands as shown; `None` when not (AGT-096, AGT-097).
+    async fn replace_with_cash_transfer(
+        &self,
+        shown: &[Transaction],
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+        received: i64,
+        mark: Option<AgentRecording>,
+    ) -> StdResult<Option<Vec<Transaction>>, AccountError>;
     /// A transfer read as one from its parts (TRF-060).
     async fn transfer_view(&self, transfer_id: &str) -> StdResult<TransferView, AccountError>;
     /// The sending account, the receiving account and the asset of a transfer (TRF-030).
@@ -4690,6 +4711,46 @@ impl AccountServiceContract for AccountService {
             quantity_received,
             exchange_rate,
             cost_shown,
+            mark.as_ref(),
+        )
+        .await
+    }
+
+    async fn preview_cash_replacement(
+        &self,
+        replaced: &[String],
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+        received: i64,
+    ) -> StdResult<TransferPreview, AccountError> {
+        AccountService::preview_cash_replacement(
+            self,
+            replaced,
+            from_account_id,
+            to_account_id,
+            figures,
+            received,
+        )
+        .await
+    }
+
+    async fn replace_with_cash_transfer(
+        &self,
+        shown: &[Transaction],
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+        received: i64,
+        mark: Option<AgentRecording>,
+    ) -> StdResult<Option<Vec<Transaction>>, AccountError> {
+        AccountService::replace_with_cash_transfer(
+            self,
+            shown,
+            from_account_id,
+            to_account_id,
+            figures,
+            received,
             mark.as_ref(),
         )
         .await

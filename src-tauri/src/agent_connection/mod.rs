@@ -24,6 +24,8 @@ mod under_way;
 mod wire;
 
 #[cfg(all(test, any(unix, windows)))]
+mod cash_replacement_tests;
+#[cfg(all(test, any(unix, windows)))]
 mod cash_transfer_tests;
 #[cfg(all(test, any(unix, windows)))]
 mod end_to_end_tests;

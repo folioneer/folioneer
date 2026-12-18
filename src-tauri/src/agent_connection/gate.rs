@@ -115,8 +115,8 @@ pub async fn answer_change(
     }
 }
 
-/// AGT-091 — the owner's answer to a replacement request, over the connections and the
-/// transfer: removing the four transactions and recording the transfer in one write, or
+/// AGT-091 / AGT-096 — the owner's answer to a replacement request, over the connections and
+/// the transfer: removing the transactions and recording the transfer in one write, or
 /// refusing. The agent that asked is told what became of it.
 pub async fn answer_replacement(
     connections: &AgentConnections,
@@ -133,9 +133,9 @@ pub async fn answer_replacement(
         answered.tell(ReplacementAnswer::Refused);
         return Ok(());
     }
-    let refusal = match transfers.replace(&answered.held, None).await {
+    let refusal = match transfers.replace_asked(&answered.held, None).await {
         Ok(Some(parts)) => {
-            tracing::info!(target: BACKEND, session, "the owner replaced four transactions with a transfer");
+            tracing::info!(target: BACKEND, session, "the owner replaced transactions with a transfer");
             let transfer_id = parts.first().and_then(|part| part.transfer_id.clone());
             let view = match transfer_id {
                 Some(transfer_id) => transfers
@@ -160,7 +160,9 @@ pub async fn answer_replacement(
         }
         Ok(None) => Refusal {
             code: "TransactionChanged".to_string(),
-            message: "the four transactions or the transfer changed since the owner was shown them: ask again".to_string(),
+            message:
+                "the transactions or the transfer changed since the owner was shown them: ask again"
+                    .to_string(),
         },
         Err(error) => {
             let refusal = refusal_from_transfer(&error);

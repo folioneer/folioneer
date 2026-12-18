@@ -15,7 +15,8 @@ mod replacement;
 use crate::context::account::{Transaction, TransactionType};
 use crate::use_cases::holding_transaction::CorrectionFields;
 pub use replacement::{
-    ReplacedShown, ReplacementAnswer, ReplacementRequest, TransferShown, WaitingReplacement,
+    CashTransferShown, ReplacedShown, ReplacedWith, ReplacementAnswer, ReplacementRequest,
+    TransferShown, WaitingReplacement,
 };
 
 /// An agent client waiting for the owner's answer (AGT-030).

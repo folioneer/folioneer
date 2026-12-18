@@ -9,6 +9,9 @@ mod agent_cash_transfer;
 /// Tauri command handlers for the transfer.
 #[cfg(feature = "app")]
 mod api;
+/// AGT-094 to AGT-097 — a withdrawal and a deposit replaced with the cash transfer they
+/// stand for.
+mod cash_replacement;
 /// Use-case-owned typed errors (composite + application leaf).
 mod error;
 /// Cross-BC orchestrator.
@@ -19,8 +22,9 @@ mod replacement;
 
 #[cfg(feature = "app")]
 pub use api::*;
+pub use cash_replacement::{CashReplacement, TwoSteps, MOST_DAYS_APART, RATE_TOLERANCE_PERCENT};
 pub use error::{TransferError, TransferTask};
 pub use orchestrator::{
     AgentTransferError, CashTransferEntry, CashTransferPreview, TransferFigures, TransferUseCase,
 };
-pub use replacement::{Replacement, ReplacementError};
+pub use replacement::{AskedReplacement, Replacement, ReplacementError};

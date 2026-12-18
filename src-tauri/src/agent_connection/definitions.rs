@@ -577,14 +577,14 @@ pub fn definitions() -> Vec<ToolDefinition> {
         },
         ToolDefinition {
             name: "request_transfer_replacement",
-            title: "Ask to replace four transactions you typed with a transfer",
+            title: "Ask to replace transactions you typed with a transfer",
             only_reads: false,
-            description: "Ask the owner to replace four transactions the owner typed that record a transfer the four-step way — a sale and a withdrawal in one account, a deposit and a purchase in another, the sale and the purchase of one asset — with the one transfer they stand for: give their ids, as list_transactions gives them, and a rate between currencies if not the stored one. The transfer goes from the sale's account to the purchase's, on the sale's date, the sale's quantity sent and the purchase's received, at its cost. What the window's transfer would refuse on the accounts without the four is refused before asking. The owner is shown the four and the transfer, and answers them alone; the call waits for that answer. Answered replaced, with the transfer, or refused with ReplacementRefused, which gives nothing else. The transfer is the owner's: it is not marked as an agent's.",
+            description: "Ask the owner to replace four transactions the owner typed that record a transfer the four-step way — a sale and a withdrawal in one account, a deposit and a purchase in another, the sale and the purchase of one asset — with the one transfer they stand for: give their ids, as list_transactions gives them, and a rate between currencies if not the stored one. The transfer goes from the sale's account to the purchase's, on the sale's date, the sale's quantity sent and the purchase's received, at its cost. Or give two ids, a withdrawal and a deposit into another account up to 5 days later, of one amount or, between currencies, at a rate within 10 % of the stored one, and no rate: they become one cash transfer on the deposit's date, the withdrawal's amount sent and the deposit's received. What the window's transfer would refuse on the accounts without them is refused before asking. The owner is shown them and the transfer, and answers them alone; the call waits for that answer. Answered replaced, with the transfer, or refused with ReplacementRefused, which gives nothing else. The transfer is the owner's: it is not marked as an agent's.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "transactions": { "type": "array", "items": { "type": "string" }, "description": "The ids of the four transactions, as list_transactions gives them." },
-                    "rate": { "type": ["string", "number"], "description": "Between accounts of different currencies, the rate from the sending account's currency to the receiving one's; the stored rate of the sale's date when not given." }
+                    "transactions": { "type": "array", "items": { "type": "string" }, "description": "The ids of the four transactions, or of a withdrawal and a deposit, as list_transactions gives them." },
+                    "rate": { "type": ["string", "number"], "description": "For four transactions between accounts of different currencies, the rate from the sending account's currency to the receiving one's; the stored rate of the sale's date when not given. Never for two: their amounts give it." }
                 },
                 "required": ["transactions"],
                 "additionalProperties": false
@@ -592,14 +592,14 @@ pub fn definitions() -> Vec<ToolDefinition> {
         },
         ToolDefinition {
             name: "replace_with_transfer",
-            title: "Replace four AI agent recordings with a transfer",
+            title: "Replace AI agent recordings with a transfer",
             only_reads: false,
-            description: "Replace four transactions agents recorded, in this session or an earlier one, that record a transfer the four-step way — a sale and a withdrawal in one account, a deposit and a purchase in another, the sale and the purchase of one asset — with the one transfer they stand for, without asking: give their ids, as list_transactions gives them, and a rate between currencies if not the stored one. The transfer goes from the sale's account to the purchase's, on the sale's date, the sale's quantity sent and the purchase's received, and is marked as recorded by this session. A transaction the owner typed is refused: ask with request_transfer_replacement.",
+            description: "Replace four transactions agents recorded, in this session or an earlier one, that record a transfer the four-step way — a sale and a withdrawal in one account, a deposit and a purchase in another, the sale and the purchase of one asset — with the one transfer they stand for, without asking: give their ids, as list_transactions gives them, and a rate between currencies if not the stored one. The transfer goes from the sale's account to the purchase's, on the sale's date, the sale's quantity sent and the purchase's received, and is marked as recorded by this session. Or give two ids, a withdrawal and a deposit into another account up to 5 days later, of one amount or, between currencies, at a rate within 10 % of the stored one, and no rate: they become one cash transfer on the deposit's date, the withdrawal's amount sent and the deposit's received. A transaction the owner typed is refused: ask with request_transfer_replacement.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "transactions": { "type": "array", "items": { "type": "string" }, "description": "The ids of the four transactions, as list_transactions gives them." },
-                    "rate": { "type": ["string", "number"], "description": "Between accounts of different currencies, the rate from the sending account's currency to the receiving one's; the stored rate of the sale's date when not given." }
+                    "transactions": { "type": "array", "items": { "type": "string" }, "description": "The ids of the four transactions, or of a withdrawal and a deposit, as list_transactions gives them." },
+                    "rate": { "type": ["string", "number"], "description": "For four transactions between accounts of different currencies, the rate from the sending account's currency to the receiving one's; the stored rate of the sale's date when not given. Never for two: their amounts give it." }
                 },
                 "required": ["transactions"],
                 "additionalProperties": false

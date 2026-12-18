@@ -514,6 +514,10 @@
     "replacement_replace": "Replace with the transfer",
     "replacement_changed": "A transaction changed since the AI agent asked: nothing was replaced.",
     "replacement_gone": "A transaction no longer exists: nothing was replaced.",
+    "replacement_cash_title": "{{client}} asks to replace a withdrawal and a deposit you typed with one cash transfer",
+    "replacement_cash_removed": "The two transactions, removed",
+    "replacement_cash_becomes": "One cash transfer, on the day the cash arrived: both accounts keep the cash they recorded; the withdrawal and the deposit leave both accounts' net cash input, and the portfolio counts no money in or out.",
+    "replacement_cash_covers": "Your answer covers these two transactions only. The transfer is yours, as if you had typed it.",
     "notice_recorded": "{{agent}} recorded: {{kind}} · {{asset}} · {{date}}",
     "notice_added": "{{agent}} added an asset: {{name}} ({{reference}})"
   },

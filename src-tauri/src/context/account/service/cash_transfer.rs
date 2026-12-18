@@ -133,6 +133,110 @@ impl AccountService {
         Ok(staged.parts)
     }
 
+    /// AGT-095 — what replacing the withdrawal and the deposit `replaced` with a cash
+    /// transfer of `figures`, the receiving account getting `received`, would make of its two
+    /// accounts: the checks of `replace_with_cash_transfer`, nothing written.
+    pub async fn preview_cash_replacement(
+        &self,
+        replaced: &[String],
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+        received: i64,
+    ) -> Result<TransferPreview, AccountError> {
+        let (staged, _) = self
+            .stage_cash_replacement(replaced, from_account_id, to_account_id, figures, received)
+            .await?;
+        Ok(staged.into_preview())
+    }
+
+    /// AGT-096 / AGT-097 — replaces the withdrawal and the deposit `shown` with a cash
+    /// transfer in one write, as `stage_cash_replacement` stages it, only while each stands as
+    /// it was shown; `None` when not, nothing written. With `mark`, the transfer's sides are
+    /// an agent's, marked in the same write (AGT-045).
+    pub async fn replace_with_cash_transfer(
+        &self,
+        shown: &[Transaction],
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+        received: i64,
+        mark: Option<&AgentRecording>,
+    ) -> Result<Option<Vec<Transaction>>, AccountError> {
+        info!(target: BACKEND, from = %from_account_id, to = %to_account_id, "replace_with_cash_transfer");
+        let replaced: Vec<String> = shown.iter().map(|t| t.id.clone()).collect();
+        let (mut staged, stored) = self
+            .stage_cash_replacement(&replaced, from_account_id, to_account_id, figures, received)
+            .await?;
+        let stands = stored
+            .iter()
+            .zip(shown)
+            .all(|(stored, shown)| stored.stands_as(shown));
+        if !stands {
+            return Ok(None);
+        }
+        let ids: Vec<String> = staged.parts.iter().map(|side| side.id.clone()).collect();
+        let mut written = vec![&mut staged.sending, &mut staged.receiving];
+        save_accounts_marked(
+            &*self.account_repo,
+            &mut written,
+            mark.map(|mark| (ids.as_slice(), mark)),
+        )
+        .await?;
+        self.emit_transaction_updated();
+        Ok(Some(staged.parts))
+    }
+
+    /// Both accounts without the transactions `replaced`, with the sides of a new cash
+    /// transfer placed from `figures` and `received`, checked and their cash replayed on
+    /// every day (TRF-071 to TRF-073), nothing written; and the transactions as stored.
+    async fn stage_cash_replacement(
+        &self,
+        replaced: &[String],
+        from_account_id: &str,
+        to_account_id: &str,
+        figures: CashTransferFigures,
+        received: i64,
+    ) -> Result<(StagedTransfer, Vec<Transaction>), AccountError> {
+        if from_account_id == to_account_id {
+            return Err(AccountError::TransferToSameAccount);
+        }
+        let mut sending = load_account(&*self.account_repo, from_account_id).await?;
+        let mut receiving = load_account(&*self.account_repo, to_account_id).await?;
+        let stored = replaced
+            .iter()
+            .map(|id| {
+                sending
+                    .transactions
+                    .iter()
+                    .chain(&receiving.transactions)
+                    .find(|t| &t.id == id)
+                    .cloned()
+                    .ok_or(AccountError::TransactionNotFound)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let (sending_before, receiving_before) =
+            (sending.transactions.clone(), receiving.transactions.clone());
+        let ids_in = |account_id: &str| -> Vec<String> {
+            stored
+                .iter()
+                .filter(|t| t.account_id == account_id)
+                .map(|t| t.id.clone())
+                .collect()
+        };
+        sending
+            .take_out(&ids_in(from_account_id))
+            .map_err(to_holding_tx_error)?;
+        receiving
+            .take_out(&ids_in(to_account_id))
+            .map_err(to_holding_tx_error)?;
+        let transfer_id = Uuid::new_v4().to_string();
+        let mut staged = stage_cash_received(&transfer_id, sending, receiving, figures, received)?;
+        staged.sending_before = sending_before;
+        staged.receiving_before = receiving_before;
+        Ok((staged, stored))
+    }
+
     /// Both accounts with the sides of the cash transfer `transfer_id` placed from
     /// `figures`, checked and their cash replayed (TRF-071 to TRF-074), nothing written.
     async fn stage_cash_transfer(
@@ -156,15 +260,27 @@ impl AccountService {
 /// written. A correction keeps each side's identity.
 fn stage_cash_on(
     transfer_id: &str,
+    sending: Account,
+    receiving: Account,
+    figures: CashTransferFigures,
+) -> Result<StagedTransfer, AccountError> {
+    let received_amount = figures.received();
+    stage_cash_received(transfer_id, sending, receiving, figures, received_amount)
+}
+
+/// As `stage_cash_on`, the receiving account getting `received_amount` (micro-units) and
+/// not the amount converted at the rate: what a replaced deposit brought in (AGT-095).
+fn stage_cash_received(
+    transfer_id: &str,
     mut sending: Account,
     mut receiving: Account,
     figures: CashTransferFigures,
+    received_amount: i64,
 ) -> Result<StagedTransfer, AccountError> {
     // PFL-033 — a transfer links two accounts of one profile.
     if sending.profile_id != receiving.profile_id {
         return Err(AccountError::TransferAcrossProfiles);
     }
-    let received_amount = figures.received();
     let CashTransferFigures {
         date,
         amount,

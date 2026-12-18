@@ -862,7 +862,7 @@ pub(super) struct Workbench {
     assets: Arc<crate::context::asset::AssetService>,
     pub(super) recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase,
     /// The window's transfer, which the owner's answer to a replacement records through.
-    transfers: crate::use_cases::transfer::TransferUseCase,
+    pub(super) transfers: crate::use_cases::transfer::TransferUseCase,
     /// The portfolio's database, for a test that makes it unreadable.
     pub(super) pool: sqlx::SqlitePool,
     /// The units of work of the window's account creation (ADR-006).
@@ -8011,7 +8011,7 @@ async fn agt_065a_a_transfer_that_cannot_be_marked_is_not_recorded() {
 }
 
 /// The first replacement request waiting.
-async fn replacement_waiting(
+pub(super) async fn replacement_waiting(
     connections: &AgentConnections,
 ) -> super::connections::ReplacementRequest {
     for _ in 0..400 {
@@ -8040,7 +8040,7 @@ pub(super) async fn account_in(bench: &Workbench, name: &str, currency: &str) ->
 }
 
 /// Records what the owner typed, through the window's recording: the transaction recorded.
-async fn typed(
+pub(super) async fn typed(
     bench: &Workbench,
     recording: crate::use_cases::holding_transaction::Recording,
 ) -> crate::context::account::Transaction {
@@ -8053,7 +8053,7 @@ async fn typed(
 }
 
 /// What the owner typed, by kind: a trade of CW8 at `price`, or cash of `amount`.
-mod owner {
+pub(super) mod owner {
     use crate::use_cases::holding_transaction::{
         CashAmount, Recording, Target, Trade, TradeAmount,
     };
@@ -8276,22 +8276,25 @@ async fn replaced_stands_as_recorded(received: i64) {
         ],
         "shown in the order of the steps"
     );
-    assert_eq!(request.transfer.from_account, "A1");
-    assert_eq!(request.transfer.to_account, "A2");
-    assert_eq!(request.transfer.date, "2019-06-01", "the sale's date");
-    assert_eq!(request.transfer.quantity_sent, 400 * M);
-    assert_eq!(request.transfer.quantity_received, 100 * received * M);
+    let super::connections::ReplacedWith::Transfer(transfer) = &request.transfer else {
+        panic!("four transactions become a transfer of the asset");
+    };
+    assert_eq!(transfer.from_account, "A1");
+    assert_eq!(transfer.to_account, "A2");
+    assert_eq!(transfer.date, "2019-06-01", "the sale's date");
+    assert_eq!(transfer.quantity_sent, 400 * M);
+    assert_eq!(transfer.quantity_received, 100 * received * M);
     assert_eq!(
-        request.transfer.quantity_not_received,
+        transfer.quantity_not_received,
         (received < 4).then_some(100 * (4 - received) * M),
         "the fee in kind, when less is received"
     );
     assert_eq!(
-        request.transfer.cost,
+        transfer.cost,
         received * 100 * M,
         "what is received, at the average price of 100 (TRF-057)"
     );
-    assert_eq!(request.transfer.exchange_rate, None, "one currency");
+    assert_eq!(transfer.exchange_rate, None, "one currency");
     let (before_a1, _) = figures_of(&bench, &a1).await;
     assert!(
         before_a1.iter().any(|t| t.contains("Sell")),

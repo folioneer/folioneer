@@ -413,7 +413,7 @@ impl TransferUseCase {
         })
     }
 
-    async fn currency_of(&self, account_id: &str) -> Result<String, TransferError> {
+    pub(super) async fn currency_of(&self, account_id: &str) -> Result<String, TransferError> {
         Ok(self
             .account_service
             .get_by_id(account_id)

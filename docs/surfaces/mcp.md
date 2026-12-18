@@ -139,13 +139,14 @@ boolean, `fraction` not an object; `MissingArgument`: `quantity_given` without `
 
 ## request_transfer_replacement
 
-AGT-090, AGT-091. Title: "Ask to replace four transactions you typed with a transfer".
+AGT-090, AGT-091, AGT-096. Title: "Ask to replace transactions you typed with a transfer".
 Input: `transactions`, the ids of four transactions as `list_transactions` gives them
-(AGT-070), and `rate`, as `record_transfer` reads it (AGT-065A), optional.
+(AGT-070), and `rate`, as `record_transfer` reads it (AGT-065A), optional; or the ids of a
+withdrawal and a deposit, with no `rate`: they become a cash transfer (AGT-094, AGT-095).
 `MissingArgument`: `transactions` missing or not a list of texts. `InvalidArguments`: other
-than four ids, one of them twice, or an id past AGT-048A's bound. `TransactionNotFound`,
+than two or four ids, one of them twice, an id past AGT-048A's bound, or a `rate` with two. `TransactionNotFound`,
 `NotTypedByOwner`: as `request_removal` (AGT-080). `NotATransfer`: the four are no transfer,
-the reason naming what they lack. Before asking, the transfer's refusals (TRF-010 to TRF-022)
+or the two no cash transfer, the reason naming what they lack. Before asking, the transfer's refusals (TRF-010 to TRF-022)
 — among them `ArchivedAsset`, `TransferReceivedAboveSent`, `TransferRateMissing`,
 `TransferRateNotOne`, `InsufficientCash` —, `DividendBeforeHolding` (DIV-045) and
 `DatabaseError`. Answer: `{"status": "replaced", "transfer": …}`, the transfer as TRF-060
@@ -156,10 +157,10 @@ session ended first; on a yes that replaced nothing, `TransactionChanged`,
 
 ## replace_with_transfer
 
-AGT-093. Title: "Replace four AI agent recordings with a transfer". Input and the refusals
+AGT-093, AGT-097. Title: "Replace AI agent recordings with a transfer". Input and the refusals
 of its shape: `request_transfer_replacement`'s. `NotYourRecording` (AGT-051): an id with no mark, or that no transaction has. `SessionLimitReached` (AGT-047): the session at its limit, or the transfer's parts not all fitting in it. The four and the checks before writing:
 `request_transfer_replacement`'s codes. Answer: `{"status": "replaced", "transfer": …}`, the
-transfer as TRF-060 reads it. `TransactionChanged`: one of the four changed, or the transfer
+transfer as TRF-060 reads it. `TransactionChanged`: one of them changed, or the transfer
 would move another cost, between the check and the write; `TransactionNotFound`: one removed
 in that gap; `DatabaseError`: a write that fails, or, its reason saying the transfer was
 recorded, a transfer that could not be read back.
