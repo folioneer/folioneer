@@ -31,11 +31,11 @@ import type {
   HoldingNoteTarget,
   ModalTarget,
   SellTarget,
-  SplitTarget,
   TransferTarget,
   WriteOffTarget,
 } from "../shared/types";
 import { useAccountDetails } from "./useAccountDetails";
+import { useSplitActions } from "./useSplitActions";
 
 /**
  * Orchestration hook for AccountDetailsView. Bundles the data hook
@@ -106,7 +106,6 @@ export function useAccountDetailsView(accountId: string) {
     assetId: string;
     assetName: string;
   } | null>(null);
-  const [splitTarget, setSplitTarget] = useState<SplitTarget | null>(null);
   const [fractionTarget, setFractionTarget] = useState<FractionTarget | null>(null);
   const [writeOffTarget, setWriteOffTarget] = useState<WriteOffTarget | null>(null);
   const [transferTarget, setTransferTarget] = useState<TransferTarget | null>(null);
@@ -263,26 +262,11 @@ export function useAccountDetailsView(accountId: string) {
     data.retry();
   }, [data]);
 
-  // SPL-061 — split modal, opened per holding from its row action; MKT-233 — or from an
-  // unrecorded split, filled with its date and ratio.
-  const handleSplitOpen = useCallback(
-    (assetId: string, prefill?: SplitTarget["prefill"]) => {
-      if (isAsOf) return;
-      const holding = data.holdingDetails.find((h) => h.asset_id === assetId);
-      if (!holding) return;
-      setSplitTarget({
-        assetId: holding.asset_id,
-        assetName: holding.asset_name,
-        prefill,
-      });
-    },
-    [isAsOf, data.holdingDetails],
-  );
-  const handleSplitClose = useCallback(() => setSplitTarget(null), []);
-  const handleSplitSuccess = useCallback(() => {
-    setSplitTarget(null);
-    data.retry();
-  }, [data]);
+  const split = useSplitActions({
+    isAsOf,
+    holdingDetails: data.holdingDetails,
+    retry: data.retry,
+  });
 
   // FRA-010 — the form of a fraction sold for cash, opened per holding from its row action.
   const handleFractionOpen = useCallback(
@@ -573,7 +557,6 @@ export function useAccountDetailsView(accountId: string) {
     managementFeeOpen,
     interestOpen,
     feeScheduleTarget,
-    splitTarget,
     fractionTarget,
     writeOffTarget,
     transferTarget,
@@ -620,9 +603,7 @@ export function useAccountDetailsView(accountId: string) {
     handleFeeScheduleOpen,
     handleFeeScheduleClose,
     handleFeeScheduleSuccess,
-    handleSplitOpen,
-    handleSplitClose,
-    handleSplitSuccess,
+    ...split,
     handleFractionOpen,
     handleFractionClose,
     handleFractionSuccess,
