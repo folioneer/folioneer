@@ -1,4 +1,7 @@
-//! Folioneer's site: each page in French at its root, in English under `en/`.
+//! Folioneer's site: each page in French under `fr/`, or else in English.
+//!
+//! `en/` leads to the English pages, at the root: opened there directly, a browser in French
+//! would be led to the French ones.
 
 use super::link_opener::open_link;
 
@@ -9,7 +12,7 @@ pub const GUIDE: &str = "guide.html";
 
 /// The address of `page` in French, or else in English.
 pub fn address(page: &str, in_french: bool) -> String {
-    let language = if in_french { "" } else { "en/" };
+    let language = if in_french { "fr/" } else { "en/" };
     format!("https://www.folioneer.com/{language}{page}")
 }
 

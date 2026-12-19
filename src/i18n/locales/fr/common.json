@@ -220,7 +220,7 @@
   "guide": {
     "read": "Lire le guide de démarrage",
     "question": "Une question sur le fonctionnement ?",
-    "not_opened": "Le guide n'a pas pu être ouvert. Son adresse est www.folioneer.com/guide.html."
+    "not_opened": "Le guide n'a pas pu être ouvert. Son adresse est www.folioneer.com/fr/guide.html."
   },
   "problem_report": {
     "action": "Signaler un problème",
@@ -577,7 +577,7 @@
     "not_published": "La version {{version}} n'est plus publiée. Téléchargez la plus proche et installez-la, sans désinstaller Folioneer.",
     "not_published_unknown": "Cette version n'est plus publiée. Téléchargez la plus proche et installez-la, sans désinstaller Folioneer.",
     "version_unknown": "Folioneer ne sait pas quelle version l'a ouvert en dernier. Téléchargez celle que vous utilisiez et installez-la, sans désinstaller Folioneer.",
-    "page_not_opened": "La page n'a pas pu être ouverte. Son adresse est www.folioneer.com.",
+    "page_not_opened": "La page n'a pas pu être ouverte. Son adresse est www.folioneer.com/fr/.",
     "action_install": "Installer la version {{version}}…",
     "action_download_page": "Ouvrir la page de téléchargement",
     "update_failed": "La mise à jour vers la version {{version}} a échoué. Votre portefeuille est intact."
