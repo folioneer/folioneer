@@ -104,5 +104,30 @@
   "dep-audit": {
     "licence_check": "licence-check",
     "terms_doc": "docs/external-dependencies.md"
+  },
+  "dead-code": {
+    "keep": {
+      "get_assets_to_settle": "the assets that need attention, shown by #556",
+      "delete_import_mapper": "the window lacks its button (#1228)",
+      "delete": "the import mapper's file removal, called by delete_import_mapper (#1228)",
+      "tax_year_start": "a rule each country's file states, checked by ADR-025's guard",
+      "LABEL": "the macOS scheduler, built and used on macOS only",
+      "split_trigger_time": "the macOS scheduler, built and used on macOS only",
+      "plist_content": "the macOS scheduler, built and used on macOS only",
+      "LaunchdScheduler": "the macOS scheduler, built and used on macOS only",
+      "launch_agents_directory": "the macOS scheduler, built and used on macOS only",
+      "plist_path": "the macOS scheduler, built and used on macOS only",
+      "gui_domain": "the macOS scheduler, built and used on macOS only",
+      "TASK_NAME": "the Windows scheduler, built and used on Windows only",
+      "create_task_args": "the Windows scheduler, built and used on Windows only",
+      "task_definition_xml": "the Windows scheduler, built and used on Windows only",
+      "escape_xml": "the Windows scheduler, built and used on Windows only",
+      "task_definition_file": "the Windows scheduler, built and used on Windows only",
+      "WindowsTaskScheduler": "the Windows scheduler, built and used on Windows only",
+      "write_new": "the Windows scheduler, built and used on Windows only",
+      "register_blocking": "the macOS and Windows schedulers, each built on its own system",
+      "remove_blocking": "the macOS and Windows schedulers, each built on its own system",
+      "is_registered_blocking": "the macOS and Windows schedulers, each built on its own system"
+    }
   }
 }

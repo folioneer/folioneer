@@ -22,9 +22,6 @@ pub enum FetchPriceTask {
     /// No External provider is chosen on this computer (MKT-210).
     #[error("No External provider is chosen on this computer")]
     NoExternalProvider,
-    /// Catch-all for unexpected runtime failures not attributable to a specific BC.
-    #[error("Unexpected error")]
-    UnknownError,
 }
 
 /// Wire-facing error composite for `fetch_all_asset_prices` (MKT-113, MKT-111, MKT-122).
@@ -45,7 +42,7 @@ pub enum FetchAllAssetPricesError {
     /// Propagates account-BC failures (`AccountNotFound`, `DatabaseError`) via `?`.
     #[error(transparent)]
     Account(#[from] AccountError),
-    /// Use-case-specific failures (`FetchAlreadyRunning`, `NoFetchableHoldings`, `UnknownError`).
+    /// Use-case-specific failures (`FetchAlreadyRunning`, `NoFetchableHoldings`, `NoExternalProvider`).
     #[error(transparent)]
     Failure(#[from] FetchPriceTask),
 }
@@ -62,7 +59,7 @@ pub enum FetchAccountAssetPricesError {
     /// Propagates account-BC failures (`AccountNotFound`, `DatabaseError`) via `?`.
     #[error(transparent)]
     Account(#[from] AccountError),
-    /// Use-case-specific failures (`FetchAlreadyRunning`, `NoFetchableHoldings`, `UnknownError`).
+    /// Use-case-specific failures (`FetchAlreadyRunning`, `NoFetchableHoldings`, `NoExternalProvider`).
     #[error(transparent)]
     Failure(#[from] FetchPriceTask),
 }

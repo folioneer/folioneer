@@ -57,7 +57,6 @@ export function fetchPriceErrorToI18n(
       return { key: "error.AccountNotFound", severity: "error" };
     case "NameAlreadyExists":
     case "DatabaseError":
-    case "UnknownError":
       return { key: "error.DatabaseError", severity: "error" };
     default:
       return { key: "error.Unknown", severity: "error" };

@@ -218,16 +218,6 @@ pub async fn preview_cash_transfer_correction(
     .await
 }
 
-/// Removes every part of a transfer together (TRF-040).
-#[tauri::command]
-#[specta::specta]
-pub async fn cancel_transfer(
-    uc: State<'_, TransferUseCase>,
-    transfer_id: String,
-) -> Result<(), TransferError> {
-    uc.cancel_transfer(&transfer_id).await
-}
-
 /// A transfer read as one from its parts (TRF-060).
 #[tauri::command]
 #[specta::specta]

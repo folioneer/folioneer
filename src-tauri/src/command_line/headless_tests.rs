@@ -73,7 +73,17 @@ async fn portfolio(name: &str) -> PathBuf {
         Arc::clone(&container.asset_service) as _;
     let account =
         AccountCreationUseCase::new(accounts, assets, Arc::clone(&container.transactions))
-            .create("PEA".to_string(), String::new(), "EUR".to_string(), false)
+            .create_with_method(
+                "PEA".to_string(),
+                String::new(),
+                "EUR".to_string(),
+                false,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
             .await
             .expect("account");
     container

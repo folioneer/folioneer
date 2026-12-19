@@ -1251,33 +1251,10 @@ impl HoldingTransactionUseCase {
             .map_err(SplitError::Account)
     }
 
-    /// Records a management fee deduction on a held asset (FEE-012/011).
-    ///
-    /// Cross-BC guards (FEE-011): rejects if account is unknown, asset is unknown,
-    /// asset is not currently held (quantity = 0), or asset is a Cash Asset.
-    /// No cash leg — does not call `ensure_cash_asset`.
-    /// Returns `ManagementFeeError`.
-    pub async fn record_management_fee(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: String,
-        percent_micros: i64,
-        note: Option<String>,
-    ) -> Result<Transaction, ManagementFeeError> {
-        self.ensure_management_fee_target(account_id, &asset_id)
-            .await?;
-        // Delegate to the account BC; its `AccountError` surfaces on the
-        // management-fee wire as `ManagementFeeError::Account`.
-        self.account_service
-            .record_management_fee(account_id, asset_id, date, percent_micros, note)
-            .await
-            .map_err(ManagementFeeError::Account)
-    }
-
     /// Records a one-off management fee entered either as a percentage of the holding or
     /// as the quantity the holding should hold after it — exactly one of the two
-    /// (FEE-021/028). Same cross-BC guards as `record_management_fee`.
+    /// (FEE-021/028). Refused on an unknown account or asset, one not held and a Cash Asset
+    /// (FEE-011).
     pub async fn record_management_fee_entry(
         &self,
         account_id: &str,
@@ -3345,11 +3322,12 @@ mod tests {
         let uc = HoldingTransactionUseCase::new(account_svc, asset_svc);
 
         let err = uc
-            .record_management_fee(
+            .record_management_fee_entry(
                 &account.id,
                 cash_asset.id.clone(),
                 "2024-06-15".to_string(),
-                micro(1), // 1%
+                Some(micro(1)), // 1%
+                None,
                 None,
             )
             .await
@@ -3379,11 +3357,12 @@ mod tests {
 
         // Asset was never bought → no active holding.
         let err = uc
-            .record_management_fee(
+            .record_management_fee_entry(
                 &account.id,
                 asset.id.clone(),
                 "2024-06-15".to_string(),
-                micro(1), // 1%
+                Some(micro(1)), // 1%
+                None,
                 None,
             )
             .await

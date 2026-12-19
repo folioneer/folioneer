@@ -151,11 +151,12 @@ async fn record_management_fee_does_not_create_asset_price_row() {
 
     // Record a 1% management fee (removes floor(10 × 1%) = 0.1 units).
     ctx.use_case
-        .record_management_fee(
+        .record_management_fee_entry(
             &account.id,
             asset.id.clone(),
             "2024-06-15".to_string(),
-            micro(1),
+            Some(micro(1)),
+            None,
             None,
         )
         .await
@@ -234,11 +235,12 @@ async fn record_management_fee_performance_neutrality() {
     )
     .await
     .unwrap();
-    uc.record_management_fee(
+    uc.record_management_fee_entry(
         &account.id,
         asset.id.clone(),
         "2024-06-01".to_string(),
-        micro(1), // 1% of the holding
+        Some(micro(1)), // 1% of the holding
+        None,
         None,
     )
     .await
@@ -556,22 +558,24 @@ async fn fee_012_an_unknown_asset_or_account_is_refused() {
 
     let unknown_asset = ctx
         .use_case
-        .record_management_fee(
+        .record_management_fee_entry(
             &account.id,
             "no-such-asset".to_string(),
             "2024-06-15".to_string(),
-            micro(1),
+            Some(micro(1)),
+            None,
             None,
         )
         .await
         .expect_err("an unknown asset");
     let unknown_account = ctx
         .use_case
-        .record_management_fee(
+        .record_management_fee_entry(
             "no-such-account",
             asset_id,
             "2024-06-15".to_string(),
-            micro(1),
+            Some(micro(1)),
+            None,
             None,
         )
         .await
@@ -595,11 +599,12 @@ async fn fee_021_a_date_outside_its_bounds_is_refused() {
     ] {
         let error = ctx
             .use_case
-            .record_management_fee(
+            .record_management_fee_entry(
                 &account.id,
                 asset_id.clone(),
                 date.to_string(),
-                micro(1),
+                Some(micro(1)),
+                None,
                 None,
             )
             .await
@@ -624,11 +629,12 @@ async fn fee_022_a_percentage_that_removes_nothing_is_refused() {
 
     let error = ctx
         .use_case
-        .record_management_fee(
+        .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
             "2024-06-15".to_string(),
-            10_000,
+            Some(10_000),
+            None,
             None,
         )
         .await
@@ -712,11 +718,12 @@ async fn fee_063_a_deduction_is_edited_and_deleted_through_the_replay() {
     // 10 % of 25 removes 2.5; the sale then takes the 22.5 that are left.
     let fee = ctx
         .use_case
-        .record_management_fee(
+        .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
             "2024-06-15".to_string(),
-            micro(10),
+            Some(micro(10)),
+            None,
             None,
         )
         .await

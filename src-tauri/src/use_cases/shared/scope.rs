@@ -116,12 +116,14 @@ pub fn with_reference_pairs<'a>(
 }
 
 /// A lookup that failed while deriving the pairs of active foreign holdings.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum HoldingPairsError {
     /// Listing the accounts or their holdings failed.
-    Account(AccountError),
+    #[error(transparent)]
+    Account(#[from] AccountError),
     /// Loading a held asset failed.
-    Asset(AssetError),
+    #[error(transparent)]
+    Asset(#[from] AssetError),
 }
 
 /// Derives the pair of every active (`quantity > 0`), non-cash foreign holding across
@@ -131,10 +133,7 @@ pub async fn holding_fx_pairs(
     asset_service: &dyn AssetServiceContract,
     reference_currency: &str,
 ) -> Result<Vec<CurrencyPair>, HoldingPairsError> {
-    let accounts = account_service
-        .get_all()
-        .await
-        .map_err(HoldingPairsError::Account)?;
+    let accounts = account_service.get_all().await?;
     let mut asset_ids: HashSet<String> = HashSet::new();
     let mut inputs: Vec<(String, String)> = Vec::new();
     let account_currencies: Vec<String> = accounts
@@ -144,16 +143,13 @@ pub async fn holding_fx_pairs(
     for account in accounts {
         let holdings = account_service
             .get_holdings_for_account(&account.id)
-            .await
-            .map_err(HoldingPairsError::Account)?;
+            .await?;
         for holding in holdings.into_iter().filter(|holding| holding.is_active()) {
             inputs.push((account.currency.clone(), holding.asset_id.clone()));
             asset_ids.insert(holding.asset_id);
         }
     }
-    let (_, currency_by_asset) = build_scope(asset_service, asset_ids)
-        .await
-        .map_err(HoldingPairsError::Asset)?;
+    let (_, currency_by_asset) = build_scope(asset_service, asset_ids).await?;
     Ok(with_reference_pairs(
         build_fx_pairs(inputs, &currency_by_asset),
         account_currencies.iter().map(String::as_str),

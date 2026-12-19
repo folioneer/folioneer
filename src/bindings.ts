@@ -1004,17 +1004,6 @@ async correctTransfer(dto: CorrectTransferDTO) : Promise<Result<Transaction[], T
 }
 },
 /**
- * Removes every part of a transfer together (TRF-040).
- */
-async cancelTransfer(transferId: string) : Promise<Result<null, TransferError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("cancel_transfer", { transferId }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
  * Records a cash transfer between two accounts (TRF-070 to TRF-072); returns its two sides.
  */
 async recordCashTransfer(dto: CashTransferDTO) : Promise<Result<Transaction[], TransferError>> {
@@ -4574,7 +4563,7 @@ AssetError |
  */
 AccountError | 
 /**
- * Use-case-specific failures (`FetchAlreadyRunning`, `NoFetchableHoldings`, `UnknownError`).
+ * Use-case-specific failures (`FetchAlreadyRunning`, `NoFetchableHoldings`, `NoExternalProvider`).
  */
 FetchPriceTask
 /**
@@ -4594,7 +4583,7 @@ AssetError |
  */
 AccountError | 
 /**
- * Use-case-specific failures (`FetchAlreadyRunning`, `NoFetchableHoldings`, `UnknownError`).
+ * Use-case-specific failures (`FetchAlreadyRunning`, `NoFetchableHoldings`, `NoExternalProvider`).
  */
 FetchPriceTask
 /**
@@ -4618,11 +4607,7 @@ export type FetchPriceTask =
 /**
  * No External provider is chosen on this computer (MKT-210).
  */
-{ code: "NoExternalProvider" } | 
-/**
- * Catch-all for unexpected runtime failures not attributable to a specific BC.
- */
-{ code: "UnknownError" }
+{ code: "NoExternalProvider" }
 /**
  * PMV-015 — exactly two variants. The Scheduled fetch (SPF) owns its own
  * sweep (`use_cases::scheduled_fetch::orchestrator`) and never reaches

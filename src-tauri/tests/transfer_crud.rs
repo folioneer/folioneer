@@ -603,14 +603,11 @@ async fn trf_040_a_removal_leaving_the_receiving_account_short_is_refused() {
         TransferError::Account(AccountError::CascadingOversell)
     ));
     let removal = ctx
-        .transfer
+        .account_service
         .cancel_transfer(&transfer_id)
         .await
         .unwrap_err();
-    assert!(matches!(
-        removal,
-        TransferError::Account(AccountError::CascadingOversell)
-    ));
+    assert!(matches!(removal, AccountError::CascadingOversell));
     assert_eq!(
         holding(&ctx, &from, &asset).await.unwrap().quantity,
         folioneer_lib::shared::domain::quantity::from_surface(micro(6))
@@ -670,14 +667,11 @@ async fn trf_040_a_transfer_is_cancelled_together() {
         .is_empty());
 
     let gone = ctx
-        .transfer
+        .account_service
         .cancel_transfer(parts[0].transfer_id.as_deref().unwrap())
         .await
         .unwrap_err();
-    assert!(matches!(
-        gone,
-        TransferError::Account(AccountError::TransferNotFound)
-    ));
+    assert!(matches!(gone, AccountError::TransferNotFound));
 }
 
 // TRF-031 — a part is not corrected alone, a fee in kind neither.
@@ -1245,15 +1239,12 @@ async fn div_045_a_transfer_never_leaves_a_dividend_before_any_holding() {
         "{moved:?}"
     );
     let cancelled = ctx
-        .transfer
+        .account_service
         .cancel_transfer(&transfer_id)
         .await
         .unwrap_err();
     assert!(
-        matches!(
-            cancelled,
-            TransferError::Account(AccountError::DividendBeforeHolding)
-        ),
+        matches!(cancelled, AccountError::DividendBeforeHolding),
         "{cancelled:?}"
     );
     assert_eq!(
@@ -1607,7 +1598,10 @@ async fn trf_072a_a_cash_transfer_is_announced_once() {
         .unwrap();
     assert_eq!(updates(events.drain()), 1);
 
-    ctx.transfer.cancel_transfer(&transfer_id).await.unwrap();
+    ctx.account_service
+        .cancel_transfer(&transfer_id)
+        .await
+        .unwrap();
     assert_eq!(updates(events.drain()), 1);
 }
 
@@ -1842,7 +1836,7 @@ async fn trf_075_a_cash_transfer_is_removed_as_one() {
         .record_cash_transfer(&from, &to, cash_entry("2024-03-01", micro(300), None))
         .await
         .unwrap();
-    ctx.transfer
+    ctx.account_service
         .cancel_transfer(first[0].transfer_id.as_deref().unwrap())
         .await
         .unwrap();
@@ -1893,10 +1887,10 @@ async fn trf_075_a_cash_transfer_is_removed_as_one() {
     assert_eq!(cash(&ctx, &from).await, micro(10_000));
     assert_eq!(cash(&ctx, &to).await, 0);
     assert!(matches!(
-        ctx.transfer
+        ctx.account_service
             .cancel_transfer(second[0].transfer_id.as_deref().unwrap())
             .await,
-        Err(TransferError::Account(AccountError::TransferNotFound))
+        Err(AccountError::TransferNotFound)
     ));
 }
 

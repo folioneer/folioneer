@@ -60,7 +60,17 @@ async fn application_with_accounts(
             Arc::clone(&assets),
             Arc::clone(&container.transactions),
         )
-        .create("PEA".to_string(), String::new(), "EUR".to_string(), false)
+        .create_with_method(
+            "PEA".to_string(),
+            String::new(),
+            "EUR".to_string(),
+            false,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
         .await
         .expect("account");
         container
@@ -7236,7 +7246,17 @@ async fn agt_072_the_cash_of_an_account_built_from_opening_balances_is_previewed
     let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
-        .create("CTO".to_string(), String::new(), "EUR".to_string(), false)
+        .create_with_method(
+            "CTO".to_string(),
+            String::new(),
+            "EUR".to_string(),
+            false,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
         .await
         .expect("account");
     bench
@@ -7672,11 +7692,16 @@ async fn agt_065a_a_session_records_a_transfer() {
     let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
-        .create(
+        .create_with_method(
             "Wallet".to_string(),
             String::new(),
             "EUR".to_string(),
             false,
+            None,
+            None,
+            None,
+            None,
+            None,
         )
         .await
         .expect("account");
@@ -7854,11 +7879,16 @@ async fn agt_065a_a_session_records_a_transfer() {
     let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
-        .create(
+        .create_with_method(
             "US Broker".to_string(),
             String::new(),
             "USD".to_string(),
             false,
+            None,
+            None,
+            None,
+            None,
+            None,
         )
         .await
         .expect("account");
@@ -7909,11 +7939,16 @@ async fn agt_065a_a_transfer_fits_within_the_limit() {
     let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
-        .create(
+        .create_with_method(
             "Wallet".to_string(),
             String::new(),
             "EUR".to_string(),
             false,
+            None,
+            None,
+            None,
+            None,
+            None,
         )
         .await
         .expect("account");
@@ -7963,11 +7998,16 @@ async fn agt_065a_a_transfer_that_cannot_be_marked_is_not_recorded() {
     let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
-        .create(
+        .create_with_method(
             "Wallet".to_string(),
             String::new(),
             "EUR".to_string(),
             false,
+            None,
+            None,
+            None,
+            None,
+            None,
         )
         .await
         .expect("account");
@@ -8033,7 +8073,17 @@ pub(super) async fn account_in(bench: &Workbench, name: &str, currency: &str) ->
     let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
-        .create(name.to_string(), String::new(), currency.to_string(), false)
+        .create_with_method(
+            name.to_string(),
+            String::new(),
+            currency.to_string(),
+            false,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
         .await
         .expect("account")
         .id

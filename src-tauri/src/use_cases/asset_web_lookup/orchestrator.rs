@@ -193,8 +193,6 @@ struct OpenFigiHit {
     mic_code: Option<String>,
     #[serde(rename = "shareClassFIGI")]
     share_class_figi: Option<String>,
-    #[serde(rename = "compositeFIGI")]
-    composite_figi: Option<String>,
 }
 
 /// One item in the `/v3/mapping` response array.
@@ -349,7 +347,6 @@ fn hit_to_raw(h: OpenFigiHit) -> RawFigiHit {
         exchange_code: h.exchange_code,
         mic_code: h.mic_code,
         share_class_figi: h.share_class_figi,
-        composite_figi: h.composite_figi,
     }
 }
 
@@ -405,7 +402,6 @@ mod tests {
             exchange_code: exchange.map(str::to_string),
             mic_code: None,
             share_class_figi: share_class.map(str::to_string),
-            composite_figi: None,
         }
     }
 

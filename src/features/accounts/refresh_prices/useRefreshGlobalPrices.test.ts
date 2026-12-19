@@ -98,23 +98,6 @@ describe("useRefreshGlobalPrices", () => {
     expect(result.current.isPending).toBe(false);
   });
 
-  // UnknownError → snackbar error.DatabaseError (generic fallback)
-  it("dispatches error.DatabaseError snackbar on UnknownError", async () => {
-    vi.mocked(gateway.accountGateway.fetchAllAssetPrices).mockResolvedValue({
-      status: "error",
-      error: { code: "UnknownError" },
-    });
-
-    const { result } = renderHook(() => useRefreshGlobalPrices());
-
-    await act(async () => {
-      await result.current.refresh();
-    });
-
-    expect(mockShowSnackbar).toHaveBeenCalledWith("error.DatabaseError", expect.any(String));
-    expect(result.current.isPending).toBe(false);
-  });
-
   // MKT-133 — isPending is true while fetch is in flight
   it("isPending is true while the fetch gateway call is in progress", async () => {
     let resolveFetch!: (v: { status: "ok"; data: null }) => void;
