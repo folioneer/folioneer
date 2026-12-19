@@ -25,3 +25,37 @@ pub async fn get_account_details(
             .await
     })
 }
+
+/// MKT-235 — marks the reported split of `asset_id` on `date` (`YYYY-MM-DD`) as handled in the
+/// account, which leaves a split mark; MKT-237 — refused unless it is unrecorded there.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_split_mark(
+    state: State<'_, AccountDetailsUseCase>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
+    account_id: String,
+    asset_id: String,
+    date: String,
+) -> Result<(), AccountError> {
+    let date: jiff::civil::Date = date.parse().map_err(|_| AccountError::InvalidDate)?;
+    crate::in_portfolio!(switch, state, account_details, |state| {
+        state.add_split_mark(&account_id, &asset_id, date).await
+    })
+}
+
+/// MKT-236 — removes the split mark of the reported split of `asset_id` on `date`
+/// (`YYYY-MM-DD`) in the account; MKT-237 — refused when it carries none.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_split_mark(
+    state: State<'_, AccountDetailsUseCase>,
+    switch: State<'_, Arc<PortfolioSwitch>>,
+    account_id: String,
+    asset_id: String,
+    date: String,
+) -> Result<(), AccountError> {
+    let date: jiff::civil::Date = date.parse().map_err(|_| AccountError::InvalidDate)?;
+    crate::in_portfolio!(switch, state, account_details, |state| {
+        state.remove_split_mark(&account_id, &asset_id, date).await
+    })
+}

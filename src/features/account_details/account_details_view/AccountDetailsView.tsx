@@ -312,7 +312,7 @@ export function AccountDetailsView() {
             /* ACD-038 — error state */
             <div className="flex flex-col items-center justify-center h-full gap-3 py-12">
               <span className="text-m3-error text-sm">{t("account_details.error_load")}</span>
-              <Button variant="secondary" size="sm" onClick={view.retry}>
+              <Button id="account-details-retry" variant="secondary" size="sm" onClick={view.retry}>
                 {t("action.retry")}
               </Button>
             </div>
@@ -398,6 +398,7 @@ export function AccountDetailsView() {
                           view.managementFeesEnabled ? view.handleFeeScheduleOpen : undefined
                         }
                         onSplit={view.handleSplitOpen}
+                        onSplitMark={view.handleSplitMark}
                         onFraction={view.handleFractionOpen}
                         onNote={view.handleHoldingNoteOpen}
                         onLots={view.showsLots ? view.handleLotsOpen : undefined}

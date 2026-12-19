@@ -8,9 +8,9 @@ use std::sync::Arc;
 use sqlx::{Pool, Sqlite};
 
 use crate::context::account::{
-    AccountService, PortfolioCountrySource, SqliteAccountRepository, SqliteFeeCatchUpRepository,
-    SqliteFeeScheduleRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
-    SqliteTransactionRepository,
+    AccountService, PortfolioCountrySource, SplitMarkService, SqliteAccountRepository,
+    SqliteFeeCatchUpRepository, SqliteFeeScheduleRepository, SqliteHoldingNoteRepository,
+    SqliteHoldingRepository, SqliteSplitMarkRepository, SqliteTransactionRepository,
 };
 use crate::context::asset::{
     AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
@@ -39,6 +39,8 @@ pub struct AppContainer {
     pub currency_service: Arc<CurrencyService>,
     /// Opens the units of work of cross-context writes (ADR-006).
     pub transactions: Arc<dyn TransactionManager>,
+    /// The split marks of the accounts' reported splits (MKT-235).
+    pub split_marks: Arc<SplitMarkService>,
 }
 
 impl AppContainer {
@@ -56,6 +58,9 @@ impl AppContainer {
     ) -> Self {
         let transactions: Arc<dyn TransactionManager> =
             Arc::new(SqliteTransactionManager::new(pool.clone()));
+        let split_marks = Arc::new(SplitMarkService::new(Box::new(
+            SqliteSplitMarkRepository::new(pool.clone()),
+        )));
         let mut asset_service = AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
             Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
@@ -103,6 +108,7 @@ impl AppContainer {
             asset_service: Arc::new(asset_service),
             currency_service,
             transactions,
+            split_marks,
         }
     }
 

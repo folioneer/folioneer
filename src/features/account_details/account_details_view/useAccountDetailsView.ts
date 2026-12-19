@@ -263,6 +263,7 @@ export function useAccountDetailsView(accountId: string) {
   }, [data]);
 
   const split = useSplitActions({
+    accountId,
     isAsOf,
     holdingDetails: data.holdingDetails,
     retry: data.retry,

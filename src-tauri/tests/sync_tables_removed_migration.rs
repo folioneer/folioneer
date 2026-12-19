@@ -22,6 +22,9 @@ const SYNC_TABLES: [&str; 7] = [
     "tombstones",
 ];
 
+/// The tables the migrations after the one under test add: empty in a portfolio just opened.
+const ADDED_SINCE: [&str; 1] = ["split_marks"];
+
 /// A portfolio holding a row of each kind of record, as the last release before left it.
 const PORTFOLIO: &str = "
     INSERT INTO accounts (id, name, bank_name, currency, country)
@@ -159,7 +162,12 @@ async fn opens_with_everything_but_sync(seeds: &[&'static str], rows_of_sync: us
 
     let opened = Database::new(folder.path().to_path_buf()).await.unwrap();
 
-    assert_eq!(contents(&opened.pool).await, expected);
+    let mut opened_with = contents(&opened.pool).await;
+    for table in ADDED_SINCE {
+        let (_, rows) = opened_with.remove(table).expect(table);
+        assert!(rows.is_empty(), "{table} is added empty");
+    }
+    assert_eq!(opened_with, expected);
     assert_eq!(copy_before_the_update(folder.path()).await, written);
 }
 

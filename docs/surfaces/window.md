@@ -28,11 +28,11 @@ No E2E screenshot yet: the create and edit dialogs of an account.
 
 ## account-details-holdings
 
-- Mocks: #993 `993/` (the row's fraction action), #864 `864/` (the header's Global
-  Value, as of a date), #734 `734/` (the header), #712 `712/` (row actions and hints), #551 `551/` (a removal on the row),
+- Mocks: #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
+  (the row's fraction action), #864 `864/` (the header's Global Value, as of a date), #734 `734/` (the header), #712 `712/` (row actions and hints), #551 `551/` (a removal on the row),
   #529 `529/` (a split the provider reports), #515 `515/` (a holding's lots).
 - Rules: ACD-010 to ACD-012, ACD-034 to ACD-042, ACD-047 to ACD-052A; HNO-041,
-  HNO-042; FEE-074 to FEE-076.
+  HNO-042; FEE-074 to FEE-076; MKT-231, MKT-235.
 - Variants: `account-details-holdings-scrolled`, `account-details-refresh`.
 
 ## account-details-cash
@@ -47,11 +47,12 @@ No E2E screenshot yet: the create and edit dialogs of an account.
 
 ## account-details-split
 
-- Mocks: #529 `529/` (the provider's split notice); #525 `525/` (a fraction sold for cash,
-  its summary).
+- Mocks: #878 `878/` (the splits marked as handled, each with the action that shows its
+  warning again); #529 `529/` (the provider's split notice); #525 `525/` (a fraction sold
+  for cash, its summary).
 - Rules: SPL-040, SPL-060, SPL-061, SPL-064; FRA-024, FRA-024B, FRA-025, FRA-031 (the
   fraction sold with the split, on its own date, previewed; a correction carries no
-  fraction).
+  fraction); MKT-236.
 
 ## account-details-fraction
 

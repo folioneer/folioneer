@@ -870,8 +870,14 @@
       }
     },
     "unrecorded_split": {
-      "row_label": "Yahoo reports a {{new}}-for-{{old}} split on {{date}}, not recorded",
-      "action_record": "Record the split"
+      "row_label": "{{new}}-for-{{old}} split reported on {{date}}, not recorded",
+      "action_record": "Record the split",
+      "action_mark": "Mark as handled"
+    },
+    "marked_split": {
+      "title": "Reported splits marked as handled in this account",
+      "row_label": "{{new}}-for-{{old}} split reported on {{date}}",
+      "action_restore": "Show the warning again"
     }
   },
   "pmv": {
@@ -1412,6 +1418,8 @@
     "SplitFactorIsOne": "The split factor must differ from 1.",
     "SplitOnCashAsset": "The cash line cannot be split.",
     "SplitCollapsesPosition": "This split would reduce the position to zero shares.",
+    "SplitNotUnrecorded": "This split is no longer reported as unrecorded in this account.",
+    "SplitNotMarked": "This split is not marked as handled in this account.",
     "PercentageNotPositive": "Percentage must be greater than 0.",
     "PercentageAboveHundred": "Percentage cannot exceed 100.",
     "InterestAmountInvalid": "Provide exactly one of percentage or quantity.",

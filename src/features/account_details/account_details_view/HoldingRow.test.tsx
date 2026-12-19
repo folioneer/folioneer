@@ -1383,7 +1383,12 @@ describe("HoldingRow — an unrecorded split (MKT-233)", () => {
     ],
   };
 
-  const renderWithSplit = (row: HoldingRowViewModel, onSplit = vi.fn(), readOnly = false) =>
+  const renderWithSplit = (
+    row: HoldingRowViewModel,
+    onSplit = vi.fn(),
+    readOnly = false,
+    onSplitMark = vi.fn(),
+  ) =>
     render(
       <table>
         <tbody>
@@ -1394,6 +1399,7 @@ describe("HoldingRow — an unrecorded split (MKT-233)", () => {
             onSell={vi.fn()}
             onPriceHistory={vi.fn()}
             onSplit={onSplit}
+            onSplitMark={onSplitMark}
             readOnly={readOnly}
           />
         </tbody>
@@ -1424,6 +1430,41 @@ describe("HoldingRow — an unrecorded split (MKT-233)", () => {
     renderWithSplit(withSplits, vi.fn(), true);
     expect(document.getElementById("holding-unrecorded-split-asset-1-2022-07-18")).toBeTruthy();
     expect(document.querySelector("[id^='action-record-unrecorded-split-']")).toBeNull();
+    expect(document.querySelector("[id^='action-dismiss-unrecorded-split-']")).toBeNull();
+  });
+
+  // Mock #878, MKT-235 — the warning's second way out.
+  it("marks the split of its own line as handled", () => {
+    const onSplitMark = vi.fn();
+    renderWithSplit(withSplits, vi.fn(), false, onSplitMark);
+    const mark = document.getElementById("action-dismiss-unrecorded-split-asset-1-2024-03-04");
+    if (!mark) throw new Error("the mark action is missing");
+    fireEvent.click(mark);
+    expect(onSplitMark).toHaveBeenCalledWith("asset-1", "2024-03-04");
+  });
+
+  it("names each action by the sentence of its own warning", () => {
+    renderWithSplit(withSplits);
+    for (const action of ["action-record", "action-dismiss"]) {
+      const link = document.getElementById(`${action}-unrecorded-split-asset-1-2024-03-04`);
+      const described = link?.getAttribute("aria-describedby") ?? "";
+      expect(described).toBe("holding-unrecorded-split-label-asset-1-2024-03-04");
+      expect(document.getElementById(described)).toHaveTextContent(
+        "mkt.unrecorded_split.row_label",
+      );
+    }
+  });
+
+  // Mock #878 — the mark follows the split action: an archived asset offers neither.
+  it("keeps the line but offers neither action on an archived asset", () => {
+    useAppStore.setState({
+      assets: [{ id: "asset-1", is_archived: true } as Asset],
+      accounts: [],
+    });
+    renderWithSplit(withSplits);
+    expect(document.getElementById("holding-unrecorded-split-asset-1-2022-07-18")).toBeTruthy();
+    expect(document.querySelector("[id^='action-record-unrecorded-split-']")).toBeNull();
+    expect(document.querySelector("[id^='action-dismiss-unrecorded-split-']")).toBeNull();
   });
 });
 

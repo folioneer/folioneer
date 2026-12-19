@@ -183,8 +183,18 @@ recorded Stock Split rescales a position. In French: "Division signalée" (owner
 ### Unrecorded split
 
 A reported split that an account holding the asset on the day before it has recorded
-neither as a Stock Split nor as free shares within 5 days of that date (MKT-231); the holding row and an AI agent say so. In French:
+neither as a Stock Split nor as free shares within 5 days of that date, and that carries no
+split mark there (MKT-231, MKT-235); the holding row and an AI agent say so. In French:
 "Division non enregistrée" (owner, 2026-10-19).
+
+> Status: confirmed
+
+### Split mark
+
+The owner's mark on a reported split in one account, saying it is handled there: the split is
+no longer an unrecorded split in that account, and nothing is recorded (MKT-235 to MKT-238).
+It is not the Mark of what an AI agent recorded. In code: `SplitMark`, `marked_splits` (owner,
+2026-12-19, #878).
 
 > Status: confirmed
 

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM split_marks WHERE account_id = ? AND asset_id = ? AND date = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "88d17d53dfb48e557b708aaef0912a0de3ab40e2f2d0d17113c1cc70f7f2bb71"
+}

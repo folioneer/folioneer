@@ -870,8 +870,14 @@
       }
     },
     "unrecorded_split": {
-      "row_label": "Yahoo signale une division {{new}} pour {{old}} le {{date}}, non enregistrée",
-      "action_record": "Enregistrer la division"
+      "row_label": "Une division {{new}} pour {{old}} est signalée le {{date}}, non enregistrée",
+      "action_record": "Enregistrer la division",
+      "action_mark": "Marquer comme traitée"
+    },
+    "marked_split": {
+      "title": "Divisions signalées marquées comme traitées dans ce compte",
+      "row_label": "Une division {{new}} pour {{old}} a été signalée le {{date}}",
+      "action_restore": "Afficher à nouveau l'alerte"
     }
   },
   "pmv": {
@@ -1412,6 +1418,8 @@
     "SplitFactorIsOne": "Le facteur de division doit être différent de 1.",
     "SplitOnCashAsset": "La ligne de liquidités ne peut pas être divisée.",
     "SplitCollapsesPosition": "Cette division réduirait la position à zéro titre.",
+    "SplitNotUnrecorded": "Cette division n'est plus signalée comme non enregistrée dans ce compte.",
+    "SplitNotMarked": "Cette division n'est pas marquée comme traitée dans ce compte.",
     "PercentageNotPositive": "Le pourcentage doit être supérieur à 0.",
     "PercentageAboveHundred": "Le pourcentage ne peut pas dépasser 100.",
     "InterestAmountInvalid": "Renseignez soit le pourcentage, soit la quantité, pas les deux.",

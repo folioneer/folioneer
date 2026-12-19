@@ -76,6 +76,8 @@ type HoldingRowProps = {
   /** SPL-061 — open the stock-split modal for this holding; MKT-233 — filled with an
    *  unrecorded split's date and ratio when one is given. */
   onSplit?: (assetId: string, prefill?: SplitTarget["prefill"]) => void;
+  /** MKT-235 — marks an unrecorded split of the holding as handled in the account. */
+  onSplitMark?: (assetId: string, date: string) => void;
   /** FRA-010 — open the form of a fraction sold for cash, recorded on its own. */
   onFraction?: (assetId: string) => void;
   /** HNO-042 — open the holding-note modal for this holding. */
@@ -107,6 +109,7 @@ export function HoldingRow({
   isBackfillingPriceHistory = false,
   onManageFee,
   onSplit,
+  onSplitMark,
   onFraction,
   onNote,
   onLots,
@@ -544,6 +547,7 @@ export function HoldingRow({
             assetId={row.assetId}
             splits={row.unrecordedSplits}
             onRecord={!readOnly && !isArchived ? onSplit : undefined}
+            onMark={!readOnly && !isArchived ? onSplitMark : undefined}
           />
           {/* HNO-041 — pinned note: optional bell (armed / triggered) + single
               truncated line, full text as tooltip */}

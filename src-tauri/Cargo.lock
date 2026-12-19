@@ -1037,6 +1037,7 @@ dependencies = [
  "chrono",
  "dirs",
  "iso_currency",
+ "jiff 1.1.0",
  "mockall",
  "open",
  "os_info",

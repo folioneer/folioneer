@@ -1,6 +1,6 @@
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, HoldingNote, ThresholdDirection, Transaction,
-    TransactionType, WriteOffReason,
+    Account, AccountError, AccountServiceContract, HoldingNote, SplitMarkService,
+    ThresholdDirection, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{is_price_outdated, AssetPriceSource, AssetServiceContract};
 use crate::context::currency::CurrencyService;
@@ -18,6 +18,9 @@ use specta::Type;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::result::Result as StdResult;
 use std::sync::Arc;
+
+/// MKT-235 to MKT-238 — the split marks of an account's reported splits.
+mod split_mark;
 
 /// Windowed Simple Dietz position returns for one holding, in micro-percent
 /// (5.25% = 5_250_000), each over a standard window ending today (ACD-054/055/056).
@@ -68,9 +71,13 @@ pub struct HoldingDetail {
     /// MKT-205/206 — whether the latest price is outdated for this asset; false without a
     /// price, for cash, and in the read-only view of a past date.
     pub price_outdated: bool,
-    /// MKT-231 — the holding's unrecorded splits, oldest first; empty for cash and in the
-    /// read-only view of a past date.
+    /// MKT-231 — the holding's unrecorded splits, oldest first, those that carry a split
+    /// mark in the account aside (MKT-235); empty for cash and in the read-only view of a past date.
     pub unrecorded_splits: Vec<UnrecordedSplit>,
+    /// MKT-235 / MKT-236 — the splits that carry a split mark in the account and that it
+    /// would show unrecorded without it, oldest first; empty for cash and in the read-only view
+    /// of a past date.
+    pub marked_splits: Vec<UnrecordedSplit>,
     /// Unrealized gain/loss in account currency (i64 micros). None when no price exists, or
     /// when a foreign holding has no usable rate (MKT-033/034, FXR-031/034).
     /// 0 (not None) when current price equals average price (MKT-033).
@@ -222,6 +229,10 @@ pub struct AccountDetailsUseCase {
     account_service: Arc<dyn AccountServiceContract>,
     asset_service: Arc<dyn AssetServiceContract>,
     currency_service: Arc<CurrencyService>,
+    /// The accounts' split marks (MKT-235). Optional as the account service's own children
+    /// are: a use case built without them (the demo, a test of another rule) reads no split
+    /// as marked and refuses to mark one.
+    split_marks: Option<Arc<SplitMarkService>>,
 }
 
 impl AccountDetailsUseCase {
@@ -236,7 +247,15 @@ impl AccountDetailsUseCase {
             account_service,
             asset_service,
             currency_service,
+            split_marks: None,
         }
+    }
+
+    /// The use case reading and writing the accounts' split marks (MKT-235); without them,
+    /// no split carries one.
+    pub fn with_split_marks(mut self, split_marks: Arc<SplitMarkService>) -> Self {
+        self.split_marks = Some(split_marks);
+        self
     }
 
     /// Builds an AccountDetailsResponse for the given account (ACD-012 to ACD-050).
@@ -343,6 +362,9 @@ impl AccountDetailsUseCase {
             .into_iter()
             .map(|schedule| (schedule.asset_id, schedule.annual_rate_percent_micros))
             .collect();
+
+        // MKT-235 — the account's split marks (live view only).
+        let split_marks = self.marks_of(account_id).await?;
 
         // HNO-040 — holding notes per asset for this account (live view only).
         let note_by_asset: HashMap<String, HoldingNote> = self
@@ -551,9 +573,10 @@ impl AccountDetailsUseCase {
                 .as_deref()
                 .and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
                 .is_some_and(|date| is_price_outdated(&asset.kind, &asset.class, date, today_date));
-            // MKT-231 — the reported splits this account held through without recording.
-            let unrecorded_splits = if is_cash {
-                Vec::new()
+            // MKT-231 — the reported splits this account held through without recording;
+            // MKT-235 — those that carry a split mark set aside.
+            let (unrecorded_splits, marked_splits) = if is_cash {
+                (Vec::new(), Vec::new())
             } else {
                 let reported = self
                     .asset_service
@@ -563,7 +586,8 @@ impl AccountDetailsUseCase {
                         tracing::error!(target: BACKEND, asset_id = %holding.asset_id, err = ?e, "get_account_details: reported_splits failed");
                         AccountError::DatabaseError
                     })?;
-                unrecorded_splits(&all_txs, &holding.asset_id, &reported, today_date)
+                let raw = unrecorded_splits(&all_txs, &holding.asset_id, &reported, today_date);
+                split_mark::sort_by_marks(&holding.asset_id, raw, &split_marks)
             };
             let realized_lost = realized_lost_of(&all_txs, &holding.asset_id, None); // WOF-022
             details.push(HoldingDetail {
@@ -581,6 +605,7 @@ impl AccountDetailsUseCase {
                 current_price_source,
                 price_outdated,    // MKT-206
                 unrecorded_splits, // MKT-231
+                marked_splits,     // MKT-235
                 unrealized_pnl,
                 performance_pct,
                 dividends_received,
@@ -983,6 +1008,7 @@ impl AccountDetailsUseCase {
                 current_price_source,
                 price_outdated: false, // MKT-206 — none in the past-date view
                 unrecorded_splits: Vec::new(), // MKT-231 — none in the past-date view
+                marked_splits: Vec::new(), // MKT-235 — none in the past-date view
                 unrealized_pnl,
                 performance_pct,
                 dividends_received,
@@ -1044,6 +1070,7 @@ impl AccountDetailsUseCase {
                 current_price_source: None,
                 price_outdated: false, // MKT-206 — none in the past-date view
                 unrecorded_splits: Vec::new(), // MKT-231 — none in the past-date view
+                marked_splits: Vec::new(), // MKT-235 — none in the past-date view
                 unrealized_pnl: None,
                 performance_pct: None,
                 dividends_received: 0,

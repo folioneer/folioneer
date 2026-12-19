@@ -2,6 +2,7 @@
 //! through, built from the services the window uses.
 
 use super::*;
+use crate::context::account::SplitMarkService;
 
 impl AgentTools {
     /// Wires the tools over the application's services.
@@ -53,6 +54,13 @@ impl AgentTools {
             connections,
             demo: None,
         }
+    }
+
+    /// MKT-235 — the holdings an AI agent reads set the splits that carry a split mark aside,
+    /// as the window's do.
+    pub fn with_split_marks(mut self, split_marks: Arc<SplitMarkService>) -> Self {
+        self.details = self.details.with_split_marks(split_marks);
+        self
     }
 
     /// DEM-032 — the portfolio in use, read before each call.

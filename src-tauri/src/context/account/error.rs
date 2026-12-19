@@ -338,6 +338,14 @@ pub enum AccountError {
     #[error("Cannot note an asset the account never held")]
     NoteOnUnheldAsset,
 
+    // --- Reported splits marked as handled (MKT-237) ---
+    /// The split to mark is not unrecorded in the account (MKT-237).
+    #[error("This split is not unrecorded in the account")]
+    SplitNotUnrecorded,
+    /// The split to restore is not marked as handled in the account (MKT-237).
+    #[error("This split is not marked as handled in the account")]
+    SplitNotMarked,
+
     // --- Service-layer lookup / uniqueness / infrastructure ---
     /// No account exists with the requested ID.
     #[error("Account not found: {account_id}")]

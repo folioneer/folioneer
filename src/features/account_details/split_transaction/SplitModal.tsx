@@ -9,6 +9,7 @@ import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { FractionFields } from "../shared/fraction/FractionFields";
 import type { SplitTarget } from "../shared/types";
+import { MarkedSplits } from "./MarkedSplits";
 import type { SplitEditMode } from "./useSplitTransaction";
 import { useSplitTransaction } from "./useSplitTransaction";
 
@@ -23,6 +24,8 @@ interface SplitModalProps {
   editMode?: SplitEditMode;
   /** The account's currency: a fraction's cash (FRA-024). */
   accountCurrency?: string;
+  /** MKT-236 — a split mark was removed: the account's details are read again. */
+  onMarkRestored?: () => void;
 }
 
 export function SplitModal({
@@ -33,6 +36,7 @@ export function SplitModal({
   onSubmitSuccess,
   editMode,
   accountCurrency = "",
+  onMarkRestored,
 }: SplitModalProps) {
   const { t, i18n } = useTranslation();
 
@@ -97,6 +101,15 @@ export function SplitModal({
           {t("transaction.form_asset_label")}:{" "}
           <span className="font-medium text-m3-on-surface">{assetName}</span>
         </p>
+
+        {!editMode && onMarkRestored && (
+          <MarkedSplits
+            accountId={accountId}
+            assetId={target.assetId}
+            marks={target.markedSplits ?? []}
+            onRestored={onMarkRestored}
+          />
+        )}
 
         <DateField
           id="split-trx-date"

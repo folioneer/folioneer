@@ -870,8 +870,14 @@
       }
     },
     "unrecorded_split": {
-      "row_label": "Yahoo meldet einen Aktiensplit {{new}} zu {{old}} am {{date}}, nicht erfasst",
-      "action_record": "Aktiensplit erfassen"
+      "row_label": "Ein Aktiensplit {{new}} zu {{old}} am {{date}} wird gemeldet, nicht erfasst",
+      "action_record": "Aktiensplit erfassen",
+      "action_mark": "Als erledigt markieren"
+    },
+    "marked_split": {
+      "title": "Gemeldete Aktiensplits, die in diesem Konto als erledigt markiert sind",
+      "row_label": "Ein Aktiensplit {{new}} zu {{old}} wurde am {{date}} gemeldet",
+      "action_restore": "Warnung wieder anzeigen"
     }
   },
   "pmv": {
@@ -1412,6 +1418,8 @@
     "SplitFactorIsOne": "Der Splitfaktor muss sich von 1 unterscheiden.",
     "SplitOnCashAsset": "Die Liquiditätslinie kann nicht gesplittet werden.",
     "SplitCollapsesPosition": "Dieser Aktiensplit würde die Position auf null Aktien reduzieren.",
+    "SplitNotUnrecorded": "Dieser Aktiensplit wird in diesem Konto nicht mehr als nicht erfasst gemeldet.",
+    "SplitNotMarked": "Dieser Aktiensplit ist in diesem Konto nicht als erledigt markiert.",
     "PercentageNotPositive": "Der Prozentsatz muss größer als 0 sein.",
     "PercentageAboveHundred": "Der Prozentsatz darf 100 nicht übersteigen.",
     "InterestAmountInvalid": "Geben Sie genau einen Wert an: Prozentsatz oder Menge.",
