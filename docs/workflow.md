@@ -68,8 +68,8 @@ A change to it follows this repository's flow (owner, 2026-12-14, #1154): in a c
 session's scratchpad, a branch, a pull request naming the issue, its check `Pages` green, then
 `<app>/skills/run-entry/scripts/merge.py` run in that clone, whose own `required-checks.json`
 it reads. Commits there carry the GitHub account's no-reply address: GitHub merges no other.
-The site describes only what a published release holds, each page in French and in English. Its
-legal notices (the foot of `index.html` and `en/index.html`) change only on the owner's yes.
+The site describes only what a published release holds, each page in English (the root)
+and in French (`fr/`). Its legal notices (the foot of each page) change only on the owner's yes.
 
 ## Filing an issue
 
