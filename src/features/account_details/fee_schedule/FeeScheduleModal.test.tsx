@@ -40,6 +40,7 @@ const makeHookReturn = (overrides: Record<string, unknown> = {}) => ({
   error: null,
   isSubmitting: false,
   isFormValid: false,
+  periodRate: null,
   handleChange: vi.fn(),
   handleSubmit: vi.fn(),
   handleDelete: vi.fn(),
@@ -261,5 +262,33 @@ describe("FeeScheduleModal (FEE-030/032/060/061/062)", () => {
     mockUseFeeSchedule.mockReturnValue(makeHookReturn({ isExisting: false }));
     render(<FeeScheduleModal {...BASE_PROPS} />);
     expect(screen.getByTestId("fee-schedule-start-date")).not.toBeDisabled();
+  });
+
+  // FEE-035/036 — what the rate takes each period, and its warning, sit under the rate.
+  it("shows what the rate takes each period and its warning under the rate (FEE-S1)", () => {
+    mockUseFeeSchedule.mockReturnValue(
+      makeHookReturn({
+        periodRate: {
+          annualRatePercentMicros: 62_500,
+          frequency: "Monthly",
+          rate: {
+            rate_percent_micros: 5_208,
+            unusually_low: true,
+            annual_rate_if_period_percent_micros: 750_000,
+          },
+        },
+      }),
+    );
+    render(<FeeScheduleModal {...BASE_PROPS} />);
+
+    expect(screen.getByText("fee_schedule.rate_per_period_monthly")).toBeInTheDocument();
+    expect(screen.getByText("fee_schedule.rate_low_monthly")).toBeInTheDocument();
+    expect(screen.getByTestId("fee-schedule-submit")).toBeInTheDocument();
+  });
+
+  it("shows nothing under the rate while it has no reading (FEE-035)", () => {
+    render(<FeeScheduleModal {...BASE_PROPS} />);
+
+    expect(screen.queryByText(/fee_schedule\.rate_/)).toBeNull();
   });
 });

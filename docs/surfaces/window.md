@@ -64,8 +64,9 @@ No E2E screenshot yet: the create and edit dialogs of an account.
 
 ## account-details-management-fee
 
-- Mocks: none yet.
-- Rules: FEE-011, FEE-020 to FEE-034, FEE-052 to FEE-064.
+- Mocks: #876 `876/` (the fee schedule's annual rate: what it takes each period, the
+  warning of a rate unusually low).
+- Rules: FEE-011, FEE-020 to FEE-036, FEE-052 to FEE-064.
 - Variant: `account-details-management-fee-by-quantity`.
 
 ## account-performance-past-year

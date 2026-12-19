@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateFeeSchedule, validatePercentage } from "./validateFeeForm";
+import { validateFeeSchedule, validatePercentage, validateScheduleRate } from "./validateFeeForm";
 
 describe("validatePercentage (FEE-021/032)", () => {
   it("rejects empty", () => {
@@ -72,5 +72,23 @@ describe("validateFeeSchedule (FEE-032/045)", () => {
     expect(validateFeeSchedule({ ...valid, endDate: "2023-12-31" })).toEqual({
       key: "validation.end_date_before_start",
     });
+  });
+});
+
+describe("validateScheduleRate (FEE-032)", () => {
+  it("accepts a rate strictly positive and strictly below 100 %", () => {
+    expect(validateScheduleRate("0.0625")).toBeNull();
+    expect(validateScheduleRate("99.999999")).toBeNull();
+  });
+
+  it("rejects an empty, a zero, a negative and an unreadable rate", () => {
+    for (const rate of ["", "0", "-1", "abc"]) {
+      expect(validateScheduleRate(rate)).toEqual({ key: "validation.percentage_not_positive" });
+    }
+  });
+
+  it("rejects 100 % itself, and above", () => {
+    expect(validateScheduleRate("100")).toEqual({ key: "error.RateAboveHundred" });
+    expect(validateScheduleRate("150")).toEqual({ key: "validation.percentage_above_hundred" });
   });
 });

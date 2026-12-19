@@ -180,6 +180,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             account::update_fee_schedule,
             account::delete_fee_schedule,
             account::get_fee_schedule,
+            account::get_period_fee_rate,
             account::upsert_holding_note,
             account::delete_holding_note,
             // ----- currency BC (FXR) -----

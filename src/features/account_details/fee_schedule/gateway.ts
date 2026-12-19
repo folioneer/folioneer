@@ -1,7 +1,9 @@
 import type {
   AccountError,
   CreateFeeScheduleDTO,
+  FeeFrequency,
   FeeSchedule,
+  PeriodFeeRate,
   Result,
   UpdateFeeScheduleDTO,
 } from "@/bindings";
@@ -30,5 +32,13 @@ export const feeScheduleGateway = {
     assetId: string,
   ): Promise<Result<FeeSchedule | null, AccountError>> {
     return commands.getFeeSchedule(accountId, assetId);
+  },
+
+  // FEE-035/036 — what an annual rate takes each period, and whether it is unusually low.
+  async getPeriodFeeRate(
+    annualRatePercentMicros: number,
+    frequency: FeeFrequency,
+  ): Promise<Result<PeriodFeeRate, AccountError>> {
+    return commands.getPeriodFeeRate(annualRatePercentMicros, frequency);
   },
 };

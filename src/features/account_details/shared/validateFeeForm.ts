@@ -29,6 +29,14 @@ export function validateResultingQuantity(quantity: string): I18nMessage | null 
   return null;
 }
 
+/** FEE-032 — a schedule's annual rate: strictly positive, strictly below 100 % a year. */
+export function validateScheduleRate(ratePercent: string): I18nMessage | null {
+  const rateErr = validatePercentage(ratePercent);
+  if (rateErr) return rateErr;
+  if (decimalToNumber(ratePercent) >= 100) return { key: "error.RateAboveHundred" };
+  return null;
+}
+
 /**
  * FEE-032 — a schedule needs a valid rate strictly below 100 %, a valid start date, and (when present)
  * an end date that is valid and strictly after the start date. The first failing
@@ -39,10 +47,8 @@ export function validateFeeSchedule(fields: {
   startDate: string;
   endDate: string;
 }): I18nMessage | null {
-  const rateErr = validatePercentage(fields.ratePercent);
+  const rateErr = validateScheduleRate(fields.ratePercent);
   if (rateErr) return rateErr;
-  // FEE-032 — a schedule's rate stays strictly below 100 % a year.
-  if (decimalToNumber(fields.ratePercent) >= 100) return { key: "error.RateAboveHundred" };
   const startErr = validateDate(fields.startDate);
   if (startErr) return startErr;
   if (fields.endDate.length > 0) {
