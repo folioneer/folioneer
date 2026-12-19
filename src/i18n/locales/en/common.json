@@ -936,10 +936,8 @@
     "action_record_withdrawal": "Record withdrawal",
     "deposit_recorded": "Deposit recorded.",
     "deposit_updated": "Deposit updated.",
-    "deposit_deleted": "Deposit deleted.",
     "withdrawal_recorded": "Withdrawal recorded.",
     "withdrawal_updated": "Withdrawal updated.",
-    "withdrawal_deleted": "Withdrawal deleted.",
     "insufficient_cash_inline": "Not enough cash. Available balance: {{balance}} {{currency}}."
   },
   "dividend": {

@@ -430,12 +430,9 @@ async fn shx_040_an_exchange_is_read_and_cancelled_as_one() {
         )
         .await
         .expect("sold");
-    let refused = ctx.exchange.cancel_share_exchange(&id).await;
+    let refused = ctx.account_service.cancel_share_exchange(&id).await;
     assert!(
-        matches!(
-            refused,
-            Err(ShareExchangeError::Account(AccountError::CascadingOversell))
-        ),
+        matches!(refused, Err(AccountError::CascadingOversell)),
         "{refused:?}"
     );
 
@@ -634,7 +631,7 @@ async fn shx_029_an_exchange_is_announced_once() {
         .expect("recorded");
     assert_eq!(updated(rx.drain()), 1, "recorded");
     let id = parts[0].share_exchange_id.clone().expect("linked");
-    ctx.exchange
+    ctx.account_service
         .cancel_share_exchange(&id)
         .await
         .expect("cancelled");
@@ -664,14 +661,9 @@ async fn shx_040_a_cancellation_leaving_a_dividend_or_a_debit_short_is_refused()
         )
         .await
         .expect("dividend");
-    let dividend = ctx.exchange.cancel_share_exchange(&id).await;
+    let dividend = ctx.account_service.cancel_share_exchange(&id).await;
     assert!(
-        matches!(
-            dividend,
-            Err(ShareExchangeError::Account(
-                AccountError::DividendBeforeHolding
-            ))
-        ),
+        matches!(dividend, Err(AccountError::DividendBeforeHolding)),
         "{dividend:?}"
     );
 
@@ -693,14 +685,9 @@ async fn shx_040_a_cancellation_leaving_a_dividend_or_a_debit_short_is_refused()
         .record_withdrawal(&account, "2024-07-01".to_string(), balance, None)
         .await
         .expect("everything withdrawn");
-    let short = ctx.exchange.cancel_share_exchange(&id).await;
+    let short = ctx.account_service.cancel_share_exchange(&id).await;
     assert!(
-        matches!(
-            short,
-            Err(ShareExchangeError::Account(
-                AccountError::InsufficientCash { .. }
-            ))
-        ),
+        matches!(short, Err(AccountError::InsufficientCash { .. })),
         "{short:?}"
     );
 }
@@ -1500,7 +1487,7 @@ async fn shx_030a_a_spin_off_is_corrected_read_and_cancelled_as_one() {
         "{into_exchange:?}"
     );
 
-    ctx.exchange
+    ctx.account_service
         .cancel_share_exchange(&id)
         .await
         .expect("cancelled");

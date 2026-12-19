@@ -444,7 +444,8 @@ impl AccountService {
         })
     }
 
-    /// Creates a new account.
+    /// Creates a new account. Only tests call this and `create_classified`, to set up the
+    /// account they need; the application creates one with its cash line (`create_in`).
     pub async fn create(
         &self,
         name: String,
@@ -542,38 +543,6 @@ impl AccountService {
     /// Publishes `AccountUpdated` for writes a unit of work committed (ADR-006).
     pub fn notify_account_updated(&self) {
         self.emit_account_updated();
-    }
-
-    /// Seeds the account's 0-balance Cash Holding (CSH-012), once the Cash Asset has been
-    /// ensured (FK).
-    /// Idempotent — `Account::seed_cash_holding` is a no-op if one already exists.
-    ///
-    /// Uses inline load/save logic rather than the module-level
-    /// `load_account`/`save_account` helpers.
-    pub async fn seed_cash_holding(&self, account_id: &str) -> Result<(), AccountError> {
-        let mut account = match self
-            .account_repo
-            .get_with_holdings_and_transactions(account_id)
-            .await
-        {
-            Ok(Some(acc)) => acc,
-            Ok(None) => {
-                return Err(AccountError::AccountNotFound {
-                    account_id: account_id.to_string(),
-                });
-            }
-            Err(e) => {
-                tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "seed_cash_holding: load failure");
-                return Err(AccountError::DatabaseError);
-            }
-        };
-        account.seed_cash_holding();
-        self.account_repo.save(&mut account).await.map_err(|e| {
-            tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "seed_cash_holding: save failure");
-            AccountError::DatabaseError
-        })?;
-        self.emit_account_updated();
-        Ok(())
     }
 
     /// Updates an existing account; its country and wrapper (ACC-041) and its cost basis
@@ -3317,33 +3286,10 @@ pub trait AccountServiceContract: Send + Sync {
         -> StdResult<Option<Transaction>, AccountError>;
     /// Retrieves an account by ID.
     async fn get_by_id(&self, id: &str) -> StdResult<Option<Account>, AccountError>;
-    /// Creates a new account.
-    async fn create(
-        &self,
-        name: String,
-        bank_name: String,
-        currency: String,
-        management_fees_enabled: bool,
-    ) -> StdResult<Account, AccountError>;
-    /// ACC-041 — creates a new account with its country and wrapper.
-    // The account's own fields, one argument each as `create`/`update` take them, plus
-    // its country and wrapper (ACC-041).
-    #[allow(clippy::too_many_arguments)]
-    async fn create_classified(
-        &self,
-        name: String,
-        bank_name: String,
-        currency: String,
-        management_fees_enabled: bool,
-        country: Option<String>,
-        wrapper: Option<String>,
-    ) -> StdResult<Account, AccountError>;
     /// AGT-069 — the mark of every account an agent created on this computer, by account id.
     async fn agent_creations(
         &self,
     ) -> StdResult<std::collections::HashMap<String, AgentRecording>, AccountError>;
-    /// Seeds the account's 0-balance Cash Holding (CSH-012).
-    async fn seed_cash_holding(&self, account_id: &str) -> StdResult<(), AccountError>;
     /// ACC-005 / ACC-006 — deletes an account and everything it holds inside `unit`
     /// (ADR-006).
     async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> StdResult<(), AccountError>;
@@ -3375,13 +3321,6 @@ pub trait AccountServiceContract: Send + Sync {
         date: &str,
         factor: i64,
     ) -> StdResult<StockSplitPosition, AccountError>;
-    /// The holding's quantity and average cost as of a date (TDI-010).
-    async fn holding_snapshot_as_of(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        date: &str,
-    ) -> StdResult<HoldingSnapshot, AccountError>;
     /// DIV-011 — whether the account held the asset on a date or before it.
     async fn held_on_or_before(
         &self,
@@ -3636,8 +3575,6 @@ pub trait AccountServiceContract: Send + Sync {
         exchange_rate: i64,
         note: Option<String>,
     ) -> StdResult<Vec<Transaction>, AccountError>;
-    /// Removes every part of a transfer together (TRF-040).
-    async fn cancel_transfer(&self, transfer_id: &str) -> StdResult<(), AccountError>;
     /// See [`AccountService::record_cash_transfer`].
     async fn record_cash_transfer(
         &self,
@@ -3742,8 +3679,6 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         share_exchange_id: &str,
     ) -> StdResult<ShareExchangeView, AccountError>;
-    /// See [`AccountService::cancel_share_exchange`].
-    async fn cancel_share_exchange(&self, share_exchange_id: &str) -> StdResult<(), AccountError>;
     /// What recording a transfer would make of its two accounts, nothing written (AGT-065A).
     #[allow(clippy::too_many_arguments)]
     async fn preview_transfer(
@@ -3824,15 +3759,6 @@ pub trait AccountServiceContract: Send + Sync {
         factor: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError>;
-    /// Records a one-off management fee deduction on a held asset (FEE-012).
-    async fn record_management_fee(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: String,
-        percent_micros: i64,
-        note: Option<String>,
-    ) -> StdResult<Transaction, AccountError>;
     /// Records a one-off management fee entered as a percentage or as a resulting
     /// quantity — exactly one (FEE-021/028).
     async fn record_management_fee_entry(
@@ -3900,21 +3826,6 @@ pub trait AccountServiceContract: Send + Sync {
         account_id: &str,
         asset_id: &str,
         last_applied_period: String,
-    ) -> StdResult<(), AccountError>;
-    /// Creates or fully replaces the note for the (account, asset) pair (HNO-020).
-    async fn upsert_holding_note(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        text: String,
-        threshold_price: Option<i64>,
-        threshold_direction: Option<ThresholdDirection>,
-    ) -> StdResult<HoldingNote, AccountError>;
-    /// Deletes the note for the (account, asset) pair; no-op if absent (HNO-021).
-    async fn delete_holding_note(
-        &self,
-        account_id: &str,
-        asset_id: &str,
     ) -> StdResult<(), AccountError>;
     /// Returns all holding notes of one account (HNO-040).
     async fn get_holding_notes(
@@ -3985,45 +3896,10 @@ impl AccountServiceContract for AccountService {
         AccountService::get_by_id(self, id).await
     }
 
-    async fn create(
-        &self,
-        name: String,
-        bank_name: String,
-        currency: String,
-        management_fees_enabled: bool,
-    ) -> StdResult<Account, AccountError> {
-        AccountService::create(self, name, bank_name, currency, management_fees_enabled).await
-    }
-
     async fn agent_creations(
         &self,
     ) -> StdResult<std::collections::HashMap<String, AgentRecording>, AccountError> {
         AccountService::agent_creations(self).await
-    }
-
-    async fn create_classified(
-        &self,
-        name: String,
-        bank_name: String,
-        currency: String,
-        management_fees_enabled: bool,
-        country: Option<String>,
-        wrapper: Option<String>,
-    ) -> StdResult<Account, AccountError> {
-        AccountService::create_classified(
-            self,
-            name,
-            bank_name,
-            currency,
-            management_fees_enabled,
-            country,
-            wrapper,
-        )
-        .await
-    }
-
-    async fn seed_cash_holding(&self, account_id: &str) -> StdResult<(), AccountError> {
-        AccountService::seed_cash_holding(self, account_id).await
     }
 
     async fn create_in(
@@ -4056,15 +3932,6 @@ impl AccountServiceContract for AccountService {
         asset_id: &str,
     ) -> StdResult<Option<Holding>, AccountError> {
         AccountService::get_holding_by_account_asset(self, account_id, asset_id).await
-    }
-
-    async fn holding_snapshot_as_of(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        date: &str,
-    ) -> StdResult<HoldingSnapshot, AccountError> {
-        AccountService::holding_snapshot_as_of(self, account_id, asset_id, date).await
     }
 
     async fn held_on_or_before(
@@ -4485,10 +4352,6 @@ impl AccountServiceContract for AccountService {
         .await
     }
 
-    async fn cancel_transfer(&self, transfer_id: &str) -> StdResult<(), AccountError> {
-        AccountService::cancel_transfer(self, transfer_id).await
-    }
-
     async fn record_cash_transfer(
         &self,
         from_account_id: &str,
@@ -4631,10 +4494,6 @@ impl AccountServiceContract for AccountService {
         entry: ShareExchangeEntry,
     ) -> StdResult<ShareExchangePreview, AccountError> {
         AccountService::preview_share_exchange(self, account_id, entry).await
-    }
-
-    async fn cancel_share_exchange(&self, share_exchange_id: &str) -> StdResult<(), AccountError> {
-        AccountService::cancel_share_exchange(self, share_exchange_id).await
     }
 
     async fn preview_transfer(
@@ -4810,25 +4669,6 @@ impl AccountServiceContract for AccountService {
             .await
     }
 
-    async fn record_management_fee(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: String,
-        percent_micros: i64,
-        note: Option<String>,
-    ) -> StdResult<Transaction, AccountError> {
-        AccountService::record_management_fee(
-            self,
-            account_id,
-            asset_id,
-            date,
-            percent_micros,
-            note,
-        )
-        .await
-    }
-
     async fn record_generated_management_fee(
         &self,
         account_id: &str,
@@ -4911,33 +4751,6 @@ impl AccountServiceContract for AccountService {
     ) -> StdResult<(), AccountError> {
         AccountService::advance_fee_schedule_cursor(self, account_id, asset_id, last_applied_period)
             .await
-    }
-
-    async fn upsert_holding_note(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        text: String,
-        threshold_price: Option<i64>,
-        threshold_direction: Option<ThresholdDirection>,
-    ) -> StdResult<HoldingNote, AccountError> {
-        AccountService::upsert_holding_note(
-            self,
-            account_id,
-            asset_id,
-            text,
-            threshold_price,
-            threshold_direction,
-        )
-        .await
-    }
-
-    async fn delete_holding_note(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-    ) -> StdResult<(), AccountError> {
-        AccountService::delete_holding_note(self, account_id, asset_id).await
     }
 
     async fn get_holding_notes(

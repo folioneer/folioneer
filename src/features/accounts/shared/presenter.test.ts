@@ -96,7 +96,7 @@ describe("fetchPriceErrorToI18n", () => {
     });
   });
 
-  it.each(["DatabaseError", "UnknownError", "NameAlreadyExists"] as const)(
+  it.each(["DatabaseError", "NameAlreadyExists"] as const)(
     "%s falls through to the generic DatabaseError snackbar",
     (code) => {
       expect(fetchPriceErrorToI18n({ code })).toEqual({

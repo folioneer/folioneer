@@ -936,10 +936,8 @@
     "action_record_withdrawal": "Enregistrer le retrait",
     "deposit_recorded": "Dépôt enregistré.",
     "deposit_updated": "Dépôt mis à jour.",
-    "deposit_deleted": "Dépôt supprimé.",
     "withdrawal_recorded": "Retrait enregistré.",
     "withdrawal_updated": "Retrait mis à jour.",
-    "withdrawal_deleted": "Retrait supprimé.",
     "insufficient_cash_inline": "Liquidités insuffisantes. Solde disponible : {{balance}} {{currency}}."
   },
   "dividend": {

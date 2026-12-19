@@ -60,6 +60,7 @@ pub async fn add_import_mapper_from_file(
 }
 
 /// Removes a mapper's file (IMP-040).
+// TODO(#1228): no button of the window calls it yet.
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_import_mapper(

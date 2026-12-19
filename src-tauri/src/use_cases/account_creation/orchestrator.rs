@@ -47,52 +47,6 @@ impl AccountCreationUseCase {
         }
     }
 
-    /// Creates an account and seeds its 0-balance Cash Holding (ACC-025, CSH-010 / CSH-012).
-    pub async fn create(
-        &self,
-        name: String,
-        bank_name: String,
-        currency: String,
-        management_fees_enabled: bool,
-    ) -> StdResult<Account, AccountError> {
-        self.create_classified(
-            name,
-            bank_name,
-            currency,
-            management_fees_enabled,
-            None,
-            None,
-        )
-        .await
-    }
-
-    /// The account with its country and wrapper (ACC-041), seeded as `create` seeds it.
-    // The account's own fields, one argument each as `create`/`update` take them, plus
-    // its country and wrapper (ACC-041).
-    #[allow(clippy::too_many_arguments)]
-    pub async fn create_classified(
-        &self,
-        name: String,
-        bank_name: String,
-        currency: String,
-        management_fees_enabled: bool,
-        country: Option<String>,
-        wrapper: Option<String>,
-    ) -> StdResult<Account, AccountError> {
-        self.create_with_method(
-            name,
-            bank_name,
-            currency,
-            management_fees_enabled,
-            country,
-            wrapper,
-            None,
-            None,
-            None,
-        )
-        .await
-    }
-
     /// CBM-011A — the account with its country and wrapper and the cost basis method chosen
     /// for it, or the one its country implies when none is (CBM-011), in the profile given or
     /// the profile in use (PFL-021).
@@ -240,11 +194,16 @@ mod tests {
         let uc = make_uc(&pool);
 
         let refused = uc
-            .create(
+            .create_with_method(
                 "Brokerage".to_string(),
                 String::new(),
                 "EURO".to_string(),
                 false,
+                None,
+                None,
+                None,
+                None,
+                None,
             )
             .await
             .expect_err("refused");
@@ -276,11 +235,16 @@ mod tests {
         .expect("trigger");
 
         let failed = uc
-            .create(
+            .create_with_method(
                 "Brokerage".to_string(),
                 String::new(),
                 "EUR".to_string(),
                 false,
+                None,
+                None,
+                None,
+                None,
+                None,
             )
             .await;
 
@@ -306,11 +270,16 @@ mod tests {
             .execute(&pool)
             .await
             .expect("drop trigger");
-        uc.create(
+        uc.create_with_method(
             "Brokerage".to_string(),
             String::new(),
             "EUR".to_string(),
             false,
+            None,
+            None,
+            None,
+            None,
+            None,
         )
         .await
         .expect("the retry creates the account");
@@ -324,11 +293,16 @@ mod tests {
         let uc = make_uc(&pool);
 
         let account = uc
-            .create(
+            .create_with_method(
                 "Brokerage".to_string(),
                 String::new(),
                 "EUR".to_string(),
                 false,
+                None,
+                None,
+                None,
+                None,
+                None,
             )
             .await
             .expect("create");
@@ -360,12 +334,32 @@ mod tests {
         let pool = setup_pool().await;
         let uc = make_uc(&pool);
         let disabled = uc
-            .create("Plain".to_string(), String::new(), "EUR".to_string(), false)
+            .create_with_method(
+                "Plain".to_string(),
+                String::new(),
+                "EUR".to_string(),
+                false,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
             .await
             .unwrap();
         assert!(!disabled.management_fees_enabled);
         let enabled = uc
-            .create("Funds".to_string(), String::new(), "EUR".to_string(), true)
+            .create_with_method(
+                "Funds".to_string(),
+                String::new(),
+                "EUR".to_string(),
+                true,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
             .await
             .unwrap();
         assert!(enabled.management_fees_enabled);
@@ -378,12 +372,32 @@ mod tests {
         let pool = setup_pool().await;
         let uc = make_uc(&pool);
 
-        uc.create("A".to_string(), String::new(), "EUR".to_string(), false)
-            .await
-            .unwrap();
-        uc.create("B".to_string(), String::new(), "EUR".to_string(), false)
-            .await
-            .unwrap();
+        uc.create_with_method(
+            "A".to_string(),
+            String::new(),
+            "EUR".to_string(),
+            false,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        uc.create_with_method(
+            "B".to_string(),
+            String::new(),
+            "EUR".to_string(),
+            false,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
 
         let asset_count: (i64,) =
             sqlx::query_as("SELECT COUNT(*) FROM assets WHERE id = 'system-cash-eur'")

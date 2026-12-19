@@ -313,11 +313,6 @@ impl TransferUseCase {
         Ok(())
     }
 
-    /// Removes every part of the transfer `transfer_id` together (TRF-040).
-    pub async fn cancel_transfer(&self, transfer_id: &str) -> Result<(), TransferError> {
-        Ok(self.account_service.cancel_transfer(transfer_id).await?)
-    }
-
     /// TRF-060 — a transfer read as one from its parts.
     pub async fn get_transfer(&self, transfer_id: &str) -> Result<TransferView, TransferError> {
         Ok(self.account_service.transfer_view(transfer_id).await?)

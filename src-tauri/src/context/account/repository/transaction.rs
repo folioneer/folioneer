@@ -198,30 +198,6 @@ impl TransactionRepository for SqliteTransactionRepository {
             .collect::<Result<Vec<_>>>()
     }
 
-    async fn get_realized_pnl_by_account(&self, account_id: &str) -> Result<Vec<(String, i64)>> {
-        #[derive(sqlx::FromRow)]
-        struct PnlRow {
-            asset_id: String,
-            total_pnl: Option<i64>,
-        }
-        let rows = sqlx::query_as!(
-            PnlRow,
-            r#"SELECT asset_id, SUM(realized_pnl) as "total_pnl: i64"
-               FROM transactions
-               WHERE account_id = ? AND transaction_type = 'Sell'
-               GROUP BY asset_id"#,
-            account_id
-        )
-        .fetch_all(&self.pool)
-        .await
-        .with_context(|| format!("Failed to fetch realized P&L for account {}", account_id))?;
-
-        Ok(rows
-            .into_iter()
-            .map(|r| (r.asset_id, r.total_pnl.unwrap_or(0)))
-            .collect())
-    }
-
     async fn get_asset_ids_for_account(&self, account_id: &str) -> Result<Vec<String>> {
         let rows: Vec<String> = sqlx::query_scalar!(
             r#"SELECT DISTINCT asset_id as "asset_id: String" FROM transactions WHERE account_id = ? ORDER BY asset_id"#,

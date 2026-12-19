@@ -271,14 +271,6 @@ describe("accountGateway — fetchAllAssetPrices (MKT-130)", () => {
     expect(result).toEqual({ status: "error", error });
   });
 
-  // UnknownError catch-all
-  it("fetchAllAssetPrices surfaces UnknownError on unexpected runtime failure", async () => {
-    const error = { code: "UnknownError" };
-    mockInvoke.mockRejectedValue(error);
-    const result = await accountGateway.fetchAllAssetPrices("Manual");
-    expect(result).toEqual({ status: "error", error });
-  });
-
   // ── getAccountSummaries (ACC-021) ────────────────────────────────────────────
 
   it("getAccountSummaries returns the enriched list and the portfolio total on success", async () => {

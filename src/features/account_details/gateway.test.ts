@@ -375,14 +375,6 @@ describe("accountDetailsGateway — fetchAccountAssetPrices (MKT-131, MKT-132)",
     const result = await accountDetailsGateway.fetchAccountAssetPrices("account-1");
     expect(result).toEqual({ status: "error", error });
   });
-
-  // UnknownError catch-all
-  it("fetchAccountAssetPrices surfaces UnknownError on unexpected runtime failure", async () => {
-    const error = { code: "UnknownError" };
-    mockInvoke.mockRejectedValue(error);
-    const result = await accountDetailsGateway.fetchAccountAssetPrices("account-1");
-    expect(result).toEqual({ status: "error", error });
-  });
 });
 
 describe("accountDetailsGateway — recordWithdrawal (CSH-032)", () => {

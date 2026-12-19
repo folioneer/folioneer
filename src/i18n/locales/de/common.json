@@ -936,10 +936,8 @@
     "action_record_withdrawal": "Auszahlung erfassen",
     "deposit_recorded": "Einzahlung erfasst.",
     "deposit_updated": "Einzahlung aktualisiert.",
-    "deposit_deleted": "Einzahlung gelöscht.",
     "withdrawal_recorded": "Auszahlung erfasst.",
     "withdrawal_updated": "Auszahlung aktualisiert.",
-    "withdrawal_deleted": "Auszahlung gelöscht.",
     "insufficient_cash_inline": "Nicht genug Liquidität. Verfügbarer Saldo: {{balance}} {{currency}}."
   },
   "dividend": {

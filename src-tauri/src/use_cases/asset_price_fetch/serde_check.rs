@@ -12,7 +12,6 @@ mod tests {
     fn use_case_variants_serialize_with_code() {
         let already = FetchAllAssetPricesError::Failure(FetchPriceTask::FetchAlreadyRunning);
         let empty = FetchAllAssetPricesError::Failure(FetchPriceTask::NoFetchableHoldings);
-        let unknown = FetchAllAssetPricesError::Failure(FetchPriceTask::UnknownError);
         assert_eq!(
             json(&already),
             serde_json::json!({ "code": "FetchAlreadyRunning" })
@@ -20,10 +19,6 @@ mod tests {
         assert_eq!(
             json(&empty),
             serde_json::json!({ "code": "NoFetchableHoldings" })
-        );
-        assert_eq!(
-            json(&unknown),
-            serde_json::json!({ "code": "UnknownError" })
         );
     }
 

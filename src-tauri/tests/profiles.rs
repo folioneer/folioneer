@@ -443,7 +443,17 @@ async fn two_profiles_parent_in_use(ctx: &Ctx) -> String {
     ctx.profiles.choose(&parent).await.expect("chosen");
     let theirs = ctx
         .creation
-        .create("PEA".into(), String::new(), "EUR".into(), false)
+        .create_with_method(
+            "PEA".into(),
+            String::new(),
+            "EUR".into(),
+            false,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
         .await
         .expect("created in the profile in use")
         .id;
@@ -791,7 +801,17 @@ async fn agt_100_scoped_work_reads_its_profile_not_the_windows() {
         let found = ctx.recording.find_account_by_name("PEA").await.is_ok();
         let created = ctx
             .creation
-            .create("CTO".into(), String::new(), "EUR".into(), false)
+            .create_with_method(
+                "CTO".into(),
+                String::new(),
+                "EUR".into(),
+                false,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
             .await
             .expect("created");
         (listed, found, created)
@@ -828,7 +848,17 @@ async fn agt_100b_a_removed_profile_lists_nothing_and_creates_nothing() {
         let listed = ctx.accounts.accounts_in_use().await.expect("listed");
         let created = ctx
             .creation
-            .create("CTO".into(), String::new(), "EUR".into(), false)
+            .create_with_method(
+                "CTO".into(),
+                String::new(),
+                "EUR".into(),
+                false,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
             .await;
         (listed, created)
     })

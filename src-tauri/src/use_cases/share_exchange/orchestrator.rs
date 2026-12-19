@@ -223,17 +223,6 @@ impl ShareExchangeUseCase {
             .await?)
     }
 
-    /// SHX-040 — removes every part of the share exchange together.
-    pub async fn cancel_share_exchange(
-        &self,
-        share_exchange_id: &str,
-    ) -> Result<(), ShareExchangeError> {
-        Ok(self
-            .account_service
-            .cancel_share_exchange(share_exchange_id)
-            .await?)
-    }
-
     /// SHX-010 / SHX-011 — the entry the account context places: both assets tradable, the
     /// cash rate one within a currency, the value given or the price recorded on the date,
     /// its rate given, one within a currency, or the stored rate of the date.
