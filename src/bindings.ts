@@ -484,6 +484,18 @@ async getFeeSchedule(accountId: string, assetId: string) : Promise<Result<FeeSch
 }
 },
 /**
+ * Reads what an annual rate takes each period at a frequency, and whether it is unusually
+ * low for an annual rate (FEE-035, FEE-036). Writes nothing and reads no portfolio.
+ */
+async getPeriodFeeRate(annualRatePercentMicros: number, frequency: FeeFrequency) : Promise<Result<PeriodFeeRate, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_period_fee_rate", { annualRatePercentMicros, frequency }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Creates or fully replaces the note for an (account, asset) pair (HNO-020).
  */
 async upsertHoldingNote(dto: UpsertHoldingNoteDTO) : Promise<Result<HoldingNote, AccountError>> {
@@ -5979,6 +5991,26 @@ since_inception: PerformanceMetric | null;
  * percentage is absent or the cumulative is a total loss (root undefined).
  */
 annualized_yield: PerformanceMetric | null }
+/**
+ * What an annual rate takes each period at a frequency (FEE-035), with the flag of a rate
+ * unusually low (FEE-036). Informative: what a period removes stays the generation's
+ * (FEE-041).
+ */
+export type PeriodFeeRate = { 
+/**
+ * The annual rate ÷ the periods of a year, in micro-percent, floored (FEE-035).
+ */
+rate_percent_micros: number; 
+/**
+ * Whether the annual rate is unusually low, whatever the frequency (FEE-036).
+ */
+unusually_low: boolean; 
+/**
+ * The annual rate the given rate would make if it were taken each period, in
+ * micro-percent: given with the flag, except for a yearly schedule, where it would be
+ * the rate itself (FEE-036).
+ */
+annual_rate_if_period_percent_micros: number | null }
 /**
  * ACC-027/028 — the portfolio total over the accounts of the profile in use (PFL-050), in the
  * reference currency.

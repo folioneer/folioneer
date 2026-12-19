@@ -13,6 +13,7 @@ import {
   microPerUnit,
   microToExactDecimal,
   microToFieldDecimal,
+  microToFormattedRate,
   quantityCost,
   quantityToFieldDecimal,
   setDisplayLocale,
@@ -135,6 +136,38 @@ describe("typedToDecimal and decimalToDisplayed", () => {
 });
 
 // A text that only starts like a number is not one.
+describe("microToFormattedRate", () => {
+  afterEach(() => {
+    setDisplayLocale("en");
+  });
+
+  it("cuts a rate at four decimals, never rounding it up", () => {
+    setDisplayLocale("en");
+    expect(microToFormattedRate(66_666)).toBe("0.0666");
+    expect(microToFormattedRate(83_333)).toBe("0.0833");
+    expect(microToFormattedRate(999_999)).toBe("0.9999");
+  });
+
+  it("writes a rate with four decimals at most, trimmed", () => {
+    setDisplayLocale("en");
+    expect(microToFormattedRate(62_500)).toBe("0.0625");
+    expect(microToFormattedRate(5_208)).toBe("0.0052");
+    expect(microToFormattedRate(200_000)).toBe("0.2");
+    expect(microToFormattedRate(1_000_000)).toBe("1");
+  });
+
+  it("keeps every decimal of a rate that would read as zero", () => {
+    setDisplayLocale("en");
+    expect(microToFormattedRate(83)).toBe("0.000083");
+    expect(microToFormattedRate(1)).toBe("0.000001");
+  });
+
+  it("follows the display language", () => {
+    setDisplayLocale("fr");
+    expect(microToFormattedRate(62_500)).toBe("0,0625");
+  });
+});
+
 describe("decimalToNumber", () => {
   it("reads a decimal written with a dot, and nothing else", () => {
     expect(decimalToNumber("1.5")).toBe(1.5);

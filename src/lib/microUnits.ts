@@ -142,6 +142,17 @@ export function microToFormattedFactor(factorMicros: number): string {
 }
 
 /**
+ * Locale-aware trimmed rate for a micro-percent figure read beside a field: cut at four
+ * decimals, never rounded up, with all six below a ten-thousandth of a percent so that no
+ * rate reads as zero.
+ * e.g. 62_500 → "0.0625" (en) / "0,0625" (fr), 66_666 → "0.0666", 83 → "0.000083".
+ */
+export function microToFormattedRate(rateMicros: number): string {
+  const shown = Math.abs(rateMicros) < 100 ? rateMicros : Math.trunc(rateMicros / 100) * 100;
+  return new Intl.NumberFormat(_displayLocale, { maximumFractionDigits: 6 }).format(shown / MICRO);
+}
+
+/**
  * Converts a price in micro-units to a locale-aware display string with adaptive
  * precision: 3 decimal places when the absolute value is below 10, 2 otherwise.
  * e.g. 7_500_000 → "7.500", 150_000_000 → "150.00"

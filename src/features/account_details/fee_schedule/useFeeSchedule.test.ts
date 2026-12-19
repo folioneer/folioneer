@@ -28,6 +28,12 @@ vi.mock("../gateway", () => ({
   },
 }));
 
+const { mockUsePeriodFeeRate } = vi.hoisted(() => ({ mockUsePeriodFeeRate: vi.fn() }));
+
+vi.mock("./usePeriodFeeRate", () => ({
+  usePeriodFeeRate: (...args: unknown[]) => mockUsePeriodFeeRate(...args),
+}));
+
 vi.mock("@/ui/components/snackbar/snackbarStore", () => ({
   useSnackbar: () => mockShowSnackbar,
 }));
@@ -74,6 +80,8 @@ describe("useFeeSchedule (FEE-030/060/061/062)", () => {
     mockUpdateFeeSchedule.mockReset();
     mockDeleteFeeSchedule.mockReset();
     mockShowSnackbar.mockReset();
+    mockUsePeriodFeeRate.mockReset();
+    mockUsePeriodFeeRate.mockReturnValue(null);
     vi.mocked(logger.error).mockClear();
     BASE_PROPS.onSubmitSuccess.mockClear();
   });
@@ -444,5 +452,62 @@ describe("useFeeSchedule (FEE-030/060/061/062)", () => {
     });
 
     expect(mockUpdateFeeSchedule).toHaveBeenCalledWith(expect.objectContaining({ active: false }));
+  });
+
+  // FEE-035/036 — the rate and the frequency of the form are what the core reads.
+  it("has the core read the form's rate at its frequency, and returns the reading", async () => {
+    mockGetFeeSchedule.mockResolvedValue({ status: "ok", data: null });
+    const reading = {
+      annualRatePercentMicros: 800_000,
+      frequency: "Quarterly",
+      rate: {
+        rate_percent_micros: 200_000,
+        unusually_low: false,
+        annual_rate_if_period_percent_micros: null,
+      },
+    };
+    mockUsePeriodFeeRate.mockImplementation((rate: string, frequency: string) =>
+      rate === "0.8" && frequency === "Quarterly" ? reading : null,
+    );
+    const { result } = renderHook(() => useFeeSchedule(BASE_PROPS));
+    await act(async () => {});
+    expect(result.current.periodRate).toBeNull();
+
+    act(() => {
+      result.current.handleChange("ratePercent", "0.8");
+      result.current.handleChange("frequency", "Quarterly");
+    });
+
+    expect(result.current.periodRate).toEqual(reading);
+  });
+
+  // FEE-S1 — a rate flagged unusually low is saved as it was typed.
+  it("saves a rate flagged unusually low as it was typed (FEE-S1)", async () => {
+    mockGetFeeSchedule.mockResolvedValue({ status: "ok", data: null });
+    mockCreateFeeSchedule.mockResolvedValue({ status: "ok", data: EXISTING_SCHEDULE });
+    mockUsePeriodFeeRate.mockReturnValue({
+      annualRatePercentMicros: 62_500,
+      frequency: "Monthly",
+      rate: {
+        rate_percent_micros: 5_208,
+        unusually_low: true,
+        annual_rate_if_period_percent_micros: 750_000,
+      },
+    });
+    const { result } = renderHook(() => useFeeSchedule(BASE_PROPS));
+    await act(async () => {});
+    act(() => {
+      result.current.handleChange("ratePercent", "0.0625");
+    });
+    expect(result.current.isFormValid).toBe(true);
+
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+
+    expect(mockCreateFeeSchedule).toHaveBeenCalledWith(
+      expect.objectContaining({ annual_rate_percent_micros: 62_500, frequency: "Monthly" }),
+    );
+    expect(result.current.error).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
 import { managementFeeErrorToI18n } from "../shared/presenter";
 import { validateFeeSchedule } from "../shared/validateFeeForm";
+import { usePeriodFeeRate } from "./usePeriodFeeRate";
 
 interface UseFeeScheduleProps {
   accountId: string;
@@ -73,6 +74,9 @@ export function useFeeSchedule({ accountId, assetId, onSubmitSuccess }: UseFeeSc
       mounted = false;
     };
   }, [accountId, assetId]);
+
+  // FEE-035/036 — what the typed rate takes each period, and whether it is unusually low.
+  const periodRate = usePeriodFeeRate(formData.ratePercent, formData.frequency);
 
   const isFormValid = useMemo(
     () =>
@@ -166,6 +170,7 @@ export function useFeeSchedule({ accountId, assetId, onSubmitSuccess }: UseFeeSc
     error,
     isSubmitting,
     isFormValid,
+    periodRate,
     handleChange,
     handleSubmit,
     handleDelete,

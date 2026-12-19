@@ -50,6 +50,8 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
     "open_demo",
     "leave_demo",
     "get_supported_exchanges",
+    // FEE-035 — a computation on what the form holds: it reads no portfolio.
+    "get_period_fee_rate",
     "get_capabilities",
     "get_startup_failure",
     // UPD-047 — a restore made before the portfolio was open, told once.
@@ -106,6 +108,12 @@ mod tests {
     #[test]
     fn fst_021_the_first_steps_run_while_the_demo_is_open() {
         assert!(allowed_while_open("get_first_steps", &json!({})));
+    }
+
+    // FEE-035 — what a rate takes each period reads no portfolio: it runs in the demo too.
+    #[test]
+    fn fee_035_the_rate_of_a_period_is_read_while_the_demo_is_open() {
+        assert!(allowed_while_open("get_period_fee_rate", &json!({})));
     }
 
     // REP-S8, REP-011 — a problem met in the demo is reported without leaving it.

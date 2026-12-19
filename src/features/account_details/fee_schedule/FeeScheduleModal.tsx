@@ -8,6 +8,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
 import { FormModal } from "@/ui/components/modal/FormModal";
+import { PeriodFeeRateHint } from "./PeriodFeeRateHint";
 import { useFeeSchedule } from "./useFeeSchedule";
 
 interface FeeScheduleModalProps {
@@ -42,6 +43,7 @@ export function FeeScheduleModal({
     error,
     isSubmitting,
     isFormValid,
+    periodRate,
     handleChange,
     handleSubmit,
     handleDelete,
@@ -121,15 +123,18 @@ export function FeeScheduleModal({
       >
         <form id="fee-schedule-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
           {/* FEE-032 — annual rate as a percentage (1% = 1_000_000 micro-percent) */}
-          <CalcField
-            id="fee-schedule-rate"
-            data-testid="fee-schedule-rate"
-            label={t("fee_schedule.form_rate_label")}
-            value={formData.ratePercent}
-            onValueChange={(v) => handleChange("ratePercent", v)}
-            placeholder={t("fee_schedule.form_rate_placeholder")}
-            required
-          />
+          <div className="flex flex-col">
+            <CalcField
+              id="fee-schedule-rate"
+              data-testid="fee-schedule-rate"
+              label={t("fee_schedule.form_rate_label")}
+              value={formData.ratePercent}
+              onValueChange={(v) => handleChange("ratePercent", v)}
+              placeholder={t("fee_schedule.form_rate_placeholder")}
+              required
+            />
+            <PeriodFeeRateHint reading={periodRate} />
+          </div>
 
           {/* FEE-034/060 — cadence is immutable once the schedule exists */}
           <SelectField

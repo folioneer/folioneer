@@ -139,6 +139,18 @@ pub struct FeeSchedule {
     pub last_applied_period: Option<String>,
 }
 
+/// FEE-032 — an annual rate, in micro-percent, is strictly positive (`RateNotPositive`) and
+/// strictly below 100 % (`RateAboveHundred`).
+pub(super) fn check_annual_rate(annual_rate_percent_micros: i64) -> Result<(), AccountError> {
+    if annual_rate_percent_micros <= 0 {
+        return Err(AccountError::RateNotPositive);
+    }
+    if annual_rate_percent_micros >= 100_000_000 {
+        return Err(AccountError::RateAboveHundred);
+    }
+    Ok(())
+}
+
 impl FeeSchedule {
     /// Creates a new FeeSchedule with a generated ID.
     ///
@@ -152,12 +164,7 @@ impl FeeSchedule {
         start_date: String,
         end_date: Option<String>,
     ) -> Result<Self, AccountError> {
-        if annual_rate_percent_micros <= 0 {
-            return Err(AccountError::RateNotPositive);
-        }
-        if annual_rate_percent_micros >= 100_000_000 {
-            return Err(AccountError::RateAboveHundred);
-        }
+        check_annual_rate(annual_rate_percent_micros)?;
         if let Some(ref end) = end_date {
             if end.as_str() <= start_date.as_str() {
                 return Err(AccountError::EndBeforeStart);
@@ -187,12 +194,7 @@ impl FeeSchedule {
         end_date: Option<String>,
         active: bool,
     ) -> Result<Self, AccountError> {
-        if annual_rate_percent_micros <= 0 {
-            return Err(AccountError::RateNotPositive);
-        }
-        if annual_rate_percent_micros >= 100_000_000 {
-            return Err(AccountError::RateAboveHundred);
-        }
+        check_annual_rate(annual_rate_percent_micros)?;
         if let Some(ref end) = end_date {
             if end.as_str() <= self.start_date.as_str() {
                 return Err(AccountError::EndBeforeStart);

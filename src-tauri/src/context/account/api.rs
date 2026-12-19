@@ -3,7 +3,7 @@
 
 use super::domain::{
     all_wrappers, countries_by_code, country_offers, generic_wrapper_ids, Account, CostBasisMethod,
-    FeeFrequency, FeeSchedule, HoldingNote, ThresholdDirection, Wrapper,
+    FeeFrequency, FeeSchedule, HoldingNote, PeriodFeeRate, ThresholdDirection, Wrapper,
 };
 use super::domain::{Profile, ProfileList};
 use super::ProfileService;
@@ -355,6 +355,17 @@ pub async fn get_fee_schedule(
             .get_fee_schedule(&account_id, &asset_id)
             .await
     })
+}
+
+/// Reads what an annual rate takes each period at a frequency, and whether it is unusually
+/// low for an annual rate (FEE-035, FEE-036). Writes nothing and reads no portfolio.
+#[tauri::command]
+#[specta::specta]
+pub fn get_period_fee_rate(
+    annual_rate_percent_micros: i64,
+    frequency: FeeFrequency,
+) -> Result<PeriodFeeRate, AccountError> {
+    PeriodFeeRate::of(annual_rate_percent_micros, frequency)
 }
 
 // =============================================================================

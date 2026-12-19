@@ -252,7 +252,9 @@
 > quantity-reducing inverse of the FSD/Sell guards. `create_fee_schedule` / `update_fee_schedule` /
 > `delete_fee_schedule` / `get_fee_schedule` manage one recurring per-`(account, asset)` schedule;
 > `update_fee_schedule`'s DTO omits `frequency` and `start_date`, making them structurally immutable
-> (cadence change = delete + recreate, FEE-060). `apply_due_fee_deductions` is invoked by the
+> (cadence change = delete + recreate, FEE-060). `get_period_fee_rate` reads what an annual rate
+> takes each period and whether it is unusually low, writing nothing and refusing only a rate a
+> schedule refuses (FEE-035/036). `apply_due_fee_deductions` is invoked by the
 > frontend on app startup to materialize every due **completed** period since each schedule's cursor
 > (FEE-040/044), skipping any period the rules refuse (FEE-047). Edit / delete of an individual
 > fee deduction reuse `correct_transaction` / `cancel_transaction` (FEE-063): a correction that
@@ -268,6 +270,7 @@
 | `update_fee_schedule`      | `UpdateFeeScheduleDTO`                                                           | `FeeSchedule`          | `ScheduleNotFound` (FEE-060), `RateNotPositive` (FEE-032), `RateAboveHundred` (FEE-032 — at or above 100 %), `EndBeforeStart` (FEE-032), `DatabaseError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `delete_fee_schedule`      | `account_id: String, asset_id: String`                                           | `()`                   | `DatabaseError` (FEE-062 — silent on missing schedule, mirrors `delete_account`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `get_fee_schedule`         | `account_id: String, asset_id: String`                                           | `Option<FeeSchedule>`  | `DatabaseError` (FEE-030 — returns `None` when no schedule exists for the pair)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `get_period_fee_rate`      | `annual_rate_percent_micros: i64, frequency: FeeFrequency`                       | `PeriodFeeRate`        | `RateNotPositive` (FEE-035 — a rate FEE-032 refuses gives no figure), `RateAboveHundred` (FEE-035 — at or above 100 %)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `apply_due_fee_deductions` | —                                                                                | `()`                   | `DatabaseError` (FEE-040/044/047 — frontend-triggered on app startup; a schedule whose account has management fees disabled is skipped without moving its cursor, FEE-078; generates due completed periods for every active schedule, skipping and logging any period the rules refuse — an oversell or another refusal; a schedule whose deduction or cursor cannot be saved keeps the periods already generated, stops there for the next run, the other schedules are still applied, and the command then answers `DatabaseError`, FEE-049)                                                                                                                                                                                                                                                                                                                                                |
 
 ---
@@ -946,6 +949,14 @@ struct FeeSchedule {
     last_applied_period: Option<String>, // ISO date of last generated period boundary; None initially (FEE-043). A record of its own, exposed here as a derived read field
 }
 
+// What an annual rate takes each period at a frequency, and whether it is unusually low
+// (FEE-035/036). Informative: what a period removes stays FEE-041's.
+struct PeriodFeeRate {
+    rate_percent_micros: i64,                     // the annual rate ÷ the periods of a year, floored at a micro-percent (FEE-035)
+    unusually_low: bool,                          // the annual rate is below 100_000 (0.1 %), whatever the frequency (FEE-036)
+    annual_rate_if_period_percent_micros: Option<i64>, // the annual rate × the periods of a year, when unusually low and the frequency is not `Annually` (FEE-036)
+}
+
 // Interest credited at zero cost (INT-020). `asset_id` is a held non-cash asset that bears interest,
 // or the account's Cash Asset (INT-011/012/023). Exactly one of the two amounts (INT-021).
 struct RecordInterestDTO {
@@ -1113,6 +1124,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-19 — #876 (FEE-035, FEE-036): `get_period_fee_rate` and `PeriodFeeRate`.
 - 2026-12-19 — #878 (MKT-235 to MKT-238): `add_split_mark` and `remove_split_mark`; `HoldingDetail.marked_splits`; a split that carries a split mark leaves `HoldingDetail.unrecorded_splits`; `delete_account` deletes the account's split marks with it (ACC-006A).
 - 2026-12-12 — #1080: the rules of multi-device sync leave this contract. No signature changed.
 - 2026-12-12 — #1078: `apply_due_fee_deductions` no longer runs a launch sync first.
