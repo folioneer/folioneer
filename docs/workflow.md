@@ -71,6 +71,21 @@ it reads. Commits there carry the GitHub account's no-reply address: GitHub merg
 The site describes only what a published release holds, each page in French and in English. Its
 legal notices (the foot of `index.html` and `en/index.html`) change only on the owner's yes.
 
+## Filing an issue
+
+These rules win over the common ones on folding and filing (`method.md` § 2 and § 3,
+`loop.md` § 5 and § Batch sweep), on the owner's word (2026-12-19).
+
+- **One issue, one problem.** An open issue receives only evidence of the problem it names;
+  another finding never joins it, even on the same screen, spec or file.
+- **An issue the ceiling refuses** is put to the owner or dropped, never folded into the
+  issue of another problem.
+- **A sweep's or an audit's findings, bugs included, are shown to the owner as a list
+  first**; an issue is created only after a yes. Security, data loss and a flaky test are
+  still filed at once.
+- **A missing test or a spec's wording is no issue.** It is written with the code or the spec
+  change it concerns, else dropped.
+
 ## Ending a batch
 
 - **The batch sweep** runs `app:spec-checker` on every spec the batch's items named in
