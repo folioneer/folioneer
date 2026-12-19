@@ -38,12 +38,10 @@ import type {
   PriceHistoryBackfillError,
   PriceHistoryBackfillOutcome,
   RecordInterestDTO,
-  RecordSplitDTO,
   Result,
   ShareExchangeDTO,
   ShareExchangeError,
   ShareExchangeView,
-  SplitError,
   StockSplitDraft,
   StockSplitPreview,
   Transaction,
@@ -62,6 +60,7 @@ import type {
 import { commands, events } from "@/bindings";
 import type { CorrectTransactionFields } from "@/features/transactions/shared/types";
 import { useAppStore } from "@/lib/store";
+import { splitGateway } from "./split_transaction/gateway";
 
 export const accountDetailsGateway = {
   // CBM-034 — a holding's lots, every one, oldest first; none under the weighted average.
@@ -223,17 +222,7 @@ export const accountDetailsGateway = {
     return commands.getNonCashAssets();
   },
 
-  // SPL-010/020 — record a stock split rescaling a held position at its date.
-  async recordSplit(dto: RecordSplitDTO): Promise<Result<Transaction, SplitError>> {
-    return commands.recordSplit(dto);
-  },
-
-  // FRA-025 — the Fraction recording a split with it would make, nothing written.
-  async previewSplitFraction(
-    dto: RecordSplitDTO,
-  ): Promise<Result<FractionView | null, SplitError>> {
-    return commands.previewSplitFraction(dto);
-  },
+  ...splitGateway,
 
   // FRA-013A — the operations a Fraction of the asset recorded alone may name, newest first.
   async getFractionOperations(
