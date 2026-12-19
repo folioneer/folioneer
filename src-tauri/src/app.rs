@@ -66,6 +66,14 @@ use std::{path::PathBuf, sync::Arc};
 use tauri::Manager;
 use tauri_specta::Event as _;
 
+/// The invoke guard of the demo (DEM-020 to DEM-023A).
+mod demo_guard;
+/// The price-fetching paths of the composition root (MKT-210, SPF-070).
+mod price_fetching;
+
+use demo_guard::refused_in_the_demo;
+use price_fetching::{manage_price_fetching, PriceFetchingParts};
+
 /// Entry point for the Tauri application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -463,132 +471,6 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
-}
-
-/// DEM-020 to DEM-023A — whether the demo is open and `message`'s command may not run in it.
-fn refused_in_the_demo(message: &tauri::ipc::InvokeMessage) -> bool {
-    let open = message
-        .webview()
-        .try_state::<Arc<PortfolioSwitch>>()
-        .is_some_and(|switch| switch.is_open());
-    if !open {
-        return false;
-    }
-    let arguments = match message.payload() {
-        tauri::ipc::InvokeBody::Json(value) => value.clone(),
-        _ => serde_json::Value::Null,
-    };
-    !allowed_while_open(message.command(), &arguments)
-}
-
-/// What the price-fetching paths of the composition root are built from.
-struct PriceFetchingParts {
-    pool: sqlx::SqlitePool,
-    account_service: Arc<AccountService>,
-    asset_service: Arc<AssetService>,
-    currency_service: Arc<CurrencyService>,
-    event_bus: Arc<SideEffectEventBus>,
-    price_fetch_log: Arc<dyn PriceFetchLogRepository>,
-    price_fetch_failures: Arc<dyn PriceFetchFailureRepository>,
-}
-
-/// MKT-210, SPF-070 — the three paths that fetch prices, all through the provider this
-/// computer chose. With none chosen their commands refuse, and a scheduled fetch left with
-/// the operating system is taken away; choosing one brings it back (MKT-214).
-fn manage_price_fetching<R: tauri::Runtime>(
-    app_handle: &tauri::AppHandle<R>,
-    chosen: Arc<ChosenPriceProvider>,
-    choice_file: PathBuf,
-    parts: PriceFetchingParts,
-) {
-    let price_provider: Arc<dyn PriceProvider> = Arc::clone(&chosen) as Arc<dyn PriceProvider>;
-    let PriceFetchingParts {
-        pool,
-        account_service,
-        asset_service,
-        currency_service,
-        event_bus,
-        price_fetch_log,
-        price_fetch_failures,
-    } = parts;
-
-    let fetch_guard = Arc::new(FetchGuard::new());
-    let price_repo_for_fetch: Arc<dyn AssetPriceRepository> =
-        Arc::new(SqliteAssetPriceRepository::new(pool.clone()));
-    let dispatcher = Arc::new(
-        PriceFetchDispatcher::new(
-            Arc::clone(&price_provider),
-            price_repo_for_fetch,
-            Arc::clone(&event_bus),
-            Arc::new(|| chrono::Local::now().date_naive()),
-        )
-        .with_fetch_log(
-            Arc::clone(&price_fetch_log),
-            Arc::new(|| chrono::Local::now().naive_local()),
-        )
-        .with_fetch_failures(
-            Arc::clone(&price_fetch_failures),
-            Arc::new(|| chrono::Local::now().naive_local()),
-        ),
-    );
-    app_handle.manage(Arc::new(AssetPriceFetchUseCase::new(
-        account_service.clone(),
-        asset_service.clone(),
-        Arc::clone(&fetch_guard),
-        Arc::clone(&dispatcher),
-        Arc::clone(&currency_service),
-    )));
-
-    // ----- scheduled daily price download (SPF) -----
-    let scheduled_fetch_orchestrator = Arc::new(
-        ScheduledFetchOrchestrator::new(
-            account_service.clone(),
-            asset_service.clone(),
-            Arc::clone(&price_provider),
-            Arc::clone(&currency_service),
-            Arc::new(SqliteScheduledFetchRepository::new(pool)),
-            platform_scheduler(),
-            Arc::new(|| chrono::Local::now().naive_local()),
-        )
-        .with_fetch_log(price_fetch_log)
-        .with_fetch_failures(price_fetch_failures),
-    );
-    // SPF-015, SPF-070 — verify/repair the OS schedule against the stored configuration on
-    // every app start, or take it away with no provider chosen; failures are logged, never
-    // surfaced.
-    let start_follower = Arc::clone(&scheduled_fetch_orchestrator);
-    let on = chosen.is_on();
-    tauri::async_runtime::spawn(async move {
-        start_follower.follow_provider(on).await;
-    });
-    app_handle.manage(Arc::new(PriceProviderChoiceUseCase::new(
-        Arc::clone(&chosen),
-        choice_file,
-        Arc::new(ScheduleFollowsChoice(Arc::clone(
-            &scheduled_fetch_orchestrator,
-        ))),
-    )));
-    app_handle.manage(chosen);
-    app_handle.manage(scheduled_fetch_orchestrator);
-
-    // MKT-190 — price history backfill of one holding.
-    app_handle.manage(Arc::new(PriceHistoryBackfillUseCase::new(
-        account_service,
-        asset_service,
-        price_provider,
-        Arc::new(|| chrono::Local::now().date_naive()),
-    )));
-}
-
-/// SPF-070 — the schedule follows the choice of External provider, composed here so neither
-/// use case imports the other (B18).
-struct ScheduleFollowsChoice(Arc<ScheduledFetchOrchestrator>);
-
-#[async_trait::async_trait]
-impl FetchScheduleFollower for ScheduleFollowsChoice {
-    async fn follow(&self, on: bool) {
-        self.0.follow_provider(on).await;
-    }
 }
 
 /// The data folder lock this window holds for as long as it runs (CLI-030).
