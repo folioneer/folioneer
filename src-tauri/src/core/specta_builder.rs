@@ -20,6 +20,10 @@ pub fn export_bindings(
     builder: &tauri_specta::Builder<tauri::Wry>,
     path: &str,
 ) -> anyhow::Result<()> {
+    // The debug app started from another folder has no `../src` there.
+    if let Some(folder) = std::path::Path::new(path).parent() {
+        std::fs::create_dir_all(folder)?;
+    }
     std::fs::write(path, typescript_bindings(builder)?)?;
     Ok(())
 }
