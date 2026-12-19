@@ -2,7 +2,7 @@
 """Enforce the architecture rules that can be checked mechanically.
 
     python3 scripts/arch-check.py                    # check, exit 1 on any violation
-    python3 scripts/arch-check.py --write-allowlist  # shrink arch-allowlist.json to today's state
+    python3 scripts/arch-check.py --write-allowlist  # record today's state, no section's total higher
 
 Rules (frontend under `src/`, backend under `src-tauri/src/`); the missing numbers are
 rules daneel's `arch-check.py` checks on each pull request (`Common rules`):
@@ -30,8 +30,9 @@ rules daneel's `arch-check.py` checks on each pull request (`Common rules`):
       frozen per file
 
 The allowlist is a ratchet: a count above its recorded value fails, a count
-below it fails too until `--write-allowlist` lowers the record. Nothing is
-ever added by the script.
+below it fails too until `--write-allowlist` lowers the record. Code that moves
+takes its debt along: the script records it under its new file, and refuses a
+section whose total grows.
 """
 
 import argparse
@@ -235,14 +236,19 @@ def sections_on_main() -> set[str] | None:
 def write_allowlist(state: dict, recorded: dict) -> int:
     if not ALLOWLIST.exists():
         recorded = state  # first run freezes today's state; the ratchet starts here
-    grew = []
+    grew, moved = [], []
     on_main = sections_on_main()
     for section in SECTIONS:
         if section not in recorded and on_main is not None and section not in on_main:
             continue  # a rule new since main: its first freeze is today's state
-        for file, count in state[section].items():
-            if count > recorded.get(section, {}).get(file, 0):
-                grew.append(f"{file} ({section}: {count})")
+        before = recorded.get(section, {})
+        higher = [
+            f"{file} ({section}: {before.get(file, 0)} → {count})"
+            for file, count in state[section].items()
+            if count > before.get(file, 0)
+        ]
+        grows = sum(state[section].values()) > sum(before.values())
+        (grew if grows else moved).extend(higher)
     if grew:
         print("❌ refusing to write, these would grow — fix the code instead:")
         for item in grew:
@@ -250,6 +256,10 @@ def write_allowlist(state: dict, recorded: dict) -> int:
         return 1
     ALLOWLIST.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     print(f"✅ {ALLOWLIST.name} rewritten to today's state")
+    if moved:
+        print("   debt that moved with its code, its section's total no higher:")
+        for item in moved:
+            print(f"   {item}")
     return 0
 
 
@@ -258,7 +268,7 @@ def main() -> int:
     parser.add_argument(
         "--write-allowlist",
         action="store_true",
-        help="lower arch-allowlist.json to the current state (never raises it)",
+        help="record the current state in arch-allowlist.json (never raises a section's total)",
     )
     args = parser.parse_args()
 

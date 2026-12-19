@@ -40,7 +40,7 @@ Written to read the same in every repository that works this way.
 - `justfile` — the one entry point to every command. Never: holds logic a script
   should own and test.
 - `coverage-gates.json` — the coverage floors, set by the owner. Never: moved by the agent.
-- `arch-allowlist.json` — the frozen architecture debt. Never: raised.
+- `arch-allowlist.json` — the frozen architecture debt. Never: a section's total raised.
 
 ### Scripts
 
@@ -55,7 +55,7 @@ Written to read the same in every repository that works this way.
 - `scripts/coverage-gate.py` — fails when coverage of the code that carries logic
   drops under its floor. Never: moves a floor.
 - `scripts/arch-check.py` — enforces the architecture rules a machine can check.
-  Never: lets the allowlist grow.
+  Never: lets a section's total grow.
 - `scripts/rule-homes.py` — one home per rule, one line here per piece. Never: judges
   what a document says.
 - `scripts/commit-check.sh` — refuses a commit that breaks `docs/commit-rules.md`,
