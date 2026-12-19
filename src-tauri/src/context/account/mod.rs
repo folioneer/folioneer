@@ -11,6 +11,8 @@ mod profile_service;
 mod repository;
 /// Account business logic service.
 mod service;
+/// MKT-235 to MKT-238 — the split marks: the owner's marks on reported splits.
+mod split_mark_service;
 
 #[cfg(feature = "app")]
 pub use api::*;
@@ -20,3 +22,4 @@ pub use profile_scope::{spawn_within_profile, within_profile};
 pub use profile_service::ProfileService;
 pub use repository::*;
 pub use service::*;
+pub use split_mark_service::SplitMarkService;

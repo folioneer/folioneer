@@ -1,4 +1,4 @@
-import type { ThresholdDirection } from "@/bindings";
+import type { ThresholdDirection, UnrecordedSplit } from "@/bindings";
 
 export type ModalTarget = {
   accountName: string;
@@ -20,6 +20,9 @@ export type SplitTarget = {
   assetName: string;
   /** MKT-233 — an unrecorded split the form opens filled with: its date and ratio. */
   prefill?: { date: string; new: number; old: number };
+  /** MKT-235 — the holding's reported splits marked as handled in the account; none when
+   *  correcting a split. */
+  markedSplits?: UnrecordedSplit[];
 };
 
 /** The holding a Fraction recorded alone is sold from (FRA-010). */

@@ -243,6 +243,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             holding_transaction::record_interest,
             fee_generation::apply_due_fee_deductions,
             account_details::get_account_details,
+            account_details::add_split_mark,
+            account_details::remove_split_mark,
             account_summary::get_account_summaries,
             account_performance::get_account_performance,
             global_performance::get_global_performance,

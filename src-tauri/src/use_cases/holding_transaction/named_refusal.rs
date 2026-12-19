@@ -388,6 +388,8 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         | AccountError::NoteOnCashAsset
         | AccountError::TradeOnCashAsset
         | AccountError::NoteOnUnheldAsset
+        | AccountError::SplitNotUnrecorded
+        | AccountError::SplitNotMarked
         | AccountError::NameAlreadyExists
         | AccountError::CurrencyNotChangeable
         | AccountError::ProfileNameEmpty

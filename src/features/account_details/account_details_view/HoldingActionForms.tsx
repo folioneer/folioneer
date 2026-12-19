@@ -27,6 +27,7 @@ export function HoldingActionForms({ accountId, view }: HoldingActionFormsProps)
           target={view.splitTarget}
           accountCurrency={view.accountCurrency}
           onSubmitSuccess={view.handleSplitSuccess}
+          onMarkRestored={view.handleSplitMarkRestored}
         />
       )}
 

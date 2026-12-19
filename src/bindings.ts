@@ -1193,6 +1193,30 @@ async getAccountDetails(accountId: string, asOfDate: string | null) : Promise<Re
 }
 },
 /**
+ * MKT-235 — marks the reported split of `asset_id` on `date` (`YYYY-MM-DD`) as handled in the
+ * account, which leaves a split mark; MKT-237 — refused unless it is unrecorded there.
+ */
+async addSplitMark(accountId: string, assetId: string, date: string) : Promise<Result<null, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_split_mark", { accountId, assetId, date }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * MKT-236 — removes the split mark of the reported split of `asset_id` on `date`
+ * (`YYYY-MM-DD`) in the account; MKT-237 — refused when it carries none.
+ */
+async removeSplitMark(accountId: string, assetId: string, date: string) : Promise<Result<null, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("remove_split_mark", { accountId, assetId, date }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Returns one `AccountSummary` per non-deleted account and their portfolio total
  * in the reference currency (ACC-021, ACC-027).
  */
@@ -1810,8 +1834,8 @@ event: "event"
 
 /** user-defined constants **/
 
-export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
+export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 
 /** user-defined types **/
@@ -2312,6 +2336,14 @@ export type AccountError =
  * The (account, asset) pair has no transaction entry (HNO-011).
  */
 { code: "NoteOnUnheldAsset" } | 
+/**
+ * The split to mark is not unrecorded in the account (MKT-237).
+ */
+{ code: "SplitNotUnrecorded" } | 
+/**
+ * The split to restore is not marked as handled in the account (MKT-237).
+ */
+{ code: "SplitNotMarked" } | 
 /**
  * No account exists with the requested ID.
  */
@@ -4911,10 +4943,16 @@ current_price_source: AssetPriceSource | null;
  */
 price_outdated: boolean; 
 /**
- * MKT-231 — the holding's unrecorded splits, oldest first; empty for cash and in the
- * read-only view of a past date.
+ * MKT-231 — the holding's unrecorded splits, oldest first, those that carry a split
+ * mark in the account aside (MKT-235); empty for cash and in the read-only view of a past date.
  */
 unrecorded_splits: UnrecordedSplit[]; 
+/**
+ * MKT-235 / MKT-236 — the splits that carry a split mark in the account and that it
+ * would show unrecorded without it, oldest first; empty for cash and in the read-only view
+ * of a past date.
+ */
+marked_splits: UnrecordedSplit[]; 
 /**
  * Unrealized gain/loss in account currency (i64 micros). None when no price exists, or
  * when a foreign holding has no usable rate (MKT-033/034, FXR-031/034).

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO split_marks (account_id, asset_id, date) VALUES (?, ?, ?)\n               ON CONFLICT(account_id, asset_id, date) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "f0f47fcc38a77f6ca28f6827ecce6a0bad5f1e5b246756efa896a9f51f023504"
+}

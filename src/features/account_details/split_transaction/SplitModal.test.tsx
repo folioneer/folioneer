@@ -72,6 +72,37 @@ const BASE_PROPS = {
 };
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
+describe("SplitModal — the splits marked as handled (mock #878)", () => {
+  const marked = { ...target, markedSplits: [{ date: "2026-06-12", new: 11, old: 10 }] };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUseSplitTransaction.mockReturnValue(makeHookReturn());
+  });
+
+  it("lists them at the top of the form opened from a holding", () => {
+    render(<SplitModal {...BASE_PROPS} target={marked} onMarkRestored={vi.fn()} />);
+    expect(document.getElementById("split-trx-marked-split-2026-06-12")).toBeTruthy();
+  });
+
+  it("shows no such section without a marked split", () => {
+    render(<SplitModal {...BASE_PROPS} onMarkRestored={vi.fn()} />);
+    expect(document.getElementById("split-trx-marked-splits")).toBeNull();
+  });
+
+  it("shows no such section when correcting a split", () => {
+    render(
+      <SplitModal
+        {...BASE_PROPS}
+        target={marked}
+        onMarkRestored={vi.fn()}
+        editMode={{ transactionId: "trx-1", lockedAssetName: "Alphabet Inc" } as never}
+      />,
+    );
+    expect(document.getElementById("split-trx-marked-splits")).toBeNull();
+  });
+});
+
 describe("SplitModal (SPL-061/040)", () => {
   beforeEach(() => {
     vi.clearAllMocks();

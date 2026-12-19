@@ -199,6 +199,7 @@ pub fn run() {
                     asset_service,
                     currency_service,
                     transactions,
+                    split_marks,
                 } = AppContainer::build(
                     db.pool.clone(),
                     Some(providers.rate),
@@ -225,7 +226,8 @@ pub fn run() {
                     account_service.clone(),
                     asset_service.clone(),
                     Arc::clone(&currency_service),
-                );
+                )
+                .with_split_marks(Arc::clone(&split_marks));
 
                 let account_summary_uc = AccountSummaryUseCase::new(
                     account_service.clone(),
@@ -258,7 +260,8 @@ pub fn run() {
                 let account_deletion_uc = AccountDeletionUseCase::new(
                     account_service.clone(),
                     Arc::clone(&transactions),
-                );
+                )
+                .with_split_marks(Arc::clone(&split_marks));
 
                 let account_creation_uc = AccountCreationUseCase::new(
                     account_service.clone(),
@@ -424,6 +427,7 @@ pub fn run() {
                         Arc::clone(&transactions),
                         agent_connections,
                     )
+                    .with_split_marks(split_marks)
                     .with_demo_switch(Arc::clone(&portfolio_switch))),
                 ));
                 agent_gate.open_if_allowed();

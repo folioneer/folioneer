@@ -1,5 +1,5 @@
 // Button components
-export { Button, IconButton } from "./button";
+export { Button, IconButton, LinkButton } from "./button";
 // FAB
 export { FAB } from "./fab/FAB";
 // Field components
