@@ -61,7 +61,7 @@ licence-check:
 test-scripts *PATHS: (_used "test-scripts")
     if [ "$#" -eq 0 ]; then USAGE_LOG=off python3 -m unittest discover -s scripts/tests -p "test_*.py"; else USAGE_LOG=off python3 -m unittest "$@"; fi
 
-# Check the mechanical architecture rules (scripts/arch-check.py); pass --write-allowlist to shrink arch-allowlist.json to today's state
+# Check the mechanical architecture rules (scripts/arch-check.py); pass --write-allowlist to record today's state in arch-allowlist.json (a section's total never grows)
 arch-check *ARGS:
     python3 scripts/arch-check.py {{ARGS}}
 

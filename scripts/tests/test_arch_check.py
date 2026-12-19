@@ -144,6 +144,35 @@ class BackendDebt(unittest.TestCase):
                 self.assertEqual(self.run_check("--write-allowlist")[0], 1)
                 self.assertEqual(json.loads(arch_check.ALLOWLIST.read_text(encoding="utf-8")), frozen)
 
+    def freeze(self, **sections: dict[str, int]) -> dict:
+        frozen = {**dict.fromkeys(arch_check.SECTIONS, {}), **sections}
+        arch_check.ALLOWLIST.write_text(json.dumps(frozen), encoding="utf-8")
+        return frozen
+
+    # #1179 — code that leaves a frozen file takes its debt along: the record follows it.
+    def test_debt_moved_to_a_new_file_is_recorded(self):
+        line = "fn f(date: String) {}\n"
+        old = self.write("use_cases/transfer/orchestrator.rs", line * 2)
+        new = self.write("use_cases/transfer/fraction.rs", line)
+        self.freeze(text_dates={old: 3})
+        self.assertEqual(self.run_check()[0], 1)
+        code, output = self.run_check("--write-allowlist")
+        self.assertEqual(code, 0)
+        self.assertIn(f"{new} (text_dates: 0 → 1)", output)
+        self.assertEqual(json.loads(arch_check.ALLOWLIST.read_text(encoding="utf-8"))["text_dates"], {old: 2, new: 1})
+        self.assertEqual(self.run_check()[0], 0)
+
+    # #1179 — a move that adds debt is refused, and another section's drop does not pay for it.
+    def test_debt_that_grows_while_it_moves_is_refused(self):
+        line = "fn f(date: String) {}\n"
+        old = self.write("use_cases/transfer/orchestrator.rs", line * 2)
+        new = self.write("use_cases/transfer/fraction.rs", line * 2)
+        frozen = self.freeze(text_dates={old: 3}, argument_allowances={old: 5})
+        code, output = self.run_check("--write-allowlist")
+        self.assertEqual(code, 1)
+        self.assertIn(f"{new} (text_dates: 0 → 2)", output)
+        self.assertEqual(json.loads(arch_check.ALLOWLIST.read_text(encoding="utf-8")), frozen)
+
 
 if __name__ == "__main__":
     unittest.main()
