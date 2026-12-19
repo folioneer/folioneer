@@ -60,7 +60,10 @@ repository's history.
 
 ## The site
 
-folioneer.com is `folioneer/folioneer-site`, published by GitHub Pages from its `main`.
+folioneer.com is `folioneer/folioneer-site`; its workflow publishes the `site/` folder of its
+`main` on GitHub Pages, and nothing else of it. Its tickets are filed here, on the same board:
+one that changes the site alone carries the `website` label, one that also changes the
+application does not (owner, 2026-12-19).
 A change to it follows this repository's flow (owner, 2026-12-14, #1154): in a clone in the
 session's scratchpad, a branch, a pull request naming the issue, its check `Pages` green, then
 `<app>/skills/run-entry/scripts/merge.py` run in that clone, whose own `required-checks.json`
