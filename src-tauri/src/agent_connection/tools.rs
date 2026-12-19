@@ -52,6 +52,8 @@ mod replacement;
 mod share_exchange;
 /// AGT-065A — the transfer tool.
 mod transfer;
+/// The tools wired over the application's services.
+mod wiring;
 
 pub(super) use transfer::refusal_from_transfer;
 
@@ -169,63 +171,6 @@ pub struct AgentTools {
 }
 
 impl AgentTools {
-    /// Wires the tools over the application's services.
-    pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
-        asset_service: Arc<dyn AssetServiceContract>,
-        currency_service: Arc<CurrencyService>,
-        transactions: Arc<dyn TransactionManager>,
-        connections: Arc<AgentConnections>,
-    ) -> Self {
-        Self {
-            creation: Arc::new(AccountCreationUseCase::new(
-                Arc::clone(&account_service),
-                Arc::clone(&asset_service),
-                transactions,
-            )),
-            recorder: Arc::new(HoldingTransactionUseCase::new(
-                Arc::clone(&account_service),
-                Arc::clone(&asset_service),
-            )),
-            transfer: Arc::new(TransferUseCase::new(
-                Arc::clone(&account_service),
-                Arc::clone(&asset_service),
-                Arc::clone(&currency_service),
-            )),
-            share_exchange: Arc::new(ShareExchangeUseCase::new(
-                Arc::clone(&account_service),
-                Arc::clone(&asset_service),
-                Arc::clone(&currency_service),
-            )),
-            summaries: AccountSummaryUseCase::new(
-                Arc::clone(&account_service),
-                Arc::clone(&asset_service),
-                Arc::clone(&currency_service),
-            ),
-            details: AccountDetailsUseCase::new(
-                Arc::clone(&account_service),
-                Arc::clone(&asset_service),
-                Arc::clone(&currency_service),
-            ),
-            performance: GlobalPerformanceUseCase::new(
-                Arc::clone(&account_service),
-                Arc::clone(&asset_service),
-                Arc::clone(&currency_service),
-            ),
-            currency_service,
-            account_service,
-            asset_service,
-            connections,
-            demo: None,
-        }
-    }
-
-    /// DEM-032 — the portfolio in use, read before each call.
-    pub fn with_demo_switch(mut self, switch: Arc<PortfolioSwitch>) -> Self {
-        self.demo = Some(switch);
-        self
-    }
-
     /// DEM-032 — in the demo no call and no new connection is answered; a session stays open.
     pub fn answers_now(&self) -> Result<(), Refusal> {
         match &self.demo {
