@@ -28,7 +28,6 @@ import { patchModalSearch } from "@/lib/modalSearch";
 import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import { otherAccounts } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
-import { formatIsoDateMedium } from "@/ui/format/date";
 import { useCachedAccounts, useCachedAssets } from "../gateway";
 import { holdingModalTarget } from "../shared/holdingModalTarget";
 import { PnlCell } from "../shared/PnlCell";
@@ -46,6 +45,7 @@ import type {
   TransferTarget,
   WriteOffTarget,
 } from "../shared/types";
+import { UnrecordedSplitWarnings } from "./UnrecordedSplitWarnings";
 
 type HoldingRowProps = {
   row: HoldingRowViewModel;
@@ -114,7 +114,7 @@ export function HoldingRow({
   perfPeriod = "since_start",
   readOnly = false,
 }: HoldingRowProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const assets = useCachedAssets();
   const accounts = useCachedAccounts();
@@ -540,34 +540,11 @@ export function HoldingRow({
         <div className="flex flex-col">
           <span className="font-medium text-m3-on-surface">{row.assetName}</span>
           <span className="text-xs text-m3-on-surface-variant">{row.assetReference}</span>
-          {/* MKT-233 — each split the provider reports that the account has not recorded;
-              MKT-234 — with a shortcut to record it; nothing is recorded automatically. */}
-          {row.unrecordedSplits.map((split) => (
-            <span
-              key={split.date}
-              id={`holding-unrecorded-split-${row.assetId}-${split.date}`}
-              className="flex items-center gap-1 text-xs text-m3-warning"
-            >
-              <AlertTriangle size={12} className="shrink-0" aria-hidden="true" />
-              {t("mkt.unrecorded_split.row_label", {
-                new: split.new,
-                old: split.old,
-                date: formatIsoDateMedium(split.date, i18n.language),
-              })}
-              {!readOnly && onSplit && !isArchived && (
-                <button
-                  type="button"
-                  id={`action-record-unrecorded-split-${row.assetId}-${split.date}`}
-                  onClick={() =>
-                    onSplit(row.assetId, { date: split.date, new: split.new, old: split.old })
-                  }
-                  className="ml-1 text-m3-primary underline-offset-2 hover:underline focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-m3-primary"
-                >
-                  {t("mkt.unrecorded_split.action_record")}
-                </button>
-              )}
-            </span>
-          ))}
+          <UnrecordedSplitWarnings
+            assetId={row.assetId}
+            splits={row.unrecordedSplits}
+            onRecord={!readOnly && !isArchived ? onSplit : undefined}
+          />
           {/* HNO-041 — pinned note: optional bell (armed / triggered) + single
               truncated line, full text as tooltip */}
           {row.noteText !== null && (
