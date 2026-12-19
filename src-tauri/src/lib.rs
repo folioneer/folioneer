@@ -170,30 +170,63 @@ fn initialize_tracing_to(log_dir: &std::path::Path, echo_to_stderr: bool) -> any
         .open(&log_file)
         .with_context(|| "Failed to open log file")?;
 
-    let chosen_level = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     let (report_lines, not_kept) = match core::log_lines::LogLinesLayer::open(log_dir) {
         Ok(layer) => (Some(layer), None),
         Err(error) => (None, Some(error)),
     };
 
-    // REP-010 — `RUST_LOG` sets what `app.log` holds, never what a report does.
-    tracing_subscriber::registry()
-        .with(
-            fmt::layer()
-                .with_ansi(false)
-                .with_writer(file)
-                .and_then(echo_to_stderr.then(|| fmt::layer().with_writer(std::io::stderr)))
-                .with_filter(chosen_level),
-        )
-        .with(report_lines.with_filter(LevelFilter::INFO))
-        .try_init()
-        .with_context(|| "Failed to install the tracing subscriber")?;
+    let terminal = echo_to_stderr.then_some(std::io::stderr as fn() -> std::io::Stderr);
+    log_subscriber(
+        file,
+        report_lines,
+        terminal,
+        std::env::var(EnvFilter::DEFAULT_ENV).ok().as_deref(),
+        cfg!(debug_assertions),
+    )
+    .try_init()
+    .with_context(|| "Failed to install the tracing subscriber")?;
 
     if let Some(error) = not_kept {
         tracing::warn!(target: BACKEND, err = ?error.kind(), "the lines of a problem report are not kept");
     }
     tracing::trace!(target: BACKEND, path = %log_file.display(), "Logging initialized");
     Ok(())
+}
+
+/// Where each log line goes. `rust_log` sets what `app.log` and the terminal show; without it,
+/// `app.log` holds the information lines, and the terminal shows them in a debug build only:
+/// an installed program writes nothing there but its warnings and errors.
+fn log_subscriber<W>(
+    file: fs::File,
+    report_lines: Option<core::log_lines::LogLinesLayer>,
+    terminal: Option<W>,
+    rust_log: Option<&str>,
+    debug_build: bool,
+) -> impl tracing::Subscriber + Send + Sync
+where
+    W: for<'w> fmt::MakeWriter<'w> + Send + Sync + 'static,
+{
+    let level_or = |default: &str| {
+        rust_log
+            .and_then(|chosen| EnvFilter::try_new(chosen).ok())
+            .unwrap_or_else(|| EnvFilter::new(default))
+    };
+    let terminal_default = if debug_build { "info" } else { "warn" };
+
+    tracing_subscriber::registry()
+        .with(
+            fmt::layer()
+                .with_ansi(false)
+                .with_writer(file)
+                .with_filter(level_or("info")),
+        )
+        .with(terminal.map(|writer| {
+            fmt::layer()
+                .with_writer(writer)
+                .with_filter(level_or(terminal_default))
+        }))
+        // REP-010 — `RUST_LOG` never sets what a report holds.
+        .with(report_lines.with_filter(LevelFilter::INFO))
 }
 
 #[cfg(test)]
@@ -266,5 +299,46 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         initialize_tracing(dir.path()).expect("tracing installed");
         assert!(dir.path().join("app.log").exists());
+    }
+
+    /// What `app.log`, the lines of a report and the terminal hold after one line of each level.
+    fn written(rust_log: Option<&str>, debug_build: bool) -> [String; 3] {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = |name: &str| dir.path().join(name);
+        let create = |name: &str| fs::File::create(path(name)).expect("log file");
+        let report_lines = core::log_lines::LogLinesLayer::open(dir.path()).expect("report lines");
+        let subscriber = log_subscriber(
+            create("app.log"),
+            Some(report_lines),
+            Some(create("terminal")),
+            rust_log,
+            debug_build,
+        );
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::info!(target: BACKEND, "an information");
+            tracing::warn!(target: BACKEND, "a warning");
+            tracing::error!(target: BACKEND, "an error");
+        });
+        ["app.log", "lines.jsonl", "terminal"]
+            .map(|name| fs::read_to_string(path(name)).expect("readable log"))
+    }
+
+    #[test]
+    fn an_installed_program_shows_only_warnings_and_errors_in_the_terminal() {
+        let [app_log, report_lines, terminal] = written(None, false);
+
+        assert!(!terminal.contains("an information"), "{terminal}");
+        assert!(terminal.contains("a warning"), "{terminal}");
+        assert!(terminal.contains("an error"), "{terminal}");
+        assert!(app_log.contains("an information"), "{app_log}");
+        assert!(report_lines.contains("an information"), "{report_lines}");
+    }
+
+    #[test]
+    fn a_debug_build_or_a_chosen_level_shows_information_in_the_terminal() {
+        for (rust_log, debug_build) in [(None, true), (Some("info"), false)] {
+            let [_, _, terminal] = written(rust_log, debug_build);
+            assert!(terminal.contains("an information"), "{terminal}");
+        }
     }
 }
