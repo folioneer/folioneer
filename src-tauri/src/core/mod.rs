@@ -51,4 +51,4 @@ pub mod specta_types;
 #[cfg(feature = "app")]
 mod specta_builder;
 #[cfg(feature = "app")]
-pub use specta_builder::create_specta_builder;
+pub use specta_builder::{create_specta_builder, export_bindings};
