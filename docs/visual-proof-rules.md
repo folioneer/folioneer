@@ -10,7 +10,7 @@ dark mode**. Use `/app:visual-proof` to automate the full capture workflow.
 
 ## When visual proof is not required
 
-State it explicitly in the pull request body (`loop.md` § 1, step 8) or the commit message:
+State it explicitly in the pull request body (`loop.md` § 1, The PR) or the commit message:
 
 > No visual impact — internal refactor / Rust-only change.
 

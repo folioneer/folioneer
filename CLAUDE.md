@@ -22,7 +22,7 @@ What the owner is told rests on what was read. A statement that the code does or
 
 1. **Authority follows the task.** Given a task (a chat request, `/app:run-entry`, a queued issue), the agent branches (`{type}/{slug}`, the issue number leading the slug: `feat/412-wrapper-ceilings`) off a fresh `main`, commits, pushes, opens the PR (`Closes #412`) and runs `merge.py` on green without asking. In an open-ended chat, ask once for the task, not per step. Always forbidden: committing or pushing to `main`; force-pushing, except `merge.py` pushing the task's own branch with lease once it folded its fixups or rebased it; bypassing a hook (`--no-verify`); publishing a release; editing a released changelog line; and touching the live portfolio database (`~/.local/share/com.folioneer.desktop/` and `~/.local/share/com.phileggel.vault-compass/` are read-only reference data). The agent cuts a release, on the owner's word, up to its draft, the `v*` tag included (`method.md` § 5).
 2. **Always use `just`** when a recipe exists; never the native command (`cargo build`, `npm install`, `sqlx migrate`).
-3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`. Docs-only changes too. The task's Done when is the plan. Both gates (`/app:design-proposal`, `/app:spec-proposal`) run at the batch's start (`loop.md` § 2).
+3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`. Docs-only changes too. The task's Done when is the plan. The gates (`/app:design-proposal`, `/app:spec-proposal`, `/app:software-design`) are `loop.md` § 2; `/app:run-batch` runs them at the batch's start.
 4. **Only prescribed agents.** Launch only the agents this file, a skill, `loop.md` or `docs/workflow.md` names. Implementation and review fixes are done by the main agent — never a general-purpose "implementer" or "fix" agent.
 
 ## Per-task discipline (in priority order)
@@ -43,7 +43,7 @@ What the owner is told rests on what was read. A statement that the code does or
     **Design**   — the design and the spec: none, validated, or needed (their gates run at the batch's start)
     **Touching** — the paths, so the reviewer lanes are known before the diff exists
 
-**Closing brief** — the last message (`loop.md` § 1, step 10): (1) what changed for whoever reads this next — for `feat` / `fix`, what a user notices, or "nothing — internal"; otherwise what can now be done or trusted; (2) what the project accumulated — tests added and the coverage or golden figure that moved, or the guarantee a harness change buys and how we know it can fail (you watched it go red). What is still owed becomes a `task` issue.
+**Closing brief** — the last message (`loop.md` § 1, The closing brief): (1) what changed for whoever reads this next — for `feat` / `fix`, what a user notices, or "nothing — internal"; otherwise what can now be done or trusted; (2) what the project accumulated — tests added and the coverage or golden figure that moved, or the guarantee a harness change buys and how we know it can fail (you watched it go red). What is still owed becomes a `task` issue.
 
 ## Where things are
 
@@ -68,7 +68,7 @@ What the owner is told rests on what was read. A statement that the code does or
 ## Standards
 
 - **Nothing about credentials in public text** — PR bodies, issues, comments and commit messages never mention secrets, tokens, keys or their handling.
-- **Concise by default** — each fact once, in the fewest words that keep it verifiable. A finding is one line: location, claim, fix. A PR body is `loop.md` § 1, step 8.
+- **Concise by default** — each fact once, in the fewest words that keep it verifiable. A finding is one line: location, claim, fix. A PR body is `loop.md` § 1, The PR.
 - **Where a rule lives** — a rule about how we work is written in the repository (a `flow` issue first, then its home: this file, `docs/workflow.md` or a rules document; a rule of the method or the loop, an issue on daneel). The decisions of one discussion are recorded together, in one pull request.
 - **Commits** — `docs/commit-rules.md`: conventional types; `feat` / `fix` titles are user-facing changelog lines (≤ 100 characters after `: `, an optional scope from its list); one task, one commit; fixes after a push are `--fixup` commits.
 - **Visual proof** — any `.tsx` / `.css` change carries screenshots (`/app:visual-proof`, `docs/visual-proof-rules.md`); a change with none states "No visual impact" and points to a screen that consumes it.

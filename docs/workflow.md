@@ -16,7 +16,7 @@ rule.
 
 ## The loop here
 
-- **Acceptance tests** (`loop.md` § 1, step 3): Rust for logic, Vitest for rendering, E2E
+- **Acceptance tests** (`loop.md` § 1, Acceptance): Rust for logic, Vitest for rendering, E2E
   for what a user does; the spec is `docs/spec/<feature>.md`, the contract
   `docs/contracts/<domain>-contract.md` (`docs/contracts/README.md`).
 - **Self-check**: while working, the recipes take a scope (`just test <paths>`,
@@ -60,7 +60,7 @@ repository's history.
 
 ## The site
 
-www.folioneer.com is `folioneer/folioneer-site`, published by GitHub Pages from its `main`.
+folioneer.com is `folioneer/folioneer-site`, published by GitHub Pages from its `main`.
 A change to it follows this repository's flow (owner, 2026-12-14, #1154): in a clone in the
 session's scratchpad, a branch, a pull request naming the issue, its check `Pages` green, then
 `<app>/skills/run-entry/scripts/merge.py` run in that clone, whose own `required-checks.json`
