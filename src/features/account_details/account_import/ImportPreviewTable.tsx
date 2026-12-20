@@ -16,6 +16,17 @@ interface ImportPreviewTableProps {
 export function ImportPreviewTable({ rows, currency, onUnknown }: ImportPreviewTableProps) {
   const { t, i18n } = useTranslation();
   const dash = "—";
+  const noteOf = (row: PreviewRowView) => {
+    if (row.funding !== null) {
+      const amount = moneyOf(row.funding, currency, i18n.language);
+      return t("account_import.note_funding", { amount });
+    }
+    if (row.transferDate !== null) {
+      const date = formatIsoDateNumeric(row.transferDate, i18n.language);
+      return t("account_import.note_transfer", { date });
+    }
+    return messageText(t, row.note);
+  };
   return (
     <div className="overflow-x-auto rounded-xl border border-m3-outline-variant">
       <table id="account-import-rows" className="m3-table w-full text-sm">
@@ -32,12 +43,7 @@ export function ImportPreviewTable({ rows, currency, onUnknown }: ImportPreviewT
         </thead>
         {rows.map((row) => {
           const status = messageText(t, row.status) ?? "";
-          const note =
-            row.funding !== null
-              ? t("account_import.note_funding", {
-                  amount: moneyOf(row.funding, currency, i18n.language),
-                })
-              : messageText(t, row.note);
+          const note = noteOf(row);
           return (
             <tbody key={row.line} id={`account-import-row-${row.line}`}>
               <tr>

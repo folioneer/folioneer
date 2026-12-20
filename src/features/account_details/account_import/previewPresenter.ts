@@ -18,6 +18,8 @@ export interface PreviewRowView {
   amount: number | null;
   /** The deposit a purchase needs (IMP-038). */
   funding: number | null;
+  /** The date of the cash transfer it is, when it is not the row's (IMP-036B). */
+  transferDate: string | null;
   note: I18nMessage | null;
   /** IMP-067 — the row's status opens its unknown asset's step; not when it reads nothing. */
   opensAsset: boolean;
@@ -91,6 +93,7 @@ const empty = {
   assetName: null,
   quantity: null,
   funding: null,
+  transferDate: null,
   note: null,
   opensAsset: false,
 };
@@ -124,6 +127,7 @@ export function rowViewOf(row: PreviewRow): PreviewRowView {
         ...ofOperation(status.operation),
         status: { key: "account_import.status_already_recorded" },
         tone: "neutral",
+        transferDate: status.transfer_date,
       };
     case "UnknownAsset":
       return {

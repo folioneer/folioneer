@@ -7,8 +7,8 @@
 //! invented data in the shape of a French broker's export and of an English one.
 
 use folioneer_lib::context::account::{
-    AccountError, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
-    SqliteTransactionRepository,
+    AccountError, AccountService, CashTransferFigures, SqliteAccountRepository,
+    SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use folioneer_lib::context::account::{Transaction, TransactionType};
 use folioneer_lib::context::account_import::{
@@ -21,6 +21,7 @@ use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
+use folioneer_lib::core::cash::is_cash_asset;
 use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
@@ -2515,4 +2516,189 @@ async fn the_scalable_capital_preset_reads_its_transactions_export() {
             status(&read, line)
         );
     }
+}
+
+/// An account in `currency`, with no cash.
+async fn named_account(ctx: &Ctx, name: &str, currency: &str) -> String {
+    ctx.asset_service
+        .seed_cash_asset(currency)
+        .await
+        .expect("cash asset");
+    ctx.account_service
+        .create(name.to_string(), String::new(), currency.to_string(), false)
+        .await
+        .expect("account")
+        .id
+}
+
+/// A cash transfer of `amount` (micro-units) on `date`, at `exchange_rate`.
+async fn transfer(ctx: &Ctx, from: &str, to: &str, date: &str, amount: i64, exchange_rate: i64) {
+    let figures = CashTransferFigures {
+        date: date.to_string(),
+        amount,
+        exchange_rate,
+        note: None,
+    };
+    ctx.account_service
+        .record_cash_transfer(from, to, figures)
+        .await
+        .expect("transfer");
+}
+
+/// Imports a file of `rows`, each its date, label, amount and currency, and confirms it.
+async fn import_cash(ctx: &Ctx, account_id: &str, rows: &[&str]) -> ImportPreview {
+    let lines: String = rows
+        .iter()
+        .map(|row| {
+            let fields: Vec<&str> = row.split(' ').collect();
+            format!(
+                "{},{},,,,,,{},,{}\n",
+                fields[0], fields[1], fields[2], fields[3]
+            )
+        })
+        .collect();
+    let file = picked(ctx, &format!("{HEADER}{lines}"), false).await;
+    confirm(ctx, account_id, &file, &english_mapper(), true).await
+}
+
+/// The cash the account holds (micro-units).
+async fn cash_of(ctx: &Ctx, account_id: &str) -> i64 {
+    ctx.account_service
+        .get_holdings_for_account(account_id)
+        .await
+        .expect("holdings")
+        .iter()
+        .find(|holding| is_cash_asset(&holding.asset_id))
+        .map_or(0, |holding| holding.quantity)
+}
+
+/// Whether the row of `line` is already recorded, with the transfer's date it gives.
+fn recorded_as(preview: &ImportPreview, line: u32) -> Option<Option<String>> {
+    match status(preview, line) {
+        RowStatus::AlreadyRecorded { transfer_date, .. } => {
+            Some(transfer_date.map(|date| date.to_string()))
+        }
+        _ => None,
+    }
+}
+
+const ONE: i64 = 1_000_000;
+
+// IMP-S1 (IMP-036B) — a transfer already recorded.
+#[tokio::test]
+async fn imp_s1_a_transfer_already_recorded() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(1000)).await;
+    let broker = named_account(&ctx, "Broker", "EUR").await;
+    transfer(&ctx, &bank, &broker, "2024-03-03", micro(1000), ONE).await;
+    let shown = import_cash(&ctx, &broker, &["2024-03-03 Deposit 1000.00 EUR"]).await;
+    assert_eq!(recorded_as(&shown, 2), Some(None));
+    assert_eq!(cash_of(&ctx, &broker).await, micro(1000));
+}
+
+// IMP-S2 (IMP-036B) — the account it left.
+#[tokio::test]
+async fn imp_s2_the_account_it_left() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(700)).await;
+    let broker = named_account(&ctx, "Broker", "EUR").await;
+    transfer(&ctx, &bank, &broker, "2024-06-10", micro(500), ONE).await;
+    let shown = import_cash(&ctx, &bank, &["2024-06-10 Withdrawal 500.00 EUR"]).await;
+    assert_eq!(recorded_as(&shown, 2), Some(None));
+    assert_eq!(cash_of(&ctx, &bank).await, micro(200));
+}
+
+// IMP-S3 (IMP-036B, IMP-053) — a deposit made a transfer, then the file again.
+#[tokio::test]
+async fn imp_s3_a_deposit_made_a_transfer_then_the_file_again() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(800)).await;
+    let broker = named_account(&ctx, "Broker", "EUR").await;
+    let rows = ["2024-03-03 Deposit 800.00 EUR"];
+    import_cash(&ctx, &broker, &rows).await;
+    let recorded = transactions(&ctx, &broker).await;
+    ctx.recording
+        .cancel_transaction(&broker, &deposits(&recorded)[0].id)
+        .await
+        .expect("removed");
+    transfer(&ctx, &bank, &broker, "2024-03-03", micro(800), ONE).await;
+    let shown = import_cash(&ctx, &broker, &rows).await;
+    assert!(shown.all_recorded, "IMP-053: nothing new is recorded");
+    assert_eq!(cash_of(&ctx, &broker).await, micro(800));
+}
+
+// IMP-S4 (IMP-036B) — a transfer and a deposit alike.
+#[tokio::test]
+async fn imp_s4_a_transfer_and_a_deposit_alike() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(200)).await;
+    let broker = named_account(&ctx, "Broker", "EUR").await;
+    transfer(&ctx, &bank, &broker, "2024-05-05", micro(200), ONE).await;
+    let row = "2024-05-05 Deposit 200.00 EUR";
+    let shown = import_cash(&ctx, &broker, &[row, row]).await;
+    assert_eq!(shown.counts.already_recorded, 1);
+    assert_eq!(shown.counts.ready, 1);
+    assert_eq!(cash_of(&ctx, &broker).await, micro(400));
+}
+
+// IMP-S5 (IMP-036B) — between two currencies.
+#[tokio::test]
+async fn imp_s5_between_two_currencies() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(400)).await;
+    let dollars = named_account(&ctx, "Dollars", "USD").await;
+    transfer(&ctx, &bank, &dollars, "2024-05-05", 333_330_000, 1_081_700).await;
+    let arrived = cash_of(&ctx, &dollars).await;
+    assert_eq!(arrived, 360_563_061, "a little over 360.56");
+    let shown = import_cash(&ctx, &dollars, &["2024-05-05 Deposit 360.56 USD"]).await;
+    assert_eq!(recorded_as(&shown, 2), Some(None));
+    assert_eq!(cash_of(&ctx, &dollars).await, arrived);
+}
+
+// IMP-S6 (IMP-036B) — arrived a day later.
+#[tokio::test]
+async fn imp_s6_arrived_a_day_later() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(300)).await;
+    let broker = named_account(&ctx, "Broker", "EUR").await;
+    transfer(&ctx, &bank, &broker, "2024-04-07", micro(300), ONE).await;
+    let shown = import_cash(&ctx, &broker, &["2024-04-08 Deposit 300.00 EUR"]).await;
+    assert_eq!(recorded_as(&shown, 2), Some(Some("2024-04-07".to_string())));
+    assert_eq!(cash_of(&ctx, &broker).await, micro(300));
+}
+
+// IMP-S7 (IMP-036B) — left a day later.
+#[tokio::test]
+async fn imp_s7_left_a_day_later() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(700)).await;
+    let broker = named_account(&ctx, "Broker", "EUR").await;
+    transfer(&ctx, &bank, &broker, "2024-06-08", micro(500), ONE).await;
+    let shown = import_cash(&ctx, &bank, &["2024-06-10 Withdrawal 500.00 EUR"]).await;
+    assert_eq!(recorded_as(&shown, 2), Some(Some("2024-06-08".to_string())));
+    assert_eq!(cash_of(&ctx, &bank).await, micro(200));
+}
+
+// IMP-S8 (IMP-036B) — arrived too long after: 6 days later, it is another deposit.
+#[tokio::test]
+async fn imp_s8_arrived_too_long_after() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(300)).await;
+    let broker = named_account(&ctx, "Broker", "EUR").await;
+    transfer(&ctx, &bank, &broker, "2024-04-07", micro(300), ONE).await;
+    let shown = import_cash(&ctx, &broker, &["2024-04-13 Deposit 300.00 EUR"]).await;
+    assert_eq!(recorded_as(&shown, 2), None);
+    assert_eq!(cash_of(&ctx, &broker).await, micro(600));
+}
+
+// IMP-S9 (IMP-036B) — another deposit taken for the transfer: the preview gives its date.
+#[tokio::test]
+async fn imp_s9_another_deposit_taken_for_the_transfer() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(100)).await;
+    let broker = named_account(&ctx, "Broker", "EUR").await;
+    transfer(&ctx, &bank, &broker, "2024-06-02", micro(100), ONE).await;
+    let shown = import_cash(&ctx, &broker, &["2024-06-04 Deposit 100.00 EUR"]).await;
+    assert_eq!(recorded_as(&shown, 2), Some(Some("2024-06-02".to_string())));
+    assert_eq!(cash_of(&ctx, &broker).await, micro(100));
 }

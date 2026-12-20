@@ -82,7 +82,7 @@ No E2E screenshot yet: the create and edit dialogs of an account.
 ## account-import-preview
 
 - Mocks: #504 `504/` (the preview, the same file again).
-- Rules: IMP-051B, IMP-065, IMP-066, IMP-068.
+- Rules: IMP-036B, IMP-051B, IMP-065, IMP-066, IMP-068.
 
 ## account-import-create-asset
 

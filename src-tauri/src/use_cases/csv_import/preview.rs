@@ -6,6 +6,7 @@ use crate::context::account_import::{
 };
 use crate::context::asset::{Asset, AssetClass};
 use crate::shared::domain::quantity::from_surface;
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 
@@ -67,6 +68,9 @@ pub enum RowStatus {
         operation: OperationRead,
         /// The asset matched; `None` for a deposit and a withdrawal.
         asset_id: Option<String>,
+        /// The date of the cash transfer it is a side of, when it is not the row's (IMP-036B).
+        #[specta(type = Option<String>)]
+        transfer_date: Option<Date>,
     },
     /// A label the mapper leaves to record by hand (IMP-022).
     NotImported {
@@ -177,9 +181,10 @@ pub(super) fn status_of(
             asset_id,
             funding,
         },
-        RecordingJudgment::AlreadyRecorded => RowStatus::AlreadyRecorded {
+        RecordingJudgment::AlreadyRecorded { transfer_date } => RowStatus::AlreadyRecorded {
             operation,
             asset_id,
+            transfer_date,
         },
         RecordingJudgment::NotHeld => RowStatus::Rejected {
             reason: RowReason::AssetNotHeld,

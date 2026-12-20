@@ -1239,6 +1239,7 @@
     "status_joined": "With line {{line}}",
     "operation_as_read": "{{label}}",
     "note_funding": "The cash doesn't fund it: a deposit of {{amount}} is added on its date.",
+    "note_transfer": "It is the transfer of {{date}}.",
     "note_not_imported": "This mapper leaves it out: record it by hand if you need it.",
     "reason_over_held": "More than the {{held}} held on this date.",
     "reason_none_held": "None held on this date.",

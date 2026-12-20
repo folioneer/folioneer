@@ -16,12 +16,13 @@ use crate::shared::infrastructure::uow::UnitOfWork;
 use crate::use_cases::holding_transaction::OpenHoldingError;
 use async_trait::async_trait;
 use chrono::NaiveDate;
+use jiff::civil::Date;
 use std::result::Result as StdResult;
 use std::sync::Arc;
 use tracing::info;
 use uuid::Uuid;
 
-use recorded_match::{recorded_key, RecordedTransactions};
+use recorded_match::already_held;
 
 /// TRF-070 to TRF-075 — a cash transfer between two accounts.
 mod cash_transfer;
@@ -263,7 +264,11 @@ pub enum RecordingJudgment {
         funding: Option<i64>,
     },
     /// The account holds a transaction it matches (IMP-036).
-    AlreadyRecorded,
+    AlreadyRecorded {
+        /// The date of the cash transfer it is a side of, when it is not the step's
+        /// (IMP-036B).
+        transfer_date: Option<Date>,
+    },
     /// Manual entry refuses it, with its reason.
     Refused(AccountError),
     /// DIV-011 — the dividend's asset is not held.
@@ -5038,19 +5043,20 @@ fn judge_all(
     steps: Vec<RecordingStep>,
     fund: bool,
 ) -> Vec<RecordingJudgment> {
-    let mut recorded = RecordedTransactions::of(account);
-    let cash_asset_id = account.cash_asset_id();
+    let held = already_held(account, &steps);
     let steps: Vec<DayStep> = steps
         .into_iter()
-        .map(|step| {
-            let settled =
-                if recorded_key(&step.op, &cash_asset_id).is_some_and(|key| recorded.take(key)) {
-                    Some(RecordingJudgment::AlreadyRecorded)
-                } else if step.archived_sale {
-                    Some(RecordingJudgment::Refused(AccountError::ArchivedAssetSell))
-                } else {
-                    None
-                };
+        .zip(held)
+        .map(|(step, held)| {
+            let settled = if let Some(held) = held {
+                Some(RecordingJudgment::AlreadyRecorded {
+                    transfer_date: held.transfer_date,
+                })
+            } else if step.archived_sale {
+                Some(RecordingJudgment::Refused(AccountError::ArchivedAssetSell))
+            } else {
+                None
+            };
             DayStep { step, settled }
         })
         .collect();

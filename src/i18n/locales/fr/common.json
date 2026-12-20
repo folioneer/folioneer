@@ -1239,6 +1239,7 @@
     "status_joined": "Avec la ligne {{line}}",
     "operation_as_read": "{{label}}",
     "note_funding": "Le solde ne le couvre pas : un dépôt de {{amount}} est ajouté à sa date.",
+    "note_transfer": "C'est le transfert du {{date}}.",
     "note_not_imported": "Ce modèle l'écarte : saisissez-le à la main si besoin.",
     "reason_over_held": "Plus que les {{held}} détenus à cette date.",
     "reason_none_held": "Aucun détenu à cette date.",
