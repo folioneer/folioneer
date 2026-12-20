@@ -5,7 +5,7 @@ import { decimalToQuantity, isPositiveQuantity } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { managementFeeErrorToI18n } from "../shared/presenter";
+import { managementFeeErrorToI18n } from "../shared/recordingErrors";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
 
 /**

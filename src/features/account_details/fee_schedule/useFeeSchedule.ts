@@ -7,7 +7,7 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { todayIso } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { managementFeeErrorToI18n } from "../shared/presenter";
+import { managementFeeErrorToI18n } from "../shared/recordingErrors";
 import { validateFeeSchedule } from "../shared/validateFeeForm";
 import { usePeriodFeeRate } from "./usePeriodFeeRate";
 

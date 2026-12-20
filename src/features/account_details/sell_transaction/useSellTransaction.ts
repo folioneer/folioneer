@@ -18,7 +18,7 @@ import {
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { takeOutRefusal } from "../shared/presenter";
+import { takeOutRefusal } from "../shared/takeOutErrors";
 import { type DraftField, useDraftProblemDisplay } from "../shared/useDraftProblemDisplay";
 import { useHoldingSnapshotAsOf } from "../shared/useHoldingSnapshotAsOf";
 import { toTransactionDraft, useTransactionDraftCheck } from "../shared/useTransactionDraftCheck";

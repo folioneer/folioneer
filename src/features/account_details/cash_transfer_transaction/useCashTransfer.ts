@@ -13,7 +13,7 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
-import { transferErrorToI18n } from "../shared/presenter";
+import { transferErrorToI18n } from "../shared/takeOutErrors";
 import type { TransferDestination } from "../shared/types";
 
 /** A figure as typed: digits, an optional point and sign. */

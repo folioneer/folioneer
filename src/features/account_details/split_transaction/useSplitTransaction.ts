@@ -16,13 +16,12 @@ import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
 import { useFractionPart } from "../shared/fraction/useFractionPart";
+import { fractionHeldMessage, fractionSoldMessage } from "../shared/presenter";
 import {
-  fractionHeldMessage,
   fractionRefusalToI18n,
-  fractionSoldMessage,
   splitErrorToI18n,
   transactionDraftErrorToI18n,
-} from "../shared/presenter";
+} from "../shared/recordingErrors";
 import type { SplitTarget } from "../shared/types";
 
 /** Edit-mode context (SPL-030): the split being corrected; the asset is immutable. */

@@ -4,7 +4,7 @@ import type { TransferView } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { accountDetailsGateway } from "../gateway";
-import { transferErrorToI18n } from "../shared/presenter";
+import { transferErrorToI18n } from "../shared/takeOutErrors";
 
 export interface TransferEditLoaded {
   transfer: TransferView;

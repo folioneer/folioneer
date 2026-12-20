@@ -4,7 +4,7 @@ import type { Transaction } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { accountDetailsGateway } from "../gateway";
-import { writeOffErrorToI18n } from "../shared/presenter";
+import { writeOffErrorToI18n } from "../shared/takeOutErrors";
 
 /**
  * WOF-058 — what the account holds of the written-off asset today, for the edit form

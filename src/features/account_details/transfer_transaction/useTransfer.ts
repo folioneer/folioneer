@@ -14,7 +14,7 @@ import {
 } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { accountDetailsGateway } from "../gateway";
-import { type TransferRefusal, transferErrorToI18n } from "../shared/presenter";
+import { type TransferRefusal, transferErrorToI18n } from "../shared/takeOutErrors";
 import type { TransferDestination, TransferTarget } from "../shared/types";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
 
