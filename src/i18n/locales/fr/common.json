@@ -1661,7 +1661,7 @@
   },
   "welcome": {
     "title": "Bienvenue",
-    "subtitle": "Vos placements, sur cet ordinateur : aucun compte à créer, rien n'est envoyé nulle part.",
+    "subtitle": "Vos placements sont enregistrés sur cet ordinateur, sans compte à créer.",
     "demo_title": "Explorer la démo",
     "demo_text": "Un portefeuille inventé, en lecture seule, pour voir ce que Folioneer affiche. Le vôtre reste vide.",
     "start_title": "Commencer mon portefeuille",
