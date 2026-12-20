@@ -2,12 +2,14 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
+  Account,
   AccountDetailsResponse,
   AccountPerformanceResponse,
   Event,
   HoldingDetail,
   PerformancePeriod,
 } from "@/bindings";
+import { useAppStore } from "@/lib/store";
 import * as gateway from "../gateway";
 import { AccountPerformancePage } from "./AccountPerformancePage";
 
@@ -153,6 +155,7 @@ const makeDetailsResponse = (
 
 describe("AccountPerformancePage", () => {
   beforeEach(() => {
+    useAppStore.setState({ accounts: [] });
     vi.clearAllMocks();
     localStorage.clear();
     vi.mocked(gateway.accountPerformanceGateway.getAccountHoldings).mockResolvedValue({
@@ -185,6 +188,20 @@ describe("AccountPerformancePage", () => {
 
     expect(await screen.findByTestId("account-performance-empty")).toBeInTheDocument();
     expect(screen.getByTestId("account-performance-add-transaction")).toBeInTheDocument();
+  });
+
+  // PRF-051 / ACC-061 — nothing to add to an archived account: its empty page offers nothing
+  it("offers no transaction to add in an archived account (PRF-051)", async () => {
+    useAppStore.setState({ accounts: [{ id: "account-1", archived: true } as Account] });
+    vi.mocked(gateway.accountPerformanceGateway.getAccountPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse({ yearly: [], monthly: [] }),
+    });
+
+    render(<AccountPerformancePage />);
+
+    expect(await screen.findByTestId("account-performance-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("account-performance-add-transaction")).toBeNull();
   });
 
   // PRF-052 — error state rendered with Retry button on gateway failure

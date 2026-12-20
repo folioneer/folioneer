@@ -2,7 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { isArchivedAccount } from "@/lib/accountChoices";
 import { logger } from "@/lib/logger";
+import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { AccountPerformanceTable } from "../account_view/AccountPerformanceTable";
 import { LifetimeUnavailableNote } from "../shared/LifetimeUnavailableNote";
@@ -17,6 +19,9 @@ import { useGlobalPerformance } from "./useGlobalPerformance";
 export function GlobalPerformancePage() {
   const { t } = useTranslation();
   const view = useGlobalPerformance();
+  const isArchived = useAppStore((state) =>
+    isArchivedAccount(state.accounts, view.selectedAccountId ?? undefined),
+  );
 
   useEffect(() => {
     logger.info("[GlobalPerformancePage] mounted");
@@ -128,31 +133,34 @@ export function GlobalPerformancePage() {
               </Button>
             </div>
           ) : view.isEmpty ? (
-            /* GPF-015 — empty portfolio with Add Transaction affordance */
+            /* GPF-015 — empty portfolio with Add Transaction affordance, none for an archived
+               account (ACC-061) */
             <div
               id="global-performance-empty"
               data-testid="global-performance-empty"
               className="flex flex-col items-center justify-center h-full gap-4 py-12"
             >
               <p className="text-m3-on-surface-variant italic">{t("account_performance.empty")}</p>
-              <Link
-                to="/transactions/new"
-                search={{
-                  prefillAccountId: view.selectedAccountId ?? undefined,
-                  prefillAssetId: undefined,
-                }}
-                aria-label={t("account_performance.add_transaction")}
-              >
-                <Button
-                  id="global-performance-add-transaction"
-                  data-testid="global-performance-add-transaction"
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus size={14} />}
+              {!isArchived && (
+                <Link
+                  to="/transactions/new"
+                  search={{
+                    prefillAccountId: view.selectedAccountId ?? undefined,
+                    prefillAssetId: undefined,
+                  }}
+                  aria-label={t("account_performance.add_transaction")}
                 >
-                  {t("account_performance.add_transaction")}
-                </Button>
-              </Link>
+                  <Button
+                    id="global-performance-add-transaction"
+                    data-testid="global-performance-add-transaction"
+                    variant="primary"
+                    size="sm"
+                    icon={<Plus size={14} />}
+                  >
+                    {t("account_performance.add_transaction")}
+                  </Button>
+                </Link>
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-3 p-2">

@@ -211,7 +211,8 @@ or `null`; `asset`, named as a recording names it (AGT-044), archived or not, op
 year that is not a whole number, text of digits included. `DatabaseError`: a read that
 fails. Answer: `{ "status": "read", "account", "asset", "currency", "yearly", "monthly",
 "lifetime_unavailable" }` — the account's name, or `null` for the portfolio; the asset's
-reference, or `null`; the currency the figures are in; the rows newest first, each
+reference, or `null`; the currency the figures are in; the rows newest first, from the current
+period or, for an archived account, the one of its latest transaction (PRF-040A), each
 `{ "year", "month", "end_value", "previous_value", "cash_flow", "asset_flow", "dividends",
 "pnl", "period_over_period", "year_to_date", "since_inception", "annualized_yield" }` —
 `month` `null` on a year row; each performance `{ "pct", "gain" }`, or `null` where it has no place or no

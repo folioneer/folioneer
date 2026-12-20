@@ -9,7 +9,7 @@ use crate::context::account::{
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::core::cash::is_cash_asset;
-use crate::use_cases::shared::performance_periods::{build_monthly, build_yearly};
+use crate::use_cases::shared::performance_periods::{build_monthly, build_yearly, keep_rows_until};
 use crate::use_cases::shared::valuation::{
     end_value_as_of, holding_close_date_as_of, holding_end_value_as_of,
     holding_performance_for_span, holding_performance_for_span_windowed, load_priced_assets,
@@ -104,7 +104,7 @@ pub struct AccountPerformanceResponse {
 }
 
 /// Computes per-period performance for a single account (PRF-016, PRF-020–035,
-/// PRF-040–043), optionally scoped to one asset's position (PRF-080–084).
+/// PRF-040–043, PRF-040A), optionally scoped to one asset's position (PRF-080–084).
 /// Orchestrates a cross-context read of account transactions and asset price
 /// history (B18, ADR-013).
 pub(crate) async fn account_performance_series(
@@ -124,6 +124,17 @@ pub(crate) async fn account_performance_series(
     let transactions = account_service
         .get_all_transactions_for_account(account_id)
         .await?;
+    // PRF-040A / PRF-081 — an archived account's rows end with its own latest transaction,
+    // whatever the asset read.
+    let ends_on = account
+        .archived
+        .then(|| {
+            transactions
+                .iter()
+                .filter_map(|t| parse_date(&t.date))
+                .max()
+        })
+        .flatten();
     // PRF-080/081 — an asset scope narrows the whole computation to that one
     // asset's transactions; every downstream figure derives from this set.
     let transactions: Vec<Transaction> = match asset_id {
@@ -164,7 +175,7 @@ pub(crate) async fn account_performance_series(
         today,
     )
     .await?;
-    let yearly = build_yearly(
+    let mut yearly = build_yearly(
         &transactions,
         &priced_assets,
         &rate_map,
@@ -174,7 +185,7 @@ pub(crate) async fn account_performance_series(
         today,
         asset_id,
     );
-    let monthly = build_monthly(
+    let mut monthly = build_monthly(
         &transactions,
         &priced_assets,
         &rate_map,
@@ -184,6 +195,12 @@ pub(crate) async fn account_performance_series(
         today,
         asset_id,
     );
+
+    if let Some(ends_on) = ends_on {
+        for rows in [&mut yearly, &mut monthly] {
+            keep_rows_until(rows, ends_on);
+        }
+    }
 
     let lifetime_unavailable = lifetime_unavailable(yearly.iter().chain(&monthly), &transactions);
     Ok(AccountPerformanceResponse {

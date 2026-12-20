@@ -227,3 +227,11 @@ pub(super) fn build_monthly(
     rows.reverse();
     rows
 }
+
+/// PRF-040A — keeps the rows up to the period containing `ends_on`, their figures unchanged.
+pub(super) fn keep_rows_until(rows: &mut Vec<PerformancePeriod>, ends_on: NaiveDate) {
+    rows.retain(|row| match row.month {
+        None => row.year <= ends_on.year(),
+        Some(month) => (row.year, u32::from(month)) <= (ends_on.year(), ends_on.month()),
+    });
+}

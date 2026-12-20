@@ -28,6 +28,9 @@ use folioneer_lib::use_cases::profile_move::ProfileMoveUseCase;
 use folioneer_lib::use_cases::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeUseCase,
 };
+use folioneer_lib::use_cases::shared::performance::{
+    AccountPerformanceResponse, PerformancePeriod,
+};
 use folioneer_lib::use_cases::transfer::{
     CashTransferEntry, ReplacementError, TransferError, TransferFigures, TransferUseCase,
 };
@@ -177,6 +180,22 @@ impl Ctx {
             .expect("sale");
     }
 
+    /// The performance of one account, or of the whole portfolio, optionally of one asset.
+    async fn performance(
+        &self,
+        account_id: Option<&str>,
+        asset_id: Option<&str>,
+    ) -> AccountPerformanceResponse {
+        GlobalPerformanceUseCase::new(
+            Arc::clone(&self.accounts),
+            Arc::clone(&self.services.asset_service) as _,
+            Arc::clone(&self.services.currency_service),
+        )
+        .get_global_performance(account_id, asset_id)
+        .await
+        .expect("performance")
+    }
+
     async fn archive(&self, account_id: &str) {
         let archived = self.accounts.archive(account_id).await.expect("archived");
         assert!(archived.archived);
@@ -291,18 +310,8 @@ async fn acc_s1_an_old_broker_s_account() {
         Arc::clone(&ctx.services.asset_service) as _,
         Arc::clone(&ctx.services.currency_service),
     );
-    let performance = GlobalPerformanceUseCase::new(
-        Arc::clone(&ctx.accounts),
-        Arc::clone(&ctx.services.asset_service) as _,
-        Arc::clone(&ctx.services.currency_service),
-    );
-    let gained = || async {
-        let read = performance
-            .get_global_performance(None, None)
-            .await
-            .expect("performance");
-        serde_json::to_value(read).expect("json")
-    };
+    let gained =
+        || async { serde_json::to_value(ctx.performance(None, None).await).expect("json") };
     let before = gained().await;
     let history = ctx.history(&old).await;
 
@@ -1157,4 +1166,99 @@ async fn pfl_s1_a_profile_with_only_archived_accounts() {
         ctx.profiles.remove(&parents).await,
         Err(AccountError::ProfileNotEmpty)
     ));
+}
+
+fn years(rows: &[PerformancePeriod]) -> Vec<i32> {
+    rows.iter().map(|row| row.year).collect()
+}
+
+// PRF-S1 — PRF-040A, PRF-081: an archived account's rows end at the period of its latest
+// transaction, one asset's too though it left earlier; the rows that stay keep their figures.
+#[tokio::test]
+async fn prf_s1_an_account_emptied_years_ago() {
+    let ctx = ctx().await;
+    let old = ctx.account("Old Broker").await;
+    ctx.deposit(&old, "2015-03-02", micro(500)).await;
+    ctx.buy(&old, "2015-03-03", 10, 50).await;
+    ctx.sell(&old, "2016-06-01", 10, 60).await;
+    ctx.withdraw(&old, "2019-05-10", micro(600)).await;
+    let before = ctx.performance(Some(&old), None).await;
+    let of_the_asset = ctx.performance(Some(&old), Some(&ctx.share)).await;
+
+    ctx.archive(&old).await;
+
+    let after = ctx.performance(Some(&old), None).await;
+    assert_eq!(years(&after.yearly), [2019, 2018, 2017, 2016, 2015]);
+    let latest = &after.monthly[0];
+    assert_eq!((latest.year, latest.month), (2019, Some(5)));
+    let scoped = ctx.performance(Some(&old), Some(&ctx.share)).await;
+    assert_eq!(years(&scoped.yearly), [2019, 2018, 2017, 2016, 2015]);
+    assert_eq!(
+        (scoped.monthly[0].year, scoped.monthly[0].month),
+        (2019, Some(5))
+    );
+    for (kept, were) in [
+        (&after.yearly, &before.yearly),
+        (&after.monthly, &before.monthly),
+        (&scoped.yearly, &of_the_asset.yearly),
+        (&scoped.monthly, &of_the_asset.monthly),
+    ] {
+        assert_eq!(
+            format!("{kept:?}"),
+            format!("{:?}", &were[were.len() - kept.len()..])
+        );
+    }
+}
+
+// PRF-S2 — PRF-040: unarchived, the rows run to the current period again, worth nothing.
+#[tokio::test]
+async fn prf_s2_unarchived() {
+    let ctx = ctx().await;
+    let old = ctx.account("Old Broker").await;
+    ctx.deposit(&old, "2018-01-02", micro(500)).await;
+    ctx.withdraw(&old, "2019-05-10", micro(500)).await;
+    let before = ctx.performance(Some(&old), None).await;
+    ctx.archive(&old).await;
+    ctx.accounts.unarchive(&old).await.expect("unarchived");
+
+    let after = ctx.performance(Some(&old), None).await;
+
+    assert_eq!(format!("{after:?}"), format!("{before:?}"));
+    assert!(after.yearly[0].year > 2019);
+    assert!(after
+        .yearly
+        .iter()
+        .filter(|row| row.year > 2019)
+        .all(|row| row.end_value == 0));
+}
+
+// PRF-S3 — GPF-013, ACC-064: the whole portfolio's rows run to the current period, and count
+// what the archived account held.
+#[tokio::test]
+async fn prf_s3_the_whole_portfolio() {
+    let ctx = ctx().await;
+    let old = ctx.account("Old Broker").await;
+    let bank = ctx.account("Bank").await;
+    ctx.deposit(&old, "2018-01-02", micro(10_000)).await;
+    ctx.deposit(&bank, "2018-01-02", micro(5_000)).await;
+    ctx.withdraw(&old, "2019-05-10", micro(10_000)).await;
+    let before = ctx.performance(None, None).await;
+
+    ctx.archive(&old).await;
+
+    let after = ctx.performance(None, None).await;
+    assert_eq!(format!("{after:?}"), format!("{before:?}"));
+    assert!(after.yearly[0].year > 2019);
+    let of_2018 = after.yearly.iter().find(|row| row.year == 2018);
+    assert_eq!(of_2018.map(|row| row.end_value), Some(micro(15_000)));
+}
+
+// PRF-040A / PRF-043 — an archived account never used has no row.
+#[tokio::test]
+async fn prf_040a_an_archived_account_never_used_has_no_row() {
+    let ctx = ctx().await;
+    let old = ctx.account("Old Broker").await;
+    ctx.archive(&old).await;
+    let read = ctx.performance(Some(&old), None).await;
+    assert!(read.yearly.is_empty() && read.monthly.is_empty());
 }

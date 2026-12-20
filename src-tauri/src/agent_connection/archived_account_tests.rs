@@ -61,3 +61,39 @@ async fn acc_064_an_agent_is_told_the_name_is_an_archived_account_s() {
     assert_eq!(refusal.code, "NameOfArchivedAccount");
     assert!(refusal.message.contains("archived"), "{}", refusal.message);
 }
+
+// AGT-106 / PRF-040A — the rows an agent reads of an archived account end at its latest
+// transaction; a year after it keeps none.
+#[tokio::test]
+async fn agt_106_the_performance_of_an_archived_account_ends_with_it() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let old = account_in(&bench, "Old Broker", "EUR").await;
+    let accounts = &bench.accounts;
+    accounts
+        .record_deposit(&old, "2018-03-01".to_string(), 500_000_000, None)
+        .await
+        .expect("deposit");
+    accounts
+        .record_withdrawal(&old, "2019-05-10".to_string(), 500_000_000, None)
+        .await
+        .expect("withdrawal");
+    bench.accounts.archive(&old).await.expect("archived");
+    let granted = session(&bench.connections).await;
+    let read = |arguments: serde_json::Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move {
+            tools
+                .call(granted, "get_performance", &arguments)
+                .await
+                .expect("read")
+        }
+    };
+
+    let whole = read(json!({ "account": "Old Broker" })).await;
+    assert_eq!(whole["yearly"][0]["year"], json!(2019));
+    assert_eq!(whole["monthly"][0]["month"], json!(5));
+    let later = read(json!({ "account": "Old Broker", "year": 2020 })).await;
+    assert_eq!(later["yearly"], json!([]));
+    assert_eq!(later["monthly"], json!([]));
+}
