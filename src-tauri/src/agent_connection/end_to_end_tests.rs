@@ -8110,21 +8110,36 @@ pub(super) async fn account_in(bench: &Workbench, name: &str, currency: &str) ->
 /// Records what the owner typed, through the window's recording: the transaction recorded.
 pub(super) async fn typed(
     bench: &Workbench,
-    recording: crate::use_cases::transaction::holding_transaction::Recording,
+    typed: owner::Typed,
 ) -> crate::context::account::Transaction {
-    *bench
-        .recorder
-        .record_named(recording, "2026-10-24")
-        .await
-        .expect("recorded")
-        .transaction
+    let recorded = match typed {
+        owner::Typed::Holding(recording) => {
+            bench.recorder.record_named(recording, "2026-10-24").await
+        }
+        owner::Typed::Cash(cash, way) => {
+            crate::use_cases::transaction::cash::CashUseCase::new(
+                bench.accounts.clone(),
+                bench.assets.clone(),
+            )
+            .record_named(cash, way, "2026-10-24")
+            .await
+        }
+    };
+    *recorded.expect("recorded").transaction
 }
 
 /// What the owner typed, by kind: a trade of CW8 at `price`, or cash of `amount`.
 pub(super) mod owner {
+    use crate::use_cases::transaction::cash::{Cash, CashAmount};
     use crate::use_cases::transaction::holding_transaction::{
-        CashAmount, Recording, Target, Trade, TradeAmount,
+        Recording, Target, Trade, TradeAmount,
     };
+
+    /// What the owner typed: a recording on a holding, or cash moved.
+    pub enum Typed {
+        Holding(Recording),
+        Cash(CashAmount, Cash),
+    }
 
     const M: i64 = 1_000_000;
 
@@ -8152,24 +8167,24 @@ pub(super) mod owner {
         }
     }
 
-    pub fn buy(account: &str, date: &str, quantity: i64, price: i64) -> Recording {
-        Recording::Buy(trade(account, date, quantity, price))
+    pub fn buy(account: &str, date: &str, quantity: i64, price: i64) -> Typed {
+        Typed::Holding(Recording::Buy(trade(account, date, quantity, price)))
     }
 
-    pub fn sell(account: &str, date: &str, quantity: i64, price: i64) -> Recording {
-        Recording::Sell(trade(account, date, quantity, price))
+    pub fn sell(account: &str, date: &str, quantity: i64, price: i64) -> Typed {
+        Typed::Holding(Recording::Sell(trade(account, date, quantity, price)))
     }
 
-    pub fn deposit(account: &str, date: &str, amount: i64) -> Recording {
-        Recording::Deposit(cash(account, date, amount))
+    pub fn deposit(account: &str, date: &str, amount: i64) -> Typed {
+        Typed::Cash(cash(account, date, amount), Cash::PaidIn)
     }
 
-    pub fn withdraw(account: &str, date: &str, amount: i64) -> Recording {
-        Recording::Withdrawal(cash(account, date, amount))
+    pub fn withdraw(account: &str, date: &str, amount: i64) -> Typed {
+        Typed::Cash(cash(account, date, amount), Cash::TakenOut)
     }
 
-    pub fn dividend(account: &str, date: &str, amount: i64) -> Recording {
-        Recording::Dividend(
+    pub fn dividend(account: &str, date: &str, amount: i64) -> Typed {
+        Typed::Holding(Recording::Dividend(
             crate::use_cases::transaction::holding_transaction::DividendAmount {
                 account: account.to_string(),
                 asset: "CW8".to_string(),
@@ -8178,7 +8193,7 @@ pub(super) mod owner {
                 rate: None,
                 note: None,
             },
-        )
+        ))
     }
 }
 

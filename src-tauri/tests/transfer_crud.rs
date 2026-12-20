@@ -20,6 +20,7 @@ use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
 use folioneer_lib::use_cases::account_deletion::AccountDeletionUseCase;
 use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transfer::{
     CashTransferEntry, TransferError, TransferFigures, TransferTask, TransferUseCase,
@@ -47,6 +48,7 @@ struct Ctx {
     transfer: TransferUseCase,
     deletion: AccountDeletionUseCase,
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
     currency_service: Arc<CurrencyService>,
@@ -83,6 +85,7 @@ async fn build_ctx() -> Ctx {
             currency_service.clone(),
         ),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         deletion: AccountDeletionUseCase::new(
             account_service.clone(),
             Arc::new(SqliteTransactionManager::new(pool.clone())),
@@ -115,7 +118,7 @@ async fn account(ctx: &Ctx, name: &str, currency: &str) -> String {
         .create(name.to_string(), String::new(), currency.to_string(), false)
         .await
         .unwrap();
-    ctx.recording
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(10_000), None)
         .await
         .unwrap();
@@ -1612,7 +1615,7 @@ async fn trf_072a_a_cash_transfer_is_announced_once() {
 async fn trf_073_each_side_is_in_its_accounts_cash_guard() {
     let ctx = build_ctx().await;
     let (from, to) = cash_accounts(&ctx, "EUR").await;
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&to, "2024-03-01".to_string(), micro(10_000), None)
         .await
         .unwrap();
@@ -1620,7 +1623,7 @@ async fn trf_073_each_side_is_in_its_accounts_cash_guard() {
         .record_cash_transfer(&from, &to, cash_entry("2024-03-10", micro(500), None))
         .await
         .unwrap();
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&to, "2024-03-10".to_string(), micro(500), None)
         .await
         .expect("the cash received funds the withdrawal");
@@ -1628,11 +1631,11 @@ async fn trf_073_each_side_is_in_its_accounts_cash_guard() {
     // The credit of the day comes before its debit, whichever was entered first: a
     // withdrawal a deposit funded stays funded by a transfer in entered after it.
     let deposit = ctx
-        .recording
+        .cash
         .record_deposit(&to, "2024-03-12".to_string(), micro(300), None)
         .await
         .unwrap();
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&to, "2024-03-12".to_string(), micro(300), None)
         .await
         .unwrap();
@@ -1646,7 +1649,7 @@ async fn trf_073_each_side_is_in_its_accounts_cash_guard() {
         .expect("the transfer in, entered last, funds the withdrawal of its day");
     assert_eq!(cash(&ctx, &to).await, 0);
 
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&from, "2024-03-20".to_string(), micro(9_100), None)
         .await
         .unwrap();
@@ -1716,7 +1719,7 @@ async fn trf_074_a_cash_transfer_is_corrected_as_one() {
     assert_eq!(journal_of(&ctx, &to).await.len(), 2);
 
     // The receiving account spends what it got; a smaller transfer would leave it short.
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&to, "2024-03-15".to_string(), micro(10_600), None)
         .await
         .unwrap();
@@ -1851,7 +1854,7 @@ async fn trf_075_a_cash_transfer_is_removed_as_one() {
         .await
         .unwrap();
     let inn = part(&second, TransactionType::TransferIn);
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&to, "2024-03-02".to_string(), micro(10_200), None)
         .await
         .unwrap();
@@ -1876,7 +1879,7 @@ async fn trf_075_a_cash_transfer_is_removed_as_one() {
     assert_eq!(cash(&ctx, &from).await, micro(9_700), "nothing is removed");
     assert_eq!(cash(&ctx, &to).await, micro(100));
 
-    ctx.recording
+    ctx.cash
         .record_deposit(&to, "2024-03-02".to_string(), micro(200), None)
         .await
         .unwrap();
@@ -2152,7 +2155,7 @@ async fn trf_072b_a_correction_is_previewed_on_the_history_without_it() {
     ));
     assert!(events.drain().is_empty(), "nothing is published");
     // The receiving account spends what it received: a lower amount would leave it short.
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&to, "2024-03-02".to_string(), micro(10_200), None)
         .await
         .unwrap();

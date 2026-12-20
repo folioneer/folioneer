@@ -16,6 +16,7 @@ use folioneer_lib::context::asset::{
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::{
     FreeSharesError, HoldingTransactionUseCase, SplitError,
 };
@@ -46,6 +47,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
     bus: Arc<SideEffectEventBus>,
@@ -72,6 +74,7 @@ async fn build_ctx() -> Ctx {
     );
     Ctx {
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         account_service,
         asset_service,
         bus,
@@ -108,7 +111,7 @@ async fn account(ctx: &Ctx, method: CostBasisMethod) -> String {
         .create("PEA".to_string(), String::new(), "EUR".to_string(), false)
         .await
         .unwrap();
-    ctx.recording
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(10_000), None)
         .await
         .unwrap();
@@ -1030,7 +1033,7 @@ async fn fra_013a_an_operation_that_cannot_be_named_is_refused() {
         .await
         .expect("another account")
         .id;
-    ctx.recording
+    ctx.cash
         .record_deposit(&other, "2024-01-01".to_string(), micro(10_000), None)
         .await
         .expect("deposit");

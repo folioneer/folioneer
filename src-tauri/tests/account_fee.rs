@@ -18,6 +18,7 @@ use folioneer_lib::use_cases::account_fee::AccountFeeUseCase;
 use folioneer_lib::use_cases::data_export::{DataExportUseCase, ExportFormat};
 use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::shared::performance::PerformancePeriod;
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use jiff::civil::Date;
 use std::sync::Arc;
@@ -34,6 +35,7 @@ struct Ctx {
     services: AppContainer,
     accounts: Arc<dyn AccountServiceContract>,
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
     fees: AccountFeeUseCase,
     bus: Arc<SideEffectEventBus>,
     account: String,
@@ -72,13 +74,14 @@ async fn broker_in(currency: &str, cash: i64) -> Ctx {
         .id;
     let ctx = Ctx {
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        cash: CashUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         fees: AccountFeeUseCase::new(Arc::clone(&accounts), assets),
         accounts,
         services,
         bus,
         account,
     };
-    ctx.recording
+    ctx.cash
         .record_deposit(&ctx.account, "2024-01-02".to_string(), cash, None)
         .await
         .expect("deposit");
@@ -289,7 +292,7 @@ async fn afe_030_the_date_and_the_note_are_corrected_and_the_cash_judged() {
 #[tokio::test]
 async fn csh_082_a_fee_is_judged_on_the_later_days_too() {
     let ctx = broker_with(micro(500)).await;
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&ctx.account, "2024-12-01".to_string(), micro(480), None)
         .await
         .expect("withdrawal");
@@ -298,7 +301,7 @@ async fn csh_082_a_fee_is_judged_on_the_later_days_too() {
     assert!(matches!(early, Err(AccountError::InsufficientCash { .. })));
 
     let deposit = ctx
-        .recording
+        .cash
         .record_deposit(&ctx.account, "2024-06-10".to_string(), micro(30), None)
         .await
         .expect("deposit");
@@ -391,7 +394,7 @@ async fn afe_s5_a_fee_typed_as_a_withdrawal_before() {
         .await
         .expect("purchase");
     let typed = ctx
-        .recording
+        .cash
         .record_withdrawal(&ctx.account, "2024-03-05".to_string(), micro(48), None)
         .await
         .expect("withdrawal");
@@ -454,7 +457,7 @@ async fn afe_010_refused_as_a_withdrawal_is() {
         ("9999-01-01", micro(1)),
     ] {
         let withdrawal = ctx
-            .recording
+            .cash
             .record_withdrawal(&ctx.account, date.to_string(), amount, None)
             .await
             .expect_err("a withdrawal is refused");
@@ -475,7 +478,7 @@ async fn afe_010_refused_as_a_withdrawal_is() {
 #[tokio::test]
 async fn afe_010_an_archived_account_is_refused() {
     let ctx = broker_with(micro(500)).await;
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&ctx.account, "2024-06-01".to_string(), micro(500), None)
         .await
         .expect("emptied");

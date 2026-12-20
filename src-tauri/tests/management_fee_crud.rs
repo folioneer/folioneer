@@ -19,6 +19,7 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;
 
@@ -53,6 +54,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     use_case: HoldingTransactionUseCase,
+    cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
 }
@@ -80,8 +82,11 @@ async fn build_ctx() -> Ctx {
 
     let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
 
+    let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
+
     Ctx {
         use_case,
+        cash,
         account_service,
         asset_service,
     }
@@ -130,7 +135,7 @@ async fn record_management_fee_does_not_create_asset_price_row() {
         .unwrap();
     let account = enable_management_fees(&ctx.account_service, &account).await;
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
@@ -203,6 +208,7 @@ async fn record_management_fee_performance_neutrality() {
         currency_service,
     );
     let uc = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 
     let asset = asset_service
         .create_asset(stocks_asset_dto("AAPL", "AAPL", "USD"))
@@ -219,7 +225,7 @@ async fn record_management_fee_performance_neutrality() {
         .unwrap();
     let account = enable_management_fees(&account_service, &account).await;
 
-    uc.record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+    cash.record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
@@ -299,7 +305,7 @@ async fn account_holding(ctx: &Ctx, quantity: i64) -> (Account, String) {
         .await
         .unwrap();
     let account = enable_management_fees(&ctx.account_service, &account).await;
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(100_000), None)
         .await
         .unwrap();

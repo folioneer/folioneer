@@ -22,6 +22,7 @@ use folioneer_lib::use_cases::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
     ShareExchangeUseCase,
 };
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;
 
@@ -51,6 +52,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 struct Ctx {
     exchange: ShareExchangeUseCase,
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
     bus: Arc<SideEffectEventBus>,
@@ -86,6 +88,7 @@ async fn build_ctx() -> Ctx {
             currency_service,
         ),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         account_service,
         asset_service,
         bus,
@@ -122,7 +125,7 @@ async fn account(ctx: &Ctx, method: CostBasisMethod) -> String {
         .create("PEA".to_string(), String::new(), "EUR".to_string(), false)
         .await
         .unwrap();
-    ctx.recording
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(10_000), None)
         .await
         .unwrap();
@@ -202,7 +205,7 @@ async fn trx_020_a_unit_cost_past_the_limit_is_refused() {
     let a = asset(&ctx, "AAA").await;
     let b = asset(&ctx, "BBB").await;
     let account = account(&ctx, CostBasisMethod::WeightedAverage).await;
-    ctx.recording
+    ctx.cash
         .record_deposit(&account, "2024-01-02".to_string(), micro(10_000), None)
         .await
         .unwrap();
@@ -681,7 +684,7 @@ async fn shx_040_a_cancellation_leaving_a_dividend_or_a_debit_short_is_refused()
         .expect("recorded");
     let id = parts[0].share_exchange_id.clone().expect("linked");
     let balance = holding(&ctx, &account, CASH).await.0;
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&account, "2024-07-01".to_string(), balance, None)
         .await
         .expect("everything withdrawn");
@@ -1139,7 +1142,7 @@ async fn shx_030_what_a_correction_refuses_and_announces() {
     assert_eq!(updated, 1);
 
     let balance = holding(&ctx, &account, CASH).await.0;
-    ctx.recording
+    ctx.cash
         .record_withdrawal(&account, "2024-07-01".to_string(), balance, None)
         .await
         .expect("everything withdrawn");

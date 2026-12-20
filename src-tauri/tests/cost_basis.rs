@@ -18,6 +18,7 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transfer::{TransferFigures, TransferUseCase};
 use std::sync::Arc;
@@ -35,6 +36,7 @@ struct Ctx {
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
     transfer: TransferUseCase,
 }
 
@@ -71,6 +73,7 @@ async fn ctx() -> Ctx {
     ));
     Ctx {
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
+        cash: CashUseCase::new(accounts.clone(), assets.clone()),
         transfer: TransferUseCase::new(accounts.clone(), assets.clone(), currencies),
         pool,
         accounts,
@@ -111,7 +114,7 @@ async fn account(ctx: &Ctx, name: &str, country: Option<&str>, wrapper: Option<&
         )
         .await
         .expect("account");
-    ctx.recording
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".into(), micro(100_000), None)
         .await
         .expect("deposit");

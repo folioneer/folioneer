@@ -704,41 +704,6 @@ impl HoldingTransactionUseCase {
             .await
     }
 
-    /// Records a Deposit into an account (CSH-022).
-    /// Seeds the system Cash Asset (CSH-010) before delegating; the aggregate
-    /// lazy-creates the Cash Holding (CSH-012) and persists the Transaction.
-    /// Returns a typed `AccountError`: in-account and cross-BC asset-seed
-    /// failures both surface as `AccountError` (see `ensure_cash_for`).
-    pub async fn record_deposit(
-        &self,
-        account_id: &str,
-        date: String,
-        amount: i64,
-        note: Option<String>,
-    ) -> Result<Transaction, AccountError> {
-        self.ensure_cash_for(account_id, "record_deposit").await?;
-        self.account_service
-            .record_deposit(account_id, date, amount, note)
-            .await
-    }
-
-    /// Records a Withdrawal from an account (CSH-032).
-    /// Raises InsufficientCash (CSH-080) when the cash does not cover it on its date or
-    /// leaves a later day short (CSH-031).
-    pub async fn record_withdrawal(
-        &self,
-        account_id: &str,
-        date: String,
-        amount: i64,
-        note: Option<String>,
-    ) -> Result<Transaction, AccountError> {
-        self.ensure_cash_for(account_id, "record_withdrawal")
-            .await?;
-        self.account_service
-            .record_withdrawal(account_id, date, amount, note)
-            .await
-    }
-
     /// Records a cash Dividend attributed to the paying asset (DIV-023).
     ///
     /// Cross-BC guards (DIV-011): rejects if account is unknown, asset is unknown, asset
@@ -1445,17 +1410,6 @@ impl HoldingTransactionUseCase {
             Err(AccountError::InvalidDate) => Ok(true),
             held => held,
         }
-    }
-
-    /// AGT-072 — what recording a deposit or a withdrawal would do, nothing written: the
-    /// account must exist, as `ensure_cash_for` requires before seeding the cash line.
-    pub async fn preview_cash(
-        &self,
-        account_id: &str,
-        op: RecordingOp,
-    ) -> Result<RecordingPreview, AccountError> {
-        self.ensure_account(account_id).await?;
-        self.account_service.preview_recording(account_id, op).await
     }
 
     /// AGT-072 — what recording a dividend would do, nothing written, with its checks.

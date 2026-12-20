@@ -9,7 +9,8 @@ use crate::{
         csv_import, data_export, delete_asset, fee_generation, first_steps, global_performance,
         price_fetch_failures, price_freshness, price_history_backfill, price_provider_choice,
         problem_report, rate_history_backfill, rate_refresh, scheduled_fetch, share_exchange,
-        transaction::holding_transaction, transfer, update_checker,
+        transaction::{cash, holding_transaction},
+        transfer, update_checker,
     },
 };
 
@@ -136,8 +137,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<holding_transaction::OpenHoldingDTO>()
         .typ::<holding_transaction::OpenHoldingError>()
         .typ::<holding_transaction::OpenHoldingTask>()
-        .typ::<holding_transaction::DepositDTO>()
-        .typ::<holding_transaction::WithdrawalDTO>()
+        .typ::<cash::DepositDTO>()
+        .typ::<cash::WithdrawalDTO>()
         .typ::<holding_transaction::DividendDTO>()
         .typ::<holding_transaction::DividendError>()
         .typ::<holding_transaction::DividendTask>()
@@ -262,8 +263,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             holding_transaction::validate_stock_split_draft,
             holding_transaction::correct_transaction,
             holding_transaction::cancel_transaction,
-            holding_transaction::record_deposit,
-            holding_transaction::record_withdrawal,
+            cash::record_deposit,
+            cash::record_withdrawal,
             holding_transaction::record_dividend,
             holding_transaction::record_free_shares,
             holding_transaction::record_write_off,

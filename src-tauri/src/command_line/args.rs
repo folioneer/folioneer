@@ -3,9 +3,10 @@
 
 use crate::context::asset::{AssetClass, AssetCreationDefaults, AssetKind, NamedAsset};
 use crate::shared::domain::quantity::{stored_non_cash_quantity, FigureTextError};
+use crate::use_cases::transaction::cash::{Cash, CashAmount};
 
 use crate::use_cases::transaction::holding_transaction::{
-    decimal_to_micro, CashAmount, DividendAmount, PriceAt, Recording, Target, Trade, TradeAmount,
+    decimal_to_micro, DividendAmount, PriceAt, Recording, Target, Trade, TradeAmount,
 };
 
 use super::help::{closest, commands, HelpTopic};
@@ -26,6 +27,8 @@ pub enum Listed {
 pub enum Writing {
     /// Record a transaction.
     Record(Recording),
+    /// Move cash into or out of an account (CLI-027).
+    Cash(CashAmount, Cash),
     /// Add an asset (CLI-026).
     AddAsset(NamedAsset),
     /// Record the price of an asset at a date (CLI-029).
@@ -220,11 +223,15 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
                 amount: options.amount("--amount")?,
                 note: options.get("--note").map(str::to_string),
             };
-            Some(if verb == "deposit" {
-                Recording::Deposit(cash)
+            let way = if verb == "deposit" {
+                Cash::PaidIn
             } else {
-                Recording::Withdrawal(cash)
-            })
+                Cash::TakenOut
+            };
+            return Ok(Invocation::Run {
+                command: Command::Write(Writing::Cash(cash, way)),
+                json,
+            });
         }
         "holding dividend" => Some(Recording::Dividend(DividendAmount {
             account: options.text("--account")?,

@@ -32,7 +32,7 @@ src-tauri/src/
 │   └── infrastructure/                     ← Infrastructure layer (was: repository/ pre-v4.4)
 │       └── {aggregate}.rs                  ← repo impls today; future external/cache adapters as siblings
 │
-└── use_cases/{flow}/                       ← cross-BC orchestrators
+└── use_cases/[{theme}/]{flow}/             ← cross-BC orchestrators (B49)
     ├── api.rs                              ← cross-BC Tauri commands
     ├── orchestrator.rs
     └── error.rs                            ← {UseCase}Error composite (wraps BC enums + flat guards)
@@ -47,6 +47,8 @@ src-tauri/src/
 **B4** — A bounded context MAY contain multiple aggregate roots. Each aggregate root lives as a file in `context/{bc}/domain/{aggregate_root}.rs`. Aggregates within the same BC reference each other by ID only — never by direct object reference.
 
 **B38** — Layer folders symmetric. The three layer-named folders (`application/`, `domain/`, `infrastructure/`) MUST appear everywhere DDD layering applies — both inside each BC and inside `shared/`. The DDD canonical trio is visible at every level.
+
+**B49** — Use cases are grouped by theme: `use_cases/{theme}/{use case}/`. A theme folder holds only its `mod.rs`, its use cases and its `shared/`; there is no sub use case. A `shared/` folder is not a use case: a use case imports contexts and the `shared/` of its own theme or of `use_cases/`, never another use case (BE-3), its tests included; `use_cases/shared/` holds only what serves two themes. A use case keeps its name when it moves, and no re-export keeps an old path. The surfaces (agent, command line) call each family's by-name entry.
 
 **B39** — `api.rs` MUST be a single file at the boundary (BC root, use-case root). Don't fold into a `presentation/` folder — the boundary surface (Tauri commands + DTOs + error mapping) is small enough that one file at the root is more discoverable than a folder.
 

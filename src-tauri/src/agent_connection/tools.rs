@@ -25,8 +25,9 @@ use crate::use_cases::account_summary::AccountSummaryUseCase;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::shared::performance::LifetimeUnavailable;
+use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
-    decimal_to_micro, figures_as_text, CashAmount, Change, Correction, DividendAmount, FreeShares,
+    decimal_to_micro, figures_as_text, Change, Correction, DividendAmount, FreeShares,
     HoldingTransactionUseCase, InterestCredit, ManagementFee, PriceAt, RecordedBy, Recording,
     StockSplit, Target, Trade, TradeAmount, TransactionsAsked, TypedTransaction, WriteOff,
 };
@@ -40,6 +41,8 @@ use super::connections::{
 use super::{definitions, under_way::spawn_until_recorded, wire};
 use crate::context::account::FractionPart;
 
+/// AGT-060 — the deposit and the withdrawal an agent records.
+mod cash;
 /// AGT-065E — the cash transfer tool.
 mod cash_transfer;
 /// AGT-050 — what a correction names and changes.
@@ -154,6 +157,8 @@ pub fn last_recording(
 /// Runs the tools in the running application, through the queries the window uses.
 pub struct AgentTools {
     recorder: Arc<HoldingTransactionUseCase>,
+    /// AGT-060 — the deposit and the withdrawal.
+    cash: Arc<CashUseCase>,
     transfer: Arc<TransferUseCase>,
     /// AGT-065B — the window's share exchange.
     share_exchange: Arc<ShareExchangeUseCase>,
@@ -247,12 +252,12 @@ impl AgentTools {
                 self.request_transfer_replacement(granted, arguments).await
             }
             "preview_recording" => self.preview(arguments).await,
+            "record_deposit" => self.record_cash(granted, Cash::PaidIn, arguments).await,
+            "record_withdrawal" => self.record_cash(granted, Cash::TakenOut, arguments).await,
             "record_opening_balance"
             | "record_purchase"
             | "record_sale"
             | "record_split"
-            | "record_deposit"
-            | "record_withdrawal"
             | "record_dividend"
             | "record_free_shares"
             | "record_write_off" => {
@@ -1039,6 +1044,8 @@ impl AgentTools {
                 .await
                 .map_err(Refusal::from)?;
             (previewed, true)
+        } else if let Some(way) = cash::way_of(tool) {
+            (self.preview_cash(inner, way).await?, false)
         } else {
             let recording = previewable(tool, inner).ok_or_else(not_previewed)??;
             let previewed = self
@@ -1370,8 +1377,6 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
             },
             "record_purchase" => Recording::Buy(trade(arguments)?),
             "record_sale" => Recording::Sell(trade(arguments)?),
-            "record_deposit" => Recording::Deposit(cash(arguments)?),
-            "record_withdrawal" => Recording::Withdrawal(cash(arguments)?),
             "record_dividend" => Recording::Dividend(DividendAmount {
                 account: text(arguments, "account")?.to_string(),
                 asset: text(arguments, "asset")?.to_string(),
@@ -1661,16 +1666,6 @@ fn target(arguments: &Value) -> Result<Target, Refusal> {
         asset: text(arguments, "asset")?.to_string(),
         date: optional_text(arguments, "date")?,
         quantity: required_quantity(arguments, "quantity")?,
-    })
-}
-
-/// AGT-060 — a deposit or a withdrawal: the account, the amount and the date.
-fn cash(arguments: &Value) -> Result<CashAmount, Refusal> {
-    Ok(CashAmount {
-        account: text(arguments, "account")?.to_string(),
-        date: optional_text(arguments, "date")?,
-        amount: amount(arguments, "amount")?,
-        note: note(arguments)?,
     })
 }
 

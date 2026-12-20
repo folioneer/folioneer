@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::context::account::{AgentRecording, TransactionView};
 use crate::core::BACKEND;
 use crate::use_cases::transaction::holding_transaction::Recording;
+use crate::use_cases::transaction::shared::{Recorded, Refusal as RecordingRefusal};
 
 use super::{
     as_json, portfolio_unreadable, session_limit_reached, spawn_until_recorded, today, AgentTools,
@@ -22,6 +23,26 @@ impl AgentTools {
         granted: &Granted,
         recording: Recording,
     ) -> Result<Value, Refusal> {
+        let recorder = Arc::clone(&self.recorder);
+        self.record_marked(granted, move |today, mark| async move {
+            recorder
+                .record_named_by_agent(recording, &today, &mark)
+                .await
+        })
+        .await
+    }
+
+    /// AGT-044 / AGT-049 — `run` records under the agent's mark, to its end whatever
+    /// becomes of the connection; the session's limits and counts as `record` keeps them.
+    pub(super) async fn record_marked<F, Fut>(
+        &self,
+        granted: &Granted,
+        run: F,
+    ) -> Result<Value, Refusal>
+    where
+        F: FnOnce(String, AgentRecording) -> Fut,
+        Fut: std::future::Future<Output = Result<Recorded, RecordingRefusal>> + Send + 'static,
+    {
         if !granted.may_record_one_more() {
             return Err(session_limit_reached());
         }
@@ -34,12 +55,7 @@ impl AgentTools {
         // AGT-049 — once started, the recording and its mark run to their end, whatever
         // becomes of the connection that asked: a disconnect or a closing application
         // never leaves a transaction between its two writes.
-        let recorder = Arc::clone(&self.recorder);
-        let outcome = spawn_until_recorded(async move {
-            recorder
-                .record_named_by_agent(recording, &today, &mark)
-                .await
-        })
+        let outcome = spawn_until_recorded(run(today, mark))
         .await
         .map_err(|error| {
             tracing::error!(target: BACKEND, err = ?error, "agent recording: the task ended early");

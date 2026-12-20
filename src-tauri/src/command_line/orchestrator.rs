@@ -12,10 +12,11 @@ use crate::context::asset::{
 };
 use crate::core::BACKEND;
 
+use crate::use_cases::transaction::cash::{Cash, CashAmount, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
     HoldingTransactionUseCase, PriceAt, Recording,
 };
-use crate::use_cases::transaction::shared::{code_of, Refusal};
+use crate::use_cases::transaction::shared::{code_of, Recorded, Refusal};
 
 use super::args::Listed;
 
@@ -92,6 +93,8 @@ pub struct AssetRow {
 /// the same use case the window calls. An interface adapter, like the Tauri commands.
 pub struct CommandRunner {
     holding: HoldingTransactionUseCase,
+    /// CLI-027 — the deposit and the withdrawal.
+    cash: CashUseCase,
     account_service: Arc<dyn AccountServiceContract>,
     asset_service: Arc<dyn AssetServiceContract>,
 }
@@ -107,6 +110,7 @@ impl CommandRunner {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             ),
+            cash: CashUseCase::new(Arc::clone(&account_service), Arc::clone(&asset_service)),
             account_service,
             asset_service,
         }
@@ -184,16 +188,26 @@ impl CommandRunner {
     /// Records a command through the core's recorder; `today` is the date used when the
     /// command gives none.
     pub async fn run(&self, command: Recording, today: &str) -> Outcome {
-        match self.holding.record_named(command, today).await {
-            Ok(recorded) => Outcome::Recorded {
-                transaction: recorded.transaction,
-                account_name: recorded.account_name,
-                currency: recorded.currency,
-                asset_reference: recorded.asset_reference,
-                zero_cost: recorded.zero_cost,
-            },
-            Err(refusal) => Outcome::Refused(refusal),
-        }
+        recorded(self.holding.record_named(command, today).await)
+    }
+
+    /// CLI-027 — moves cash into or out of the account named; `today` as `run` takes it.
+    pub async fn run_cash(&self, cash: CashAmount, way: Cash, today: &str) -> Outcome {
+        recorded(self.cash.record_named(cash, way, today).await)
+    }
+}
+
+/// What the command line tells of a recording.
+fn recorded(outcome: Result<Recorded, Refusal>) -> Outcome {
+    match outcome {
+        Ok(recorded) => Outcome::Recorded {
+            transaction: recorded.transaction,
+            account_name: recorded.account_name,
+            currency: recorded.currency,
+            asset_reference: recorded.asset_reference,
+            zero_cost: recorded.zero_cost,
+        },
+        Err(refusal) => Outcome::Refused(refusal),
     }
 }
 

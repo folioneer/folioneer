@@ -1,9 +1,9 @@
 //! Holding-transaction use case.
 //!
 //! Single cross-context orchestrator covering every operation that mutates a `Holding`
-//! through a `Transaction`: opening balance, buy, sell, correct, cancel. Injects
-//! `AccountService` + `AssetService` once and shares them across all five methods.
-//! Will use `ensure_cash_asset(currency)` (CSH-010 helper) once cash-tracking lands.
+//! through a `Transaction`: opening balance, buy, sell, correct, cancel, and the families
+//! not yet cut into their own use case (#1253). Injects `AccountService` + `AssetService`
+//! once and shares them across its methods.
 
 /// Tauri command handlers for transaction-recording operations.
 #[cfg(feature = "app")]
@@ -41,10 +41,10 @@ pub use named_listing::{
     TransactionsAsked, PRICES_PER_PAGE, TRANSACTIONS_PER_PAGE,
 };
 pub use named_recording::{
-    decimal, decimal_to_micro, AsShown, CashAmount, Change, ChangeAsked, Correction,
-    CorrectionFields, DividendAmount, FreeShares, InterestCredit, ManagementFee, PriceAt,
-    RecordedPrice, Recording, SessionRecordings, SessionRemoval, StockSplit, Target, Trade,
-    TradeAmount, TypedTransaction, WriteOff,
+    decimal, decimal_to_micro, AsShown, Change, ChangeAsked, Correction, CorrectionFields,
+    DividendAmount, FreeShares, InterestCredit, ManagementFee, PriceAt, RecordedPrice, Recording,
+    SessionRecordings, SessionRemoval, StockSplit, Target, Trade, TradeAmount, TypedTransaction,
+    WriteOff,
 };
 pub use named_transfer::ensure_taken;
 pub use orchestrator::{

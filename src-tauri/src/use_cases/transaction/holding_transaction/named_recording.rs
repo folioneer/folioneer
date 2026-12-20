@@ -7,12 +7,12 @@
 use serde::Serialize;
 
 use crate::use_cases::transaction::shared::{
-    refusal_from_account, refusal_from_lookup, told, Previewed, Recorded, Refusal,
+    marked_by_agent, refusal_from_account, refusal_from_lookup, told, Previewed, Recorded, Refusal,
 };
 
 use crate::context::account::{
-    AccountError, AgentRecording, RecordingOp, RecordingPreview, TradeOp, Transaction,
-    TransactionType, WriteOffReason,
+    AccountError, AgentRecording, RecordingPreview, TradeOp, Transaction, TransactionType,
+    WriteOffReason,
 };
 use crate::context::asset::{Asset, AssetClass, AssetPrice};
 use crate::core::BACKEND;
@@ -66,19 +66,6 @@ pub struct Trade {
     pub fees: i64,
     /// Exchange rate (micro-units).
     pub rate: i64,
-    /// Optional note.
-    pub note: Option<String>,
-}
-
-/// A deposit or a withdrawal as typed: cash of the account, so no asset and no quantity.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CashAmount {
-    /// The account's name as typed.
-    pub account: String,
-    /// The date, or `None` for today.
-    pub date: Option<String>,
-    /// The amount in the account's currency (micro-units).
-    pub amount: i64,
     /// Optional note.
     pub note: Option<String>,
 }
@@ -232,10 +219,6 @@ pub enum Recording {
     Buy(Trade),
     /// A sale.
     Sell(Trade),
-    /// A deposit of cash into the account (CSH-022).
-    Deposit(CashAmount),
-    /// A withdrawal of cash from the account (CSH-032).
-    Withdrawal(CashAmount),
     /// A dividend a held asset paid (DIV-023).
     Dividend(DividendAmount),
     /// A stock split of a held asset (SPL-010).
@@ -248,12 +231,6 @@ pub enum Recording {
     Interest(InterestCredit),
     /// A one-off management fee taken in units (FEE-022).
     ManagementFee(ManagementFee),
-}
-
-/// Which way cash moves.
-enum Cash {
-    PaidIn,
-    TakenOut,
 }
 
 /// A recording on a holding: what `Recording` holds besides cash and dividends.
@@ -875,8 +852,6 @@ impl HoldingTransactionUseCase {
             }
             Recording::Buy(trade) => self.record_on_holding(OnHolding::Buy(trade), today).await,
             Recording::Sell(trade) => self.record_on_holding(OnHolding::Sell(trade), today).await,
-            Recording::Deposit(cash) => self.record_cash(cash, Cash::PaidIn, today).await,
-            Recording::Withdrawal(cash) => self.record_cash(cash, Cash::TakenOut, today).await,
             Recording::Dividend(dividend) => self.record_dividend_named(dividend, today).await,
             Recording::Split(split) => self.record_split_named(split, today).await,
             Recording::FreeShares(free_shares) => {
@@ -980,10 +955,6 @@ impl HoldingTransactionUseCase {
                 )
                 .await
             }
-            Recording::Deposit(cash) => self.preview_cash_named(cash, Cash::PaidIn, today).await,
-            Recording::Withdrawal(cash) => {
-                self.preview_cash_named(cash, Cash::TakenOut, today).await
-            }
             Recording::Dividend(dividend) => {
                 let (account, asset) = (dividend.account.clone(), dividend.asset.clone());
                 self.preview_found(
@@ -1084,46 +1055,6 @@ impl HoldingTransactionUseCase {
             previewed,
             account_name,
             currency,
-            date,
-        )
-        .await)
-    }
-
-    /// AGT-072 — a deposit or a withdrawal previewed on the account named, as `record_cash`
-    /// records it.
-    async fn preview_cash_named(
-        &self,
-        cash: CashAmount,
-        way: Cash,
-        today: &str,
-    ) -> Result<Previewed, Refusal> {
-        let account = self
-            .find_account_by_name(&cash.account)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let date = cash.date.unwrap_or_else(|| today.to_string());
-        let op = match way {
-            Cash::PaidIn => RecordingOp::Deposit {
-                date: date.clone(),
-                amount: cash.amount,
-                note: cash.note,
-            },
-            Cash::TakenOut => RecordingOp::Withdrawal {
-                date: date.clone(),
-                amount: cash.amount,
-                note: cash.note,
-            },
-        };
-        let previewed = self
-            .preview_cash(&account.id, op)
-            .await
-            .map_err(|error| refusal_from_account(&error))?;
-        Ok(told(
-            &*self.account_service,
-            &*self.asset_service,
-            previewed,
-            account.name,
-            account.currency,
             date,
         )
         .await)
@@ -1350,40 +1281,6 @@ impl HoldingTransactionUseCase {
         .map_err(|error| refusal_from_write_off(&error))
     }
 
-    /// CLI-027 — a deposit or a withdrawal: the account found by its name, the cash moved
-    /// through the rules of the window.
-    async fn record_cash(
-        &self,
-        cash: CashAmount,
-        way: Cash,
-        today: &str,
-    ) -> Result<Recorded, Refusal> {
-        let account = self
-            .find_account_by_name(&cash.account)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let date = cash.date.unwrap_or_else(|| today.to_string());
-        let recorded = match way {
-            Cash::PaidIn => {
-                self.record_deposit(&account.id, date, cash.amount, cash.note)
-                    .await
-            }
-            Cash::TakenOut => {
-                self.record_withdrawal(&account.id, date, cash.amount, cash.note)
-                    .await
-            }
-        };
-        recorded
-            .map(|transaction| Recorded {
-                transaction: Box::new(transaction),
-                account_name: account.name,
-                currency: account.currency,
-                asset_reference: None,
-                zero_cost: false,
-            })
-            .map_err(|error| refusal_from_account(&error))
-    }
-
     /// `command-line.md § holding dividend` — a dividend: the account and the paying asset found by what was typed, the
     /// dividend recorded through the rules of the window.
     async fn record_dividend_named(
@@ -1536,8 +1433,7 @@ impl HoldingTransactionUseCase {
     }
 
     /// AGT-044 / AGT-049 — records what an agent named, marked with the agent and its
-    /// session. When the mark cannot be written the recording is undone, and the refusal
-    /// says so.
+    /// session (`shared::marked_by_agent`).
     pub async fn record_named_by_agent(
         &self,
         command: Recording,
@@ -1545,31 +1441,7 @@ impl HoldingTransactionUseCase {
         mark: &AgentRecording,
     ) -> Result<Recorded, Refusal> {
         let recorded = self.record_named(command, today).await?;
-        let transaction = &recorded.transaction;
-        let Err(error) = self
-            .account_service
-            .mark_agent_recording(&transaction.id, mark)
-            .await
-        else {
-            return Ok(recorded);
-        };
-        tracing::error!(target: BACKEND, transaction = %transaction.id, err = ?error, "agent recording: not marked, undoing it");
-        match self
-            .cancel_transaction(&transaction.account_id, &transaction.id)
-            .await
-        {
-            Ok(()) => Err(Refusal {
-                code: "NotRecorded".to_string(),
-                message: "the recording could not be marked as an agent's, so nothing was recorded: try again".to_string(),
-            }),
-            Err(error) => {
-                tracing::error!(target: BACKEND, transaction = %transaction.id, err = ?error, "agent recording: not marked and not undone");
-                Err(Refusal {
-                    code: "RecordedNotMarked".to_string(),
-                    message: "the transaction was recorded, but could not be marked as recorded by an agent: tell the owner".to_string(),
-                })
-            }
-        }
+        marked_by_agent(&*self.account_service, &*self.asset_service, recorded, mark).await
     }
 }
 

@@ -13,6 +13,9 @@ rule.
 - **A roadmap stage** (MVP, Phase 2, Phase 3) is a milestone.
 - **A drifting document** (`loop.md` § 6) is a `task` gated "when next touched", alone
   only when it blocks something.
+- **A refactor slice blocks** every issue that changes a file it moves or cuts: the issue
+  names the slice as blocking (GitHub's dependency) and starts once the slice is merged,
+  so a frozen file is never grown in the meantime (#1253).
 
 ## The loop here
 

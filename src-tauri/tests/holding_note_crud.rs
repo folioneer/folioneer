@@ -15,6 +15,7 @@ use folioneer_lib::context::asset::{
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
 use folioneer_lib::core::cash::system_cash_asset_id;
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;
 
@@ -37,6 +38,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     use_case: HoldingTransactionUseCase,
+    cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
 }
@@ -60,8 +62,11 @@ async fn build_ctx() -> Ctx {
 
     let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
 
+    let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
+
     Ctx {
         use_case,
+        cash,
         account_service,
         asset_service,
     }
@@ -101,7 +106,7 @@ async fn seed_held_position(ctx: &Ctx) -> (String, String) {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();

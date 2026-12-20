@@ -62,9 +62,9 @@ pub mod scheduled_fetch;
 pub mod share_exchange;
 /// Shared stateless valuation helpers reused across performance/summary use cases — owned by neither.
 pub mod shared;
-/// Transfer: a holding moved from one account to another at its cost (TRF spec).
 /// The transaction theme: one use case per transaction family (#1253).
 pub mod transaction;
+/// Transfer: a holding moved from one account to another at its cost (TRF spec).
 pub mod transfer;
 /// Application auto-update: detection, download, and installation (UPD spec).
 #[cfg(feature = "app")]

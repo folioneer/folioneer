@@ -19,6 +19,7 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::account_details::AccountDetailsUseCase;
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;
 
@@ -41,6 +42,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     use_case: HoldingTransactionUseCase,
+    cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
     details_use_case: AccountDetailsUseCase,
@@ -74,6 +76,7 @@ async fn build_ctx() -> Ctx {
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
     let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
     let details_use_case = AccountDetailsUseCase::new(
         account_service.clone(),
         asset_service.clone(),
@@ -82,6 +85,7 @@ async fn build_ctx() -> Ctx {
 
     Ctx {
         use_case,
+        cash,
         account_service,
         asset_service,
         details_use_case,
@@ -130,7 +134,7 @@ async fn record_dividend_end_to_end_persists_correct_fields() {
         .unwrap();
 
     // Seed cash and buy to establish the holding.
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
@@ -195,7 +199,7 @@ async fn record_dividend_leaves_paying_asset_holding_unchanged() {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
@@ -283,7 +287,7 @@ async fn record_dividend_does_not_create_asset_price_row() {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
@@ -439,6 +443,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
         .with_event_bus(Arc::clone(&bus)),
     );
     let uc = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 
     let asset = asset_service
         .create_asset(stocks_asset_dto("AAPL", "AAPL", "USD"))
@@ -459,7 +464,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
     // Drain AccountUpdated.
     rx.drain();
 
-    uc.record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+    cash.record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
     // Drain TransactionUpdated from deposit.
@@ -529,7 +534,7 @@ async fn dividends_received_is_zero_when_no_dividend() {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
@@ -585,7 +590,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(2_000), None)
         .await
         .unwrap();
@@ -671,7 +676,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(5_000), None)
         .await
         .unwrap();
@@ -758,7 +763,7 @@ async fn total_return_pct_is_none_when_no_price_recorded() {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
@@ -833,7 +838,7 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
@@ -955,7 +960,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(10_000), None)
         .await
         .unwrap();
@@ -1115,7 +1120,7 @@ async fn div_040_a_dividend_follows_the_first_holding_not_the_position() {
         .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
@@ -1163,7 +1168,7 @@ async fn div_040_another_transaction_s_change_never_leaves_a_dividend_before_any
         .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
         .await
         .unwrap();
@@ -1233,7 +1238,7 @@ async fn account_with_a_dividend(ctx: &Ctx) -> (String, String) {
         )
         .await
         .unwrap();
-    ctx.use_case
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".to_string(), micro(600), None)
         .await
         .unwrap();
@@ -1299,7 +1304,7 @@ async fn div_041_a_dividend_whose_cash_was_spent_cannot_be_deleted() {
     let ctx = build_ctx().await;
     let (account_id, dividend_id) = account_with_a_dividend(&ctx).await;
     let withdrawal = ctx
-        .use_case
+        .cash
         .record_withdrawal(&account_id, "2024-07-01".to_string(), micro(250), None)
         .await
         .expect("100 of cash and 200 of dividend");

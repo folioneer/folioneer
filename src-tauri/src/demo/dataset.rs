@@ -10,6 +10,7 @@ use chrono::{Datelike, Months, NaiveDate};
 
 use crate::context::asset::{AssetClass, AssetService, CreateAssetDTO, SYSTEM_CATEGORY_ID};
 use crate::use_cases::account_creation::AccountCreationUseCase;
+use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 
 /// The country whose demo this is (DEM-011).
@@ -117,6 +118,8 @@ pub struct Recorders<'a> {
     pub creation: &'a AccountCreationUseCase,
     /// Records the demo's transactions.
     pub recorder: &'a HoldingTransactionUseCase,
+    /// Records the demo's deposits.
+    pub cash: &'a CashUseCase,
     /// Creates the demo's assets and records their prices.
     pub asset_service: &'a Arc<AssetService>,
 }
@@ -294,7 +297,7 @@ async fn deposit(
     date: NaiveDate,
     euros: f64,
 ) -> anyhow::Result<()> {
-    r.recorder
+    r.cash
         .record_deposit(account_id, text(date), micros(euros), None)
         .await
         .map(|_| ())
