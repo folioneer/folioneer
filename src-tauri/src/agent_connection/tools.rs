@@ -46,6 +46,8 @@ mod cash_transfer;
 mod correction;
 /// AGT-063A / AGT-065D — a fraction sold for cash an agent records.
 mod fraction;
+/// AGT-044 / AGT-049 — a recording an agent named, marked as its own.
+mod marked;
 /// AGT-090 — the replacement of four transactions the owner typed with a transfer.
 mod replacement;
 /// AGT-065B — a share exchange an agent records.
@@ -347,56 +349,6 @@ impl AgentTools {
                 message: "no such tool".to_string(),
             }),
         }
-    }
-
-    /// AGT-044 / AGT-045 — records through the rules of the window, marked with the agent
-    /// and its session. The refusals are the recording's own (CLI-011, CLI-012).
-    async fn record(&self, granted: &Granted, recording: Recording) -> Result<Value, Refusal> {
-        if !granted.may_record_one_more() {
-            return Err(session_limit_reached());
-        }
-        let today = today();
-        let mark = AgentRecording {
-            agent: granted.client.clone(),
-            session: granted.key.clone(),
-            session_started_at: granted.started_at.clone(),
-        };
-        // AGT-049 — once started, the recording and its mark run to their end, whatever
-        // becomes of the connection that asked: a disconnect or a closing application
-        // never leaves a transaction between its two writes.
-        let recorder = Arc::clone(&self.recorder);
-        let outcome = spawn_until_recorded(async move {
-            recorder
-                .record_named_by_agent(recording, &today, &mark)
-                .await
-        })
-        .await
-        .map_err(|error| {
-            tracing::error!(target: BACKEND, err = ?error, "agent recording: the task ended early");
-            portfolio_unreadable()
-        })?;
-        let recorded = outcome.map_err(|refusal| {
-            // A transaction that stayed without its mark was recorded all the same: it
-            // counts against the session's limit (AGT-047).
-            if refusal.code == "RecordedNotMarked" {
-                granted.count_recording();
-            }
-            Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            }
-        })?;
-        granted.count_marked_transaction();
-        self.tell_recordings(granted).await;
-        tracing::info!(target: BACKEND, session = granted.session_id, transaction = %recorded.transaction.id, kind = %recorded.transaction.transaction_type, "agent recording");
-        as_json(&serde_json::json!({
-            "status": "recorded",
-            "transaction": TransactionView::from(&*recorded.transaction),
-            "account": recorded.account_name,
-            "currency": recorded.currency,
-            "asset": recorded.asset_reference,
-            "zero_cost": recorded.zero_cost,
-        }))
     }
 
     /// AGT-062 — records a price with the source `Agent`. It counts against the session's
