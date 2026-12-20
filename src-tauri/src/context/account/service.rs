@@ -28,6 +28,8 @@ use transfer::{follow_transfers, StagedTransfer};
 
 /// ACC-060 to ACC-065 — an emptied account archived, and refused every write.
 mod account_archiving;
+/// CSH-022, CSH-032 — a deposit and a withdrawal.
+mod cash_recording;
 /// TRF-070 to TRF-075 — a cash transfer between two accounts.
 mod cash_transfer;
 /// IMP-036 — the rows of an imported file the account already holds.
@@ -1530,50 +1532,6 @@ impl AccountService {
         let mut account = load_account_for_open_holding(&*self.account_repo, account_id).await?;
         let tx = apply_opening(&mut account, asset_id, date, quantity, total_cost)?;
         save_account_for_open_holding(&*self.account_repo, &mut account).await?;
-        self.emit_transaction_updated();
-        Ok(tx)
-    }
-
-    /// Records a Deposit (CSH-022) — cash inflow into the account.
-    ///
-    /// Application-layer composition: loads the Account, builds the Transaction
-    /// via `Transaction::new_deposit` (TRX-020 enforced by the factory), applies
-    /// it via `Account::apply_deposit` (CSH-080 enforced by the aggregate),
-    /// then saves atomically. Returns a typed `AccountError` — no
-    /// `anyhow` at this boundary; the caller (orchestrator / api) propagates
-    /// the typed enum directly.
-    pub async fn record_deposit(
-        &self,
-        account_id: &str,
-        date: String,
-        amount: i64,
-        note: Option<String>,
-    ) -> Result<Transaction, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, amount = amount, "record_deposit");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
-        let tx = apply(&mut account, RecordingOp::Deposit { date, amount, note })?;
-        save_account(&*self.account_repo, &mut account).await?;
-        self.emit_transaction_updated();
-        Ok(tx)
-    }
-
-    /// Records a Withdrawal (CSH-032) — cash outflow from the account.
-    ///
-    /// Application-layer composition mirroring `record_deposit`. Raises
-    /// `InsufficientCash` (CSH-080) when the cash does not cover it on its date or leaves a
-    /// later day short (CSH-031, CSH-082) — the replay inside `Account::apply_withdrawal`
-    /// judges it.
-    pub async fn record_withdrawal(
-        &self,
-        account_id: &str,
-        date: String,
-        amount: i64,
-        note: Option<String>,
-    ) -> Result<Transaction, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, amount = amount, "record_withdrawal");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
-        let tx = apply(&mut account, RecordingOp::Withdrawal { date, amount, note })?;
-        save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
     }
