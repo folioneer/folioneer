@@ -1,7 +1,6 @@
-import { Bot, ChevronRight, Edit2, Trash2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AgentRecording } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { microToFormatted } from "@/lib/microUnits";
 import { Button } from "@/ui/components/button/Button";
@@ -9,16 +8,12 @@ import { IconButton } from "@/ui/components/button/IconButton";
 import { WarningChip } from "@/ui/components/chip/WarningChip";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
 import { SortIcon } from "@/ui/components/SortIcon";
-import { formatIsoDateTime } from "@/ui/format/date";
 import { EditAccountModal } from "../edit_account_modal/EditAccountModal";
-import {
-  formatAccountRowTotalUnrealizedPnl,
-  formatAccountRowYtdPerformancePct,
-  wrapperLabel,
-} from "../shared/presenter";
+import { formatAccountRowTotalUnrealizedPnl, wrapperLabel } from "../shared/presenter";
 import { useAccountSummaries } from "../useAccountSummaries";
 import { useAccounts } from "../useAccounts";
 import { useWrapperLists } from "../useWrapperLists";
+import { AccountRow } from "./AccountRow";
 import { useAccountTable } from "./useAccountTable";
 
 interface AccountTableProps {
@@ -29,11 +24,6 @@ interface AccountTableProps {
 
 export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) {
   const { t, i18n } = useTranslation();
-  const createdByHint = (createdBy: AgentRecording) =>
-    t("account.created_by_agent", {
-      agent: createdBy.agent,
-      when: formatIsoDateTime(createdBy.session_started_at, i18n.language),
-    });
   // ACC-046 — the wrapper lists name each account's wrapper.
   const wrapperLists = useWrapperLists();
   // ACC-051 (#769, the validated mock) — the holder whose accounts are shown; none for all.
@@ -105,114 +95,6 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
     searchTerm.trim().length === 0 &&
     portfolioTotal !== null;
 
-  const renderRow = (account: (typeof sortedAndFilteredAccounts)[number]) => (
-    <tr
-      key={account.id}
-      id={`account-row-${account.id}`}
-      className="m3-tr cursor-pointer group hover:bg-m3-primary/5"
-      tabIndex={0}
-      aria-label={t("account.open_account", { name: account.name })}
-      onClick={() => onAccountClick(account.id)}
-      onKeyDown={(e) => handleRowKeyDown(e, account.id)}
-    >
-      <td className="m3-td">
-        <div className="flex items-center gap-2">
-          <span className="font-medium text-m3-on-surface">{account.name}</span>
-          {/* AGT-069 — an agent created this account on this computer */}
-          {account.created_by && (
-            <span
-              id={`account-created-by-${account.id}`}
-              role="img"
-              title={createdByHint(account.created_by)}
-              aria-label={createdByHint(account.created_by)}
-              className="inline-flex shrink-0 text-m3-on-surface-variant"
-            >
-              <Bot size={14} aria-hidden="true" />
-            </span>
-          )}
-          <ChevronRight
-            size={14}
-            className="text-m3-primary opacity-0 group-hover:opacity-100 transition-opacity"
-          />
-        </div>
-      </td>
-      {/* ACC-026 — bank name from the account catalog; "—" when unset */}
-      <td id={`account-bank-name-${account.id}`} className="m3-td">
-        <span
-          className={account.bank_name === "" ? "text-m3-on-surface-variant" : "text-m3-on-surface"}
-        >
-          {account.bank_name === "" ? "—" : account.bank_name}
-        </span>
-      </td>
-      {/* ACC-046 — the account's wrapper; "—" without one */}
-      <td id={`account-wrapper-${account.id}`} className="m3-td">
-        {labelOf(account.wrapper) === null ? (
-          <span className="text-m3-on-surface-variant">—</span>
-        ) : (
-          <span className="text-m3-on-surface">{labelOf(account.wrapper)}</span>
-        )}
-      </td>
-      {/* ACC-050 — whose name the account is in; "—" without one */}
-      <td id={`account-holder-${account.id}`} className="m3-td">
-        {account.holder ?? <span className="text-m3-on-surface-variant">—</span>}
-      </td>
-      <td className="m3-td text-right tabular-nums">
-        <span className="font-medium text-m3-on-surface">
-          {microToFormatted(account.total_global_value, 2)}
-        </span>
-        <span className="ml-1 text-xs text-m3-on-surface-variant">{account.currency}</span>
-      </td>
-      {/* ACC-023 — account-wide unrealized P&L */}
-      <td id={`account-unrealized-pnl-${account.id}`} className="m3-td text-right tabular-nums">
-        <span
-          className={
-            account.total_unrealized_pnl == null || account.total_unrealized_pnl === 0
-              ? "text-m3-on-surface-variant"
-              : account.total_unrealized_pnl < 0
-                ? "text-m3-loss"
-                : "text-m3-gain"
-          }
-        >
-          {formatAccountRowTotalUnrealizedPnl(account.total_unrealized_pnl)}
-        </span>
-      </td>
-      {/* ACC-024 — year-to-date performance */}
-      <td id={`account-ytd-pct-${account.id}`} className="m3-td text-right tabular-nums">
-        <span
-          className={
-            account.ytd_performance_pct == null || account.ytd_performance_pct === 0
-              ? "text-m3-on-surface-variant"
-              : account.ytd_performance_pct < 0
-                ? "text-m3-loss"
-                : "text-m3-gain"
-          }
-        >
-          {formatAccountRowYtdPerformancePct(account.ytd_performance_pct)}
-        </span>
-      </td>
-      {!readOnly && (
-        <td className="m3-td text-right">
-          <div className="flex items-center justify-end gap-1">
-            <IconButton
-              icon={<Edit2 size={16} />}
-              variant="ghost"
-              id={`action-edit-account-${account.id}`}
-              aria-label={t("action.edit")}
-              onClick={(e) => handleEditClick(e, account)}
-            />
-            <IconButton
-              icon={<Trash2 size={16} />}
-              variant="danger"
-              id={`action-delete-account-${account.id}`}
-              aria-label={t("action.delete")}
-              disabled={fetchingSummaryFor === account.id}
-              onClick={(e) => handleDeleteClick(e, account.id, account.name)}
-            />
-          </div>
-        </td>
-      )}
-    </tr>
-  );
   return (
     <div className="m3-table-container flex-1">
       {/* ACC-019A — a failure before any dialog opens, told above the table, dismissable */}
@@ -422,7 +304,19 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
               </td>
             </tr>
           ) : (
-            sortedAndFilteredAccounts.map(renderRow)
+            sortedAndFilteredAccounts.map((account) => (
+              <AccountRow
+                key={account.id}
+                account={account}
+                wrapper={labelOf(account.wrapper)}
+                readOnly={readOnly}
+                isDeleteOpening={fetchingSummaryFor === account.id}
+                onOpen={onAccountClick}
+                onKeyDown={handleRowKeyDown}
+                onEdit={handleEditClick}
+                onDelete={handleDeleteClick}
+              />
+            ))
           )}
         </tbody>
         {/* ACC-030/031 — the portfolio total closes the list, outside the sortable rows */}
