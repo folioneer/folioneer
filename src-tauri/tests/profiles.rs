@@ -27,6 +27,7 @@ use folioneer_lib::use_cases::price_freshness::PriceFreshnessUseCase;
 use folioneer_lib::use_cases::profile_move::ProfileMoveUseCase;
 use folioneer_lib::use_cases::profile_overview::ProfileOverviewUseCase;
 use folioneer_lib::use_cases::shared::price_fetch_log::SqlitePriceFetchLogRepository;
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transfer::{
     CashTransferEntry, TransferError, TransferFigures, TransferUseCase,
@@ -47,6 +48,7 @@ struct Ctx {
     moving: ProfileMoveUseCase,
     assets: Arc<AssetService>,
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
     transfer: TransferUseCase,
 }
 
@@ -94,6 +96,7 @@ async fn ctx() -> Ctx {
         profiles: profiles.clone(),
         moving: ProfileMoveUseCase::new(profiles, accounts.clone()),
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
+        cash: CashUseCase::new(accounts.clone(), assets.clone()),
         transfer: TransferUseCase::new(accounts.clone(), assets.clone(), currencies.clone()),
         currencies,
         pool,
@@ -192,7 +195,7 @@ async fn pfl_031_an_account_moves_and_names_are_per_profile() {
     let ctx = ctx().await;
     let parent = ctx.profiles.create("Parent").await.expect("created").id;
     let mine = account(&ctx, "PEA").await;
-    ctx.recording
+    ctx.cash
         .record_deposit(&mine, "2024-01-02".into(), micro(1_000), None)
         .await
         .expect("deposit");
@@ -307,7 +310,7 @@ async fn trf_071_no_cash_transfer_across_profiles() {
     let parent = ctx.profiles.create("Parent").await.expect("created").id;
     let from = account(&ctx, "Current").await;
     let to = account(&ctx, "Savings").await;
-    ctx.recording
+    ctx.cash
         .record_deposit(&from, "2024-01-02".into(), micro(1_000), None)
         .await
         .expect("deposit");
@@ -436,7 +439,7 @@ async fn pfl_021_a_new_account_goes_into_the_profile_in_use() {
 async fn two_profiles_parent_in_use(ctx: &Ctx) -> String {
     let parent = ctx.profiles.create("Parent").await.expect("created").id;
     let mine = account(ctx, "PEA").await;
-    ctx.recording
+    ctx.cash
         .record_deposit(&mine, "2024-01-02".into(), micro(1_000), None)
         .await
         .expect("deposit");
@@ -457,7 +460,7 @@ async fn two_profiles_parent_in_use(ctx: &Ctx) -> String {
         .await
         .expect("created in the profile in use")
         .id;
-    ctx.recording
+    ctx.cash
         .record_deposit(&theirs, "2024-01-02".into(), micro(300), None)
         .await
         .expect("deposit");
@@ -663,7 +666,7 @@ async fn pfl_055_a_profile_started_this_year_has_a_year_to_date_percentage() {
     let today = chrono::Local::now().date_naive();
     let start = today.with_ordinal(1).expect("first of the year");
     let id = account(&ctx, "PEA").await;
-    ctx.recording
+    ctx.cash
         .record_deposit(
             &id,
             start.format("%Y-%m-%d").to_string(),
@@ -727,7 +730,7 @@ async fn acc_051_the_holders_read_with_the_summaries() {
     let claire = account(&ctx, "PEA").await;
     let marc = account(&ctx, "CTO").await;
     for (id, amount) in [(&claire, 1_000), (&marc, 300)] {
-        ctx.recording
+        ctx.cash
             .record_deposit(id, "2024-01-02".into(), micro(amount), None)
             .await
             .expect("deposit");

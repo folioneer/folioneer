@@ -21,6 +21,9 @@ context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, 
                      api.rs (its Tauri commands), error.rs, mod.rs (its public surface)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
+use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds cash/ (deposit and withdrawal),
+                     holding_transaction/ (the other families) and shared/ (lookup by name,
+                     the refusals, the preview's account as of a date, the agent's mark)
 use_cases/shared/    what use cases share (Global Value, the account summaries, the cross-account performance, price movement, fetch scope, the chosen External provider, the fraction a surface sends with its operation)
 core/                legacy shared bucket: db.rs, portfolio_copy.rs (the copy at each change of version),
                      portfolio_store.rs (the portfolio saved and replaced whole), portfolio_candidate.rs (what may

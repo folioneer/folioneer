@@ -23,6 +23,10 @@ impl AgentTools {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),
+            cash: Arc::new(CashUseCase::new(
+                Arc::clone(&account_service),
+                Arc::clone(&asset_service),
+            )),
             transfer: Arc::new(TransferUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

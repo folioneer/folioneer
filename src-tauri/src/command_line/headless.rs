@@ -97,6 +97,7 @@ pub(crate) async fn run_in(data_dir: &Path, command: Command, json: bool) -> Pri
         .to_string();
     let outcome = match writing {
         Writing::Record(recording) => runner.run(recording, &today).await,
+        Writing::Cash(cash, way) => runner.run_cash(cash, way, &today).await,
         Writing::AddAsset(named) => runner.add_asset(named).await,
         Writing::Price(price) => runner.record_price(price, &today).await,
     };

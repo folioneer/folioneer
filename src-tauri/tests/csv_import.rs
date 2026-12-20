@@ -29,6 +29,7 @@ use folioneer_lib::use_cases::csv_import::{
     CsvImportError, CsvImportTask, CsvImportUseCase, ImportPreview, PreviewCounts, RowReason,
     RowStatus,
 };
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::io::Write;
 use std::sync::Arc;
@@ -43,6 +44,7 @@ struct Ctx {
     mappers: Arc<AccountImportService>,
     mappers_dir: tempfile::TempDir,
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
     bus: Arc<SideEffectEventBus>,
@@ -93,6 +95,7 @@ async fn build_ctx() -> Ctx {
         mappers,
         mappers_dir,
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         account_service,
         asset_service,
         bus,
@@ -133,7 +136,7 @@ async fn account(ctx: &Ctx, cash: i64) -> String {
         .await
         .expect("account");
     if cash > 0 {
-        ctx.recording
+        ctx.cash
             .record_deposit(&account.id, "2024-01-01".to_string(), cash, None)
             .await
             .expect("deposit");
@@ -1117,7 +1120,7 @@ async fn csh_082_a_deposit_entered_after_an_imported_purchase_of_its_day_funds_i
     );
     let file = picked(&ctx, &rows, false).await;
     confirm(&ctx, &account_id, &file, &english_mapper(), true).await;
-    ctx.recording
+    ctx.cash
         .record_deposit(&account_id, "2024-02-02".to_string(), micro(100), None)
         .await
         .expect("deposit");

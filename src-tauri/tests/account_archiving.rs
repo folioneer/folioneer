@@ -28,6 +28,7 @@ use folioneer_lib::use_cases::share_exchange::{
 use folioneer_lib::use_cases::shared::performance::{
     AccountPerformanceResponse, PerformancePeriod,
 };
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::{
     DraftKind, HoldingTransactionUseCase, TransactionDraft,
 };
@@ -50,6 +51,7 @@ struct Ctx {
     services: AppContainer,
     accounts: Arc<dyn AccountServiceContract>,
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
     transfer: TransferUseCase,
     profiles: Arc<ProfileService>,
     bus: Arc<SideEffectEventBus>,
@@ -90,6 +92,7 @@ async fn ctx() -> Ctx {
         .id;
     Ctx {
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        cash: CashUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         transfer: TransferUseCase::new(
             Arc::clone(&accounts),
             assets,
@@ -132,14 +135,14 @@ impl Ctx {
     }
 
     async fn deposit(&self, account_id: &str, date: &str, amount: i64) {
-        self.recording
+        self.cash
             .record_deposit(account_id, date.to_string(), amount, None)
             .await
             .expect("deposit");
     }
 
     async fn withdraw(&self, account_id: &str, date: &str, amount: i64) {
-        self.recording
+        self.cash
             .record_withdrawal(account_id, date.to_string(), amount, None)
             .await
             .expect("withdrawal");
@@ -620,10 +623,13 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         };
     }
     let writes = [
-        ("deposit", said!(uc.record_deposit(&old, never(), 0, None))),
+        (
+            "deposit",
+            said!(ctx.cash.record_deposit(&old, never(), 0, None)),
+        ),
         (
             "withdrawal",
-            said!(uc.record_withdrawal(&old, never(), 0, None)),
+            said!(ctx.cash.record_withdrawal(&old, never(), 0, None)),
         ),
         (
             "purchase",

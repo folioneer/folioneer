@@ -25,6 +25,7 @@ use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
 use folioneer_lib::use_cases::csv_import::CsvImportUseCase;
 use folioneer_lib::use_cases::data_export::{DataExportError, DataExportUseCase, ExportFormat};
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::path::Path;
 use std::sync::Arc;
@@ -38,6 +39,7 @@ struct Portfolio {
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
     import: CsvImportUseCase,
     export: DataExportUseCase,
     currencies: Arc<CurrencyService>,
@@ -82,6 +84,7 @@ async fn portfolio() -> Portfolio {
     ));
     Portfolio {
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
+        cash: CashUseCase::new(accounts.clone(), assets.clone()),
         import: CsvImportUseCase::new(
             mappers,
             accounts.clone(),
@@ -156,14 +159,15 @@ async fn source() -> (Portfolio, String, String, String) {
     let pea = account(&p, "PEA").await;
     let cto = account(&p, "CTO").await;
     let r = &p.recording;
-    r.record_deposit(
-        &pea,
-        "2024-01-02".into(),
-        micro(10_000),
-        Some("first, \"main\"\nsecond line".into()),
-    )
-    .await
-    .expect("deposit");
+    p.cash
+        .record_deposit(
+            &pea,
+            "2024-01-02".into(),
+            micro(10_000),
+            Some("first, \"main\"\nsecond line".into()),
+        )
+        .await
+        .expect("deposit");
     buy(&p, &pea, &acme, "2024-02-01", 10, 100, 2_500_000).await;
     buy(&p, &pea, &beta, "2024-02-15", 5, 50, 0).await;
     r.sell_holding(
@@ -189,10 +193,12 @@ async fn source() -> (Portfolio, String, String, String) {
     )
     .await
     .expect("dividend");
-    r.record_withdrawal(&pea, "2024-05-01".into(), micro(500), None)
+    p.cash
+        .record_withdrawal(&pea, "2024-05-01".into(), micro(500), None)
         .await
         .expect("withdrawal");
-    r.record_deposit(&cto, "2024-01-05".into(), micro(1_000), None)
+    p.cash
+        .record_deposit(&cto, "2024-01-05".into(), micro(1_000), None)
         .await
         .expect("deposit");
     buy(&p, &cto, &beta, "2024-01-10", 3, 40, 0).await;
@@ -406,7 +412,8 @@ async fn exp_031_each_type_writes_its_own_figures() {
     p.assets.archive_asset(&old).await.expect("archived");
     let main = account(&p, "Main").await;
     let r = &p.recording;
-    r.record_deposit(&main, "2024-01-02".into(), micro(10_000), None)
+    p.cash
+        .record_deposit(&main, "2024-01-02".into(), micro(10_000), None)
         .await
         .expect("deposit");
     r.open_holding(
@@ -567,7 +574,7 @@ async fn trf_079_a_cash_transfer_is_exported_as_a_transfer() {
     let p = portfolio().await;
     let from = account(&p, "Current").await;
     let to = account(&p, "Savings").await;
-    p.recording
+    p.cash
         .record_deposit(&from, "2024-01-02".into(), micro(1_000), None)
         .await
         .expect("deposit");
@@ -800,7 +807,8 @@ async fn exp_026_the_lots_each_sale_took_are_exported() {
     let average = account(&p, "Compte").await;
     let r = &p.recording;
     for id in [&fifo, &average] {
-        r.record_deposit(id, "2024-01-02".into(), micro(100_000), None)
+        p.cash
+            .record_deposit(id, "2024-01-02".into(), micro(100_000), None)
             .await
             .expect("deposit");
         for (date, price) in [("2024-02-01", 100), ("2024-03-01", 200)] {
@@ -924,7 +932,7 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
         .await
         .expect("account")
         .id;
-    p.recording
+    p.cash
         .record_deposit(&depot, "2024-01-02".into(), micro(10_000), None)
         .await
         .expect("deposit");
@@ -1093,7 +1101,7 @@ async fn exp_031_a_spin_off_is_exported_with_its_percentage() {
         .await
         .expect("account")
         .id;
-    p.recording
+    p.cash
         .record_deposit(&depot, "2024-01-02".into(), micro(10_000), None)
         .await
         .expect("deposit");
@@ -1176,7 +1184,8 @@ async fn fra_051_a_fraction_is_exported_as_a_sale() {
         .expect("account")
         .id;
     let r = &p.recording;
-    r.record_deposit(&fifo, "2024-01-02".into(), micro(100_000), None)
+    p.cash
+        .record_deposit(&fifo, "2024-01-02".into(), micro(100_000), None)
         .await
         .expect("deposit");
     r.buy_holding(

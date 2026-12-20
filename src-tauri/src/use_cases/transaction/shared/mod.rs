@@ -1,6 +1,8 @@
 //! What the transaction theme's use cases share: the account and the asset found by name,
 //! the cash line a recording needs, the refusal told to whoever asked.
 
+/// A recording an agent named, marked as its own (AGT-049).
+mod agent_mark;
 /// The account a cash-affecting recording needs (CSH-010).
 mod cash_line;
 /// Cash Asset seeding helper (CSH-010).
@@ -14,6 +16,7 @@ mod refusal;
 /// A preview as it is told (AGT-072).
 mod told;
 
+pub use agent_mark::marked_by_agent;
 pub use cash_line::{ensure_account, ensure_cash_for, seed_cash_for};
 pub use ensure_cash_asset::ensure_cash_asset;
 pub use name_lookup::{

@@ -18,6 +18,7 @@ use crate::use_cases::profile_overview::ProfileOverviewUseCase;
 use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::shared::price_fetch_failures::SqlitePriceFetchFailureRepository;
 use crate::use_cases::shared::price_fetch_log::SqlitePriceFetchLogRepository;
+use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::transfer::TransferUseCase;
 use crate::AppState;
@@ -56,9 +57,11 @@ pub async fn record(db: &Database) -> anyhow::Result<()> {
     let creation =
         AccountCreationUseCase::new(account_service.clone(), asset_service.clone(), transactions);
     let recorder = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
     record_french_demo(Recorders {
         creation: &creation,
         recorder: &recorder,
+        cash: &cash,
         asset_service: &asset_service,
     })
     .await

@@ -17,6 +17,7 @@ use folioneer_lib::context::asset::{
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
 use folioneer_lib::shared::domain::quantity::from_surface;
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;
 
@@ -24,6 +25,7 @@ struct Ctx {
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
     recording: HoldingTransactionUseCase,
+    cash: CashUseCase,
 }
 
 async fn ctx() -> Ctx {
@@ -48,6 +50,7 @@ async fn ctx() -> Ctx {
     ));
     Ctx {
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
+        cash: CashUseCase::new(accounts.clone(), assets.clone()),
         accounts,
         assets,
     }
@@ -79,7 +82,7 @@ async fn dollar_account(ctx: &Ctx, name: &str) -> String {
         .create_classified(name.into(), String::new(), "USD".into(), false, None, None)
         .await
         .expect("account");
-    ctx.recording
+    ctx.cash
         .record_deposit(&account.id, "2024-01-01".into(), micro(10_000), None)
         .await
         .expect("deposit");

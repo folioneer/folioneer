@@ -335,60 +335,6 @@ pub async fn cancel_transaction(
 }
 
 // =============================================================================
-// Cash Transactions — DTOs + dedicated errors (CSH-022 / CSH-032)
-// =============================================================================
-
-/// Parameters for recording a cash deposit (CSH-020).
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-pub struct DepositDTO {
-    /// Account receiving the cash.
-    pub account_id: String,
-    /// Transaction date (YYYY-MM-DD).
-    pub date: String,
-    /// Deposited amount in account currency (micro-units); strictly positive (CSH-021).
-    pub amount_micros: i64,
-    /// Optional user note.
-    pub note: Option<String>,
-}
-
-/// Parameters for recording a cash withdrawal (CSH-030).
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-pub struct WithdrawalDTO {
-    /// Account from which to withdraw cash.
-    pub account_id: String,
-    /// Transaction date (YYYY-MM-DD).
-    pub date: String,
-    /// Withdrawn amount in account currency (micro-units); strictly positive (CSH-031).
-    pub amount_micros: i64,
-    /// Optional user note.
-    pub note: Option<String>,
-}
-
-/// Records a cash deposit into an account (CSH-022).
-#[tauri::command]
-#[specta::specta]
-pub async fn record_deposit(
-    uc: State<'_, HoldingTransactionUseCase>,
-    dto: DepositDTO,
-) -> Result<TransactionView, AccountError> {
-    uc.record_deposit(&dto.account_id, dto.date, dto.amount_micros, dto.note)
-        .await
-        .map(|transaction| TransactionView::from(&transaction))
-}
-
-/// Records a cash withdrawal from an account (CSH-032).
-#[tauri::command]
-#[specta::specta]
-pub async fn record_withdrawal(
-    uc: State<'_, HoldingTransactionUseCase>,
-    dto: WithdrawalDTO,
-) -> Result<TransactionView, AccountError> {
-    uc.record_withdrawal(&dto.account_id, dto.date, dto.amount_micros, dto.note)
-        .await
-        .map(|transaction| TransactionView::from(&transaction))
-}
-
-// =============================================================================
 // Dividend — DTO + command (DIV-011/023)
 // =============================================================================
 

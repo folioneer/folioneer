@@ -65,23 +65,36 @@ fn cli_029_reads_a_price() {
 // quantity.
 #[test]
 fn cli_027_reads_a_deposit_and_a_withdrawal() {
+    let cash = |line: &str| match parse(&args(line)).expect("valid") {
+        Invocation::Run {
+            command: Command::Write(Writing::Cash(cash, way)),
+            ..
+        } => (cash, way),
+        other => panic!("not cash: {other:?}"),
+    };
     assert_eq!(
-        run("account deposit --account PEA --amount 1500.5"),
-        Recording::Deposit(CashAmount {
-            account: "PEA".to_string(),
-            date: None,
-            amount: 1_500_500_000,
-            note: None,
-        })
+        cash("account deposit --account PEA --amount 1500.5"),
+        (
+            CashAmount {
+                account: "PEA".to_string(),
+                date: None,
+                amount: 1_500_500_000,
+                note: None,
+            },
+            Cash::PaidIn
+        )
     );
     assert_eq!(
-        run("account withdraw --account PEA --amount 200 --date 2019-12-31 --note x --json"),
-        Recording::Withdrawal(CashAmount {
-            account: "PEA".to_string(),
-            date: Some("2019-12-31".to_string()),
-            amount: 200 * MICRO,
-            note: Some("x".to_string()),
-        })
+        cash("account withdraw --account PEA --amount 200 --date 2019-12-31 --note x --json"),
+        (
+            CashAmount {
+                account: "PEA".to_string(),
+                date: Some("2019-12-31".to_string()),
+                amount: 200 * MICRO,
+                note: Some("x".to_string()),
+            },
+            Cash::TakenOut
+        )
     );
     let refused = |line: &str| parse(&args(line)).expect_err("usage error").message;
     assert_eq!(
