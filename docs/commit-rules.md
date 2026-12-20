@@ -29,6 +29,7 @@ Must be one of the following:
 | `test`     | Adding or updating tests                | `test: add unit tests for account service`    |
 | `chore`    | Build, dependencies, or tooling         | `chore: upgrade React to 18.3`                |
 | `refactor` | Code restructuring (no behavior change) | `refactor: extract validation logic`          |
+| `ci`       | GitHub workflows and their actions      | `ci: cancel a superseded review run`          |
 
 ### Scope
 
@@ -68,12 +69,13 @@ A scope is optional. When given, it names the part of Folioneer the change is ab
 
 ### Choosing the type
 
-`feat` and `fix` are the only types that reach `CHANGELOG.md` and the What's-new dialog, so they are reserved for a change a user notices — and their titles are written for that user (§ Titles and the changelog below). The other four never reach it; pick between them by **what the change touches**, not by how large or how visible it feels:
+`feat` and `fix` are the only types that reach `CHANGELOG.md` and the What's-new dialog, so they are reserved for a change a user notices — and their titles are written for that user (§ Titles and the changelog below). The others never reach it; pick between them by **what the change touches**, not by how large or how visible it feels:
 
 - `refactor` — production code changed: restructured, or given behaviour only a future build reaches.
 - `chore` — production code untouched: build, dependencies, tooling, scripts, release mechanics, repository hygiene.
 - `docs` — documentation and records only.
 - `test` — tests only.
+- `ci` — GitHub workflows and their actions only.
 
 A change that touches production code is never `chore`, however invisible it is to today's user. A change that touches none is never `refactor`.
 
@@ -118,11 +120,11 @@ Commit types automatically determine version bumps following SemVer:
 
 **Version format:** `MAJOR.MINOR.PATCH` (e.g., `1.2.3`)
 
-| Commit Type                         | Version Change           | Example                         |
-| ----------------------------------- | ------------------------ | ------------------------------- |
-| `feat`                              | MINOR bump               | `1.0.0` → `1.1.0` (new feature) |
-| `fix`                               | PATCH bump               | `1.0.0` → `1.0.1` (bug fix)     |
-| `docs`, `chore`, `test`, `refactor` | PATCH bump or no release | No direct version change        |
+| Commit Type                               | Version Change           | Example                         |
+| ----------------------------------------- | ------------------------ | ------------------------------- |
+| `feat`                                    | MINOR bump               | `1.0.0` → `1.1.0` (new feature) |
+| `fix`                                     | PATCH bump               | `1.0.0` → `1.0.1` (bug fix)     |
+| `docs`, `chore`, `test`, `refactor`, `ci` | PATCH bump or no release | No direct version change        |
 
 **SemVer Definitions:**
 
