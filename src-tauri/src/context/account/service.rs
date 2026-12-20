@@ -1,12 +1,12 @@
 use super::domain::{
     generated_deduction_id, implied_cost_basis, Account, AccountJournal, AccountRepository,
-    AgentRecording, CashEffect, CashRuling, CostBasisMethod, DayDebit, EnteredAmount,
-    FeeCatchUpPosition, FeeCatchUpRepository, FeeSchedule, FeeScheduleRepository, FractionEntry,
-    FractionPart, FractionView, Holding, HoldingLot, HoldingNote, HoldingNoteRepository,
-    HoldingRepository, HoldingSnapshot, ImpliedCostBasis, JournalFilter, ManagementFeeRemoval,
-    PortfolioCountrySource, SessionRecording, ShareExchangeEntry, ShareExchangeView,
-    StockSplitPosition, ThresholdDirection, Transaction, TransactionRepository, TransactionType,
-    TransferView, WriteOffReason,
+    AgentRecording, CashEffect, CashRuling, CostBasisMethod, DayDebit, FeeCatchUpPosition,
+    FeeCatchUpRepository, FeeSchedule, FeeScheduleRepository, FractionEntry, FractionPart,
+    FractionView, Holding, HoldingLot, HoldingNote, HoldingNoteRepository, HoldingRepository,
+    HoldingSnapshot, ImpliedCostBasis, JournalFilter, ManagementFeeRemoval, PortfolioCountrySource,
+    SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
+    ThresholdDirection, Transaction, TransactionRepository, TransactionType, TransferView,
+    WriteOffReason,
 };
 use super::error::AccountError;
 use crate::context::account::domain::default_profile_id;
@@ -16,14 +16,17 @@ use crate::shared::infrastructure::uow::UnitOfWork;
 use crate::use_cases::holding_transaction::OpenHoldingError;
 use async_trait::async_trait;
 use chrono::NaiveDate;
-use std::collections::HashMap;
 use std::result::Result as StdResult;
 use std::sync::Arc;
 use tracing::info;
 use uuid::Uuid;
 
+use recorded_match::{recorded_key, RecordedTransactions};
+
 /// TRF-070 to TRF-075 — a cash transfer between two accounts.
 mod cash_transfer;
+/// IMP-036 — the rows of an imported file the account already holds.
+mod recorded_match;
 
 /// Orchestrates business logic for the Account bounded context.
 pub struct AccountService {
@@ -5017,67 +5020,6 @@ async fn save_account_for_open_holding(
     save_account(repo, account).await.map_err(Into::into)
 }
 
-/// IMP-036 — what a transaction must hold to be the one a step records: its type, date and
-/// asset, with its quantity and total for a trade, its amount otherwise.
-struct RecordedKey {
-    transaction_type: TransactionType,
-    date: String,
-    asset_id: String,
-    quantity: Option<i64>,
-    total_amount: i64,
-}
-
-/// The key of a step, its total computed as manual entry computes it (TRX-026, SEL-023);
-/// `None` for a step that cannot compute one, which manual entry then refuses.
-fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
-    let trade = |transaction_type: TransactionType, trade: &TradeOp| {
-        let entered = EnteredAmount::UnitPrice {
-            unit_price: trade.unit_price,
-            exchange_rate: trade.exchange_rate,
-            fees: trade.fees,
-        };
-        let (_, total_amount) =
-            Account::preview_trade(transaction_type, &trade.date, trade.quantity, entered).ok()?;
-        Some(RecordedKey {
-            transaction_type,
-            date: trade.date.clone(),
-            asset_id: trade.asset_id.clone(),
-            quantity: Some(trade.quantity),
-            total_amount,
-        })
-    };
-    let cash = |transaction_type: TransactionType, date: &str, amount: i64| {
-        Some(RecordedKey {
-            transaction_type,
-            date: date.to_string(),
-            asset_id: cash_asset_id.to_string(),
-            quantity: None,
-            total_amount: amount,
-        })
-    };
-    match op {
-        RecordingOp::Buy(op) => trade(TransactionType::Purchase, op),
-        RecordingOp::Sell(op) => trade(TransactionType::Sell, op),
-        RecordingOp::Deposit { date, amount, .. } => cash(TransactionType::Deposit, date, *amount),
-        RecordingOp::Withdrawal { date, amount, .. } => {
-            cash(TransactionType::Withdrawal, date, *amount)
-        }
-        RecordingOp::Dividend {
-            asset_id,
-            date,
-            amount,
-            ..
-        } => Some(RecordedKey {
-            transaction_type: TransactionType::Dividend,
-            date: date.clone(),
-            asset_id: asset_id.clone(),
-            quantity: None,
-            total_amount: *amount,
-        }),
-        _ => None,
-    }
-}
-
 /// DIV-011 — the account held the step's asset on its date or before it, the steps taken
 /// before it included.
 fn holds(account: &Account, op: &RecordingOp) -> bool {
@@ -5085,51 +5027,6 @@ fn holds(account: &Account, op: &RecordingOp) -> bool {
         return true;
     };
     Account::held_on_or_before(&account.transactions, asset_id, date)
-}
-
-/// IMP-036 — the transactions the account held when judging began, each matched once.
-#[derive(Default)]
-struct RecordedTransactions {
-    /// The quantities held under each type, date, asset and total.
-    quantities: HashMap<(TransactionType, String, String, i64), Vec<i64>>,
-}
-
-impl RecordedTransactions {
-    fn of(account: &Account) -> Self {
-        let mut recorded = Self::default();
-        for transaction in &account.transactions {
-            recorded
-                .quantities
-                .entry((
-                    transaction.transaction_type,
-                    transaction.date.clone(),
-                    transaction.asset_id.clone(),
-                    transaction.total_amount,
-                ))
-                .or_default()
-                .push(transaction.quantity);
-        }
-        recorded
-    }
-
-    /// Whether a transaction not matched yet is the one `key` records; found, it is taken.
-    fn take(&mut self, key: RecordedKey) -> bool {
-        let found = key.quantity;
-        let Some(quantities) = self.quantities.get_mut(&(
-            key.transaction_type,
-            key.date,
-            key.asset_id,
-            key.total_amount,
-        )) else {
-            return false;
-        };
-        let at = match found {
-            Some(quantity) => quantities.iter().position(|held| *held == quantity),
-            // Matched by the key alone: any quantity held will do.
-            None => quantities.len().checked_sub(1),
-        };
-        at.map(|at| quantities.swap_remove(at)).is_some()
-    }
 }
 
 /// IMP-035 / IMP-036 — each step judged in order on `account`, every one taken applied to
