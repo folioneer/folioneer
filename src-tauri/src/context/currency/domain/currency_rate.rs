@@ -1,4 +1,5 @@
 use crate::context::currency::error::CurrencyError;
+use crate::shared::domain::iso_date::to_chrono;
 use anyhow::Result;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -46,7 +47,7 @@ impl CurrencyRate {
         let parsed = crate::shared::domain::iso_date::parse_iso_date(&date)
             .ok_or_else(|| CurrencyError::InvalidDateFormat { date: date.clone() })?;
         let today = chrono::Local::now().date_naive();
-        if parsed > today {
+        if to_chrono(parsed) > today {
             return Err(CurrencyError::DateInFuture);
         }
         validate_iso4217(&from_currency)?;

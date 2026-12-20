@@ -7,6 +7,7 @@ use crate::context::account::{
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::to_chrono;
 use crate::use_cases::shared::performance::{
     annualized_yield_metric, lifetime_unavailable, residual_pnl, AccountPerformanceResponse,
     PerformancePeriod, PeriodBridge,
@@ -15,10 +16,9 @@ use crate::use_cases::shared::valuation::{
     at_rate, convert_at_rate, end_value_as_of, external_cash_flows, external_cash_flows_windowed,
     holding_close_date_as_of, holding_end_value_as_of, holding_performance_for_span_over_flows,
     load_priced_assets, load_rate_map_for_dates, market_valued_flow_dates,
-    metric_for_span_over_flows, month_periods, opening_balance_flow_value, parse_date,
-    position_flows, position_flows_windowed, position_held_as_of, position_transactions,
-    share_exchange_flow_value, year_periods, DatedFlow, MonthPeriod, PerformanceMetric,
-    PricedAsset, RateMap, YearPeriod,
+    metric_for_span_over_flows, month_periods, opening_balance_flow_value, position_flows,
+    position_flows_windowed, position_held_as_of, position_transactions, share_exchange_flow_value,
+    year_periods, DatedFlow, MonthPeriod, PerformanceMetric, PricedAsset, RateMap, YearPeriod,
 };
 use chrono::{Datelike, NaiveDate};
 use std::collections::{BTreeSet, HashMap};
@@ -76,10 +76,7 @@ impl PerformanceAggregator {
                 None => transactions,
                 Some(asset_id) => position_transactions(&transactions, asset_id),
             };
-            if transactions
-                .iter()
-                .any(|transaction| parse_date(&transaction.date).is_some())
-            {
+            if !transactions.is_empty() {
                 included.push((account, transactions));
             }
         }
@@ -90,7 +87,7 @@ impl PerformanceAggregator {
             .flat_map(|(_, transactions)| {
                 transactions
                     .iter()
-                    .filter_map(|transaction| parse_date(&transaction.date))
+                    .map(|transaction| to_chrono(transaction.date))
             })
             .min();
         let Some(earliest_date) = earliest_date else {
@@ -314,7 +311,7 @@ pub(crate) fn reference_rate_dates(
             | TransactionType::ShareExchangeReceived
             | TransactionType::ShareExchangeCash => asset_scope.is_some(),
         })
-        .filter_map(|transaction| parse_date(&transaction.date))
+        .map(|transaction| to_chrono(transaction.date))
         .collect()
 }
 
@@ -413,9 +410,7 @@ impl ConvertedAccount {
         let mut dividends: i128 = 0;
 
         for transaction in &self.transactions {
-            let Some(date) = parse_date(&transaction.date) else {
-                continue;
-            };
+            let date = to_chrono(transaction.date);
             if date < period_start || date > period_end {
                 continue;
             }

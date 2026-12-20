@@ -183,7 +183,7 @@ mod tests {
             ),
             ("USD", "EUR")
         );
-        assert_eq!(pairs[0].latest_rate_date.as_deref(), Some("2026-09-25"));
+        assert_eq!(pairs[0].latest_rate_date, Some("2026-09-25".to_string()));
     }
 
     // FXR-015 — a USD account with no foreign holding still has its pair to the
@@ -234,7 +234,7 @@ mod tests {
             ),
             ("USD", "EUR")
         );
-        assert_eq!(pairs[0].latest_rate_date.as_deref(), Some("2026-09-25"));
+        assert_eq!(pairs[0].latest_rate_date, Some("2026-09-25".to_string()));
     }
 
     // FXR-075 — an unreachable provider is silent: the refresh succeeds and the

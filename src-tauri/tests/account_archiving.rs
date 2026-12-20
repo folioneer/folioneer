@@ -4,6 +4,10 @@
 //! Exercises the full stack through the public `folioneer_lib` API: the use cases → the
 //! services as the application builds them → real in-memory SQLite.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     Account, AccountError, AccountServiceContract, CostBasisMethod, EnteredAmount, FeeFrequency,
     FractionEntry, FractionPart, ProfileService, SqliteProfileRepository, TradeOp, TransactionType,
@@ -139,14 +143,14 @@ impl Ctx {
 
     async fn deposit(&self, account_id: &str, date: &str, amount: i64) {
         self.cash
-            .record_deposit(account_id, date.to_string(), amount, None)
+            .record_deposit(account_id, day(date), amount, None)
             .await
             .expect("deposit");
     }
 
     async fn withdraw(&self, account_id: &str, date: &str, amount: i64) {
         self.cash
-            .record_withdrawal(account_id, date.to_string(), amount, None)
+            .record_withdrawal(account_id, day(date), amount, None)
             .await
             .expect("withdrawal");
     }
@@ -156,7 +160,7 @@ impl Ctx {
             .buy_holding(
                 account_id,
                 self.share.clone(),
-                date.to_string(),
+                day(date),
                 units(quantity),
                 micro(price),
                 micro(1),
@@ -174,7 +178,7 @@ impl Ctx {
             .sell_holding(
                 account_id,
                 self.share.clone(),
-                date.to_string(),
+                day(date),
                 units(quantity),
                 micro(price),
                 micro(1),
@@ -264,7 +268,7 @@ impl Ctx {
 
 fn sent(date: &str) -> TransferFigures {
     TransferFigures {
-        date: date.to_string(),
+        date: day(date),
         quantity_sent: units(10),
         quantity_received: units(10),
         exchange_rate: None,
@@ -274,7 +278,7 @@ fn sent(date: &str) -> TransferFigures {
 
 fn cash(date: &str, amount: i64) -> CashTransferEntry {
     CashTransferEntry {
-        date: date.to_string(),
+        date: day(date),
         amount,
         exchange_rate: None,
         note: None,
@@ -372,7 +376,7 @@ async fn acc_s3_a_forgotten_dividend() {
         .record_dividend(
             &old,
             ctx.share.clone(),
-            "2017-06-01".to_string(),
+            day("2017-06-01"),
             micro(25),
             micro(1),
             None,
@@ -474,7 +478,7 @@ async fn acc_s6_a_purchase_whose_shares_went_to_an_archived_account() {
         ctx.recording.correct_transaction(
             &bank,
             &purchase,
-            "2019-01-03".to_string(),
+            day("2019-01-03"),
             units(10),
             micro(price),
             micro(1),
@@ -522,7 +526,7 @@ async fn acc_061b_a_cost_that_follows_two_transfers_is_refused() {
         .correct_transaction(
             &bank,
             &purchase,
-            "2019-01-03".to_string(),
+            day("2019-01-03"),
             units(10),
             micro(55),
             micro(1),
@@ -582,7 +586,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
     let service = &ctx.services.account_service;
     let uc = &ctx.recording;
     let nowhere = || NOWHERE.to_string();
-    let never = || "never".to_string();
+    let never = || day("1800-01-01");
     let trade = || TradeOp {
         asset_id: nowhere(),
         date: never(),
@@ -730,7 +734,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "fee schedule change",
-            said!(service.update_fee_schedule(&old, NOWHERE, 0, None, true)),
+            said!(service.update_fee_schedule(&old, NOWHERE, 0, None, true, day("2026-01-31"))),
         ),
         (
             "fee schedule removal",
@@ -808,12 +812,12 @@ async fn acc_061a_a_new_transfer_names_the_archived_end() {
     ] {
         let of_cash = ctx
             .transfer
-            .record_cash_transfer(from, to, cash("never", 0))
+            .record_cash_transfer(from, to, cash("1800-01-01", 0))
             .await
             .expect_err("refused");
         let of_shares = ctx
             .transfer
-            .record_transfer(from, to, NOWHERE.to_string(), sent("never"))
+            .record_transfer(from, to, NOWHERE.to_string(), sent("1800-01-01"))
             .await
             .expect_err("refused");
         for error in [of_cash, of_shares] {
@@ -856,7 +860,7 @@ async fn acc_061_a_share_exchange_in_an_archived_account_is_refused() {
             ShareExchangeRequest {
                 asset_given_id: NOWHERE.to_string(),
                 asset_received_id: NOWHERE.to_string(),
-                date: "never".to_string(),
+                date: day("1800-01-01"),
                 quantity_given: 0,
                 quantity_received: 0,
                 cash_paid: None,
@@ -912,7 +916,7 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
             ShareExchangeRequest {
                 asset_given_id: ctx.share.clone(),
                 asset_received_id: received.clone(),
-                date: "2019-02-01".to_string(),
+                date: day("2019-02-01"),
                 quantity_given: units(10),
                 quantity_received: units(10),
                 cash_paid: None,
@@ -932,7 +936,7 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
         .sell_holding(
             &old,
             received,
-            "2019-03-01".to_string(),
+            day("2019-03-01"),
             units(10),
             micro(50),
             micro(1),
@@ -949,7 +953,7 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
         .correct_share_exchange(
             &exchange_id,
             ShareExchangeCorrection {
-                date: "2019-02-02".to_string(),
+                date: day("2019-02-02"),
                 quantity_given: units(10),
                 quantity_received: units(10),
                 cash_paid: None,
@@ -994,7 +998,7 @@ async fn acc_061a_no_transfer_replaces_what_an_archived_account_holds() {
         let transactions = ctx.accounts.get_all_transactions_for_account(id).await;
         four.extend(transactions.expect("history"));
     }
-    four.retain(|t| t.date == "2019-02-01");
+    four.retain(|t| t.date == day("2019-02-01"));
     assert_eq!(four.len(), 4);
     let error = match ctx.transfer.ask_replacement(four, None).await {
         Err(ReplacementError::Refused(error)) => account_error(error),
@@ -1065,7 +1069,7 @@ async fn acc_062_the_fee_schedules_of_an_archived_account_wait() {
             ctx.share.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -1102,7 +1106,7 @@ async fn acc_061_a_draft_is_checked_as_if_the_account_were_not_archived() {
     let draft = |kind: DraftKind| TransactionDraft {
         account_id: old.clone(),
         asset_id: ctx.share.clone(),
-        date: "2024-01-02".to_string(),
+        date: "2024-01-02".into(),
         kind,
         quantity: units(1),
         entered: EnteredAmount::UnitPrice {

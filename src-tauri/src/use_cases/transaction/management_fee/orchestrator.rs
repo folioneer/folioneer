@@ -2,6 +2,7 @@
 //! from the window, previewed by its resulting quantity, and checked across the account and
 //! the asset first (FEE-012).
 
+use jiff::civil::Date;
 use std::sync::Arc;
 
 use super::error::{ManagementFeeError, ManagementFeeTask};
@@ -38,7 +39,7 @@ impl ManagementFeeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: Option<i64>,
         resulting_quantity_micros: Option<i64>,
         note: Option<String>,
@@ -64,13 +65,13 @@ impl ManagementFeeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         resulting_quantity_micros: i64,
     ) -> Result<ManagementFeeRemoval, ManagementFeeError> {
         self.ensure_management_fee_target(account_id, &asset_id)
             .await?;
         self.account_service
-            .preview_management_fee(account_id, &asset_id, &date, resulting_quantity_micros)
+            .preview_management_fee(account_id, &asset_id, date, resulting_quantity_micros)
             .await
             .map_err(ManagementFeeError::Account)
     }

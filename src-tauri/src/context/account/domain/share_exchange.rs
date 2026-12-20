@@ -1,3 +1,4 @@
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 
@@ -120,7 +121,7 @@ pub struct ShareExchangeEntry {
     /// The received asset's currency, the value's (SHX-011).
     pub received_currency: String,
     /// The day of the exchange (YYYY-MM-DD).
-    pub date: String,
+    pub date: Date,
     /// The quantity given up.
     pub quantity_given: i64,
     /// The quantity received.
@@ -162,7 +163,7 @@ pub fn lots_of_a_spin_off(
     let mut lots: Vec<CarriedLot> = given
         .iter()
         .map(|lot| CarriedLot {
-            acquired_on: lot.acquired_on.clone(),
+            acquired_on: lot.acquired_on,
             quantity: (lot.quantity as i128 * quantity_received as i128 / held) as i64,
             cost: lot.cost,
             free: lot.free,
@@ -187,7 +188,7 @@ impl Transaction {
         account_id: &str,
         entry: ShareExchangeEntry,
     ) -> Result<Vec<Transaction>, AccountError> {
-        Transaction::validate_date(&entry.date)?;
+        Transaction::validate_date(entry.date)?;
         if entry.spin_off {
             // SHX-010B — a spin-off gives up nothing, has no cash part, and its percentage is
             // above 0, at most 100, with at most four decimals.
@@ -261,7 +262,7 @@ impl Transaction {
             account_id: account_id.to_string(),
             asset_id: asset_id.to_string(),
             transaction_type: kind,
-            date: entry.date.clone(),
+            date: entry.date,
             quantity,
             unit_price: 0,
             exchange_rate: RATE_OF_ONE,
@@ -343,7 +344,8 @@ pub struct ShareExchangeView {
     /// The asset received.
     pub asset_received_id: String,
     /// The day of the exchange.
-    pub date: String,
+    #[specta(type = String)]
+    pub date: Date,
     /// The quantity given up (TRX-024).
     #[serde(serialize_with = "crate::shared::domain::quantity::as_text")]
     #[specta(type = String)]
@@ -400,7 +402,7 @@ impl ShareExchangeView {
             account_id: given.account_id.clone(),
             asset_given_id: given.asset_id.clone(),
             asset_received_id: received.asset_id.clone(),
-            date: given.date.clone(),
+            date: given.date,
             quantity_given: given.quantity,
             quantity_received: received.quantity,
             cost_given: given.total_amount,
@@ -424,6 +426,7 @@ impl ShareExchangeView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
 
     // SHX-023A — the roundings of a spin-off's lots go to the most recent lot, units and cost.
     #[test]
@@ -437,14 +440,14 @@ mod tests {
         assert_eq!(lots[0].quantity, 66_666_666);
         assert_eq!(lots.iter().map(|l| l.quantity).sum::<i64>(), 200_000_000);
         assert_eq!(lots.iter().map(|l| l.cost).sum::<i64>(), 301 * EUR + 1);
-        assert_eq!(lots[1].acquired_on, "2024-02-01");
+        assert_eq!(lots[1].acquired_on, day("2024-02-01"));
     }
 
     const EUR: i64 = 1_000_000;
 
     fn lot(on: &str, quantity: i64, cost: i64) -> CarriedLot {
         CarriedLot {
-            acquired_on: on.into(),
+            acquired_on: day(on),
             quantity,
             cost,
             free: false,
@@ -489,7 +492,7 @@ mod tests {
         ];
         // 3 shares given for 2 received; cost 400 given, 350 received.
         let lots = lots_received(&taken, 300_000_000, 200_000_000, 400 * EUR, 350 * EUR);
-        assert_eq!(lots[0].acquired_on, "2024-01-01");
+        assert_eq!(lots[0].acquired_on, day("2024-01-01"));
         assert_eq!(lots[0].quantity, 66_666_666);
         assert_eq!(lots[0].cost, 87_500_000);
         assert_eq!(
@@ -510,7 +513,7 @@ mod tests {
             asset_received_id: "b".into(),
             given_currency: "EUR".into(),
             received_currency: "EUR".into(),
-            date: "2024-06-01".into(),
+            date: day("2024-06-01"),
             quantity_given: 100_000_000,
             quantity_received: 100_000_000,
             cash_paid,

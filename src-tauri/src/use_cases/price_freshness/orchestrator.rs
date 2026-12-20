@@ -178,7 +178,7 @@ mod tests {
         .read()
         .await
         .unwrap();
-        assert_eq!(freshness.newest_price_date.as_deref(), Some("2026-09-15"));
+        assert_eq!(freshness.newest_price_date, Some("2026-09-15".to_string()));
     }
 
     // MKT-200 — a position that is no longer held does not count, however fresh its price.
@@ -192,7 +192,7 @@ mod tests {
         .read()
         .await
         .unwrap();
-        assert_eq!(freshness.newest_price_date.as_deref(), Some("2026-08-28"));
+        assert_eq!(freshness.newest_price_date, Some("2026-08-28".to_string()));
     }
 
     // MKT-200 — nothing held, or nothing priced: no date.

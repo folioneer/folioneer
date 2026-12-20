@@ -9,6 +9,7 @@ use crate::context::asset::{
     AssetClass, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetRepository,
     SYSTEM_CATEGORY_ID,
 };
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use chrono::Datelike;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -297,7 +298,7 @@ async fn holding_entity_carries_last_sold_date_and_total_realized_pnl() {
                 0,
                 50_000_000,
                 15_000_000, // total_realized_pnl
-                Some("2026-01-15".to_string()),
+                Some(day("2026-01-15")),
             )
             .unwrap(),
         )
@@ -307,7 +308,7 @@ async fn holding_entity_carries_last_sold_date_and_total_realized_pnl() {
     let holdings = holding_repo.get_by_account(&account.id).await.unwrap();
     assert_eq!(holdings.len(), 1);
     assert_eq!(holdings[0].total_realized_pnl, 15_000_000);
-    assert_eq!(holdings[0].last_sold_date.as_deref(), Some("2026-01-15"));
+    assert_eq!(holdings[0].last_sold_date, Some(day("2026-01-15")));
 }
 
 // ACD-044 — closed_holdings contains holdings with quantity == 0; active holdings do not
@@ -343,7 +344,7 @@ async fn closed_holdings_contains_zero_qty_holdings() {
                 0,
                 50_000_000,
                 5_000_000,
-                Some("2025-12-01".to_string()),
+                Some(day("2025-12-01")),
             )
             .unwrap(),
         )
@@ -391,7 +392,7 @@ async fn closed_holdings_enriched_with_asset_metadata() {
                 0,
                 0,
                 1_000_000,
-                Some("2026-03-10".to_string()),
+                Some(day("2026-03-10")),
             )
             .unwrap(),
         )
@@ -438,7 +439,7 @@ async fn closed_holding_detail_realized_pnl_matches_holding() {
                 0,
                 0,
                 42_000_000,
-                Some("2026-02-01".to_string()),
+                Some(day("2026-02-01")),
             )
             .unwrap(),
         )
@@ -478,7 +479,7 @@ async fn closed_holding_detail_carries_dividends_received() {
     // Cash deposit establishes the cash holding the dividends credit into.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2025-01-05".to_string(), 100_000_000, None)
+        .record_deposit(&account.id, day("2025-01-05"), 100_000_000, None)
         .await
         .unwrap();
     // Two dividends recorded over the life of the (now closed) position.
@@ -486,7 +487,7 @@ async fn closed_holding_detail_carries_dividends_received() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            "2025-06-01".to_string(),
+            day("2025-06-01"),
             3_000_000,
             1_000_000,
             None,
@@ -497,7 +498,7 @@ async fn closed_holding_detail_carries_dividends_received() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            "2025-09-01".to_string(),
+            day("2025-09-01"),
             2_000_000,
             1_000_000,
             None,
@@ -513,7 +514,7 @@ async fn closed_holding_detail_carries_dividends_received() {
                 0,
                 0,
                 42_000_000,
-                Some("2026-02-01".to_string()),
+                Some(day("2026-02-01")),
             )
             .unwrap(),
         )
@@ -559,7 +560,7 @@ async fn closed_holding_detail_last_sold_date_is_non_optional() {
                 0,
                 0,
                 0,
-                Some("2025-11-30".to_string()),
+                Some(day("2025-11-30")),
             )
             .unwrap(),
         )
@@ -569,7 +570,7 @@ async fn closed_holding_detail_last_sold_date_is_non_optional() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc.get_account_details(&account.id, None).await.unwrap();
-    assert_eq!(resp.closed_holdings[0].last_sold_date, "2025-11-30");
+    assert_eq!(resp.closed_holdings[0].last_sold_date, day("2025-11-30"));
 }
 
 // ACD-045 — holdings with last_sold_date == None are excluded from closed_holdings
@@ -643,7 +644,7 @@ async fn closed_holdings_sorted_by_asset_name_ascending() {
                     0,
                     0,
                     0,
-                    Some("2026-01-01".to_string()),
+                    Some(day("2026-01-01")),
                 )
                 .unwrap(),
             )
@@ -697,7 +698,7 @@ async fn total_realized_pnl_sums_active_and_closed_holdings() {
                 crate::shared::domain::quantity::from_surface(1_000_000),
                 50_000_000,
                 10_000_000,
-                Some("2025-06-01".to_string()),
+                Some(day("2025-06-01")),
             )
             .unwrap(),
         )
@@ -728,7 +729,7 @@ async fn total_realized_pnl_sums_active_and_closed_holdings() {
                 0,
                 0,
                 25_000_000,
-                Some("2026-01-10".to_string()),
+                Some(day("2026-01-10")),
             )
             .unwrap(),
         )
@@ -950,7 +951,7 @@ async fn prf_022a_an_unpriced_holding_shows_its_cost_as_value_and_no_price() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2023-03-01".to_string(),
+            day("2023-03-01"),
             crate::shared::domain::quantity::from_surface(2_000_000),
             26_000_000_000,
         )
@@ -960,7 +961,7 @@ async fn prf_022a_an_unpriced_holding_shows_its_cost_as_value_and_no_price() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     // Live, and on a past date: 2 units that came in for 26 000.
-    for as_of in [None, Some("2024-06-30")] {
+    for as_of in [None, Some(day("2024-06-30"))] {
         let resp = uc.get_account_details(&account.id, as_of).await.unwrap();
         let holding = &resp.holdings[0];
         assert_eq!(holding.market_value, Some(26_000_000_000));
@@ -1082,7 +1083,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
         .open_holding(
             &account.id,
             asset_id.clone(),
-            "2024-01-02".into(),
+            day("2024-01-02"),
             from_surface(10_000_000),
             1_000_000_000,
         )
@@ -1092,7 +1093,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
         .record_write_off(
             &account.id,
             asset_id.clone(),
-            "2024-03-01".into(),
+            day("2024-03-01"),
             from_surface(2_000_000),
             crate::context::account::WriteOffReason::Lost,
             None,
@@ -1103,7 +1104,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
         .record_write_off(
             &account.id,
             asset_id.clone(),
-            "2024-03-02".into(),
+            day("2024-03-02"),
             from_surface(1_000_000),
             crate::context::account::WriteOffReason::NetworkFee,
             None,
@@ -1128,7 +1129,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
     assert_eq!(read(&resp), ("7".to_string(), -300_000_000, -200_000_000));
     // The dated view counts the write-offs dated on or before its date.
     let resp = uc
-        .get_account_details(&account.id, Some("2024-03-01"))
+        .get_account_details(&account.id, Some(day("2024-03-01")))
         .await
         .unwrap();
     assert_eq!(read(&resp), ("8".to_string(), -200_000_000, -200_000_000));
@@ -1137,7 +1138,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
         .correct_write_off(
             &account.id,
             &lost.id,
-            "2024-03-01".into(),
+            day("2024-03-01"),
             from_surface(2_000_000),
             crate::context::account::WriteOffReason::Dust,
             None,
@@ -1160,7 +1161,7 @@ async fn mkt_231_a_holding_lists_its_unrecorded_splits_in_the_live_view_only() {
         .open_holding(
             &account.id,
             asset_id.clone(),
-            "2020-01-02".into(),
+            day("2020-01-02"),
             from_surface(10_000_000),
             1_000_000_000,
         )
@@ -1206,7 +1207,10 @@ async fn mkt_231_a_holding_lists_its_unrecorded_splits_in_the_live_view_only() {
         "today's split is unrecorded, a split dated after today not yet"
     );
     let past = uc
-        .get_account_details(&account.id, Some(&today.format("%Y-%m-%d").to_string()))
+        .get_account_details(
+            &account.id,
+            Some(day(&today.format("%Y-%m-%d").to_string())),
+        )
         .await
         .unwrap();
     assert!(past.holdings.iter().all(|h| h.unrecorded_splits.is_empty()));
@@ -1474,7 +1478,7 @@ async fn market_value_of_cash_holding_is_its_balance() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2026-01-05".to_string(), 100_000_000, None)
+        .record_deposit(&account.id, day("2026-01-05"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -1541,7 +1545,7 @@ async fn fee_074_holding_detail_carries_active_schedule_rate() {
             asset_ids[0].clone(),
             1_500_000, // 1.5% annual
             crate::context::account::FeeFrequency::Annually,
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             None,
         )
         .await
@@ -1730,7 +1734,7 @@ async fn as_of_view_omits_notes() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2026-01-20"))
+        .get_account_details(&account.id, Some(day("2026-01-20")))
         .await
         .unwrap();
     let holding = resp
@@ -1758,7 +1762,7 @@ async fn acd_058_capital_brought_in_counts_opening_balances_at_their_cost() {
         .open_holding(
             &account.id,
             stock.clone(),
-            iso(today - chrono::Duration::days(30)),
+            day(&iso(today - chrono::Duration::days(30))),
             from_surface(100_000_000),
             50_000_000_000,
         )
@@ -1767,7 +1771,7 @@ async fn acd_058_capital_brought_in_counts_opening_balances_at_their_cost() {
     account_svc
         .record_deposit(
             &account.id,
-            iso(today - chrono::Duration::days(20)),
+            day(&iso(today - chrono::Duration::days(20))),
             500_000_000,
             None,
         )
@@ -1780,7 +1784,10 @@ async fn acd_058_capital_brought_in_counts_opening_balances_at_their_cost() {
     assert_eq!(resp.total_net_cash_input, 500_000_000);
     assert_eq!(resp.total_capital_brought_in, 50_500_000_000);
     let before_the_deposit = uc
-        .get_account_details(&account.id, Some(&iso(today - chrono::Duration::days(25))))
+        .get_account_details(
+            &account.id,
+            Some(day(&iso(today - chrono::Duration::days(25)))),
+        )
         .await
         .unwrap();
     assert_eq!(before_the_deposit.total_capital_brought_in, 50_000_000_000);
@@ -1810,7 +1817,7 @@ async fn trf_076_the_capital_brought_in_counts_a_cash_transfer() {
     account_svc
         .record_deposit(
             &sending.id,
-            iso(today - chrono::Duration::days(30)),
+            day(&iso(today - chrono::Duration::days(30))),
             1_000_000_000,
             None,
         )
@@ -1821,7 +1828,7 @@ async fn trf_076_the_capital_brought_in_counts_a_cash_transfer() {
             &sending.id,
             &receiving.id,
             CashTransferFigures {
-                date: iso(today - chrono::Duration::days(10)),
+                date: day(&iso(today - chrono::Duration::days(10))),
                 amount: 300_000_000,
                 exchange_rate: 1_000_000,
                 note: None,
@@ -1846,7 +1853,10 @@ async fn trf_076_the_capital_brought_in_counts_a_cash_transfer() {
         (0, 300_000_000)
     );
     let before_the_transfer = uc
-        .get_account_details(&sending.id, Some(&iso(today - chrono::Duration::days(20))))
+        .get_account_details(
+            &sending.id,
+            Some(day(&iso(today - chrono::Duration::days(20)))),
+        )
         .await
         .unwrap();
     assert_eq!(before_the_transfer.total_capital_brought_in, 1_000_000_000);
@@ -1876,7 +1886,7 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
         .open_holding(
             &sending.id,
             stock.clone(),
-            iso(today - chrono::Duration::days(30)),
+            day(&iso(today - chrono::Duration::days(30))),
             from_surface(10_000_000),
             1_000_000_000,
         )
@@ -1887,7 +1897,7 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
             &sending.id,
             &receiving.id,
             stock.clone(),
-            iso(today - chrono::Duration::days(10)),
+            day(&iso(today - chrono::Duration::days(10))),
             from_surface(4_000_000),
             from_surface(4_000_000),
             1_000_000,
@@ -1903,12 +1913,18 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
     let received = uc.get_account_details(&receiving.id, None).await.unwrap();
     assert_eq!(received.total_capital_brought_in, 400_000_000);
     let before_the_transfer = uc
-        .get_account_details(&sending.id, Some(&iso(today - chrono::Duration::days(20))))
+        .get_account_details(
+            &sending.id,
+            Some(day(&iso(today - chrono::Duration::days(20)))),
+        )
         .await
         .unwrap();
     assert_eq!(before_the_transfer.total_capital_brought_in, 1_000_000_000);
     let received_as_of = uc
-        .get_account_details(&receiving.id, Some(&iso(today - chrono::Duration::days(5))))
+        .get_account_details(
+            &receiving.id,
+            Some(day(&iso(today - chrono::Duration::days(5)))),
+        )
         .await
         .unwrap();
     assert_eq!(received_as_of.total_capital_brought_in, 400_000_000);
@@ -1925,15 +1941,15 @@ async fn net_cash_input_sums_deposits_minus_withdrawals() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2026-01-05".to_string(), 100_000_000, None)
+        .record_deposit(&account.id, day("2026-01-05"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, "2026-02-10".to_string(), 50_000_000, None)
+        .record_deposit(&account.id, day("2026-02-10"), 50_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_withdrawal(&account.id, "2026-03-01".to_string(), 30_000_000, None)
+        .record_withdrawal(&account.id, day("2026-03-01"), 30_000_000, None)
         .await
         .unwrap();
 
@@ -1969,18 +1985,18 @@ async fn net_cash_input_as_of_excludes_later_transactions() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2026-01-05".to_string(), 100_000_000, None)
+        .record_deposit(&account.id, day("2026-01-05"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, "2026-03-01".to_string(), 50_000_000, None)
+        .record_deposit(&account.id, day("2026-03-01"), 50_000_000, None)
         .await
         .unwrap();
 
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2026-02-01"))
+        .get_account_details(&account.id, Some(day("2026-02-01")))
         .await
         .unwrap();
     assert_eq!(resp.total_net_cash_input, 100_000_000);
@@ -2395,7 +2411,7 @@ async fn cash_holding_excluded_from_cost_basis_and_added_to_global_value() {
     // holding exists with a known balance (250.00 EUR in micros).
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2020-01-01".to_string(), 250_000_000, None)
+        .record_deposit(&account.id, day("2020-01-01"), 250_000_000, None)
         .await
         .unwrap();
 
@@ -2485,11 +2501,11 @@ async fn cash_holding_shown_in_active_when_quantity_is_zero() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2020-01-01".to_string(), 100_000_000, None)
+        .record_deposit(&account.id, day("2020-01-01"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_withdrawal(&account.id, "2020-02-01".to_string(), 100_000_000, None)
+        .record_withdrawal(&account.id, day("2020-02-01"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -2608,7 +2624,7 @@ async fn seed_account_with_closed_holding(
                 0,
                 50_000_000,
                 0,
-                Some("2026-01-01".to_string()),
+                Some(day("2026-01-01")),
             )
             .unwrap(),
         )
@@ -2872,8 +2888,8 @@ async fn foreign_holding_with_rate_computes_converted_pnl_and_global_value() {
 
     // FXR-090 — fx_rate_date carries the date of the rate used for conversion.
     assert_eq!(
-        holding.fx_rate_date.as_deref(),
-        Some("2026-01-01"),
+        holding.fx_rate_date,
+        Some(day("2026-01-01")),
         "fx_rate_date mismatch; got {:?}",
         holding.fx_rate_date
     );
@@ -3074,20 +3090,6 @@ async fn make_stock(asset_svc: &AssetService, name: &str, currency: &str) -> Str
         .id
 }
 
-// A malformed as-of date is rejected with InvalidDate before any lookup.
-#[tokio::test]
-async fn as_of_malformed_date_returns_invalid_date() {
-    let pool = make_pool().await;
-    let (account_svc, asset_svc) = setup(&pool).await;
-    let uc =
-        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
-    let err = uc
-        .get_account_details("any-id", Some("not-a-date"))
-        .await
-        .unwrap_err();
-    assert!(matches!(err, AccountError::InvalidDate), "got: {err:?}");
-}
-
 // A future as-of date is rejected with DateInFuture.
 #[tokio::test]
 async fn as_of_future_date_returns_date_in_future() {
@@ -3096,7 +3098,7 @@ async fn as_of_future_date_returns_date_in_future() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let err = uc
-        .get_account_details("any-id", Some("2999-12-31"))
+        .get_account_details("any-id", Some(day("2999-12-31")))
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DateInFuture), "got: {err:?}");
@@ -3115,7 +3117,7 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
 
@@ -3126,7 +3128,7 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
         .buy_holding(
             &account.id,
             early.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3141,7 +3143,7 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
         .buy_holding(
             &account.id,
             late.clone(),
-            "2024-08-01".to_string(),
+            day("2024-08-01"),
             from_surface(5_000_000),
             50_000_000,
             1_000_000,
@@ -3160,7 +3162,7 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-06-01"))
+        .get_account_details(&account.id, Some(day("2024-06-01")))
         .await
         .unwrap();
 
@@ -3178,7 +3180,7 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
     assert_eq!(early_row.average_price, 100_000_000);
     assert_eq!(early_row.cost_basis, 200_000_000);
     assert_eq!(early_row.current_price, Some(120_000_000));
-    assert_eq!(early_row.current_price_date.as_deref(), Some("2024-03-01"));
+    assert_eq!(early_row.current_price_date, Some(day("2024-03-01")));
     // Same-currency: unrealized = (120-100) × 2 = 40; market value (in global) = 240.
     assert_eq!(early_row.unrealized_pnl, Some(40_000_000));
 
@@ -3208,7 +3210,7 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
     let account = enable_management_fees(&account_svc, &account).await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Fund", "EUR").await;
@@ -3216,7 +3218,7 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3237,7 +3239,7 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
             stock.clone(),
             1_500_000,
             crate::context::account::FeeFrequency::Annually,
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             None,
         )
         .await
@@ -3246,7 +3248,7 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-06-01"))
+        .get_account_details(&account.id, Some(day("2024-06-01")))
         .await
         .unwrap();
 
@@ -3280,7 +3282,7 @@ async fn as_of_partial_sell_before_date_preserves_vwap_and_realizes_pnl() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Stock", "EUR").await;
@@ -3288,7 +3290,7 @@ async fn as_of_partial_sell_before_date_preserves_vwap_and_realizes_pnl() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             from_surface(4_000_000),
             100_000_000,
             1_000_000,
@@ -3303,7 +3305,7 @@ async fn as_of_partial_sell_before_date_preserves_vwap_and_realizes_pnl() {
         .sell_holding(
             &account.id,
             stock.clone(),
-            "2024-03-01".to_string(),
+            day("2024-03-01"),
             from_surface(1_000_000),
             150_000_000,
             1_000_000,
@@ -3317,7 +3319,7 @@ async fn as_of_partial_sell_before_date_preserves_vwap_and_realizes_pnl() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-06-01"))
+        .get_account_details(&account.id, Some(day("2024-06-01")))
         .await
         .unwrap();
     let row = resp
@@ -3345,7 +3347,7 @@ async fn as_of_foreign_holding_valued_with_fx_rate() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "US Co", "USD").await;
@@ -3354,7 +3356,7 @@ async fn as_of_foreign_holding_valued_with_fx_rate() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3375,7 +3377,7 @@ async fn as_of_foreign_holding_valued_with_fx_rate() {
         make_currency_service_with_fixed_rate(1_080_000),
     );
     let resp = uc
-        .get_account_details(&account.id, Some("2024-06-01"))
+        .get_account_details(&account.id, Some(day("2024-06-01")))
         .await
         .unwrap();
     let row = resp
@@ -3386,7 +3388,7 @@ async fn as_of_foreign_holding_valued_with_fx_rate() {
     // converted_price = 110 × 1.08 = 118.8; unrealized = (118.8 − 100) × 2 = 37.6.
     assert_eq!(row.current_price, Some(110_000_000));
     assert_eq!(row.unrealized_pnl, Some(37_600_000));
-    assert_eq!(row.fx_rate_date.as_deref(), Some("2026-01-01"));
+    assert_eq!(row.fx_rate_date, Some(day("2026-01-01")));
     // Global value = converted market value (2 × 118.8 = 237.6) + cash 800.
     assert_eq!(resp.total_global_value, 237_600_000 + 800_000_000);
 }
@@ -3403,7 +3405,7 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Gone Co", "EUR").await;
@@ -3411,7 +3413,7 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3426,7 +3428,7 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
         .sell_holding(
             &account.id,
             stock.clone(),
-            "2024-03-01".to_string(),
+            day("2024-03-01"),
             from_surface(2_000_000),
             130_000_000,
             1_000_000,
@@ -3440,7 +3442,7 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-06-01"))
+        .get_account_details(&account.id, Some(day("2024-06-01")))
         .await
         .unwrap();
     assert!(
@@ -3453,7 +3455,7 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
         .find(|h| h.asset_name == "Gone Co")
         .expect("Gone Co present in closed holdings");
     assert_eq!(closed.realized_pnl, 60_000_000);
-    assert_eq!(closed.last_sold_date, "2024-03-01");
+    assert_eq!(closed.last_sold_date, day("2024-03-01"));
     assert_eq!(resp.total_realized_pnl, 60_000_000);
 }
 
@@ -3469,7 +3471,7 @@ async fn as_of_excludes_sells_after_the_date() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Hold Co", "EUR").await;
@@ -3477,7 +3479,7 @@ async fn as_of_excludes_sells_after_the_date() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             from_surface(3_000_000),
             100_000_000,
             1_000_000,
@@ -3492,7 +3494,7 @@ async fn as_of_excludes_sells_after_the_date() {
         .sell_holding(
             &account.id,
             stock.clone(),
-            "2024-09-01".to_string(),
+            day("2024-09-01"),
             from_surface(1_000_000),
             150_000_000,
             1_000_000,
@@ -3506,7 +3508,7 @@ async fn as_of_excludes_sells_after_the_date() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-06-01"))
+        .get_account_details(&account.id, Some(day("2024-06-01")))
         .await
         .unwrap();
     let row = resp
@@ -3536,7 +3538,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let sold = make_stock(&asset_svc, "Sold Co", "EUR").await;
@@ -3546,7 +3548,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
                 .sell_holding(
                     &account.id,
                     sold.clone(),
-                    date.to_string(),
+                    day(date),
                     from_surface(1_000_000),
                     12_000_000,
                     1_000_000,
@@ -3560,7 +3562,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
                 .buy_holding(
                     &account.id,
                     sold.clone(),
-                    date.to_string(),
+                    day(date),
                     from_surface(1_000_000),
                     10_000_000,
                     1_000_000,
@@ -3572,13 +3574,13 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         };
         trade.unwrap();
     }
-    let day = "2024-06-01";
+    let on = "2024-06-01";
     let bought = make_stock(&asset_svc, "Bought Co", "EUR").await;
     account_svc
         .buy_holding(
             &account.id,
             bought.clone(),
-            day.to_string(),
+            day(on),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3592,7 +3594,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         .record_dividend(
             &account.id,
             bought.clone(),
-            day.to_string(),
+            day(on),
             3_000_000,
             1_000_000,
             None,
@@ -3600,14 +3602,14 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         .await
         .unwrap();
     account_svc
-        .record_withdrawal(&account.id, day.to_string(), 50_000_000, None)
+        .record_withdrawal(&account.id, day(on), 50_000_000, None)
         .await
         .unwrap();
 
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some(day))
+        .get_account_details(&account.id, Some(day(on)))
         .await
         .unwrap();
 
@@ -3637,7 +3639,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
 
     let today = chrono::Local::now().date_naive().to_string();
     assert!(uc
-        .get_account_details(&account.id, Some(&today))
+        .get_account_details(&account.id, Some(day(&today)))
         .await
         .is_ok());
 }
@@ -3658,7 +3660,7 @@ async fn as_of_states_no_return_for_a_position_that_cost_nothing() {
         .open_holding(
             &account.id,
             gift.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(1_000_000),
             0,
         )
@@ -3672,7 +3674,7 @@ async fn as_of_states_no_return_for_a_position_that_cost_nothing() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-06-01"))
+        .get_account_details(&account.id, Some(day("2024-06-01")))
         .await
         .unwrap();
     let held = resp.holdings.iter().find(|h| h.asset_id == gift).unwrap();
@@ -3693,18 +3695,18 @@ async fn as_of_keeps_the_cash_line_when_the_balance_is_nothing() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 100_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_withdrawal(&account.id, "2024-02-01".to_string(), 100_000_000, None)
+        .record_withdrawal(&account.id, day("2024-02-01"), 100_000_000, None)
         .await
         .unwrap();
 
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-03-01"))
+        .get_account_details(&account.id, Some(day("2024-03-01")))
         .await
         .unwrap();
     assert_eq!(resp.holdings.len(), 1);
@@ -3727,7 +3729,7 @@ async fn as_of_has_no_cash_line_without_a_cash_asset() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-03-01"))
+        .get_account_details(&account.id, Some(day("2024-03-01")))
         .await
         .unwrap();
     assert!(resp.holdings.is_empty());
@@ -3746,7 +3748,7 @@ async fn as_of_excludes_dividends_after_the_date() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Payer Co", "EUR").await;
@@ -3754,7 +3756,7 @@ async fn as_of_excludes_dividends_after_the_date() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3769,7 +3771,7 @@ async fn as_of_excludes_dividends_after_the_date() {
         .record_dividend(
             &account.id,
             stock.clone(),
-            "2024-09-01".to_string(),
+            day("2024-09-01"),
             3_000_000,
             1_000_000,
             None,
@@ -3780,7 +3782,7 @@ async fn as_of_excludes_dividends_after_the_date() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-06-01"))
+        .get_account_details(&account.id, Some(day("2024-06-01")))
         .await
         .unwrap();
     let row = resp
@@ -3925,14 +3927,14 @@ async fn fee_053_holding_detail_management_fees_sums_fee_value() {
     // The fee value = 1 × 10 = 10_000_000 micros.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 10_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(100_000_000), // 100 units
             10_000_000,                // 10.00
             1_000_000,
@@ -3948,7 +3950,7 @@ async fn fee_053_holding_detail_management_fees_sums_fee_value() {
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            "2024-06-30".to_string(),
+            day("2024-06-30"),
             1_000_000, // 1%
             None,
         )
@@ -4018,14 +4020,14 @@ async fn fee_073_management_fees_converts_foreign_currency_via_fxr() {
     // Buy 100 units, then a 1% management fee removing 1 unit.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 10_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(100_000_000), // 100 units
             10_000_000,                // 10.00
             1_000_000,
@@ -4039,7 +4041,7 @@ async fn fee_073_management_fees_converts_foreign_currency_via_fxr() {
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            "2024-06-30".to_string(),
+            day("2024-06-30"),
             1_000_000, // 1% → removes 1 unit (1_000_000 micro-units)
             None,
         )
@@ -4109,14 +4111,14 @@ async fn fee_054_management_fees_is_zero_when_no_price_but_quantity_still_reduce
     // Buy 100 units @ 10, then a 1% management fee removing 1 unit.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 10_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(100_000_000), // 100 units
             10_000_000,                // 10.00
             1_000_000,
@@ -4130,7 +4132,7 @@ async fn fee_054_management_fees_is_zero_when_no_price_but_quantity_still_reduce
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            "2024-06-30".to_string(),
+            day("2024-06-30"),
             1_000_000, // 1% → removes 1 unit (1_000_000 micro-units)
             None,
         )
@@ -4198,14 +4200,14 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
     // Buy 100 units @ 10.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), 10_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-01"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(100_000_000), // 100 units
             10_000_000,                // 10.00
             1_000_000,
@@ -4221,7 +4223,7 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            "2024-06-30".to_string(),
+            day("2024-06-30"),
             1_000_000,
             None,
         )
@@ -4232,7 +4234,7 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            "2024-09-30".to_string(),
+            day("2024-09-30"),
             1_000_000,
             None,
         )
@@ -4254,7 +4256,7 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
     // As-of 2024-07-01: only the 2024-06-30 deduction counts.
     // Its fee value = 1 unit × 10.00 = 10_000_000 micros.
     let as_of_resp = uc
-        .get_account_details(&account.id, Some("2024-07-01"))
+        .get_account_details(&account.id, Some(day("2024-07-01")))
         .await
         .unwrap();
     let as_of_row = as_of_resp
@@ -4314,14 +4316,14 @@ async fn deposit_and_buy(
 ) {
     let total_amount = (quantity as i128 * unit_price as i128 / 1_000_000) as i64;
     account_svc
-        .record_deposit(account_id, date.to_string(), total_amount, None)
+        .record_deposit(account_id, day(date), total_amount, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             account_id,
             asset_id.to_string(),
-            date.to_string(),
+            day(date),
             from_surface(quantity),
             unit_price,
             1_000_000,
@@ -4472,12 +4474,17 @@ async fn period_performance_sell_inside_window_reduces_denominator() {
         .await
         .unwrap();
     // Sell 1 unit @ 110.00 on the first flow day → full-weight −110.00 flow.
-    let first_flow_day = PeriodWindowStarts::ending_at(today).one_year + chrono::Duration::days(1);
+    let first_flow_day = to_chrono(
+        PeriodWindowStarts::ending_at(from_chrono(today))
+            .one_year
+            .tomorrow()
+            .unwrap(),
+    );
     account_svc
         .sell_holding(
             &account.id,
             stock.clone(),
-            iso(first_flow_day),
+            day(&iso(first_flow_day)),
             from_surface(1_000_000),
             110_000_000,
             1_000_000,
@@ -4533,7 +4540,7 @@ async fn period_performance_dividend_adds_to_gain() {
         .record_dividend(
             &account.id,
             stock.clone(),
-            iso(today - chrono::Duration::days(30)),
+            day(&iso(today - chrono::Duration::days(30))),
             5_000_000,
             1_000_000,
             None,
@@ -4644,7 +4651,7 @@ async fn period_performance_cash_row_is_all_none() {
     account_svc
         .record_deposit(
             &account.id,
-            iso(today - chrono::Duration::days(500)),
+            day(&iso(today - chrono::Duration::days(500))),
             100_000_000,
             None,
         )
@@ -4743,7 +4750,7 @@ async fn period_performance_as_of_view_is_all_none() {
     let uc =
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc
-        .get_account_details(&account.id, Some("2024-06-01"))
+        .get_account_details(&account.id, Some(day("2024-06-01")))
         .await
         .unwrap();
     let holding = resp

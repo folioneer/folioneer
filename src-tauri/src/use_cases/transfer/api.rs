@@ -5,6 +5,7 @@ use super::error::TransferError;
 use super::orchestrator::{
     CashTransferEntry, CashTransferPreview, TransferFigures, TransferUseCase,
 };
+use crate::context::account::date_entered;
 use crate::context::account::{AccountError, TransactionView, TransferView};
 use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
@@ -104,7 +105,7 @@ pub async fn record_transfer(
         &dto.to_account_id,
         dto.asset_id,
         TransferFigures {
-            date: dto.date,
+            date: date_entered(&dto.date)?,
             quantity_sent: read_quantity(&dto.quantity_sent)?,
             quantity_received: read_quantity(&dto.quantity_received)?,
             exchange_rate: dto.exchange_rate,
@@ -125,7 +126,7 @@ pub async fn correct_transfer(
     uc.correct_transfer(
         &dto.transfer_id,
         TransferFigures {
-            date: dto.date,
+            date: date_entered(&dto.date)?,
             quantity_sent: read_quantity(&dto.quantity_sent)?,
             quantity_received: read_quantity(&dto.quantity_received)?,
             exchange_rate: dto.exchange_rate,
@@ -147,7 +148,7 @@ pub async fn record_cash_transfer(
         &dto.from_account_id,
         &dto.to_account_id,
         CashTransferEntry {
-            date: dto.date,
+            date: date_entered(&dto.date)?,
             amount: dto.amount_micros,
             exchange_rate: dto.exchange_rate,
             note: dto.note,
@@ -167,7 +168,7 @@ pub async fn correct_cash_transfer(
     uc.correct_cash_transfer(
         &dto.transfer_id,
         CashTransferEntry {
-            date: dto.date,
+            date: date_entered(&dto.date)?,
             amount: dto.amount_micros,
             exchange_rate: dto.exchange_rate,
             note: dto.note,
@@ -189,7 +190,7 @@ pub async fn preview_cash_transfer(
         &dto.from_account_id,
         &dto.to_account_id,
         CashTransferEntry {
-            date: dto.date,
+            date: date_entered(&dto.date)?,
             amount: dto.amount_micros,
             exchange_rate: dto.exchange_rate,
             note: dto.note,
@@ -209,7 +210,7 @@ pub async fn preview_cash_transfer_correction(
     uc.preview_cash_transfer_correction(
         &dto.transfer_id,
         CashTransferEntry {
-            date: dto.date,
+            date: date_entered(&dto.date)?,
             amount: dto.amount_micros,
             exchange_rate: dto.exchange_rate,
             note: dto.note,
@@ -243,7 +244,7 @@ pub async fn get_transfer_rate(
     date: String,
 ) -> Result<Option<i64>, TransferError> {
     crate::in_portfolio!(switch, uc, transfer, |uc| {
-        uc.transfer_rate(&from_account_id, &to_account_id, &date)
+        uc.transfer_rate(&from_account_id, &to_account_id, date_entered(&date)?)
             .await
     })
 }

@@ -6,6 +6,7 @@ use crate::use_cases::transaction::shared::{
     find_account_by_name, marked_by_agent, refusal_from_account, refusal_from_lookup, told,
     Previewed, Recorded, Refusal,
 };
+use jiff::civil::Date;
 
 use super::CashUseCase;
 
@@ -15,7 +16,7 @@ pub struct CashAmount {
     /// The account's name as typed.
     pub account: String,
     /// The date, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// The amount in the account's currency (micro-units).
     pub amount: i64,
     /// Optional note.
@@ -38,12 +39,12 @@ impl CashUseCase {
         &self,
         cash: CashAmount,
         way: Cash,
-        today: &str,
+        today: Date,
     ) -> Result<Recorded, Refusal> {
         let account = find_account_by_name(&*self.account_service, &cash.account)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
-        let date = cash.date.unwrap_or_else(|| today.to_string());
+        let date = cash.date.unwrap_or(today);
         let recorded = match way {
             Cash::PaidIn => {
                 self.record_deposit(&account.id, date, cash.amount, cash.note)
@@ -71,20 +72,20 @@ impl CashUseCase {
         &self,
         cash: CashAmount,
         way: Cash,
-        today: &str,
+        today: Date,
     ) -> Result<Previewed, Refusal> {
         let account = find_account_by_name(&*self.account_service, &cash.account)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
-        let date = cash.date.unwrap_or_else(|| today.to_string());
+        let date = cash.date.unwrap_or(today);
         let op = match way {
             Cash::PaidIn => RecordingOp::Deposit {
-                date: date.clone(),
+                date,
                 amount: cash.amount,
                 note: cash.note,
             },
             Cash::TakenOut => RecordingOp::Withdrawal {
-                date: date.clone(),
+                date,
                 amount: cash.amount,
                 note: cash.note,
             },

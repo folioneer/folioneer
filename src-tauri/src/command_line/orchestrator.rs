@@ -1,6 +1,7 @@
 //! Running a command (CLI-011, CLI-012): the account and asset found by what the user
 //! typed, then recorded through the same use case the window calls.
 
+use jiff::civil::Date;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -174,7 +175,7 @@ impl CommandRunner {
     }
 
     /// CLI-029 — records a price through the core's recorder, as the owner's own.
-    pub async fn record_price(&self, price: PriceAt, today: &str) -> Outcome {
+    pub async fn record_price(&self, price: PriceAt, today: Date) -> Outcome {
         match self.holding.record_price_named(price, today).await {
             Ok(recorded) => Outcome::PriceRecorded {
                 price: recorded.price,
@@ -187,12 +188,12 @@ impl CommandRunner {
 
     /// Records a command through the core's recorder; `today` is the date used when the
     /// command gives none.
-    pub async fn run(&self, command: Recording, today: &str) -> Outcome {
+    pub async fn run(&self, command: Recording, today: Date) -> Outcome {
         recorded(self.holding.record_named(command, today).await)
     }
 
     /// CLI-027 — moves cash into or out of the account named; `today` as `run` takes it.
-    pub async fn run_cash(&self, cash: CashAmount, way: Cash, today: &str) -> Outcome {
+    pub async fn run_cash(&self, cash: CashAmount, way: Cash, today: Date) -> Outcome {
         recorded(self.cash.record_named(cash, way, today).await)
     }
 }

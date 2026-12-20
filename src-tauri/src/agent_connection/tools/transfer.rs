@@ -1,6 +1,7 @@
 //! AGT-065A — a transfer an agent records: a holding moved from one account to another at
 //! its cost (TRF), through the window's transfer and marked part by part.
 
+use jiff::civil::Date;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -15,7 +16,7 @@ use crate::use_cases::transfer::{
 };
 
 use super::{
-    as_json, figure, note, optional_text, portfolio_unreadable, quantity, required_quantity,
+    as_json, figure, note, optional_date, portfolio_unreadable, quantity, required_quantity,
     session_limit_reached, text, today, AgentTools, Granted, Refusal,
 };
 
@@ -24,7 +25,7 @@ struct TypedTransfer {
     from: String,
     to: String,
     asset: String,
-    date: Option<String>,
+    date: Option<Date>,
     quantity: i64,
     received: Option<i64>,
     rate: Option<i64>,
@@ -99,7 +100,7 @@ impl AgentTools {
     pub(super) async fn preview_transfer(&self, arguments: &Value) -> Result<Value, Refusal> {
         let typed = transfer_of(arguments)?;
         let (sending, receiving, figures) = self.named(typed).await?;
-        let date = figures.date.clone();
+        let date = figures.date;
         let previewed = self
             .transfer
             .preview_transfer(
@@ -113,7 +114,7 @@ impl AgentTools {
         let asset = sending.asset_reference.clone();
         let (sending, receiving) = (sending.into(), receiving.into());
         let mut answer =
-            previewed_on_both(self, previewed, &sending, &receiving, &date, false).await?;
+            previewed_on_both(self, previewed, &sending, &receiving, date, false).await?;
         if let Some(answer) = answer.as_object_mut() {
             answer.insert("asset".to_string(), Value::String(asset));
         }
@@ -174,7 +175,7 @@ pub(super) async fn previewed_on_both(
     previewed: TransferPreview,
     sending: &Side,
     receiving: &Side,
-    date: &str,
+    date: Date,
     keep_their_ids: bool,
 ) -> Result<Value, Refusal> {
     let shown: Vec<_> = previewed.parts.iter().map(TransactionView::from).collect();
@@ -220,7 +221,7 @@ fn transfer_of(arguments: &Value) -> Result<TypedTransfer, Refusal> {
         from: text(arguments, "from")?.to_string(),
         to: text(arguments, "to")?.to_string(),
         asset: text(arguments, "asset")?.to_string(),
-        date: optional_text(arguments, "date")?,
+        date: optional_date(arguments, "date")?,
         quantity: required_quantity(arguments, "quantity")?,
         received: quantity(arguments, "received")?,
         rate: figure(arguments, "rate")?,

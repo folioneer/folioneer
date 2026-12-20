@@ -9,13 +9,14 @@ use crate::context::account::{
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::core::cash::is_cash_asset;
+use crate::shared::domain::iso_date::{iso_text, to_chrono};
 use crate::use_cases::shared::performance_periods::{build_monthly, build_yearly, keep_rows_until};
 use crate::use_cases::shared::valuation::{
     end_value_as_of, holding_close_date_as_of, holding_end_value_as_of,
     holding_performance_for_span, holding_performance_for_span_windowed, load_priced_assets,
     load_rate_map, metric_for_span, metric_for_span_windowed, opening_balance_flow_value,
-    parse_date, position_held_as_of, position_transactions, share_exchange_flow_value,
-    PerformanceMetric, PricedAsset, RateMap, PERCENT_SCALE,
+    position_held_as_of, position_transactions, share_exchange_flow_value, PerformanceMetric,
+    PricedAsset, RateMap, PERCENT_SCALE,
 };
 use chrono::NaiveDate;
 use serde::Serialize;
@@ -128,12 +129,7 @@ pub(crate) async fn account_performance_series(
     // whatever the asset read.
     let ends_on = account
         .archived
-        .then(|| {
-            transactions
-                .iter()
-                .filter_map(|t| parse_date(&t.date))
-                .max()
-        })
+        .then(|| transactions.iter().map(|t| to_chrono(t.date)).max())
         .flatten();
     // PRF-080/081 — an asset scope narrows the whole computation to that one
     // asset's transactions; every downstream figure derives from this set.
@@ -144,11 +140,7 @@ pub(crate) async fn account_performance_series(
 
     // PRF-043 / PRF-081 — no transactions in scope means no data span and an
     // empty result.
-    let earliest_date = match transactions
-        .iter()
-        .filter_map(|t| parse_date(&t.date))
-        .min()
-    {
+    let earliest_date = match transactions.iter().map(|t| to_chrono(t.date)).min() {
         Some(date) => date,
         None => {
             return Ok(AccountPerformanceResponse {
@@ -237,7 +229,7 @@ pub(crate) fn lifetime_unavailable<'a>(
         Some(transaction) => LifetimeUnavailable::ZeroCostOpeningBalance {
             account_id: transaction.account_id.clone(),
             asset_id: transaction.asset_id.clone(),
-            date: transaction.date.clone(),
+            date: iso_text(transaction.date),
         },
         None => LifetimeUnavailable::NoInvestedCapital,
     })
@@ -273,11 +265,8 @@ fn period_bridge(
     let mut dividends: i128 = 0;
 
     for transaction in transactions {
-        let within = matches!(
-            parse_date(&transaction.date),
-            Some(date) if date >= period_start && date <= period_end
-        );
-        if !within {
+        let date = to_chrono(transaction.date);
+        if date < period_start || date > period_end {
             continue;
         }
         match transaction.transaction_type {
@@ -519,11 +508,8 @@ fn holding_period_bridge(
     let mut dividends: i128 = 0;
 
     for transaction in transactions {
-        let within = matches!(
-            parse_date(&transaction.date),
-            Some(date) if date >= period_start && date <= period_end
-        );
-        if !within {
+        let date = to_chrono(transaction.date);
+        if date < period_start || date > period_end {
             continue;
         }
         match transaction.transaction_type {

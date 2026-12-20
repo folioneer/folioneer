@@ -5,6 +5,10 @@
 //! `HoldingTransactionUseCase`, `TransferUseCase` — over real in-memory SQLite. No mocks
 //! (test-rules.md Tier 3). The portfolio is invented data.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CostBasisMethod, SqliteAccountRepository,
     SqliteHoldingRepository, SqliteTransactionRepository, Transaction, TransactionType,
@@ -115,7 +119,7 @@ async fn account(ctx: &Ctx, name: &str, country: Option<&str>, wrapper: Option<&
         .await
         .expect("account");
     ctx.cash
-        .record_deposit(&account.id, "2024-01-01".into(), micro(100_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(100_000), None)
         .await
         .expect("deposit");
     account.id
@@ -126,7 +130,7 @@ async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, u
         .buy_holding(
             account,
             asset.into(),
-            date.into(),
+            day(date),
             units(quantity),
             micro(unit_price),
             micro(1),
@@ -150,7 +154,7 @@ async fn sell(
         .sell_holding(
             account,
             asset.into(),
-            date.into(),
+            day(date),
             units(quantity),
             micro(unit_price),
             micro(1),
@@ -227,7 +231,7 @@ async fn cbm_022_a_sale_takes_the_oldest_lots_first() {
     assert_eq!(average_sale.realized_pnl, Some(micro(750)));
     let held = ctx
         .accounts
-        .holding_snapshot_as_of(&fifo, &acme, "2024-12-31")
+        .holding_snapshot_as_of(&fifo, &acme, day("2024-12-31"))
         .await
         .expect("snapshot");
     assert_eq!((held.quantity, held.average_price), (units(5), micro(200)));
@@ -241,11 +245,11 @@ async fn cbm_020_free_shares_and_a_split_keep_their_lots() {
     let fifo = account(&ctx, "Depot", Some("DE"), None).await;
     buy(&ctx, &fifo, &acme, "2024-02-01", 10, 100).await;
     ctx.recording
-        .record_free_shares(&fifo, acme.clone(), "2024-03-01".into(), units(10), None)
+        .record_free_shares(&fifo, acme.clone(), day("2024-03-01"), units(10), None)
         .await
         .expect("free shares");
     ctx.recording
-        .record_split(&fifo, acme.clone(), "2024-04-01".into(), micro(2), None)
+        .record_split(&fifo, acme.clone(), day("2024-04-01"), micro(2), None)
         .await
         .expect("split");
     // 40 units: the first 20 cost 1000, the 20 free ones nothing.
@@ -269,7 +273,7 @@ async fn transfer(
             to,
             asset.into(),
             TransferFigures {
-                date: date.into(),
+                date: day(date),
                 quantity_sent: units(quantity),
                 quantity_received: units(quantity),
                 exchange_rate: rate,
@@ -289,7 +293,15 @@ async fn lots(ctx: &Ctx, account: &str, asset: &str) -> Vec<(String, String, i64
         .expect("lots")
         .lots
         .into_iter()
-        .map(|l| (l.acquired_on, l.quantity, l.cost, l.remaining, l.free))
+        .map(|l| {
+            (
+                l.acquired_on.to_string(),
+                l.quantity,
+                l.cost,
+                l.remaining,
+                l.free,
+            )
+        })
         .collect()
 }
 
@@ -315,7 +327,7 @@ async fn cbm_024_a_transfer_carries_its_lots() {
     let to = account(&ctx, "Depot 2", Some("DE"), None).await;
     two_lots(&ctx, &from, &acme).await;
     ctx.recording
-        .record_free_shares(&from, acme.clone(), "2024-03-15".into(), units(2), None)
+        .record_free_shares(&from, acme.clone(), day("2024-03-15"), units(2), None)
         .await
         .expect("free shares");
     buy(&ctx, &to, &acme, "2024-02-15", 5, 300).await;
@@ -363,7 +375,7 @@ async fn cbm_024_a_fee_in_kind_leaves_before_the_lots_carried() {
             &to,
             acme.clone(),
             TransferFigures {
-                date: "2024-04-01".into(),
+                date: day("2024-04-01"),
                 quantity_sent: units(11),
                 quantity_received: units(10),
                 exchange_rate: None,
@@ -495,7 +507,7 @@ async fn cbm_030_a_change_of_method_recomputes_the_history() {
             &to,
             acme.clone(),
             TransferFigures {
-                date: "2024-05-01".into(),
+                date: day("2024-05-01"),
                 quantity_sent: units(15),
                 quantity_received: units(15),
                 exchange_rate: None,
@@ -536,7 +548,7 @@ async fn cbm_030_a_change_of_method_recomputes_the_history() {
         .expect("transfer in")
         .carried_lots
         .into_iter()
-        .map(|l| (l.acquired_on, l.quantity, l.cost))
+        .map(|l| (l.acquired_on.to_string(), l.quantity, l.cost))
         .collect();
     assert_eq!(
         carried,
@@ -682,19 +694,19 @@ async fn cbm_034_a_holdings_lots_are_read() {
     for account in [&fifo, &average] {
         two_lots(&ctx, account, &acme).await;
         ctx.recording
-            .record_free_shares(account, acme.clone(), "2024-03-15".into(), units(2), None)
+            .record_free_shares(account, acme.clone(), day("2024-03-15"), units(2), None)
             .await
             .expect("free shares");
         sell(&ctx, account, &acme, "2024-04-01", 12, 200).await;
     }
     let lots = ctx.accounts.holding_lots(&fifo, &acme).await.expect("lots");
     assert_eq!(lots.method, CostBasisMethod::Fifo);
-    let seen: Vec<(&str, &str, i64, &str, bool)> = lots
+    let seen: Vec<(String, &str, i64, &str, bool)> = lots
         .lots
         .iter()
         .map(|l| {
             (
-                l.acquired_on.as_str(),
+                l.acquired_on.to_string(),
                 l.quantity.as_str(),
                 l.cost,
                 l.remaining.as_str(),
@@ -705,9 +717,9 @@ async fn cbm_034_a_holdings_lots_are_read() {
     assert_eq!(
         seen,
         [
-            ("2024-02-01", "10", micro(1_000), "0", false),
-            ("2024-03-01", "10", micro(2_000), "8", false),
-            ("2024-03-15", "2", 0, "2", true),
+            ("2024-02-01".to_string(), "10", micro(1_000), "0", false),
+            ("2024-03-01".to_string(), "10", micro(2_000), "8", false),
+            ("2024-03-15".to_string(), "2", 0, "2", true),
         ]
     );
     // CBM-034A — the cash line and an asset never held read no lot.

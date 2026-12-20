@@ -3,6 +3,7 @@ use async_trait::async_trait;
 use sqlx::{Pool, Sqlite, SqliteConnection};
 use std::str::FromStr;
 
+use super::date_in_row;
 use crate::context::account::domain::{
     AgentRecording, CarriedLot, SessionRecording, Transaction, TransactionRepository,
     TransactionType, WriteOffReason,
@@ -78,7 +79,7 @@ impl TryFrom<TransactionRow> for Transaction {
             row.account_id,
             row.asset_id,
             transaction_type,
-            row.date,
+            date_in_row(&row.date)?,
             row.quantity,
             row.unit_price,
             row.exchange_rate,
@@ -360,6 +361,7 @@ pub(super) async fn insert_transaction(
     let tx_type = tx.transaction_type.to_string();
     let write_off_reason = tx.write_off_reason.map(|reason| reason.to_string());
     let carried_lots = carried_lots_text(&tx.carried_lots)?;
+    let date = crate::shared::domain::iso_date::iso_text(tx.date);
     sqlx::query!(
         r#"INSERT INTO transactions (id, account_id, asset_id, transaction_type, date, quantity,
                unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at,
@@ -370,7 +372,7 @@ pub(super) async fn insert_transaction(
         tx.account_id,
         tx.asset_id,
         tx_type,
-        tx.date,
+        date,
         tx.quantity,
         tx.unit_price,
         tx.exchange_rate,
@@ -404,6 +406,7 @@ pub(super) async fn update_transaction(
     let tx_type = tx.transaction_type.to_string();
     let write_off_reason = tx.write_off_reason.map(|reason| reason.to_string());
     let carried_lots = carried_lots_text(&tx.carried_lots)?;
+    let date = crate::shared::domain::iso_date::iso_text(tx.date);
     // created_at is immutable after creation (SEL-024)
     sqlx::query!(
         r#"UPDATE transactions SET account_id = ?, asset_id = ?, transaction_type = ?,
@@ -416,7 +419,7 @@ pub(super) async fn update_transaction(
         tx.account_id,
         tx.asset_id,
         tx_type,
-        tx.date,
+        date,
         tx.quantity,
         tx.unit_price,
         tx.exchange_rate,

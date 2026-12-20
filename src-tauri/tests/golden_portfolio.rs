@@ -19,6 +19,10 @@
 //! figure in its entry's Done when and regenerates the file:
 //!
 //!     GOLDEN_UPDATE=1 cargo test --test golden_portfolio
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use std::sync::Arc;
 
 use folioneer_lib::context::account::{
@@ -243,14 +247,14 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         .expect("main account")
         .id;
     account_service
-        .record_deposit(&main_eur, "2024-01-02".into(), micro(20_000), None)
+        .record_deposit(&main_eur, day("2024-01-02"), micro(20_000), None)
         .await
         .expect("deposit");
     account_service
         .buy_holding(
             &main_eur,
             alpha.clone(),
-            "2024-01-15".into(),
+            day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(50)),
             micro(100),
             micro(1),
@@ -264,7 +268,7 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         .buy_holding(
             &main_eur,
             gamma.clone(),
-            "2024-02-10".into(),
+            day("2024-02-10"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(8)),
             micro(200),
             micro(1),
@@ -279,7 +283,7 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         .buy_holding(
             &main_eur,
             beta.clone(),
-            "2024-04-08".into(),
+            day("2024-04-08"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(140),
             price(0.90),
@@ -293,7 +297,7 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         .record_dividend(
             &main_eur,
             alpha.clone(),
-            "2024-06-14".into(),
+            day("2024-06-14"),
             price(75.5),
             micro(1),
             None,
@@ -304,27 +308,21 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         .record_free_shares(
             &main_eur,
             alpha.clone(),
-            "2024-09-02".into(),
+            day("2024-09-02"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             None,
         )
         .await
         .expect("free shares");
     account_service
-        .record_split(
-            &main_eur,
-            gamma.clone(),
-            "2025-02-03".into(),
-            micro(2),
-            None,
-        )
+        .record_split(&main_eur, gamma.clone(), day("2025-02-03"), micro(2), None)
         .await
         .expect("split");
     account_service
         .sell_holding(
             &main_eur,
             alpha.clone(),
-            "2025-03-11".into(),
+            day("2025-03-11"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(120),
             micro(1),
@@ -335,13 +333,7 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         .await
         .expect("sell alpha");
     account_service
-        .record_management_fee(
-            &main_eur,
-            alpha.clone(),
-            "2025-06-30".into(),
-            micro(1),
-            None,
-        )
+        .record_management_fee(&main_eur, alpha.clone(), day("2025-06-30"), micro(1), None)
         .await
         .expect("one-off fee");
 
@@ -352,14 +344,14 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         .expect("growth account")
         .id;
     account_service
-        .record_deposit(&growth_usd, "2024-03-01".into(), micro(8_000), None)
+        .record_deposit(&growth_usd, day("2024-03-01"), micro(8_000), None)
         .await
         .expect("deposit usd");
     account_service
         .buy_holding(
             &growth_usd,
             beta.clone(),
-            "2024-03-05".into(),
+            day("2024-03-05"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(20)),
             micro(140),
             micro(1),
@@ -375,8 +367,8 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
             beta.clone(),
             price(1.2),
             FeeFrequency::Monthly,
-            "2024-06-01".into(),
-            Some("2024-12-31".into()),
+            day("2024-06-01"),
+            Some(day("2024-12-31")),
         )
         .await
         .expect("fee schedule");
@@ -388,7 +380,7 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         .sell_holding(
             &growth_usd,
             beta.clone(),
-            "2025-08-20".into(),
+            day("2025-08-20"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             micro(130),
             micro(1),
@@ -530,7 +522,7 @@ async fn figures(p: &Portfolio) -> Value {
     let mut actual = Map::new();
     for (label, id) in [("main_eur", &p.main_eur), ("growth_usd", &p.growth_usd)] {
         let view = details
-            .get_account_details(id, Some(AS_OF))
+            .get_account_details(id, Some(day(AS_OF)))
             .await
             .expect("details");
         actual.insert(
@@ -735,15 +727,15 @@ async fn the_account_page_the_performance_and_the_price_movement_agree_on_value(
                 if year > LAST_PINNED_YEAR {
                     continue;
                 }
-                let day = last_day(year, period["month"].as_i64());
+                let end = last_day(year, period["month"].as_i64());
                 let page = details
-                    .get_account_details(id, Some(&day))
+                    .get_account_details(id, Some(day(&end)))
                     .await
                     .expect("details");
                 assert_eq!(
                     Some(page.total_global_value),
                     period["end_value"].as_i64(),
-                    "value as of {day}"
+                    "value as of {end}"
                 );
                 compared += 1;
             }

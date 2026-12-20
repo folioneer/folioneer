@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 fn row(since_pct: Option<i64>) -> PerformancePeriod {
@@ -27,7 +28,7 @@ fn opening(id: &str, asset: &str, date: &str, total: i64) -> Transaction {
         "acc-1".to_string(),
         asset.to_string(),
         TransactionType::OpeningBalance,
-        date.to_string(),
+        day(date),
         from_surface(1_000_000),
         0,
         1_000_000,

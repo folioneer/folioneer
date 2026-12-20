@@ -91,15 +91,12 @@ pub(crate) async fn run_in(data_dir: &Path, command: Command, json: bool) -> Pri
     // No event bus: nothing listens (CLI-031).
     let container = AppContainer::for_headless(database.pool);
     let runner = CommandRunner::new(container.account_service, container.asset_service);
-    let today = chrono::Local::now()
-        .date_naive()
-        .format("%Y-%m-%d")
-        .to_string();
+    let today = jiff::ZonedDateTime::now().date();
     let outcome = match writing {
-        Writing::Record(recording) => runner.run(recording, &today).await,
-        Writing::Cash(cash, way) => runner.run_cash(cash, way, &today).await,
+        Writing::Record(recording) => runner.run(recording, today).await,
+        Writing::Cash(cash, way) => runner.run_cash(cash, way, today).await,
         Writing::AddAsset(named) => runner.add_asset(named).await,
-        Writing::Price(price) => runner.record_price(price, &today).await,
+        Writing::Price(price) => runner.record_price(price, today).await,
     };
     render(&outcome, json)
 }

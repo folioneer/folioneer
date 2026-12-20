@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::use_cases::transaction::management_fee::ManagementFee;
 
-use super::{figure, note, optional_text, quantity, text, AgentTools, Granted, Refusal};
+use super::{figure, note, optional_date, quantity, text, AgentTools, Granted, Refusal};
 
 /// AGT-066 — a management fee, read as its tool reads it.
 fn fee_of(arguments: &Value) -> Result<ManagementFee, Refusal> {
@@ -19,7 +19,7 @@ fn fee_of(arguments: &Value) -> Result<ManagementFee, Refusal> {
     Ok(ManagementFee {
         account: text(arguments, "account")?.to_string(),
         asset: text(arguments, "asset")?.to_string(),
-        date: optional_text(arguments, "date")?,
+        date: optional_date(arguments, "date")?,
         percent,
         resulting_quantity,
         note: note(arguments)?,
@@ -36,7 +36,7 @@ impl AgentTools {
         let asked = fee_of(arguments)?;
         let fees = Arc::clone(&self.management_fee);
         self.record_marked(granted, move |today, mark| async move {
-            let recorded = fees.record_named(asked, &today).await?;
+            let recorded = fees.record_named(asked, today).await?;
             fees.mark_by_agent(recorded, &mark).await
         })
         .await

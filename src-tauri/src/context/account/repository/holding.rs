@@ -2,6 +2,7 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::{Pool, Sqlite};
 
+use super::date_in_row;
 use crate::context::account::domain::{Holding, HoldingRepository};
 
 #[derive(sqlx::FromRow)]
@@ -15,17 +16,19 @@ struct HoldingRow {
     last_sold_date: Option<String>,
 }
 
-impl From<HoldingRow> for Holding {
-    fn from(row: HoldingRow) -> Self {
-        Holding::restore(
+impl TryFrom<HoldingRow> for Holding {
+    type Error = anyhow::Error;
+
+    fn try_from(row: HoldingRow) -> Result<Self> {
+        Ok(Holding::restore(
             row.id,
             row.account_id,
             row.asset_id,
             row.quantity,
             row.average_price,
             row.total_realized_pnl,
-            row.last_sold_date,
-        )
+            row.last_sold_date.as_deref().map(date_in_row).transpose()?,
+        ))
     }
 }
 
@@ -54,7 +57,7 @@ impl HoldingRepository for SqliteHoldingRepository {
         .await
         .with_context(|| format!("Failed to fetch holdings for account {}", account_id))?;
 
-        Ok(rows.into_iter().map(Holding::from).collect())
+        rows.into_iter().map(Holding::try_from).collect()
     }
 
     async fn get_by_account_asset(
@@ -77,10 +80,13 @@ impl HoldingRepository for SqliteHoldingRepository {
             )
         })?;
 
-        Ok(row.map(Holding::from))
+        row.map(Holding::try_from).transpose()
     }
 
     async fn upsert(&self, holding: Holding) -> Result<Holding> {
+        let last_sold_date = holding
+            .last_sold_date
+            .map(crate::shared::domain::iso_date::iso_text);
         sqlx::query!(
             r#"INSERT INTO holdings (id, account_id, asset_id, quantity, average_price, total_realized_pnl, last_sold_date)
                VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -95,7 +101,7 @@ impl HoldingRepository for SqliteHoldingRepository {
             holding.quantity,
             holding.average_price,
             holding.total_realized_pnl,
-            holding.last_sold_date
+            last_sold_date
         )
         .execute(&self.pool)
         .await

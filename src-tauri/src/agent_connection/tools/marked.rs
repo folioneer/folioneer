@@ -1,6 +1,7 @@
 //! AGT-044 / AGT-049 — a recording an agent named, through the rules of the window and
 //! marked with the agent and its session.
 
+use jiff::civil::Date;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -26,7 +27,7 @@ impl AgentTools {
         let recorder = Arc::clone(&self.recorder);
         self.record_marked(granted, move |today, mark| async move {
             recorder
-                .record_named_by_agent(recording, &today, &mark)
+                .record_named_by_agent(recording, today, &mark)
                 .await
         })
         .await
@@ -40,7 +41,7 @@ impl AgentTools {
         run: F,
     ) -> Result<Value, Refusal>
     where
-        F: FnOnce(String, AgentRecording) -> Fut,
+        F: FnOnce(Date, AgentRecording) -> Fut,
         Fut: std::future::Future<Output = Result<Recorded, RecordingRefusal>> + Send + 'static,
     {
         if !granted.may_record_one_more() {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 fn units(n: i64) -> i64 {
@@ -11,7 +12,7 @@ fn row(id: &str, kind: TransactionType, date: &str, quantity: i64, total: i64) -
         "acc".into(),
         "asset".into(),
         kind,
-        date.into(),
+        day(date),
         quantity,
         0,
         1_000_000,
@@ -25,7 +26,7 @@ fn row(id: &str, kind: TransactionType, date: &str, quantity: i64, total: i64) -
 
 fn lot(date: &str, quantity: i64, cost: i64) -> CarriedLot {
     CarriedLot {
-        acquired_on: date.into(),
+        acquired_on: day(date),
         quantity,
         cost,
         free: false,
@@ -66,18 +67,18 @@ fn exp_026a_a_lot_a_transfer_in_brought_keeps_its_date() {
     assert_eq!(
         dates(transfer_in().with_carried_lots(carried.clone())),
         [
-            ("2024-02-01".to_string(), units(10), 1_000),
-            ("2024-03-01".to_string(), units(2), 400),
+            (day("2024-02-01"), units(10), 1_000),
+            (day("2024-03-01"), units(2), 400),
         ]
     );
     assert_eq!(
         dates(transfer_in()),
-        [("2024-04-01".to_string(), units(12), 1_600)]
+        [(day("2024-04-01"), units(12), 1_600)]
     );
     let short = vec![lot("2024-02-01", units(10), 1_000)];
     assert_eq!(
         dates(transfer_in().with_carried_lots(short)),
-        [("2024-04-01".to_string(), units(12), 1_600)]
+        [(day("2024-04-01"), units(12), 1_600)]
     );
 }
 

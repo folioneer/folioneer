@@ -3,6 +3,7 @@
 
 use super::super::journal::CashEffect;
 use super::*;
+use jiff::civil::Date;
 
 /// IMP-035A — a debit a day's recordings left in the ledger, as the day's cash judges it.
 #[derive(Debug, Clone)]
@@ -26,7 +27,7 @@ pub enum CashRuling {
 
 /// A cash movement as the replay orders it (CSH-082).
 struct CashStep<'a> {
-    date: &'a str,
+    date: Date,
     /// Whether it takes cash out: a day's credits come first.
     out: bool,
     /// When it was entered; empty for a credit that is only supposed, which no order needs.
@@ -74,7 +75,7 @@ impl Account {
     /// before it the cash covered and the deposits added for them. One the cash does not
     /// cover takes on `date`, the day, the smallest deposit that covers it when one may be
     /// added for it, and is refused otherwise (CSH-080); one it covers has no ruling.
-    pub fn rule_day_debits(&self, date: &str, debits: &[DayDebit]) -> Vec<Option<CashRuling>> {
+    pub fn rule_day_debits(&self, date: Date, debits: &[DayDebit]) -> Vec<Option<CashRuling>> {
         let mut rulings = Vec::with_capacity(debits.len());
         let mut refused: Vec<String> = Vec::new();
         let mut added: i64 = 0;
@@ -194,7 +195,7 @@ impl Account {
         &self,
         invariants: Invariants,
         left_out: &[String],
-        added: Option<(&str, i64)>,
+        added: Option<(Date, i64)>,
     ) -> Result<i64, AccountError> {
         // Every transaction that moves cash, `cash_effect` alone saying which, in date order
         // and within a day the credits before the debits, each group in the order entered
@@ -206,7 +207,7 @@ impl Account {
             .map(|transaction| (transaction, Self::cash_effect(transaction)))
             .filter(|(_, effect)| !matches!(effect, CashEffect::None))
             .map(|(transaction, effect)| CashStep {
-                date: &transaction.date,
+                date: transaction.date,
                 out: matches!(effect, CashEffect::Out(_)),
                 entered: &transaction.created_at,
                 effect,
@@ -332,14 +333,13 @@ impl Account {
     }
 
     /// Cash balance as of `as_of_date` (inclusive), reconstructed from the cash effect of
-    /// each transaction (`cash_effect`). ISO `YYYY-MM-DD` dates compare lexicographically,
-    /// so a string cut-off matches the chronological one. Clamped at 0. A read-only
+    /// each transaction (`cash_effect`).  Clamped at 0. A read-only
     /// valuation over already-validated history, mirroring the placement of
     /// `reconstruct_holding_as_of`.
-    pub(crate) fn cash_balance_as_of(transactions: &[Transaction], as_of_date: &str) -> i64 {
+    pub(crate) fn cash_balance_as_of(transactions: &[Transaction], as_of_date: Date) -> i64 {
         let mut balance: i128 = 0;
         for transaction in transactions {
-            if transaction.date.as_str() > as_of_date {
+            if transaction.date > as_of_date {
                 continue;
             }
             balance += Self::cash_effect(transaction).signed() as i128;
@@ -369,7 +369,7 @@ impl Account {
     /// directly, call `Transaction::new_deposit` instead of this helper.
     pub(crate) fn record_deposit(
         &mut self,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError> {
@@ -383,7 +383,7 @@ impl Account {
     /// `record_deposit` for the panic-on-invalid-input contract.
     pub(crate) fn record_withdrawal(
         &mut self,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError> {

@@ -4,6 +4,10 @@
 //! AssetService → real in-memory SQLite. Covers happy-path end-to-end and the
 //! AccountNotFound error propagation path (PRF-016, PRF-027).
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
@@ -84,7 +88,7 @@ async fn get_account_performance_deposit_end_to_end() {
         .await
         .unwrap();
     ctx.account_service
-        .record_deposit(&account.id, "2024-06-01".to_string(), 2_000_000_000, None)
+        .record_deposit(&account.id, day("2024-06-01"), 2_000_000_000, None)
         .await
         .unwrap();
     let resp: AccountPerformanceResponse = ctx
@@ -169,14 +173,14 @@ async fn get_account_performance_priced_stock_included_in_end_value() {
         .unwrap();
     // Deposit 3000 EUR; buy 2 units at 1000 EUR each → cash residual = 1000 EUR
     ctx.account_service
-        .record_deposit(&account.id, "2024-01-02".to_string(), 3_000_000_000, None)
+        .record_deposit(&account.id, day("2024-01-02"), 3_000_000_000, None)
         .await
         .unwrap();
     ctx.account_service
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            "2024-01-10".to_string(),
+            day("2024-01-10"),
             folioneer_lib::shared::domain::quantity::from_surface(2_000_000),
             1_000_000_000,
             1_000_000,
@@ -262,7 +266,7 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
         .open_holding(
             &account.id,
             stock.id.clone(),
-            "2019-01-02".to_string(),
+            day("2019-01-02"),
             folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
             0,
         )
@@ -277,7 +281,7 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
         .sell_holding(
             &account.id,
             stock.id.clone(),
-            "2019-01-10".to_string(),
+            day("2019-01-10"),
             folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
             100_000_000,
             1_000_000,
@@ -288,12 +292,12 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
         .await
         .unwrap();
     ctx.account_service
-        .record_withdrawal(&account.id, "2019-02-01".to_string(), 1_000_000_000, None)
+        .record_withdrawal(&account.id, day("2019-02-01"), 1_000_000_000, None)
         .await
         .unwrap();
     // Fresh capital the following year.
     ctx.account_service
-        .record_deposit(&account.id, "2020-06-01".to_string(), 500_000_000, None)
+        .record_deposit(&account.id, day("2020-06-01"), 500_000_000, None)
         .await
         .unwrap();
 
@@ -339,7 +343,7 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
         .correct_transaction(
             &account.id,
             &opening.id,
-            "2019-01-02".to_string(),
+            day("2019-01-02"),
             folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
             100_000_000,
             1_000_000,
@@ -417,7 +421,7 @@ async fn prf_022a_an_unpriced_holding_is_worth_its_cost() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2023-03-01".to_string(),
+            day("2023-03-01"),
             one,
             13_000_000_000,
         )
@@ -449,14 +453,14 @@ async fn prf_022a_an_unpriced_holding_is_worth_its_cost() {
 
     // A purchase at 14 000 adds its cost: 13 000 + 14 000, the first unit not revalued.
     ctx.account_service
-        .record_deposit(&account.id, "2024-06-01".to_string(), 14_000_000_000, None)
+        .record_deposit(&account.id, day("2024-06-01"), 14_000_000_000, None)
         .await
         .unwrap();
     ctx.account_service
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             one,
             14_000_000_000,
             1_000_000,
@@ -484,7 +488,7 @@ async fn prf_022a_an_unpriced_holding_is_worth_its_cost() {
         .sell_holding(
             &account.id,
             asset.id.clone(),
-            "2024-09-01".to_string(),
+            day("2024-09-01"),
             one,
             20_000_000_000,
             1_000_000,

@@ -2,7 +2,7 @@
 #![allow(clippy::unreachable)]
 
 use super::orchestrator::{AccountDetailsResponse, AccountDetailsUseCase};
-use crate::context::account::AccountError;
+use crate::context::account::{date_entered, AccountError};
 use crate::demo::PortfolioSwitch;
 use std::sync::Arc;
 use tauri::State;
@@ -19,10 +19,9 @@ pub async fn get_account_details(
     account_id: String,
     as_of_date: Option<String>,
 ) -> Result<AccountDetailsResponse, AccountError> {
+    let as_of_date = as_of_date.as_deref().map(date_entered).transpose()?;
     crate::in_portfolio!(switch, state, account_details, |state| {
-        state
-            .get_account_details(&account_id, as_of_date.as_deref())
-            .await
+        state.get_account_details(&account_id, as_of_date).await
     })
 }
 
@@ -37,7 +36,7 @@ pub async fn add_split_mark(
     asset_id: String,
     date: String,
 ) -> Result<(), AccountError> {
-    let date: jiff::civil::Date = date.parse().map_err(|_| AccountError::InvalidDate)?;
+    let date = date_entered(&date)?;
     crate::in_portfolio!(switch, state, account_details, |state| {
         state.add_split_mark(&account_id, &asset_id, date).await
     })
@@ -54,7 +53,7 @@ pub async fn remove_split_mark(
     asset_id: String,
     date: String,
 ) -> Result<(), AccountError> {
-    let date: jiff::civil::Date = date.parse().map_err(|_| AccountError::InvalidDate)?;
+    let date = date_entered(&date)?;
     crate::in_portfolio!(switch, state, account_details, |state| {
         state.remove_split_mark(&account_id, &asset_id, date).await
     })

@@ -1,6 +1,7 @@
 //! The account journal (TXL-060): every transaction of an account in date order, each
 //! with the cash it took out or brought in and the account's cash balance after it.
 
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::{HashMap, HashSet};
@@ -85,7 +86,8 @@ pub struct JournalOperation {
     /// Its first line's asset.
     pub asset_id: String,
     /// Its first line's date.
-    pub date: String,
+    #[specta(type = String)]
+    pub date: Date,
     /// SHX-052A — its first line is a part of a spin-off.
     pub spin_off: bool,
 }
@@ -149,7 +151,7 @@ impl AccountJournal {
                     lines: 1,
                     transaction_type: line.transaction_type,
                     asset_id: line.asset_id.clone(),
-                    date: line.date.clone(),
+                    date: line.date,
                     spin_off: spin_off_part(line),
                 });
         }
@@ -236,6 +238,7 @@ impl JournalFilter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
 
     // FRA-052 — a line whose group holds several lines names that operation from its first
     // line; a line alone, or alone in its group, names none.
@@ -246,7 +249,7 @@ mod tests {
                 "acc".into(),
                 "dlt".into(),
                 kind,
-                date.into(),
+                day(date),
                 40_000_000,
                 45_500_000,
                 1_000_000,
@@ -285,7 +288,7 @@ mod tests {
             lines: 2,
             transaction_type: TransactionType::Purchase,
             asset_id: "dlt".into(),
-            date: "2026-06-15".into(),
+            date: day("2026-06-15"),
             spin_off: false,
         };
         assert_eq!(operation("fraction"), Some(shared.clone()));
@@ -316,7 +319,7 @@ mod tests {
                 asset_received_id: "new".into(),
                 given_currency: "EUR".into(),
                 received_currency: "EUR".into(),
-                date: "2024-06-01".into(),
+                date: day("2024-06-01"),
                 quantity_given: if spin_off { 0 } else { 1_000_000_000 },
                 quantity_received: 400_000_000,
                 cash_paid: None,
@@ -351,7 +354,7 @@ mod tests {
             asset_received_id: "new".into(),
             given_currency: "EUR".into(),
             received_currency: "EUR".into(),
-            date: "2024-06-01".into(),
+            date: day("2024-06-01"),
             quantity_given: if spin_off { 0 } else { 1_000_000_000 },
             quantity_received: 400_000_000,
             cash_paid: None,
@@ -381,7 +384,7 @@ mod tests {
             asset_received_id: "new".into(),
             given_currency: "EUR".into(),
             received_currency: "EUR".into(),
-            date: "2024-06-01".into(),
+            date: day("2024-06-01"),
             quantity_given: 1_000_000_000,
             quantity_received: 400_000_000,
             cash_paid: Some((100_000_000, 1_000_000)),
@@ -452,7 +455,7 @@ mod tests {
             "account-1".to_string(),
             asset_id.to_string(),
             kind,
-            date.to_string(),
+            day(date),
             crate::shared::domain::quantity::stored_for(asset_id, quantity),
             0,
             M,

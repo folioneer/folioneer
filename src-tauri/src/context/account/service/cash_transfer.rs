@@ -302,7 +302,7 @@ fn stage_cash_received(
             account.id.clone(),
             account.cash_asset_id(),
             kind,
-            date.clone(),
+            date,
             amount,
             exchange_rate,
             note.clone(),

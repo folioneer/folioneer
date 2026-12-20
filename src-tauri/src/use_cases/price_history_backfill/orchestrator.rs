@@ -3,6 +3,7 @@
 //! closes in consecutive windows, and hands them to the asset service, which
 //! records them on the dates that carry no price.
 
+use crate::shared::domain::iso_date::iso_text;
 use std::sync::Arc;
 
 use chrono::{Duration, NaiveDate};
@@ -139,7 +140,7 @@ impl PriceHistoryBackfillUseCase {
             .iter()
             .filter(|transaction| transaction.asset_id == asset_id)
             .filter_map(|transaction| {
-                NaiveDate::parse_from_str(&transaction.date, "%Y-%m-%d").ok()
+                NaiveDate::parse_from_str(&iso_text(transaction.date), "%Y-%m-%d").ok()
             });
         let first = dates
             .next()
@@ -225,6 +226,7 @@ mod tests {
         SYSTEM_CATEGORY_ID,
     };
     use crate::core::cash::system_cash_asset_id;
+    use crate::shared::domain::iso_date::day;
     use crate::shared::domain::quantity::from_surface;
 
     const ACCOUNT: &str = "acc-1";
@@ -275,7 +277,7 @@ mod tests {
             ACCOUNT.to_string(),
             asset_id.to_string(),
             TransactionType::Purchase,
-            date.to_string(),
+            day(date),
             from_surface(1_000_000),
             50_000_000,
             1_000_000,

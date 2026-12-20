@@ -1,5 +1,3 @@
-use chrono::NaiveDate;
-
 use super::error::TransferError;
 use super::orchestrator::TransferUseCase;
 use super::replacement::ReplacementError;
@@ -43,21 +41,14 @@ impl TwoSteps {
         if withdrawal.account_id == deposit.account_id {
             return Err("the withdrawal and the deposit are in one account: a transfer moves cash to another".to_string());
         }
-        let day = |t: &Transaction| NaiveDate::parse_from_str(&t.date, "%Y-%m-%d").ok();
-        let days_apart = day(&deposit)
-            .zip(day(&withdrawal))
-            .map(|(deposit, withdrawal)| (deposit - withdrawal).num_days());
-        match days_apart {
-            Some(days) if days < 0 => {
-                return Err("the deposit is dated before the withdrawal".to_string())
-            }
-            Some(days) if days > MOST_DAYS_APART => {
-                return Err(format!(
-                    "the deposit is more than {MOST_DAYS_APART} days after the withdrawal"
-                ))
-            }
-            Some(_) => {}
-            None => return Err("the withdrawal or the deposit has no readable date".to_string()),
+        let days_apart = i64::from((deposit.date - withdrawal.date).get_days());
+        if days_apart < 0 {
+            return Err("the deposit is dated before the withdrawal".to_string());
+        }
+        if days_apart > MOST_DAYS_APART {
+            return Err(format!(
+                "the deposit is more than {MOST_DAYS_APART} days after the withdrawal"
+            ));
         }
         Ok(Self {
             withdrawal,
@@ -170,7 +161,7 @@ impl TransferUseCase {
             .transfer_rate(
                 &steps.withdrawal.account_id,
                 &steps.deposit.account_id,
-                &steps.deposit.date,
+                steps.deposit.date,
             )
             .await?;
         if let Some(reference) = reference {
@@ -189,7 +180,7 @@ impl TransferUseCase {
 /// withdrawal's amount sent, at `exchange_rate`, with no note.
 fn figures_of(steps: &TwoSteps, exchange_rate: i64) -> CashTransferFigures {
     CashTransferFigures {
-        date: steps.deposit.date.clone(),
+        date: steps.deposit.date,
         amount: steps.withdrawal.total_amount,
         exchange_rate,
         note: None,

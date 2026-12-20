@@ -5,9 +5,10 @@
 //! (AGT-071), and its prices over a period, one page at a time (AGT-075). The lots of the
 //! holding named (AGT-076).
 
+use crate::shared::domain::iso_date::iso_text;
+use crate::shared::domain::iso_date::stored_date;
+use jiff::civil::Date;
 use std::collections::HashMap;
-
-use chrono::NaiveDate;
 
 use crate::context::account::{
     AgentRecording, HoldingLots, JournalFilter, TransactionType, TransactionView,
@@ -88,7 +89,7 @@ pub struct PriceRead {
     /// The asset named.
     pub asset: Asset,
     /// The date the price was asked for.
-    pub date: String,
+    pub date: Date,
     /// The price on that date or the closest earlier one; `None` when the asset has no
     /// price up to that date.
     pub price: Option<AssetPrice>,
@@ -198,11 +199,8 @@ impl HoldingTransactionUseCase {
             .rows
             .into_iter()
             .filter(|row| {
-                from.as_deref()
-                    .is_none_or(|from| row.transaction.date.as_str() >= from)
-                    && to
-                        .as_deref()
-                        .is_none_or(|to| row.transaction.date.as_str() <= to)
+                from.is_none_or(|from| row.transaction.date >= from)
+                    && to.is_none_or(|to| row.transaction.date <= to)
                     && match (&asked.recorded_by, &row.recorded_by) {
                         (None, _) => true,
                         (Some(RecordedBy::Owner), mark) => mark.is_none(),
@@ -248,10 +246,10 @@ impl HoldingTransactionUseCase {
         &self,
         asset: &str,
         date: Option<&str>,
-        today: &str,
+        today: Date,
     ) -> Result<PriceRead, Refusal> {
-        let date = bound(date, "date")?.unwrap_or_else(|| today.to_string());
-        if date.as_str() > today {
+        let date = bound(date, "date")?.unwrap_or(today);
+        if date > today {
             return Err(Refusal {
                 code: "InvalidDate".to_string(),
                 message: "date is in the future".to_string(),
@@ -263,7 +261,7 @@ impl HoldingTransactionUseCase {
             .map_err(|error| refusal_from_lookup(&error))?;
         let price = self
             .asset_service
-            .price_as_of(&asset.id, &date)
+            .price_as_of(&asset.id, &iso_text(date))
             .await
             .map_err(|error| {
                 tracing::error!(target: BACKEND, err = ?error, "price_named: the prices could not be read");
@@ -281,8 +279,8 @@ impl HoldingTransactionUseCase {
         to: Option<&str>,
         page: usize,
     ) -> Result<ListedPrices, Refusal> {
-        let from = bound(from, "from")?;
-        let to = bound(to, "to")?;
+        let from = bound(from, "from")?.map(iso_text);
+        let to = bound(to, "to")?.map(iso_text);
         let asset = self
             .find_asset_by_name(asset)
             .await
@@ -320,16 +318,14 @@ impl HoldingTransactionUseCase {
 
 /// A bound of the dates listed, as the journal's dates are written; one that is no date is
 /// refused, naming the argument.
-fn bound(typed: Option<&str>, name: &str) -> Result<Option<String>, Refusal> {
+fn bound(typed: Option<&str>, name: &str) -> Result<Option<Date>, Refusal> {
     let Some(typed) = typed else {
         return Ok(None);
     };
-    NaiveDate::parse_from_str(typed.trim(), "%Y-%m-%d")
-        .map(|date| Some(date.format("%Y-%m-%d").to_string()))
-        .map_err(|_| Refusal {
-            code: "InvalidDate".to_string(),
-            message: format!("{name} is not a date written YYYY-MM-DD"),
-        })
+    stored_date(typed.trim()).map(Some).ok_or_else(|| Refusal {
+        code: "InvalidDate".to_string(),
+        message: format!("{name} is not a date written YYYY-MM-DD"),
+    })
 }
 
 fn unreadable() -> Refusal {

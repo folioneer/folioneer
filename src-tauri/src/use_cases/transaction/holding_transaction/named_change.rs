@@ -7,6 +7,7 @@ use super::orchestrator::SplitSize;
 use crate::context::account::{Transaction, TransactionType, WriteOffReason};
 use crate::use_cases::transaction::shared::refusal_from_account;
 use crate::use_cases::transaction::shared::Refusal;
+use jiff::civil::Date;
 
 /// What an agent asks to change of a transaction the owner typed (AGT-087): what is given
 /// replaces what is stored, the rest stays. Which of these a transaction takes depends on its
@@ -28,7 +29,7 @@ pub struct Change {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorrectionFields {
     /// The date.
-    pub date: String,
+    pub date: Date,
     /// The quantity (micro-units): a split's factor, a deposit's or a dividend's amount.
     pub quantity: i64,
     /// The unit price (micro-units).
@@ -166,7 +167,7 @@ pub(super) fn change_fields(
         _ => (stored.unit_price, None),
     };
     Ok(CorrectionFields {
-        date: c.date.clone().unwrap_or_else(|| stored.date.clone()),
+        date: c.date.unwrap_or(stored.date),
         quantity,
         unit_price,
         exchange_rate: c.rate.unwrap_or(stored.exchange_rate),

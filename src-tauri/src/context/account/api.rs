@@ -1,6 +1,7 @@
 // Allow unreachable lint as tauri::command and specta::specta macros generate false positives
 #![allow(clippy::unreachable)]
 
+use super::domain::date_entered;
 use super::domain::{
     all_wrappers, countries_by_code, country_offers, generic_wrapper_ids, Account, CostBasisMethod,
     FeeFrequency, FeeSchedule, HoldingNote, PeriodFeeRate, ThresholdDirection, Wrapper,
@@ -226,7 +227,7 @@ pub async fn get_holding_snapshot_as_of(
     crate::in_portfolio!(switch, state, app_state, |state| {
         state
             .account_service
-            .holding_snapshot_as_of(&account_id, &asset_id, &date)
+            .holding_snapshot_as_of(&account_id, &asset_id, date_entered(&date)?)
             .await
             .map(|snapshot| snapshot.as_view(&asset_id))
     })
@@ -301,8 +302,8 @@ pub async fn create_fee_schedule(
             dto.asset_id,
             dto.annual_rate_percent_micros,
             dto.frequency,
-            dto.start_date,
-            dto.end_date,
+            date_entered(&dto.start_date)?,
+            dto.end_date.as_deref().map(date_entered).transpose()?,
         )
         .await
 }
@@ -320,8 +321,9 @@ pub async fn update_fee_schedule(
             &dto.account_id,
             &dto.asset_id,
             dto.annual_rate_percent_micros,
-            dto.end_date,
+            dto.end_date.as_deref().map(date_entered).transpose()?,
             dto.active,
+            jiff::ZonedDateTime::now().date(),
         )
         .await
 }

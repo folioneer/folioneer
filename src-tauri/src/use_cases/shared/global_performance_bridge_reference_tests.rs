@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::to_chrono;
 use crate::use_cases::shared::valuation::test_fixtures::{
     a_year_of_transactions, day, euro_rate_on_the_grant_date, priced_assets, transaction_on,
 };
@@ -17,7 +18,7 @@ fn an_exchange_date_takes_a_rate_in_the_asset_scoped_read_only() {
 fn dollar_account(transactions: Vec<Transaction>) -> ConvertedAccount {
     let reference_rate_by_date = transactions
         .iter()
-        .filter_map(|transaction| parse_date(&transaction.date))
+        .map(|transaction| to_chrono(transaction.date))
         .map(|date| (date, 500_000))
         .collect();
     ConvertedAccount {

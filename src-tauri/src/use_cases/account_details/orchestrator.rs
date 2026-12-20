@@ -6,6 +6,10 @@ use crate::context::asset::{is_price_outdated, AssetPriceSource, AssetServiceCon
 use crate::context::currency::CurrencyService;
 use crate::core::cash::{is_cash_asset, system_cash_asset_id};
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::from_chrono;
+use crate::shared::domain::iso_date::iso_text;
+use crate::shared::domain::iso_date::stored_date;
+use crate::shared::domain::iso_date::to_chrono;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::unrecorded_split::{unrecorded_splits, UnrecordedSplit};
 use crate::use_cases::shared::valuation::{
@@ -13,6 +17,7 @@ use crate::use_cases::shared::valuation::{
     market_valued_flow_dates, position_transactions, PricedAsset, RateMap,
 };
 use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -65,7 +70,8 @@ pub struct HoldingDetail {
     /// Most recently dated price for this asset in asset currency (i64 micros). None if no price recorded (MKT-031).
     pub current_price: Option<i64>,
     /// ISO date string of the price observation. None when current_price is None (MKT-031).
-    pub current_price_date: Option<String>,
+    #[specta(type = Option<String>)]
+    pub current_price_date: Option<Date>,
     /// Provenance of `current_price`. None when current_price is None (MKT-142).
     pub current_price_source: Option<AssetPriceSource>,
     /// MKT-205/206 — whether the latest price is outdated for this asset; false without a
@@ -95,7 +101,8 @@ pub struct HoldingDetail {
     /// currency (FXR-090). `None` for a same-currency holding (no conversion),
     /// a foreign holding with no usable rate, or cash — i.e. present only when a
     /// converted value backed by a real rate is shown.
-    pub fx_rate_date: Option<String>,
+    #[specta(type = Option<String>)]
+    pub fx_rate_date: Option<Date>,
     /// Cumulative value removed via management fee deductions for this (account, asset),
     /// in account-currency micros (FEE-051/052).
     /// Computed on read as Σ(qty_removed × price_as_of(date)), FXR-converted.
@@ -154,7 +161,8 @@ pub struct ClosedHoldingDetail {
     /// Total dividends received over the life of this position (micro-units, DIV-073).
     pub dividends_received: i64,
     /// ISO date of the most recent sell for this position ("YYYY-MM-DD", ACD-043).
-    pub last_sold_date: String,
+    #[specta(type = String)]
+    pub last_sold_date: Date,
 }
 
 /// Top-level response for the get_account_details command (ACD spec).
@@ -261,13 +269,13 @@ impl AccountDetailsUseCase {
     /// Builds an AccountDetailsResponse for the given account (ACD-012 to ACD-050).
     ///
     /// `as_of_date` selects the valuation date: `None` is the live view (holdings
-    /// as they stand today), `Some("YYYY-MM-DD")` reconstructs the account as it
-    /// stood on a past date (read-only). The as-of date must be a valid ISO date
-    /// not in the future (`InvalidDate` / `DateInFuture`).
+    /// as they stand today), a date reconstructs the account as it
+    /// stood on a past date (read-only). The as-of date must not be in
+    /// the future (`DateInFuture`).
     pub async fn get_account_details(
         &self,
         account_id: &str,
-        as_of_date: Option<&str>,
+        as_of_date: Option<Date>,
     ) -> StdResult<AccountDetailsResponse, AccountError> {
         match as_of_date {
             None => self.get_account_details_live(account_id).await,
@@ -384,12 +392,12 @@ impl AccountDetailsUseCase {
         // ACD-054/055 — the windowed position returns value each holding at the
         // five window-start dates, so historical prices and FX rates for those
         // dates are preloaded once for all holdings.
-        let window_starts = PeriodWindowStarts::ending_at(today_date);
+        let window_starts = PeriodWindowStarts::ending_at(from_chrono(today_date));
         let priced_assets = load_priced_assets(self.asset_service.as_ref(), &all_txs).await?;
         // PRF-086 — opening balances are valued at their entry date inside the
         // window flows, so those dates join the pre-resolved set.
         let mut window_rate_dates: BTreeSet<NaiveDate> =
-            window_starts.valuation_dates().into_iter().collect();
+            window_starts.valuation_dates().map(to_chrono).into();
         window_rate_dates.extend(market_valued_flow_dates(&all_txs));
         let window_rate_dates: Vec<NaiveDate> = window_rate_dates.into_iter().collect();
         let window_rate_map = load_rate_map_for_dates(
@@ -458,8 +466,9 @@ impl AccountDetailsUseCase {
             // FXR-090 — date of the FX rate used; None for identity (same-currency)
             // and no-rate holdings, so the staleness label shows only on a
             // converted foreign value.
-            let fx_rate_date: Option<String> =
-                resolved_rate.and_then(|resolved| resolved.rate_date);
+            let fx_rate_date: Option<Date> = resolved_rate
+                .and_then(|resolved| resolved.rate_date)
+                .and_then(|date| stored_date(&date));
 
             // MKT-031 — fetch latest price, degrade gracefully on failure
             let latest_price = self
@@ -503,7 +512,7 @@ impl AccountDetailsUseCase {
                 };
                 (
                     Some(latest.price),
-                    Some(latest.date.clone()),
+                    stored_date(&latest.date),
                     Some(latest.source.clone()),
                     unrealized_pnl,
                     performance_pct,
@@ -570,8 +579,7 @@ impl AccountDetailsUseCase {
                 .unwrap_or(false);
             // MKT-205/206 — judged on the latest price's observation date.
             let price_outdated = current_price_date
-                .as_deref()
-                .and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
+                .map(to_chrono)
                 .is_some_and(|date| is_price_outdated(&asset.kind, &asset.class, date, today_date));
             // MKT-231 — the reported splits this account held through without recording;
             // MKT-235 — those that carry a split mark set aside.
@@ -710,7 +718,7 @@ impl AccountDetailsUseCase {
         &self,
         all_txs: &[Transaction],
         account_currency: &str,
-        as_of: Option<&str>,
+        as_of: Option<Date>,
     ) -> StdResult<(HashMap<String, i64>, i64), AccountError> {
         let mut by_asset: HashMap<String, i64> = HashMap::new();
         let mut total: i64 = 0;
@@ -719,7 +727,7 @@ impl AccountDetailsUseCase {
                 continue;
             }
             if let Some(as_of) = as_of {
-                if t.date.as_str() > as_of {
+                if t.date > as_of {
                     continue;
                 }
             }
@@ -734,8 +742,9 @@ impl AccountDetailsUseCase {
                 tracing::error!(target: BACKEND, asset_id = %t.asset_id, err = ?e, "compute_management_fees: get_asset_prices failed");
                 AccountError::DatabaseError
             })?;
+            let fee_date = iso_text(t.date);
             // PRF-022 carry-forward: latest recorded price dated ≤ the fee's date (prices are date-desc).
-            let Some(price) = prices.iter().find(|p| p.date.as_str() <= t.date.as_str()) else {
+            let Some(price) = prices.iter().find(|p| p.date <= fee_date) else {
                 continue; // FEE-054 — no recorded price → contributes 0
             };
             let value_asset_ccy = (t.quantity as i128 * price.price as i128 / QUANTITY_UNIT) as i64;
@@ -744,7 +753,7 @@ impl AccountDetailsUseCase {
             } else {
                 match self
                     .currency_service
-                    .resolve_rate(&asset.currency, account_currency, &t.date)
+                    .resolve_rate(&asset.currency, account_currency, &fee_date)
                     .await
                     .map_err(|e| {
                         tracing::error!(target: BACKEND, err = ?e, "compute_management_fees: resolve_rate failed");
@@ -771,12 +780,9 @@ impl AccountDetailsUseCase {
     async fn get_account_details_as_of(
         &self,
         account_id: &str,
-        as_of_date: &str,
+        as_of_date: Date,
     ) -> StdResult<AccountDetailsResponse, AccountError> {
-        // Validate the date: ISO YYYY-MM-DD, not in the future.
-        let as_of = NaiveDate::parse_from_str(as_of_date, "%Y-%m-%d")
-            .map_err(|_| AccountError::InvalidDate)?;
-        if as_of > crate::core::today() {
+        if as_of_date > from_chrono(crate::core::today()) {
             return Err(AccountError::DateInFuture);
         }
 
@@ -801,7 +807,7 @@ impl AccountDetailsUseCase {
         let mut total_net_cash_input: i64 = 0;
         let mut positions_brought_in: i64 = 0;
         for t in &all_txs {
-            if t.date.as_str() > as_of_date {
+            if t.date > as_of_date {
                 continue;
             }
             match t.transaction_type {
@@ -834,6 +840,7 @@ impl AccountDetailsUseCase {
             .compute_management_fees(&all_txs, &account.currency, Some(as_of_date))
             .await?;
 
+        let as_of_text = iso_text(as_of_date);
         let mut details: Vec<HoldingDetail> = Vec::new();
         let mut closed_details: Vec<ClosedHoldingDetail> = Vec::new();
         let mut total_global_value: i64 = 0;
@@ -846,7 +853,7 @@ impl AccountDetailsUseCase {
         let mut seen: HashSet<&str> = HashSet::new();
         for transaction in &all_txs {
             let asset_id = transaction.asset_id.as_str();
-            if is_cash_asset(asset_id) || transaction.date.as_str() > as_of_date {
+            if is_cash_asset(asset_id) || transaction.date > as_of_date {
                 continue;
             }
             if !seen.insert(asset_id) {
@@ -901,7 +908,7 @@ impl AccountDetailsUseCase {
             // currency as of the date. Identity pair → 1.0 without a lookup.
             let resolved_rate = self
                 .currency_service
-                .resolve_rate(&asset.currency, &account.currency, as_of_date)
+                .resolve_rate(&asset.currency, &account.currency, &as_of_text)
                 .await
                 .map_err(|e| {
                     tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "get_account_details_as_of: resolve_rate failed");
@@ -909,8 +916,9 @@ impl AccountDetailsUseCase {
                 })?;
             let conversion_rate: Option<i64> =
                 resolved_rate.as_ref().map(|resolved| resolved.rate_micros);
-            let fx_rate_date: Option<String> =
-                resolved_rate.and_then(|resolved| resolved.rate_date);
+            let fx_rate_date: Option<Date> = resolved_rate
+                .and_then(|resolved| resolved.rate_date)
+                .and_then(|date| stored_date(&date));
 
             // Carry-forward price: latest recorded price dated on or before the
             // as-of date (asset native currency). get_asset_prices is date DESC,
@@ -923,7 +931,7 @@ impl AccountDetailsUseCase {
                     tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "get_account_details_as_of: get_asset_prices failed");
                     AccountError::DatabaseError
                 })?;
-            let price_as_of = prices.iter().find(|p| p.date.as_str() <= as_of_date);
+            let price_as_of = prices.iter().find(|p| p.date <= as_of_text);
 
             // FXR-030 — carry-forward price converted to account currency, i128
             // intermediates (ACD-024); same-currency resolves to 1.0. None when no
@@ -958,7 +966,7 @@ impl AccountDetailsUseCase {
                 };
                 (
                     Some(price.price),
-                    Some(price.date.clone()),
+                    stored_date(&price.date),
                     Some(price.source.clone()),
                     unrealized_pnl,
                     performance_pct,
@@ -1150,7 +1158,7 @@ fn compute_period_performance(
     };
     let positioned = position_transactions(inputs.all_transactions, asset_id);
     let asset_transactions: Vec<&Transaction> = positioned.iter().collect();
-    let window_pct = |window_start: NaiveDate| {
+    let window_pct = |window_start: Date| {
         window_position_pct(
             inputs,
             &asset_transactions,
@@ -1179,13 +1187,10 @@ fn window_position_pct(
     asset_transactions: &[&Transaction],
     asset_id: &str,
     end_value: i64,
-    window_start: NaiveDate,
+    window_start: Date,
 ) -> Option<i64> {
-    let quantity_at_start = Account::quantity_held_as_of(
-        inputs.all_transactions,
-        asset_id,
-        &window_start.format("%Y-%m-%d").to_string(),
-    );
+    let quantity_at_start =
+        Account::quantity_held_as_of(inputs.all_transactions, asset_id, window_start);
     // ACD-057 — a window the position was not held through has no figure: the since-start
     // return covers the holding's whole life (TODO-084).
     if quantity_at_start <= 0 {
@@ -1194,7 +1199,7 @@ fn window_position_pct(
     let priced = inputs.priced_assets.get(asset_id)?;
     // ACD-057 — a held position with no recorded price on or before the
     // window start cannot be valued (PRF-022 carry-forward finds nothing).
-    let price = priced.price_as_of(window_start)? as i128;
+    let price = priced.price_as_of(to_chrono(window_start))? as i128;
     let converted_price = if priced.currency == inputs.account_currency {
         price
     } else {
@@ -1204,7 +1209,7 @@ fn window_position_pct(
             price,
             *inputs
                 .rate_map
-                .get(&(priced.currency.clone(), window_start))?,
+                .get(&(priced.currency.clone(), to_chrono(window_start)))?,
         )
     };
     let value = quantity_at_start as i128 * converted_price / QUANTITY_UNIT;
@@ -1213,7 +1218,7 @@ fn window_position_pct(
         "window_position_pct start_value i64 overflow: {value}"
     );
     let start_value = value as i64;
-    let flow_window_start = window_start.succ_opt()?;
+    let flow_window_start = to_chrono(window_start.tomorrow().ok()?);
     holding_metric_for_span(
         asset_transactions,
         inputs.priced_assets,
@@ -1228,12 +1233,12 @@ fn window_position_pct(
 
 /// WOF-022 — the realized P&L of the write-offs of `asset_id` whose reason is Lost, dated on
 /// or before `as_of` when given.
-fn realized_lost_of(transactions: &[Transaction], asset_id: &str, as_of: Option<&str>) -> i64 {
+fn realized_lost_of(transactions: &[Transaction], asset_id: &str, as_of: Option<Date>) -> i64 {
     transactions
         .iter()
         .filter(|transaction| {
             transaction.asset_id == asset_id
-                && as_of.is_none_or(|date| transaction.date.as_str() <= date)
+                && as_of.is_none_or(|date| transaction.date <= date)
                 && transaction.transaction_type == TransactionType::WriteOff
                 && transaction.write_off_reason == Some(WriteOffReason::Lost)
         })

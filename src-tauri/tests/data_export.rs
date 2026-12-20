@@ -5,6 +5,10 @@
 //! `CsvImportUseCase`, the account and asset services — over real in-memory SQLite. No mocks
 //! (test-rules.md Tier 3). The portfolio is invented data.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountService, FractionEntry, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
@@ -139,7 +143,7 @@ async fn buy(
         .buy_holding(
             account,
             asset.to_string(),
-            date.to_string(),
+            day(date),
             from_surface(micro(quantity)),
             micro(price),
             micro(1),
@@ -162,7 +166,7 @@ async fn source() -> (Portfolio, String, String, String) {
     p.cash
         .record_deposit(
             &pea,
-            "2024-01-02".into(),
+            day("2024-01-02"),
             micro(10_000),
             Some("first, \"main\"\nsecond line".into()),
         )
@@ -173,7 +177,7 @@ async fn source() -> (Portfolio, String, String, String) {
     r.sell_holding(
         &pea,
         acme.clone(),
-        "2024-03-01".into(),
+        day("2024-03-01"),
         from_surface(micro(4)),
         micro(120),
         micro(1),
@@ -186,7 +190,7 @@ async fn source() -> (Portfolio, String, String, String) {
     r.record_dividend(
         &pea,
         acme.clone(),
-        "2024-04-01".into(),
+        day("2024-04-01"),
         micro(30),
         micro(1),
         None,
@@ -194,11 +198,11 @@ async fn source() -> (Portfolio, String, String, String) {
     .await
     .expect("dividend");
     p.cash
-        .record_withdrawal(&pea, "2024-05-01".into(), micro(500), None)
+        .record_withdrawal(&pea, day("2024-05-01"), micro(500), None)
         .await
         .expect("withdrawal");
     p.cash
-        .record_deposit(&cto, "2024-01-05".into(), micro(1_000), None)
+        .record_deposit(&cto, day("2024-01-05"), micro(1_000), None)
         .await
         .expect("deposit");
     buy(&p, &cto, &beta, "2024-01-10", 3, 40, 0).await;
@@ -413,25 +417,25 @@ async fn exp_031_each_type_writes_its_own_figures() {
     let main = account(&p, "Main").await;
     let r = &p.recording;
     p.cash
-        .record_deposit(&main, "2024-01-02".into(), micro(10_000), None)
+        .record_deposit(&main, day("2024-01-02"), micro(10_000), None)
         .await
         .expect("deposit");
     r.open_holding(
         &main,
         acme.clone(),
-        "2024-01-03".into(),
+        day("2024-01-03"),
         from_surface(micro(10)),
         micro(1_000),
     )
     .await
     .expect("opening balance");
-    r.record_split(&main, acme.clone(), "2024-02-01".into(), micro(2), None)
+    r.record_split(&main, acme.clone(), day("2024-02-01"), micro(2), None)
         .await
         .expect("split");
     r.record_write_off(
         &main,
         acme.clone(),
-        "2024-03-01".into(),
+        day("2024-03-01"),
         from_surface(micro(1)),
         WriteOffReason::NetworkFee,
         None,
@@ -441,7 +445,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
     r.buy_holding(
         &main,
         globex.clone(),
-        "2024-04-01".into(),
+        day("2024-04-01"),
         from_surface(micro(2)),
         micro(100),
         900_000,
@@ -454,7 +458,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
     r.record_dividend(
         &main,
         globex.clone(),
-        "2024-05-01".into(),
+        day("2024-05-01"),
         micro(10),
         900_000,
         None,
@@ -464,7 +468,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
     r.record_dividend(
         &main,
         globex.clone(),
-        "2024-06-01".into(),
+        day("2024-06-01"),
         micro(9),
         micro(1),
         None,
@@ -575,7 +579,7 @@ async fn trf_079_a_cash_transfer_is_exported_as_a_transfer() {
     let from = account(&p, "Current").await;
     let to = account(&p, "Savings").await;
     p.cash
-        .record_deposit(&from, "2024-01-02".into(), micro(1_000), None)
+        .record_deposit(&from, day("2024-01-02"), micro(1_000), None)
         .await
         .expect("deposit");
     let sides = p
@@ -584,7 +588,7 @@ async fn trf_079_a_cash_transfer_is_exported_as_a_transfer() {
             &from,
             &to,
             CashTransferFigures {
-                date: "2024-03-01".into(),
+                date: day("2024-03-01"),
                 amount: micro(300),
                 exchange_rate: micro(1),
                 note: None,
@@ -808,14 +812,14 @@ async fn exp_026_the_lots_each_sale_took_are_exported() {
     let r = &p.recording;
     for id in [&fifo, &average] {
         p.cash
-            .record_deposit(id, "2024-01-02".into(), micro(100_000), None)
+            .record_deposit(id, day("2024-01-02"), micro(100_000), None)
             .await
             .expect("deposit");
         for (date, price) in [("2024-02-01", 100), ("2024-03-01", 200)] {
             r.buy_holding(
                 id,
                 acme.clone(),
-                date.into(),
+                day(date),
                 from_surface(micro(10)),
                 micro(price),
                 micro(1),
@@ -829,7 +833,7 @@ async fn exp_026_the_lots_each_sale_took_are_exported() {
         r.sell_holding(
             id,
             acme.clone(),
-            "2024-04-01".into(),
+            day("2024-04-01"),
             from_surface(micro(15)),
             micro(200),
             micro(1),
@@ -933,7 +937,7 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
         .expect("account")
         .id;
     p.cash
-        .record_deposit(&depot, "2024-01-02".into(), micro(10_000), None)
+        .record_deposit(&depot, day("2024-01-02"), micro(10_000), None)
         .await
         .expect("deposit");
     buy(&p, &depot, &old, "2024-02-01", 10, 50, 0).await;
@@ -945,7 +949,7 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
             ShareExchangeRequest {
                 asset_given_id: old,
                 asset_received_id: new.clone(),
-                date: "2024-06-01".into(),
+                date: day("2024-06-01"),
                 quantity_given: from_surface(micro(10)),
                 quantity_received: from_surface(micro(4)),
                 cash_paid: Some(micro(100)),
@@ -965,7 +969,7 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
         .sell_holding(
             &depot,
             new,
-            "2024-07-01".into(),
+            day("2024-07-01"),
             from_surface(micro(1)),
             micro(250),
             800_000,
@@ -1102,7 +1106,7 @@ async fn exp_031_a_spin_off_is_exported_with_its_percentage() {
         .expect("account")
         .id;
     p.cash
-        .record_deposit(&depot, "2024-01-02".into(), micro(10_000), None)
+        .record_deposit(&depot, day("2024-01-02"), micro(10_000), None)
         .await
         .expect("deposit");
     buy(&p, &depot, &old, "2024-02-01", 10, 50, 0).await;
@@ -1112,7 +1116,7 @@ async fn exp_031_a_spin_off_is_exported_with_its_percentage() {
             ShareExchangeRequest {
                 asset_given_id: old,
                 asset_received_id: new,
-                date: "2024-06-01".into(),
+                date: day("2024-06-01"),
                 quantity_given: 0,
                 quantity_received: from_surface(micro(4)),
                 cash_paid: None,
@@ -1185,13 +1189,13 @@ async fn fra_051_a_fraction_is_exported_as_a_sale() {
         .id;
     let r = &p.recording;
     p.cash
-        .record_deposit(&fifo, "2024-01-02".into(), micro(100_000), None)
+        .record_deposit(&fifo, day("2024-01-02"), micro(100_000), None)
         .await
         .expect("deposit");
     r.buy_holding(
         &fifo,
         acme.clone(),
-        "2024-02-01".into(),
+        day("2024-02-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -1205,7 +1209,7 @@ async fn fra_051_a_fraction_is_exported_as_a_sale() {
         &fifo,
         FractionEntry {
             asset_id: acme.clone(),
-            date: "2024-04-01".into(),
+            date: day("2024-04-01"),
             quantity: from_surface(micro(1)) / 2,
             cash: micro(80),
             operation_group_id: Some("g".into()),

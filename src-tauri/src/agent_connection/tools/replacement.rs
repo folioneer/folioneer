@@ -3,6 +3,7 @@
 //! that agents recorded it replaces without asking. AGT-096 / AGT-097 — the same for a
 //! withdrawal and a deposit that are a cash transfer.
 
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::domain::quantity::quantity_text;
 use std::sync::Arc;
 
@@ -300,7 +301,7 @@ fn shown_of(
     let transfer = TransferShown {
         from_account: sale.account_name.clone(),
         to_account: purchase.account_name.clone(),
-        date: steps.sale.date.clone(),
+        date: iso_text(steps.sale.date),
         asset_name: asset.name.clone(),
         asset_reference: asset.reference.clone(),
         quantity_sent: steps.sale.quantity,
@@ -341,7 +342,7 @@ fn cash_shown_of(
     let transfer = CashTransferShown {
         from_account: withdrawal.account_name.clone(),
         to_account: deposit.account_name.clone(),
-        date: steps.deposit.date.clone(),
+        date: iso_text(steps.deposit.date),
         amount_sent: steps.withdrawal.total_amount,
         from_currency: withdrawal.currency.clone(),
         amount_received: between_currencies.then_some(steps.deposit.total_amount),

@@ -5,6 +5,10 @@
 //! newer version is played by the mark it leaves: a migration this one does not know. The
 //! portfolios are invented data.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -61,9 +65,14 @@ async fn record(pool: &SqlitePool, name: &str, deposits: u32) {
         .await
         .expect("account")
         .id;
-    for day in 1..=deposits {
+    for nth in 1..=deposits {
         accounts
-            .record_deposit(&account, format!("2026-03-{day:02}"), 1_000_000_000, None)
+            .record_deposit(
+                &account,
+                day(&format!("2026-03-{nth:02}")),
+                1_000_000_000,
+                None,
+            )
             .await
             .expect("deposit");
     }

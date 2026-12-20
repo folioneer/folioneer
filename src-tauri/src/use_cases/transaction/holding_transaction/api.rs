@@ -8,7 +8,7 @@ use super::{
     StockSplitDraft, StockSplitPreview, TransactionDraftError, TransactionPreview,
 };
 use crate::context::account::{
-    AccountError, EnteredAmount, FractionView, TransactionView, WriteOffReason,
+    date_entered, AccountError, EnteredAmount, FractionView, TransactionView, WriteOffReason,
 };
 use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
@@ -163,7 +163,7 @@ pub async fn open_holding(
     uc.open_holding(
         &dto.account_id,
         dto.asset_id,
-        dto.date,
+        date_entered(&dto.date)?,
         quantity,
         dto.total_cost,
     )
@@ -182,7 +182,7 @@ pub async fn buy_holding(
     uc.buy_holding(
         &dto.account_id,
         dto.asset_id,
-        dto.date,
+        date_entered(&dto.date)?,
         quantity,
         dto.unit_price,
         dto.exchange_rate,
@@ -205,7 +205,7 @@ pub async fn sell_holding(
     uc.sell_holding(
         &dto.account_id,
         dto.asset_id,
-        dto.date,
+        date_entered(&dto.date)?,
         quantity,
         dto.unit_price,
         dto.exchange_rate,
@@ -284,7 +284,7 @@ pub async fn correct_transaction(
     uc.correct_transaction(
         &dto.account_id,
         &dto.transaction_id,
-        dto.date,
+        date_entered(&dto.date)?,
         quantity,
         dto.unit_price,
         dto.exchange_rate,
@@ -338,7 +338,7 @@ pub async fn record_dividend(
     uc.record_dividend(
         &dto.account_id,
         dto.asset_id,
-        dto.date,
+        date_entered(&dto.date)?,
         dto.amount_micros,
         dto.exchange_rate,
         dto.note,
@@ -379,9 +379,10 @@ pub async fn record_free_shares(
     dto: FreeSharesDTO,
 ) -> Result<TransactionView, super::error::FreeSharesError> {
     let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
+    let date = date_entered(&dto.date)?;
     let Some(fraction) = &dto.fraction else {
         return uc
-            .record_free_shares(&dto.account_id, dto.asset_id, dto.date, quantity, dto.note)
+            .record_free_shares(&dto.account_id, dto.asset_id, date, quantity, dto.note)
             .await
             .map(|transaction| TransactionView::from(&transaction));
     };
@@ -390,7 +391,7 @@ pub async fn record_free_shares(
         .record_free_shares_with_fraction(
             &dto.account_id,
             dto.asset_id,
-            dto.date,
+            date_entered(&dto.date)?,
             quantity,
             dto.note,
             fraction,
@@ -415,7 +416,7 @@ pub async fn preview_free_shares_fraction(
     uc.preview_free_shares_with_fraction(
         &dto.account_id,
         dto.asset_id,
-        dto.date,
+        date_entered(&dto.date)?,
         quantity,
         fraction,
     )
@@ -456,7 +457,7 @@ pub async fn record_write_off(
     uc.record_write_off(
         &dto.account_id,
         dto.asset_id,
-        dto.date,
+        date_entered(&dto.date)?,
         quantity,
         dto.reason,
         dto.note,
@@ -492,7 +493,7 @@ pub async fn correct_write_off(
     uc.correct_write_off(
         &dto.account_id,
         &dto.transaction_id,
-        dto.date,
+        date_entered(&dto.date)?,
         stored_non_cash_quantity(&dto.quantity).map_err(AccountError::from)?,
         dto.reason,
         dto.note,
@@ -534,7 +535,7 @@ pub async fn record_split(
             .record_split(
                 &dto.account_id,
                 dto.asset_id,
-                dto.date,
+                date_entered(&dto.date)?,
                 dto.factor,
                 dto.note,
             )
@@ -546,7 +547,7 @@ pub async fn record_split(
         .record_split_with_fraction(
             &dto.account_id,
             dto.asset_id,
-            dto.date,
+            date_entered(&dto.date)?,
             dto.factor,
             dto.note,
             fraction,
@@ -570,7 +571,7 @@ pub async fn preview_split_fraction(
     uc.preview_split_with_fraction(
         &dto.account_id,
         dto.asset_id,
-        dto.date,
+        date_entered(&dto.date)?,
         dto.factor,
         fraction,
     )
@@ -623,7 +624,7 @@ pub async fn record_interest(
     uc.record_interest(
         &dto.account_id,
         dto.asset_id,
-        dto.date,
+        date_entered(&dto.date)?,
         dto.percent_micros,
         credited,
         dto.note,

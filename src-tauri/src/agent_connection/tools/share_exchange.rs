@@ -1,6 +1,7 @@
 //! AGT-065B — a share exchange an agent records: a merger or an acquisition giving one asset
 //! for another within an account, the cost moved (SHX), marked part by part.
 
+use jiff::civil::Date;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -16,7 +17,7 @@ use crate::use_cases::transaction::shared::{
 };
 
 use super::{
-    amount, as_json, figure, note, optional_text, portfolio_unreadable, required_quantity,
+    amount, as_json, figure, note, optional_date, portfolio_unreadable, required_quantity,
     session_limit_reached, text, today, AgentTools, Granted, Refusal,
 };
 
@@ -25,7 +26,7 @@ struct TypedShareExchange {
     account: String,
     given: String,
     received: String,
-    date: Option<String>,
+    date: Option<Date>,
     quantity_given: i64,
     quantity_received: i64,
     cash: Option<i64>,
@@ -98,7 +99,7 @@ impl AgentTools {
     pub(super) async fn preview_share_exchange(&self, arguments: &Value) -> Result<Value, Refusal> {
         let typed = share_exchange_of(arguments)?;
         let (given, received, request) = self.named_exchange(typed).await?;
-        let date = request.date.clone();
+        let date = request.date;
         let previewed = self
             .share_exchange
             .preview_share_exchange(&given.account_id, request)
@@ -125,8 +126,8 @@ impl AgentTools {
             "received": received.asset_reference,
             "date": date,
             "fraction": fraction,
-            "before": account_as_of(&*self.account_service, &*self.asset_service, &given.account_id, &previewed.before, &date).await,
-            "after": account_as_of(&*self.account_service, &*self.asset_service, &given.account_id, &previewed.after, &date).await,
+            "before": account_as_of(&*self.account_service, &*self.asset_service, &given.account_id, &previewed.before, date).await,
+            "after": account_as_of(&*self.account_service, &*self.asset_service, &given.account_id, &previewed.after, date).await,
         }))
     }
 
@@ -181,7 +182,7 @@ fn share_exchange_of(arguments: &Value) -> Result<TypedShareExchange, Refusal> {
         account: text(arguments, "account")?.to_string(),
         given: text(arguments, "given")?.to_string(),
         received: text(arguments, "received")?.to_string(),
-        date: optional_text(arguments, "date")?,
+        date: optional_date(arguments, "date")?,
         // SHX-010B — a spin-off gives up nothing: none sent reads as 0.
         quantity_given: if spin_off
             && matches!(arguments.get("quantity_given"), None | Some(Value::Null))
@@ -208,7 +209,7 @@ pub(super) fn fraction_of(arguments: &Value) -> Result<Option<FractionPart>, Ref
             quantity: required_quantity(fraction, "quantity")
                 .map_err(|refusal| within_fraction(refusal, "quantity"))?,
             cash: amount(fraction, "cash").map_err(|refusal| within_fraction(refusal, "cash"))?,
-            date: optional_text(fraction, "date")
+            date: optional_date(fraction, "date")
                 .map_err(|refusal| within_fraction(refusal, "date"))?,
         })),
         Some(_) => Err(Refusal {

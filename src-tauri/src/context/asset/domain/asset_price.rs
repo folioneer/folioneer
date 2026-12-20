@@ -1,5 +1,6 @@
 use super::reported_split::{DatedSplitFactor, ReportedSplit};
 use crate::context::asset::error::AssetError;
+use crate::shared::domain::iso_date::to_chrono;
 use anyhow::Result;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -42,7 +43,7 @@ impl AssetPrice {
         let parsed = crate::shared::domain::iso_date::parse_iso_date(&date)
             .ok_or_else(|| AssetError::InvalidDateFormat { date: date.clone() })?;
         let today = chrono::Local::now().date_naive();
-        if parsed > today {
+        if to_chrono(parsed) > today {
             return Err(AssetError::DateInFuture);
         }
         Ok(Self {

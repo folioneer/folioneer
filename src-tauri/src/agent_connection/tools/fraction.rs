@@ -11,7 +11,7 @@ use crate::use_cases::transaction::holding_transaction::{FractionByName, Recordi
 
 use super::share_exchange::fraction_shown;
 use super::{
-    amount, as_json, note, optional_text, portfolio_unreadable, required_quantity,
+    amount, as_json, note, optional_date, optional_text, portfolio_unreadable, required_quantity,
     session_limit_reached, text, today, AgentTools, Granted, Refusal,
 };
 
@@ -33,7 +33,7 @@ impl AgentTools {
         // AGT-049 — once started, the lines and their marks run to their end.
         let recorded = crate::agent_connection::under_way::spawn_until_recorded(async move {
             recorder
-                .record_with_fraction_named_by_agent(recording, fraction, &today, &mark)
+                .record_with_fraction_named_by_agent(recording, fraction, today, &mark)
                 .await
         })
         .await
@@ -61,7 +61,7 @@ impl AgentTools {
     ) -> Result<Value, Refusal> {
         let (view, found) = self
             .recorder
-            .preview_with_fraction_named(recording, fraction, &today())
+            .preview_with_fraction_named(recording, fraction, today())
             .await
             .map_err(refused)?;
         as_json(&serde_json::json!({
@@ -88,7 +88,7 @@ impl AgentTools {
         let today = today();
         let recorded = crate::agent_connection::under_way::spawn_until_recorded(async move {
             recorder
-                .record_fraction_named_by_agent(typed, &today, &mark)
+                .record_fraction_named_by_agent(typed, today, &mark)
                 .await
         })
         .await
@@ -109,7 +109,7 @@ impl AgentTools {
     pub(super) async fn preview_fraction(&self, arguments: &Value) -> Result<Value, Refusal> {
         let (view, found) = self
             .recorder
-            .preview_fraction_named(fraction_by_name(arguments)?, &today())
+            .preview_fraction_named(fraction_by_name(arguments)?, today())
             .await
             .map_err(refused)?;
         as_json(&serde_json::json!({
@@ -149,7 +149,7 @@ fn fraction_by_name(arguments: &Value) -> Result<FractionByName, Refusal> {
     Ok(FractionByName {
         account: text(arguments, "account")?.to_string(),
         asset: text(arguments, "asset")?.to_string(),
-        date: optional_text(arguments, "date")?,
+        date: optional_date(arguments, "date")?,
         quantity: required_quantity(arguments, "quantity")?,
         cash: amount(arguments, "cash")?,
         operation_group_id: optional_text(arguments, "operation_group_id")?,

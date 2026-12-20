@@ -4,6 +4,8 @@
 //! it, so the two never differ. A price at a date is recorded here too (CLI-029, AGT-062): it
 //! is no holding transaction, and it shares the lookup by name and the refusals.
 
+use crate::shared::domain::iso_date::iso_text;
+use jiff::civil::Date;
 use serde::Serialize;
 
 use crate::use_cases::transaction::shared::{
@@ -70,7 +72,7 @@ enum OnHolding {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AsShown {
     /// Its date.
-    pub date: String,
+    pub date: Date,
     /// What kind of transaction.
     pub kind: TransactionType,
     /// Its quantity, as decimal text (TRX-024A).
@@ -139,7 +141,7 @@ pub struct TypedTransaction {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Correction {
     /// The new date.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// The new quantity, as decimal text (TRX-024B).
     pub quantity: Option<String>,
     /// The new unit price in the asset's currency (micro-units); never with `total`.
@@ -156,9 +158,9 @@ pub struct Correction {
 }
 
 /// AGT-087 — what a change can move of a transaction: equal before and after, nothing changes.
-fn comparable(t: &Transaction) -> (&str, String, i64, i64, i64, i64, Option<&str>) {
+fn comparable(t: &Transaction) -> (Date, String, i64, i64, i64, i64, Option<&str>) {
     (
-        &t.date,
+        t.date,
         t.shown_quantity(),
         t.total_amount,
         t.unit_price,
@@ -393,7 +395,7 @@ impl HoldingTransactionUseCase {
             .preview_correction(
                 &stored.account_id,
                 &stored.id,
-                fields.date.clone(),
+                fields.date,
                 fields.quantity,
                 fields.unit_price,
                 fields.exchange_rate,
@@ -530,7 +532,7 @@ impl HoldingTransactionUseCase {
                     account_id: recorded.account_id.clone(),
                 })
             })?;
-        let date = fields.date.clone();
+        let date = fields.date;
         // DIV-022A — previewed as the correction would refuse it.
         self.ensure_corrected_dividend_rate(&recorded.id, fields.exchange_rate)
             .await
@@ -571,7 +573,7 @@ impl HoldingTransactionUseCase {
     pub async fn preview_price_named(
         &self,
         typed: PriceAt,
-        today: &str,
+        today: Date,
     ) -> Result<PricePreviewed, Refusal> {
         let (asset, date) = self.priced(&typed, today).await?;
         let (price, replaced) = self
@@ -669,7 +671,7 @@ impl HoldingTransactionUseCase {
     /// CLI-011 / CLI-012 — records what a person named: the account and the asset found by
     /// what was typed, then the transaction through the rules of the window. `today` is the
     /// date used when the recording gives none.
-    pub async fn record_named(&self, command: Recording, today: &str) -> Result<Recorded, Refusal> {
+    pub async fn record_named(&self, command: Recording, today: Date) -> Result<Recorded, Refusal> {
         match command {
             Recording::Open { target, total_cost } => {
                 self.record_on_holding(OnHolding::Open { target, total_cost }, today)
@@ -693,14 +695,14 @@ impl HoldingTransactionUseCase {
     pub async fn preview_named(
         &self,
         command: Recording,
-        today: &str,
+        today: Date,
     ) -> Result<Previewed, Refusal> {
         match command {
             Recording::Open { target, total_cost } => {
                 self.preview_found(
                     &target.account,
                     &target.asset,
-                    target.date.clone(),
+                    target.date,
                     today,
                     |found, date| async move {
                         self.preview_opening(
@@ -721,7 +723,7 @@ impl HoldingTransactionUseCase {
                 self.preview_found(
                     &account,
                     &asset,
-                    trade.target.date.clone(),
+                    trade.target.date,
                     today,
                     |found, date| async move {
                         self.preview_buy(
@@ -739,7 +741,7 @@ impl HoldingTransactionUseCase {
                 self.preview_found(
                     &account,
                     &asset,
-                    trade.target.date.clone(),
+                    trade.target.date,
                     today,
                     |found, date| async move {
                         self.preview_sell(
@@ -760,7 +762,7 @@ impl HoldingTransactionUseCase {
                 self.preview_found(
                     &split.account,
                     &split.asset,
-                    split.date.clone(),
+                    split.date,
                     today,
                     |found, date| async move {
                         let factor = ratio
@@ -784,7 +786,7 @@ impl HoldingTransactionUseCase {
                 self.preview_found(
                     &account,
                     &asset,
-                    dividend.date.clone(),
+                    dividend.date,
                     today,
                     |found, date| async move {
                         self.preview_dividend(
@@ -806,7 +808,7 @@ impl HoldingTransactionUseCase {
                 self.preview_found(
                     &account,
                     &asset,
-                    free_shares.date.clone(),
+                    free_shares.date,
                     today,
                     |found, date| async move {
                         self.preview_free_shares(
@@ -827,7 +829,7 @@ impl HoldingTransactionUseCase {
                 self.preview_found(
                     &account,
                     &asset,
-                    write_off.date.clone(),
+                    write_off.date,
                     today,
                     |found, date| async move {
                         self.preview_write_off(
@@ -858,21 +860,21 @@ impl HoldingTransactionUseCase {
         &self,
         account: &str,
         asset: &str,
-        date: Option<String>,
-        today: &str,
+        date: Option<Date>,
+        today: Date,
         preview: F,
     ) -> Result<Previewed, Refusal>
     where
-        F: FnOnce(NamedTarget, String) -> Fut,
+        F: FnOnce(NamedTarget, Date) -> Fut,
         Fut: std::future::Future<Output = Result<RecordingPreview, Refusal>>,
     {
         let found = self
             .find_by_name(account, asset)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
-        let date = date.unwrap_or_else(|| today.to_string());
+        let date = date.unwrap_or(today);
         let (account_name, currency) = (found.account_name.clone(), found.currency.clone());
-        let previewed = preview(found, date.clone()).await?;
+        let previewed = preview(found, date).await?;
         Ok(told(
             &*self.account_service,
             &*self.asset_service,
@@ -908,7 +910,7 @@ impl HoldingTransactionUseCase {
     async fn record_split_named(
         &self,
         split: StockSplit,
-        today: &str,
+        today: Date,
     ) -> Result<Recorded, Refusal> {
         let found = self
             .find_by_name(&split.account, &split.asset)
@@ -920,7 +922,7 @@ impl HoldingTransactionUseCase {
         }
         .factor()
         .map_err(|error| refusal_from_account(&error))?;
-        let date = split.date.unwrap_or_else(|| today.to_string());
+        let date = split.date.unwrap_or(today);
         self.record_split(
             &found.account_id,
             found.asset_id.clone(),
@@ -944,13 +946,13 @@ impl HoldingTransactionUseCase {
     async fn record_free_shares_named(
         &self,
         free_shares: FreeShares,
-        today: &str,
+        today: Date,
     ) -> Result<Recorded, Refusal> {
         let found = self
             .find_by_name(&free_shares.account, &free_shares.asset)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
-        let date = free_shares.date.unwrap_or_else(|| today.to_string());
+        let date = free_shares.date.unwrap_or(today);
         self.record_free_shares(
             &found.account_id,
             found.asset_id.clone(),
@@ -975,7 +977,7 @@ impl HoldingTransactionUseCase {
     async fn record_interest_named(
         &self,
         interest: InterestCredit,
-        today: &str,
+        today: Date,
     ) -> Result<Recorded, Refusal> {
         let (account_id, account_name, currency, asset_id, asset_reference) = match &interest.asset
         {
@@ -1004,7 +1006,7 @@ impl HoldingTransactionUseCase {
                 (account.id, account.name, account.currency, cash, None)
             }
         };
-        let date = interest.date.unwrap_or_else(|| today.to_string());
+        let date = interest.date.unwrap_or(today);
         // INT-023 — on the account's cash line the credit is money, in its own scale.
         let credited = interest
             .quantity
@@ -1036,13 +1038,13 @@ impl HoldingTransactionUseCase {
     async fn record_write_off_named(
         &self,
         write_off: WriteOff,
-        today: &str,
+        today: Date,
     ) -> Result<Recorded, Refusal> {
         let found = self
             .find_by_name(&write_off.account, &write_off.asset)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
-        let date = write_off.date.unwrap_or_else(|| today.to_string());
+        let date = write_off.date.unwrap_or(today);
         self.record_write_off(
             &found.account_id,
             found.asset_id.clone(),
@@ -1067,13 +1069,13 @@ impl HoldingTransactionUseCase {
     async fn record_dividend_named(
         &self,
         dividend: DividendAmount,
-        today: &str,
+        today: Date,
     ) -> Result<Recorded, Refusal> {
         let found = self
             .find_by_name(&dividend.account, &dividend.asset)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
-        let date = dividend.date.unwrap_or_else(|| today.to_string());
+        let date = dividend.date.unwrap_or(today);
         self.record_dividend(
             &found.account_id,
             found.asset_id.clone(),
@@ -1096,7 +1098,7 @@ impl HoldingTransactionUseCase {
     async fn record_on_holding(
         &self,
         command: OnHolding,
-        today: &str,
+        today: Date,
     ) -> Result<Recorded, Refusal> {
         let target = match &command {
             OnHolding::Open { target, .. } => target,
@@ -1106,14 +1108,14 @@ impl HoldingTransactionUseCase {
             Ok(found) => found,
             Err(error) => return Err(refusal_from_lookup(&error)),
         };
-        let date = target.date.clone().unwrap_or_else(|| today.to_string());
+        let date = target.date.unwrap_or(today);
         // TRX-065 — the core says whether an opening balance calls for the warning.
         let zero_cost = match &command {
             OnHolding::Open { target, total_cost } => self
                 .validate_opening_balance_draft(&OpeningBalanceDraft {
                     account_id: found.account_id.clone(),
                     asset_id: found.asset_id.clone(),
-                    date: date.clone(),
+                    date: iso_text(date),
                     quantity: target.quantity,
                     total_cost: Some(*total_cost),
                 })
@@ -1178,7 +1180,7 @@ impl HoldingTransactionUseCase {
     pub async fn record_price_named(
         &self,
         typed: PriceAt,
-        today: &str,
+        today: Date,
     ) -> Result<RecordedPrice, Refusal> {
         let (asset, date) = self.priced(&typed, today).await?;
         self.asset_service
@@ -1193,7 +1195,7 @@ impl HoldingTransactionUseCase {
     pub async fn record_price_named_by_agent(
         &self,
         typed: PriceAt,
-        today: &str,
+        today: Date,
     ) -> Result<RecordedPrice, Refusal> {
         let (asset, date) = self.priced(&typed, today).await?;
         self.asset_service
@@ -1204,13 +1206,13 @@ impl HoldingTransactionUseCase {
     }
 
     /// CLI-011 — the asset a price names and the date it is for.
-    async fn priced(&self, typed: &PriceAt, today: &str) -> Result<(Asset, String), Refusal> {
+    async fn priced(&self, typed: &PriceAt, today: Date) -> Result<(Asset, String), Refusal> {
         let asset = self
             .find_asset_by_name(&typed.asset)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
-        let date = typed.date.clone().unwrap_or_else(|| today.to_string());
-        Ok((asset, date))
+        let date = typed.date.unwrap_or(today);
+        Ok((asset, iso_text(date)))
     }
 
     /// AGT-044 / AGT-049 — records what an agent named, marked with the agent and its
@@ -1218,7 +1220,7 @@ impl HoldingTransactionUseCase {
     pub async fn record_named_by_agent(
         &self,
         command: Recording,
-        today: &str,
+        today: Date,
         mark: &AgentRecording,
     ) -> Result<Recorded, Refusal> {
         let recorded = self.record_named(command, today).await?;
@@ -1266,7 +1268,7 @@ pub fn decimal_to_micro(text: &str) -> Option<i64> {
 }
 
 /// A purchase or a sale as the account records it, at `date` on `asset_id`.
-fn trade_op(trade: &Trade, asset_id: String, date: String) -> TradeOp {
+fn trade_op(trade: &Trade, asset_id: String, date: Date) -> TradeOp {
     let (unit_price, total_amount) = split(trade);
     TradeOp {
         asset_id,

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::context::account::domain::{self, TransferEnd};
+use jiff::civil::Date;
 
 impl AccountService {
     /// TRF-020/021/022 — records a transfer of `asset_id` from one account to another, its
@@ -15,7 +16,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -55,7 +56,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -90,7 +91,7 @@ impl AccountService {
     pub async fn correct_transfer(
         &self,
         transfer_id: &str,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -209,7 +210,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -279,7 +280,7 @@ impl AccountService {
 /// The figures a transfer is placed from (TRF entity).
 pub(super) struct TransferFigures {
     pub(super) asset_id: String,
-    pub(super) date: String,
+    pub(super) date: Date,
     pub(super) quantity_sent: i64,
     pub(super) quantity_received: i64,
     pub(super) exchange_rate: i64,
@@ -334,7 +335,7 @@ pub(super) fn stage_on(
     // A correction keeps each part's identity (TRF-030); a new transfer has none yet.
     let side = |kind: TransactionType,
                 account_id: &str,
-                date: &str,
+                date: Date,
                 total_amount: i64,
                 exchange_rate: i64| match kept(kind) {
         Some((id, created_at)) => Transaction::transfer_side_with_id(
@@ -343,7 +344,7 @@ pub(super) fn stage_on(
             account_id.to_string(),
             asset_id.clone(),
             kind,
-            date.to_string(),
+            date,
             quantity_received,
             total_amount,
             exchange_rate,
@@ -354,7 +355,7 @@ pub(super) fn stage_on(
             account_id.to_string(),
             asset_id.clone(),
             kind,
-            date.to_string(),
+            date,
             quantity_received,
             total_amount,
             exchange_rate,
@@ -370,7 +371,7 @@ pub(super) fn stage_on(
                 id,
                 from_account_id.to_string(),
                 asset_id.clone(),
-                date.clone(),
+                date,
                 quantity,
                 WriteOffReason::NetworkFee,
                 note.clone(),
@@ -379,7 +380,7 @@ pub(super) fn stage_on(
             None => Transaction::write_off(
                 from_account_id.to_string(),
                 asset_id.clone(),
-                date.clone(),
+                date,
                 quantity,
                 WriteOffReason::NetworkFee,
                 note.clone(),
@@ -391,7 +392,7 @@ pub(super) fn stage_on(
     sent_parts.push(side(
         TransactionType::TransferOut,
         from_account_id,
-        &date,
+        date,
         0,
         1_000_000,
     )?);
@@ -408,7 +409,7 @@ pub(super) fn stage_on(
     let incoming = side(
         TransactionType::TransferIn,
         to_account_id,
-        &date,
+        date,
         received,
         exchange_rate,
     )?

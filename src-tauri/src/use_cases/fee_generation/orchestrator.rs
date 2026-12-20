@@ -3,7 +3,7 @@ use crate::context::account::{
     generated_deduction_id, AccountError, AccountServiceContract, FeeSchedule,
 };
 use crate::core::logger::BACKEND;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -24,7 +24,7 @@ impl FeeGenerationOrchestrator {
     /// `AccountService::record_generated_management_fee`, which gives the sequential
     /// per-period reduction and the oversell guard.
     pub async fn apply_due_fee_deductions(&self) -> Result<(), FeeGenerationError> {
-        let today = chrono::Local::now().date_naive();
+        let today = jiff::ZonedDateTime::now().date();
         let schedules = self.account_service.list_active_fee_schedules().await?;
         // FEE-078 / ACC-062 — schedules of archived accounts, and of accounts with
         // management fees disabled, are paused: skipped without advancing the cursor, so re-enabling
@@ -69,52 +69,35 @@ impl FeeGenerationOrchestrator {
     async fn apply_schedule(
         &self,
         schedule: &FeeSchedule,
-        today: NaiveDate,
+        today: Date,
     ) -> Result<(), FeeGenerationError> {
-        let Ok(start) = NaiveDate::parse_from_str(&schedule.start_date, "%Y-%m-%d") else {
-            // FEE-079 — a start date that is no date: nothing can be due.
-            tracing::warn!(
-                target: BACKEND,
-                account_id = %schedule.account_id,
-                asset_id = %schedule.asset_id,
-                start_date = %schedule.start_date,
-                "fee generation: schedule not run, its start date is no date"
-            );
-            return Ok(());
-        };
-        let cursor = schedule
-            .last_applied_period
-            .as_deref()
-            .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
-        let end = schedule
-            .end_date
-            .as_deref()
-            .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
+        let start = schedule.start_date;
         let Some(mut boundary) = schedule.frequency.period_end_containing(start) else {
             return Ok(()); // unrepresentable boundary date — skip defensively
         };
         // The last period skipped since the last deduction, which carried the cursor.
-        let mut last_skipped: Option<NaiveDate> = None;
+        let mut last_skipped: Option<Date> = None;
         let mut failure: Option<AccountError> = None;
         // FEE-040 — only completed periods (boundary ≤ today, never future-dated).
         while boundary <= today {
             // FEE-045 — stop once the period boundary passes end_date.
-            if let Some(end) = end {
+            if let Some(end) = schedule.end_date {
                 if boundary > end {
                     break;
                 }
             }
-            let after_cursor = cursor.is_none_or(|c| boundary > c);
+            let after_cursor = schedule
+                .last_applied_period
+                .is_none_or(|cursor| boundary > cursor);
             if boundary >= start && after_cursor {
-                let dated = boundary.format("%Y-%m-%d").to_string();
                 let deduction_id =
-                    generated_deduction_id(&schedule.account_id, &schedule.asset_id, &dated);
+                    generated_deduction_id(&schedule.account_id, &schedule.asset_id, boundary);
                 let result = self
                     .account_service
                     .record_generated_management_fee(
                         &schedule.account_id,
                         schedule.asset_id.clone(),
-                        dated,
+                        boundary,
                         schedule.annual_rate_percent_micros,
                         schedule.frequency.periods_per_year(),
                         deduction_id,
@@ -175,11 +158,7 @@ impl FeeGenerationOrchestrator {
 
         if let Some(last) = last_skipped {
             self.account_service
-                .advance_fee_schedule_cursor(
-                    &schedule.account_id,
-                    &schedule.asset_id,
-                    last.format("%Y-%m-%d").to_string(),
-                )
+                .advance_fee_schedule_cursor(&schedule.account_id, &schedule.asset_id, last)
                 .await?;
         }
         // FEE-049 — the cursor stands at the last period generated before the failure.

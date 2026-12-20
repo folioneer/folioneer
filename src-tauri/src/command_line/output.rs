@@ -282,6 +282,7 @@ pub fn refused(refusal: &Refusal, json: bool) -> Printed {
 mod tests {
     use super::*;
     use crate::context::account::{Transaction, TransactionType};
+    use crate::shared::domain::iso_date::day;
 
     // CLI-020 — a list of nothing prints its header alone; a control character in a name is
     // printed escaped, and the column is as wide as what is printed.
@@ -312,7 +313,7 @@ mod tests {
             "acc".to_string(),
             "cw8".to_string(),
             TransactionType::Purchase,
-            "2026-09-28".to_string(),
+            day("2026-09-28"),
             200_000_000,
             495_100_000,
             1_000_000,

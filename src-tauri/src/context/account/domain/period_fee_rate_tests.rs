@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::domain::FeeSchedule;
+use crate::shared::domain::iso_date::day;
 
 fn reading(annual_rate_percent_micros: i64, frequency: FeeFrequency) -> PeriodFeeRate {
     PeriodFeeRate::of(annual_rate_percent_micros, frequency).expect("a rate a schedule accepts")
@@ -99,7 +100,7 @@ fn fee_035_a_rate_is_read_exactly_when_a_schedule_accepts_it() {
             "asset".into(),
             rate,
             FeeFrequency::Monthly,
-            "2026-01-01".into(),
+            day("2026-01-01"),
             None,
         );
         assert_eq!(

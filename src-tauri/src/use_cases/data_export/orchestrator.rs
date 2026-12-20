@@ -1,6 +1,7 @@
 //! Data export orchestrator (EXP): reads the portfolio, builds the six tables and writes
 //! them as CSV or JSON in the chosen folder, complete or not at all.
 
+use crate::shared::domain::iso_date::iso_text;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -443,7 +444,7 @@ fn lot_row(account_id: &str, lot: &RemovalLot) -> Vec<Cell> {
         text(&lot.transaction_id),
         text(account_id),
         text(&lot.asset_id),
-        text(&lot.acquired_on),
+        text(iso_text(lot.acquired_on)),
         figure(Some(quantity(&lot.asset_id, lot.quantity))),
         figure(Some(money(lot.cost))),
         Cell::Flag(lot.free),
@@ -582,7 +583,7 @@ fn transaction_row(
         text(&account.id),
         text(&account.name),
         text(&account.currency),
-        text(&transaction.date),
+        text(iso_text(transaction.date)),
         text(kind.to_string()),
         Cell::Text((!on_cash).then(|| transaction.asset_id.clone())),
         Cell::Text(asset.map(|asset| asset.name.clone())),

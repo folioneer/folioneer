@@ -1,5 +1,6 @@
 use super::test_fixtures::{day, transaction_on};
 use super::*;
+use crate::shared::domain::iso_date::day as iso_day;
 use crate::shared::domain::quantity::from_surface;
 
 fn position_trades(parts: &[Transaction], asset: &str) -> Vec<i64> {
@@ -172,7 +173,7 @@ fn holding_close_date_tracks_the_last_transition_to_zero() {
             "acc".to_string(),
             "asset".to_string(),
             transaction_type,
-            date.to_string(),
+            iso_day(date),
             from_surface(quantity),
             1_000_000,
             1_000_000,
@@ -597,7 +598,7 @@ fn wof_023_a_write_off_is_no_flow() {
     let write_off = Transaction::write_off(
         "acc".into(),
         "asset-1".into(),
-        "2024-03-01".into(),
+        iso_day("2024-03-01"),
         from_surface(2_000_000),
         crate::context::account::WriteOffReason::Lost,
         None,
@@ -844,7 +845,7 @@ async fn compute_current_ytd_pct_values_foreign_holding_at_baseline_and_today_on
         Transaction::new_deposit(
             "account-1".to_string(),
             "system-cash-eur".to_string(),
-            "2025-01-10".to_string(),
+            iso_day("2025-01-10"),
             1_000_000_000,
             None,
         )
@@ -853,7 +854,7 @@ async fn compute_current_ytd_pct_values_foreign_holding_at_baseline_and_today_on
             "account-1".to_string(),
             "usd-stock".to_string(),
             TransactionType::Purchase,
-            "2025-02-01".to_string(),
+            iso_day("2025-02-01"),
             from_surface(10_000_000),
             100_000_000,
             900_000,

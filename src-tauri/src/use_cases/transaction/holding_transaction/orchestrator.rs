@@ -3,6 +3,7 @@ use super::error::{
     OpenHoldingError, OpenHoldingTask, SplitError, SplitTask, TransactionDraftError,
     TransactionDraftTask, WriteOffError, WriteOffTask,
 };
+use crate::context::account::date_entered;
 use crate::context::account::{
     Account, AccountError, AccountServiceContract, AgentRecording, EnteredAmount, FractionEntry,
     FractionOperation, FractionPart, FractionView, RecordingOp, RecordingPreview,
@@ -15,6 +16,7 @@ use crate::use_cases::transaction::shared::{
     ensure_account, ensure_cash_asset, ensure_cash_for, find_account_by_name, find_asset_by_name,
     find_by_name, seed_cash_for, NameLookupError, NamedTarget,
 };
+use jiff::civil::Date;
 use std::sync::Arc;
 
 /// What a transaction draft is (TRX-062): a purchase, a sale, or a dividend being corrected.
@@ -233,7 +235,7 @@ impl HoldingTransactionUseCase {
                 self.ensure_rate_for(&draft.account_id, &draft.asset_id, exchange_rate)
                     .await?;
                 let total_amount = Account::preview_dividend_correction(
-                    &draft.date,
+                    date_entered(&draft.date)?,
                     draft.quantity,
                     unit_price,
                     exchange_rate,
@@ -248,8 +250,9 @@ impl HoldingTransactionUseCase {
         };
         // CSH-062 — recording would refuse the cash line; so does the draft.
         Account::ensure_tradable(&draft.asset_id)?;
+        let date = date_entered(&draft.date)?;
         let (unit_price, total_amount) =
-            Account::preview_trade(transaction_type, &draft.date, draft.quantity, draft.entered)?;
+            Account::preview_trade(transaction_type, date, draft.quantity, draft.entered)?;
         let mut realized_pnl = None;
         if draft.kind == DraftKind::Sell && draft.correcting.is_none() {
             // SEL-012 / SEL-021 / SEL-032 — the account's own recording, in memory: refused
@@ -272,7 +275,7 @@ impl HoldingTransactionUseCase {
                     &draft.account_id,
                     RecordingOp::Sell(TradeOp {
                         asset_id: draft.asset_id.clone(),
-                        date: draft.date.clone(),
+                        date,
                         quantity: draft.quantity,
                         unit_price,
                         exchange_rate,
@@ -309,12 +312,13 @@ impl HoldingTransactionUseCase {
             return Err(TransactionDraftTask::DateMissing.into());
         }
         let factor = draft.size.factor()?;
+        let date = date_entered(&draft.date)?;
         let position = if draft.correcting.is_some() {
             // SPL-063 — a correction is checked on its date and factor alone.
             Transaction::split(
                 draft.account_id.clone(),
                 draft.asset_id.clone(),
-                draft.date.clone(),
+                date,
                 factor,
                 None,
             )?;
@@ -339,7 +343,7 @@ impl HoldingTransactionUseCase {
             }
             Some(
                 self.account_service
-                    .preview_split(&draft.account_id, &draft.asset_id, &draft.date, factor)
+                    .preview_split(&draft.account_id, &draft.asset_id, date, factor)
                     .await?,
             )
         };
@@ -386,7 +390,7 @@ impl HoldingTransactionUseCase {
         };
         let notice = Account::preview_opening_balance(
             &draft.asset_id,
-            &draft.date,
+            date_entered(&draft.date)?,
             draft.quantity,
             total_cost,
         )?;
@@ -427,7 +431,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> Result<Transaction, OpenHoldingError> {
@@ -471,7 +475,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> Result<RecordingPreview, OpenHoldingError> {
@@ -512,7 +516,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         factor: i64,
         note: Option<String>,
     ) -> Result<RecordingPreview, SplitError> {
@@ -539,7 +543,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -571,7 +575,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -658,7 +662,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         transaction_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -716,13 +720,13 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         amount_micros: i64,
         exchange_rate: i64,
         note: Option<String>,
     ) -> Result<Transaction, DividendError> {
         let account = self
-            .ensure_payable(account_id, &asset_id, &date, exchange_rate)
+            .ensure_payable(account_id, &asset_id, date, exchange_rate)
             .await?;
 
         // CSH-010 — ensure the system Cash Asset for the account's currency exists.
@@ -758,7 +762,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         note: Option<String>,
     ) -> Result<Transaction, FreeSharesError> {
@@ -778,7 +782,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         delivered: i64,
         note: Option<String>,
         fraction: FractionPart,
@@ -813,7 +817,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         delivered: i64,
         note: Option<String>,
         fraction: FractionPart,
@@ -844,7 +848,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         delivered: i64,
         fraction: FractionPart,
     ) -> Result<FractionView, FreeSharesError> {
@@ -873,7 +877,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -893,7 +897,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         transaction_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -910,7 +914,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -962,7 +966,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         factor: i64,
         note: Option<String>,
     ) -> Result<Transaction, SplitError> {
@@ -982,7 +986,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         factor: i64,
         note: Option<String>,
         fraction: FractionPart,
@@ -1017,7 +1021,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         factor: i64,
         note: Option<String>,
         fraction: FractionPart,
@@ -1077,7 +1081,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         factor: i64,
         fraction: FractionPart,
     ) -> Result<FractionView, SplitError> {
@@ -1114,7 +1118,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: Option<i64>,
         quantity_micros: Option<i64>,
         note: Option<String>,
@@ -1177,7 +1181,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
         exchange_rate: i64,
     ) -> Result<crate::context::account::Account, DividendError> {
         self.account_service.ensure_not_archived(account_id).await?;
@@ -1271,7 +1275,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: &str,
-        held_on: Option<&str>,
+        held_on: Option<Date>,
     ) -> Result<(crate::context::account::Account, String), HeldAsset> {
         let account = self
             .account_service
@@ -1308,22 +1312,16 @@ impl HoldingTransactionUseCase {
 
     /// DIV-011 — whether the account held the asset on `date` or before it: a dividend is
     /// paid after the date that gave the right to it, so a position sold since still
-    /// receives it. A date that does not read is left to the recorder, which refuses it as
-    /// such (TRX-020).
+    /// receives it.
     async fn held_on(
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> Result<bool, AccountError> {
-        match self
-            .account_service
+        self.account_service
             .held_on_or_before(account_id, asset_id, date)
             .await
-        {
-            Err(AccountError::InvalidDate) => Ok(true),
-            held => held,
-        }
     }
 
     /// AGT-072 — what recording a dividend would do, nothing written, with its checks.
@@ -1331,12 +1329,12 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         amount: i64,
         exchange_rate: i64,
         note: Option<String>,
     ) -> Result<RecordingPreview, DividendError> {
-        self.ensure_payable(account_id, &asset_id, &date, exchange_rate)
+        self.ensure_payable(account_id, &asset_id, date, exchange_rate)
             .await?;
         let op = RecordingOp::Dividend {
             asset_id,
@@ -1356,7 +1354,7 @@ impl HoldingTransactionUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         note: Option<String>,
     ) -> Result<RecordingPreview, FreeSharesError> {

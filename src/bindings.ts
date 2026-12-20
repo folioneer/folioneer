@@ -5669,9 +5669,8 @@ removed_quantity: string;
  */
 percent_micros: number }
 /**
- * Application-layer rejections specific to the `record_management_fee` use case —
- * cross-BC asset and holding checks performed by the orchestrator before
- * delegating to `AccountService::record_management_fee`.
+ * What the management fee use case refuses itself — the checks across the account and
+ * the asset it makes before it delegates to `AccountService::record_management_fee_entry`.
  * 
  * Tagged with `#[serde(tag = "code")]` so it serializes verbatim across the
  * Tauri boundary into a flat `{ code: "..." }` shape.

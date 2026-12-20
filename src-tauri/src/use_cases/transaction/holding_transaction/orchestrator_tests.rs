@@ -6,6 +6,7 @@ use crate::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use crate::use_cases::transaction::holding_transaction::{DividendError, DividendTask};
 use sqlx::sqlite::SqlitePoolOptions;
@@ -17,7 +18,7 @@ impl CashSeed<'_> {
     async fn record_deposit(
         &self,
         account_id: &str,
-        date: String,
+        date: jiff::civil::Date,
         amount: i64,
         note: Option<String>,
     ) -> Result<crate::context::account::Transaction, AccountError> {
@@ -101,7 +102,7 @@ async fn open_holding_rejects_unknown_asset() {
         .open_holding(
             &account.id,
             "nonexistent-asset".to_string(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
         )
@@ -134,7 +135,7 @@ async fn open_holding_rejects_archived_asset() {
         .open_holding(
             &account.id,
             asset.id,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
         )
@@ -164,7 +165,7 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc.clone());
     uc.ensure_cash_for(&account.id, "test").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(10_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
         .await
         .unwrap();
     asset_svc.archive_asset(&asset.id).await.unwrap();
@@ -173,7 +174,7 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-02".to_string(),
+            day("2024-01-02"),
             from_surface(micro(10)),
             micro(100),
             micro(1),
@@ -194,7 +195,7 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
         .sell_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-03".to_string(),
+            day("2024-01-03"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -213,7 +214,7 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
     uc.sell_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-03".to_string(),
+        day("2024-01-03"),
         from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -242,7 +243,7 @@ async fn open_holding_rejects_cash_asset() {
         .open_holding(
             &account.id,
             cash_asset.id,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             micro(1),
             micro(100),
         )
@@ -273,7 +274,7 @@ async fn trx_024_a_correction_from_a_surface_reads_in_the_scale_of_what_it_corre
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
         )
@@ -312,7 +313,7 @@ async fn open_holding_happy_path() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
         )
@@ -358,7 +359,7 @@ async fn buy_holding_orchestrator_happy_path() {
     // Seed cash through the orchestrator so ensure_cash_for has been exercised
     // before the buy.
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(10_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
         .await
         .unwrap();
 
@@ -366,7 +367,7 @@ async fn buy_holding_orchestrator_happy_path() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-15".to_string(),
+            day("2024-01-15"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -395,7 +396,7 @@ async fn buy_holding_orchestrator_unknown_account_returns_application() {
         .buy_holding(
             "nonexistent-account-id",
             "irrelevant-asset".to_string(),
-            "2024-01-15".to_string(),
+            day("2024-01-15"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -439,13 +440,13 @@ async fn record_dividend_happy_path() {
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     // Buy some of the asset first so the holding exists (DIV-011 eligibility).
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -460,7 +461,7 @@ async fn record_dividend_happy_path() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(200), // 200 USD dividend
             micro(1),   // exchange_rate = 1 (same currency)
             None,
@@ -508,13 +509,13 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -537,7 +538,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
         uc.record_dividend(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(200),
             stale,
             None,
@@ -549,7 +550,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
         uc.preview_dividend(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(200),
             stale,
             None,
@@ -561,7 +562,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(200),
             micro(1),
             None,
@@ -574,7 +575,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
         .correct_transaction(
             &account.id,
             &recorded.id,
-            recorded.date.clone(),
+            recorded.date,
             micro(300),
             recorded.unit_price,
             stale,
@@ -608,13 +609,13 @@ async fn div_029_a_rate_of_one_between_two_currencies_credits_the_amount_as_it_i
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -629,7 +630,7 @@ async fn div_029_a_rate_of_one_between_two_currencies_credits_the_amount_as_it_i
         .record_dividend(
             &account.id,
             asset.id,
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(185),
             micro(1),
             None,
@@ -651,7 +652,7 @@ async fn record_dividend_rejects_unknown_account() {
         .record_dividend(
             "nonexistent-account",
             asset.id,
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(100),
             micro(1),
             None,
@@ -684,7 +685,7 @@ async fn record_dividend_rejects_unknown_asset() {
         .record_dividend(
             &account.id,
             "nonexistent-asset".to_string(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(100),
             micro(1),
             None,
@@ -713,7 +714,7 @@ async fn record_dividend_rejects_asset_not_held() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(100),
             micro(1),
             None,
@@ -748,14 +749,14 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc, asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     for (asset_id, date) in [(&closed.id, "2024-02-01"), (&held.id, "2024-06-01")] {
         uc.buy_holding(
             &account.id,
             asset_id.clone(),
-            date.to_string(),
+            day(date),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -769,7 +770,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
     uc.sell_holding(
         &account.id,
         closed.id.clone(),
-        "2024-05-01".to_string(),
+        day("2024-05-01"),
         from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -783,7 +784,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
         uc.record_dividend(
             &account.id,
             asset_id.to_string(),
-            "2024-03-01".to_string(),
+            day("2024-03-01"),
             micro(2),
             micro(1),
             None,
@@ -795,7 +796,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
     uc.record_dividend(
         &account.id,
         closed.id.clone(),
-        "2024-05-15".to_string(),
+        day("2024-05-15"),
         micro(2),
         micro(1),
         None,
@@ -823,14 +824,14 @@ async fn record_dividend_refuses_only_a_date_before_the_first_holding() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc, asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     let buy = |date: &str| {
         uc.buy_holding(
             &account.id,
             asset.id.clone(),
-            date.to_string(),
+            day(date),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -843,7 +844,7 @@ async fn record_dividend_refuses_only_a_date_before_the_first_holding() {
         uc.sell_holding(
             &account.id,
             asset.id.clone(),
-            date.to_string(),
+            day(date),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -859,7 +860,7 @@ async fn record_dividend_refuses_only_a_date_before_the_first_holding() {
         uc.record_dividend(
             &account.id,
             asset.id.clone(),
-            date.to_string(),
+            day(date),
             micro(2),
             micro(1),
             None,
@@ -891,7 +892,7 @@ async fn record_dividend_rejects_cash_asset() {
         .record_dividend(
             &account.id,
             cash_asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(100),
             micro(1),
             None,
@@ -919,13 +920,13 @@ async fn record_dividend_rejects_zero_amount() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -940,7 +941,7 @@ async fn record_dividend_rejects_zero_amount() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             0,
             micro(1),
             None,
@@ -968,13 +969,13 @@ async fn record_dividend_rejects_zero_exchange_rate() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -989,7 +990,7 @@ async fn record_dividend_rejects_zero_exchange_rate() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(100),
             0, // invalid
             None,
@@ -1019,13 +1020,13 @@ async fn record_dividend_does_not_create_asset_price() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc.clone());
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -1039,7 +1040,7 @@ async fn record_dividend_does_not_create_asset_price() {
     uc.record_dividend(
         &account.id,
         asset.id.clone(),
-        "2024-06-15".to_string(),
+        day("2024-06-15"),
         micro(200),
         micro(1),
         None,
@@ -1070,13 +1071,13 @@ async fn record_dividend_converts_amount_at_exchange_rate() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         900_000, // 0.9 EUR/USD
@@ -1093,7 +1094,7 @@ async fn record_dividend_converts_amount_at_exchange_rate() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             amount_micros,
             exchange_rate,
             None,
@@ -1131,13 +1132,13 @@ async fn record_free_shares_happy_path() {
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc.clone());
 
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -1162,7 +1163,7 @@ async fn record_free_shares_happy_path() {
         .record_free_shares(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             from_surface(micro(5)),
             None,
         )
@@ -1242,7 +1243,7 @@ async fn record_split_rejects_unknown_asset() {
         .record_split(
             &account.id,
             "nonexistent-asset".to_string(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             2_000_000,
             None,
         )
@@ -1272,7 +1273,7 @@ async fn record_split_rejects_asset_not_held() {
         .record_split(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             2_000_000,
             None,
         )
@@ -1299,7 +1300,7 @@ async fn record_free_shares_rejects_unknown_account() {
         .record_free_shares(
             "nonexistent-account",
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             from_surface(micro(5)),
             None,
         )
@@ -1333,7 +1334,7 @@ async fn record_free_shares_rejects_unknown_asset() {
         .record_free_shares(
             &account.id,
             "nonexistent-asset".to_string(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             from_surface(micro(5)),
             None,
         )
@@ -1363,7 +1364,7 @@ async fn wof_010_a_write_off_of_an_unknown_asset_is_refused() {
         .record_write_off(
             &account.id,
             "nonexistent-asset".to_string(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             from_surface(micro(1)),
             WriteOffReason::Dust,
             None,
@@ -1393,7 +1394,7 @@ async fn wof_056_a_write_off_is_corrected_with_its_reason() {
     uc.open_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-10".to_string(),
+        day("2024-01-10"),
         from_surface(micro(10)),
         micro(1000),
     )
@@ -1403,7 +1404,7 @@ async fn wof_056_a_write_off_is_corrected_with_its_reason() {
         .record_write_off(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             from_surface(micro(1)),
             WriteOffReason::Dust,
             None,
@@ -1415,7 +1416,7 @@ async fn wof_056_a_write_off_is_corrected_with_its_reason() {
         .correct_write_off(
             &account.id,
             &written_off.id,
-            "2024-06-16".to_string(),
+            day("2024-06-16"),
             from_surface(micro(2)),
             WriteOffReason::Lost,
             Some("seed lost".to_string()),
@@ -1434,7 +1435,7 @@ async fn wof_056_a_write_off_is_corrected_with_its_reason() {
         .correct_write_off(
             &account.id,
             &written_off.id,
-            "2024-06-16".to_string(),
+            day("2024-06-16"),
             from_surface(micro(11)),
             WriteOffReason::Lost,
             None,
@@ -1471,7 +1472,7 @@ async fn record_free_shares_rejects_asset_not_held() {
         .record_free_shares(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             from_surface(micro(5)),
             None,
         )
@@ -1502,7 +1503,7 @@ async fn record_free_shares_rejects_cash_asset() {
         .record_free_shares(
             &account.id,
             cash_asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(5),
             None,
         )
@@ -1532,13 +1533,13 @@ async fn record_free_shares_rejects_zero_quantity() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -1553,7 +1554,7 @@ async fn record_free_shares_rejects_zero_quantity() {
         .record_free_shares(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             0, // invalid
             None,
         )
@@ -1584,13 +1585,13 @@ async fn record_free_shares_rejects_future_date() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -1605,7 +1606,7 @@ async fn record_free_shares_rejects_future_date() {
         .record_free_shares(
             &account.id,
             asset.id.clone(),
-            "2099-01-01".to_string(),
+            day("2099-01-01"),
             from_surface(
                 // future
                 micro(5),
@@ -1646,13 +1647,13 @@ async fn record_interest_happy_path_percent_mode() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -1668,7 +1669,7 @@ async fn record_interest_happy_path_percent_mode() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            "2024-12-31".to_string(),
+            day("2024-12-31"),
             Some(10_000_000),
             None,
             None,
@@ -1714,7 +1715,7 @@ async fn record_interest_rejects_unknown_account() {
         .record_interest(
             "nonexistent-account",
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -1746,7 +1747,7 @@ async fn record_interest_rejects_unknown_asset() {
         .record_interest(
             &account.id,
             "nonexistent-asset".to_string(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -1781,7 +1782,7 @@ async fn record_interest_rejects_non_held_non_cash_asset() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -1808,13 +1809,13 @@ async fn record_interest_rejects_non_interest_bearing_asset() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -1829,7 +1830,7 @@ async fn record_interest_rejects_non_interest_bearing_asset() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -1863,7 +1864,7 @@ async fn record_interest_accepts_cash_asset_and_credits_balance() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
 
@@ -1871,7 +1872,7 @@ async fn record_interest_accepts_cash_asset_and_credits_balance() {
         .record_interest(
             &account.id,
             cash_asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             None,
             Some(micro(50)),
             None,
@@ -1911,13 +1912,13 @@ async fn record_interest_rejects_zero_quantity() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -1932,7 +1933,7 @@ async fn record_interest_rejects_zero_quantity() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             None,
             Some(from_surface(0)),
             None,
@@ -1964,13 +1965,13 @@ async fn record_interest_rejects_invalid_amount_specs() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -1985,7 +1986,7 @@ async fn record_interest_rejects_invalid_amount_specs() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             Some(0),
             None,
             None,
@@ -2004,7 +2005,7 @@ async fn record_interest_rejects_invalid_amount_specs() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             Some(100_000_001),
             None,
             None,
@@ -2023,7 +2024,7 @@ async fn record_interest_rejects_invalid_amount_specs() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             Some(1_000_000),
             Some(from_surface(micro(5))),
             None,
@@ -2054,13 +2055,13 @@ async fn record_interest_rejects_future_date() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -2075,7 +2076,7 @@ async fn record_interest_rejects_future_date() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            "2099-01-01".to_string(),
+            day("2099-01-01"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -2103,14 +2104,14 @@ async fn record_interest_percent_on_cash_uses_cash_balance_base() {
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     // Purchase moves cash (−500) under the traded asset's id, not the cash id.
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -2125,7 +2126,7 @@ async fn record_interest_percent_on_cash_uses_cash_balance_base() {
         .record_interest(
             &account.id,
             cash_asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             Some(10_000_000),
             None,
             None,

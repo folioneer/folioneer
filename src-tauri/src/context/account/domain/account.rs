@@ -14,6 +14,7 @@ use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
 use iso_currency::Currency;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::BTreeSet;
@@ -147,7 +148,8 @@ pub fn implied_cost_basis(
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct HoldingLot {
     /// The date of the transaction that brought it in (`YYYY-MM-DD`).
-    pub acquired_on: String,
+    #[specta(type = String)]
+    pub acquired_on: Date,
     /// The units it brought in, rescaled by the splits since, as decimal text (TRX-024B).
     pub quantity: String,
     /// What they cost when they came in, in the account's currency (micro-units).
@@ -167,7 +169,7 @@ pub struct RemovalLot {
     /// Its asset.
     pub asset_id: String,
     /// The lot's acquisition date (`YYYY-MM-DD`).
-    pub acquired_on: String,
+    pub acquired_on: Date,
     /// The units taken from the lot, in stored quantity units (TRX-024).
     pub quantity: i64,
     /// Their cost, in the account's currency (micro-units).
@@ -184,7 +186,7 @@ struct ReplayedPair {
     quantity: i128,
     average_price: i64,
     total_realized_pnl: i64,
-    last_sold_date: Option<String>,
+    last_sold_date: Option<Date>,
     /// A sale's or write-off's realized P&L, a transfer out's cost, by transaction id.
     pnl_map: std::collections::HashMap<String, i64>,
     /// The cost basis as the replay left it: its lots are read only when shown (CBM-034).
@@ -534,7 +536,7 @@ impl Account {
     pub fn buy_holding(
         &mut self,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -603,7 +605,7 @@ impl Account {
     pub fn sell_holding(
         &mut self,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -614,7 +616,7 @@ impl Account {
         Self::ensure_tradable(&asset_id)?;
         // SEL-012 / SEL-021 — what was held on the sale's date; the replay below refuses a
         // backdated sale that leaves a later one short (SEL-032).
-        let held = Self::quantity_held_as_of(&self.transactions, &asset_id, &date);
+        let held = Self::quantity_held_as_of(&self.transactions, &asset_id, date);
         Self::ensure_held(held, quantity)?;
 
         let (unit_price, total_amount) = match total_amount {
@@ -647,12 +649,12 @@ impl Account {
     pub fn record_fraction_of_operation(
         &mut self,
         asset_id: String,
-        operation_date: &str,
+        operation_date: Date,
         fraction: FractionPart,
         operation_group_id: &str,
     ) -> Result<&Transaction> {
-        let paid_on = fraction.date.unwrap_or_else(|| operation_date.to_string());
-        if paid_on.as_str() < operation_date {
+        let paid_on = fraction.date.unwrap_or(operation_date);
+        if paid_on < operation_date {
             return Err(AccountError::FractionBeforeItsOperation.into());
         }
         self.record_fraction(
@@ -709,7 +711,7 @@ impl Account {
     pub fn record_fraction(
         &mut self,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         cash: i64,
         operation_group_id: Option<String>,
@@ -722,7 +724,7 @@ impl Account {
         if quantity >= QUANTITY_UNIT as i64 {
             return Err(AccountError::FractionNotBelowOneShare.into());
         }
-        let held = Self::quantity_held_as_of(&self.transactions, &asset_id, &date);
+        let held = Self::quantity_held_as_of(&self.transactions, &asset_id, date);
         Self::ensure_held(held, quantity)?;
         let (unit_price, total_amount) =
             Self::derive_sell_from_total(cash, quantity, super::share_exchange::RATE_OF_ONE, 0)?;
@@ -855,7 +857,7 @@ impl Account {
     pub fn correct_transaction(
         &mut self,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -1062,7 +1064,7 @@ impl Account {
                 })
                 .cloned()
                 .collect();
-            let held = Self::quantity_held_as_of(&before, &asset_id, &updated_tx.date);
+            let held = Self::quantity_held_as_of(&before, &asset_id, updated_tx.date);
             Self::ensure_held(held, updated_tx.quantity)?;
         }
 
@@ -1257,11 +1259,11 @@ impl Account {
     pub fn open_holding(
         &mut self,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> Result<&Transaction> {
-        Self::preview_opening_balance(&asset_id, &date, quantity, total_cost)?;
+        Self::preview_opening_balance(&asset_id, date, quantity, total_cost)?;
         let (unit_price, total_cost) =
             Self::derive_opening_balance_from_total(total_cost, quantity)?;
         let tx = Transaction::new(
@@ -1425,7 +1427,7 @@ impl Account {
     /// takes out, negated, set from the replay.
     pub fn apply_write_off(&mut self, tx: Transaction) -> Result<Transaction> {
         Self::ensure_tradable(&tx.asset_id)?;
-        let held = Self::quantity_held_as_of(&self.transactions, &tx.asset_id, &tx.date);
+        let held = Self::quantity_held_as_of(&self.transactions, &tx.asset_id, tx.date);
         Self::ensure_held(held, tx.quantity)?;
         self.transactions.push(tx.clone());
         let pair_txs: Vec<&Transaction> = self
@@ -1461,7 +1463,7 @@ impl Account {
     pub fn correct_write_off(
         &mut self,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -1638,7 +1640,7 @@ impl Account {
             .filter(|t| t.share_exchange_id.as_deref() != Some(share_exchange_id))
             .cloned()
             .collect();
-        let held = Self::quantity_held_as_of(&others, &given.asset_id, &given.date);
+        let held = Self::quantity_held_as_of(&others, &given.asset_id, given.date);
         if given.is_spin_off_given() {
             // SHX-012A — the original is held on a spin-off's date.
             if held <= 0 {
@@ -1772,14 +1774,14 @@ impl Account {
         let text = |quantity| quantity_text(&fraction.asset_id, quantity);
         FractionView {
             quantity: text(fraction.quantity),
-            date: fraction.date.clone(),
+            date: fraction.date,
             cash: fraction.total_amount,
             cost: fraction.total_amount - realized_pnl,
             realized_pnl,
             held_after: text(Self::quantity_held_as_of(
                 &self.transactions,
                 &fraction.asset_id,
-                &fraction.date,
+                fraction.date,
             )),
             // FRA-024A — what its operation brings in: free shares' or an exchange's whole
             // entitlement of its asset, read from the group's other lines; none for a split.
@@ -1875,14 +1877,14 @@ impl Account {
     /// holding received. The replays tolerate a ledger already inconsistent. Returns whether any
     /// exchange moved.
     pub fn restate_share_exchanges(&mut self) -> bool {
-        let mut exchanges: Vec<(String, String, String)> = self
+        let mut exchanges: Vec<(Date, String, String)> = self
             .transactions
             .iter()
             .filter(|t| t.transaction_type == TransactionType::ShareExchangeGiven)
             .filter_map(|t| {
                 t.share_exchange_id
                     .clone()
-                    .map(|id| (t.date.clone(), t.created_at.clone(), id))
+                    .map(|id| (t.date, t.created_at.clone(), id))
             })
             .collect();
         exchanges.sort();
@@ -2276,14 +2278,14 @@ impl Account {
         let mut takes = std::collections::HashMap::new();
         let mut carried = std::collections::HashMap::new();
         let mut total_realized_pnl: i64 = 0;
-        let mut last_sold_date: Option<String> = None;
+        let mut last_sold_date: Option<Date> = None;
         let beyond =
             |basis: &CostBasis, t: &Transaction| enforced && t.quantity as i128 > basis.quantity();
         for t in &txs_by_date {
             match t.transaction_type {
                 // TRX-030/048, TRF-020, CBM-020 — units in at their cost.
                 TransactionType::Purchase | TransactionType::OpeningBalance => {
-                    basis.acquire(&t.date, t.quantity, t.total_amount)
+                    basis.acquire(t.date, t.quantity, t.total_amount)
                 }
                 // CBM-024 — a transfer in brings the lots it carries, each at its date; one
                 // that carries none, one lot dated the transfer.
@@ -2294,7 +2296,7 @@ impl Account {
                     basis.acquire_carried(&t.carried_lots)
                 }
                 TransactionType::TransferIn | TransactionType::ShareExchangeReceived => {
-                    basis.acquire(&t.date, t.quantity, t.total_amount)
+                    basis.acquire(t.date, t.quantity, t.total_amount)
                 }
                 // TRF-020/023/024, SHX-020 — a transfer out and a share exchange's given side
                 // leave at their cost (CBM-022), the cost moved kept in the map under the id;
@@ -2341,7 +2343,7 @@ impl Account {
                     }
                     last_vwap = taken.average_before;
                     pnl_map.insert(t.id.clone(), taken.cost);
-                    last_sold_date = Some(t.date.clone());
+                    last_sold_date = Some(t.date);
                 }
                 // SEL-024, WOF-020/021, CBM-022 — a sale realizes its proceeds minus the cost
                 // of what it took; a write-off is a sale with no proceeds.
@@ -2358,7 +2360,7 @@ impl Account {
                     pnl_map.insert(t.id.clone(), pnl);
                     total_realized_pnl = total_realized_pnl.saturating_add(pnl);
                     // The replay runs in date order: the sale at hand is the latest so far.
-                    last_sold_date = Some(t.date.clone());
+                    last_sold_date = Some(t.date);
                 }
                 // The cash line is replayed on its own (CSH-013); a Dividend never affects
                 // the paying asset's holding (DIV-024).
@@ -2375,7 +2377,7 @@ impl Account {
                 }
                 // FSD-022/023, INT-024, CBM-020 — units in at no cost: the average dilutes.
                 TransactionType::FreeShares | TransactionType::Interest => {
-                    basis.acquire_free(&t.date, t.quantity)
+                    basis.acquire_free(t.date, t.quantity)
                 }
                 // FEE-023/027, CBM-023 — units out at no cost: the average concentrates; a fee
                 // that finds fewer units than it removes is a downstream oversell.
@@ -2413,7 +2415,7 @@ impl Account {
 
     /// FEE-022a — the held quantity of `asset_id` as of `date`, reconstructed from
     /// this account's transactions (read-only replay; mirrors `holding_snapshot_as_of`).
-    pub fn holding_quantity_as_of(&self, asset_id: &str, date: &str) -> i64 {
+    pub fn holding_quantity_as_of(&self, asset_id: &str, date: Date) -> i64 {
         Self::quantity_held_as_of(&self.transactions, asset_id, date)
     }
 
@@ -2425,7 +2427,7 @@ impl Account {
     pub fn management_fee_removal(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         resulting_quantity: i64,
     ) -> StdResult<ManagementFeeRemoval, AccountError> {
         Transaction::validate_date(date)?;
@@ -2451,12 +2453,11 @@ impl Account {
     /// or before that date. A read-only valuation over already-validated history,
     /// so it omits the oversell / insufficient-cash guards of
     /// `recalculate_holding` (TDI-013); the VWAP accumulation is otherwise the
-    /// same (TRX-040 / SEL-026). `as_of` must be an ISO `YYYY-MM-DD` string for the
-    /// lexicographic date cut-off to be correct (validated by the caller).
+    /// same (TRX-040 / SEL-026).
     pub fn holding_snapshot_as_of(
         transactions: &[Transaction],
         asset_id: &str,
-        as_of: &str,
+        as_of: Date,
         method: CostBasisMethod,
     ) -> HoldingSnapshot {
         // The cash line has one computation, over every transaction of the account that
@@ -2481,17 +2482,16 @@ impl Account {
     /// read-only valuation over already-validated history, so it omits the
     /// oversell / insufficient-cash guards of `recalculate_holding`; the VWAP
     /// accumulation and realized-P&L formula are otherwise the same (TRX-040 /
-    /// SEL-024 / SEL-026). `as_of` must be an ISO `YYYY-MM-DD` string for the
-    /// lexicographic date cut-off to be correct (validated by the caller).
+    /// SEL-024 / SEL-026).
     pub(crate) fn reconstruct_holding_as_of(
         transactions: &[Transaction],
         asset_id: &str,
-        as_of: &str,
+        as_of: Date,
         method: CostBasisMethod,
     ) -> HoldingAsOfReconstruction {
         let txs: Vec<&Transaction> = transactions
             .iter()
-            .filter(|t| t.asset_id == asset_id && t.date.as_str() <= as_of)
+            .filter(|t| t.asset_id == asset_id && t.date <= as_of)
             .collect();
         let replayed = match Self::replay_pair(&txs, method, false) {
             Ok(replayed) => replayed,
@@ -2578,7 +2578,7 @@ impl Account {
                     rows.push(RemovalLot {
                         transaction_id: transaction.id.clone(),
                         asset_id: asset_id.to_string(),
-                        acquired_on: take.acquired_on.clone(),
+                        acquired_on: take.acquired_on,
                         quantity: take.quantity.clamp(0, i64::MAX as i128) as i64,
                         cost: (take.cost / QUANTITY_UNIT) as i64,
                         free: take.free,
@@ -2593,7 +2593,7 @@ impl Account {
     pub(crate) fn quantity_held_as_of(
         transactions: &[Transaction],
         asset_id: &str,
-        as_of: &str,
+        as_of: Date,
     ) -> i64 {
         Self::reconstruct_holding_as_of(transactions, asset_id, as_of, CostBasisMethod::default())
             .quantity
@@ -2606,7 +2606,7 @@ impl Account {
     pub(crate) fn held_on_or_before(
         transactions: &[Transaction],
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> bool {
         transactions
             .iter()
@@ -2620,7 +2620,7 @@ impl Account {
                             | TransactionType::ShareExchangeReceived
                     )
             })
-            .any(|t| t.date.as_str() <= date)
+            .any(|t| t.date <= date)
     }
 
     /// DIV-011 — the dividends of `asset_id` dated before the account first held it.
@@ -2633,7 +2633,7 @@ impl Account {
             .filter(|t| {
                 t.asset_id == asset_id
                     && t.transaction_type == TransactionType::Dividend
-                    && !Self::held_on_or_before(&self.transactions, asset_id, &t.date)
+                    && !Self::held_on_or_before(&self.transactions, asset_id, t.date)
             })
             .map(|t| t.id.clone())
             .collect()
@@ -2687,7 +2687,7 @@ impl Account {
     /// (CSH-061, TRX-044, TRX-045, TRX-046). Returns what the user should know about it.
     pub fn preview_opening_balance(
         asset_id: &str,
-        date: &str,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> StdResult<OpeningBalanceNotice, AccountError> {
@@ -2724,7 +2724,7 @@ impl Account {
     /// recording it would be; nothing is written. `amount` is the dividend's amount in the
     /// asset's currency, which a correction carries as its quantity.
     pub fn preview_dividend_correction(
-        date: &str,
+        date: Date,
         amount: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -2757,7 +2757,7 @@ impl Account {
     /// SEL-023, SEL-050). Returns `(unit_price, total_amount)`; nothing is written.
     pub fn preview_trade(
         transaction_type: TransactionType,
-        date: &str,
+        date: Date,
         quantity: i64,
         entered: EnteredAmount,
     ) -> StdResult<(i64, i64), AccountError> {
@@ -2955,16 +2955,10 @@ impl Account {
     pub fn preview_split(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         factor: i64,
     ) -> Result<StockSplitPosition> {
-        let split = Transaction::split(
-            self.id.clone(),
-            asset_id.to_string(),
-            date.to_string(),
-            factor,
-            None,
-        )?;
+        let split = Transaction::split(self.id.clone(), asset_id.to_string(), date, factor, None)?;
         let before = Self::holding_snapshot_as_of(
             &self.transactions,
             asset_id,

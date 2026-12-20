@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::day;
 use serde_json::json;
 
 const M: i64 = 1_000_000;
@@ -74,7 +75,7 @@ fn agt_044_a_trade_takes_a_price_or_a_total_and_its_defaults() {
     .expect("total");
     assert_eq!(total.amount, TradeAmount::Total(201 * M));
     assert_eq!((total.fees, total.rate), (1_990_000, 1_100_000));
-    assert_eq!(total.target.date.as_deref(), Some("2019-12-31"));
+    assert_eq!(total.target.date, Some(day("2019-12-31")));
     assert_eq!(total.note.as_deref(), Some("from a statement"));
 
     assert_eq!(code(trade(&base(json!({})))), "InvalidArguments");

@@ -2,8 +2,10 @@
 //! micro-units (TRX-024). Anything wrong is a usage error (CLI-022).
 
 use crate::context::asset::{AssetClass, AssetCreationDefaults, AssetKind, NamedAsset};
+use crate::shared::domain::iso_date::parse_iso_date;
 use crate::shared::domain::quantity::{stored_non_cash_quantity, FigureTextError};
 use crate::use_cases::transaction::cash::{Cash, CashAmount};
+use jiff::civil::Date;
 
 use crate::use_cases::transaction::holding_transaction::{
     decimal_to_micro, DividendAmount, PriceAt, Recording, Target, Trade, TradeAmount,
@@ -432,13 +434,12 @@ impl Options {
             .transpose()
     }
 
-    fn date(&self) -> Result<Option<String>, Reason> {
+    fn date(&self) -> Result<Option<Date>, Reason> {
         match self.get("--date") {
             None => Ok(None),
-            Some(value) if is_iso_date(value) => Ok(Some(value.to_string())),
-            Some(value) => Err(Reason(format!(
-                "--date is not a date as YYYY-MM-DD: \"{value}\""
-            ))),
+            Some(value) => parse_iso_date(value)
+                .map(Some)
+                .ok_or_else(|| Reason(format!("--date is not a date as YYYY-MM-DD: \"{value}\""))),
         }
     }
 }
@@ -456,10 +457,6 @@ fn quantity_comma_hint(value: &str) -> Option<String> {
     let dotted = value.replace(',', ".");
     (value.contains(',') && stored_non_cash_quantity(&dotted).is_ok())
         .then(|| format!(" — write the decimals after a dot: {dotted}"))
-}
-
-fn is_iso_date(text: &str) -> bool {
-    crate::shared::domain::iso_date::parse_iso_date(text).is_some()
 }
 
 #[cfg(test)]

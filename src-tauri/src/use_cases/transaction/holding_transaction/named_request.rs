@@ -1,6 +1,8 @@
 //! What a person asks recorded by name (CLI-011, CLI-012, AGT-044): the account and the
 //! asset as typed, and each transaction's values.
 
+use jiff::civil::Date;
+
 use crate::context::account::WriteOffReason;
 
 /// What the user typed to name the account and the asset, and the shared values.
@@ -11,7 +13,7 @@ pub struct Target {
     /// The asset's name or reference as typed.
     pub asset: String,
     /// The date, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// Quantity on the stored scale of a non-cash asset (TRX-024).
     pub quantity: i64,
 }
@@ -48,7 +50,7 @@ pub struct DividendAmount {
     /// The paying asset's name or reference as typed.
     pub asset: String,
     /// The date, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// The amount received, in the asset's currency (micro-units).
     pub amount: i64,
     /// Exchange rate from the asset's currency to the account's (micro-units), or `None`
@@ -67,7 +69,7 @@ pub struct StockSplit {
     /// The asset's name or reference as typed.
     pub asset: String,
     /// The date, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// Shares after, for `old` shares before.
     pub new: i64,
     /// Shares before.
@@ -84,7 +86,7 @@ pub struct FreeShares {
     /// The distributing asset's name or reference as typed.
     pub asset: String,
     /// The date, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// How many shares were received, on the stored scale of a non-cash asset (TRX-024).
     pub quantity: i64,
     /// Optional note.
@@ -99,7 +101,7 @@ pub struct WriteOff {
     /// The asset's name or reference as typed.
     pub asset: String,
     /// The date, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// The quantity that left, on the stored scale of a non-cash asset (TRX-024).
     pub quantity: i64,
     /// Why it left.
@@ -117,7 +119,7 @@ pub struct InterestCredit {
     /// The asset's name or reference as typed; `None` for the account's cash.
     pub asset: Option<String>,
     /// The date, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// The share of what is held credited (micro-percent, INT-022).
     pub percent: Option<i64>,
     /// The quantity credited, as decimal text (TRX-024B).
@@ -132,7 +134,7 @@ pub struct PriceAt {
     /// The asset's name or reference as typed.
     pub asset: String,
     /// The date, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// The unit price in the asset's currency (micro-units).
     pub price: i64,
 }

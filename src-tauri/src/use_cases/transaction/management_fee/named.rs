@@ -6,6 +6,7 @@ use crate::use_cases::transaction::shared::{
     code_of, find_by_name, marked_by_agent, refusal_from_account, refusal_from_lookup, Recorded,
     Refusal,
 };
+use jiff::civil::Date;
 
 use super::error::{ManagementFeeError, ManagementFeeTask};
 use super::ManagementFeeUseCase;
@@ -18,7 +19,7 @@ pub struct ManagementFee {
     /// The charged asset's name or reference as typed.
     pub asset: String,
     /// The date, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// The share of what is held removed (micro-percent, FEE-022).
     pub percent: Option<i64>,
     /// What the holding holds after the fee, on the stored scale (TRX-024, FEE-028).
@@ -31,7 +32,7 @@ impl ManagementFeeUseCase {
     /// AGT-066 — a management fee: the account and the asset found by what was typed, the
     /// fee recorded through the rules of the window, unless the holding's schedule already
     /// generated the fee of its period (AGT-067).
-    pub async fn record_named(&self, fee: ManagementFee, today: &str) -> Result<Recorded, Refusal> {
+    pub async fn record_named(&self, fee: ManagementFee, today: Date) -> Result<Recorded, Refusal> {
         let found = find_by_name(
             &*self.account_service,
             &*self.asset_service,
@@ -40,10 +41,10 @@ impl ManagementFeeUseCase {
         )
         .await
         .map_err(|error| refusal_from_lookup(&error))?;
-        let date = fee.date.unwrap_or_else(|| today.to_string());
+        let date = fee.date.unwrap_or(today);
         let generated = self
             .account_service
-            .has_generated_fee_for_period(&found.account_id, &found.asset_id, &date)
+            .has_generated_fee_for_period(&found.account_id, &found.asset_id, date)
             .await
             .map_err(|error| refusal_from_account(&error))?;
         if generated {

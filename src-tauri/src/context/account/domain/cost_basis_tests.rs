@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use CostBasisMethod::*;
 
@@ -7,7 +8,7 @@ use CostBasisMethod::*;
 #[test]
 fn shx_020a_the_average_keeps_its_units_and_gives_its_percentage() {
     let mut basis = CostBasis::new(CostBasisMethod::WeightedAverage);
-    basis.acquire("2024-01-01", 120 * QUANTITY_UNIT as i64, 5_424_000_000);
+    basis.acquire(day("2024-01-01"), 120 * QUANTITY_UNIT as i64, 5_424_000_000);
     let taken = basis.lower(12_500_000);
     assert_eq!(taken.cost, 678_000_000);
     assert_eq!(basis.quantity(), 120 * QUANTITY_UNIT);
@@ -20,8 +21,8 @@ fn shx_020a_the_average_keeps_its_units_and_gives_its_percentage() {
 #[test]
 fn shx_020a_each_lot_gives_its_percentage_the_leftover_from_the_most_recent() {
     let mut basis = CostBasis::new(CostBasisMethod::Fifo);
-    basis.acquire("2024-01-01", QUANTITY_UNIT as i64, 1_000_001);
-    basis.acquire("2024-02-01", QUANTITY_UNIT as i64, 1_000_001);
+    basis.acquire(day("2024-01-01"), QUANTITY_UNIT as i64, 1_000_001);
+    basis.acquire(day("2024-02-01"), QUANTITY_UNIT as i64, 1_000_001);
     let taken = basis.lower(50_000_000);
     // 2 000 002 × 50 % = 1 000 001; each lot gives 500 000, the most recent one more.
     assert_eq!(taken.cost, 1_000_001);
@@ -42,8 +43,8 @@ fn shx_020a_each_lot_gives_its_percentage_the_leftover_from_the_most_recent() {
 #[test]
 fn shx_020a_a_lot_at_no_cost_stops_at_zero() {
     let mut basis = CostBasis::new(CostBasisMethod::Fifo);
-    basis.acquire("2024-01-01", QUANTITY_UNIT as i64, 3);
-    basis.acquire_free("2024-02-01", QUANTITY_UNIT as i64);
+    basis.acquire(day("2024-01-01"), QUANTITY_UNIT as i64, 3);
+    basis.acquire_free(day("2024-02-01"), QUANTITY_UNIT as i64);
     let taken = basis.lower(100_000_000);
     assert_eq!(taken.cost, 3);
     let gives: Vec<i128> = basis
@@ -64,8 +65,8 @@ fn money(n: i64) -> i64 {
 
 fn two_lots(method: CostBasisMethod) -> CostBasis {
     let mut basis = CostBasis::new(method);
-    basis.acquire("2024-01-01", units(10), money(1_000));
-    basis.acquire("2024-02-01", units(10), money(2_000));
+    basis.acquire(day("2024-01-01"), units(10), money(1_000));
+    basis.acquire(day("2024-02-01"), units(10), money(2_000));
     basis
 }
 
@@ -90,13 +91,13 @@ fn a_sale_takes_the_oldest_lots_first() {
 #[test]
 fn lots_are_ordered_by_acquisition_date() {
     let mut basis = CostBasis::new(Fifo);
-    basis.acquire("2024-03-01", units(1), money(300));
-    basis.acquire("2024-01-01", units(1), money(100));
-    basis.acquire("2024-03-01", units(1), money(301));
-    let dates: Vec<&str> = basis
+    basis.acquire(day("2024-03-01"), units(1), money(300));
+    basis.acquire(day("2024-01-01"), units(1), money(100));
+    basis.acquire(day("2024-03-01"), units(1), money(301));
+    let dates: Vec<String> = basis
         .lots()
         .iter()
-        .map(|l| l.acquired_on.as_str())
+        .map(|l| l.acquired_on.to_string())
         .collect();
     assert_eq!(dates, ["2024-01-01", "2024-03-01", "2024-03-01"]);
     assert_eq!(basis.take(units(2)).cost, money(400));
@@ -106,8 +107,8 @@ fn lots_are_ordered_by_acquisition_date() {
 #[test]
 fn free_shares_are_a_lot_at_no_cost() {
     let mut basis = CostBasis::new(Fifo);
-    basis.acquire("2024-01-01", units(10), money(1_000));
-    basis.acquire("2024-02-01", units(10), 0);
+    basis.acquire(day("2024-01-01"), units(10), money(1_000));
+    basis.acquire(day("2024-02-01"), units(10), 0);
     assert_eq!(basis.take(units(15)).cost, money(1_000));
     assert_eq!(basis.average_price(), Some(0));
 }
@@ -117,7 +118,7 @@ fn free_shares_are_a_lot_at_no_cost() {
 #[test]
 fn a_lot_taken_in_parts_costs_exactly_its_cost() {
     let mut basis = CostBasis::new(Fifo);
-    basis.acquire("2024-01-01", units(3), money(100));
+    basis.acquire(day("2024-01-01"), units(3), money(100));
     let costs: Vec<i64> = (0..3).map(|_| basis.take(units(1)).cost).collect();
     assert_eq!(costs, [33_333_333, 33_333_333, 33_333_334]);
     assert_eq!(costs.iter().sum::<i64>(), money(100));
@@ -135,8 +136,8 @@ fn a_fee_shrinks_every_lot() {
     assert_eq!(basis.quantity(), units(18) as i128);
     assert_eq!(basis.take(units(9)).cost, money(1_000));
     let mut odd = CostBasis::new(Fifo);
-    odd.acquire("2024-01-01", 3, 0);
-    odd.acquire("2024-01-02", 3, 0);
+    odd.acquire(day("2024-01-01"), 3, 0);
+    odd.acquire(day("2024-01-02"), 3, 0);
     odd.shrink(1);
     let left: Vec<i128> = odd.lots().iter().map(|l| l.quantity).collect();
     assert_eq!(left, [2, 3]);
@@ -146,8 +147,8 @@ fn a_fee_shrinks_every_lot() {
 #[test]
 fn a_fee_returns_the_average_price_it_found() {
     let mut basis = CostBasis::new(Fifo);
-    basis.acquire("2024-01-01", units(1), 100);
-    basis.acquire("2024-01-02", units(2), 100);
+    basis.acquire(day("2024-01-01"), units(1), 100);
+    basis.acquire(day("2024-01-02"), units(2), 100);
     assert_eq!(basis.shrink(units(3)), 66);
     assert_eq!(basis.average_price(), None);
 }
@@ -165,9 +166,9 @@ fn a_split_rescales_every_lot() {
 #[test]
 fn a_cost_with_no_units_leaves_with_the_next_units() {
     let mut basis = CostBasis::new(Fifo);
-    basis.acquire("2024-01-01", units(1), money(100));
+    basis.acquire(day("2024-01-01"), units(1), money(100));
     basis.shrink(units(1));
-    basis.acquire("2024-02-01", units(1), money(50));
+    basis.acquire(day("2024-02-01"), units(1), money(50));
     assert_eq!(basis.average_price(), Some(money(150)));
     assert_eq!(basis.take(units(1)).cost, money(150));
 }
@@ -178,7 +179,7 @@ fn a_cost_with_no_units_leaves_with_the_next_units() {
 fn a_lot_at_the_ceiling_is_taken_in_part() {
     let mut basis = CostBasis::new(Fifo);
     let quantity = 10_000_000_000 * QUANTITY_UNIT as i64;
-    basis.acquire("2024-01-01", quantity, 1_000_000_000_000_000_000);
+    basis.acquire(day("2024-01-01"), quantity, 1_000_000_000_000_000_000);
     let taken = basis.take(quantity / 3);
     assert_eq!(taken.cost, 333_333_333_333_333_333);
     assert_eq!(
@@ -192,7 +193,7 @@ fn a_lot_at_the_ceiling_is_taken_in_part() {
 #[test]
 fn the_history_keeps_every_lot() {
     let mut basis = two_lots(Fifo);
-    basis.acquire_free("2024-03-15", units(2));
+    basis.acquire_free(day("2024-03-15"), units(2));
     basis.take(units(12));
     basis.split(2_000_000);
     let history = basis.history();
@@ -228,10 +229,10 @@ fn the_history_keeps_every_lot() {
 #[test]
 fn the_history_reads_in_acquisition_order() {
     let mut basis = CostBasis::new(Fifo);
-    basis.acquire("2024-03-01", units(5), money(500));
+    basis.acquire(day("2024-03-01"), units(5), money(500));
     basis.take(units(5));
     let carried = |acquired_on: &str, quantity: i64| CarriedLot {
-        acquired_on: acquired_on.to_string(),
+        acquired_on: day(acquired_on),
         quantity: units(quantity),
         cost: money(100),
         free: false,
@@ -239,16 +240,16 @@ fn the_history_reads_in_acquisition_order() {
     basis.acquire_carried(&[carried("2024-02-01", 2), carried("2024-03-01", 3)]);
 
     let history = basis.history();
-    let seen: Vec<(&str, i128)> = history
+    let seen: Vec<(String, i128)> = history
         .iter()
-        .map(|lot| (lot.acquired_on.as_str(), lot.acquired))
+        .map(|lot| (lot.acquired_on.to_string(), lot.acquired))
         .collect();
     assert_eq!(
         seen,
         [
-            ("2024-02-01", units(2) as i128),
-            ("2024-03-01", units(5) as i128),
-            ("2024-03-01", units(3) as i128),
+            ("2024-02-01".to_string(), units(2) as i128),
+            ("2024-03-01".to_string(), units(5) as i128),
+            ("2024-03-01".to_string(), units(3) as i128),
         ]
     );
 }
@@ -258,16 +259,30 @@ fn the_history_reads_in_acquisition_order() {
 fn a_removal_names_the_lots_it_took() {
     let mut basis = two_lots(Fifo);
     basis.take(units(15));
-    let takes: Vec<(&str, i128, i128)> = basis
+    let takes: Vec<(String, i128, i128)> = basis
         .last_takes()
         .iter()
-        .map(|t| (t.acquired_on.as_str(), t.quantity, t.cost / QUANTITY_UNIT))
+        .map(|t| {
+            (
+                t.acquired_on.to_string(),
+                t.quantity,
+                t.cost / QUANTITY_UNIT,
+            )
+        })
         .collect();
     assert_eq!(
         takes,
         [
-            ("2024-01-01", units(10) as i128, money(1_000) as i128),
-            ("2024-02-01", units(5) as i128, money(1_000) as i128),
+            (
+                "2024-01-01".to_string(),
+                units(10) as i128,
+                money(1_000) as i128
+            ),
+            (
+                "2024-02-01".to_string(),
+                units(5) as i128,
+                money(1_000) as i128
+            ),
         ]
     );
     let mut average = two_lots(WeightedAverage);
@@ -281,7 +296,7 @@ fn a_removal_names_the_lots_it_took() {
 fn carried_lots_add_up_to_the_cost_moved() {
     let half = QUANTITY_UNIT / 2;
     let take = |date: &str| LotTake {
-        acquired_on: date.into(),
+        acquired_on: day(date),
         quantity: 1,
         cost: 10 * QUANTITY_UNIT + half,
         free: false,
@@ -300,7 +315,7 @@ fn the_quantity_does_not_depend_on_the_method() {
         basis.take(units(3));
         basis.shrink(units(1));
         basis.split(1_500_000);
-        basis.acquire("2024-01-15", units(2), 0);
+        basis.acquire(day("2024-01-15"), units(2), 0);
         basis.quantity()
     };
     assert_eq!(run(Fifo), run(WeightedAverage));

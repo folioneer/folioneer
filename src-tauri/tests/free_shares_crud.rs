@@ -4,6 +4,10 @@
 //! `HoldingTransactionUseCase` → `AccountService` / `AssetService` → real
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
     TransactionType,
@@ -124,14 +128,14 @@ async fn record_free_shares_end_to_end_persists_correct_fields() {
 
     // Seed cash and buy to establish the holding.
     ctx.cash
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     ctx.use_case
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-15".to_string(),
+            day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -159,7 +163,7 @@ async fn record_free_shares_end_to_end_persists_correct_fields() {
         .record_free_shares(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             Some("Bonus issue".to_string()),
         )
@@ -240,14 +244,14 @@ async fn record_free_shares_does_not_create_asset_price_row() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     ctx.use_case
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-15".to_string(),
+            day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -262,7 +266,7 @@ async fn record_free_shares_does_not_create_asset_price_row() {
         .record_free_shares(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             None,
         )
@@ -296,7 +300,7 @@ async fn record_free_shares_account_not_found_propagates() {
         .record_free_shares(
             "nonexistent-account",
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             None,
         )
@@ -339,7 +343,7 @@ async fn record_free_shares_asset_not_held_propagates() {
         .record_free_shares(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             None,
         )
@@ -403,7 +407,7 @@ async fn record_free_shares_publishes_transaction_updated_event() {
     // Drain AccountUpdated.
     rx.drain();
 
-    cash.record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+    cash.record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     // Drain TransactionUpdated from deposit.
@@ -412,7 +416,7 @@ async fn record_free_shares_publishes_transaction_updated_event() {
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -428,7 +432,7 @@ async fn record_free_shares_publishes_transaction_updated_event() {
     uc.record_free_shares(
         &account.id,
         asset.id.clone(),
-        "2024-06-15".to_string(),
+        day("2024-06-15"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
         None,
     )
@@ -476,14 +480,14 @@ async fn record_free_shares_then_cancel_restores_holding_exactly() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     ctx.use_case
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-15".to_string(),
+            day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -511,7 +515,7 @@ async fn record_free_shares_then_cancel_restores_holding_exactly() {
         .record_free_shares(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             None,
         )
@@ -620,13 +624,13 @@ async fn record_free_shares_performance_neutrality() {
         .await
         .unwrap();
 
-    cash.record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+    cash.record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
         micro(50),
         micro(1),
@@ -639,7 +643,7 @@ async fn record_free_shares_performance_neutrality() {
     uc.record_free_shares(
         &account.id,
         asset.id.clone(),
-        "2024-06-01".to_string(),
+        day("2024-06-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
         None,
     )

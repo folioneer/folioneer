@@ -185,7 +185,7 @@ pub async fn answer_replacement(
 /// What the owner was shown of `shown`, as an answer checks it still stands.
 fn as_shown(shown: &TransactionShown) -> AsShown {
     AsShown {
-        date: shown.date.clone(),
+        date: shown.date,
         kind: shown.kind,
         quantity: shown.quantity.clone(),
         amount: shown.amount,

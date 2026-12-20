@@ -3,6 +3,7 @@
 //! always written in the form of the version that opens it. Every name and figure is
 //! invented.
 
+use crate::shared::domain::iso_date::from_chrono;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -298,7 +299,7 @@ async fn deposit(
     euros: f64,
 ) -> anyhow::Result<()> {
     r.cash
-        .record_deposit(account_id, text(date), micros(euros), None)
+        .record_deposit(account_id, from_chrono(date), micros(euros), None)
         .await
         .map(|_| ())
         .map_err(|e| anyhow::anyhow!("demo deposit {date}: {e:?}"))
@@ -316,7 +317,7 @@ async fn buy(
         .buy_holding(
             account_id,
             ids.of(asset)?,
-            text(date),
+            from_chrono(date),
             micros(quantity),
             micros(price_on(asset, date)),
             RATE_ONE,
@@ -341,7 +342,7 @@ async fn sell(
         .sell_holding(
             account_id,
             ids.of(asset)?,
-            text(date),
+            from_chrono(date),
             micros(quantity),
             micros(price_on(asset, date)),
             RATE_ONE,
@@ -366,7 +367,7 @@ async fn dividend(
         .record_dividend(
             account_id,
             ids.of(asset)?,
-            text(date),
+            from_chrono(date),
             micros(euros),
             RATE_ONE,
             None,

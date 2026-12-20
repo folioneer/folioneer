@@ -2,6 +2,7 @@
 //! position's (PRF-030, PRF-083, PRF-086).
 
 use super::*;
+use crate::shared::domain::iso_date::iso_text;
 
 /// One signed dated flow feeding a Simple Dietz computation, in the metric's
 /// reporting-currency micros. Inflows are positive, outflows negative.
@@ -21,7 +22,7 @@ pub(crate) struct DatedFlow {
 pub(crate) fn external_cash_flows(transactions: &[Transaction]) -> Vec<DatedFlow> {
     let mut flows = Vec::new();
     for transaction in transactions {
-        let Some(date) = parse_date(&transaction.date) else {
+        let Some(date) = parse_date(&iso_text(transaction.date)) else {
             continue;
         };
         let amount = match transaction.transaction_type {
@@ -62,7 +63,7 @@ pub(crate) fn external_cash_flows_windowed(
 ) -> Vec<DatedFlow> {
     let mut flows = Vec::new();
     for transaction in transactions {
-        let Some(date) = parse_date(&transaction.date) else {
+        let Some(date) = parse_date(&iso_text(transaction.date)) else {
             continue;
         };
         let amount = match transaction.transaction_type {
@@ -166,7 +167,7 @@ pub(crate) fn position_flows(asset_transactions: &[&Transaction]) -> PositionFlo
     let mut trades = Vec::new();
     let mut dividends = Vec::new();
     for transaction in asset_transactions {
-        let Some(date) = parse_date(&transaction.date) else {
+        let Some(date) = parse_date(&iso_text(transaction.date)) else {
             continue;
         };
         match transaction.transaction_type {
@@ -225,7 +226,7 @@ pub(crate) fn position_flows_windowed(
     let mut trades = Vec::new();
     let mut dividends = Vec::new();
     for transaction in asset_transactions {
-        let Some(date) = parse_date(&transaction.date) else {
+        let Some(date) = parse_date(&iso_text(transaction.date)) else {
             continue;
         };
         match transaction.transaction_type {
