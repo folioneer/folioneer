@@ -1,12 +1,13 @@
 use anyhow::{Context, Result};
 use sqlx::{Pool, Sqlite, SqliteConnection};
-use std::str::FromStr;
 
 use super::fee_catch_up::upsert_position;
-use super::transaction::{carried_lots_of, carried_lots_text, insert_agent_recording};
+use super::transaction::{
+    insert_agent_recording, insert_transaction, transactions_of, update_transaction,
+};
 use crate::context::account::domain::{
     Account, AccountChange, AccountRepository, AgentRecording, CostBasisMethod, FeeCatchUpPosition,
-    Holding, Transaction, TransactionType, WriteOffReason,
+    Holding,
 };
 use crate::shared::domain::name::same_name;
 use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
@@ -65,76 +66,6 @@ impl From<HoldingRow> for Holding {
             row.total_realized_pnl,
             row.last_sold_date,
         )
-    }
-}
-
-#[derive(sqlx::FromRow)]
-struct TransactionRow {
-    id: String,
-    account_id: String,
-    asset_id: String,
-    transaction_type: String,
-    date: String,
-    quantity: i64,
-    unit_price: i64,
-    exchange_rate: i64,
-    fees: i64,
-    total_amount: i64,
-    note: Option<String>,
-    realized_pnl: Option<i64>,
-    created_at: String,
-    write_off_reason: Option<String>,
-    transfer_id: Option<String>,
-    added_deposit: bool,
-    split_factor: Option<i64>,
-    dividend_amount: Option<i64>,
-    /// CBM-024 — the lots a transfer's side carries, as JSON; none when it carries none.
-    carried_lots: Option<String>,
-    /// SHX entity — the share exchange a part belongs to, and a received side's value.
-    share_exchange_id: Option<String>,
-    value_received: Option<i64>,
-    spin_off_percentage: Option<i64>,
-    operation_group_id: Option<String>,
-}
-
-impl TryFrom<TransactionRow> for Transaction {
-    type Error = anyhow::Error;
-
-    fn try_from(row: TransactionRow) -> Result<Self> {
-        let transaction_type = TransactionType::from_str(&row.transaction_type).map_err(|_| {
-            anyhow::anyhow!("unknown transaction_type in DB: '{}'", row.transaction_type)
-        })?;
-        let write_off_reason = row
-            .write_off_reason
-            .as_deref()
-            .map(|raw| {
-                WriteOffReason::from_str(raw)
-                    .map_err(|_| anyhow::anyhow!("unknown write_off_reason in DB: '{}'", raw))
-            })
-            .transpose()?;
-        Ok(Transaction::restore(
-            row.id,
-            row.account_id,
-            row.asset_id,
-            transaction_type,
-            row.date,
-            row.quantity,
-            row.unit_price,
-            row.exchange_rate,
-            row.fees,
-            row.total_amount,
-            row.note,
-            row.realized_pnl,
-            row.created_at,
-        )
-        .with_write_off_reason(write_off_reason)
-        .with_transfer_id(row.transfer_id)
-        .with_added_deposit(row.added_deposit)
-        .with_own_figures(row.split_factor, row.dividend_amount)
-        .with_carried_lots(carried_lots_of(row.carried_lots.as_deref())?)
-        .with_share_exchange(row.share_exchange_id, row.value_received)
-        .with_spin_off_percentage(row.spin_off_percentage)
-        .with_operation_group_id(row.operation_group_id))
     }
 }
 
@@ -244,28 +175,7 @@ impl SqliteAccountRepository {
                     insert_transaction(conn, tx).await?;
                 }
                 AccountChange::TransactionUpdated(tx) => {
-                    let tx_type = tx.transaction_type.to_string();
-                    let write_off_reason = tx.write_off_reason.map(|reason| reason.to_string());
-                    let carried_lots = carried_lots_text(&tx.carried_lots)?;
-                    // created_at is immutable after creation (SEL-024)
-                    sqlx::query!(
-                        r#"UPDATE transactions SET account_id = ?, asset_id = ?, transaction_type = ?,
-                               date = ?, quantity = ?, unit_price = ?, exchange_rate = ?, fees = ?,
-                               total_amount = ?, note = ?, realized_pnl = ?, write_off_reason = ?,
-                               transfer_id = ?, added_deposit = ?, split_factor = ?,
-                               dividend_amount = ?, carried_lots = ?, share_exchange_id = ?,
-                               value_received = ?, spin_off_percentage = ?, operation_group_id = ?
-                           WHERE id = ?"#,
-                        tx.account_id, tx.asset_id, tx_type, tx.date, tx.quantity,
-                        tx.unit_price, tx.exchange_rate, tx.fees, tx.total_amount,
-                        tx.note, tx.realized_pnl, write_off_reason, tx.transfer_id,
-                        tx.added_deposit, tx.split_factor, tx.dividend_amount, carried_lots,
-                        tx.share_exchange_id, tx.value_received, tx.spin_off_percentage,
-                        tx.operation_group_id, tx.id
-                    )
-                    .execute(&mut *conn)
-                    .await
-                    .with_context(|| format!("Failed to update transaction {}", tx.id))?;
+                    update_transaction(conn, tx).await?;
                 }
                 AccountChange::TransactionDeleted(id) => {
                     sqlx::query!(r#"DELETE FROM transactions WHERE id = ?"#, id)
@@ -336,46 +246,6 @@ impl SqliteAccountRepository {
     }
 }
 
-async fn insert_transaction(conn: &mut SqliteConnection, tx: &Transaction) -> Result<()> {
-    let tx_type = tx.transaction_type.to_string();
-    let write_off_reason = tx.write_off_reason.map(|reason| reason.to_string());
-    let carried_lots = carried_lots_text(&tx.carried_lots)?;
-    sqlx::query!(
-        r#"INSERT INTO transactions (id, account_id, asset_id, transaction_type, date, quantity,
-               unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at,
-               write_off_reason, transfer_id, added_deposit, split_factor, dividend_amount,
-               carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
-        tx.id,
-        tx.account_id,
-        tx.asset_id,
-        tx_type,
-        tx.date,
-        tx.quantity,
-        tx.unit_price,
-        tx.exchange_rate,
-        tx.fees,
-        tx.total_amount,
-        tx.note,
-        tx.realized_pnl,
-        tx.created_at,
-        write_off_reason,
-        tx.transfer_id,
-        tx.added_deposit,
-        tx.split_factor,
-        tx.dividend_amount,
-        carried_lots,
-        tx.share_exchange_id,
-        tx.value_received,
-        tx.spin_off_percentage,
-        tx.operation_group_id
-    )
-    .execute(conn)
-    .await
-    .with_context(|| format!("Failed to insert transaction {}", tx.id))?;
-    Ok(())
-}
-
 /// Loads the full aggregate on `conn`: account + all holdings + all transactions, the
 /// transactions in the replay order (TRX-036).
 async fn load_aggregate_on(conn: &mut SqliteConnection, id: &str) -> Result<Option<Account>> {
@@ -405,24 +275,8 @@ async fn load_aggregate_on(conn: &mut SqliteConnection, id: &str) -> Result<Opti
     .await
     .with_context(|| format!("Failed to fetch holdings for account {}", id))?;
 
-    let tx_rows = sqlx::query_as!(
-        TransactionRow,
-        r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price,
-                  exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id,
-                  added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
-           FROM transactions WHERE account_id = ?
-           ORDER BY date ASC, created_at ASC, id ASC"#,
-        id
-    )
-    .fetch_all(&mut *conn)
-    .await
-    .with_context(|| format!("Failed to fetch transactions for account {}", id))?;
-
     let holdings = holding_rows.into_iter().map(Holding::from).collect();
-    let transactions = tx_rows
-        .into_iter()
-        .map(Transaction::try_from)
-        .collect::<Result<Vec<_>>>()?;
+    let transactions = transactions_of(conn, id).await?;
 
     Ok(Some(
         Account::restore_with_positions(
