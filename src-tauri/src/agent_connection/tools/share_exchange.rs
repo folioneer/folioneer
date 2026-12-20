@@ -10,8 +10,9 @@ use crate::core::BACKEND;
 use crate::use_cases::share_exchange::{
     AgentShareExchangeError, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
 };
-use crate::use_cases::transaction::holding_transaction::{
-    code_of, decimal, refusal_from_account, NamedTarget,
+use crate::use_cases::transaction::holding_transaction::decimal;
+use crate::use_cases::transaction::shared::{
+    account_as_of, code_of, refusal_from_account, NamedTarget,
 };
 
 use super::{
@@ -124,8 +125,8 @@ impl AgentTools {
             "received": received.asset_reference,
             "date": date,
             "fraction": fraction,
-            "before": self.recorder.account_as_of(&given.account_id, &previewed.before, &date).await,
-            "after": self.recorder.account_as_of(&given.account_id, &previewed.after, &date).await,
+            "before": account_as_of(&*self.account_service, &*self.asset_service, &given.account_id, &previewed.before, &date).await,
+            "after": account_as_of(&*self.account_service, &*self.asset_service, &given.account_id, &previewed.after, &date).await,
         }))
     }
 

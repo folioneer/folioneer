@@ -7,8 +7,8 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, TransactionView, TransferPreview};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::holding_transaction::{
-    code_of, refusal_from_account, HoldingTransactionUseCase, NamedTarget,
+use crate::use_cases::transaction::shared::{
+    account_as_of, code_of, refusal_from_account, NamedTarget,
 };
 use crate::use_cases::transfer::{
     AgentTransferError, TransferError, TransferFigures, TransferTask,
@@ -112,15 +112,8 @@ impl AgentTools {
             .map_err(|error| refusal_from_transfer(&error))?;
         let asset = sending.asset_reference.clone();
         let (sending, receiving) = (sending.into(), receiving.into());
-        let mut answer = previewed_on_both(
-            &self.recorder,
-            previewed,
-            &sending,
-            &receiving,
-            &date,
-            false,
-        )
-        .await?;
+        let mut answer =
+            previewed_on_both(self, previewed, &sending, &receiving, &date, false).await?;
         if let Some(answer) = answer.as_object_mut() {
             answer.insert("asset".to_string(), Value::String(asset));
         }
@@ -177,7 +170,7 @@ pub(super) fn marked_by(granted: &Granted) -> AgentRecording {
 /// AGT-072 — a transfer previewed: its parts, with no id unless they keep theirs, and each
 /// account on the evening of `date` without it and with it.
 pub(super) async fn previewed_on_both(
-    recorder: &HoldingTransactionUseCase,
+    tools: &AgentTools,
     previewed: TransferPreview,
     sending: &Side,
     receiving: &Side,
@@ -193,7 +186,15 @@ pub(super) async fn previewed_on_both(
             }
         }
     }
-    let as_of = |account_id, transactions| recorder.account_as_of(account_id, transactions, date);
+    let as_of = |account_id, transactions| {
+        account_as_of(
+            &*tools.account_service,
+            &*tools.asset_service,
+            account_id,
+            transactions,
+            date,
+        )
+    };
     as_json(&serde_json::json!({
         "status": "previewed",
         "transactions": parts,

@@ -137,7 +137,7 @@ fn mark_of(granted: &Granted) -> AgentRecording {
     }
 }
 
-fn refused(refusal: crate::use_cases::transaction::holding_transaction::Refusal) -> Refusal {
+fn refused(refusal: crate::use_cases::transaction::shared::Refusal) -> Refusal {
     Refusal {
         code: refusal.code,
         message: refusal.message,

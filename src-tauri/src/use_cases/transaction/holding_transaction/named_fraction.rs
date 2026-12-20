@@ -8,10 +8,13 @@ use crate::context::account::{
 
 use super::error::{FreeSharesError, SplitError};
 use super::named_recording::{
-    not_recorded, refusal_from_account, refusal_from_free_shares, refusal_from_lookup,
-    refusal_from_split, Recorded, Recording, Refusal,
+    not_recorded, refusal_from_free_shares, refusal_from_split, Recording,
 };
-use super::orchestrator::{HoldingTransactionUseCase, NamedTarget, SplitSize};
+use super::orchestrator::{HoldingTransactionUseCase, SplitSize};
+use crate::use_cases::transaction::shared::NamedTarget;
+use crate::use_cases::transaction::shared::{
+    refusal_from_account, refusal_from_lookup, Recorded, Refusal,
+};
 
 /// AGT-063A — free shares or a split recorded with their Fraction: every line, then the
 /// account and the asset as found.

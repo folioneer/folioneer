@@ -6,25 +6,27 @@
 
 use serde::Serialize;
 
+use crate::use_cases::transaction::shared::{
+    refusal_from_account, refusal_from_lookup, told, Previewed, Recorded, Refusal,
+};
+
 use crate::context::account::{
-    Account, AccountError, AgentRecording, RecordingOp, RecordingPreview, TradeOp, Transaction,
+    AccountError, AgentRecording, RecordingOp, RecordingPreview, TradeOp, Transaction,
     TransactionType, WriteOffReason,
 };
 use crate::context::asset::{Asset, AssetClass, AssetPrice};
 use crate::core::BACKEND;
-use crate::shared::domain::quantity::non_cash_quantity_text;
 
 use super::named_change::change_fields;
 pub use super::named_change::{Change, ChangeAsked, CorrectionFields};
-pub use super::named_refusal::{code_of, refusal_from_account};
+
 use super::named_refusal::{
     refusal_from_asset, refusal_from_dividend, refusal_from_interest, refusal_from_management_fee,
     refusal_from_open, refusal_from_write_off,
 };
-pub(super) use super::named_refusal::{
-    refusal_from_free_shares, refusal_from_lookup, refusal_from_split,
-};
-use super::orchestrator::{HoldingTransactionUseCase, NamedTarget, OpeningBalanceDraft, SplitSize};
+pub(super) use super::named_refusal::{refusal_from_free_shares, refusal_from_split};
+use super::orchestrator::{HoldingTransactionUseCase, OpeningBalanceDraft, SplitSize};
+use crate::use_cases::transaction::shared::NamedTarget;
 
 const MICRO: i64 = 1_000_000;
 /// The longest id a transaction carries: a generated deduction's (`fee-` and 32 digits) and
@@ -261,15 +263,6 @@ enum OnHolding {
     Sell(Trade),
 }
 
-/// A refusal: a stable code a script can test and a sentence for a person (CLI-021).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refusal {
-    /// The code: the recording's own, or the asking interface's.
-    pub code: String,
-    /// The reason in plain English, naming only what the user typed.
-    pub message: String,
-}
-
 /// What the owner was shown of a transaction before answering its removal or change (AGT-081,
 /// AGT-088).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -339,21 +332,6 @@ pub struct TypedTransaction {
     pub asset: Option<Asset>,
 }
 
-/// What was recorded, with what names it for a person.
-#[derive(Debug, Clone)]
-pub struct Recorded {
-    /// The transaction as recorded.
-    pub transaction: Box<Transaction>,
-    /// The account's name as stored.
-    pub account_name: String,
-    /// The account's currency.
-    pub currency: String,
-    /// The asset's reference; none for a deposit or a withdrawal, which are cash.
-    pub asset_reference: Option<String>,
-    /// An opening balance of zero cost (TRX-065).
-    pub zero_cost: bool,
-}
-
 /// What an agent changes of a transaction it recorded (AGT-050): what is given replaces what
 /// was recorded, the rest stays as it was.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -386,45 +364,6 @@ fn comparable(t: &Transaction) -> (&str, String, i64, i64, i64, i64, Option<&str
         t.exchange_rate,
         t.note.as_deref(),
     )
-}
-
-/// An asset an account holds on an evening, as a preview tells it (AGT-072).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct HeldAsOf {
-    /// The asset's reference.
-    pub asset: String,
-    /// The asset's name, which tells apart two assets sharing a reference (CLI-041).
-    pub name: String,
-    /// The quantity held, as decimal text.
-    pub quantity: String,
-    /// The average price, in the account's currency (micro-units).
-    pub average_price: i64,
-}
-
-/// An account on the evening of a date: what it holds and its cash (AGT-072).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct AccountAsOf {
-    /// Each asset it holds then, by reference.
-    pub holdings: Vec<HeldAsOf>,
-    /// Its cash, in the account's currency (micro-units).
-    pub cash: i64,
-}
-
-/// What a recording would do, nothing written (AGT-072).
-#[derive(Debug, Clone)]
-pub struct Previewed {
-    /// The transaction as it would be recorded.
-    pub transaction: Transaction,
-    /// The account's name.
-    pub account_name: String,
-    /// The account's currency.
-    pub currency: String,
-    /// The recording's date.
-    pub date: String,
-    /// The account on the evening of that date without the recording.
-    pub before: AccountAsOf,
-    /// The account on the evening of that date with it.
-    pub after: AccountAsOf,
 }
 
 /// A price previewed (AGT-072): as it would be recorded, and the one at its date it would
@@ -813,9 +752,15 @@ impl HoldingTransactionUseCase {
         if reason.is_some() {
             previewed.transaction.write_off_reason = reason;
         }
-        Ok(self
-            .told(previewed, account.name, account.currency, date)
-            .await)
+        Ok(told(
+            &*self.account_service,
+            &*self.asset_service,
+            previewed,
+            account.name,
+            account.currency,
+            date,
+        )
+        .await)
     }
 
     /// AGT-072 — what `record_price_named_by_agent` would do, nothing written: the same
@@ -1133,7 +1078,15 @@ impl HoldingTransactionUseCase {
         let date = date.unwrap_or_else(|| today.to_string());
         let (account_name, currency) = (found.account_name.clone(), found.currency.clone());
         let previewed = preview(found, date.clone()).await?;
-        Ok(self.told(previewed, account_name, currency, date).await)
+        Ok(told(
+            &*self.account_service,
+            &*self.asset_service,
+            previewed,
+            account_name,
+            currency,
+            date,
+        )
+        .await)
     }
 
     /// AGT-072 — a deposit or a withdrawal previewed on the account named, as `record_cash`
@@ -1165,33 +1118,15 @@ impl HoldingTransactionUseCase {
             .preview_cash(&account.id, op)
             .await
             .map_err(|error| refusal_from_account(&error))?;
-        Ok(self
-            .told(previewed, account.name, account.currency, date)
-            .await)
-    }
-
-    /// AGT-072 — a preview as the agent is told it: the account without the recording and
-    /// with it, on the evening of `date`.
-    async fn told(
-        &self,
-        previewed: RecordingPreview,
-        account_name: String,
-        currency: String,
-        date: String,
-    ) -> Previewed {
-        let account_id = previewed.transaction.account_id.clone();
-        Previewed {
-            transaction: previewed.transaction,
-            account_name,
-            currency,
-            before: self
-                .account_as_of(&account_id, &previewed.before, &date)
-                .await,
-            after: self
-                .account_as_of(&account_id, &previewed.after, &date)
-                .await,
+        Ok(told(
+            &*self.account_service,
+            &*self.asset_service,
+            previewed,
+            account.name,
+            account.currency,
             date,
-        }
+        )
+        .await)
     }
 
     /// AGT-065B — the account and the two assets a share exchange names, each found as a
@@ -1211,57 +1146,6 @@ impl HoldingTransactionUseCase {
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
         Ok((given, received))
-    }
-
-    /// AGT-072 — the account `transactions` make on the evening of `date`: each asset held,
-    /// by reference, and the cash.
-    pub async fn account_as_of(
-        &self,
-        account_id: &str,
-        transactions: &[Transaction],
-        date: &str,
-    ) -> AccountAsOf {
-        let mut assets: Vec<&str> = transactions.iter().map(|tx| tx.asset_id.as_str()).collect();
-        assets.sort_unstable();
-        assets.dedup();
-        let mut holdings = Vec::new();
-        // The cash moves with every transaction that brings or takes it, not only those on
-        // the cash line: an account of opening balances alone has none there (DEBT-135).
-        let cash = Account::cash_balance_as_of(transactions, date);
-        // CBM-032 — the figures follow the account's method; a preview the method cannot be
-        // read for shows the weighted average's, as it shows an asset it cannot read by its id.
-        let method = match self.account_service.cost_basis_method(account_id).await {
-            Ok(method) => method,
-            Err(error) => {
-                tracing::error!(target: BACKEND, account_id = %account_id, err = ?error, "preview: the account's method could not be read");
-                Default::default()
-            }
-        };
-        for asset_id in assets {
-            if crate::core::cash::is_cash_asset(asset_id) {
-                continue;
-            }
-            let snapshot = Account::holding_snapshot_as_of(transactions, asset_id, date, method);
-            if snapshot.quantity == 0 {
-                continue;
-            }
-            let (reference, name) = match self.asset_service.get_asset_by_id(asset_id).await {
-                Ok(Some(asset)) => (asset.reference, asset.name),
-                Ok(None) => (asset_id.to_string(), String::new()),
-                Err(error) => {
-                    tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?error, "preview: the asset could not be read");
-                    (asset_id.to_string(), String::new())
-                }
-            };
-            holdings.push(HeldAsOf {
-                asset: reference,
-                name,
-                quantity: non_cash_quantity_text(snapshot.quantity),
-                average_price: snapshot.average_price,
-            });
-        }
-        holdings.sort_by(|a, b| a.asset.cmp(&b.asset));
-        AccountAsOf { holdings, cash }
     }
 
     /// AGT-063 — a split: the account and the asset found by what was typed, the factor

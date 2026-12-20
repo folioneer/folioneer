@@ -1,10 +1,8 @@
 use super::error::{
     DividendError, DividendTask, FreeSharesError, FreeSharesTask, InterestError, InterestTask,
-    ManagementFeeError, ManagementFeeTask, NameLookupError, OpenHoldingError, OpenHoldingTask,
-    SplitError, SplitTask, TransactionDraftError, TransactionDraftTask, WriteOffError,
-    WriteOffTask,
+    ManagementFeeError, ManagementFeeTask, OpenHoldingError, OpenHoldingTask, SplitError,
+    SplitTask, TransactionDraftError, TransactionDraftTask, WriteOffError, WriteOffTask,
 };
-use super::shared::ensure_cash_asset;
 use crate::context::account::{
     Account, AccountError, AccountServiceContract, AgentRecording, EnteredAmount, FractionEntry,
     FractionOperation, FractionPart, FractionView, ManagementFeeRemoval, RecordingOp,
@@ -13,6 +11,10 @@ use crate::context::account::{
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
+use crate::use_cases::transaction::shared::{
+    ensure_account, ensure_cash_asset, ensure_cash_for, find_account_by_name, find_asset_by_name,
+    find_by_name, seed_cash_for, NameLookupError, NamedTarget,
+};
 use std::sync::Arc;
 
 /// What a transaction draft is (TRX-062): a purchase, a sale, or a dividend being corrected.
@@ -157,80 +159,6 @@ pub struct TransactionPreview {
     /// (CBM-022). `None` for anything but a
     /// new sale (TDI-031); a sale that cannot be recorded is the draft's refusal instead.
     pub realized_pnl: Option<i64>,
-}
-
-/// The account and asset a user named by what they typed (CLI-011).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NamedTarget {
-    /// The account's id.
-    pub account_id: String,
-    /// The account's name as stored.
-    pub account_name: String,
-    /// The account's currency.
-    pub currency: String,
-    /// The asset's id.
-    pub asset_id: String,
-    /// The asset's reference.
-    pub asset_reference: String,
-}
-
-/// Case ignored for every letter, not only ASCII ("épargne" finds "Épargne").
-fn same_words(stored: &str, typed: &str) -> bool {
-    stored.to_lowercase() == typed.to_lowercase()
-}
-
-/// CLI-011 — the one account with this name.
-fn match_account<'a>(accounts: &'a [Account], typed: &str) -> Result<&'a Account, NameLookupError> {
-    let mut matches = accounts
-        .iter()
-        .filter(|account| same_words(&account.name, typed));
-    let account = matches
-        .next()
-        .ok_or_else(|| NameLookupError::AccountNotFound {
-            typed: typed.to_string(),
-        })?;
-    if matches.next().is_some() {
-        return Err(NameLookupError::AccountAmbiguous {
-            typed: typed.to_string(),
-        });
-    }
-    Ok(account)
-}
-
-/// CLI-011 — whether `typed` names this asset: its name, its reference, its ISIN, or its
-/// reference with the code of its exchange (`ASML@XAMS`).
-fn names_asset(asset: &Asset, typed: &str) -> bool {
-    same_words(&asset.name, typed)
-        || same_words(&asset.reference, typed)
-        || asset
-            .isin
-            .as_deref()
-            .is_some_and(|isin| same_words(isin, typed))
-        || typed.rsplit_once('@').is_some_and(|(reference, code)| {
-            same_words(&asset.reference, reference)
-                && asset
-                    .exchange
-                    .as_ref()
-                    .is_some_and(|exchange| same_words(&exchange.code, code))
-        })
-}
-
-/// CLI-011 — the one asset `typed` names, among assets that are not cash.
-fn match_asset<'a>(assets: &'a [Asset], typed: &str) -> Result<&'a Asset, NameLookupError> {
-    let mut matches = assets
-        .iter()
-        .filter(|asset| !asset.is_cash() && names_asset(asset, typed));
-    let asset = matches
-        .next()
-        .ok_or_else(|| NameLookupError::AssetNotFound {
-            typed: typed.to_string(),
-        })?;
-    if matches.next().is_some() {
-        return Err(NameLookupError::AssetAmbiguous {
-            typed: typed.to_string(),
-        });
-    }
-    Ok(asset)
 }
 
 /// Single orchestrator for every operation that mutates a `Holding` through a `Transaction`:
@@ -470,57 +398,23 @@ impl HoldingTransactionUseCase {
         })
     }
 
-    /// CLI-011 — the one account with this name and the one asset with this name or
-    /// reference, case ignored for every letter; a Cash Asset is never matched (CSH-018,
-    /// TRX-064). Nothing is written.
+    /// CLI-011 — the one account and the one asset named (`shared::find_by_name`).
     pub async fn find_by_name(
         &self,
         account: &str,
         asset: &str,
     ) -> Result<NamedTarget, NameLookupError> {
-        let accounts = self.account_service.accounts_in_use().await.map_err(|error| {
-            tracing::error!(target: BACKEND, err = ?error, "find_by_name: account lookup failed");
-            NameLookupError::DatabaseError
-        })?;
-        let assets = self
-            .asset_service
-            .get_non_cash_assets()
-            .await
-            .map_err(|error| {
-                tracing::error!(target: BACKEND, err = ?error, "find_by_name: asset lookup failed");
-                NameLookupError::DatabaseError
-            })?;
-        let account = match_account(&accounts, account)?;
-        let asset = match_asset(&assets, asset)?;
-        Ok(NamedTarget {
-            account_id: account.id.clone(),
-            account_name: account.name.clone(),
-            currency: account.currency.clone(),
-            asset_id: asset.id.clone(),
-            asset_reference: asset.reference.clone(),
-        })
+        find_by_name(&*self.account_service, &*self.asset_service, account, asset).await
     }
 
-    /// CLI-011 — the one asset `typed` names, for a recording that names no account.
+    /// CLI-011 — the one asset `typed` names (`shared::find_asset_by_name`).
     pub async fn find_asset_by_name(&self, typed: &str) -> Result<Asset, NameLookupError> {
-        let assets = self
-            .asset_service
-            .get_non_cash_assets()
-            .await
-            .map_err(|error| {
-                tracing::error!(target: BACKEND, err = ?error, "find_asset_by_name: asset lookup failed");
-                NameLookupError::DatabaseError
-            })?;
-        match_asset(&assets, typed).cloned()
+        find_asset_by_name(&*self.asset_service, typed).await
     }
 
-    /// CLI-011 — the one account with this name, for a recording that names no asset.
+    /// CLI-011 — the one account with this name (`shared::find_account_by_name`).
     pub async fn find_account_by_name(&self, typed: &str) -> Result<Account, NameLookupError> {
-        let accounts = self.account_service.accounts_in_use().await.map_err(|error| {
-            tracing::error!(target: BACKEND, err = ?error, "find_account_by_name: account lookup failed");
-            NameLookupError::DatabaseError
-        })?;
-        match_account(&accounts, typed).cloned()
+        find_account_by_name(&*self.account_service, typed).await
     }
 
     /// Seeds a holding from a known quantity and total cost (TRX-042).
@@ -638,17 +532,6 @@ impl HoldingTransactionUseCase {
             )
             .await
             .map_err(SplitError::Account)
-    }
-
-    /// The account exists and is not archived, as `ensure_cash_for` requires it before seeding the cash line.
-    async fn ensure_account(&self, account_id: &str) -> Result<(), AccountError> {
-        self.account_service
-            .get_by_id(account_id)
-            .await?
-            .ok_or_else(|| AccountError::AccountNotFound {
-                account_id: account_id.to_string(),
-            })?
-            .ensure_not_archived()
     }
 
     /// Records a purchase of an asset into an account (TRX-027).
@@ -881,7 +764,7 @@ impl HoldingTransactionUseCase {
             .await?;
 
         // CSH-010 — ensure the system Cash Asset for the account's currency exists.
-        ensure_cash_asset(&self.asset_service, &account.currency)
+        ensure_cash_asset(&*self.asset_service, &account.currency)
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "record_dividend: ensure_cash_asset failed");
@@ -1671,41 +1554,23 @@ impl HoldingTransactionUseCase {
         Ok(())
     }
 
-    /// Loads the account, then ensures the system Cash Asset for its currency
-    /// exists (CSH-010, CSH-011, CSH-017). Idempotent: safe to call on every
-    /// cash-affecting command. Returns a typed `AccountError` so
-    /// callers can propagate via `?` and stay typed end-to-end.
-    ///
-    /// Both error sources surface as `AccountError`:
-    /// - **In-account failures**: `AccountNotFound { account_id }` when the row
-    ///   is missing, `DatabaseError` when the account-repo call fails.
-    /// - **Cross-BC asset-side failure** (`ensure_cash_asset` failure):
-    ///   surfaced as `DatabaseError` after `tracing::error!` preserves the
-    ///   asset-side diagnostic chain server-side.
+    /// The account exists and is not archived (`shared::ensure_account`).
+    async fn ensure_account(&self, account_id: &str) -> Result<(), AccountError> {
+        ensure_account(&*self.account_service, account_id).await
+    }
+
+    /// The account is there and its cash line seeded (`shared::ensure_cash_for`).
     pub(super) async fn ensure_cash_for(
         &self,
         account_id: &str,
         op: &str,
     ) -> Result<(), AccountError> {
-        self.ensure_account(account_id).await?;
-        self.seed_cash_for(account_id, op).await
+        ensure_cash_for(&*self.account_service, &*self.asset_service, account_id, op).await
     }
 
-    /// `ensure_cash_for`, an archived account included.
+    /// `ensure_cash_for`, an archived account included (`shared::seed_cash_for`).
     async fn seed_cash_for(&self, account_id: &str, op: &str) -> Result<(), AccountError> {
-        let account = self
-            .account_service
-            .get_by_id(account_id)
-            .await?
-            .ok_or_else(|| AccountError::AccountNotFound {
-                account_id: account_id.to_string(),
-            })?;
-        ensure_cash_asset(&self.asset_service, &account.currency)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, op = %op, err = ?e, "ensure_cash_for: ensure_cash_asset failed");
-                AccountError::DatabaseError
-            })
+        seed_cash_for(&*self.account_service, &*self.asset_service, account_id, op).await
     }
 }
 
@@ -1716,7 +1581,3 @@ mod tests;
 #[cfg(test)]
 #[path = "orchestrator_draft_tests.rs"]
 mod draft_tests;
-
-#[cfg(test)]
-#[path = "orchestrator_name_lookup_tests.rs"]
-mod name_lookup_tests;

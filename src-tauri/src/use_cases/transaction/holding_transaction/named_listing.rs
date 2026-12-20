@@ -15,8 +15,8 @@ use crate::context::account::{
 use crate::context::asset::{Asset, AssetPrice};
 use crate::core::BACKEND;
 
-use super::named_recording::{refusal_from_lookup, Refusal};
 use super::orchestrator::HoldingTransactionUseCase;
+use crate::use_cases::transaction::shared::{refusal_from_lookup, Refusal};
 
 /// AGT-070 — how many transactions one page of a listing holds.
 pub const TRANSACTIONS_PER_PAGE: usize = 100;
