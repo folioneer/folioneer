@@ -12,7 +12,8 @@
     "src/features/whats_new/parseChangelog.ts": 3
   },
   "text_dates": {
-    "src-tauri/src/context/account/domain/account.rs": 24,
+    "src-tauri/src/context/account/domain/account.rs": 21,
+    "src-tauri/src/context/account/domain/account/cash.rs": 3,
     "src-tauri/src/context/account/domain/cost_basis.rs": 6,
     "src-tauri/src/context/account/domain/fee_schedule.rs": 7,
     "src-tauri/src/context/account/domain/fraction.rs": 3,
