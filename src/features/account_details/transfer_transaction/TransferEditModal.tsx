@@ -1,6 +1,7 @@
+import { otherAccounts } from "@/lib/accountChoices";
 import { isCashAsset } from "@/lib/cashAsset";
 import { microToFieldDecimal, quantityToFieldDecimal } from "@/lib/microUnits";
-import { otherAccounts, useAppStore } from "@/lib/store";
+import { useAppStore } from "@/lib/store";
 import { CashTransferModal } from "../cash_transfer_transaction/CashTransferModal";
 import { transferAveragePriceMicro } from "../shared/presenter";
 import type { TransferTarget } from "../shared/types";

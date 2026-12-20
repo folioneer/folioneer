@@ -23,10 +23,10 @@ import {
 } from "lucide-react";
 import { type KeyboardEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { otherAccounts } from "@/lib/accountChoices";
 import { isPositiveQuantity } from "@/lib/microUnits";
 import { patchModalSearch } from "@/lib/modalSearch";
 import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
-import { otherAccounts } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { useCachedAccounts, useCachedAssets } from "../gateway";
 import { holdingModalTarget } from "../shared/holdingModalTarget";
