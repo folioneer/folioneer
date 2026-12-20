@@ -6,7 +6,7 @@ import { decimalToMicro, microToFieldDecimal } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { holdingNoteErrorToI18n } from "../shared/presenter";
+import { holdingNoteErrorToI18n } from "../shared/recordingErrors";
 import type { HoldingNoteTarget } from "../shared/types";
 
 /** HNO-011 — maximum note length after trimming (mirrors the backend check). */

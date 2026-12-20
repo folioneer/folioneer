@@ -4,7 +4,7 @@ import type { ShareExchangeView } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { accountDetailsGateway } from "../gateway";
-import { shareExchangeErrorToI18n } from "../shared/presenter";
+import { shareExchangeErrorToI18n } from "../shared/takeOutErrors";
 
 export interface ShareExchangeEditLoaded {
   exchange: ShareExchangeView;

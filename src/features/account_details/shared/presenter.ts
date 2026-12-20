@@ -1,26 +1,18 @@
 import type {
   AccountDetailsResponse,
-  AccountError,
   AssetError,
   AssetPriceSource,
   ClosedHoldingDetail,
   FractionView,
-  FreeSharesError,
   HoldingDetail,
   HoldingPeriodPerformance,
-  ManagementFeeError,
   PriceFetchFailure,
   PriceHistoryBackfillError,
   PriceHistoryBackfillOutcome,
-  ShareExchangeError,
   ShareExchangeView,
-  SplitError,
   Transaction,
-  TransactionDraftError,
-  TransferError,
   TransferView,
   UnrecordedSplit,
-  WriteOffError,
 } from "@/bindings";
 import { isCashAsset } from "@/lib/cashAsset";
 import {
@@ -36,7 +28,6 @@ import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import { formatIsoDateNumeric, todayIso } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 import type { StalenessLabel } from "@/ui/format/staleness";
-import { insufficientCashMessage } from "./incomeErrors";
 import { formatFxStaleness, formatStaleness } from "./staleness";
 import type { PriceableAsset } from "./types";
 
@@ -118,95 +109,6 @@ export function priceHistoryBackfillOutcomeToMessage(
     vars: { written: outcome.written, already_priced: outcome.already_priced },
     variant: "success",
   };
-}
-
-/**
- * F27 — Maps the free-shares error surfaces to an i18n key (FSD-021/011/040).
- * Covers both the create path (`FreeSharesError`) and the edit path
- * (`AccountError`, via `correct_transaction`). Every reachable code resolves to
- * `error.{code}`; the two holding-internal codes that never reach the wire
- * (`NegativeQuantity`, `NegativeAveragePrice`) have no i18n key, so they fall
- * back to `error.Unknown`.
- */
-export function freeSharesErrorToI18n(err: FreeSharesError | AccountError): I18nMessage {
-  if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
-    return { key: "error.Unknown" };
-  }
-  return { key: `error.${err.code}` };
-}
-
-/**
- * F27 — Maps the first problem of a purchase or sale draft (TRX-062) to an i18n key: a
- * field not filled yet, an oversell with both quantities, or the recording rejection.
- */
-export function transactionDraftErrorToI18n(err: TransactionDraftError): I18nMessage {
-  switch (err.code) {
-    case "AccountMissing":
-      return { key: "transaction.error_validation_account" };
-    case "AssetMissing":
-      return { key: "transaction.error_validation_asset" };
-    case "DateMissing":
-      return { key: "transaction.error_validation_date" };
-    case "TotalCostMissing":
-      return { key: "transaction.error_validation_total_cost" };
-    case "Oversell":
-      return {
-        key: "error.Oversell",
-        vars: {
-          available: formatQuantity(err.available, 6),
-          requested: formatQuantity(err.requested, 6),
-        },
-      };
-    default:
-      return { key: `error.${err.code}` };
-  }
-}
-
-/**
- * F27 — Maps the split error surfaces to an i18n key (SPL-011/012/021/030).
- * Covers both the create path (`SplitError`) and the edit path
- * (`AccountError`, via `correct_transaction`). Every reachable code resolves to
- * `error.{code}`; the two holding-internal codes that never reach the wire
- * (`NegativeQuantity`, `NegativeAveragePrice`) have no i18n key, so they fall
- * back to `error.Unknown`.
- */
-export function splitErrorToI18n(err: SplitError | AccountError): I18nMessage {
-  if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
-    return { key: "error.Unknown" };
-  }
-  return { key: `error.${err.code}` };
-}
-
-/**
- * F27 — Maps the management-fee error surfaces to an i18n key (FEE-021/011/027).
- * Covers the one-off record path (`ManagementFeeError`, which folds the cross-BC
- * `AssetNotFound` / `AssetNotHeld` / `ManagementFeeOnCashAsset` checks together
- * with account-BC rejections) and the schedule-CRUD path (`AccountError`). Every
- * reachable code resolves to `error.{code}`.
- */
-export function managementFeeErrorToI18n(err: ManagementFeeError | AccountError): I18nMessage {
-  // FEE-028 — the rejection carries the quantity held as of the fee's date.
-  if (err.code === "ResultingQuantityNotBelowHeld") {
-    return {
-      key: "error.ResultingQuantityNotBelowHeld",
-      vars: { held: formatQuantity(err.held_quantity) },
-    };
-  }
-  return { key: `error.${err.code}` };
-}
-
-/**
- * F27 — Maps the holding-note error surface to an i18n key (HNO-011/020/021).
- * Both commands (`upsert_holding_note` / `delete_holding_note`) reject with the
- * BC-wide `AccountError`. Every reachable code resolves to `error.{code}`; the
- * two holding-internal codes that never reach the wire (`NegativeQuantity`,
- * `NegativeAveragePrice`) have no i18n key, so they fall back to `error.Unknown`.
- */
-export function holdingNoteErrorToI18n(err: AccountError): I18nMessage {
-  if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
-    return { key: "error.Unknown" };
-  }
-  return { key: `error.${err.code}` };
 }
 
 const DASH = "—";
@@ -619,155 +521,6 @@ export function withFetchFailure(
   };
 }
 
-/** A write-off refusal (WOF-055): its message and whether it shows under the quantity. */
-export interface WriteOffRefusal {
-  message: I18nMessage;
-  onQuantity: boolean;
-}
-
-/**
- * F27 — Maps the write-off surfaces to an i18n message (WOF-055): the create path
- * (`WriteOffError`) and the edit path (`AccountError`, via `correct_write_off`). A refusal
- * for lack of units shows under the quantity, naming what was held of `reference` on
- * `isoDate`; the holding-internal codes that never reach the wire fall back to
- * `error.Unknown`.
- */
-export function writeOffErrorToI18n(
-  err: WriteOffError | AccountError,
-  reference: string,
-  isoDate: string,
-  locale: string,
-): WriteOffRefusal {
-  const takenOut = takeOutRefusal(err, reference, isoDate, locale);
-  if (takenOut) return { message: takenOut, onQuantity: true };
-  switch (err.code) {
-    case "QuantityNotPositive":
-    case "QuantityOutOfRange":
-      return { message: { key: `error.${err.code}` }, onQuantity: true };
-    case "ArchivedAsset":
-      return { message: { key: "write_off.error_archived" }, onQuantity: false };
-    case "NegativeQuantity":
-    case "NegativeAveragePrice":
-      return { message: { key: "error.Unknown" }, onQuantity: false };
-    default:
-      return { message: { key: `error.${err.code}` }, onQuantity: false };
-  }
-}
-
-/** TRF-055 — a refusal of the transfer form, and whether it shows under the quantity sent. */
-export interface TransferRefusal {
-  message: I18nMessage;
-  onQuantity: boolean;
-}
-
-/**
- * F27 / TRF-055 — maps a refused transfer, recorded or corrected, to its message. A refusal
- * for lack of units shows under the quantity sent with the wording of SEL-046, naming what
- * was held of `reference` on `isoDate`; the codes the form never meets fall back to the
- * generic message for their code.
- */
-export function transferErrorToI18n(
-  err: TransferError,
-  reference: string,
-  isoDate: string,
-  locale: string,
-): TransferRefusal {
-  const takenOut = takeOutRefusal(err, reference, isoDate, locale);
-  if (takenOut) return { message: takenOut, onQuantity: true };
-  switch (err.code) {
-    case "QuantityNotPositive":
-    case "QuantityOutOfRange":
-      return { message: { key: `error.${err.code}` }, onQuantity: true };
-    case "ArchivedAsset":
-      return { message: { key: "transfer.error_archived" }, onQuantity: false };
-    case "TransferToSameAccount":
-    case "TransferReceivedAboveSent":
-    case "TransferRateNotOne":
-    case "TransferOfCash":
-    case "TransferNotFound":
-      return { message: { key: `transfer.error_${err.code}` }, onQuantity: false };
-    case "TransferRateMissing":
-      return {
-        message: {
-          key: "transfer.error_TransferRateMissing",
-          vars: { from: err.from_currency, to: err.to_currency },
-        },
-        onQuantity: false,
-      };
-    // TRF-073 / CSH-080 — a cash transfer that would leave an account short of cash.
-    case "InsufficientCash":
-      return {
-        message: insufficientCashMessage(err),
-        onQuantity: false,
-      };
-    case "NegativeQuantity":
-    case "NegativeAveragePrice":
-      return { message: { key: "error.Unknown" }, onQuantity: false };
-    default:
-      return { message: { key: `error.${err.code}` }, onQuantity: false };
-  }
-}
-
-/**
- * F27 / window.md § share-exchange-form — maps a refused share exchange, previewed, recorded
- * or corrected, to its message. A refusal for lack of units shows under the quantity given up
- * with the wording of SEL-046; the codes the form never meets fall back to the generic
- * message for their code.
- */
-export function shareExchangeErrorToI18n(
-  err: ShareExchangeError,
-  reference: string,
-  isoDate: string,
-  locale: string,
-): TransferRefusal {
-  const takenOut = takeOutRefusal(err, reference, isoDate, locale);
-  if (takenOut) return { message: takenOut, onQuantity: true };
-  switch (err.code) {
-    case "QuantityNotPositive":
-    case "QuantityOutOfRange":
-      return { message: { key: `error.${err.code}` }, onQuantity: true };
-    case "ArchivedAsset":
-    case "ShareExchangeOfCash":
-    case "ShareExchangeSameAsset":
-    case "ShareExchangeRateNotOne":
-    case "ShareExchangeRateWithoutCash":
-    case "ShareExchangeRateWithoutValue":
-    case "ShareExchangeValueMissing":
-    case "ShareExchangeCashConvertsToNothing":
-    case "ShareExchangeValueConvertsToNothing":
-    case "ShareExchangeNotFound":
-      return { message: { key: `share_exchange.error_${err.code}` }, onQuantity: false };
-    // SHX-030 / CSH-080 — a correction that would leave a later debit short of cash.
-    case "InsufficientCash":
-      return {
-        message: insufficientCashMessage(err),
-        onQuantity: false,
-      };
-    case "ShareExchangeRateMissing":
-      return {
-        message: {
-          key: "share_exchange.error_ShareExchangeRateMissing",
-          vars: { from: err.from_currency, to: err.to_currency },
-        },
-        onQuantity: false,
-      };
-    // SHX-010B / SHX-030B — the spin-off's refusals.
-    case "SpinOffPercentageOutOfRange":
-    case "SpinOffWithCash":
-    case "SpinOffWithQuantityGiven":
-    case "SpinOffPercentageWithoutSpinOff":
-    case "ShareExchangeKindChanged":
-      return { message: { key: `share_exchange.error_${err.code}` }, onQuantity: false };
-    // PartOfShareExchange answers a part corrected alone (SHX-031), never this form.
-    case "PartOfShareExchange":
-    case "NegativeQuantity":
-    case "NegativeAveragePrice":
-      return { message: { key: "error.Unknown" }, onQuantity: false };
-    default:
-      return { message: { key: `error.${err.code}` }, onQuantity: false };
-  }
-}
-
 /**
  * SHX-052 — the lines of a share exchange's summary, from the core's preview: what is given
  * up and at what cost, what is received and the cost it keeps, and what the cash part
@@ -877,35 +630,6 @@ export function writeOffAveragePriceMicro(tx: Transaction): number {
 }
 
 /**
- * SEL-046 / WOF-055 — the refusal of a sale or a write-off for lack of units, recorded or
- * corrected, as it shows under the quantity: what was held of `reference` on `isoDate`, or
- * that a later transaction would be left short; null for any other refusal. Each feature that takes
- * units out has its own copy (DEBT-008); a change here is made there too.
- */
-export function takeOutRefusal(
-  error: { code: string; available?: string },
-  reference: string,
-  isoDate: string,
-  locale: string,
-): I18nMessage | null {
-  const date = formatIsoDateNumeric(isoDate, locale);
-  switch (error.code) {
-    case "Oversell":
-      if (error.available === undefined) return null;
-      return {
-        key: "transaction.error_over_held_on",
-        vars: { held: formatQuantity(error.available), reference, date },
-      };
-    case "ClosedPosition":
-      return { key: "transaction.error_none_held_on", vars: { reference, date } };
-    case "CascadingOversell":
-      return { key: "transaction.error_later_left_short" };
-    default:
-      return null;
-  }
-}
-
-/**
  * FRA-025 — the core's preview of a Fraction recorded with its operation: the fraction sold,
  * on its date, for its cash, at its cost, and what it realizes.
  */
@@ -985,26 +709,4 @@ export function fractionOperationLabel(operation: Transaction, locale: string): 
         : "fraction.operation_share_exchange",
     vars: { quantity: formatQuantity(operation.quantity), date },
   };
-}
-
-/** F27 — a Fraction recorded alone refused: an oversell says both quantities (FRA-011). */
-export function fractionErrorToI18n(err: AccountError): I18nMessage {
-  return fractionRefusalToI18n(err, splitErrorToI18n);
-}
-
-/** FRA-024 — a refusal of an operation with its Fraction: an oversell says both quantities. */
-export function fractionRefusalToI18n<E extends FreeSharesError | SplitError>(
-  err: E,
-  otherwise: (err: E) => I18nMessage,
-): I18nMessage {
-  if (err.code === "Oversell") {
-    return {
-      key: "error.Oversell",
-      vars: {
-        available: formatQuantity(err.available, 6),
-        requested: formatQuantity(err.requested, 6),
-      },
-    };
-  }
-  return otherwise(err);
 }

@@ -10,7 +10,7 @@ import { todayIso } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
-import { transactionDraftErrorToI18n } from "../shared/presenter";
+import { transactionDraftErrorToI18n } from "../shared/recordingErrors";
 import { type DraftField, useDraftProblemDisplay } from "../shared/useDraftProblemDisplay";
 
 interface UseOpenBalanceProps {

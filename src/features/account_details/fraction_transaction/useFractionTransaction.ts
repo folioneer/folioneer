@@ -8,7 +8,7 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
-import { fractionErrorToI18n } from "../shared/presenter";
+import { fractionErrorToI18n } from "../shared/recordingErrors";
 import type { FractionTarget } from "../shared/types";
 import { validateDate } from "../shared/validateCashForm";
 

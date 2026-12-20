@@ -12,7 +12,7 @@ import {
 } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { accountDetailsGateway } from "../gateway";
-import { type WriteOffRefusal, writeOffErrorToI18n } from "../shared/presenter";
+import { type WriteOffRefusal, writeOffErrorToI18n } from "../shared/takeOutErrors";
 import type { WriteOffTarget } from "../shared/types";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
 

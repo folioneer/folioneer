@@ -10,7 +10,7 @@ import { decimalToMicro, decimalToQuantity } from "@/lib/microUnits";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
-import { transactionDraftErrorToI18n } from "./presenter";
+import { transactionDraftErrorToI18n } from "./recordingErrors";
 
 /** The fields of a purchase or sale form, as the user typed them (decimal strings). */
 export interface TradeFormFields {

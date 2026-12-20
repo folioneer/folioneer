@@ -15,7 +15,7 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
 import { useFractionPart } from "../shared/fraction/useFractionPart";
-import { shareExchangeErrorToI18n, type TransferRefusal } from "../shared/presenter";
+import { shareExchangeErrorToI18n, type TransferRefusal } from "../shared/takeOutErrors";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
 
 /** The holding an exchange gives up (window.md § share-exchange-form). */
