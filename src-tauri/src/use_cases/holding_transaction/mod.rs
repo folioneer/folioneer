@@ -12,6 +12,8 @@ mod api;
 mod error;
 /// What an agent and the command line's JSON read: figures as decimal text.
 mod figures_as_text;
+/// What an agent changes of a transaction, by its type (AGT-050, AGT-087).
+mod named_change;
 /// A Fraction recorded by what an AI agent named (AGT-063A, AGT-065D).
 mod named_fraction;
 /// Listing by what a person named (AGT-070).
