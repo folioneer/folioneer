@@ -6,7 +6,7 @@ import { decimalToMicro } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { dividendErrorToI18n } from "../shared/presenter";
+import { dividendErrorToI18n } from "../shared/incomeErrors";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
 
 /** A holding the dividend can be attributed to — active, non-cash (DIV-011, #734's mock). */

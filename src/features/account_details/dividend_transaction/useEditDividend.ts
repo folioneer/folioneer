@@ -11,7 +11,7 @@ import {
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { dividendDraftMessage, dividendErrorToI18n } from "../shared/presenter";
+import { dividendDraftMessage, dividendErrorToI18n } from "../shared/incomeErrors";
 import { type DraftFieldOverrides, useDraftProblemDisplay } from "../shared/useDraftProblemDisplay";
 import { useTransactionDraftCheck } from "../shared/useTransactionDraftCheck";
 
