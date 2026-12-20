@@ -1,6 +1,7 @@
 //! A preview as whoever asked is told it (AGT-072): the account on the evening of the date,
 //! without the recording and with it.
 
+use jiff::civil::Date;
 use serde::Serialize;
 
 use crate::context::account::{Account, AccountServiceContract, RecordingPreview, Transaction};
@@ -40,7 +41,7 @@ pub struct Previewed {
     /// The account's currency.
     pub currency: String,
     /// The recording's date.
-    pub date: String,
+    pub date: Date,
     /// The account on the evening of that date without the recording.
     pub before: AccountAsOf,
     /// The account on the evening of that date with it.
@@ -54,7 +55,7 @@ pub async fn account_as_of(
     asset_service: &dyn AssetServiceContract,
     account_id: &str,
     transactions: &[Transaction],
-    date: &str,
+    date: Date,
 ) -> AccountAsOf {
     let mut assets: Vec<&str> = transactions.iter().map(|tx| tx.asset_id.as_str()).collect();
     assets.sort_unstable();
@@ -107,7 +108,7 @@ pub async fn told(
     previewed: RecordingPreview,
     account_name: String,
     currency: String,
-    date: String,
+    date: Date,
 ) -> Previewed {
     let account_id = previewed.transaction.account_id.clone();
     Previewed {
@@ -119,7 +120,7 @@ pub async fn told(
             asset_service,
             &account_id,
             &previewed.before,
-            &date,
+            date,
         )
         .await,
         after: account_as_of(
@@ -127,7 +128,7 @@ pub async fn told(
             asset_service,
             &account_id,
             &previewed.after,
-            &date,
+            date,
         )
         .await,
         date,

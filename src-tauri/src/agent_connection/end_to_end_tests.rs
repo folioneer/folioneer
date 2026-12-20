@@ -2,6 +2,7 @@
 //! the channel, wait for the owner in the running application and are answered from a real
 //! portfolio.
 
+use crate::shared::domain::iso_date::day;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -75,7 +76,7 @@ async fn application_with_accounts(
         .expect("account");
         container
             .account_service
-            .record_deposit(&account.id, "2026-01-02".to_string(), 5_000 * M, None)
+            .record_deposit(&account.id, day("2026-01-02"), 5_000 * M, None)
             .await
             .expect("deposit");
         container
@@ -589,7 +590,7 @@ async fn agt_044_an_agent_records_through_the_rules_and_its_recordings_are_marke
         .correct_transaction(
             &account.id,
             &sale.id,
-            sale.date.clone(),
+            sale.date,
             sale.quantity,
             sale.unit_price,
             sale.exchange_rate,
@@ -1701,7 +1702,7 @@ async fn agt_053_the_owner_removes_everything_a_session_recorded() {
         .sell_holding(
             &account.id,
             asset_id,
-            "2026-04-01".to_string(),
+            day("2026-04-01"),
             2 * M,
             130 * M,
             M,
@@ -1793,7 +1794,7 @@ async fn fra_050_a_line_s_operation_group_is_read() {
             &account.id,
             crate::context::account::FractionEntry {
                 asset_id,
-                date: "2019-06-01".to_string(),
+                date: day("2019-06-01"),
                 quantity: 500_000,
                 cash: 30_000_000,
                 operation_group_id: Some("g".to_string()),
@@ -2332,7 +2333,7 @@ async fn agt_066_a_session_records_interest_and_a_management_fee() {
             fund.id.clone(),
             1_200_000,
             FeeFrequency::Monthly,
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             None,
         )
         .await
@@ -2342,10 +2343,10 @@ async fn agt_066_a_session_records_interest_and_a_management_fee() {
         .record_generated_management_fee(
             &account.id,
             fund.id.clone(),
-            "2026-04-30".to_string(),
+            day("2026-04-30"),
             1_200_000,
             12,
-            generated_deduction_id(&account.id, &fund.id, "2026-04-30"),
+            generated_deduction_id(&account.id, &fund.id, day("2026-04-30")),
         )
         .await
         .expect("generated");
@@ -3693,13 +3694,7 @@ async fn agt_065d_a_fraction_names_its_operation() {
     // The owner types 2.5 free shares in the window: their line carries no group.
     let free = bench
         .recorder
-        .record_free_shares(
-            &account_id,
-            asset_id,
-            "2019-06-12".into(),
-            250_000_000,
-            None,
-        )
+        .record_free_shares(&account_id, asset_id, day("2019-06-12"), 250_000_000, None)
         .await
         .expect("typed by the owner");
     assert_eq!(free.operation_group_id, None);
@@ -4226,7 +4221,7 @@ async fn agt_065b_a_part_the_owner_typed_is_not_asked_about() {
         ShareExchangeRequest {
             asset_given_id: id_of("CW8"),
             asset_received_id: id_of("NEWCO"),
-            date: "2019-06-01".into(),
+            date: day("2019-06-01"),
             quantity_given: 1_000_000_000,
             quantity_received: 400_000_000,
             cash_paid: None,
@@ -4680,10 +4675,15 @@ async fn agt_070_a_session_lists_the_transactions_of_an_account() {
 
     // A page holds 100 transactions: one more than a page makes two.
     let account = bench.accounts.get_all().await.expect("accounts").remove(0);
-    for day in 1..=98 {
+    for nth in 1..=98 {
         bench
             .accounts
-            .record_deposit(&account.id, format!("2020-01-{:02}", day % 28 + 1), M, None)
+            .record_deposit(
+                &account.id,
+                day(&format!("2020-01-{:02}", nth % 28 + 1)),
+                M,
+                None,
+            )
             .await
             .expect("deposit");
     }
@@ -5203,7 +5203,7 @@ async fn agt_080_an_agent_asks_and_the_owner_answers_each_removal() {
     assert_eq!(request.client, "claude-code");
     assert_eq!(request.session, granted.session_id);
     assert_eq!(request.transaction.id, deposit.id);
-    assert_eq!(request.transaction.date, "2026-01-02");
+    assert_eq!(request.transaction.date, day("2026-01-02"));
     assert_eq!(request.transaction.account, "PEA");
     assert_eq!(request.transaction.currency, "EUR");
     assert_eq!(request.transaction.kind, TransactionType::Deposit);
@@ -5309,7 +5309,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
     let target = |date: &str, quantity: i64| Target {
         account: "PEA".to_string(),
         asset: "CW8".to_string(),
-        date: Some(date.to_string()),
+        date: Some(day(date)),
         quantity: quantity * 100,
     };
     let opened = bench
@@ -5319,7 +5319,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
                 target: target("2026-01-05", 10 * M),
                 total_cost: 4_000 * M,
             },
-            "2026-10-14",
+            day("2026-10-14"),
         )
         .await
         .expect("opened");
@@ -5333,7 +5333,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
                 rate: M,
                 note: None,
             }),
-            "2026-10-14",
+            day("2026-10-14"),
         )
         .await
         .expect("sold");
@@ -5404,7 +5404,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
         .correct_transaction(
             &sold.account_id,
             &sold.id,
-            sold.date.clone(),
+            sold.date,
             7 * M,
             sold.unit_price,
             sold.exchange_rate,
@@ -5931,12 +5931,12 @@ async fn agt_063_a_split_that_cannot_be_marked_is_undone() {
             target: Target {
                 account: "PEA".to_string(),
                 asset: "CW8".to_string(),
-                date: Some("2026-01-05".to_string()),
+                date: Some(day("2026-01-05")),
                 quantity: 10 * 100 * M,
             },
             total_cost: 4_000 * M,
         },
-        "2026-10-14",
+        day("2026-10-14"),
     )
     .await
     .expect("the owner's opening balance");
@@ -6292,10 +6292,10 @@ async fn agt_087_an_agent_asks_and_the_owner_answers_each_change() {
     assert_eq!(request.client, "claude-code");
     assert_eq!(request.session, granted.session_id);
     assert_eq!(request.transaction.id, deposit.id);
-    assert_eq!(request.transaction.date, "2026-01-02");
+    assert_eq!(request.transaction.date, day("2026-01-02"));
     assert_eq!(request.transaction.amount, 5_000 * M);
     assert_eq!(request.becomes.id, deposit.id);
-    assert_eq!(request.becomes.date, "2026-01-03");
+    assert_eq!(request.becomes.date, day("2026-01-03"));
     assert_eq!(request.becomes.amount, 4_500 * M);
     assert_eq!(request.becomes.account, "PEA");
     // A deposit holds its amount as its quantity too.
@@ -6339,7 +6339,7 @@ async fn agt_087_an_agent_asks_and_the_owner_answers_each_change() {
         .await
         .expect("read")
         .expect("kept");
-    assert_eq!(stored.date, "2026-01-03");
+    assert_eq!(stored.date, day("2026-01-03"));
     assert_eq!(stored.total_amount, 4_500 * M);
 
     // A transaction an agent recorded is not asked about.
@@ -6382,7 +6382,7 @@ async fn agt_087_a_change_is_refused_before_asking() {
     let target = |date: &str, quantity: i64| Target {
         account: "PEA".to_string(),
         asset: "CW8".to_string(),
-        date: Some(date.to_string()),
+        date: Some(day(date)),
         quantity: quantity * 100,
     };
     let opened = bench
@@ -6392,7 +6392,7 @@ async fn agt_087_a_change_is_refused_before_asking() {
                 target: target("2026-01-05", 10 * M),
                 total_cost: 4_000 * M,
             },
-            "2026-10-17",
+            day("2026-10-17"),
         )
         .await
         .expect("opened");
@@ -6406,7 +6406,7 @@ async fn agt_087_a_change_is_refused_before_asking() {
                 rate: M,
                 note: None,
             }),
-            "2026-10-17",
+            day("2026-10-17"),
         )
         .await
         .expect("sold");
@@ -6486,7 +6486,7 @@ async fn agt_087_each_type_takes_what_its_correction_takes() {
     let target = |date: &str, quantity: i64| Target {
         account: "PEA".to_string(),
         asset: "CW8".to_string(),
-        date: Some(date.to_string()),
+        date: Some(day(date)),
         quantity: quantity * 100,
     };
     let bought = bench
@@ -6499,7 +6499,7 @@ async fn agt_087_each_type_takes_what_its_correction_takes() {
                 rate: M,
                 note: None,
             }),
-            "2026-10-17",
+            day("2026-10-17"),
         )
         .await
         .expect("bought");
@@ -6508,7 +6508,7 @@ async fn agt_087_each_type_takes_what_its_correction_takes() {
         .record_split(
             &bought.transaction.account_id,
             bought.transaction.asset_id.clone(),
-            "2026-02-01".to_string(),
+            day("2026-02-01"),
             2 * M,
             None,
         )
@@ -6588,7 +6588,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
-            deposit.date.clone(),
+            deposit.date,
             4_800 * M,
             deposit.unit_price,
             deposit.exchange_rate,
@@ -6625,7 +6625,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
-            deposit.date.clone(),
+            deposit.date,
             4_800 * M,
             deposit.unit_price,
             deposit.exchange_rate,
@@ -6763,12 +6763,12 @@ async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
                 target: Target {
                     account: "PEA".to_string(),
                     asset: "CW8".to_string(),
-                    date: Some("2026-01-05".to_string()),
+                    date: Some(day("2026-01-05")),
                     quantity: 10 * 100 * M,
                 },
                 total_cost: 4_000 * M,
             },
-            "2026-10-17",
+            day("2026-10-17"),
         )
         .await
         .expect("opened");
@@ -6777,7 +6777,7 @@ async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
         .record_split(
             &opened.transaction.account_id,
             opened.transaction.asset_id.clone(),
-            "2026-02-01".to_string(),
+            day("2026-02-01"),
             3 * M,
             None,
         )
@@ -7218,7 +7218,7 @@ async fn agt_072_a_preview_changes_nothing_and_shows_the_account_before_and_afte
                 target: Target {
                     account: "PEA".to_string(),
                     asset: "CW8".to_string(),
-                    date: Some("2026-02-01".to_string()),
+                    date: Some(day("2026-02-01")),
                     quantity: 4 * 100 * M,
                 },
                 amount: TradeAmount::Price(100 * M),
@@ -7226,7 +7226,7 @@ async fn agt_072_a_preview_changes_nothing_and_shows_the_account_before_and_afte
                 rate: M,
                 note: None,
             }),
-            "2026-10-17",
+            day("2026-10-17"),
         )
         .await
         .expect("bought");
@@ -7282,12 +7282,12 @@ async fn agt_072_the_cash_of_an_account_built_from_opening_balances_is_previewed
                 target: Target {
                     account: "CTO".to_string(),
                     asset: "CW8".to_string(),
-                    date: Some("2026-01-05".to_string()),
+                    date: Some(day("2026-01-05")),
                     quantity: 10 * 100 * M,
                 },
                 total_cost: 100 * M,
             },
-            "2026-10-17",
+            day("2026-10-17"),
         )
         .await
         .expect("opened");
@@ -7452,7 +7452,7 @@ async fn agt_072_cash_a_dividend_and_free_shares_are_previewed() {
                 target: Target {
                     account: "PEA".to_string(),
                     asset: "CW8".to_string(),
-                    date: Some("2026-02-01".to_string()),
+                    date: Some(day("2026-02-01")),
                     quantity: 4 * 100 * M,
                 },
                 amount: TradeAmount::Price(100 * M),
@@ -7460,7 +7460,7 @@ async fn agt_072_cash_a_dividend_and_free_shares_are_previewed() {
                 rate: M,
                 note: None,
             }),
-            "2026-10-17",
+            day("2026-10-17"),
         )
         .await
         .expect("bought");
@@ -8114,14 +8114,17 @@ pub(super) async fn typed(
 ) -> crate::context::account::Transaction {
     let recorded = match typed {
         owner::Typed::Holding(recording) => {
-            bench.recorder.record_named(recording, "2026-10-24").await
+            bench
+                .recorder
+                .record_named(recording, day("2026-10-24"))
+                .await
         }
         owner::Typed::Cash(cash, way) => {
             crate::use_cases::transaction::cash::CashUseCase::new(
                 bench.accounts.clone(),
                 bench.assets.clone(),
             )
-            .record_named(cash, way, "2026-10-24")
+            .record_named(cash, way, day("2026-10-24"))
             .await
         }
     };
@@ -8130,6 +8133,7 @@ pub(super) async fn typed(
 
 /// What the owner typed, by kind: a trade of CW8 at `price`, or cash of `amount`.
 pub(super) mod owner {
+    use crate::shared::domain::iso_date::day;
     use crate::use_cases::transaction::cash::{Cash, CashAmount};
     use crate::use_cases::transaction::holding_transaction::{
         Recording, Target, Trade, TradeAmount,
@@ -8148,7 +8152,7 @@ pub(super) mod owner {
             target: Target {
                 account: account.to_string(),
                 asset: "CW8".to_string(),
-                date: Some(date.to_string()),
+                date: Some(day(date)),
                 quantity: quantity * 100 * M,
             },
             amount: TradeAmount::Price(price * M),
@@ -8161,7 +8165,7 @@ pub(super) mod owner {
     fn cash(account: &str, date: &str, amount: i64) -> CashAmount {
         CashAmount {
             account: account.to_string(),
-            date: Some(date.to_string()),
+            date: Some(day(date)),
             amount: amount * M,
             note: None,
         }
@@ -8188,7 +8192,7 @@ pub(super) mod owner {
             crate::use_cases::transaction::holding_transaction::DividendAmount {
                 account: account.to_string(),
                 asset: "CW8".to_string(),
-                date: Some(date.to_string()),
+                date: Some(day(date)),
                 amount: amount * M,
                 rate: None,
                 note: None,
@@ -8301,7 +8305,7 @@ async fn replaced_stands_as_recorded(received: i64) {
             &b2,
             sale.asset_id.clone(),
             TransferFigures {
-                date: "2019-06-01".to_string(),
+                date: day("2019-06-01"),
                 quantity_sent: 400 * M,
                 quantity_received: 100 * received * M,
                 exchange_rate: None,
@@ -8683,7 +8687,7 @@ async fn agt_091_a_refusal_or_a_change_since_replaces_nothing() {
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
-            deposit.date.clone(),
+            deposit.date,
             deposit.quantity,
             deposit.unit_price,
             deposit.exchange_rate,
@@ -8784,7 +8788,7 @@ async fn agt_080_a_part_of_a_transfer_is_refused_before_asking() {
             &to,
             bought.asset_id.clone(),
             TransferFigures {
-                date: "2019-06-01".to_string(),
+                date: day("2019-06-01"),
                 quantity_sent: 400 * M,
                 quantity_received: 300 * M,
                 exchange_rate: None,
@@ -8916,7 +8920,7 @@ async fn agt_093_a_session_replaces_four_agent_recordings_with_a_transfer_withou
                 )
             })
             .expect("the transfer's part");
-        assert_eq!(part.transaction.date, "2019-06-01", "the sale's date");
+        assert_eq!(part.transaction.date, day("2019-06-01"), "the sale's date");
         assert_eq!(
             part.recorded_by.as_ref().expect("marked").session,
             second.key

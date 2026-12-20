@@ -1,5 +1,6 @@
 //! The Fraction recorded with its operation (FRA-024, FRA-025).
 
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -11,7 +12,7 @@ pub struct FractionPart {
     /// The cash credited, in the account's currency (micro-units).
     pub cash: i64,
     /// The day it was paid; the operation's date when none.
-    pub date: Option<String>,
+    pub date: Option<Date>,
 }
 
 /// FRA-025 / FRA-025A — a Fraction as recording it, with its operation or alone, would make it.
@@ -20,7 +21,8 @@ pub struct FractionView {
     /// The fraction sold, as decimal text (TRX-024B).
     pub quantity: String,
     /// The day it was paid.
-    pub date: String,
+    #[specta(type = String)]
+    pub date: Date,
     /// The cash credited, in the account's currency (micro-units).
     pub cash: i64,
     /// The cost of the fraction taken (FRA-021), in the account's currency (micro-units).
@@ -42,7 +44,7 @@ pub struct FractionEntry {
     /// The asset whose fraction was sold.
     pub asset_id: String,
     /// The day it was paid.
-    pub date: String,
+    pub date: Date,
     /// The fraction sold, below one share (quantity units).
     pub quantity: i64,
     /// The cash credited, in the account's currency (micro-units).

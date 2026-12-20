@@ -1,3 +1,4 @@
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 
@@ -18,7 +19,8 @@ pub struct TransferView {
     /// The asset moved.
     pub asset_id: String,
     /// The day of the transfer: the transfer in's (TRF-060).
-    pub date: String,
+    #[specta(type = String)]
+    pub date: Date,
     /// What left the sending account: the transfer out's quantity plus its fee in kind's
     /// (TRX-024); given as decimal text at the asset's scale (TRX-024B).
     #[specta(type = String)]
@@ -73,7 +75,7 @@ impl TransferView {
             from_account_id: sent.account_id.clone(),
             to_account_id: received.account_id.clone(),
             asset_id: sent.asset_id.clone(),
-            date: received.date.clone(),
+            date: received.date,
             quantity_sent: sent.quantity.saturating_add(fee),
             quantity_received: received.quantity,
             cost: sent.total_amount,
@@ -86,6 +88,7 @@ impl TransferView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
     use serde_json::json;
 
     fn view(asset_id: &str, sent: i64, received: i64) -> TransferView {
@@ -94,7 +97,7 @@ mod tests {
             from_account_id: "from".to_string(),
             to_account_id: "to".to_string(),
             asset_id: asset_id.to_string(),
-            date: "2024-03-01".to_string(),
+            date: day("2024-03-01"),
             quantity_sent: sent,
             quantity_received: received,
             cost: 300_000_000,

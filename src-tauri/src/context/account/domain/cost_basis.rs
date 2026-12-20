@@ -4,6 +4,7 @@
 use super::country::CostBasisMethod;
 use crate::shared::domain::amount::saturate;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 /// A split's factor is in millionths.
@@ -21,7 +22,7 @@ fn share_of(value: i128, numerator: i128, denominator: i128) -> i128 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Lot {
     /// The date of the transaction that brought the units in.
-    pub(crate) acquired_on: String,
+    pub(crate) acquired_on: Date,
     /// The units still held, in quantity units.
     pub(crate) quantity: i128,
     /// What those units cost, in money micro-units × `QUANTITY_UNIT`.
@@ -39,7 +40,7 @@ pub(crate) struct Lot {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LotTake {
     /// The lot's acquisition date.
-    pub(crate) acquired_on: String,
+    pub(crate) acquired_on: Date,
     /// The units taken from it, in quantity units.
     pub(crate) quantity: i128,
     /// Their cost, in money micro-units × `QUANTITY_UNIT`.
@@ -54,7 +55,7 @@ pub(crate) struct LotTake {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarriedLot {
     /// The date the sending account acquired it on.
-    pub acquired_on: String,
+    pub acquired_on: Date,
     /// The units moved, in quantity units.
     pub quantity: i64,
     /// Their cost, in money micro-units of the side's account currency.
@@ -70,7 +71,7 @@ impl CarriedLot {
         let lots = takes
             .iter()
             .map(|take| CarriedLot {
-                acquired_on: take.acquired_on.clone(),
+                acquired_on: take.acquired_on,
                 quantity: take.quantity.clamp(0, i64::MAX as i128) as i64,
                 cost: saturate(take.cost / QUANTITY_UNIT),
                 free: take.free,
@@ -157,23 +158,23 @@ impl CostBasis {
 
     /// CBM-020 / CBM-021 — units brought in on `acquired_on` at `total_amount` (zero for
     /// free shares and interest), after every lot acquired on or before that date.
-    pub(crate) fn acquire(&mut self, acquired_on: &str, quantity: i64, total_amount: i64) {
+    pub(crate) fn acquire(&mut self, acquired_on: Date, quantity: i64, total_amount: i64) {
         self.acquire_lot(acquired_on, quantity, total_amount, false);
     }
 
     /// CBM-024 (a)(d) — the lots a transfer in brings, each placed by its acquisition date.
     pub(crate) fn acquire_carried(&mut self, lots: &[CarriedLot]) {
         for lot in lots {
-            self.acquire_lot(&lot.acquired_on, lot.quantity, lot.cost, lot.free);
+            self.acquire_lot(lot.acquired_on, lot.quantity, lot.cost, lot.free);
         }
     }
 
     /// CBM-020 — free shares or interest: units in at no cost, a lot named as such.
-    pub(crate) fn acquire_free(&mut self, acquired_on: &str, quantity: i64) {
+    pub(crate) fn acquire_free(&mut self, acquired_on: Date, quantity: i64) {
         self.acquire_lot(acquired_on, quantity, 0, true);
     }
 
-    fn acquire_lot(&mut self, acquired_on: &str, quantity: i64, total_amount: i64, free: bool) {
+    fn acquire_lot(&mut self, acquired_on: Date, quantity: i64, total_amount: i64, free: bool) {
         let cost = total_amount as i128 * QUANTITY_UNIT;
         self.quantity += quantity as i128;
         self.cost += cost;
@@ -181,12 +182,12 @@ impl CostBasis {
             let at = self
                 .lots
                 .iter()
-                .position(|lot| lot.acquired_on.as_str() > acquired_on)
+                .position(|lot| lot.acquired_on > acquired_on)
                 .unwrap_or(self.lots.len());
             self.lots.insert(
                 at,
                 Lot {
-                    acquired_on: acquired_on.to_string(),
+                    acquired_on,
                     quantity: quantity as i128,
                     cost,
                     acquired: quantity as i128,
@@ -226,7 +227,7 @@ impl CostBasis {
                 wanted -= lot.quantity;
                 taken += lot.cost;
                 self.last_takes.push(LotTake {
-                    acquired_on: lot.acquired_on.clone(),
+                    acquired_on: lot.acquired_on,
                     quantity: lot.quantity,
                     cost: lot.cost,
                     free: lot.free,
@@ -241,7 +242,7 @@ impl CostBasis {
             } else {
                 let part = share_of(lot.cost / QUANTITY_UNIT, wanted, lot.quantity) * QUANTITY_UNIT;
                 self.last_takes.push(LotTake {
-                    acquired_on: lot.acquired_on.clone(),
+                    acquired_on: lot.acquired_on,
                     quantity: wanted,
                     cost: part,
                     free: lot.free,
@@ -330,7 +331,7 @@ impl CostBasis {
                 // units.
                 lot.acquired_cost = (lot.acquired_cost - give * QUANTITY_UNIT).max(0);
                 self.last_takes.push(LotTake {
-                    acquired_on: lot.acquired_on.clone(),
+                    acquired_on: lot.acquired_on,
                     quantity: lot.quantity,
                     cost: give * QUANTITY_UNIT,
                     free: lot.free,
@@ -361,7 +362,7 @@ impl CostBasis {
     /// lots keep the order of the replay (CBM-021): one taken whole came before one held.
     pub(crate) fn history(&self) -> Vec<Lot> {
         let mut lots: Vec<Lot> = self.spent.iter().chain(&self.lots).cloned().collect();
-        lots.sort_by(|one, other| one.acquired_on.cmp(&other.acquired_on));
+        lots.sort_by_key(|one| one.acquired_on);
         lots
     }
 }

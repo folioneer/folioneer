@@ -4,6 +4,10 @@
 //! AccountService / AssetService → real in-memory SQLite. No mocks — per test-rules.md
 //! Tier 3 constraint.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -248,7 +252,7 @@ async fn fetch_for_account_passes_exchange_qualified_symbol_to_provider() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )
@@ -371,7 +375,7 @@ async fn fetch_for_account_skips_locked_asset() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )
@@ -481,7 +485,7 @@ async fn fetch_for_account_includes_unblocked_asset() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )
@@ -576,7 +580,7 @@ async fn fetch_publishes_completion_event_with_counts() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )
@@ -715,7 +719,7 @@ async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_p
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )
@@ -870,7 +874,7 @@ async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced()
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )
@@ -993,7 +997,7 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )
@@ -1138,7 +1142,7 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
             .open_holding(
                 &account.id,
                 asset.id.clone(),
-                "2024-01-01".to_string(),
+                day("2024-01-01"),
                 folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
                 100_000_000,
             )
@@ -1282,7 +1286,7 @@ async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )
@@ -1383,7 +1387,7 @@ async fn a_price_fetch_leaves_exchange_rates_alone() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )

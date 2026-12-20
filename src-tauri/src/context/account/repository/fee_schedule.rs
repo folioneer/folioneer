@@ -3,7 +3,9 @@ use async_trait::async_trait;
 use sqlx::{Pool, Sqlite};
 use std::str::FromStr;
 
+use super::date_in_row;
 use crate::context::account::domain::{FeeFrequency, FeeSchedule, FeeScheduleRepository};
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::infrastructure::uow::UnitOfWork;
 
 #[derive(sqlx::FromRow)]
@@ -31,10 +33,13 @@ impl TryFrom<FeeScheduleRow> for FeeSchedule {
             row.asset_id,
             row.annual_rate_micros,
             frequency,
-            row.start_date,
-            row.end_date,
+            date_in_row(&row.start_date)?,
+            row.end_date.as_deref().map(date_in_row).transpose()?,
             row.active != 0,
-            row.last_applied_period,
+            row.last_applied_period
+                .as_deref()
+                .map(date_in_row)
+                .transpose()?,
         ))
     }
 }
@@ -126,6 +131,10 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
     async fn insert(&self, schedule: &FeeSchedule) -> Result<()> {
         let frequency = schedule.frequency.to_string();
         let active = schedule.active as i64;
+        let (start_date, end_date) = (
+            iso_text(schedule.start_date),
+            schedule.end_date.map(iso_text),
+        );
         sqlx::query!(
             r#"INSERT INTO fee_schedules (id, account_id, asset_id, annual_rate_micros, frequency, start_date, end_date, active)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)"#,
@@ -134,8 +143,8 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
             schedule.asset_id,
             schedule.annual_rate_percent_micros,
             frequency,
-            schedule.start_date,
-            schedule.end_date,
+            start_date,
+            end_date,
             active
         )
         .execute(&self.pool)
@@ -147,14 +156,18 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
     async fn update(&self, schedule: &FeeSchedule) -> Result<()> {
         let frequency = schedule.frequency.to_string();
         let active = schedule.active as i64;
+        let (start_date, end_date) = (
+            iso_text(schedule.start_date),
+            schedule.end_date.map(iso_text),
+        );
         sqlx::query!(
             r#"UPDATE fee_schedules
                SET annual_rate_micros = ?, frequency = ?, start_date = ?, end_date = ?, active = ?
                WHERE id = ?"#,
             schedule.annual_rate_percent_micros,
             frequency,
-            schedule.start_date,
-            schedule.end_date,
+            start_date,
+            end_date,
             active,
             schedule.id
         )
@@ -192,6 +205,7 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
     use sqlx::sqlite::SqlitePoolOptions;
 
     async fn make_pool() -> Pool<Sqlite> {
@@ -231,7 +245,7 @@ mod tests {
             "asset-1".to_string(),
             1_000_000,
             FeeFrequency::Monthly,
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             None,
         )
         .unwrap()

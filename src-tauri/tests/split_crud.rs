@@ -5,6 +5,10 @@
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 //! Mirrors `free_shares_crud.rs`, the sibling zero-cash transaction suite.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository, TransactionType,
@@ -112,14 +116,14 @@ async fn seed_held_position(ctx: &Ctx) -> (String, String) {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     ctx.use_case
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-15".to_string(),
+            day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -153,7 +157,7 @@ async fn record_split_rescales_quantity_and_preserves_cost_basis() {
         .record_split(
             &account_id,
             asset_id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(20),
             Some("20-for-1".to_string()),
         )
@@ -219,13 +223,7 @@ async fn record_split_invalid_factor_rejected() {
     // SPL-011 — factor must be strictly positive
     let err = ctx
         .use_case
-        .record_split(
-            &account_id,
-            asset_id.clone(),
-            "2024-06-15".to_string(),
-            0,
-            None,
-        )
+        .record_split(&account_id, asset_id.clone(), day("2024-06-15"), 0, None)
         .await
         .unwrap_err();
     assert!(
@@ -242,7 +240,7 @@ async fn record_split_invalid_factor_rejected() {
         .record_split(
             &account_id,
             asset_id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(1),
             None,
         )
@@ -275,7 +273,7 @@ async fn record_split_on_cash_line_rejected() {
         .record_split(
             &account.id,
             cash_asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             micro(2),
             None,
         )
@@ -300,7 +298,7 @@ async fn record_split_dated_before_position_opens_rejected() {
         .record_split(
             &account_id,
             asset_id.clone(),
-            "2024-01-10".to_string(),
+            day("2024-01-10"),
             micro(2),
             None,
         )
@@ -364,7 +362,7 @@ async fn spl_062_the_split_draft_check_previews_what_recording_leaves() {
         .record_split(
             &account_id,
             asset_id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             preview.factor,
             None,
         )

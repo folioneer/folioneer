@@ -6,6 +6,10 @@
 //! test-rules.md Tier 3 constraint. Mirrors `free_shares_crud.rs` /
 //! `management_fee_crud.rs` in structure.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, SqliteAccountRepository, SqliteHoldingNoteRepository,
     SqliteHoldingRepository, SqliteTransactionRepository, ThresholdDirection,
@@ -107,14 +111,14 @@ async fn seed_held_position(ctx: &Ctx) -> (String, String) {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     ctx.use_case
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-15".to_string(),
+            day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             micro(1),

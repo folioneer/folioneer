@@ -96,6 +96,7 @@ mod tests {
         AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
         SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
     };
+    use crate::shared::domain::iso_date::day;
     use crate::shared::domain::quantity::from_surface;
     use sqlx::sqlite::SqlitePoolOptions;
 
@@ -148,7 +149,7 @@ mod tests {
             .await
             .unwrap();
         account_svc
-            .record_deposit(&account.id, "2020-01-01".to_string(), 1_000_000, None)
+            .record_deposit(&account.id, day("2020-01-01"), 1_000_000, None)
             .await
             .unwrap();
         (account_svc, account.id)
@@ -272,19 +273,14 @@ mod tests {
         // Cash is now a Holding (CSH-090): seed it before any purchase so CSH-041 holds.
         asset_svc.seed_cash_asset("EUR").await.unwrap();
         account_svc
-            .record_deposit(
-                &account.id,
-                "2020-01-01".to_string(),
-                1_000_000_000_000,
-                None,
-            )
+            .record_deposit(&account.id, day("2020-01-01"), 1_000_000_000_000, None)
             .await
             .unwrap();
         account_svc
             .buy_holding(
                 &account.id,
                 asset.id.clone(),
-                "2026-01-01".to_string(),
+                day("2026-01-01"),
                 from_surface(1_000_000),
                 10_000_000,
                 1_000_000,
@@ -323,19 +319,14 @@ mod tests {
         // Cash is now a Holding (CSH-090): seed it before any purchase so CSH-041 holds.
         asset_svc.seed_cash_asset("EUR").await.unwrap();
         account_svc
-            .record_deposit(
-                &account.id,
-                "2020-01-01".to_string(),
-                1_000_000_000_000,
-                None,
-            )
+            .record_deposit(&account.id, day("2020-01-01"), 1_000_000_000_000, None)
             .await
             .unwrap();
         account_svc
             .buy_holding(
                 &account.id,
                 asset.id.clone(),
-                "2026-01-01".to_string(),
+                day("2026-01-01"),
                 from_surface(1_000_000),
                 10_000_000,
                 1_000_000,
@@ -349,7 +340,7 @@ mod tests {
             .sell_holding(
                 &account.id,
                 asset.id.clone(),
-                "2026-01-02".to_string(),
+                day("2026-01-02"),
                 from_surface(1_000_000),
                 12_000_000,
                 1_000_000,

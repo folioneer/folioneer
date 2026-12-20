@@ -105,10 +105,11 @@ class BackendDebt(unittest.TestCase):
         file = self.write("context/account/service.rs", text)
         self.assertEqual(arch_check.a13_text_dates(), {file: 7})
 
-    # A13 — the text a command receives, and a test, are no debt.
-    def test_a_command_and_a_test_may_carry_a_date_as_text(self):
+    # A13 — the text a command receives, a row a repository reads and a test are no debt.
+    def test_a_command_a_repository_and_a_test_may_carry_a_date_as_text(self):
         field = "fn f(date: String) {}\n"
         self.write("context/account/api.rs", field)
+        self.write("context/account/repository/transaction.rs", field)
         self.write("context/account/service_tests.rs", field)
         self.write(
             "use_cases/transfer/orchestrator.rs",

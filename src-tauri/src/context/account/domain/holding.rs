@@ -2,6 +2,7 @@ use crate::context::account::error::AccountError;
 use crate::shared::domain::quantity::quantity_text;
 use anyhow::Result;
 use async_trait::async_trait;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::result::Result as StdResult;
@@ -25,7 +26,8 @@ pub struct Holding {
     /// Cumulative realized P&L from all sell transactions (micro-units, ACD-045).
     pub total_realized_pnl: i64,
     /// ISO date of the most recent sell transaction, if any (ACD-043).
-    pub last_sold_date: Option<String>,
+    #[specta(type = Option<String>)]
+    pub last_sold_date: Option<Date>,
 }
 
 /// `HoldingSnapshot` as the window reads it: its quantity as decimal text (TRX-024B).
@@ -82,7 +84,7 @@ pub(crate) struct HoldingAsOfReconstruction {
     /// Cumulative realized P&L from sells dated on or before the queried date.
     pub total_realized_pnl: i64,
     /// ISO date of the most recent sell on or before the queried date, if any.
-    pub last_sold_date: Option<String>,
+    pub last_sold_date: Option<Date>,
 }
 
 impl HoldingSnapshot {
@@ -109,7 +111,7 @@ impl Holding {
         quantity: i64,
         average_price: i64,
         total_realized_pnl: i64,
-        last_sold_date: Option<String>,
+        last_sold_date: Option<Date>,
     ) -> StdResult<Self, AccountError> {
         Self::validate(quantity, average_price)?;
         Ok(Self {
@@ -131,7 +133,7 @@ impl Holding {
         quantity: i64,
         average_price: i64,
         total_realized_pnl: i64,
-        last_sold_date: Option<String>,
+        last_sold_date: Option<Date>,
     ) -> StdResult<Self, AccountError> {
         Self::validate(quantity, average_price)?;
         Ok(Self {
@@ -153,7 +155,7 @@ impl Holding {
         quantity: i64,
         average_price: i64,
         total_realized_pnl: i64,
-        last_sold_date: Option<String>,
+        last_sold_date: Option<Date>,
     ) -> Self {
         Self {
             id,

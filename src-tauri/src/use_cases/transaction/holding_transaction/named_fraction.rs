@@ -5,6 +5,7 @@
 use crate::context::account::{
     AccountError, AgentRecording, FractionEntry, FractionPart, FractionView, Transaction,
 };
+use jiff::civil::Date;
 
 use super::error::{FreeSharesError, SplitError};
 use super::named_recording::{not_recorded, refusal_from_free_shares, refusal_from_split};
@@ -37,7 +38,7 @@ pub struct FractionByName {
     /// The asset's name or reference as typed.
     pub asset: String,
     /// The day it was paid, or `None` for today.
-    pub date: Option<String>,
+    pub date: Option<Date>,
     /// The fraction sold (quantity units).
     pub quantity: i64,
     /// The cash credited, in the account's currency (micro-units).
@@ -65,7 +66,7 @@ impl HoldingTransactionUseCase {
         &self,
         command: Recording,
         fraction: FractionPart,
-        today: &str,
+        today: Date,
         mark: &AgentRecording,
     ) -> Result<RecordedLines, Refusal> {
         let is_mark_failure = |error: &AccountError| matches!(error, AccountError::DatabaseError);
@@ -79,7 +80,7 @@ impl HoldingTransactionUseCase {
                     .record_free_shares_with_fraction_by_agent(
                         &found.account_id,
                         found.asset_id.clone(),
-                        free_shares.date.unwrap_or_else(|| today.to_string()),
+                        free_shares.date.unwrap_or(today),
                         free_shares.quantity,
                         free_shares.note,
                         fraction,
@@ -109,7 +110,7 @@ impl HoldingTransactionUseCase {
                     .record_split_with_fraction_by_agent(
                         &found.account_id,
                         found.asset_id.clone(),
-                        split.date.unwrap_or_else(|| today.to_string()),
+                        split.date.unwrap_or(today),
                         factor,
                         split.note,
                         fraction,
@@ -138,7 +139,7 @@ impl HoldingTransactionUseCase {
         &self,
         command: Recording,
         fraction: FractionPart,
-        today: &str,
+        today: Date,
     ) -> Result<(FractionView, NamedTarget), Refusal> {
         match command {
             Recording::FreeShares(free_shares) => {
@@ -150,7 +151,7 @@ impl HoldingTransactionUseCase {
                     .preview_free_shares_with_fraction(
                         &found.account_id,
                         found.asset_id.clone(),
-                        free_shares.date.unwrap_or_else(|| today.to_string()),
+                        free_shares.date.unwrap_or(today),
                         free_shares.quantity,
                         fraction,
                     )
@@ -173,7 +174,7 @@ impl HoldingTransactionUseCase {
                     .preview_split_with_fraction(
                         &found.account_id,
                         found.asset_id.clone(),
-                        split.date.unwrap_or_else(|| today.to_string()),
+                        split.date.unwrap_or(today),
                         factor,
                         fraction,
                     )
@@ -190,7 +191,7 @@ impl HoldingTransactionUseCase {
     pub async fn record_fraction_named_by_agent(
         &self,
         typed: FractionByName,
-        today: &str,
+        today: Date,
         mark: &AgentRecording,
     ) -> Result<Recorded, Refusal> {
         let (found, entry) = self.fraction_entry(typed, today).await?;
@@ -214,7 +215,7 @@ impl HoldingTransactionUseCase {
     pub async fn preview_fraction_named(
         &self,
         typed: FractionByName,
-        today: &str,
+        today: Date,
     ) -> Result<(FractionView, NamedTarget), Refusal> {
         let (found, entry) = self.fraction_entry(typed, today).await?;
         let view = self
@@ -228,7 +229,7 @@ impl HoldingTransactionUseCase {
     async fn fraction_entry(
         &self,
         typed: FractionByName,
-        today: &str,
+        today: Date,
     ) -> Result<(NamedTarget, FractionEntry), Refusal> {
         let found = self
             .find_by_name(&typed.account, &typed.asset)
@@ -236,7 +237,7 @@ impl HoldingTransactionUseCase {
             .map_err(|error| refusal_from_lookup(&error))?;
         let entry = FractionEntry {
             asset_id: found.asset_id.clone(),
-            date: typed.date.unwrap_or_else(|| today.to_string()),
+            date: typed.date.unwrap_or(today),
             quantity: typed.quantity,
             cash: typed.cash,
             operation_group_id: typed.operation_group_id,

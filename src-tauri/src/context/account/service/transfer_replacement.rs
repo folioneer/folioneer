@@ -3,6 +3,7 @@
 
 use super::transfer::{stage_on, TransferFigures};
 use super::*;
+use jiff::civil::Date;
 
 impl AccountService {
     /// AGT-091 — both accounts with the transactions `replaced` taken out and a new transfer
@@ -83,7 +84,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -117,7 +118,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,

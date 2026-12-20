@@ -1,6 +1,7 @@
 //! Who is connected and who asks to be (AGT-030 to AGT-035): the owner's answers and the
 //! sessions they open, held in memory by the running application and gone when it closes.
 
+use jiff::civil::Date;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -87,7 +88,8 @@ pub struct TransactionShown {
     /// The transaction's id.
     pub id: String,
     /// Its date.
-    pub date: String,
+    #[specta(type = String)]
+    pub date: Date,
     /// The name of its account.
     pub account: String,
     /// The account's currency, which its amount is in.

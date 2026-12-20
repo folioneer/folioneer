@@ -6,6 +6,8 @@ use crate::context::account::{
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::iso_text;
+use jiff::civil::Date;
 use std::sync::Arc;
 
 /// What a share exchange is recorded with (SHX-010, SHX-011): figures in micro-units,
@@ -17,7 +19,7 @@ pub struct ShareExchangeRequest {
     /// The asset received.
     pub asset_received_id: String,
     /// Business date (YYYY-MM-DD).
-    pub date: String,
+    pub date: Date,
     /// The quantity given up.
     pub quantity_given: i64,
     /// The quantity received.
@@ -48,7 +50,7 @@ pub struct ShareExchangeRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareExchangeCorrection {
     /// Business date (YYYY-MM-DD).
-    pub date: String,
+    pub date: Date,
     /// The quantity given up.
     pub quantity_given: i64,
     /// The quantity received.
@@ -232,7 +234,7 @@ impl ShareExchangeUseCase {
         request: ShareExchangeRequest,
     ) -> Result<ShareExchangeEntry, ShareExchangeError> {
         self.account_service.ensure_not_archived(account_id).await?;
-        Transaction::validate_date(&request.date)?;
+        Transaction::validate_date(request.date)?;
         let given = self.exchangeable(&request.asset_given_id).await?;
         let received = self.exchangeable(&request.asset_received_id).await?;
         let currency = self.currency_of(account_id).await?;
@@ -253,17 +255,18 @@ impl ShareExchangeUseCase {
             )),
         };
         let defaulted = request.value_received.is_none();
+        let date_text = iso_text(request.date);
         let mut value_received = match request.value_received {
             Some(value) => Some(value),
             None => self
                 .asset_service
-                .price_as_of(&received.id, &request.date)
+                .price_as_of(&received.id, &date_text)
                 .await
                 .map_err(|e| {
                     tracing::error!(target: BACKEND, asset_id = %received.id, err = ?e, "share exchange: price_as_of failed");
                     AccountError::DatabaseError
                 })?
-                .filter(|price| price.date == request.date)
+                .filter(|price| price.date == date_text)
                 .map(|price| price.price),
         };
         // SHX-011 — without a value, its rate decides nothing: none is looked up, and the
@@ -280,7 +283,7 @@ impl ShareExchangeUseCase {
                     &received.currency,
                     &currency,
                     request.value_rate,
-                    Some(&request.date),
+                    Some(request.date),
                 )
                 .await
             {
@@ -320,7 +323,7 @@ impl ShareExchangeUseCase {
         from: &str,
         to: &str,
         given: Option<i64>,
-        stored_on: Option<&str>,
+        stored_on: Option<Date>,
     ) -> Result<i64, ShareExchangeError> {
         if let Some(rate) = given {
             return Ok(rate);
@@ -331,7 +334,7 @@ impl ShareExchangeUseCase {
         let stored = match stored_on {
             Some(date) => self
                 .currency_service
-                .resolve_rate_micros(from, to, date)
+                .resolve_rate_micros(from, to, &iso_text(date))
                 .await
                 .map_err(|e| {
                     tracing::error!(target: BACKEND, from = %from, to = %to, err = ?e, "share exchange rate: resolve_rate failed");

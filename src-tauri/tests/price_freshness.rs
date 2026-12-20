@@ -1,6 +1,10 @@
 //! Price freshness (MKT-200/201) on real SQLite: what the header reads once a fetch task
 //! has completed.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -96,7 +100,7 @@ async fn freshness_read_on_completion(provider: Arc<dyn PriceProvider>) -> Price
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )

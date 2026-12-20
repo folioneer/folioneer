@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::day;
 use std::time::Duration;
 
 fn counted() -> (Arc<AgentConnections>, Arc<AtomicU32>) {
@@ -209,7 +210,7 @@ async fn granted(connections: &Arc<AgentConnections>, client: &str) -> Granted {
 fn shown(id: &str) -> TransactionShown {
     TransactionShown {
         id: id.to_string(),
-        date: "2026-01-02".to_string(),
+        date: day("2026-01-02"),
         account: "PEA".to_string(),
         currency: "EUR".to_string(),
         kind: TransactionType::Deposit,
@@ -226,7 +227,7 @@ fn shown(id: &str) -> TransactionShown {
 
 fn fields() -> CorrectionFields {
     CorrectionFields {
-        date: "2026-01-03".to_string(),
+        date: day("2026-01-03"),
         quantity: 4_000_000_000,
         unit_price: 1_000_000,
         exchange_rate: 1_000_000,

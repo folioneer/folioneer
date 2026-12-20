@@ -3,14 +3,16 @@
 
 use self::correction::CorrectionAsked;
 use crate::demo::PortfolioSwitch;
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::infrastructure::uow::TransactionManager;
+use jiff::civil::Date;
 use std::sync::Arc;
 
 use serde_json::Value;
 
 use crate::context::account::{
-    within_profile, Account, AccountError, AccountServiceContract, AgentRecording, CostBasisMethod,
-    Transaction, TransactionType, TransactionView, WriteOffReason,
+    date_entered, within_profile, Account, AccountError, AccountServiceContract, AgentRecording,
+    CostBasisMethod, Transaction, TransactionType, TransactionView, WriteOffReason,
 };
 use crate::context::asset::{
     Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
@@ -153,7 +155,7 @@ pub fn last_recording(
     LastRecording {
         kind: transaction.transaction_type,
         asset,
-        date: transaction.date,
+        date: iso_text(transaction.date),
     }
 }
 
@@ -337,20 +339,14 @@ impl AgentTools {
             "get_performance" => self.get_performance(arguments).await,
             "list_holdings" => {
                 let account = text(arguments, "account")?;
-                // AGT-043 — a date that is not text is refused, never read as today.
-                let as_of = optional_text(arguments, "as_of").map_err(|_| Refusal {
-                    code: "InvalidDate".to_string(),
-                    message: "as_of is not a past date written YYYY-MM-DD".to_string(),
-                })?;
+                // AGT-043 — a date that is not one is refused, never read as today.
+                let as_of = optional_date(arguments, "as_of").map_err(|_| not_a_date("as_of"))?;
                 let account_id = self.account_named(account).await?;
                 self.details
-                    .get_account_details(&account_id, as_of.as_deref())
+                    .get_account_details(&account_id, as_of)
                     .await
                     .map_err(|error| match error {
-                        AccountError::InvalidDate | AccountError::DateInFuture => Refusal {
-                            code: "InvalidDate".to_string(),
-                            message: "as_of is not a past date written YYYY-MM-DD".to_string(),
-                        },
+                        AccountError::DateInFuture => not_a_date("as_of"),
                         other => unreadable("list_holdings", &other),
                     })
                     .and_then(|details| as_json(&details))
@@ -372,7 +368,7 @@ impl AgentTools {
         // As a recording (AGT-049, AGT-086): once started, the write runs to its end.
         let recorder = Arc::clone(&self.recorder);
         let recorded = spawn_until_recorded(async move {
-            recorder.record_price_named_by_agent(typed, &today()).await
+            recorder.record_price_named_by_agent(typed, today()).await
         })
         .await
         .map_err(|error| {
@@ -395,15 +391,15 @@ impl AgentTools {
     async fn get_rate(&self, arguments: &Value) -> Result<Value, Refusal> {
         let (from, to) = pair_of(arguments)?;
         // A date that is not text is refused, never read as today (AGT-043).
-        let date = optional_text(arguments, "date")
+        let date = optional_date(arguments, "date")
             .map_err(|_| not_a_date("date"))?
             .unwrap_or_else(today);
-        if !is_a_date(&date) || date > today() {
+        if date > today() {
             return Err(not_a_date("date"));
         }
         let rate = self
             .currency_service
-            .rate_as_of(&from, &to, &date)
+            .rate_as_of(&from, &to, &iso_text(date))
             .await
             .map_err(refused_rate)?;
         Ok(serde_json::json!({
@@ -454,7 +450,7 @@ impl AgentTools {
     async fn record_rate(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
         let (from, to) = pair_of(arguments)?;
         let rate = amount(arguments, "rate")?;
-        let date = optional_text(arguments, "date")?.unwrap_or_else(today);
+        let date = optional_text(arguments, "date")?.unwrap_or_else(|| iso_text(today()));
         if !granted.may_record_one_more() {
             return Err(session_limit_reached());
         }
@@ -679,7 +675,7 @@ impl AgentTools {
         })?;
         let read = self
             .recorder
-            .price_named(asset, date.as_deref(), &today())
+            .price_named(asset, date.as_deref(), today())
             .await
             .map_err(Refusal::from)?;
         let reported_splits = self
@@ -1021,7 +1017,7 @@ impl AgentTools {
         if tool == "record_price" {
             let previewed = self
                 .recorder
-                .preview_price_named(price_of(inner)?, &today())
+                .preview_price_named(price_of(inner)?, today())
                 .await
                 .map_err(Refusal::from)?;
             return as_json(&serde_json::json!({
@@ -1056,7 +1052,7 @@ impl AgentTools {
             let recording = previewable(tool, inner).ok_or_else(not_previewed)??;
             let previewed = self
                 .recorder
-                .preview_named(recording, &today())
+                .preview_named(recording, today())
                 .await
                 .map_err(Refusal::from)?;
             (previewed, false)
@@ -1150,11 +1146,8 @@ fn session_limit_reached() -> Refusal {
 }
 
 /// Today on this computer, as a recording without a date takes it.
-pub(super) fn today() -> String {
-    chrono::Local::now()
-        .date_naive()
-        .format("%Y-%m-%d")
-        .to_string()
+pub(super) fn today() -> Date {
+    jiff::ZonedDateTime::now().date()
 }
 
 /// AGT-048 — what an agent sent as `name`: as it was typed, and as a plain decimal.
@@ -1266,7 +1259,7 @@ pub(super) fn amount(arguments: &Value, name: &str) -> Result<i64, Refusal> {
 fn change_of(arguments: &Value) -> Result<Change, Refusal> {
     Ok(Change {
         correction: Correction {
-            date: optional_text(arguments, "date")?,
+            date: optional_date(arguments, "date")?,
             quantity: quantity_as_written(arguments, "quantity")?,
             price: figure(arguments, "price")?,
             total: figure(arguments, "total")?,
@@ -1284,7 +1277,7 @@ fn change_of(arguments: &Value) -> Result<Change, Refusal> {
 fn price_of(arguments: &Value) -> Result<PriceAt, Refusal> {
     Ok(PriceAt {
         asset: text(arguments, "asset")?.to_string(),
-        date: optional_text(arguments, "date")?,
+        date: optional_date(arguments, "date")?,
         price: amount(arguments, "price")?,
     })
 }
@@ -1386,7 +1379,7 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
             "record_dividend" => Recording::Dividend(DividendAmount {
                 account: text(arguments, "account")?.to_string(),
                 asset: text(arguments, "asset")?.to_string(),
-                date: optional_text(arguments, "date")?,
+                date: optional_date(arguments, "date")?,
                 amount: amount(arguments, "amount")?,
                 rate: figure(arguments, "rate")?,
                 note: note(arguments)?,
@@ -1394,14 +1387,14 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
             "record_free_shares" => Recording::FreeShares(FreeShares {
                 account: text(arguments, "account")?.to_string(),
                 asset: text(arguments, "asset")?.to_string(),
-                date: optional_text(arguments, "date")?,
+                date: optional_date(arguments, "date")?,
                 quantity: required_quantity(arguments, "quantity")?,
                 note: note(arguments)?,
             }),
             "record_write_off" => Recording::WriteOff(WriteOff {
                 account: text(arguments, "account")?.to_string(),
                 asset: text(arguments, "asset")?.to_string(),
-                date: optional_text(arguments, "date")?,
+                date: optional_date(arguments, "date")?,
                 quantity: required_quantity(arguments, "quantity")?,
                 reason: write_off_reason(arguments)?,
                 note: note(arguments)?,
@@ -1409,7 +1402,7 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
             "record_split" => Recording::Split(StockSplit {
                 account: text(arguments, "account")?.to_string(),
                 asset: text(arguments, "asset")?.to_string(),
-                date: optional_text(arguments, "date")?,
+                date: optional_date(arguments, "date")?,
                 new: whole(arguments, "new")?,
                 old: whole(arguments, "old")?,
                 note: note(arguments)?,
@@ -1432,7 +1425,7 @@ fn interest_or_fee(tool: &str, arguments: &Value) -> Result<Recording, Refusal> 
             Ok(Recording::Interest(InterestCredit {
                 account: text(arguments, "account")?.to_string(),
                 asset: optional_text(arguments, "asset")?,
-                date: optional_text(arguments, "date")?,
+                date: optional_date(arguments, "date")?,
                 percent,
                 quantity,
                 note: note(arguments)?,
@@ -1467,7 +1460,7 @@ fn shown(typed: &TypedTransaction, transaction: &Transaction) -> TransactionShow
     });
     TransactionShown {
         id: transaction.id.clone(),
-        date: transaction.date.clone(),
+        date: transaction.date,
         account: typed.account_name.clone(),
         currency: typed.currency.clone(),
         kind: transaction.transaction_type,
@@ -1655,7 +1648,7 @@ fn target(arguments: &Value) -> Result<Target, Refusal> {
     Ok(Target {
         account: text(arguments, "account")?.to_string(),
         asset: text(arguments, "asset")?.to_string(),
-        date: optional_text(arguments, "date")?,
+        date: optional_date(arguments, "date")?,
         quantity: required_quantity(arguments, "quantity")?,
     })
 }
@@ -1709,6 +1702,18 @@ fn optional_text(arguments: &Value, name: &str) -> Result<Option<String>, Refusa
         bounded(name, typed)?;
     }
     Ok(typed.map(str::to_string))
+}
+
+/// A date argument (TRX-020): absent or null is none; one that is no date is refused as the
+/// recording refuses it.
+fn optional_date(arguments: &Value, name: &str) -> Result<Option<Date>, Refusal> {
+    optional_text(arguments, name)?
+        .map(|typed| {
+            date_entered(&typed).map_err(|error| {
+                crate::use_cases::transaction::shared::refusal_from_account(&error).into()
+            })
+        })
+        .transpose()
 }
 
 /// AGT-048 — a text argument as sent, before any bound: absent or null is none; anything

@@ -6,6 +6,7 @@ use crate::context::asset::{
     AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
     SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
+use crate::shared::domain::iso_date::day;
 use crate::use_cases::transaction::management_fee::{ManagementFeeError, ManagementFeeTask};
 use sqlx::sqlite::SqlitePoolOptions;
 
@@ -71,7 +72,7 @@ async fn fee_012_record_management_fee_rejects_cash_asset() {
         .record_management_fee_entry(
             &account.id,
             cash_asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             Some(micro(1)), // 1%
             None,
             None,
@@ -105,7 +106,7 @@ async fn fee_012_record_management_fee_rejects_asset_not_held() {
         .record_management_fee_entry(
             &account.id,
             asset.id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             Some(micro(1)), // 1%
             None,
             None,

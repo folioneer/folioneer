@@ -1,6 +1,7 @@
 use anyhow::{Context, Result};
 use sqlx::{Pool, Sqlite, SqliteConnection};
 
+use super::date_in_row;
 use super::fee_catch_up::upsert_position;
 use super::transaction::{
     insert_agent_recording, insert_transaction, transactions_of, update_transaction,
@@ -57,17 +58,19 @@ struct HoldingRow {
     last_sold_date: Option<String>,
 }
 
-impl From<HoldingRow> for Holding {
-    fn from(row: HoldingRow) -> Self {
-        Holding::restore(
+impl TryFrom<HoldingRow> for Holding {
+    type Error = anyhow::Error;
+
+    fn try_from(row: HoldingRow) -> Result<Self> {
+        Ok(Holding::restore(
             row.id,
             row.account_id,
             row.asset_id,
             row.quantity,
             row.average_price,
             row.total_realized_pnl,
-            row.last_sold_date,
-        )
+            row.last_sold_date.as_deref().map(date_in_row).transpose()?,
+        ))
     }
 }
 
@@ -197,6 +200,9 @@ impl SqliteAccountRepository {
                     .with_context(|| format!("Failed to change the method of {}", account.id))?;
                 }
                 AccountChange::HoldingUpserted(h) => {
+                    let last_sold_date = h
+                        .last_sold_date
+                        .map(crate::shared::domain::iso_date::iso_text);
                     sqlx::query!(
                         r#"INSERT INTO holdings (id, account_id, asset_id, quantity, average_price,
                                total_realized_pnl, last_sold_date)
@@ -212,7 +218,7 @@ impl SqliteAccountRepository {
                         h.quantity,
                         h.average_price,
                         h.total_realized_pnl,
-                        h.last_sold_date
+                        last_sold_date
                     )
                     .execute(&mut *conn)
                     .await
@@ -277,7 +283,10 @@ async fn load_aggregate_on(conn: &mut SqliteConnection, id: &str) -> Result<Opti
     .await
     .with_context(|| format!("Failed to fetch holdings for account {}", id))?;
 
-    let holdings = holding_rows.into_iter().map(Holding::from).collect();
+    let holdings = holding_rows
+        .into_iter()
+        .map(Holding::try_from)
+        .collect::<Result<_>>()?;
     let transactions = transactions_of(conn, id).await?;
 
     Ok(Some(

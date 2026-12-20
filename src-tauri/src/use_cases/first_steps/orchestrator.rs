@@ -142,6 +142,7 @@ mod tests {
         Asset, AssetCategory, AssetClass, AssetError, AssetKind, AssetPrice, AssetPriceSource,
         MockAssetServiceContract, SYSTEM_CATEGORY_ID,
     };
+    use crate::shared::domain::iso_date::day;
     use crate::shared::domain::quantity::from_surface;
 
     fn account(id: &str) -> Account {
@@ -160,7 +161,7 @@ mod tests {
             account_id.to_string(),
             "cash-eur".to_string(),
             TransactionType::Deposit,
-            "2026-12-01".to_string(),
+            day("2026-12-01"),
             from_surface(500_000_000),
             1_000_000,
             500_000_000,

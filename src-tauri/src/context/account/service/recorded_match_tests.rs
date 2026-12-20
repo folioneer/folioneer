@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::domain::Transaction;
+use crate::shared::domain::iso_date::day;
 
 const CENT: i64 = 10_000;
 
@@ -21,7 +22,7 @@ fn holding(currency: &str, sides: &[(TransactionType, &str, i64)]) -> Account {
             account.id.clone(),
             account.cash_asset_id(),
             *side,
-            (*date).to_string(),
+            day(date),
             *amount,
             1_000_000,
             None,
@@ -43,7 +44,7 @@ fn step(op: RecordingOp) -> RecordingStep {
 
 fn deposit(date: &str, amount: i64) -> RecordingStep {
     step(RecordingOp::Deposit {
-        date: date.to_string(),
+        date: day(date),
         amount,
         note: None,
     })
@@ -51,7 +52,7 @@ fn deposit(date: &str, amount: i64) -> RecordingStep {
 
 fn withdrawal(date: &str, amount: i64) -> RecordingStep {
     step(RecordingOp::Withdrawal {
-        date: date.to_string(),
+        date: day(date),
         amount,
         note: None,
     })
@@ -142,7 +143,7 @@ fn imp_036c_a_recorded_deposit_is_taken_before_a_transfer() {
         account.id.clone(),
         account.cash_asset_id(),
         TransactionType::Deposit,
-        "2026-05-06".to_string(),
+        day("2026-05-06"),
         micro(200),
         1_000_000,
         1_000_000,

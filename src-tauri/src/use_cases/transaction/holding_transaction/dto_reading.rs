@@ -3,7 +3,7 @@
 
 use super::api::{FractionDTO, TransactionDraftDTO};
 use super::{DraftKind, TransactionDraft};
-use crate::context::account::{AccountError, FractionEntry, TransactionView};
+use crate::context::account::{date_entered, AccountError, FractionEntry, TransactionView};
 use crate::shared::domain::quantity::{
     read_scaled, stored_non_cash_quantity, stored_quantity, MONEY_DECIMALS,
 };
@@ -21,7 +21,7 @@ impl FractionDTO {
             self.account_id,
             FractionEntry {
                 asset_id: self.asset_id,
-                date: self.date,
+                date: date_entered(&self.date)?,
                 quantity,
                 cash: self.cash,
                 operation_group_id: self.operation_group_id,

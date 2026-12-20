@@ -5,6 +5,10 @@
 /// get_asset_ids_for_account, get_account_journal, get_deletion_summary.
 ///
 /// Uses real SQLite repos against an in-memory DB (B27).
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 mod common;
 
 use common::micro;
@@ -84,14 +88,9 @@ async fn seed_cash_for_account(
     .execute(pool)
     .await
     .expect("seed cash asset");
-    svc.record_deposit(
-        account_id,
-        "2020-01-01".to_string(),
-        1_000_000_000_000,
-        None,
-    )
-    .await
-    .expect("seed cash deposit");
+    svc.record_deposit(account_id, day("2020-01-01"), 1_000_000_000_000, None)
+        .await
+        .expect("seed cash deposit");
 }
 
 /// delete() removes the account so it no longer appears in get_all().
@@ -245,7 +244,7 @@ async fn test_get_holding_by_account_asset_returns_none_then_some() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-01-01".to_string(),
+        day("2020-01-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -284,7 +283,7 @@ async fn test_get_transactions_returns_chronological_order() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-03-01".to_string(),
+        day("2020-03-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -297,7 +296,7 @@ async fn test_get_transactions_returns_chronological_order() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-01-01".to_string(),
+        day("2020-01-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(80),
         micro(1),
@@ -310,7 +309,7 @@ async fn test_get_transactions_returns_chronological_order() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-02-01".to_string(),
+        day("2020-02-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(90),
         micro(1),
@@ -360,7 +359,7 @@ async fn test_get_all_transactions_for_account_spans_assets_chronologically() {
     svc.buy_holding(
         &account.id,
         asset_a.clone(),
-        "2020-03-01".to_string(),
+        day("2020-03-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -373,7 +372,7 @@ async fn test_get_all_transactions_for_account_spans_assets_chronologically() {
     svc.buy_holding(
         &account.id,
         asset_b.clone(),
-        "2020-01-01".to_string(),
+        day("2020-01-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(50),
         micro(1),
@@ -386,7 +385,7 @@ async fn test_get_all_transactions_for_account_spans_assets_chronologically() {
     svc.buy_holding(
         &account.id,
         asset_a.clone(),
-        "2020-02-01".to_string(),
+        day("2020-02-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(90),
         micro(1),
@@ -439,7 +438,7 @@ async fn test_get_transaction_by_id_returns_some_or_none() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-04-01".to_string(),
+        day("2020-04-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
         micro(150),
         micro(1),
@@ -491,7 +490,7 @@ async fn test_get_asset_ids_for_account_deduplicates() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-01-01".to_string(),
+        day("2020-01-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -504,7 +503,7 @@ async fn test_get_asset_ids_for_account_deduplicates() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-02-01".to_string(),
+        day("2020-02-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(110),
         micro(1),
@@ -543,7 +542,7 @@ async fn test_get_deletion_summary_counts_holdings_and_transactions() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-01-01".to_string(),
+        day("2020-01-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -556,7 +555,7 @@ async fn test_get_deletion_summary_counts_holdings_and_transactions() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-02-01".to_string(),
+        day("2020-02-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
         micro(110),
         micro(1),
@@ -598,7 +597,7 @@ async fn correct_transaction_rejects_moving_sell_before_buy_end_to_end() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-06-01".to_string(),
+        day("2024-06-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -612,7 +611,7 @@ async fn correct_transaction_rejects_moving_sell_before_buy_end_to_end() {
         .sell_holding(
             &account.id,
             asset_id.clone(),
-            "2024-07-01".to_string(),
+            day("2024-07-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             micro(150),
             micro(1),
@@ -627,7 +626,7 @@ async fn correct_transaction_rejects_moving_sell_before_buy_end_to_end() {
         .correct_transaction(
             &account.id,
             &sell.id,
-            "2024-05-01".to_string(),
+            day("2024-05-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             micro(150),
             micro(1),
@@ -649,7 +648,8 @@ async fn correct_transaction_rejects_moving_sell_before_buy_end_to_end() {
         .unwrap()
         .expect("sell transaction must still exist after a rejected correction");
     assert_eq!(
-        persisted.date, "2024-07-01",
+        persisted.date,
+        day("2024-07-01"),
         "rejected correction must leave the sell's date unchanged"
     );
 }
@@ -675,7 +675,7 @@ async fn txl_060_account_journal_reads_the_stored_transactions() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2020-03-01".to_string(),
+        day("2020-03-01"),
         folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
         micro(100),
         micro(1),

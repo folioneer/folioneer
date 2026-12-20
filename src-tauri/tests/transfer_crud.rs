@@ -5,6 +5,10 @@
 //! `TransferUseCase` → `AccountService` / `AssetService` / `CurrencyService` → real
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, Holding, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository, Transaction, TransactionType, WriteOffReason,
@@ -119,7 +123,7 @@ async fn account(ctx: &Ctx, name: &str, currency: &str) -> String {
         .await
         .unwrap();
     ctx.cash
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(10_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
         .await
         .unwrap();
     account.id
@@ -139,7 +143,7 @@ async fn seed(ctx: &Ctx, to_currency: &str) -> (String, String, String) {
         .buy_holding(
             &from,
             asset.id.clone(),
-            "2024-01-15".to_string(),
+            day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -154,7 +158,7 @@ async fn seed(ctx: &Ctx, to_currency: &str) -> (String, String, String) {
 
 fn figures(sent: i64, received: i64, rate: Option<i64>) -> TransferFigures {
     TransferFigures {
-        date: "2024-03-01".to_string(),
+        date: day("2024-03-01"),
         quantity_sent: folioneer_lib::shared::domain::quantity::from_surface(sent),
         quantity_received: folioneer_lib::shared::domain::quantity::from_surface(received),
         exchange_rate: rate,
@@ -273,7 +277,7 @@ async fn trf_024_a_transfer_of_everything_closes_the_sending_position() {
         .unwrap();
     let sending = holding(&ctx, &from, &asset).await.unwrap();
     assert_eq!(sending.quantity, 0);
-    assert_eq!(sending.last_sold_date.as_deref(), Some("2024-03-01"));
+    assert_eq!(sending.last_sold_date, Some(day("2024-03-01")));
     assert_eq!(
         holding(&ctx, &to, &asset).await.unwrap().quantity,
         folioneer_lib::shared::domain::quantity::from_surface(micro(10))
@@ -585,7 +589,7 @@ async fn trf_040_a_removal_leaving_the_receiving_account_short_is_refused() {
         .sell_holding(
             &to,
             asset.clone(),
-            "2024-04-01".to_string(),
+            day("2024-04-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(3)),
             micro(60),
             micro(1),
@@ -698,7 +702,7 @@ async fn trf_031_a_part_is_not_corrected_alone() {
         .correct_transaction(
             &from,
             &out.id,
-            out.date.clone(),
+            out.date,
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             micro(50),
             micro(1),
@@ -715,7 +719,7 @@ async fn trf_031_a_part_is_not_corrected_alone() {
         .correct_write_off(
             &from,
             &fee.id,
-            fee.date.clone(),
+            fee.date,
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             WriteOffReason::Dust,
             None,
@@ -742,7 +746,7 @@ async fn trf_025_the_receiving_cost_follows_the_sending_cost() {
             &third,
             asset.clone(),
             TransferFigures {
-                date: "2024-03-10".to_string(),
+                date: day("2024-03-10"),
                 ..figures(micro(2), micro(2), None)
             },
         )
@@ -761,7 +765,7 @@ async fn trf_025_the_receiving_cost_follows_the_sending_cost() {
         .correct_transaction(
             &from,
             &purchase.id,
-            purchase.date.clone(),
+            purchase.date,
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(60),
             micro(1),
@@ -792,31 +796,6 @@ async fn trf_025_the_receiving_cost_follows_the_sending_cost() {
     );
 }
 
-// TRF-011 — between currencies with no rate given, a malformed date is named as such
-// before any rate is looked up.
-#[tokio::test]
-async fn trf_011_a_malformed_date_is_named_before_the_rate() {
-    let ctx = build_ctx().await;
-    let (from, to, asset) = seed(&ctx, "USD").await;
-    let refused = ctx
-        .transfer
-        .record_transfer(
-            &from,
-            &to,
-            asset,
-            TransferFigures {
-                date: "not-a-date".to_string(),
-                ..figures(micro(1), micro(1), None)
-            },
-        )
-        .await
-        .unwrap_err();
-    assert!(matches!(
-        refused,
-        TransferError::Account(AccountError::InvalidDate)
-    ));
-}
-
 // TRF-012 — a backdated transfer that would leave a later sale above what is held is
 // refused, and a sale backdated before a transfer out is refused likewise.
 #[tokio::test]
@@ -827,7 +806,7 @@ async fn trf_012_a_backdated_transfer_keeps_later_sales_covered() {
         .sell_holding(
             &from,
             asset.clone(),
-            "2024-04-01".to_string(),
+            day("2024-04-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(8)),
             micro(60),
             micro(1),
@@ -860,7 +839,7 @@ async fn trf_012_a_backdated_transfer_keeps_later_sales_covered() {
         .sell_holding(
             &from,
             asset.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             micro(60),
             micro(1),
@@ -886,7 +865,7 @@ async fn trf_025_a_backdated_opening_balance_recosts_the_transfer() {
         .open_holding(
             &from,
             asset.clone(),
-            "2024-01-05".to_string(),
+            day("2024-01-05"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(1_500),
         )
@@ -922,7 +901,7 @@ async fn trf_030_a_correction_without_a_rate_reads_the_rate_of_its_date() {
         .correct_transfer(
             &transfer_id,
             TransferFigures {
-                date: "2024-03-10".to_string(),
+                date: day("2024-03-10"),
                 ..figures(micro(4), micro(4), None)
             },
         )
@@ -1005,7 +984,7 @@ async fn trf_010_the_other_refusals() {
             &to,
             asset.clone(),
             TransferFigures {
-                date: "2024-01-10".to_string(),
+                date: day("2024-01-10"),
                 ..figures(micro(1), micro(1), Some(micro(1)))
             },
         )
@@ -1094,13 +1073,9 @@ async fn trf_060_a_transfer_is_read_as_one() {
         (from.as_str(), to.as_str(), asset.as_str())
     );
     assert_eq!(
+        (view.date, view.quantity_sent, view.quantity_received),
         (
-            view.date.as_str(),
-            view.quantity_sent,
-            view.quantity_received
-        ),
-        (
-            "2024-03-01",
+            day("2024-03-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(4)),
             350_000_000
         )
@@ -1140,7 +1115,7 @@ async fn trf_061_the_rate_a_transfer_would_take() {
 
     let rate = |to: String, date: &'static str| {
         let (transfer, from) = (&ctx.transfer, from.clone());
-        async move { transfer.transfer_rate(&from, &to, date).await }
+        async move { transfer.transfer_rate(&from, &to, day(date)).await }
     };
     assert_eq!(
         rate(same.clone(), "2024-01-01").await.unwrap(),
@@ -1154,10 +1129,6 @@ async fn trf_061_the_rate_a_transfer_would_take() {
     assert!(matches!(
         rate("nope".to_string(), "2024-03-01").await.unwrap_err(),
         TransferError::Account(AccountError::AccountNotFound { .. })
-    ));
-    assert!(matches!(
-        rate(to, "2024-13-01").await.unwrap_err(),
-        TransferError::Account(AccountError::InvalidDate)
     ));
 }
 
@@ -1217,7 +1188,7 @@ async fn div_045_a_transfer_never_leaves_a_dividend_before_any_holding() {
         .record_dividend(
             &to,
             asset.clone(),
-            "2024-04-01".to_string(),
+            day("2024-04-01"),
             micro(2),
             micro(1),
             None,
@@ -1226,7 +1197,7 @@ async fn div_045_a_transfer_never_leaves_a_dividend_before_any_holding() {
         .expect("held since the transfer");
 
     let later = TransferFigures {
-        date: "2024-05-01".to_string(),
+        date: day("2024-05-01"),
         ..figures(micro(4), micro(4), None)
     };
     let moved = ctx
@@ -1263,7 +1234,7 @@ async fn div_045_a_transfer_never_leaves_a_dividend_before_any_holding() {
 
 fn cash_entry(date: &str, amount: i64, rate: Option<i64>) -> CashTransferEntry {
     CashTransferEntry {
-        date: date.to_string(),
+        date: day(date),
         amount,
         exchange_rate: rate,
         note: Some("to the savings".to_string()),
@@ -1310,7 +1281,7 @@ async fn trf_072_a_cash_transfer_debits_one_account_and_credits_the_other() {
     for (side, account_id) in [(out, &from), (inn, &to)] {
         assert_eq!(&side.account_id, account_id);
         assert_eq!(side.asset_id, "system-cash-eur");
-        assert_eq!(side.date, "2024-03-01");
+        assert_eq!(side.date, day("2024-03-01"));
         assert_eq!(
             (side.quantity, side.total_amount, side.unit_price, side.fees),
             (micro(300), micro(300), micro(1), 0)
@@ -1527,15 +1498,6 @@ async fn trf_071_what_a_cash_transfer_refuses() {
         refused(
             from.clone(),
             to.clone(),
-            cash_entry("not-a-date", micro(1), rate)
-        )
-        .await,
-        TransferError::Account(AccountError::InvalidDate)
-    ));
-    assert!(matches!(
-        refused(
-            from.clone(),
-            to.clone(),
             cash_entry("2999-01-01", micro(1), rate)
         )
         .await,
@@ -1616,7 +1578,7 @@ async fn trf_073_each_side_is_in_its_accounts_cash_guard() {
     let ctx = build_ctx().await;
     let (from, to) = cash_accounts(&ctx, "EUR").await;
     ctx.cash
-        .record_withdrawal(&to, "2024-03-01".to_string(), micro(10_000), None)
+        .record_withdrawal(&to, day("2024-03-01"), micro(10_000), None)
         .await
         .unwrap();
     ctx.transfer
@@ -1624,7 +1586,7 @@ async fn trf_073_each_side_is_in_its_accounts_cash_guard() {
         .await
         .unwrap();
     ctx.cash
-        .record_withdrawal(&to, "2024-03-10".to_string(), micro(500), None)
+        .record_withdrawal(&to, day("2024-03-10"), micro(500), None)
         .await
         .expect("the cash received funds the withdrawal");
     assert_eq!(cash(&ctx, &to).await, 0);
@@ -1632,11 +1594,11 @@ async fn trf_073_each_side_is_in_its_accounts_cash_guard() {
     // withdrawal a deposit funded stays funded by a transfer in entered after it.
     let deposit = ctx
         .cash
-        .record_deposit(&to, "2024-03-12".to_string(), micro(300), None)
+        .record_deposit(&to, day("2024-03-12"), micro(300), None)
         .await
         .unwrap();
     ctx.cash
-        .record_withdrawal(&to, "2024-03-12".to_string(), micro(300), None)
+        .record_withdrawal(&to, day("2024-03-12"), micro(300), None)
         .await
         .unwrap();
     ctx.transfer
@@ -1650,7 +1612,7 @@ async fn trf_073_each_side_is_in_its_accounts_cash_guard() {
     assert_eq!(cash(&ctx, &to).await, 0);
 
     ctx.cash
-        .record_withdrawal(&from, "2024-03-20".to_string(), micro(9_100), None)
+        .record_withdrawal(&from, day("2024-03-20"), micro(9_100), None)
         .await
         .unwrap();
     let refused = ctx
@@ -1691,7 +1653,7 @@ async fn trf_074_a_cash_transfer_is_corrected_as_one() {
         .correct_cash_transfer(
             &transfer_id,
             CashTransferEntry {
-                date: "2024-03-10".to_string(),
+                date: day("2024-03-10"),
                 amount: micro(500),
                 exchange_rate: None,
                 note: None,
@@ -1704,7 +1666,7 @@ async fn trf_074_a_cash_transfer_is_corrected_as_one() {
         let (before, after) = (part(&recorded, kind), part(&corrected, kind));
         assert_eq!(after.id, before.id, "the side keeps its identity");
         assert_eq!(after.account_id, before.account_id);
-        assert_eq!(after.date, "2024-03-10");
+        assert_eq!(after.date, day("2024-03-10"));
         assert_eq!(after.note, None);
     }
     let inn = part(&corrected, TransactionType::TransferIn);
@@ -1720,7 +1682,7 @@ async fn trf_074_a_cash_transfer_is_corrected_as_one() {
 
     // The receiving account spends what it got; a smaller transfer would leave it short.
     ctx.cash
-        .record_withdrawal(&to, "2024-03-15".to_string(), micro(10_600), None)
+        .record_withdrawal(&to, day("2024-03-15"), micro(10_600), None)
         .await
         .unwrap();
     let refused = ctx
@@ -1791,7 +1753,7 @@ async fn trf_074_a_cash_transfer_is_corrected_by_its_own_correction() {
         .correct_transaction(
             &from,
             &out.id,
-            out.date.clone(),
+            out.date,
             micro(1),
             micro(1),
             micro(1),
@@ -1855,7 +1817,7 @@ async fn trf_075_a_cash_transfer_is_removed_as_one() {
         .unwrap();
     let inn = part(&second, TransactionType::TransferIn);
     ctx.cash
-        .record_withdrawal(&to, "2024-03-02".to_string(), micro(10_200), None)
+        .record_withdrawal(&to, day("2024-03-02"), micro(10_200), None)
         .await
         .unwrap();
     for (account_id, side) in [
@@ -1880,7 +1842,7 @@ async fn trf_075_a_cash_transfer_is_removed_as_one() {
     assert_eq!(cash(&ctx, &to).await, micro(100));
 
     ctx.cash
-        .record_deposit(&to, "2024-03-02".to_string(), micro(200), None)
+        .record_deposit(&to, day("2024-03-02"), micro(200), None)
         .await
         .unwrap();
     ctx.account_service
@@ -1990,7 +1952,7 @@ async fn trf_077_a_cash_transfer_is_read_as_a_transfer() {
         (from.as_str(), to.as_str())
     );
     assert_eq!(read.asset_id, "system-cash-eur");
-    assert_eq!(read.date, "2024-03-01");
+    assert_eq!(read.date, day("2024-03-01"));
     assert_eq!(
         (read.quantity_sent, read.cost, read.quantity_received),
         (micro(300), micro(300), micro(330))
@@ -2156,7 +2118,7 @@ async fn trf_072b_a_correction_is_previewed_on_the_history_without_it() {
     assert!(events.drain().is_empty(), "nothing is published");
     // The receiving account spends what it received: a lower amount would leave it short.
     ctx.cash
-        .record_withdrawal(&to, "2024-03-02".to_string(), micro(10_200), None)
+        .record_withdrawal(&to, day("2024-03-02"), micro(10_200), None)
         .await
         .unwrap();
     let mut events = ctx.bus.subscribe();
@@ -2222,7 +2184,7 @@ async fn trf_070_a_later_write_leaves_a_cash_transfers_sides_as_they_are() {
         .buy_holding(
             &from,
             asset,
-            "2024-01-20".to_string(),
+            day("2024-01-20"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(70),
             micro(1),

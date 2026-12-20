@@ -2,7 +2,9 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::{Pool, Sqlite};
 
+use super::date_in_row;
 use crate::context::account::domain::{FeeCatchUpPosition, FeeCatchUpRepository};
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
 
 #[derive(sqlx::FromRow)]
@@ -12,13 +14,15 @@ struct FeeCatchUpPositionRow {
     last_applied_period: String,
 }
 
-impl From<FeeCatchUpPositionRow> for FeeCatchUpPosition {
-    fn from(row: FeeCatchUpPositionRow) -> Self {
-        FeeCatchUpPosition {
+impl TryFrom<FeeCatchUpPositionRow> for FeeCatchUpPosition {
+    type Error = anyhow::Error;
+
+    fn try_from(row: FeeCatchUpPositionRow) -> Result<Self> {
+        Ok(FeeCatchUpPosition {
             account_id: row.account_id,
             asset_id: row.asset_id,
-            last_applied_period: row.last_applied_period,
-        }
+            last_applied_period: date_in_row(&row.last_applied_period)?,
+        })
     }
 }
 
@@ -40,6 +44,7 @@ pub(super) async fn upsert_position<'e>(
     executor: impl sqlx::Executor<'e, Database = Sqlite>,
     incoming: &FeeCatchUpPosition,
 ) -> Result<FeeCatchUpPosition> {
+    let last_applied_period = iso_text(incoming.last_applied_period);
     let stored = sqlx::query_as!(
         FeeCatchUpPositionRow,
         r#"INSERT INTO fee_catch_up_positions (account_id, asset_id, last_applied_period)
@@ -49,12 +54,12 @@ pub(super) async fn upsert_position<'e>(
            RETURNING account_id, asset_id, last_applied_period"#,
         incoming.account_id,
         incoming.asset_id,
-        incoming.last_applied_period
+        last_applied_period
     )
     .fetch_one(executor)
     .await
     .context("upsert fee catch-up position")?;
-    Ok(stored.into())
+    stored.try_into()
 }
 
 #[async_trait]
@@ -74,7 +79,7 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
         .fetch_optional(&self.pool)
         .await
         .context("get_by_account_asset fee catch-up position")?;
-        Ok(row.map(FeeCatchUpPosition::from))
+        row.map(FeeCatchUpPosition::try_from).transpose()
     }
 
     async fn get_by_account(&self, account_id: &str) -> Result<Vec<FeeCatchUpPosition>> {
@@ -87,7 +92,7 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
         .fetch_all(&self.pool)
         .await
         .context("get_by_account fee catch-up positions")?;
-        Ok(rows.into_iter().map(FeeCatchUpPosition::from).collect())
+        rows.into_iter().map(FeeCatchUpPosition::try_from).collect()
     }
 
     async fn upsert(&self, incoming: FeeCatchUpPosition) -> Result<FeeCatchUpPosition> {
@@ -134,6 +139,7 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
     use sqlx::sqlite::SqlitePoolOptions;
 
     async fn setup_pool() -> Pool<Sqlite> {
@@ -173,7 +179,7 @@ mod tests {
         FeeCatchUpPosition {
             account_id: account_id.to_string(),
             asset_id: asset_id.to_string(),
-            last_applied_period: period.to_string(),
+            last_applied_period: day(period),
         }
     }
 
@@ -193,7 +199,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(stored.last_applied_period, "2026-07-31");
+        assert_eq!(stored.last_applied_period, day("2026-07-31"));
     }
 
     // FEE-049 — a cursor whose commit fails is an error, never reported as saved.
@@ -268,7 +274,8 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(
-            stored.last_applied_period, "2026-08-31",
+            stored.last_applied_period,
+            day("2026-08-31"),
             "FEE-043: the later of stored and incoming prevails"
         );
     }
@@ -292,7 +299,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(stored.last_applied_period, "2026-08-31");
+        assert_eq!(stored.last_applied_period, day("2026-08-31"));
     }
 
     // get_by_account_asset — None when generation has never run for this holding.

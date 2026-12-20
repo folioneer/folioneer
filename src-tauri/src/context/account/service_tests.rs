@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 // This module contains both SQLite-backed integration tests (real in-memory DB,
 // catch constraint violations) and mock-based unit tests (fast delegation checks).
@@ -356,13 +357,7 @@ async fn fee_077_record_management_fee_rejects_disabled_account() {
         .await
         .unwrap();
     let err = svc
-        .record_management_fee(
-            &account.id,
-            asset_id,
-            "2026-01-15".to_string(),
-            1_000_000,
-            None,
-        )
+        .record_management_fee(&account.id, asset_id, day("2026-01-15"), 1_000_000, None)
         .await
         .unwrap_err();
     assert!(
@@ -387,7 +382,7 @@ async fn fee_077_create_fee_schedule_rejects_disabled_account() {
             asset_id,
             1_000_000,
             FeeFrequency::Monthly,
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             None,
         )
         .await
@@ -443,7 +438,7 @@ async fn list_active_fee_schedules_for_account_excludes_other_accounts_and_inact
         asset_id.clone(),
         1_000_000,
         FeeFrequency::Monthly,
-        "2026-01-01".to_string(),
+        day("2026-01-01"),
         None,
     )
     .await
@@ -453,20 +448,27 @@ async fn list_active_fee_schedules_for_account_excludes_other_accounts_and_inact
         second_asset_id.clone(),
         2_000_000,
         FeeFrequency::Monthly,
-        "2026-01-01".to_string(),
+        day("2026-01-01"),
         None,
     )
     .await
     .unwrap();
-    svc.update_fee_schedule(&target.id, &second_asset_id, 2_000_000, None, false)
-        .await
-        .unwrap();
+    svc.update_fee_schedule(
+        &target.id,
+        &second_asset_id,
+        2_000_000,
+        None,
+        false,
+        jiff::ZonedDateTime::now().date(),
+    )
+    .await
+    .unwrap();
     svc.create_fee_schedule(
         &other.id,
         asset_id.clone(),
         3_000_000,
         FeeFrequency::Monthly,
-        "2026-01-01".to_string(),
+        day("2026-01-01"),
         None,
     )
     .await
@@ -513,14 +515,9 @@ async fn seed_cash_for_account(
     .execute(pool)
     .await
     .expect("seed cash asset");
-    svc.record_deposit(
-        account_id,
-        "2020-01-01".to_string(),
-        1_000_000_000_000,
-        None,
-    )
-    .await
-    .expect("seed cash deposit");
+    svc.record_deposit(account_id, day("2020-01-01"), 1_000_000_000_000, None)
+        .await
+        .expect("seed cash deposit");
 }
 
 // R3 — duplicate name (case-insensitive) is rejected at creation
@@ -650,7 +647,7 @@ async fn test_buy_holding_persists_transaction_and_holding() {
         .buy_holding(
             &account.id,
             asset_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -687,7 +684,7 @@ async fn test_sell_holding_rejects_oversell() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -701,7 +698,7 @@ async fn test_sell_holding_rejects_oversell() {
         .sell_holding(
             &account.id,
             asset_id,
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -731,7 +728,7 @@ async fn test_cancel_transaction_removes_holding_when_last() {
         .buy_holding(
             &account.id,
             asset_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -767,7 +764,7 @@ async fn test_full_sell_retains_holding_at_zero_with_last_vwap() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -780,7 +777,7 @@ async fn test_full_sell_retains_holding_at_zero_with_last_vwap() {
     svc.sell_holding(
         &account.id,
         asset_id.clone(),
-        "2024-06-01".to_string(),
+        day("2024-06-01"),
         from_surface(micro(2)),
         micro(120),
         micro(1),
@@ -813,7 +810,7 @@ async fn test_correct_purchase_rejected_when_causes_cascading_oversell() {
         .buy_holding(
             &account.id,
             asset_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(3)),
             micro(100),
             micro(1),
@@ -826,7 +823,7 @@ async fn test_correct_purchase_rejected_when_causes_cascading_oversell() {
     svc.sell_holding(
         &account.id,
         asset_id.clone(),
-        "2024-06-01".to_string(),
+        day("2024-06-01"),
         from_surface(micro(2)),
         micro(120),
         micro(1),
@@ -840,7 +837,7 @@ async fn test_correct_purchase_rejected_when_causes_cascading_oversell() {
         .correct_transaction(
             &account.id,
             &buy.id,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -867,7 +864,7 @@ async fn test_buy_holding_returns_error_when_save_fails() {
             let mut acc =
                 Account::new("Test".to_string(), String::new(), "EUR".to_string(), false).unwrap();
             // Seed enough cash so CSH-041 doesn't short-circuit before save() is called.
-            acc.record_deposit("2020-01-01".to_string(), 1_000_000_000_000, None)
+            acc.record_deposit(day("2020-01-01"), 1_000_000_000_000, None)
                 .unwrap();
             acc.pending_changes.clear();
             Ok(Some(acc))
@@ -887,7 +884,7 @@ async fn test_buy_holding_returns_error_when_save_fails() {
         .buy_holding(
             "any-account-id",
             "asset-1".to_string(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -905,21 +902,6 @@ async fn test_buy_holding_returns_error_when_save_fails() {
         matches!(err, AccountError::DatabaseError),
         "buy_holding must surface save failures as Application(DatabaseError), got: {err:?}"
     );
-}
-
-// TDI-012 — an unparseable date is rejected before any repository call.
-#[tokio::test]
-async fn holding_snapshot_as_of_rejects_an_unparseable_date() {
-    let svc = AccountService::new(
-        Box::new(MockAccountRepository::new()),
-        Box::new(MockHoldingRepository::new()),
-        Box::new(MockTransactionRepository::new()),
-    );
-    let err = svc
-        .holding_snapshot_as_of("acc-1", "asset-1", "not-a-date")
-        .await
-        .unwrap_err();
-    assert!(matches!(err, AccountError::InvalidDate));
 }
 
 /// An account repository that knows no account: the method read is the weighted
@@ -944,7 +926,7 @@ async fn holding_snapshot_as_of_returns_empty_for_an_account_with_no_transaction
         Box::new(mock_tr),
     );
     let snap = svc
-        .holding_snapshot_as_of("acc-1", "asset-1", "2024-07-01")
+        .holding_snapshot_as_of("acc-1", "asset-1", day("2024-07-01"))
         .await
         .expect("a valid date with no transactions yields an empty snapshot");
     assert_eq!(snap.quantity, 0);
@@ -959,7 +941,7 @@ async fn holding_snapshot_as_of_reads_the_cash_line_over_the_whole_account() {
     let deposit = Transaction::new_deposit(
         "acc-1".to_string(),
         cash.clone(),
-        "2024-06-01".to_string(),
+        day("2024-06-01"),
         100_000_000,
         None,
     )
@@ -968,7 +950,7 @@ async fn holding_snapshot_as_of_reads_the_cash_line_over_the_whole_account() {
         "acc-1".to_string(),
         "asset-1".to_string(),
         crate::context::account::TransactionType::Purchase,
-        "2024-06-05".to_string(),
+        day("2024-06-05"),
         from_surface(4_000_000),
         10_000_000,
         1_000_000,
@@ -990,7 +972,7 @@ async fn holding_snapshot_as_of_reads_the_cash_line_over_the_whole_account() {
     );
 
     let snap = svc
-        .holding_snapshot_as_of("acc-1", &cash, "2024-07-01")
+        .holding_snapshot_as_of("acc-1", &cash, day("2024-07-01"))
         .await
         .expect("snapshot");
 
@@ -1012,7 +994,7 @@ async fn holding_snapshot_as_of_surfaces_repository_failure_as_database_error() 
         Box::new(mock_tr),
     );
     let err = svc
-        .holding_snapshot_as_of("acc-1", "asset-1", "2024-07-01")
+        .holding_snapshot_as_of("acc-1", "asset-1", day("2024-07-01"))
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError));
@@ -1051,7 +1033,7 @@ async fn test_open_holding_returns_database_error_when_save_fails() {
         .open_holding(
             "any-account-id",
             "asset-1".to_string(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
         )
@@ -1087,7 +1069,7 @@ async fn test_open_holding_returns_database_error_when_load_fails() {
         .open_holding(
             "any-account-id",
             "asset-1".to_string(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
         )
@@ -1109,7 +1091,7 @@ async fn test_open_holding_returns_account_not_found() {
         .open_holding(
             "nonexistent-account-id",
             "some-asset-id".to_string(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
         )
@@ -1139,7 +1121,7 @@ async fn test_open_holding_propagates_quantity_not_positive() {
         .open_holding(
             &account.id,
             asset_id,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             0, // quantity ≤ 0
             micro(100),
         )
@@ -1173,7 +1155,7 @@ async fn open_holding_rejects_cash_line_through_the_service() {
         .open_holding(
             &account.id,
             crate::core::cash::system_cash_asset_id("EUR"),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             micro(1),
             micro(100),
         )
@@ -1205,7 +1187,7 @@ async fn test_open_holding_propagates_invalid_total_cost() {
         .open_holding(
             &account.id,
             asset_id,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             micro(1),
             -1, // negative total_cost (zero is now valid, TRX-045)
         )
@@ -1235,7 +1217,7 @@ async fn test_open_holding_persists_transaction_and_holding() {
         .open_holding(
             &account.id,
             asset_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
         )
@@ -1278,7 +1260,7 @@ async fn test_open_holding_participates_in_vwap_alongside_purchase() {
     svc.open_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(2)),
         micro(200),
     )
@@ -1289,7 +1271,7 @@ async fn test_open_holding_participates_in_vwap_alongside_purchase() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-02-01".to_string(),
+        day("2024-02-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -1330,7 +1312,7 @@ async fn test_open_holding_allows_multiple_for_same_pair() {
     svc.open_holding(
         &account.id,
         asset_id.clone(),
-        "2023-01-01".to_string(),
+        day("2023-01-01"),
         from_surface(micro(1)),
         micro(100),
     )
@@ -1339,7 +1321,7 @@ async fn test_open_holding_allows_multiple_for_same_pair() {
     svc.open_holding(
         &account.id,
         asset_id.clone(),
-        "2023-06-01".to_string(),
+        day("2023-06-01"),
         from_surface(micro(2)),
         micro(200),
     )
@@ -1371,7 +1353,7 @@ async fn test_correct_transaction_updates_holding() {
         .buy_holding(
             &account.id,
             asset_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -1384,7 +1366,7 @@ async fn test_correct_transaction_updates_holding() {
     svc.correct_transaction(
         &account.id,
         &tx.id,
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(2)),
         micro(200),
         micro(1),
@@ -1437,7 +1419,7 @@ async fn csh_100_record_deposit_publishes_transaction_updated_event() {
 
     // Subscribe AFTER setup — `changed()` fires only on the next publish.
     let mut rx = bus.subscribe();
-    svc.record_deposit(&account.id, "2020-02-01".to_string(), 50_000_000, None)
+    svc.record_deposit(&account.id, day("2020-02-01"), 50_000_000, None)
         .await
         .unwrap();
     let event = rx
@@ -1465,7 +1447,7 @@ async fn csh_100_record_withdrawal_publishes_transaction_updated_event() {
 
     // Subscribe AFTER setup so we only observe the withdrawal's event.
     let mut rx = bus.subscribe();
-    svc.record_withdrawal(&account.id, "2020-02-01".to_string(), 100_000_000, None)
+    svc.record_withdrawal(&account.id, day("2020-02-01"), 100_000_000, None)
         .await
         .unwrap();
     let event = rx
@@ -1505,7 +1487,7 @@ async fn record_deposit_returns_amount_not_positive_on_zero() {
         });
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_deposit("acc", "2020-01-01".to_string(), 0, None)
+        .record_deposit("acc", day("2020-01-01"), 0, None)
         .await
         .unwrap_err();
     assert!(
@@ -1524,7 +1506,7 @@ async fn record_deposit_returns_account_not_found_when_repo_returns_none() {
         .returning(|_| Ok(None));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_deposit("missing", "2020-01-01".to_string(), 100, None)
+        .record_deposit("missing", day("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     match err {
@@ -1545,7 +1527,7 @@ async fn record_deposit_returns_infrastructure_when_load_fails() {
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_deposit("acc", "2020-01-01".to_string(), 100, None)
+        .record_deposit("acc", day("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
@@ -1569,7 +1551,7 @@ async fn record_deposit_returns_infrastructure_when_save_fails() {
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_deposit("acc", "2020-01-01".to_string(), 100, None)
+        .record_deposit("acc", day("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
@@ -1590,7 +1572,7 @@ async fn record_withdrawal_returns_amount_not_positive_on_zero() {
         });
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_withdrawal("acc", "2020-01-01".to_string(), 0, None)
+        .record_withdrawal("acc", day("2020-01-01"), 0, None)
         .await
         .unwrap_err();
     assert!(
@@ -1609,7 +1591,7 @@ async fn record_withdrawal_returns_account_not_found_when_repo_returns_none() {
         .returning(|_| Ok(None));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_withdrawal("missing", "2020-01-01".to_string(), 100, None)
+        .record_withdrawal("missing", day("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     match err {
@@ -1630,7 +1612,7 @@ async fn record_withdrawal_returns_infrastructure_when_load_fails() {
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_withdrawal("acc", "2020-01-01".to_string(), 100, None)
+        .record_withdrawal("acc", day("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
@@ -1665,7 +1647,7 @@ async fn record_withdrawal_returns_infrastructure_when_save_fails() {
             let seed_deposit = Transaction::new_deposit(
                 acc.id.clone(),
                 acc.cash_asset_id(),
-                "2020-01-01".to_string(),
+                day("2020-01-01"),
                 micro(1_000),
                 None,
             )
@@ -1686,7 +1668,7 @@ async fn record_withdrawal_returns_infrastructure_when_save_fails() {
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_withdrawal("acc", "2020-02-01".to_string(), micro(100), None)
+        .record_withdrawal("acc", day("2020-02-01"), micro(100), None)
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
@@ -1840,7 +1822,7 @@ async fn fsd_022_record_free_shares_persists_transaction_and_updates_holding() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -1863,7 +1845,7 @@ async fn fsd_022_record_free_shares_persists_transaction_and_updates_holding() {
         .record_free_shares(
             &account.id,
             asset_id.clone(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             from_surface(micro(5)),
             None,
         )
@@ -1938,7 +1920,7 @@ async fn fsd_026_record_free_shares_publishes_transaction_updated_event() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -1954,7 +1936,7 @@ async fn fsd_026_record_free_shares_publishes_transaction_updated_event() {
     svc.record_free_shares(
         &account.id,
         asset_id.clone(),
-        "2024-06-15".to_string(),
+        day("2024-06-15"),
         from_surface(micro(5)),
         None,
     )
@@ -2002,7 +1984,7 @@ async fn int_025_record_interest_publishes_transaction_updated_event() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -2018,7 +2000,7 @@ async fn int_025_record_interest_publishes_transaction_updated_event() {
     svc.record_interest(
         &account.id,
         asset_id.clone(),
-        "2024-06-15".to_string(),
+        day("2024-06-15"),
         None,
         Some(from_surface(micro(1))),
         None,
@@ -2052,11 +2034,11 @@ async fn fsd_022_record_free_shares_returns_database_error_when_save_fails() {
                 Account::new("Test".to_string(), String::new(), "EUR".to_string(), false).unwrap();
             // Seed cash first (CSH-041 — a buy needs sufficient cash), then a buy
             // so the holding exists.
-            acc.record_deposit("2024-01-01".to_string(), micro(1_000), None)
+            acc.record_deposit(day("2024-01-01"), micro(1_000), None)
                 .expect("seed deposit");
             acc.buy_holding(
                 "asset-1".to_string(),
-                "2024-01-01".to_string(),
+                day("2024-01-01"),
                 from_surface(micro(5)),
                 micro(100),
                 micro(1),
@@ -2083,7 +2065,7 @@ async fn fsd_022_record_free_shares_returns_database_error_when_save_fails() {
         .record_free_shares(
             "any-id",
             "asset-1".to_string(),
-            "2024-06-15".to_string(),
+            day("2024-06-15"),
             from_surface(micro(3)),
             None,
         )
@@ -2121,7 +2103,7 @@ async fn fee_012_record_management_fee_persists_transaction_and_updates_holding(
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -2138,7 +2120,7 @@ async fn fee_012_record_management_fee_persists_transaction_and_updates_holding(
         .record_management_fee(
             &account.id,
             asset_id.clone(),
-            "2024-06-30".to_string(),
+            day("2024-06-30"),
             1_000_000,
             None,
         )
@@ -2195,7 +2177,7 @@ async fn fee_050_management_fee_preserves_cost_basis_and_raises_average_price() 
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -2219,7 +2201,7 @@ async fn fee_050_management_fee_preserves_cost_basis_and_raises_average_price() 
     svc.record_management_fee(
         &account.id,
         asset_id.clone(),
-        "2024-06-30".to_string(),
+        day("2024-06-30"),
         1_000_000,
         None,
     )
@@ -2281,13 +2263,7 @@ async fn fee_021_record_management_fee_rejects_zero_percent() {
         .unwrap();
 
     let err = svc
-        .record_management_fee(
-            &account.id,
-            asset_id.clone(),
-            "2024-06-30".to_string(),
-            0,
-            None,
-        )
+        .record_management_fee(&account.id, asset_id.clone(), day("2024-06-30"), 0, None)
         .await
         .unwrap_err();
     assert!(
@@ -2315,7 +2291,7 @@ async fn fee_021_record_management_fee_rejects_above_hundred_percent() {
         .record_management_fee(
             &account.id,
             asset_id.clone(),
-            "2024-06-30".to_string(),
+            day("2024-06-30"),
             100_000_001,
             None,
         )
@@ -2337,7 +2313,7 @@ async fn fee_022_record_management_fee_rejects_unknown_account() {
         .record_management_fee(
             "nonexistent-account",
             asset_id.clone(),
-            "2024-06-30".to_string(),
+            day("2024-06-30"),
             1_000_000,
             None,
         )
@@ -2360,11 +2336,11 @@ async fn fee_027_record_management_fee_returns_database_error_when_save_fails() 
             let mut acc =
                 Account::new("Test".to_string(), String::new(), "EUR".to_string(), false).unwrap();
             acc.management_fees_enabled = true;
-            acc.record_deposit("2024-01-01".to_string(), micro(1_000), None)
+            acc.record_deposit(day("2024-01-01"), micro(1_000), None)
                 .expect("seed deposit");
             acc.buy_holding(
                 "asset-1".to_string(),
-                "2024-01-01".to_string(),
+                day("2024-01-01"),
                 from_surface(micro(10)),
                 micro(100),
                 micro(1),
@@ -2391,7 +2367,7 @@ async fn fee_027_record_management_fee_returns_database_error_when_save_fails() 
         .record_management_fee(
             "any-id",
             "asset-1".to_string(),
-            "2024-06-30".to_string(),
+            day("2024-06-30"),
             1_000_000,
             None,
         )
@@ -2425,7 +2401,7 @@ async fn fee_027_record_management_fee_rejects_one_off_downstream_oversell() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -2438,7 +2414,7 @@ async fn fee_027_record_management_fee_rejects_one_off_downstream_oversell() {
     svc.sell_holding(
         &account.id,
         asset_id.clone(),
-        "2024-03-01".to_string(),
+        day("2024-03-01"),
         from_surface(micro(100)),
         micro(60),
         micro(1),
@@ -2455,7 +2431,7 @@ async fn fee_027_record_management_fee_rejects_one_off_downstream_oversell() {
         .record_management_fee(
             &account.id,
             asset_id.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             10_000_000,
             None,
         )
@@ -2485,7 +2461,7 @@ async fn account_holding(
     svc.buy_holding(
         &account.id,
         asset_id.to_string(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(quantity),
         micro(50),
         micro(1),
@@ -2508,7 +2484,7 @@ async fn spl_012_a_fee_that_empties_the_position_before_a_split_is_refused() {
     svc.record_split(
         &account.id,
         asset_id.clone(),
-        "2024-03-01".to_string(),
+        day("2024-03-01"),
         2_000_000,
         None,
     )
@@ -2519,7 +2495,7 @@ async fn spl_012_a_fee_that_empties_the_position_before_a_split_is_refused() {
         .record_management_fee(
             &account.id,
             asset_id.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             100_000_000,
             None,
         )
@@ -2539,7 +2515,7 @@ async fn spl_021_a_fee_or_a_sale_before_a_split_that_then_collapses_is_refused()
     svc.record_split(
         &account.id,
         asset_id.clone(),
-        "2024-03-01".to_string(),
+        day("2024-03-01"),
         4_000,
         None,
     )
@@ -2550,7 +2526,7 @@ async fn spl_021_a_fee_or_a_sale_before_a_split_that_then_collapses_is_refused()
         .record_management_fee_by_resulting_quantity(
             &account.id,
             asset_id.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             from_surface(1),
             None,
         )
@@ -2560,7 +2536,7 @@ async fn spl_021_a_fee_or_a_sale_before_a_split_that_then_collapses_is_refused()
         .sell_holding(
             &account.id,
             asset_id.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             from_surface(1),
             micro(60),
             micro(1),
@@ -2592,7 +2568,7 @@ async fn div_022_a_dividend_that_converts_to_nothing_is_refused() {
         .record_dividend(
             &account.id,
             asset_id.clone(),
-            "2024-02-01".to_string(),
+            day("2024-02-01"),
             1,
             500_000,
             None,
@@ -2631,7 +2607,7 @@ async fn int_022_record_interest_percent_mode_credits_and_dilutes() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -2657,7 +2633,7 @@ async fn int_022_record_interest_percent_mode_credits_and_dilutes() {
         .record_interest(
             &account.id,
             asset_id.clone(),
-            "2024-12-31".to_string(),
+            day("2024-12-31"),
             Some(10_000_000),
             None,
             None,
@@ -2722,7 +2698,7 @@ async fn int_021_record_interest_quantity_mode_credits_units() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -2737,7 +2713,7 @@ async fn int_021_record_interest_quantity_mode_credits_units() {
         .record_interest(
             &account.id,
             asset_id.clone(),
-            "2024-12-31".to_string(),
+            day("2024-12-31"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -2780,7 +2756,7 @@ async fn int_021_record_interest_rejects_both_and_neither() {
         .record_interest(
             &account.id,
             asset_id.clone(),
-            "2024-12-31".to_string(),
+            day("2024-12-31"),
             Some(1_000_000),
             Some(from_surface(micro(5))),
             None,
@@ -2796,7 +2772,7 @@ async fn int_021_record_interest_rejects_both_and_neither() {
         .record_interest(
             &account.id,
             asset_id.clone(),
-            "2024-12-31".to_string(),
+            day("2024-12-31"),
             None,
             None,
             None,
@@ -2838,14 +2814,14 @@ async fn int_023_record_interest_credits_cash_line() {
     .execute(&pool)
     .await
     .expect("seed cash asset");
-    svc.record_deposit(&account.id, "2024-01-01".to_string(), micro(1_000), None)
+    svc.record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
 
     svc.record_interest(
         &account.id,
         "system-cash-eur".to_string(),
-        "2024-06-15".to_string(),
+        day("2024-06-15"),
         None,
         Some(micro(50)),
         None,
@@ -2892,7 +2868,7 @@ async fn fee_030_create_fee_schedule_returns_schedule() {
             asset_id.clone(),
             1_000_000, // 1%
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -2930,7 +2906,7 @@ async fn fee_033_create_fee_schedule_removes_no_shares() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -2957,7 +2933,7 @@ async fn fee_033_create_fee_schedule_removes_no_shares() {
         asset_id.clone(),
         1_000_000, // 1%
         FeeFrequency::Monthly,
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         None,
     )
     .await
@@ -3001,7 +2977,7 @@ async fn fee_031_create_fee_schedule_rejects_duplicate() {
         asset_id.clone(),
         1_000_000,
         FeeFrequency::Monthly,
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         None,
     )
     .await
@@ -3013,7 +2989,7 @@ async fn fee_031_create_fee_schedule_rejects_duplicate() {
             asset_id.clone(),
             2_000_000,
             FeeFrequency::Quarterly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -3047,7 +3023,7 @@ async fn fee_032_create_fee_schedule_rejects_zero_rate() {
             asset_id.clone(),
             0,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -3081,7 +3057,7 @@ async fn fee_032_create_fee_schedule_rejects_rate_above_hundred() {
             asset_id.clone(),
             100_000_001,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -3115,8 +3091,8 @@ async fn fee_032_create_fee_schedule_rejects_end_before_start() {
             asset_id.clone(),
             1_000_000,
             FeeFrequency::Monthly,
-            "2024-12-01".to_string(),
-            Some("2024-01-01".to_string()),
+            day("2024-12-01"),
+            Some(day("2024-01-01")),
         )
         .await
         .unwrap_err();
@@ -3152,7 +3128,7 @@ async fn fee_060_update_fee_schedule_returns_updated_schedule() {
         asset_id.clone(),
         1_000_000,
         FeeFrequency::Monthly,
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         None,
     )
     .await
@@ -3163,18 +3139,19 @@ async fn fee_060_update_fee_schedule_returns_updated_schedule() {
             &account.id,
             &asset_id,
             2_000_000,
-            Some("2025-12-31".to_string()),
+            Some(day("2025-12-31")),
             true,
+            jiff::ZonedDateTime::now().date(),
         )
         .await
         .unwrap();
 
     assert_eq!(updated.annual_rate_percent_micros, 2_000_000);
-    assert_eq!(updated.end_date, Some("2025-12-31".to_string()));
+    assert_eq!(updated.end_date, Some(day("2025-12-31")));
     assert!(updated.active);
     // FEE-061 — frequency and start_date are NOT changed by update.
     assert!(matches!(updated.frequency, FeeFrequency::Monthly));
-    assert_eq!(updated.start_date, "2024-01-01");
+    assert_eq!(updated.start_date, day("2024-01-01"));
 }
 
 // FEE-060 — ScheduleNotFound when no schedule exists for the pair.
@@ -3193,7 +3170,14 @@ async fn fee_060_update_fee_schedule_rejects_missing_schedule() {
         .unwrap();
 
     let err = svc
-        .update_fee_schedule(&account.id, &asset_id, 1_000_000, None, true)
+        .update_fee_schedule(
+            &account.id,
+            &asset_id,
+            1_000_000,
+            None,
+            true,
+            jiff::ZonedDateTime::now().date(),
+        )
         .await
         .unwrap_err();
     assert!(
@@ -3228,7 +3212,7 @@ async fn fee_062_delete_fee_schedule_removes_schedule() {
         asset_id.clone(),
         1_000_000,
         FeeFrequency::Monthly,
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         None,
     )
     .await
@@ -3308,7 +3292,7 @@ async fn fee_030_get_fee_schedule_returns_schedule_when_present() {
         asset_id.clone(),
         1_500_000,
         FeeFrequency::Quarterly,
-        "2024-01-01".to_string(),
+        day("2024-01-01"),
         None,
     )
     .await
@@ -3340,7 +3324,7 @@ async fn make_account_with_held_asset(
     svc.buy_holding(
         &account.id,
         asset_id.to_string(),
-        "2024-01-15".to_string(),
+        day("2024-01-15"),
         from_surface(1_000_000),
         100_000_000,
         1_000_000,
@@ -3544,7 +3528,7 @@ async fn advance_fee_schedule_cursor_writes_the_fee_catch_up_repository() {
         .withf(|position: &FeeCatchUpPosition| {
             position.account_id == "acc-1"
                 && position.asset_id == "asset-1"
-                && position.last_applied_period == "2026-08-31"
+                && position.last_applied_period == day("2026-08-31")
         })
         .once()
         .returning(Ok);
@@ -3556,7 +3540,7 @@ async fn advance_fee_schedule_cursor_writes_the_fee_catch_up_repository() {
     )
     .with_fee_catch_up_repo(Box::new(mock_catch_up));
 
-    svc.advance_fee_schedule_cursor("acc-1", "asset-1", "2026-08-31".to_string())
+    svc.advance_fee_schedule_cursor("acc-1", "asset-1", day("2026-08-31"))
         .await
         .unwrap();
 }
@@ -3620,13 +3604,13 @@ async fn div_045b_a_dividend_already_before_any_holding_does_not_refuse_a_replac
         accounts.push(account.id);
     }
     let (sending, receiving) = (&accounts[0], &accounts[1]);
-    svc.record_deposit(sending, "2024-01-01".into(), micro(1_000), None)
+    svc.record_deposit(sending, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
     svc.buy_holding(
         sending,
         asset_id.clone(),
-        "2024-01-02".into(),
+        day("2024-01-02"),
         from_surface(micro(4)),
         micro(100),
         micro(1),
@@ -3640,7 +3624,7 @@ async fn div_045b_a_dividend_already_before_any_holding_does_not_refuse_a_replac
         svc.sell_holding(
             sending,
             asset_id.clone(),
-            "2024-04-01".into(),
+            day("2024-04-01"),
             from_surface(micro(4)),
             micro(150),
             micro(1),
@@ -3653,13 +3637,13 @@ async fn div_045b_a_dividend_already_before_any_holding_does_not_refuse_a_replac
         .id,
     );
     ids.push(
-        svc.record_withdrawal(sending, "2024-04-02".into(), micro(600), None)
+        svc.record_withdrawal(sending, day("2024-04-02"), micro(600), None)
             .await
             .unwrap()
             .id,
     );
     ids.push(
-        svc.record_deposit(receiving, "2024-02-01".into(), micro(600), None)
+        svc.record_deposit(receiving, day("2024-02-01"), micro(600), None)
             .await
             .unwrap()
             .id,
@@ -3668,7 +3652,7 @@ async fn div_045b_a_dividend_already_before_any_holding_does_not_refuse_a_replac
         svc.buy_holding(
             receiving,
             asset_id.clone(),
-            "2024-02-02".into(),
+            day("2024-02-02"),
             from_surface(micro(4)),
             micro(150),
             micro(1),
@@ -3698,7 +3682,7 @@ async fn div_045b_a_dividend_already_before_any_holding_does_not_refuse_a_replac
         sending,
         receiving,
         asset_id,
-        "2024-04-01".into(),
+        day("2024-04-01"),
         from_surface(micro(4)),
         from_surface(micro(4)),
         micro(1),

@@ -218,7 +218,7 @@ fn sides(steps: &FourSteps) -> (String, String, String) {
 /// AGT-090 — the figures of the transfer `steps` stand for, with no note.
 fn figures_of(steps: &FourSteps, exchange_rate: Option<i64>) -> TransferFigures {
     TransferFigures {
-        date: steps.sale.date.clone(),
+        date: steps.sale.date,
         quantity_sent: steps.sale.quantity,
         quantity_received: steps.purchase.quantity,
         exchange_rate,

@@ -15,7 +15,6 @@ use crate::shared::domain::name::same_name;
 use crate::shared::infrastructure::uow::UnitOfWork;
 use crate::use_cases::transaction::holding_transaction::OpenHoldingError;
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use jiff::civil::Date;
 use std::result::Result as StdResult;
 use std::sync::Arc;
@@ -63,7 +62,7 @@ pub struct TradeOp {
     /// The asset traded.
     pub asset_id: String,
     /// The date (YYYY-MM-DD).
-    pub date: String,
+    pub date: Date,
     /// The quantity (micro-units).
     pub quantity: i64,
     /// The unit price (micro-units).
@@ -88,7 +87,7 @@ pub enum RecordingOp {
     /// A deposit of `amount` into the account's cash (CSH-022).
     Deposit {
         /// The date.
-        date: String,
+        date: Date,
         /// The amount (micro-units).
         amount: i64,
         /// The note.
@@ -97,7 +96,7 @@ pub enum RecordingOp {
     /// A withdrawal of `amount` from the account's cash (CSH-032).
     Withdrawal {
         /// The date.
-        date: String,
+        date: Date,
         /// The amount (micro-units).
         amount: i64,
         /// The note.
@@ -108,7 +107,7 @@ pub enum RecordingOp {
         /// The paying asset.
         asset_id: String,
         /// The date.
-        date: String,
+        date: Date,
         /// The amount in the asset's currency (micro-units).
         amount: i64,
         /// The exchange rate to the account's currency (micro-units).
@@ -121,7 +120,7 @@ pub enum RecordingOp {
         /// The distributing asset.
         asset_id: String,
         /// The date.
-        date: String,
+        date: Date,
         /// The quantity received (micro-units).
         quantity: i64,
         /// The note.
@@ -132,7 +131,7 @@ pub enum RecordingOp {
         /// The asset split.
         asset_id: String,
         /// The date.
-        date: String,
+        date: Date,
         /// The factor (micro-units).
         factor: i64,
         /// The note.
@@ -143,7 +142,7 @@ pub enum RecordingOp {
         /// The asset written off.
         asset_id: String,
         /// The date.
-        date: String,
+        date: Date,
         /// The quantity written off (micro-units).
         quantity: i64,
         /// Why it left.
@@ -155,15 +154,15 @@ pub enum RecordingOp {
 
 impl RecordingOp {
     /// The date the recording is made on.
-    pub fn date(&self) -> &str {
+    pub fn date(&self) -> Date {
         match self {
-            Self::Buy(trade) | Self::Sell(trade) => &trade.date,
+            Self::Buy(trade) | Self::Sell(trade) => trade.date,
             Self::Deposit { date, .. }
             | Self::Withdrawal { date, .. }
             | Self::Dividend { date, .. }
             | Self::FreeShares { date, .. }
             | Self::Split { date, .. }
-            | Self::WriteOff { date, .. } => date,
+            | Self::WriteOff { date, .. } => *date,
         }
     }
 }
@@ -172,7 +171,7 @@ impl RecordingOp {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CashTransferFigures {
     /// The day of the transfer.
-    pub date: String,
+    pub date: Date,
     /// The amount sent, in the sending account's currency (micro-units).
     pub amount: i64,
     /// The rate from the sending account's currency to the receiving one's (micro-units);
@@ -212,7 +211,7 @@ pub enum FractionOperation {
         /// The split asset.
         asset_id: String,
         /// The date.
-        date: String,
+        date: Date,
         /// The factor (micro-units).
         factor: i64,
         /// The note.
@@ -223,7 +222,7 @@ pub enum FractionOperation {
         /// The distributing asset.
         asset_id: String,
         /// The date.
-        date: String,
+        date: Date,
         /// The shares delivered, the fraction left out.
         delivered: i64,
         /// The note.
@@ -859,15 +858,13 @@ impl AccountService {
 
     /// TDI-010 — Computes the (account, asset) holding's quantity and VWAP
     /// average cost as of `date` by replaying the pair's transactions dated on or
-    /// before it. Unknown account/asset yields an empty snapshot (`0`/`0`); an
-    /// unparseable `date` is rejected with `InvalidDate` (TDI-012).
+    /// before it. Unknown account/asset yields an empty snapshot (`0`/`0`).
     pub async fn holding_snapshot_as_of(
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<HoldingSnapshot, AccountError> {
-        crate::shared::domain::iso_date::parse_iso_date(date).ok_or(AccountError::InvalidDate)?;
         // The cash line is moved by every asset's purchases, sales and dividends: its
         // balance needs the whole account, a holding only its own pair.
         let transactions = if crate::core::cash::is_cash_asset(asset_id) {
@@ -892,14 +889,13 @@ impl AccountService {
     }
 
     /// DIV-011 — whether the account held the asset on `date` or before it. An unknown
-    /// account or asset never did; an unparseable `date` is rejected with `InvalidDate`.
+    /// account or asset never did.
     pub async fn held_on_or_before(
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<bool, AccountError> {
-        crate::shared::domain::iso_date::parse_iso_date(date).ok_or(AccountError::InvalidDate)?;
         let transactions = self
             .transaction_repo
             .get_by_account_asset(account_id, asset_id)
@@ -933,7 +929,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
         factor: i64,
     ) -> StdResult<StockSplitPosition, AccountError> {
         load_account(&*self.account_repo, account_id)
@@ -1086,7 +1082,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -1122,7 +1118,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -1266,7 +1262,7 @@ impl AccountService {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -1298,7 +1294,7 @@ impl AccountService {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -1321,7 +1317,7 @@ impl AccountService {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -1357,7 +1353,7 @@ impl AccountService {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -1462,7 +1458,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> Result<RecordingPreview, OpenHoldingError> {
@@ -1526,7 +1522,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> Result<Transaction, OpenHoldingError> {
@@ -1601,7 +1597,7 @@ impl AccountService {
         &self,
         account_id: &str,
         paying_asset_id: String,
-        date: String,
+        date: Date,
         amount_micros: i64,
         exchange_rate: i64,
         note: Option<String>,
@@ -1635,7 +1631,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -1661,7 +1657,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -1847,7 +1843,7 @@ impl AccountService {
             // FRA-024A — the shares received: what was delivered and the fraction.
             entry.quantity_received = entitlement(entry.quantity_received, fraction)?;
         }
-        let (asset_received_id, date) = (entry.asset_received_id.clone(), entry.date.clone());
+        let (asset_received_id, date) = (entry.asset_received_id.clone(), entry.date);
         let parts = Transaction::share_exchange_parts(&share_exchange_id, account_id, entry)?;
         let placed = account
             .place_share_exchange(&share_exchange_id, parts)
@@ -1970,7 +1966,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         factor: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -2005,7 +2001,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -2031,7 +2027,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         annual_rate_percent_micros: i64,
         periods_per_year: i64,
         deduction_id: String,
@@ -2055,7 +2051,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: Option<i64>,
         resulting_quantity: Option<i64>,
         note: Option<String>,
@@ -2086,7 +2082,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         resulting_quantity: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -2094,7 +2090,7 @@ impl AccountService {
         let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         // FEE-077 — the % fee mechanism must be enabled on the account.
         account.ensure_management_fees_enabled()?;
-        let removal = account.management_fee_removal(&asset_id, &date, resulting_quantity)?;
+        let removal = account.management_fee_removal(&asset_id, date, resulting_quantity)?;
         let tx = Transaction::management_fee(
             account.id.clone(),
             asset_id,
@@ -2116,7 +2112,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
         resulting_quantity: i64,
     ) -> Result<ManagementFeeRemoval, AccountError> {
         let account = load_account(&*self.account_repo, account_id).await?;
@@ -2131,7 +2127,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: i64,
         periods: i64,
         note: Option<String>,
@@ -2149,7 +2145,7 @@ impl AccountService {
         account.ensure_management_fees_enabled()?;
         // FEE-022a / FEE-041 — removed qty = floor(holding_qty_as_of(date) × percent /
         // 100% ÷ periods): one division, so one flooring. A one-off fee is one period.
-        let quantity_as_of = account.holding_quantity_as_of(&asset_id, &date);
+        let quantity_as_of = account.holding_quantity_as_of(&asset_id, date);
         let removed = (quantity_as_of as i128 * percent_micros as i128
             / (100_000_000 * periods.max(1) as i128)) as i64;
         let tx = match deduction_id {
@@ -2158,7 +2154,7 @@ impl AccountService {
                 let position = FeeCatchUpPosition {
                     account_id: account.id.clone(),
                     asset_id: asset_id.clone(),
-                    last_applied_period: date.clone(),
+                    last_applied_period: date,
                 };
                 let tx = Transaction::generated_management_fee(
                     id,
@@ -2211,7 +2207,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: Option<i64>,
         quantity_micros: Option<i64>,
         note: Option<String>,
@@ -2242,9 +2238,9 @@ impl AccountService {
             // dedicated cash replay, not the per-asset holding replay (INT-023).
             (Some(percent_micros), None) => {
                 let quantity_as_of = if crate::core::cash::is_cash_asset(&asset_id) {
-                    Account::cash_balance_as_of(&account.transactions, &date)
+                    Account::cash_balance_as_of(&account.transactions, date)
                 } else {
-                    account.holding_quantity_as_of(&asset_id, &date)
+                    account.holding_quantity_as_of(&asset_id, date)
                 };
                 (quantity_as_of as i128 * percent_micros as i128 / 100_000_000) as i64
             }
@@ -2274,8 +2270,8 @@ impl AccountService {
         asset_id: String,
         annual_rate_percent_micros: i64,
         frequency: super::domain::FeeFrequency,
-        start_date: String,
-        end_date: Option<String>,
+        start_date: Date,
+        end_date: Option<Date>,
     ) -> Result<FeeSchedule, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "create_fee_schedule");
         self.ensure_not_archived(account_id).await?;
@@ -2319,36 +2315,16 @@ impl AccountService {
     ///
     /// FEE-060 — rejects with `ScheduleNotFound` if no schedule exists.
     /// Editable fields: `annual_rate_percent_micros`, `end_date`, `active`.
-    /// `frequency` and `start_date` are immutable after creation.
+    /// `frequency` and `start_date` are immutable after creation. `today` is the day a
+    /// reactivation resumes from (FEE-061).
     pub async fn update_fee_schedule(
         &self,
         account_id: &str,
         asset_id: &str,
         annual_rate_percent_micros: i64,
-        end_date: Option<String>,
+        end_date: Option<Date>,
         active: bool,
-    ) -> Result<FeeSchedule, AccountError> {
-        let today = chrono::Local::now().date_naive();
-        self.update_fee_schedule_on(
-            account_id,
-            asset_id,
-            annual_rate_percent_micros,
-            end_date,
-            active,
-            today,
-        )
-        .await
-    }
-
-    /// `update_fee_schedule` on a given day: the day a reactivation resumes from (FEE-061).
-    pub(crate) async fn update_fee_schedule_on(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        annual_rate_percent_micros: i64,
-        end_date: Option<String>,
-        active: bool,
-        today: chrono::NaiveDate,
+        today: Date,
     ) -> Result<FeeSchedule, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "update_fee_schedule");
         self.ensure_not_archived(account_id).await?;
@@ -2368,7 +2344,7 @@ impl AccountService {
             // between the two writes leaves a paused schedule, never an active one that
             // would charge the pause.
             if let Some(boundary) = schedule.cursor_resuming_on(today) {
-                self.advance_fee_schedule_cursor(account_id, asset_id, boundary.clone())
+                self.advance_fee_schedule_cursor(account_id, asset_id, boundary)
                     .await?;
                 schedule.last_applied_period = Some(boundary);
             }
@@ -2418,28 +2394,20 @@ impl AccountService {
     }
 
     /// AGT-066 — whether the holding's fee schedule has generated the deduction of the
-    /// period `date` falls in (FEE-042, FEE-048). False without a schedule, and for a date
-    /// that does not parse: the recording refuses that one itself.
+    /// period `date` falls in (FEE-042, FEE-048). False without a schedule.
     pub async fn has_generated_fee_for_period(
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> Result<bool, AccountError> {
         let Some(schedule) = self.get_fee_schedule(account_id, asset_id).await? else {
             return Ok(false);
         };
-        let Some(boundary) = NaiveDate::parse_from_str(date, "%Y-%m-%d")
-            .ok()
-            .and_then(|day| schedule.frequency.period_end_containing(day))
-        else {
+        let Some(boundary) = schedule.frequency.period_end_containing(date) else {
             return Ok(false);
         };
-        let id = generated_deduction_id(
-            account_id,
-            asset_id,
-            &boundary.format("%Y-%m-%d").to_string(),
-        );
+        let id = generated_deduction_id(account_id, asset_id, boundary);
         let generated = self.transaction_repo.get_by_id(&id).await.map_err(|e| {
             tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "has_generated_fee_for_period: lookup failed");
             AccountError::DatabaseError
@@ -2474,7 +2442,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        last_applied_period: String,
+        last_applied_period: Date,
     ) -> Result<(), AccountError> {
         let repo = self.fee_catch_up_repo()?;
         repo.upsert(FeeCatchUpPosition {
@@ -2742,7 +2710,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
         factor: i64,
     ) -> StdResult<StockSplitPosition, AccountError>;
     /// DIV-011 — whether the account held the asset on a date or before it.
@@ -2750,7 +2718,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<bool, AccountError>;
     /// PFL-050 / PFL-051 — the accounts of the profile in use.
     async fn accounts_in_use(&self) -> StdResult<Vec<Account>, AccountError>;
@@ -2787,7 +2755,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -2801,7 +2769,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -2834,7 +2802,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -2848,7 +2816,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -2888,7 +2856,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> StdResult<RecordingPreview, OpenHoldingError>;
@@ -2903,7 +2871,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> StdResult<Transaction, OpenHoldingError>;
@@ -2911,7 +2879,7 @@ pub trait AccountServiceContract: Send + Sync {
     async fn record_deposit(
         &self,
         account_id: &str,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError>;
@@ -2919,7 +2887,7 @@ pub trait AccountServiceContract: Send + Sync {
     async fn record_withdrawal(
         &self,
         account_id: &str,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError>;
@@ -2936,7 +2904,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         paying_asset_id: String,
-        date: String,
+        date: Date,
         amount_micros: i64,
         exchange_rate: i64,
         note: Option<String>,
@@ -2946,7 +2914,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError>;
@@ -2955,7 +2923,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -2965,7 +2933,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -2977,7 +2945,7 @@ pub trait AccountServiceContract: Send + Sync {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -2990,7 +2958,7 @@ pub trait AccountServiceContract: Send + Sync {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -3001,7 +2969,7 @@ pub trait AccountServiceContract: Send + Sync {
     async fn correct_transfer(
         &self,
         transfer_id: &str,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -3118,7 +3086,7 @@ pub trait AccountServiceContract: Send + Sync {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -3133,7 +3101,7 @@ pub trait AccountServiceContract: Send + Sync {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -3147,7 +3115,7 @@ pub trait AccountServiceContract: Send + Sync {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -3187,7 +3155,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         factor: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError>;
@@ -3197,7 +3165,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: Option<i64>,
         resulting_quantity: Option<i64>,
         note: Option<String>,
@@ -3208,7 +3176,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
         resulting_quantity: i64,
     ) -> StdResult<ManagementFeeRemoval, AccountError>;
     /// Records a generated management fee deduction under its FEE-048 identity (FEE-040).
@@ -3216,7 +3184,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         annual_rate_percent_micros: i64,
         periods_per_year: i64,
         deduction_id: String,
@@ -3227,7 +3195,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: Option<i64>,
         quantity_micros: Option<i64>,
         note: Option<String>,
@@ -3243,7 +3211,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<bool, AccountError>;
     /// Returns every active fee schedule across all accounts (FEE-040 catch-up).
     async fn list_active_fee_schedules(&self) -> StdResult<Vec<FeeSchedule>, AccountError>;
@@ -3257,7 +3225,7 @@ pub trait AccountServiceContract: Send + Sync {
         &self,
         account_id: &str,
         asset_id: &str,
-        last_applied_period: String,
+        last_applied_period: Date,
     ) -> StdResult<(), AccountError>;
     /// Returns all holding notes of one account (HNO-040).
     async fn get_holding_notes(
@@ -3391,7 +3359,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<bool, AccountError> {
         AccountService::held_on_or_before(self, account_id, asset_id, date).await
     }
@@ -3441,7 +3409,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
         factor: i64,
     ) -> StdResult<StockSplitPosition, AccountError> {
         AccountService::preview_split(self, account_id, asset_id, date, factor).await
@@ -3458,7 +3426,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -3509,7 +3477,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -3536,7 +3504,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -3563,7 +3531,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -3627,7 +3595,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> StdResult<RecordingPreview, OpenHoldingError> {
@@ -3647,7 +3615,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         total_cost: i64,
     ) -> StdResult<Transaction, OpenHoldingError> {
@@ -3657,7 +3625,7 @@ impl AccountServiceContract for AccountService {
     async fn record_deposit(
         &self,
         account_id: &str,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError> {
@@ -3667,7 +3635,7 @@ impl AccountServiceContract for AccountService {
     async fn record_withdrawal(
         &self,
         account_id: &str,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError> {
@@ -3688,7 +3656,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         paying_asset_id: String,
-        date: String,
+        date: Date,
         amount_micros: i64,
         exchange_rate: i64,
         note: Option<String>,
@@ -3709,7 +3677,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError> {
@@ -3720,7 +3688,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -3733,7 +3701,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: String,
+        date: Date,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -3747,7 +3715,7 @@ impl AccountServiceContract for AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -3774,7 +3742,7 @@ impl AccountServiceContract for AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -3797,7 +3765,7 @@ impl AccountServiceContract for AccountService {
     async fn correct_transfer(
         &self,
         transfer_id: &str,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -3964,7 +3932,7 @@ impl AccountServiceContract for AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -3990,7 +3958,7 @@ impl AccountServiceContract for AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -4015,7 +3983,7 @@ impl AccountServiceContract for AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -4093,7 +4061,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         factor: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError> {
@@ -4104,7 +4072,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: Option<i64>,
         resulting_quantity: Option<i64>,
         note: Option<String>,
@@ -4125,7 +4093,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
         resulting_quantity: i64,
     ) -> StdResult<ManagementFeeRemoval, AccountError> {
         AccountService::preview_management_fee(self, account_id, asset_id, date, resulting_quantity)
@@ -4136,7 +4104,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         annual_rate_percent_micros: i64,
         periods_per_year: i64,
         deduction_id: String,
@@ -4157,7 +4125,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: String,
+        date: Date,
         percent_micros: Option<i64>,
         quantity_micros: Option<i64>,
         note: Option<String>,
@@ -4190,7 +4158,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<bool, AccountError> {
         AccountService::has_generated_fee_for_period(self, account_id, asset_id, date).await
     }
@@ -4210,7 +4178,7 @@ impl AccountServiceContract for AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        last_applied_period: String,
+        last_applied_period: Date,
     ) -> StdResult<(), AccountError> {
         AccountService::advance_fee_schedule_cursor(self, account_id, asset_id, last_applied_period)
             .await
@@ -4396,7 +4364,7 @@ fn holds(account: &Account, op: &RecordingOp) -> bool {
     let RecordingOp::Dividend { asset_id, date, .. } = op else {
         return true;
     };
-    Account::held_on_or_before(&account.transactions, asset_id, date)
+    Account::held_on_or_before(&account.transactions, asset_id, *date)
 }
 
 /// IMP-035 / IMP-036 — each step judged in order on `account`, every one taken applied to
@@ -4508,7 +4476,9 @@ fn try_day(
             .map(|moved| (moved.step, CashRuling::Refused(refusal.clone())))
             .collect());
     }
-    let date = day.first().map_or("", |first| first.step.op.date());
+    let Some(date) = day.first().map(|first| first.step.op.date()) else {
+        return Ok(judgments);
+    };
     let ruled: Vec<(usize, CashRuling)> = places
         .into_iter()
         .zip(account.rule_day_debits(date, &debits))
@@ -4579,13 +4549,13 @@ fn try_steps(
 /// IMP-051 — the deposit a purchase needs, on its date and marked as added.
 fn add_deposit(
     account: &mut Account,
-    date: &str,
+    date: Date,
     amount: i64,
 ) -> StdResult<Transaction, AccountError> {
     let deposit = Transaction::new_deposit(
         account.id.clone(),
         account.cash_asset_id(),
-        date.to_string(),
+        date,
         amount,
         None,
     )?
@@ -4611,12 +4581,12 @@ fn join_with_fraction(
     account: &mut Account,
     ids: Vec<String>,
     asset_id: String,
-    date: String,
+    date: Date,
     fraction: FractionPart,
 ) -> Result<(Vec<Transaction>, Transaction), AccountError> {
     let operation_group_id = Uuid::new_v4().to_string();
     let sold = account
-        .record_fraction_of_operation(asset_id, &date, fraction, &operation_group_id)
+        .record_fraction_of_operation(asset_id, date, fraction, &operation_group_id)
         .map_err(to_holding_tx_error)?
         .clone();
     account.join_group(&ids, &operation_group_id);
@@ -4730,7 +4700,7 @@ fn apply(account: &mut Account, op: RecordingOp) -> Result<Transaction, AccountE
 fn apply_opening(
     account: &mut Account,
     asset_id: String,
-    date: String,
+    date: Date,
     quantity: i64,
     total_cost: i64,
 ) -> Result<Transaction, OpenHoldingError> {

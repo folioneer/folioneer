@@ -12,7 +12,7 @@ use crate::use_cases::transfer::CashTransferEntry;
 
 use super::transfer::{marked_by, previewed_on_both, refusal_from_agent_transfer, Side};
 use super::{
-    amount, as_json, figure, note, optional_text, portfolio_unreadable, refusal_from_transfer,
+    amount, as_json, figure, note, optional_date, portfolio_unreadable, refusal_from_transfer,
     session_limit_reached, spawn_until_recorded, text, today, AgentTools, Granted, Refusal,
 };
 
@@ -73,13 +73,13 @@ impl AgentTools {
     /// id and each account on the evening of the date without the transfer and with it.
     pub(super) async fn preview_cash_transfer(&self, arguments: &Value) -> Result<Value, Refusal> {
         let (sending, receiving, entry) = self.cash_transfer_named(arguments).await?;
-        let date = entry.date.clone();
+        let date = entry.date;
         let previewed = self
             .transfer
             .preview_cash_transfer_on_accounts(&sending.account_id, &receiving.account_id, entry)
             .await
             .map_err(|error| refusal_from_transfer(&error))?;
-        previewed_on_both(self, previewed, &sending, &receiving, &date, false).await
+        previewed_on_both(self, previewed, &sending, &receiving, date, false).await
     }
 
     /// AGT-065G — corrects both sides of the cash transfer `transfer_id` (TRF-074): what
@@ -117,13 +117,13 @@ impl AgentTools {
     ) -> Result<Value, Refusal> {
         let (from_id, to_id, entry) = self.changed(transfer_id, change, reason).await?;
         let (sending, receiving) = (self.side(&from_id).await?, self.side(&to_id).await?);
-        let date = entry.date.clone();
+        let date = entry.date;
         let previewed = self
             .transfer
             .preview_cash_transfer_correction_on_accounts(transfer_id, entry)
             .await
             .map_err(|error| refusal_from_transfer(&error))?;
-        previewed_on_both(self, previewed, &sending, &receiving, &date, true).await
+        previewed_on_both(self, previewed, &sending, &receiving, date, true).await
     }
 
     /// The cash transfer `transfer_id` with what `change` gives in place of what is recorded,
@@ -168,7 +168,7 @@ impl AgentTools {
     ) -> Result<(Side, Side, CashTransferEntry), Refusal> {
         let (from, to) = (text(arguments, "from")?, text(arguments, "to")?);
         let entry = CashTransferEntry {
-            date: optional_text(arguments, "date")?.unwrap_or_else(today),
+            date: optional_date(arguments, "date")?.unwrap_or_else(today),
             amount: amount(arguments, "amount")?,
             exchange_rate: figure(arguments, "rate")?,
             note: note(arguments)?,

@@ -9,6 +9,7 @@ use crate::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use sqlx::sqlite::SqlitePoolOptions;
 
@@ -104,12 +105,7 @@ async fn seed_cash(
         .await
         .expect("seed cash asset");
     account_svc
-        .record_deposit(
-            account_id,
-            "2020-01-01".to_string(),
-            1_000_000_000_000,
-            None,
-        )
+        .record_deposit(account_id, day("2020-01-01"), 1_000_000_000_000, None)
         .await
         .expect("seed cash deposit");
 }
@@ -165,7 +161,7 @@ async fn fee_040_completed_periods_are_generated_at_launch() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -184,7 +180,7 @@ async fn fee_040_completed_periods_are_generated_at_launch() {
             stock_id.clone(),
             1_000_000, // 1% annual
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -230,7 +226,7 @@ async fn monthly_removals_from_a_thousand_shares(annual_rate: i64) -> Vec<i64> {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(1000)),
             micro(1),
             micro(1),
@@ -246,7 +242,7 @@ async fn monthly_removals_from_a_thousand_shares(annual_rate: i64) -> Vec<i64> {
             stock_id.clone(),
             annual_rate,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -256,7 +252,7 @@ async fn monthly_removals_from_a_thousand_shares(annual_rate: i64) -> Vec<i64> {
         .await
         .unwrap()
         .expect("schedule must exist");
-    let today = chrono::NaiveDate::from_ymd_opt(2024, 2, 15).expect("valid date");
+    let today = jiff::civil::date(2024, 2, 15);
     FeeGenerationOrchestrator::new(account_svc.clone())
         .apply_schedule(&schedule, today)
         .await
@@ -308,7 +304,7 @@ async fn fee_043_cursor_advances_for_skipped_periods() {
             stock_id.clone(),
             1_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -354,7 +350,7 @@ async fn fee_070_a_period_with_nothing_held_is_skipped() {
             stock_id.clone(),
             1_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -401,7 +397,7 @@ async fn fee_043_a_second_run_generates_nothing_more() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -417,7 +413,7 @@ async fn fee_043_a_second_run_generates_nothing_more() {
             stock_id.clone(),
             1_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -477,7 +473,7 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -494,7 +490,7 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -507,7 +503,7 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
         .expect("schedule must exist");
     let uc = FeeGenerationOrchestrator::new(account_svc.clone());
     // Deterministic "today" mid-April 2024 → Jan, Feb, Mar are the only completed periods.
-    let today = chrono::NaiveDate::from_ymd_opt(2024, 4, 15).expect("valid date");
+    let today = jiff::civil::date(2024, 4, 15);
     uc.apply_schedule(&schedule, today).await.unwrap();
 
     let txs = account_svc
@@ -518,7 +514,7 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
         .iter()
         .filter(|t| t.transaction_type == TransactionType::ManagementFee)
         .collect();
-    fee_txs.sort_by(|a, b| a.date.cmp(&b.date));
+    fee_txs.sort_by_key(|a| a.date);
 
     // FEE-044 — one deduction per completed elapsed period (Jan, Feb, Mar).
     assert_eq!(
@@ -529,7 +525,10 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
     );
     // FEE-042 — each dated at its own period boundary.
     assert_eq!(
-        fee_txs.iter().map(|t| t.date.as_str()).collect::<Vec<_>>(),
+        fee_txs
+            .iter()
+            .map(|t| t.date.to_string())
+            .collect::<Vec<_>>(),
         vec!["2024-01-31", "2024-02-29", "2024-03-31"],
         "deductions must be dated at month-end boundaries (FEE-042)"
     );
@@ -548,8 +547,8 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
         .unwrap()
         .expect("schedule must still exist");
     assert_eq!(
-        after.last_applied_period.as_deref(),
-        Some("2024-03-31"),
+        after.last_applied_period,
+        Some(day("2024-03-31")),
         "cursor must advance to the last completed period (FEE-043)"
     );
 }
@@ -576,7 +575,7 @@ async fn fee_045_no_deductions_past_end_date() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -593,8 +592,8 @@ async fn fee_045_no_deductions_past_end_date() {
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
-            Some("2024-02-15".to_string()),
+            day("2024-01-01"),
+            Some(day("2024-02-15")),
         )
         .await
         .unwrap();
@@ -605,7 +604,7 @@ async fn fee_045_no_deductions_past_end_date() {
         .unwrap()
         .expect("schedule must exist");
     let uc = FeeGenerationOrchestrator::new(account_svc.clone());
-    let today = chrono::NaiveDate::from_ymd_opt(2024, 6, 15).expect("valid date");
+    let today = jiff::civil::date(2024, 6, 15);
     uc.apply_schedule(&schedule, today).await.unwrap();
 
     let txs = account_svc
@@ -625,7 +624,7 @@ async fn fee_045_no_deductions_past_end_date() {
         fee_txs.len()
     );
     assert_eq!(
-        fee_txs[0].date.as_str(),
+        fee_txs[0].date.to_string(),
         "2024-01-31",
         "the single deduction must be the Jan-31 period"
     );
@@ -635,8 +634,8 @@ async fn fee_045_no_deductions_past_end_date() {
         .unwrap()
         .expect("schedule must still exist");
     assert_eq!(
-        after.last_applied_period.as_deref(),
-        Some("2024-01-31"),
+        after.last_applied_period,
+        Some(day("2024-01-31")),
         "cursor stops at the last in-window period boundary (FEE-045)"
     );
 }
@@ -663,7 +662,7 @@ async fn fee_045_inactive_schedule_generates_nothing() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -679,14 +678,21 @@ async fn fee_045_inactive_schedule_generates_nothing() {
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
         .unwrap();
     // FEE-061 — deactivate the schedule.
     account_svc
-        .update_fee_schedule(&account.id, &stock_id, 12_000_000, None, false)
+        .update_fee_schedule(
+            &account.id,
+            &stock_id,
+            12_000_000,
+            None,
+            false,
+            jiff::ZonedDateTime::now().date(),
+        )
         .await
         .unwrap();
 
@@ -744,7 +750,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -758,7 +764,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .sell_holding(
             &account.id,
             stock_id.clone(),
-            "2024-03-15".to_string(),
+            day("2024-03-15"),
             from_surface(micro(100)),
             micro(60),
             micro(1),
@@ -772,7 +778,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-04-10".to_string(),
+            day("2024-04-10"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -788,7 +794,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -800,7 +806,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .unwrap()
         .expect("schedule must exist");
     let uc = FeeGenerationOrchestrator::new(account_svc.clone());
-    let today = chrono::NaiveDate::from_ymd_opt(2024, 6, 15).expect("valid date");
+    let today = jiff::civil::date(2024, 6, 15);
     // FEE-047 — must not block / error even though Jan & Feb would oversell the Mar-15 sell.
     uc.apply_schedule(&schedule, today).await.unwrap();
 
@@ -812,12 +818,15 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .iter()
         .filter(|t| t.transaction_type == TransactionType::ManagementFee)
         .collect();
-    fee_txs.sort_by(|a, b| a.date.cmp(&b.date));
+    fee_txs.sort_by_key(|a| a.date);
 
     // Jan-31 and Feb-29 are skipped (removing 1 share would starve the 100-share Mar-15 sell);
     // Mar-31 is skipped (holding is 0 after the sell); Apr-30 and May-31 generate normally.
     assert_eq!(
-        fee_txs.iter().map(|t| t.date.as_str()).collect::<Vec<_>>(),
+        fee_txs
+            .iter()
+            .map(|t| t.date.to_string())
+            .collect::<Vec<_>>(),
         vec!["2024-04-30", "2024-05-31"],
         "oversell periods must be skipped; only post-rebuy periods generate (FEE-047)"
     );
@@ -834,8 +843,8 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .unwrap()
         .expect("schedule must still exist");
     assert_eq!(
-        after.last_applied_period.as_deref(),
-        Some("2024-05-31"),
+        after.last_applied_period,
+        Some(day("2024-05-31")),
         "cursor advances past skipped oversell periods (FEE-043/047)"
     );
 }
@@ -864,7 +873,7 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "1899-06-01".to_string(),
+            day("1899-06-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -878,7 +887,7 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -894,7 +903,7 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Annually,
-            "1899-06-01".to_string(),
+            day("1899-06-01"),
             None,
         )
         .await
@@ -905,7 +914,7 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
         .unwrap()
         .expect("schedule must exist");
     let uc = FeeGenerationOrchestrator::new(account_svc.clone());
-    let today = chrono::NaiveDate::from_ymd_opt(2025, 6, 15).expect("valid date");
+    let today = jiff::civil::date(2025, 6, 15);
 
     uc.apply_schedule(&schedule, today)
         .await
@@ -918,15 +927,15 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
     let fees: Vec<_> = txs
         .iter()
         .filter(|t| t.transaction_type == TransactionType::ManagementFee)
-        .map(|t| (t.date.as_str(), t.quantity))
+        .map(|t| (t.date.to_string(), t.quantity))
         .collect();
-    assert_eq!(fees, vec![("2024-12-31", 100 * micro(12))]);
+    assert_eq!(fees, vec![("2024-12-31".to_string(), 100 * micro(12))]);
     let after = account_svc
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .expect("schedule must still exist");
-    assert_eq!(after.last_applied_period.as_deref(), Some("2024-12-31"));
+    assert_eq!(after.last_applied_period, Some(day("2024-12-31")));
 }
 
 // FEE-049 — a schedule whose deduction cannot be saved does not stop the others: the
@@ -940,7 +949,7 @@ async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
             asset.to_string(),
             12_000_000,
             FeeFrequency::Annually,
-            "2020-01-01".to_string(),
+            day("2020-01-01"),
             None,
         )
         .expect("schedule")
@@ -960,7 +969,7 @@ async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
         .expect_record_generated_management_fee()
         .returning(|_, asset_id, date, _, _, _| {
             // The failing schedule gets through its first period, then cannot be saved.
-            if asset_id == "asset-failing" && date != "2020-12-31" {
+            if asset_id == "asset-failing" && date != day("2020-12-31") {
                 Err(AccountError::DatabaseError)
             } else {
                 Err(AccountError::QuantityNotPositive)
@@ -969,7 +978,7 @@ async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
     // The cursor of the failing schedule stops at the period before the failure.
     account_service
         .expect_advance_fee_schedule_cursor()
-        .withf(|_, asset_id, period| asset_id == "asset-failing" && period == "2020-12-31")
+        .withf(|_, asset_id, period| asset_id == "asset-failing" && *period == day("2020-12-31"))
         .times(1)
         .returning(|_, _, _| Ok(()));
     account_service
@@ -1014,7 +1023,7 @@ async fn fee_061_reactivating_a_schedule_generates_nothing_for_the_pause() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -1030,40 +1039,44 @@ async fn fee_061_reactivating_a_schedule_generates_nothing_for_the_pause() {
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
         .unwrap();
     account_svc
-        .update_fee_schedule(&account.id, &stock_id, 12_000_000, None, false)
+        .update_fee_schedule(
+            &account.id,
+            &stock_id,
+            12_000_000,
+            None,
+            false,
+            jiff::ZonedDateTime::now().date(),
+        )
         .await
         .unwrap();
-    let day = |y, m, d| chrono::NaiveDate::from_ymd_opt(y, m, d).expect("valid date");
+    let on = |y, m, d| jiff::civil::date(y, m, d);
 
     let reactivated = account_svc
-        .update_fee_schedule_on(
+        .update_fee_schedule(
             &account.id,
             &stock_id,
             12_000_000,
             None,
             true,
-            day(2024, 6, 15),
+            on(2024, 6, 15),
         )
         .await
         .unwrap();
 
-    assert_eq!(
-        reactivated.last_applied_period.as_deref(),
-        Some("2024-05-31")
-    );
+    assert_eq!(reactivated.last_applied_period, Some(day("2024-05-31")));
     let schedule = account_svc
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .expect("schedule");
     FeeGenerationOrchestrator::new(account_svc.clone())
-        .apply_schedule(&schedule, day(2024, 8, 10))
+        .apply_schedule(&schedule, on(2024, 8, 10))
         .await
         .unwrap();
     let fees: Vec<String> = account_svc
@@ -1072,7 +1085,7 @@ async fn fee_061_reactivating_a_schedule_generates_nothing_for_the_pause() {
         .unwrap()
         .into_iter()
         .filter(|t| t.transaction_type == TransactionType::ManagementFee)
-        .map(|t| t.date)
+        .map(|t| t.date.to_string())
         .collect();
     let mut fees = fees;
     fees.sort();
@@ -1102,7 +1115,7 @@ async fn scheduled_account(
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -1118,7 +1131,7 @@ async fn scheduled_account(
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -1131,14 +1144,14 @@ async fn generate(
     account_svc: &Arc<AccountService>,
     account: &Account,
     stock_id: &str,
-    today: (i32, u32, u32),
+    today: (i16, i8, i8),
 ) {
     let schedule = account_svc
         .get_fee_schedule(&account.id, stock_id)
         .await
         .unwrap()
         .expect("schedule");
-    let today = chrono::NaiveDate::from_ymd_opt(today.0, today.1, today.2).expect("valid date");
+    let today = jiff::civil::date(today.0, today.1, today.2);
     FeeGenerationOrchestrator::new(account_svc.clone())
         .apply_schedule(&schedule, today)
         .await
@@ -1157,7 +1170,7 @@ async fn deductions(
         .into_iter()
         .filter(|t| t.transaction_type == TransactionType::ManagementFee)
         .collect();
-    fees.sort_by(|a, b| a.date.cmp(&b.date));
+    fees.sort_by_key(|a| a.date);
     fees
 }
 
@@ -1187,18 +1200,18 @@ async fn fee_043_a_generated_deduction_is_saved_with_its_cursor_or_not_at_all() 
         deductions(&account_svc, &account)
             .await
             .into_iter()
-            .map(|t| t.date)
+            .map(|t| t.date.to_string())
             .collect::<Vec<_>>()
     };
-    let today = chrono::NaiveDate::from_ymd_opt(2024, 3, 15).expect("valid date");
+    let today = jiff::civil::date(2024, 3, 15);
     let orchestrator = FeeGenerationOrchestrator::new(account_svc.clone());
 
     let refused = orchestrator.apply_schedule(&schedule().await, today).await;
     assert!(refused.is_err());
     assert_eq!(dates().await, vec!["2024-01-31"]);
     assert_eq!(
-        schedule().await.last_applied_period.as_deref(),
-        Some("2024-01-31")
+        schedule().await.last_applied_period,
+        Some(day("2024-01-31"))
     );
 
     let first = deductions(&account_svc, &account).await.remove(0);
@@ -1217,8 +1230,8 @@ async fn fee_043_a_generated_deduction_is_saved_with_its_cursor_or_not_at_all() 
 
     assert_eq!(dates().await, vec!["2024-02-29"]);
     assert_eq!(
-        schedule().await.last_applied_period.as_deref(),
-        Some("2024-02-29")
+        schedule().await.last_applied_period,
+        Some(day("2024-02-29"))
     );
 }
 
@@ -1242,7 +1255,7 @@ async fn fee_048a_a_period_already_deducted_is_settled() {
         .await
         .unwrap()
         .expect("schedule");
-    assert_eq!(after.last_applied_period.as_deref(), Some("2024-02-29"));
+    assert_eq!(after.last_applied_period, Some(day("2024-02-29")));
 }
 
 // FEE-043 / FEE-063 — a generated deduction the user edits or deletes is not generated
@@ -1256,7 +1269,7 @@ async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again(
     assert_eq!(
         generated
             .iter()
-            .map(|t| t.date.as_str())
+            .map(|t| t.date.to_string())
             .collect::<Vec<_>>(),
         vec!["2024-01-31", "2024-02-29"]
     );
@@ -1269,7 +1282,7 @@ async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again(
         .correct_transaction(
             &account.id,
             &generated[1].id,
-            "2024-02-28".to_string(),
+            day("2024-02-28"),
             generated[1].quantity,
             0,
             micro(1),
@@ -1285,7 +1298,7 @@ async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again(
         deductions(&account_svc, &account)
             .await
             .iter()
-            .map(|t| t.date.as_str())
+            .map(|t| t.date.to_string())
             .collect::<Vec<_>>(),
         vec!["2024-02-28"],
         "nothing is generated again"
@@ -1295,7 +1308,7 @@ async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again(
         .await
         .unwrap()
         .expect("schedule");
-    assert_eq!(schedule.last_applied_period.as_deref(), Some("2024-02-29"));
+    assert_eq!(schedule.last_applied_period, Some(day("2024-02-29")));
 }
 
 // FEE-062 — deleting a schedule stops generation and leaves what it generated.
@@ -1333,7 +1346,7 @@ async fn fee_070_the_schedule_stays_active_and_resumes_when_the_asset_is_held_ag
         .sell_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-20".to_string(),
+            day("2024-01-20"),
             from_surface(micro(100)),
             micro(60),
             micro(1),
@@ -1356,7 +1369,7 @@ async fn fee_070_the_schedule_stays_active_and_resumes_when_the_asset_is_held_ag
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-03-20".to_string(),
+            day("2024-03-20"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -1372,9 +1385,9 @@ async fn fee_070_the_schedule_stays_active_and_resumes_when_the_asset_is_held_ag
         deductions(&account_svc, &account)
             .await
             .iter()
-            .map(|t| (t.date.as_str(), t.quantity))
+            .map(|t| (t.date.to_string(), t.quantity))
             .collect::<Vec<_>>(),
-        vec![("2024-03-31", 100 * micro(1))]
+        vec![("2024-03-31".to_string(), 100 * micro(1))]
     );
 }
 
@@ -1396,7 +1409,14 @@ async fn fee_077_a_schedule_stays_editable_and_deletable_with_the_parameter_off(
         .unwrap();
 
     let edited = account_svc
-        .update_fee_schedule(&account.id, &stock_id, 6_000_000, None, true)
+        .update_fee_schedule(
+            &account.id,
+            &stock_id,
+            6_000_000,
+            None,
+            true,
+            jiff::ZonedDateTime::now().date(),
+        )
         .await
         .expect("editable");
     assert_eq!(edited.annual_rate_percent_micros, 6_000_000);
@@ -1415,7 +1435,7 @@ async fn fee_077_a_schedule_stays_editable_and_deletable_with_the_parameter_off(
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -1435,7 +1455,14 @@ async fn fee_032_what_a_schedule_refuses_on_edit_and_on_creation() {
     let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-032").await;
 
     let rate = account_svc
-        .update_fee_schedule(&account.id, &stock_id, 0, None, true)
+        .update_fee_schedule(
+            &account.id,
+            &stock_id,
+            0,
+            None,
+            true,
+            jiff::ZonedDateTime::now().date(),
+        )
         .await
         .expect_err("a rate of zero");
     let end = account_svc
@@ -1443,8 +1470,9 @@ async fn fee_032_what_a_schedule_refuses_on_edit_and_on_creation() {
             &account.id,
             &stock_id,
             12_000_000,
-            Some("2024-01-01".to_string()),
+            Some(day("2024-01-01")),
             true,
+            jiff::ZonedDateTime::now().date(),
         )
         .await
         .expect_err("an end date on the start date");
@@ -1454,7 +1482,7 @@ async fn fee_032_what_a_schedule_refuses_on_edit_and_on_creation() {
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -1465,7 +1493,7 @@ async fn fee_032_what_a_schedule_refuses_on_edit_and_on_creation() {
             "system-cash-eur".to_string(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await;
@@ -1505,17 +1533,38 @@ async fn fee_064_every_change_of_a_schedule_is_announced() {
     };
 
     account_svc
-        .update_fee_schedule(&account.id, &stock_id, 6_000_000, None, true)
+        .update_fee_schedule(
+            &account.id,
+            &stock_id,
+            6_000_000,
+            None,
+            true,
+            jiff::ZonedDateTime::now().date(),
+        )
         .await
         .unwrap();
     heard("an edit");
     account_svc
-        .update_fee_schedule(&account.id, &stock_id, 6_000_000, None, false)
+        .update_fee_schedule(
+            &account.id,
+            &stock_id,
+            6_000_000,
+            None,
+            false,
+            jiff::ZonedDateTime::now().date(),
+        )
         .await
         .unwrap();
     heard("a pause");
     account_svc
-        .update_fee_schedule(&account.id, &stock_id, 6_000_000, None, true)
+        .update_fee_schedule(
+            &account.id,
+            &stock_id,
+            6_000_000,
+            None,
+            true,
+            jiff::ZonedDateTime::now().date(),
+        )
         .await
         .unwrap();
     heard("a reactivation");
@@ -1530,7 +1579,7 @@ async fn fee_064_every_change_of_a_schedule_is_announced() {
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -1550,7 +1599,7 @@ async fn fee_079_a_schedule_on_the_cash_line_charges_nothing() {
             "system-cash-eur".to_string(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -1564,7 +1613,7 @@ async fn fee_079_a_schedule_on_the_cash_line_charges_nothing() {
         .await
         .unwrap()
         .expect("schedule");
-    assert_eq!(schedule.last_applied_period.as_deref(), Some("2024-02-29"));
+    assert_eq!(schedule.last_applied_period, Some(day("2024-02-29")));
 }
 
 // FEE-079 — a schedule for an asset that does not exist is not kept.
@@ -1579,7 +1628,7 @@ async fn fee_079_a_schedule_for_an_asset_that_does_not_exist_is_not_kept() {
             "no-such-asset".to_string(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -1594,62 +1643,6 @@ async fn fee_079_a_schedule_for_an_asset_that_does_not_exist_is_not_kept() {
         .await
         .unwrap()
         .is_none());
-}
-
-// FEE-079 — a schedule whose start date is no date is kept and never generates: its
-// cursor stays unset.
-#[tokio::test]
-async fn fee_079_a_schedule_whose_start_date_is_no_date_generates_nothing() {
-    let pool = setup_pool().await;
-    let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-079-date").await;
-    account_svc
-        .delete_fee_schedule(&account.id, &stock_id)
-        .await
-        .unwrap();
-    account_svc
-        .create_fee_schedule(
-            &account.id,
-            stock_id.clone(),
-            12_000_000,
-            FeeFrequency::Monthly,
-            "soon".to_string(),
-            None,
-        )
-        .await
-        .expect("accepted");
-
-    generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
-
-    assert!(deductions(&account_svc, &account).await.is_empty());
-    let schedule = account_svc
-        .get_fee_schedule(&account.id, &stock_id)
-        .await
-        .unwrap()
-        .expect("schedule");
-    assert_eq!(schedule.last_applied_period, None);
-    assert!(schedule.active);
-}
-
-// FEE-079 — an end date that is no date is ignored: the schedule runs as one without
-// an end.
-#[tokio::test]
-async fn fee_079_an_end_date_that_is_no_date_is_ignored() {
-    let pool = setup_pool().await;
-    let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-079-end").await;
-    account_svc
-        .update_fee_schedule(
-            &account.id,
-            &stock_id,
-            12_000_000,
-            Some("sometime".to_string()),
-            true,
-        )
-        .await
-        .expect("accepted: the dates are compared as text");
-
-    generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
-
-    assert_eq!(deductions(&account_svc, &account).await.len(), 2);
 }
 
 // FEE-078 — schedules of a disabled account are paused (skipped, cursor
@@ -1675,7 +1668,7 @@ async fn fee_078_disabled_account_pauses_generation_and_reenabling_backfills() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -1691,7 +1684,7 @@ async fn fee_078_disabled_account_pauses_generation_and_reenabling_backfills() {
             stock_id.clone(),
             12_000_000,
             FeeFrequency::Monthly,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             None,
         )
         .await
@@ -1757,7 +1750,7 @@ async fn fee_078_disabled_account_pauses_generation_and_reenabling_backfills() {
 // the day after.
 #[test]
 fn fee_042_a_period_ends_with_its_month_its_quarter_or_its_year() {
-    let day = |year: i32, month: u32, day: u32| NaiveDate::from_ymd_opt(year, month, day);
+    let day = |year: i16, month: i8, day: i8| Some(jiff::civil::date(year, month, day));
     let quarter_end_of_month = [3, 3, 3, 6, 6, 6, 9, 9, 9, 12, 12, 12];
     for (month, quarter_end) in (1..=12).zip(quarter_end_of_month) {
         let last_day = if matches!(quarter_end, 6 | 9) { 30 } else { 31 };

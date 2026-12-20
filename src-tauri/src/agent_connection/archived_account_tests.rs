@@ -1,5 +1,6 @@
 //! ACC-061 — an archived account and an agent, from end to end: the tools over a real portfolio.
 
+use crate::shared::domain::iso_date::day;
 use serde_json::json;
 
 use super::end_to_end_tests::{account_in, session, workbench};
@@ -71,11 +72,11 @@ async fn agt_106_the_performance_of_an_archived_account_ends_with_it() {
     let old = account_in(&bench, "Old Broker", "EUR").await;
     let accounts = &bench.accounts;
     accounts
-        .record_deposit(&old, "2018-03-01".to_string(), 500_000_000, None)
+        .record_deposit(&old, day("2018-03-01"), 500_000_000, None)
         .await
         .expect("deposit");
     accounts
-        .record_withdrawal(&old, "2019-05-10".to_string(), 500_000_000, None)
+        .record_withdrawal(&old, day("2019-05-10"), 500_000_000, None)
         .await
         .expect("withdrawal");
     bench.accounts.archive(&old).await.expect("archived");

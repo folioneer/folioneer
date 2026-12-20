@@ -6,6 +6,10 @@
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint. The two fixtures are
 //! invented data in the shape of a French broker's export and of an English one.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CashTransferFigures, SqliteAccountRepository,
     SqliteHoldingRepository, SqliteTransactionRepository,
@@ -137,7 +141,7 @@ async fn account(ctx: &Ctx, cash: i64) -> String {
         .expect("account");
     if cash > 0 {
         ctx.cash
-            .record_deposit(&account.id, "2024-01-01".to_string(), cash, None)
+            .record_deposit(&account.id, day("2024-01-01"), cash, None)
             .await
             .expect("deposit");
     }
@@ -408,7 +412,7 @@ async fn imp_036_a_row_already_recorded_is_shown_so() {
         .buy_holding(
             &account_id,
             acme,
-            "2024-01-03".to_string(),
+            day("2024-01-03"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             12_500_000,
             micro(1),
@@ -715,17 +719,17 @@ async fn imp_050_a_confirmed_import_records_every_ready_row_at_once() {
     assert_eq!(confirmed.counts.ready, 3);
     assert!(matches!(status(&confirmed, 4), RowStatus::Rejected { .. }));
     let recorded = transactions(&ctx, &account_id).await;
-    let kinds: Vec<(TransactionType, &str, bool)> = recorded
+    let kinds: Vec<(TransactionType, String, bool)> = recorded
         .iter()
-        .map(|t| (t.transaction_type, t.date.as_str(), t.added_deposit))
+        .map(|t| (t.transaction_type, t.date.to_string(), t.added_deposit))
         .collect();
     assert_eq!(
         kinds,
         vec![
-            (TransactionType::Deposit, "2024-02-01", false),
-            (TransactionType::Purchase, "2024-02-02", false),
-            (TransactionType::Deposit, "2024-02-07", true),
-            (TransactionType::Purchase, "2024-02-07", false),
+            (TransactionType::Deposit, "2024-02-01".to_string(), false),
+            (TransactionType::Purchase, "2024-02-02".to_string(), false),
+            (TransactionType::Deposit, "2024-02-07".to_string(), true),
+            (TransactionType::Purchase, "2024-02-07".to_string(), false),
         ],
         "IMP-050 / IMP-051: the ready rows in date order, the added deposit before its purchase"
     );
@@ -919,7 +923,7 @@ async fn imp_035_a_dividend_counts_what_was_held_on_its_date() {
             .buy_holding(
                 &account_id,
                 asset_id,
-                date,
+                day(&date),
                 quantity,
                 price,
                 micro(1),
@@ -935,7 +939,7 @@ async fn imp_035_a_dividend_counts_what_was_held_on_its_date() {
         .sell_holding(
             &account_id,
             asset_id,
-            date,
+            day(&date),
             quantity,
             price,
             micro(1),
@@ -1121,7 +1125,7 @@ async fn csh_082_a_deposit_entered_after_an_imported_purchase_of_its_day_funds_i
     let file = picked(&ctx, &rows, false).await;
     confirm(&ctx, &account_id, &file, &english_mapper(), true).await;
     ctx.cash
-        .record_deposit(&account_id, "2024-02-02".to_string(), micro(100), None)
+        .record_deposit(&account_id, day("2024-02-02"), micro(100), None)
         .await
         .expect("deposit");
     let sale = transactions(&ctx, &account_id)
@@ -2278,7 +2282,7 @@ async fn imp_051a_a_corrected_added_deposit_stays_added() {
         .correct_transaction(
             &account_id,
             &added.id,
-            added.date.clone(),
+            added.date,
             micro(800), // a deposit's amount travels as its quantity
             added.unit_price,
             added.exchange_rate,
@@ -2574,7 +2578,7 @@ async fn named_account(ctx: &Ctx, name: &str, currency: &str) -> String {
 /// A cash transfer of `amount` (micro-units) on `date`, at `exchange_rate`.
 async fn transfer(ctx: &Ctx, from: &str, to: &str, date: &str, amount: i64, exchange_rate: i64) {
     let figures = CashTransferFigures {
-        date: date.to_string(),
+        date: day(date),
         amount,
         exchange_rate,
         note: None,

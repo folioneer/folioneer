@@ -81,7 +81,7 @@ impl Account {
             })
             .map(|t| t.quantity)
             .sum();
-        if let Some(date) = parts.first().map(|t| t.date.clone()) {
+        if let Some(date) = parts.first().map(|t| t.date) {
             if taken > 0 {
                 let others: Vec<Transaction> = self
                     .transactions
@@ -89,7 +89,7 @@ impl Account {
                     .filter(|t| t.transfer_id.as_deref() != Some(transfer_id))
                     .cloned()
                     .collect();
-                let held = Self::quantity_held_as_of(&others, asset_id, &date);
+                let held = Self::quantity_held_as_of(&others, asset_id, date);
                 Self::ensure_held(held, taken)?;
             }
         }

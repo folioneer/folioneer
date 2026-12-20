@@ -7,6 +7,7 @@ use crate::context::asset::{
     AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
     SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
+use crate::shared::domain::iso_date::day;
 use crate::use_cases::shared::account_summaries::portfolio_total;
 use chrono::Datelike;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -51,7 +52,7 @@ async fn gpf_011_the_portfolio_total_is_in_the_reference_currency_chosen() {
         .unwrap();
     asset_svc.seed_cash_asset("CHF").await.unwrap();
     account_svc
-        .record_deposit(&account.id, "2020-01-01".to_string(), 250_000_000, None)
+        .record_deposit(&account.id, day("2020-01-01"), 250_000_000, None)
         .await
         .unwrap();
     let currency_svc = Arc::new(
@@ -106,7 +107,7 @@ async fn aggregates_cash_and_priced_holdings_per_account() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&acc_a.id, "2020-01-01".to_string(), 250_000_000, None)
+        .record_deposit(&acc_a.id, day("2020-01-01"), 250_000_000, None)
         .await
         .unwrap();
     let bond = asset_svc
@@ -641,7 +642,7 @@ async fn closed_holdings_excluded() {
                 0,
                 100_000_000,
                 0,
-                Some("2025-12-01".to_string()),
+                Some(day("2025-12-01")),
             )
             .unwrap(),
         )
@@ -849,7 +850,7 @@ async fn first_calendar_year_account_has_present_ytd_performance_pct() {
     let current_year = chrono::Local::now().date_naive().year();
     let deposit_date = format!("{current_year}-01-01");
     account_svc
-        .record_deposit(&account.id, deposit_date, 1_000_000_000, None)
+        .record_deposit(&account.id, day(&deposit_date), 1_000_000_000, None)
         .await
         .unwrap();
 
@@ -906,14 +907,14 @@ async fn prior_year_baseline_account_has_present_ytd_performance_pct() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     // Seed a deposit in a past year to establish a non-zero year-start baseline
     account_svc
-        .record_deposit(&account.id, "2024-06-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-06-01"), 1_000_000_000, None)
         .await
         .unwrap();
     // Seed a deposit in the current year so the current-YTD denominator > 0
     let current_year = chrono::Local::now().date_naive().year();
     let this_year_flow_date = format!("{current_year}-01-02");
     account_svc
-        .record_deposit(&account.id, this_year_flow_date, 500_000_000, None)
+        .record_deposit(&account.id, day(&this_year_flow_date), 500_000_000, None)
         .await
         .unwrap();
 
@@ -958,14 +959,14 @@ async fn ytd_performance_pct_matches_account_performance_ytd() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     // Establish a prior-year baseline
     account_svc
-        .record_deposit(&account.id, "2024-06-01".to_string(), 1_000_000_000, None)
+        .record_deposit(&account.id, day("2024-06-01"), 1_000_000_000, None)
         .await
         .unwrap();
     // Flow in the current year (Jan 2 so days_remaining > 0 → denominator > 0)
     let current_year = chrono::Local::now().date_naive().year();
     let this_year_flow_date = format!("{current_year}-01-02");
     account_svc
-        .record_deposit(&account.id, this_year_flow_date, 500_000_000, None)
+        .record_deposit(&account.id, day(&this_year_flow_date), 500_000_000, None)
         .await
         .unwrap();
 

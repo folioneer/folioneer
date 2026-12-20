@@ -5,6 +5,7 @@ use crate::context::account::domain::{
     Account, CostBasisMethod, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::account::error::AccountError;
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 /// What a transaction entered before its moment was kept holds.
@@ -21,7 +22,7 @@ fn line(id: &str, kind: TransactionType, total: i64) -> Transaction {
         "acc-1".into(),
         "asset-xyz".into(),
         kind,
-        "2024-02-01".into(),
+        day("2024-02-01"),
         from_surface(micro(10)),
         micro(total / 10),
         micro(1),
@@ -46,7 +47,7 @@ fn account(lines: Vec<Transaction>) -> Account {
     )
     .with_cost_basis_method(CostBasisMethod::Fifo);
     account
-        .record_deposit("2020-01-01".into(), micro(1_000_000), None)
+        .record_deposit(day("2020-01-01"), micro(1_000_000), None)
         .unwrap();
     account
 }
@@ -55,7 +56,7 @@ fn correct_sale(account: &mut Account, units: i64) -> anyhow::Result<Transaction
     account
         .correct_transaction(
             "c-sale",
-            "2024-02-01".into(),
+            day("2024-02-01"),
             from_surface(micro(units)),
             micro(300),
             micro(1),
@@ -130,7 +131,7 @@ fn trx_036_a_corrected_write_off_counts_a_purchase_of_its_moment() {
     let written_off = account
         .correct_write_off(
             "c-write-off",
-            "2024-02-01".into(),
+            day("2024-02-01"),
             from_surface(micro(5)),
             WriteOffReason::Lost,
             None,

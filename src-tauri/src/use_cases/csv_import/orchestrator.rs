@@ -13,6 +13,7 @@ use crate::context::account_import::{
 };
 use crate::context::asset::{Asset, AssetServiceContract};
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::parse_iso_date;
 use crate::shared::domain::quantity::from_surface;
 use crate::shared::infrastructure::uow::TransactionManager;
 use std::collections::HashSet;
@@ -438,7 +439,14 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
     {
         return other_currency(&operation);
     }
-    let date = operation.date.clone();
+    let Some(date) = parse_iso_date(&operation.date) else {
+        return Pending::Done(RowStatus::Rejected {
+            reason: RowReason::ManualEntry {
+                refusal: AccountError::InvalidDate,
+            },
+            operation: Some(operation),
+        });
+    };
     let cash = |op: RecordingOp| (op, false);
     let mut archived_sale = false;
     let (step, asset_id) = match &operation.figures {
@@ -470,7 +478,7 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
             }
             let trade = |quantity: i64, unit_price: i64, fees: i64| TradeOp {
                 asset_id: asset.id.clone(),
-                date: date.clone(),
+                date,
                 quantity: from_surface(quantity),
                 unit_price,
                 exchange_rate: SAME_CURRENCY,
@@ -495,7 +503,7 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
                 RowFigures::Dividend { amount } => (
                     RecordingOp::Dividend {
                         asset_id: asset.id.clone(),
-                        date: date.clone(),
+                        date,
                         amount,
                         exchange_rate: SAME_CURRENCY,
                         note: None,

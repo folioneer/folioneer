@@ -9,6 +9,8 @@ use crate::context::asset::{AssetClass, AssetPrice, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::from_chrono;
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
@@ -93,12 +95,8 @@ pub(crate) fn unit_value_as_of(
             rate.map(|rate| at_rate(price as i128, rate))
         };
     }
-    let held = Account::reconstruct_holding_as_of(
-        transactions,
-        asset_id,
-        &date.format("%Y-%m-%d").to_string(),
-        method,
-    );
+    let held =
+        Account::reconstruct_holding_as_of(transactions, asset_id, from_chrono(date), method);
     (held.quantity > 0).then_some(held.average_price as i128)
 }
 
@@ -203,7 +201,7 @@ pub(crate) fn market_valued_flow_dates(transactions: &[Transaction]) -> BTreeSet
                     | TransactionType::TransferOut
             )
         })
-        .filter_map(|t| parse_date(&t.date))
+        .filter_map(|t| parse_date(&iso_text(t.date)))
         .collect()
 }
 
@@ -222,7 +220,7 @@ pub(crate) fn opening_balance_flow_value(
     account_currency: &str,
 ) -> i64 {
     let market_value = || -> Option<i64> {
-        let entry_date = parse_date(&transaction.date)?;
+        let entry_date = parse_date(&iso_text(transaction.date))?;
         let priced = priced_assets.get(transaction.asset_id.as_str())?;
         if priced.class == AssetClass::Cash {
             return None;
@@ -300,7 +298,10 @@ pub(crate) async fn compute_current_ytd_pct(
     today: NaiveDate,
 ) -> StdResult<Option<i64>, AccountError> {
     // PRF-043 — no transactions means no data span and no YTD period.
-    if !transactions.iter().any(|t| parse_date(&t.date).is_some()) {
+    if !transactions
+        .iter()
+        .any(|t| parse_date(&iso_text(t.date)).is_some())
+    {
         return Ok(None);
     }
 
@@ -479,7 +480,7 @@ pub(crate) fn end_value_as_of(
     let mut quantity_by_asset: HashMap<&str, i128> = HashMap::new();
     let mut cash_balance: i128 = 0;
     for transaction in transactions {
-        match parse_date(&transaction.date) {
+        match parse_date(&iso_text(transaction.date)) {
             Some(date) if date <= period_end => {}
             _ => continue,
         }
@@ -800,11 +801,7 @@ pub(crate) fn position_held_as_of(
     asset_id: &str,
     as_of: NaiveDate,
 ) -> bool {
-    Account::quantity_held_as_of(
-        asset_transactions,
-        asset_id,
-        &as_of.format("%Y-%m-%d").to_string(),
-    ) > 0
+    Account::quantity_held_as_of(asset_transactions, asset_id, from_chrono(as_of)) > 0
 }
 
 /// PRF-082 — market value of ONE asset's position as of `period_end`, in
@@ -824,11 +821,8 @@ pub(crate) fn holding_end_value_as_of(
     method: CostBasisMethod,
     period_end: NaiveDate,
 ) -> i64 {
-    let quantity = Account::quantity_held_as_of(
-        asset_transactions,
-        asset_id,
-        &period_end.format("%Y-%m-%d").to_string(),
-    );
+    let quantity =
+        Account::quantity_held_as_of(asset_transactions, asset_id, from_chrono(period_end));
     if quantity <= 0 {
         return 0;
     }
@@ -874,7 +868,7 @@ pub(crate) fn holding_close_date_as_of(
 ) -> Option<NaiveDate> {
     let mut dated: Vec<&Transaction> = asset_transactions
         .iter()
-        .filter(|t| parse_date(&t.date).is_some_and(|d| d <= period_end))
+        .filter(|t| parse_date(&iso_text(t.date)).is_some_and(|d| d <= period_end))
         .collect();
     dated.sort_by(|a, b| a.replay_order(b));
 
@@ -905,7 +899,7 @@ pub(crate) fn holding_close_date_as_of(
             TransactionType::Dividend | TransactionType::ShareExchangeCash => {}
         }
         if before > 0 && quantity <= 0 {
-            close_date = parse_date(&transaction.date);
+            close_date = parse_date(&iso_text(transaction.date));
         }
     }
     if quantity <= 0 {
@@ -924,6 +918,7 @@ mod tests;
 #[cfg(test)]
 pub(crate) mod test_fixtures {
     use super::*;
+    use crate::shared::domain::iso_date::day as iso_day;
 
     /// SHX-027 — an exchange of 10 old for 4 new worth 200 each, 100 of cash paid, its sides
     /// at the cost the replay gives them (500 given up, 444.444445 received).
@@ -933,7 +928,7 @@ pub(crate) mod test_fixtures {
             asset_received_id: "new".into(),
             given_currency: "EUR".into(),
             received_currency: "EUR".into(),
-            date: "2024-06-01".into(),
+            date: iso_day("2024-06-01"),
             quantity_given: 1_000_000_000,
             quantity_received: 400_000_000,
             cash_paid: Some((100_000_000, 1_000_000)),
@@ -966,7 +961,7 @@ pub(crate) mod test_fixtures {
             "acc".to_string(),
             asset_id.to_string(),
             transaction_type,
-            date.to_string(),
+            iso_day(date),
             if crate::core::cash::is_cash_asset(asset_id)
                 || transaction_type == TransactionType::Split
             {

@@ -3,6 +3,10 @@
 //! Asset existence / archived-status checks are tested in the OpenHoldingUseCase orchestrator.
 //! These tests exercise AccountService directly: persist correct fields, account-not-found.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository, TransactionType,
@@ -66,7 +70,7 @@ async fn open_holding_end_to_end_persists_correct_fields() {
         .open_holding(
             &account.id,
             asset_id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
             micro(200),
         )
@@ -108,7 +112,7 @@ async fn open_holding_account_not_found_propagates() {
         .open_holding(
             "nonexistent-account-id",
             asset_id,
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             micro(100),
         )

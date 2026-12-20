@@ -9,7 +9,7 @@ use specta::Type;
 use tauri::State;
 
 use super::CashUseCase;
-use crate::context::account::{AccountError, TransactionView};
+use crate::context::account::{date_entered, AccountError, TransactionView};
 
 /// Parameters for recording a cash deposit (CSH-020).
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -44,7 +44,8 @@ pub async fn record_deposit(
     uc: State<'_, CashUseCase>,
     dto: DepositDTO,
 ) -> Result<TransactionView, AccountError> {
-    uc.record_deposit(&dto.account_id, dto.date, dto.amount_micros, dto.note)
+    let date = date_entered(&dto.date)?;
+    uc.record_deposit(&dto.account_id, date, dto.amount_micros, dto.note)
         .await
         .map(|transaction| TransactionView::from(&transaction))
 }
@@ -56,7 +57,8 @@ pub async fn record_withdrawal(
     uc: State<'_, CashUseCase>,
     dto: WithdrawalDTO,
 ) -> Result<TransactionView, AccountError> {
-    uc.record_withdrawal(&dto.account_id, dto.date, dto.amount_micros, dto.note)
+    let date = date_entered(&dto.date)?;
+    uc.record_withdrawal(&dto.account_id, date, dto.amount_micros, dto.note)
         .await
         .map(|transaction| TransactionView::from(&transaction))
 }

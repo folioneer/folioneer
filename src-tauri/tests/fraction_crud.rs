@@ -6,6 +6,10 @@
 //! `HoldingTransactionUseCase` → `AccountService` / `AssetService` → real
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CostBasisMethod, FractionEntry, FractionPart,
     SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository, Transaction,
@@ -112,7 +116,7 @@ async fn account(ctx: &Ctx, method: CostBasisMethod) -> String {
         .await
         .unwrap();
     ctx.cash
-        .record_deposit(&account.id, "2024-01-01".to_string(), micro(10_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
         .await
         .unwrap();
     if method == CostBasisMethod::Fifo {
@@ -129,7 +133,7 @@ async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, p
         .buy_holding(
             account,
             asset.to_string(),
-            date.to_string(),
+            day(date),
             units(quantity),
             micro(price),
             micro(1),
@@ -166,7 +170,7 @@ fn half() -> i64 {
 fn entry(asset: &str, date: &str, quantity: i64, cash: i64) -> FractionEntry {
     FractionEntry {
         asset_id: asset.to_string(),
-        date: date.to_string(),
+        date: day(date),
         quantity,
         cash,
         operation_group_id: None,
@@ -205,7 +209,7 @@ async fn split(ctx: &Ctx, account: &str, asset: &str) -> Transaction {
         .record_split(
             account,
             asset.to_string(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             1_500_000,
             None,
         )
@@ -323,7 +327,7 @@ async fn fra_030_a_fraction_is_corrected_and_removed_alone() {
         .correct_transaction(
             &account,
             &sold.id,
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             half(),
             0,
             1_000_000,
@@ -437,7 +441,7 @@ async fn fra_030_a_corrected_fraction_keeps_its_group_and_its_bounds() {
         ctx.account_service.correct_transaction(
             &account,
             &sold.id,
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             quantity,
             0,
             rate,
@@ -486,7 +490,7 @@ async fn fra_041_a_refused_group_removal_removes_nothing() {
     .expect("recorded");
     let cash = holding(&ctx, &account, CASH).await.0;
     ctx.account_service
-        .record_withdrawal(&account, "2024-06-02".to_string(), cash, None)
+        .record_withdrawal(&account, day("2024-06-02"), cash, None)
         .await
         .expect("all the cash withdrawn");
 
@@ -533,7 +537,7 @@ fn part(quantity: i64, cash: i64, date: Option<&str>) -> FractionPart {
     FractionPart {
         quantity,
         cash,
-        date: date.map(str::to_string),
+        date: date.map(day),
     }
 }
 
@@ -553,7 +557,7 @@ async fn fra_024_free_shares_are_recorded_with_their_fraction() {
         .record_free_shares_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             units(1),
             None,
             part(half(), micro(30), Some("2024-06-05")),
@@ -566,7 +570,7 @@ async fn fra_024_free_shares_are_recorded_with_their_fraction() {
     assert_eq!(free.transaction_type, TransactionType::FreeShares);
     assert_eq!(free.quantity, units(1) + half(), "the whole entitlement");
     assert_eq!(sold.transaction_type, TransactionType::Fraction);
-    assert_eq!(sold.date, "2024-06-05");
+    assert_eq!(sold.date, day("2024-06-05"));
     assert_eq!(
         sold.realized_pnl,
         Some(micro(5)),
@@ -594,14 +598,14 @@ async fn fra_025_a_split_with_its_fraction_is_previewed_then_recorded() {
         .preview_split_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             1_500_000,
             part(half(), micro(20), None),
         )
         .await
         .expect("previewed");
     assert_eq!(preview.quantity, "0.5");
-    assert_eq!(preview.date, "2024-06-01");
+    assert_eq!(preview.date, day("2024-06-01"));
     assert_eq!(preview.cash, micro(20));
     assert_eq!(preview.cost + preview.realized_pnl, micro(20));
     assert_eq!(preview.held_after, "14.5");
@@ -617,7 +621,7 @@ async fn fra_025_a_split_with_its_fraction_is_previewed_then_recorded() {
         .record_split_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             1_500_000,
             None,
             part(half(), micro(20), None),
@@ -640,7 +644,7 @@ async fn fra_024c_one_refusal_refuses_the_group() {
         .record_split_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             1_500_000,
             None,
             part(units(1), micro(20), None),
@@ -658,7 +662,7 @@ async fn fra_024c_one_refusal_refuses_the_group() {
         .record_free_shares_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             units(1),
             None,
             part(half(), 0, None),
@@ -689,7 +693,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
         .record_split_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             1_500_000,
             None,
             part(half(), micro(20), Some("2024-05-31")),
@@ -709,7 +713,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
         .preview_free_shares_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             units(1),
             part(half(), micro(20), Some("2024-05-31")),
         )
@@ -728,7 +732,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
         .record_free_shares_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             -half(),
             None,
             part(half() + half() / 2, micro(20), None),
@@ -752,7 +756,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
         .preview_free_shares_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             0,
             part(half(), micro(20), None),
         )
@@ -776,7 +780,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
         .record_split_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             1_500_000,
             None,
             part(half(), micro(20), None),
@@ -801,7 +805,7 @@ async fn fra_024_the_group_is_written() {
         .record_split_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             1_500_000,
             None,
             part(half(), micro(20), None),
@@ -826,7 +830,7 @@ async fn fra_040_removing_its_operation_leaves_the_fraction() {
         .record_free_shares_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             units(1),
             None,
             part(half(), micro(20), None),
@@ -861,7 +865,7 @@ async fn fra_031_its_operation_corrected_leaves_the_fraction() {
         .record_split_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             1_500_000,
             None,
             part(half(), micro(20), None),
@@ -874,7 +878,7 @@ async fn fra_031_its_operation_corrected_leaves_the_fraction() {
         .correct_transaction(
             &account,
             &lines[0].id,
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             2_000_000,
             0,
             1_000_000,
@@ -957,7 +961,7 @@ async fn fra_013b_a_fraction_takes_the_group_its_operation_carries() {
         .record_split_with_fraction(
             &account,
             a.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             1_500_000,
             None,
             part(half() / 2, micro(10), None),
@@ -1008,7 +1012,7 @@ async fn fra_013a_a_fraction_dated_before_the_operation_it_names_is_recorded() {
         .await
         .expect("recorded");
 
-    assert_eq!(sold.date, "2024-05-20");
+    assert_eq!(sold.date, day("2024-05-20"));
     assert!(sold.operation_group_id.is_some());
 }
 
@@ -1034,7 +1038,7 @@ async fn fra_013a_an_operation_that_cannot_be_named_is_refused() {
         .expect("another account")
         .id;
     ctx.cash
-        .record_deposit(&other, "2024-01-01".to_string(), micro(10_000), None)
+        .record_deposit(&other, day("2024-01-01"), micro(10_000), None)
         .await
         .expect("deposit");
     buy(&ctx, &other, &a, "2024-01-15", 10, 50).await;
@@ -1124,7 +1128,7 @@ async fn fra_025a_a_fraction_alone_is_previewed_and_writes_nothing() {
         .expect("previewed");
 
     assert_eq!(preview.quantity, "0.5");
-    assert_eq!(preview.date, "2024-06-18");
+    assert_eq!(preview.date, day("2024-06-18"));
     assert_eq!(preview.cash, micro(30));
     assert_eq!(preview.cost + preview.realized_pnl, micro(30));
     assert_eq!(preview.held_after, "14.5");
@@ -1177,7 +1181,7 @@ async fn fra_024a_a_loose_group_of_another_asset_brings_nothing_in() {
         .record_free_shares_with_fraction(
             &account,
             b.clone(),
-            "2024-06-01".to_string(),
+            day("2024-06-01"),
             units(3),
             None,
             part(half(), micro(5), None),
@@ -1210,13 +1214,7 @@ async fn fra_013a_the_operations_a_fraction_may_name_are_listed() {
     split(&ctx, &account, &b).await;
     let free = ctx
         .recording
-        .record_free_shares(
-            &account,
-            a.clone(),
-            "2024-07-01".to_string(),
-            units(1),
-            None,
-        )
+        .record_free_shares(&account, a.clone(), day("2024-07-01"), units(1), None)
         .await
         .expect("free shares");
 

@@ -1,6 +1,7 @@
 use super::*;
 use crate::context::account::{Holding, MockAccountServiceContract, RecordingPreview};
 use crate::context::asset::MockAssetServiceContract;
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 const M: i64 = 1_000_000;
@@ -32,7 +33,7 @@ fn ledger(entries: &[(&str, i64, i64)]) -> crate::context::account::Account {
             account
                 .open_holding(
                     "asset-1".into(),
-                    date.into(),
+                    day(date),
                     from_surface(units),
                     units / M * price,
                 )
@@ -41,7 +42,7 @@ fn ledger(entries: &[(&str, i64, i64)]) -> crate::context::account::Account {
             account
                 .sell_holding(
                     "asset-1".into(),
-                    date.into(),
+                    day(date),
                     from_surface(-units),
                     price,
                     M,

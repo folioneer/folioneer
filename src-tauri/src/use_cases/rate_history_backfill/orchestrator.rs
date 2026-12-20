@@ -3,6 +3,7 @@
 //! all accounts (FXR-111) and delegates the dated-series fetch/write to the
 //! currency service.
 
+use crate::shared::domain::iso_date::iso_text;
 use std::sync::Arc;
 
 use crate::context::account::AccountServiceContract;
@@ -58,8 +59,8 @@ impl RateHistoryBackfillUseCase {
             for transaction in transactions {
                 // ISO dates order lexically, so a plain min works.
                 earliest_date = Some(match earliest_date {
-                    Some(current) => current.min(transaction.date),
-                    None => transaction.date,
+                    Some(current) => current.min(iso_text(transaction.date)),
+                    None => iso_text(transaction.date),
                 });
             }
         }
@@ -111,6 +112,7 @@ mod tests {
         MockCurrencyPairRepository, MockCurrencyRateRepository,
     };
     use crate::context::currency::RateHistoryProvider;
+    use crate::shared::domain::iso_date::day;
     use crate::shared::domain::quantity::from_surface;
 
     fn make_account(id: &str) -> Account {
@@ -129,7 +131,7 @@ mod tests {
             account_id.to_string(),
             "asset-1".to_string(),
             TransactionType::Purchase,
-            date.to_string(),
+            day(date),
             from_surface(1_000_000),
             50_000_000,
             1_000_000,

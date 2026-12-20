@@ -1,6 +1,7 @@
 //! A deposit into an account's cash and a withdrawal from it (CSH-022, CSH-032).
 
 use super::*;
+use jiff::civil::Date;
 
 impl AccountService {
     /// Records a Deposit (CSH-022) — cash inflow into the account.
@@ -14,7 +15,7 @@ impl AccountService {
     pub async fn record_deposit(
         &self,
         account_id: &str,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -35,7 +36,7 @@ impl AccountService {
     pub async fn record_withdrawal(
         &self,
         account_id: &str,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {

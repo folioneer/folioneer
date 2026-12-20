@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::day;
 
 fn args(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_string).collect()
@@ -46,7 +47,7 @@ fn cli_029_reads_a_price() {
         (
             PriceAt {
                 asset: "CW8".to_string(),
-                date: Some("2025-12-31".to_string()),
+                date: Some(day("2025-12-31")),
                 price: 512_300_000,
             },
             true
@@ -89,7 +90,7 @@ fn cli_027_reads_a_deposit_and_a_withdrawal() {
         (
             CashAmount {
                 account: "PEA".to_string(),
-                date: Some("2019-12-31".to_string()),
+                date: Some(day("2019-12-31")),
                 amount: 200 * MICRO,
                 note: Some("x".to_string()),
             },
@@ -128,7 +129,7 @@ fn cli_028_reads_a_dividend() {
         panic!("dividend");
     };
     assert_eq!(dividend.rate, Some(920_000));
-    assert_eq!(dividend.date.as_deref(), Some("2020-06-01"));
+    assert_eq!(dividend.date, Some(day("2020-06-01")));
     assert_eq!(
         parse(&args(
             "holding dividend --account PEA --asset CW8 --amount 1 --quantity 2"
@@ -157,7 +158,7 @@ fn cli_010_reads_a_purchase_and_a_sale() {
     };
     assert_eq!(sell.amount, TradeAmount::Total(980 * MICRO));
     assert_eq!((sell.fees, sell.rate), (1_990_000, 1_100_000));
-    assert_eq!(sell.target.date.as_deref(), Some("2026-09-28"));
+    assert_eq!(sell.target.date, Some(day("2026-09-28")));
     assert_eq!(sell.note.as_deref(), Some("x"));
     assert!(matches!(
         parse(&args(

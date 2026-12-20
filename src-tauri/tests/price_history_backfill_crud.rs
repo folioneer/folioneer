@@ -4,6 +4,10 @@
 /// → AccountService / AssetService → real in-memory SQLite. The external provider
 /// is a scripted adapter serving a fixed daily-close series, the network being the
 /// one boundary a Tier 3 test cannot cross.
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use std::sync::{Arc, Mutex};
 
 use chrono::NaiveDate;
@@ -149,7 +153,7 @@ async fn build_ctx(opened_on: &str, today: &str, provider: ScriptedProvider) -> 
         .open_holding(
             &account.id,
             asset.id.clone(),
-            opened_on.to_string(),
+            day(opened_on),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )

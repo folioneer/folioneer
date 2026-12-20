@@ -37,5 +37,6 @@ pub use profile::*;
 pub use share_exchange::*;
 pub use split_mark::*;
 pub use transaction::*;
+pub use transaction_date::date_entered;
 pub use transfer::*;
 pub use wrapper::*;

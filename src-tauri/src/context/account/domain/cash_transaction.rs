@@ -18,7 +18,7 @@ impl Transaction {
     pub fn new_deposit(
         account_id: String,
         cash_asset_id: String,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
@@ -50,7 +50,7 @@ impl Transaction {
     pub fn new_withdrawal(
         account_id: String,
         cash_asset_id: String,
-        date: String,
+        date: Date,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
@@ -80,8 +80,7 @@ impl Transaction {
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
-        let mut fee =
-            Self::new_withdrawal(account_id, cash_asset_id, date.to_string(), amount, note)?;
+        let mut fee = Self::new_withdrawal(account_id, cash_asset_id, date, amount, note)?;
         fee.transaction_type = TransactionType::AccountFee;
         Ok(fee)
     }
@@ -99,7 +98,7 @@ impl Transaction {
         account_id: String,
         cash_asset_id: String,
         transaction_type: TransactionType,
-        date: String,
+        date: Date,
         amount: i64,
         exchange_rate: i64,
         note: Option<String>,

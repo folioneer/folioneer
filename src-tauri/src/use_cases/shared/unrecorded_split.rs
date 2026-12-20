@@ -1,6 +1,8 @@
 //! MKT-231 — which reported splits an account holding the asset has not recorded. Pure:
 //! the account details view and the agent connection both read it, so it lives here.
 
+use crate::shared::domain::iso_date::from_chrono;
+use crate::shared::domain::iso_date::to_chrono;
 use chrono::NaiveDate;
 use serde::Serialize;
 use specta::Type;
@@ -41,17 +43,16 @@ pub fn unrecorded_splits(
         .filter(|split| split.asset_id == asset_id)
         .filter_map(|split| {
             let date = NaiveDate::parse_from_str(&split.date, "%Y-%m-%d").ok()?;
-            let day_before = date.pred_opt()?.format("%Y-%m-%d").to_string();
+            let day_before = from_chrono(date.pred_opt()?);
             let recorded = transactions.iter().any(|transaction| {
                 transaction.asset_id == asset_id
                     && matches!(
                         transaction.transaction_type,
                         TransactionType::Split | TransactionType::FreeShares
                     )
-                    && NaiveDate::parse_from_str(&transaction.date, "%Y-%m-%d")
-                        .is_ok_and(|recorded| (recorded - date).num_days().abs() <= MATCHING_DAYS)
+                    && (to_chrono(transaction.date) - date).num_days().abs() <= MATCHING_DAYS
             });
-            let held = Account::quantity_held_as_of(transactions, asset_id, &day_before) > 0;
+            let held = Account::quantity_held_as_of(transactions, asset_id, day_before) > 0;
             (date <= today && held && !recorded).then(|| UnrecordedSplit {
                 date: split.date.clone(),
                 new: split.new,

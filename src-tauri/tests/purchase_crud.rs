@@ -5,6 +5,10 @@
 //! `HoldingTransactionUseCase` — over real in-memory SQLite. No mocks (test-rules.md Tier 3).
 //! The portfolio is invented data.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 mod common;
 
 use common::micro;
@@ -83,7 +87,7 @@ async fn dollar_account(ctx: &Ctx, name: &str) -> String {
         .await
         .expect("account");
     ctx.cash
-        .record_deposit(&account.id, "2024-01-01".into(), micro(10_000), None)
+        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
         .await
         .expect("deposit");
     account.id
@@ -101,7 +105,7 @@ async fn buy(
         .buy_holding(
             account,
             asset.into(),
-            "2024-02-01".into(),
+            day("2024-02-01"),
             from_surface(micro(10)),
             if total.is_some() { 0 } else { micro(50) },
             rate,

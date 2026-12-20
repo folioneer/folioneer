@@ -23,7 +23,8 @@ rules daneel's `arch-check.py` checks on each pull request (`Common rules`):
   A13 a bounded context and a use case carry no date as text: a field, a parameter
       or a variable whose name says a date (`date`, `price_date`, `today`, `as_of`,
       `acquired_on`…) typed `String` or `&str`, alone or in an `Option`, a `Vec` or a
-      slice. `api.rs`, where the text comes in, is not read. Frozen per file. Not
+      slice. `api.rs`, where the text comes in, and `repository/`, where a row holds its
+      written form (ADR-028), are not read. Frozen per file. Not
       seen: a returned date, the key of a map, the `from` and `to` of a range (they
       also name accounts and currencies)
   A14 no new `too_many_arguments` allowance in a bounded context or a use case (B32);
@@ -154,11 +155,15 @@ def a7_derivation() -> tuple[list[str], dict[str, int]]:
     return hits, math_counts
 
 
-def count_in_backend(pattern: re.Pattern, skipped: tuple[str, ...] = ()) -> dict[str, int]:
+def count_in_backend(
+    pattern: re.Pattern, skipped: tuple[str, ...] = (), skipped_folders: tuple[str, ...] = ()
+) -> dict[str, int]:
     """Matches of `pattern` per production file of the contexts and the use cases."""
     counts: dict[str, int] = {}
     for path in sorted([*CONTEXTS.rglob("*.rs"), *USE_CASES.rglob("*.rs")]):
         if path.name in skipped or path.name.endswith("_tests.rs"):
+            continue
+        if any(folder in path.parts for folder in skipped_folders):
             continue
         count = sum(len(pattern.findall(without_comments(line))) for _, line in production_lines(path))
         if count:
@@ -167,7 +172,7 @@ def count_in_backend(pattern: re.Pattern, skipped: tuple[str, ...] = ()) -> dict
 
 
 def a13_text_dates() -> dict[str, int]:
-    return count_in_backend(TEXT_DATE, skipped=("api.rs",))
+    return count_in_backend(TEXT_DATE, skipped=("api.rs",), skipped_folders=("repository",))
 
 
 def a14_argument_allowances() -> dict[str, int]:

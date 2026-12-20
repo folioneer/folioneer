@@ -1,5 +1,6 @@
 //! An Account Fee and an agent, from end to end: the tools over a real portfolio.
 
+use crate::shared::domain::iso_date::day;
 use serde_json::json;
 use std::sync::Arc;
 
@@ -17,7 +18,7 @@ async fn agt_087_an_agent_reads_a_fee_and_asks_to_change_its_amount() {
     let broker = account_in(&bench, "Broker", "EUR").await;
     bench
         .accounts
-        .record_deposit(&broker, "2026-01-05".to_string(), 500 * M, None)
+        .record_deposit(&broker, day("2026-01-05"), 500 * M, None)
         .await
         .expect("deposit");
     let note = Some("Custody fees".to_string());

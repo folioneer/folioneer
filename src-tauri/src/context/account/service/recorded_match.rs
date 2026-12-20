@@ -1,5 +1,6 @@
 //! Which rows of an imported file the account already holds (IMP-036 to IMP-036C).
 
+use crate::shared::domain::iso_date::iso_text;
 use std::collections::HashMap;
 
 use iso_currency::Currency;
@@ -62,7 +63,7 @@ fn match_transfer_sides(
         .transactions
         .iter()
         .filter(|transaction| transaction.is_cash_transfer_side())
-        .filter_map(|side| Some((side, side.date.parse::<Date>().ok()?)))
+        .map(|side| (side, side.date))
         .collect();
     let mut matches = Vec::new();
     for (at, (step, _)) in steps
@@ -117,7 +118,7 @@ fn cash_row(op: &RecordingOp) -> Option<(TransactionType, Date, i64)> {
         }
         _ => return None,
     };
-    Some((side, date.parse().ok()?, *amount))
+    Some((side, *date, *amount))
 }
 
 /// IMP-036B — the days between a row and a side within reach of it: the money arrives on the
@@ -146,7 +147,7 @@ fn smallest_amount(currency: &str) -> u64 {
 /// asset, with its quantity and total for a trade, its amount otherwise.
 struct RecordedKey {
     transaction_type: TransactionType,
-    date: String,
+    date: Date,
     asset_id: String,
     quantity: Option<i64>,
     total_amount: i64,
@@ -162,19 +163,19 @@ fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
             fees: trade.fees,
         };
         let (_, total_amount) =
-            Account::preview_trade(transaction_type, &trade.date, trade.quantity, entered).ok()?;
+            Account::preview_trade(transaction_type, trade.date, trade.quantity, entered).ok()?;
         Some(RecordedKey {
             transaction_type,
-            date: trade.date.clone(),
+            date: trade.date,
             asset_id: trade.asset_id.clone(),
             quantity: Some(trade.quantity),
             total_amount,
         })
     };
-    let cash = |transaction_type: TransactionType, date: &str, amount: i64| {
+    let cash = |transaction_type: TransactionType, date: Date, amount: i64| {
         Some(RecordedKey {
             transaction_type,
-            date: date.to_string(),
+            date,
             asset_id: cash_asset_id.to_string(),
             quantity: None,
             total_amount: amount,
@@ -183,9 +184,9 @@ fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
     match op {
         RecordingOp::Buy(op) => trade(TransactionType::Purchase, op),
         RecordingOp::Sell(op) => trade(TransactionType::Sell, op),
-        RecordingOp::Deposit { date, amount, .. } => cash(TransactionType::Deposit, date, *amount),
+        RecordingOp::Deposit { date, amount, .. } => cash(TransactionType::Deposit, *date, *amount),
         RecordingOp::Withdrawal { date, amount, .. } => {
-            cash(TransactionType::Withdrawal, date, *amount)
+            cash(TransactionType::Withdrawal, *date, *amount)
         }
         RecordingOp::Dividend {
             asset_id,
@@ -194,7 +195,7 @@ fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
             ..
         } => Some(RecordedKey {
             transaction_type: TransactionType::Dividend,
-            date: date.clone(),
+            date: *date,
             asset_id: asset_id.clone(),
             quantity: None,
             total_amount: *amount,
@@ -218,7 +219,7 @@ impl RecordedTransactions {
                 .quantities
                 .entry((
                     transaction.transaction_type,
-                    transaction.date.clone(),
+                    iso_text(transaction.date),
                     transaction.asset_id.clone(),
                     transaction.total_amount,
                 ))
@@ -233,7 +234,7 @@ impl RecordedTransactions {
         let found = key.quantity;
         let Some(quantities) = self.quantities.get_mut(&(
             key.transaction_type,
-            key.date,
+            iso_text(key.date),
             key.asset_id,
             key.total_amount,
         )) else {

@@ -6,6 +6,10 @@
 //! AccountService / AssetService → real in-memory SQLite, mirroring
 //! `asset_price_fetch_crud.rs`. No mocks — per test-rules.md Tier 3.
 
+#[path = "common/day.rs"]
+mod day;
+
+use day::day;
 use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -139,7 +143,7 @@ where
         .open_holding(
             &account.id,
             asset.id.clone(),
-            "2024-01-01".to_string(),
+            day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
         )

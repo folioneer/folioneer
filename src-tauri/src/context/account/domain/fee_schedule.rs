@@ -1,8 +1,9 @@
 use crate::context::account::error::AccountError;
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::Result;
 use async_trait::async_trait;
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
@@ -30,25 +31,23 @@ impl FeeFrequency {
 
     /// The boundary of the period that contains `date`: the last day of its month, its
     /// quarter or its year (FEE-042). `None` only at the ceiling of representable dates.
-    pub fn period_end_containing(self, date: NaiveDate) -> Option<NaiveDate> {
-        match self {
-            FeeFrequency::Monthly => last_day_of_month(date.year(), date.month()),
-            FeeFrequency::Quarterly => {
-                let quarter_end_month = ((date.month() - 1) / 3) * 3 + 3; // 3, 6, 9, or 12
-                last_day_of_month(date.year(), quarter_end_month)
-            }
-            FeeFrequency::Annually => last_day_of_month(date.year(), 12),
-        }
+    pub fn period_end_containing(self, date: Date) -> Option<Date> {
+        let month = match self {
+            FeeFrequency::Monthly => date.month(),
+            FeeFrequency::Quarterly => ((date.month() - 1) / 3) * 3 + 3, // 3, 6, 9, or 12
+            FeeFrequency::Annually => 12,
+        };
+        Some(Date::new(date.year(), month, 1).ok()?.last_of_month())
     }
 
     /// The boundary of the period immediately following the one ending at `boundary`.
-    pub fn next_period_end(self, boundary: NaiveDate) -> Option<NaiveDate> {
-        self.period_end_containing(boundary.succ_opt()?)
+    pub fn next_period_end(self, boundary: Date) -> Option<Date> {
+        self.period_end_containing(boundary.tomorrow().ok()?)
     }
 
     /// The boundary of the last period completed on `today` (FEE-040): today's own when
     /// today ends a period, otherwise the one before.
-    pub fn last_completed_period_end(self, today: NaiveDate) -> Option<NaiveDate> {
+    pub fn last_completed_period_end(self, today: Date) -> Option<Date> {
         let current = self.period_end_containing(today)?;
         if current <= today {
             return Some(current);
@@ -58,7 +57,10 @@ impl FeeFrequency {
             FeeFrequency::Quarterly => ((today.month() - 1) / 3) * 3 + 1,
             FeeFrequency::Annually => 1,
         };
-        NaiveDate::from_ymd_opt(today.year(), first_month, 1)?.pred_opt()
+        Date::new(today.year(), first_month, 1)
+            .ok()?
+            .yesterday()
+            .ok()
     }
 }
 
@@ -67,25 +69,18 @@ impl FeeFrequency {
 /// a period generated twice is one transaction.
 /// One-off deductions (FEE-02x) keep a freshly generated uuid v4 — this function is never
 /// called for them.
-pub fn generated_deduction_id(account_id: &str, asset_id: &str, period_boundary: &str) -> String {
+pub fn generated_deduction_id(account_id: &str, asset_id: &str, period_boundary: Date) -> String {
     use sha2::{Digest, Sha256};
-    let digest = Sha256::digest(format!("{account_id}|{asset_id}|{period_boundary}"));
+    let digest = Sha256::digest(format!(
+        "{account_id}|{asset_id}|{}",
+        iso_text(period_boundary)
+    ));
     let hex: String = digest
         .iter()
         .take(16)
         .map(|byte| format!("{byte:02x}"))
         .collect();
     format!("fee-{hex}")
-}
-
-/// Last calendar day of `year`/`month`. `None` only at the ceiling of representable dates.
-fn last_day_of_month(year: i32, month: u32) -> Option<NaiveDate> {
-    let (next_year, next_month) = if month == 12 {
-        (year + 1, 1)
-    } else {
-        (year, month + 1)
-    };
-    NaiveDate::from_ymd_opt(next_year, next_month, 1)?.pred_opt()
 }
 
 impl std::fmt::Display for FeeFrequency {
@@ -128,15 +123,18 @@ pub struct FeeSchedule {
     /// How often the deduction is applied within a year.
     pub frequency: FeeFrequency,
     /// ISO date when the schedule becomes effective (YYYY-MM-DD).
-    pub start_date: String,
+    #[specta(type = String)]
+    pub start_date: Date,
     /// Optional ISO date when the schedule ends (YYYY-MM-DD). None = open-ended.
-    pub end_date: Option<String>,
+    #[specta(type = Option<String>)]
+    pub end_date: Option<Date>,
     /// Whether the schedule is currently active (FEE-061).
     pub active: bool,
     /// The last completed period boundary that was applied, as ISO date (FEE-043).
     /// None when no periods have been applied yet. A derived read of the schedule's
     /// `FeeCatchUpPosition`; never written through the schedule itself.
-    pub last_applied_period: Option<String>,
+    #[specta(type = Option<String>)]
+    pub last_applied_period: Option<Date>,
 }
 
 /// FEE-032 — an annual rate, in micro-percent, is strictly positive (`RateNotPositive`) and
@@ -161,12 +159,12 @@ impl FeeSchedule {
         asset_id: String,
         annual_rate_percent_micros: i64,
         frequency: FeeFrequency,
-        start_date: String,
-        end_date: Option<String>,
+        start_date: Date,
+        end_date: Option<Date>,
     ) -> Result<Self, AccountError> {
         check_annual_rate(annual_rate_percent_micros)?;
-        if let Some(ref end) = end_date {
-            if end.as_str() <= start_date.as_str() {
+        if let Some(end) = end_date {
+            if end <= start_date {
                 return Err(AccountError::EndBeforeStart);
             }
         }
@@ -191,12 +189,12 @@ impl FeeSchedule {
     pub fn update_from(
         mut self,
         annual_rate_percent_micros: i64,
-        end_date: Option<String>,
+        end_date: Option<Date>,
         active: bool,
     ) -> Result<Self, AccountError> {
         check_annual_rate(annual_rate_percent_micros)?;
-        if let Some(ref end) = end_date {
-            if end.as_str() <= self.start_date.as_str() {
+        if let Some(end) = end_date {
+            if end <= self.start_date {
                 return Err(AccountError::EndBeforeStart);
             }
         }
@@ -209,14 +207,12 @@ impl FeeSchedule {
     /// FEE-061 — where the cursor of a schedule switched back on `today` moves: the pause is
     /// not charged, so it passes every period completed while paused. `None` when it stands
     /// there already.
-    pub fn cursor_resuming_on(&self, today: NaiveDate) -> Option<String> {
+    pub fn cursor_resuming_on(&self, today: Date) -> Option<Date> {
         self.frequency
             .last_completed_period_end(today)
-            .map(|boundary| boundary.format("%Y-%m-%d").to_string())
             .filter(|boundary| {
                 self.last_applied_period
-                    .as_deref()
-                    .is_none_or(|cursor| cursor < boundary.as_str())
+                    .is_none_or(|cursor| cursor < *boundary)
             })
     }
 
@@ -228,10 +224,10 @@ impl FeeSchedule {
         asset_id: String,
         annual_rate_percent_micros: i64,
         frequency: FeeFrequency,
-        start_date: String,
-        end_date: Option<String>,
+        start_date: Date,
+        end_date: Option<Date>,
         active: bool,
-        last_applied_period: Option<String>,
+        last_applied_period: Option<Date>,
     ) -> Self {
         Self {
             id,
@@ -284,7 +280,8 @@ pub struct FeeCatchUpPosition {
     pub asset_id: String,
     /// The boundary date (ISO `YYYY-MM-DD`) of the most recently generated or skipped
     /// period (FEE-043).
-    pub last_applied_period: String,
+    #[specta(type = String)]
+    pub last_applied_period: Date,
 }
 
 /// Interface for fee catch-up position persistence (FEE-043).
@@ -313,21 +310,22 @@ pub trait FeeCatchUpRepository: Send + Sync {
 #[cfg(test)]
 mod rate_bound_tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
 
     // FEE-048 — same (account, asset, period) always yields the same id, so a period
     // generated twice is one transaction. The value is written out (SHA-256, computed apart):
     // the ids already in a portfolio must come out the same in every version.
     #[test]
     fn generated_deduction_id_is_stable_for_the_same_holding_and_period() {
-        let first = generated_deduction_id("acc-1", "asset-1", "2026-08-31");
+        let first = generated_deduction_id("acc-1", "asset-1", day("2026-08-31"));
         assert_eq!(first, "fee-653e65a685916651ca6bc96a6c59a487");
     }
 
     // FEE-048 — a different period boundary yields a different id.
     #[test]
     fn generated_deduction_id_differs_for_a_different_period() {
-        let august = generated_deduction_id("acc-1", "asset-1", "2026-08-31");
-        let september = generated_deduction_id("acc-1", "asset-1", "2026-09-30");
+        let august = generated_deduction_id("acc-1", "asset-1", day("2026-08-31"));
+        let september = generated_deduction_id("acc-1", "asset-1", day("2026-09-30"));
         assert_ne!(august, september);
     }
 
@@ -335,8 +333,8 @@ mod rate_bound_tests {
     // period.
     #[test]
     fn generated_deduction_id_differs_for_a_different_holding() {
-        let one = generated_deduction_id("acc-1", "asset-1", "2026-08-31");
-        let other = generated_deduction_id("acc-2", "asset-1", "2026-08-31");
+        let one = generated_deduction_id("acc-1", "asset-1", day("2026-08-31"));
+        let other = generated_deduction_id("acc-2", "asset-1", day("2026-08-31"));
         assert_ne!(one, other);
     }
 
@@ -344,16 +342,16 @@ mod rate_bound_tests {
     // period, otherwise the one before, across a year's start.
     #[test]
     fn fee_040_the_last_completed_period_ends_on_or_before_the_day() {
-        let day = |y, m, d| chrono::NaiveDate::from_ymd_opt(y, m, d).expect("date");
+        let on = jiff::civil::date;
         for (frequency, today, expected) in [
-            (FeeFrequency::Monthly, day(2025, 3, 15), day(2025, 2, 28)),
-            (FeeFrequency::Monthly, day(2025, 3, 31), day(2025, 3, 31)),
-            (FeeFrequency::Monthly, day(2025, 1, 1), day(2024, 12, 31)),
-            (FeeFrequency::Quarterly, day(2025, 5, 20), day(2025, 3, 31)),
-            (FeeFrequency::Quarterly, day(2025, 2, 1), day(2024, 12, 31)),
-            (FeeFrequency::Quarterly, day(2025, 6, 30), day(2025, 6, 30)),
-            (FeeFrequency::Annually, day(2025, 7, 4), day(2024, 12, 31)),
-            (FeeFrequency::Annually, day(2025, 12, 31), day(2025, 12, 31)),
+            (FeeFrequency::Monthly, on(2025, 3, 15), on(2025, 2, 28)),
+            (FeeFrequency::Monthly, on(2025, 3, 31), on(2025, 3, 31)),
+            (FeeFrequency::Monthly, on(2025, 1, 1), on(2024, 12, 31)),
+            (FeeFrequency::Quarterly, on(2025, 5, 20), on(2025, 3, 31)),
+            (FeeFrequency::Quarterly, on(2025, 2, 1), on(2024, 12, 31)),
+            (FeeFrequency::Quarterly, on(2025, 6, 30), on(2025, 6, 30)),
+            (FeeFrequency::Annually, on(2025, 7, 4), on(2024, 12, 31)),
+            (FeeFrequency::Annually, on(2025, 12, 31), on(2025, 12, 31)),
         ] {
             assert_eq!(
                 frequency.last_completed_period_end(today),
@@ -367,7 +365,7 @@ mod rate_bound_tests {
     // never goes back.
     #[test]
     fn fee_061_a_resumed_schedule_passes_the_periods_of_its_pause() {
-        let today = NaiveDate::from_ymd_opt(2025, 5, 20).expect("date");
+        let today = day("2025-05-20");
         for (cursor, expected) in [
             (None, Some("2025-04-30")),
             (Some("2025-01-31"), Some("2025-04-30")),
@@ -379,14 +377,14 @@ mod rate_bound_tests {
                 "asset".to_string(),
                 1_000_000,
                 FeeFrequency::Monthly,
-                "2025-01-01".to_string(),
+                day("2025-01-01"),
                 None,
             )
             .expect("schedule");
-            schedule.last_applied_period = cursor.map(str::to_string);
+            schedule.last_applied_period = cursor.map(day);
             assert_eq!(
-                schedule.cursor_resuming_on(today).as_deref(),
-                expected,
+                schedule.cursor_resuming_on(today),
+                expected.map(day),
                 "{cursor:?}"
             );
         }
@@ -402,7 +400,7 @@ mod rate_bound_tests {
                 "asset".to_string(),
                 rate,
                 FeeFrequency::Annually,
-                "2024-01-01".to_string(),
+                day("2024-01-01"),
                 None,
             )
         };
