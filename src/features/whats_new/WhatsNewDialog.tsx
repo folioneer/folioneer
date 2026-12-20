@@ -14,8 +14,7 @@ interface WhatsNewDialogProps {
 }
 
 type BodyBlock =
-  | { kind: "subheading" | "paragraph"; text: string }
-  | { kind: "bullets"; items: string[] };
+  { kind: "subheading" | "paragraph"; text: string } | { kind: "bullets"; items: string[] };
 
 /** Groups plain-text body lines into subheadings, bullet lists, and paragraphs. */
 function groupBodyLines(lines: string[]): BodyBlock[] {

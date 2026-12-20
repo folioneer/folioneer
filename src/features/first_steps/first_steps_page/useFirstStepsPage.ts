@@ -9,13 +9,7 @@ import { selectDemoOpen, useAppStore } from "@/lib/store";
 
 /** The screens a step opens: each already does what the step asks (FST context). */
 export type FirstStepAction =
-  | "create-account"
-  | "opening-balance"
-  | "import"
-  | "agent"
-  | "by-hand"
-  | "price-source"
-  | "backup";
+  "create-account" | "opening-balance" | "import" | "agent" | "by-hand" | "price-source" | "backup";
 
 export interface UseFirstStepsPageResult {
   /** The steps as the core reports them; null until read. */
