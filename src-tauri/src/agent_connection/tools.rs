@@ -23,14 +23,14 @@ use crate::use_cases::account_creation::{AccountAskedByAgent, AccountCreationUse
 use crate::use_cases::account_details::AccountDetailsUseCase;
 use crate::use_cases::account_summary::AccountSummaryUseCase;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
-use crate::use_cases::holding_transaction::{
+use crate::use_cases::share_exchange::ShareExchangeUseCase;
+use crate::use_cases::shared::performance::LifetimeUnavailable;
+use crate::use_cases::transaction::holding_transaction::{
     code_of, decimal_to_micro, figures_as_text, CashAmount, Change, Correction, DividendAmount,
     FreeShares, HoldingTransactionUseCase, InterestCredit, ManagementFee, PriceAt, RecordedBy,
     Recording, StockSplit, Target, Trade, TradeAmount, TransactionsAsked, TypedTransaction,
     WriteOff,
 };
-use crate::use_cases::share_exchange::ShareExchangeUseCase;
-use crate::use_cases::shared::performance::LifetimeUnavailable;
 use crate::use_cases::transfer::TransferUseCase;
 
 use super::connections::{
@@ -66,8 +66,8 @@ pub struct Refusal {
     pub message: String,
 }
 
-impl From<crate::use_cases::holding_transaction::Refusal> for Refusal {
-    fn from(refusal: crate::use_cases::holding_transaction::Refusal) -> Self {
+impl From<crate::use_cases::transaction::holding_transaction::Refusal> for Refusal {
+    fn from(refusal: crate::use_cases::transaction::holding_transaction::Refusal) -> Self {
         Self {
             code: refusal.code,
             message: refusal.message,
@@ -1340,7 +1340,7 @@ fn pair_of(arguments: &Value) -> Result<(String, String), Refusal> {
 fn rate_row(rate: &CurrencyRate) -> Value {
     serde_json::json!({
         "date": rate.date,
-        "rate": crate::use_cases::holding_transaction::decimal(rate.rate),
+        "rate": crate::use_cases::transaction::holding_transaction::decimal(rate.rate),
         "source": rate.source,
     })
 }
@@ -1348,7 +1348,7 @@ fn rate_row(rate: &CurrencyRate) -> Value {
 /// FXR-021–023 — the rate's own refusal, with its code.
 fn refused_rate(error: CurrencyError) -> Refusal {
     Refusal {
-        code: crate::use_cases::holding_transaction::code_of(&error),
+        code: crate::use_cases::transaction::holding_transaction::code_of(&error),
         message: error.to_string(),
     }
 }

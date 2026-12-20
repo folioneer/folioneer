@@ -7,9 +7,11 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, FractionPart, FractionView, TransactionView};
 use crate::core::BACKEND;
-use crate::use_cases::holding_transaction::{code_of, decimal, refusal_from_account, NamedTarget};
 use crate::use_cases::share_exchange::{
     AgentShareExchangeError, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
+};
+use crate::use_cases::transaction::holding_transaction::{
+    code_of, decimal, refusal_from_account, NamedTarget,
 };
 
 use super::{

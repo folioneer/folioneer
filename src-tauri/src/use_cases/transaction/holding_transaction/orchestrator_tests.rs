@@ -7,7 +7,7 @@ use crate::context::asset::{
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
 use crate::shared::domain::quantity::from_surface;
-use crate::use_cases::holding_transaction::{DividendError, DividendTask};
+use crate::use_cases::transaction::holding_transaction::{DividendError, DividendTask};
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn setup_pool() -> sqlx::Pool<sqlx::Sqlite> {
@@ -1238,7 +1238,7 @@ async fn record_split_rejects_unknown_asset() {
         .await
         .unwrap_err();
 
-    use crate::use_cases::holding_transaction::{SplitError, SplitTask};
+    use crate::use_cases::transaction::holding_transaction::{SplitError, SplitTask};
     assert!(
         matches!(err, SplitError::UseCase(SplitTask::AssetNotFound)),
         "expected UseCase(AssetNotFound), got: {err:?}"
@@ -1268,7 +1268,7 @@ async fn record_split_rejects_asset_not_held() {
         .await
         .unwrap_err();
 
-    use crate::use_cases::holding_transaction::{SplitError, SplitTask};
+    use crate::use_cases::transaction::holding_transaction::{SplitError, SplitTask};
     assert!(
         matches!(err, SplitError::UseCase(SplitTask::AssetNotHeld)),
         "expected UseCase(AssetNotHeld), got: {err:?}"
@@ -1296,7 +1296,7 @@ async fn record_free_shares_rejects_unknown_account() {
         .unwrap_err();
 
     use crate::context::account::AccountError;
-    use crate::use_cases::holding_transaction::FreeSharesError;
+    use crate::use_cases::transaction::holding_transaction::FreeSharesError;
     assert!(
         matches!(
             err,
@@ -1329,7 +1329,7 @@ async fn record_free_shares_rejects_unknown_asset() {
         .await
         .unwrap_err();
 
-    use crate::use_cases::holding_transaction::{FreeSharesError, FreeSharesTask};
+    use crate::use_cases::transaction::holding_transaction::{FreeSharesError, FreeSharesTask};
     assert!(
         matches!(err, FreeSharesError::UseCase(FreeSharesTask::AssetNotFound)),
         "expected UseCase(AssetNotFound), got: {err:?}"
@@ -1360,7 +1360,7 @@ async fn wof_010_a_write_off_of_an_unknown_asset_is_refused() {
         .await
         .unwrap_err();
 
-    use crate::use_cases::holding_transaction::{WriteOffError, WriteOffTask};
+    use crate::use_cases::transaction::holding_transaction::{WriteOffError, WriteOffTask};
     assert!(
         matches!(err, WriteOffError::UseCase(WriteOffTask::AssetNotFound)),
         "expected UseCase(AssetNotFound), got: {err:?}"
@@ -1467,7 +1467,7 @@ async fn record_free_shares_rejects_asset_not_held() {
         .await
         .unwrap_err();
 
-    use crate::use_cases::holding_transaction::{FreeSharesError, FreeSharesTask};
+    use crate::use_cases::transaction::holding_transaction::{FreeSharesError, FreeSharesTask};
     assert!(
         matches!(err, FreeSharesError::UseCase(FreeSharesTask::AssetNotHeld)),
         "expected UseCase(AssetNotHeld), got: {err:?}"
@@ -1498,7 +1498,7 @@ async fn record_free_shares_rejects_cash_asset() {
         .await
         .unwrap_err();
 
-    use crate::use_cases::holding_transaction::{FreeSharesError, FreeSharesTask};
+    use crate::use_cases::transaction::holding_transaction::{FreeSharesError, FreeSharesTask};
     assert!(
         matches!(
             err,
@@ -1549,7 +1549,7 @@ async fn record_free_shares_rejects_zero_quantity() {
         .unwrap_err();
 
     use crate::context::account::AccountError;
-    use crate::use_cases::holding_transaction::FreeSharesError;
+    use crate::use_cases::transaction::holding_transaction::FreeSharesError;
     assert!(
         matches!(
             err,
@@ -1603,7 +1603,7 @@ async fn record_free_shares_rejects_future_date() {
         .unwrap_err();
 
     use crate::context::account::AccountError;
-    use crate::use_cases::holding_transaction::FreeSharesError;
+    use crate::use_cases::transaction::holding_transaction::FreeSharesError;
     assert!(
         matches!(err, FreeSharesError::Account(AccountError::DateInFuture)),
         "expected Validation(DateInFuture), got: {err:?}"
@@ -1634,7 +1634,9 @@ async fn fee_012_record_management_fee_rejects_cash_asset() {
         .await
         .unwrap_err();
 
-    use crate::use_cases::holding_transaction::{ManagementFeeError, ManagementFeeTask};
+    use crate::use_cases::transaction::holding_transaction::{
+        ManagementFeeError, ManagementFeeTask,
+    };
     assert!(
         matches!(
             err,
@@ -1669,7 +1671,9 @@ async fn fee_012_record_management_fee_rejects_asset_not_held() {
         .await
         .unwrap_err();
 
-    use crate::use_cases::holding_transaction::{ManagementFeeError, ManagementFeeTask};
+    use crate::use_cases::transaction::holding_transaction::{
+        ManagementFeeError, ManagementFeeTask,
+    };
     assert!(
         matches!(
             err,

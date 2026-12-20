@@ -19,7 +19,7 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
-use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {

@@ -23,11 +23,11 @@ use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
 use folioneer_lib::use_cases::account_creation::AccountCreationUseCase;
 use folioneer_lib::use_cases::account_summary::AccountSummaryUseCase;
 use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
-use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::price_freshness::PriceFreshnessUseCase;
 use folioneer_lib::use_cases::profile_move::ProfileMoveUseCase;
 use folioneer_lib::use_cases::profile_overview::ProfileOverviewUseCase;
 use folioneer_lib::use_cases::shared::price_fetch_log::SqlitePriceFetchLogRepository;
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transfer::{
     CashTransferEntry, TransferError, TransferFigures, TransferUseCase,
 };

@@ -17,8 +17,8 @@ use folioneer_lib::use_cases::account_details::{AccountDetailsResponse, AccountD
 use folioneer_lib::use_cases::account_fee::AccountFeeUseCase;
 use folioneer_lib::use_cases::data_export::{DataExportUseCase, ExportFormat};
 use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
-use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::shared::performance::PerformancePeriod;
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use jiff::civil::Date;
 use std::sync::Arc;
 

@@ -115,7 +115,7 @@ async fn open_holding_account_not_found_propagates() {
         .await
         .unwrap_err();
 
-    use folioneer_lib::use_cases::holding_transaction::OpenHoldingError;
+    use folioneer_lib::use_cases::transaction::holding_transaction::OpenHoldingError;
     assert!(
         matches!(
             err,

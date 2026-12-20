@@ -10,7 +10,7 @@ use chrono::{Datelike, Months, NaiveDate};
 
 use crate::context::asset::{AssetClass, AssetService, CreateAssetDTO, SYSTEM_CATEGORY_ID};
 use crate::use_cases::account_creation::AccountCreationUseCase;
-use crate::use_cases::holding_transaction::HoldingTransactionUseCase;
+use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 
 /// The country whose demo this is (DEM-011).
 pub const COUNTRY: &str = "FR";

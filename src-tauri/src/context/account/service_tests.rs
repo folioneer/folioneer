@@ -1058,7 +1058,7 @@ async fn test_open_holding_returns_database_error_when_save_fails() {
         .await;
 
     let err = result.unwrap_err();
-    use crate::use_cases::holding_transaction::OpenHoldingError;
+    use crate::use_cases::transaction::holding_transaction::OpenHoldingError;
     assert!(
         matches!(err, OpenHoldingError::Account(AccountError::DatabaseError)),
         "open_holding must surface save failures as Application(DatabaseError), got: {err:?}"
@@ -1094,7 +1094,7 @@ async fn test_open_holding_returns_database_error_when_load_fails() {
         .await;
 
     let err = result.unwrap_err();
-    use crate::use_cases::holding_transaction::OpenHoldingError;
+    use crate::use_cases::transaction::holding_transaction::OpenHoldingError;
     assert!(
         matches!(err, OpenHoldingError::Account(AccountError::DatabaseError)),
         "open_holding must surface load failures as Application(DatabaseError), got: {err:?}"

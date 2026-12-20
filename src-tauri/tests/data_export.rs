@@ -25,7 +25,7 @@ use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
 use folioneer_lib::use_cases::csv_import::CsvImportUseCase;
 use folioneer_lib::use_cases::data_export::{DataExportError, DataExportUseCase, ExportFormat};
-use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::path::Path;
 use std::sync::Arc;
 

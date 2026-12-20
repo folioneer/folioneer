@@ -16,7 +16,7 @@ use folioneer_lib::context::asset::{
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
-use folioneer_lib::use_cases::holding_transaction::{
+use folioneer_lib::use_cases::transaction::holding_transaction::{
     FreeSharesError, HoldingTransactionUseCase, SplitError,
 };
 use std::sync::Arc;

@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, TransactionView, TransferPreview};
 use crate::core::BACKEND;
-use crate::use_cases::holding_transaction::{
+use crate::use_cases::transaction::holding_transaction::{
     code_of, refusal_from_account, HoldingTransactionUseCase, NamedTarget,
 };
 use crate::use_cases::transfer::{

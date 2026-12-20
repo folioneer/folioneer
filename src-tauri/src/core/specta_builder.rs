@@ -7,9 +7,9 @@ use crate::{
         account_creation, account_deletion, account_details, account_fee, account_performance,
         account_summary, archive_asset, asset_price_fetch, asset_web_lookup, backup, capabilities,
         csv_import, data_export, delete_asset, fee_generation, first_steps, global_performance,
-        holding_transaction, price_fetch_failures, price_freshness, price_history_backfill,
-        price_provider_choice, problem_report, rate_history_backfill, rate_refresh,
-        scheduled_fetch, share_exchange, transfer, update_checker,
+        price_fetch_failures, price_freshness, price_history_backfill, price_provider_choice,
+        problem_report, rate_history_backfill, rate_refresh, scheduled_fetch, share_exchange,
+        transaction::holding_transaction, transfer, update_checker,
     },
 };
 

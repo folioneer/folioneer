@@ -43,7 +43,6 @@ use crate::use_cases::delete_asset::DeleteAssetUseCase;
 use crate::use_cases::fee_generation::FeeGenerationOrchestrator;
 use crate::use_cases::first_steps::FirstStepsUseCase;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
-use crate::use_cases::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::price_fetch_failures::PriceFetchFailuresUseCase;
 use crate::use_cases::price_freshness::PriceFreshnessUseCase;
 use crate::use_cases::price_history_backfill::PriceHistoryBackfillUseCase;
@@ -62,6 +61,7 @@ use crate::use_cases::shared::price_fetch_failures::{
 use crate::use_cases::shared::price_fetch_log::{
     PriceFetchLogRepository, SqlitePriceFetchLogRepository,
 };
+use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::transfer::TransferUseCase;
 use crate::use_cases::update_checker;
 use crate::{extensions, AppState};

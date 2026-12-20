@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, Transaction, TransactionType};
 use crate::core::BACKEND;
-use crate::use_cases::holding_transaction::TypedTransaction;
+use crate::use_cases::transaction::holding_transaction::TypedTransaction;
 use crate::use_cases::transfer::{
     AskedReplacement, CashReplacement, Replacement, ReplacementError, MOST_DAYS_APART,
     RATE_TOLERANCE_PERCENT,
