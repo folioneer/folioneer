@@ -23,6 +23,8 @@ pub mod global_performance;
 /// Movement report so the two never diverge into separate valuation paths.
 pub mod global_value;
 pub mod performance;
+/// The yearly and the monthly rows of `performance`.
+mod performance_periods;
 /// Why this installation's last fetch could not price an asset (MKT-220), written by
 /// `asset_price_fetch` and `scheduled_fetch`, read by `price_fetch_failures`.
 pub mod price_fetch_failures;

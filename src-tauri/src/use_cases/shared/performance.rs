@@ -9,15 +9,15 @@ use crate::context::account::{
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::core::cash::is_cash_asset;
+use crate::use_cases::shared::performance_periods::{build_monthly, build_yearly};
 use crate::use_cases::shared::valuation::{
     end_value_as_of, holding_close_date_as_of, holding_end_value_as_of,
     holding_performance_for_span, holding_performance_for_span_windowed, load_priced_assets,
-    load_rate_map, metric_for_span, metric_for_span_windowed, month_periods,
-    opening_balance_flow_value, parse_date, position_held_as_of, position_transactions,
-    share_exchange_flow_value, year_periods, MonthPeriod, PerformanceMetric, PricedAsset, RateMap,
-    YearPeriod, PERCENT_SCALE,
+    load_rate_map, metric_for_span, metric_for_span_windowed, opening_balance_flow_value,
+    parse_date, position_held_as_of, position_transactions, share_exchange_flow_value,
+    PerformanceMetric, PricedAsset, RateMap, PERCENT_SCALE,
 };
-use chrono::{Datelike, NaiveDate};
+use chrono::NaiveDate;
 use serde::Serialize;
 use specta::Type;
 use std::collections::HashMap;
@@ -226,222 +226,6 @@ pub(crate) fn lifetime_unavailable<'a>(
     })
 }
 
-/// Builds the yearly series, most-recent first (PRF-012, PRF-040, PRF-041).
-#[allow(clippy::too_many_arguments)]
-fn build_yearly(
-    transactions: &[Transaction],
-    priced_assets: &HashMap<String, PricedAsset>,
-    rate_map: &RateMap,
-    account_currency: &str,
-    method: CostBasisMethod,
-    earliest_date: NaiveDate,
-    today: NaiveDate,
-    asset_scope: Option<&str>,
-) -> Vec<PerformancePeriod> {
-    // PRF-040 — the span opens on the period containing the first transaction.
-    // PRF-042 — that earliest row has no preceding period, so its
-    // period_over_period is None; its performance is carried by since_inception.
-    let periods = year_periods(earliest_date, today);
-    let first_year = earliest_date.year();
-    let mut rows = Vec::with_capacity(periods.len());
-    let mut previous_end_value: i64 = 0;
-    for YearPeriod {
-        year,
-        period_start,
-        period_end,
-    } in periods
-    {
-        let end_value = end_value_for_scope(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
-            method,
-            period_end,
-            asset_scope,
-        );
-
-        let period_over_period = if year == first_year {
-            None
-        } else {
-            windowed_metric_for_scope(
-                transactions,
-                priced_assets,
-                rate_map,
-                account_currency,
-                previous_end_value,
-                end_value,
-                period_start,
-                period_end,
-                asset_scope,
-            )
-        };
-        // PRF-085 — a closed scoped position freezes its cumulative metrics at
-        // the close date, so the Dietz weights stop shifting after the close.
-        let cumulative_end = cumulative_metric_end(transactions, period_end, asset_scope);
-        let since_inception = Some(since_inception_metric(
-            transactions,
-            end_value,
-            earliest_date,
-            cumulative_end,
-            asset_scope,
-        ));
-        // Annualize the cumulative since-inception return over the elapsed years.
-        let annualized_yield = since_inception
-            .as_ref()
-            .and_then(|metric| annualized_yield_metric(metric, earliest_date, cumulative_end));
-        let bridge = bridge_for_scope(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
-            period_start,
-            period_end,
-            asset_scope,
-        );
-        let pnl = residual_pnl(end_value, previous_end_value, &bridge, asset_scope);
-
-        rows.push(PerformancePeriod {
-            year,
-            month: None,
-            end_value,
-            previous_value: previous_end_value,
-            cash_flow: bridge.cash_flow,
-            asset_flow: bridge.asset_flow,
-            dividends: bridge.dividends,
-            pnl,
-            period_over_period,
-            // PRF-037 — year_to_date is omitted on year rows.
-            year_to_date: None,
-            since_inception,
-            annualized_yield,
-        });
-        previous_end_value = end_value;
-    }
-    rows.reverse();
-    rows
-}
-
-/// Builds the monthly series over the full span, most-recent first (PRF-040, PRF-041).
-#[allow(clippy::too_many_arguments)]
-fn build_monthly(
-    transactions: &[Transaction],
-    priced_assets: &HashMap<String, PricedAsset>,
-    rate_map: &RateMap,
-    account_currency: &str,
-    method: CostBasisMethod,
-    earliest_date: NaiveDate,
-    today: NaiveDate,
-    asset_scope: Option<&str>,
-) -> Vec<PerformancePeriod> {
-    // PRF-040 — the span opens on the month containing the first transaction.
-    // PRF-042 — that earliest row has no preceding period, so its
-    // period_over_period is None; its performance is carried by since_inception.
-    let periods = month_periods(earliest_date, today);
-    let (first_year, first_month) = (earliest_date.year(), earliest_date.month());
-    let mut rows = Vec::with_capacity(periods.len());
-    let mut previous_end_value: i64 = 0;
-    for MonthPeriod {
-        year,
-        month,
-        period_start,
-        period_end,
-        year_start,
-        year_start_baseline,
-    } in periods
-    {
-        let end_value = end_value_for_scope(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
-            method,
-            period_end,
-            asset_scope,
-        );
-
-        let is_first_period = year == first_year && month == first_month;
-        let period_over_period = if is_first_period {
-            None
-        } else {
-            windowed_metric_for_scope(
-                transactions,
-                priced_assets,
-                rate_map,
-                account_currency,
-                previous_end_value,
-                end_value,
-                period_start,
-                period_end,
-                asset_scope,
-            )
-        };
-
-        // PRF-085 — a closed scoped position freezes its cumulative metrics at
-        // the close date, so the Dietz weights stop shifting after the close.
-        let cumulative_end = cumulative_metric_end(transactions, period_end, asset_scope);
-
-        // PRF-034 — year-to-date baseline is the prior 31 December end value.
-        let year_start_baseline_value = end_value_for_scope(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
-            method,
-            year_start_baseline,
-            asset_scope,
-        );
-        let year_to_date = windowed_metric_for_scope(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
-            year_start_baseline_value,
-            end_value,
-            year_start,
-            cumulative_end,
-            asset_scope,
-        );
-
-        let since_inception = Some(since_inception_metric(
-            transactions,
-            end_value,
-            earliest_date,
-            cumulative_end,
-            asset_scope,
-        ));
-        let bridge = bridge_for_scope(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
-            period_start,
-            period_end,
-            asset_scope,
-        );
-        let pnl = residual_pnl(end_value, previous_end_value, &bridge, asset_scope);
-
-        rows.push(PerformancePeriod {
-            year,
-            month: Some(month as u8),
-            end_value,
-            previous_value: previous_end_value,
-            cash_flow: bridge.cash_flow,
-            asset_flow: bridge.asset_flow,
-            dividends: bridge.dividends,
-            pnl,
-            period_over_period,
-            year_to_date,
-            since_inception,
-            // Annualized yield is a year-row concept only.
-            annualized_yield: None,
-        });
-        previous_end_value = end_value;
-    }
-    rows.reverse();
-    rows
-}
-
 /// The flow terms of the per-period Global Value bridge (PRF-070–072), in
 /// account-currency micros. The remaining term, `pnl`, is the residual the caller
 /// derives so the bridge `end_value = previous_value + cash_flow + asset_flow +
@@ -548,7 +332,7 @@ fn period_bridge(
 /// PRF-020 (account scope) / PRF-082 (asset scope) — the value a period row
 /// reports as of `period_end`: the account's Global Value, or the scoped asset's
 /// position market value.
-fn end_value_for_scope(
+pub(super) fn end_value_for_scope(
     transactions: &[Transaction],
     priced_assets: &HashMap<String, PricedAsset>,
     rate_map: &RateMap,
@@ -586,7 +370,7 @@ fn end_value_for_scope(
 /// position was not held at the start of has no figure, as account details give
 /// none (ACD-057): its baseline is the end of the day before `period_start`.
 #[allow(clippy::too_many_arguments)]
-fn windowed_metric_for_scope(
+pub(super) fn windowed_metric_for_scope(
     transactions: &[Transaction],
     priced_assets: &HashMap<String, PricedAsset>,
     rate_map: &RateMap,
@@ -663,7 +447,7 @@ fn lifetime_metric_for_scope(
 /// PRF-070–072 (account scope) / PRF-084 (asset scope) — the bridge flow terms
 /// for the scope the series describes.
 #[allow(clippy::too_many_arguments)]
-fn bridge_for_scope(
+pub(super) fn bridge_for_scope(
     transactions: &[Transaction],
     priced_assets: &HashMap<String, PricedAsset>,
     rate_map: &RateMap,
@@ -829,7 +613,7 @@ pub(crate) fn residual_pnl(
 /// year-to-date, annualized yield): the close date when the scoped position is
 /// closed as of `period_end`, otherwise `period_end` itself. Account scope never
 /// freezes (its since-inception flows are deposits/withdrawals, not trades).
-fn cumulative_metric_end(
+pub(super) fn cumulative_metric_end(
     transactions: &[Transaction],
     period_end: NaiveDate,
     asset_scope: Option<&str>,
@@ -842,7 +626,7 @@ fn cumulative_metric_end(
 
 /// PRF-035 — since-inception metric: start value is 0 and the flow is the total
 /// net invested over the lifetime span `[inception_start, period_end]`.
-fn since_inception_metric(
+pub(super) fn since_inception_metric(
     transactions: &[Transaction],
     end_value: i64,
     earliest_date: NaiveDate,
