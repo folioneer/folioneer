@@ -21,6 +21,7 @@ use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {
@@ -54,6 +55,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     use_case: HoldingTransactionUseCase,
+    fees: ManagementFeeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
@@ -81,11 +83,13 @@ async fn build_ctx() -> Ctx {
     );
 
     let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let fees = ManagementFeeUseCase::new(account_service.clone(), asset_service.clone());
 
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 
     Ctx {
         use_case,
+        fees,
         cash,
         account_service,
         asset_service,
@@ -155,7 +159,7 @@ async fn record_management_fee_does_not_create_asset_price_row() {
         .unwrap();
 
     // Record a 1% management fee (removes floor(10 × 1%) = 0.1 units).
-    ctx.use_case
+    ctx.fees
         .record_management_fee_entry(
             &account.id,
             asset.id.clone(),
@@ -209,6 +213,7 @@ async fn record_management_fee_performance_neutrality() {
     );
     let uc = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
+    let fees = ManagementFeeUseCase::new(account_service.clone(), asset_service.clone());
 
     let asset = asset_service
         .create_asset(stocks_asset_dto("AAPL", "AAPL", "USD"))
@@ -241,7 +246,7 @@ async fn record_management_fee_performance_neutrality() {
     )
     .await
     .unwrap();
-    uc.record_management_fee_entry(
+    fees.record_management_fee_entry(
         &account.id,
         asset.id.clone(),
         "2024-06-01".to_string(),
@@ -334,7 +339,7 @@ async fn fee_028_resulting_quantity_records_the_exact_removal() {
     let (account, asset_id) = account_holding(&ctx, micro(25)).await;
 
     let fee = ctx
-        .use_case
+        .fees
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
@@ -354,7 +359,7 @@ async fn fee_028_resulting_quantity_records_the_exact_removal() {
     );
 
     let one_micro = ctx
-        .use_case
+        .fees
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
@@ -392,7 +397,7 @@ async fn fee_028_resulting_quantity_zero_removes_the_whole_holding() {
     let (account, asset_id) = account_holding(&ctx, micro(25)).await;
 
     let fee = ctx
-        .use_case
+        .fees
         .record_management_fee_entry(
             &account.id,
             asset_id,
@@ -418,7 +423,7 @@ async fn fee_028_resulting_quantity_out_of_bounds_is_rejected() {
 
     for resulting in [micro(25), micro(26)] {
         let error = ctx
-            .use_case
+            .fees
             .record_management_fee_entry(
                 &account.id,
                 asset_id.clone(),
@@ -438,7 +443,7 @@ async fn fee_028_resulting_quantity_out_of_bounds_is_rejected() {
     }
 
     let error = ctx
-        .use_case
+        .fees
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
@@ -463,7 +468,7 @@ async fn fee_021_both_or_neither_amount_is_rejected() {
 
     for (percent, resulting) in [(None, None), (Some(micro(1)), Some(micro(24)))] {
         let error = ctx
-            .use_case
+            .fees
             .record_management_fee_entry(
                 &account.id,
                 asset_id.clone(),
@@ -489,7 +494,7 @@ async fn fee_029_preview_reports_held_removed_and_percentage_without_writing() {
     let (account, asset_id) = account_holding(&ctx, micro(25)).await;
 
     let preview = ctx
-        .use_case
+        .fees
         .preview_management_fee(
             &account.id,
             asset_id.clone(),
@@ -514,7 +519,7 @@ async fn fee_029_preview_reports_held_removed_and_percentage_without_writing() {
         ("not-a-date", "InvalidDate"),
     ] {
         let error = ctx
-            .use_case
+            .fees
             .preview_management_fee(&account.id, asset_id.clone(), date.to_string(), 0)
             .await
             .expect_err("FEE-021: the preview rejects a date outside the bounds");
@@ -526,7 +531,7 @@ async fn fee_029_preview_reports_held_removed_and_percentage_without_writing() {
 
     // Before the purchase nothing is held, so nothing can result from a fee.
     let error = ctx
-        .use_case
+        .fees
         .preview_management_fee(&account.id, asset_id.clone(), "2024-01-10".to_string(), 0)
         .await
         .expect_err("FEE-029: the preview rejects like the recording");
@@ -563,7 +568,7 @@ async fn fee_012_an_unknown_asset_or_account_is_refused() {
     let (account, asset_id) = account_holding(&ctx, micro(25)).await;
 
     let unknown_asset = ctx
-        .use_case
+        .fees
         .record_management_fee_entry(
             &account.id,
             "no-such-asset".to_string(),
@@ -575,7 +580,7 @@ async fn fee_012_an_unknown_asset_or_account_is_refused() {
         .await
         .expect_err("an unknown asset");
     let unknown_account = ctx
-        .use_case
+        .fees
         .record_management_fee_entry(
             "no-such-account",
             asset_id,
@@ -604,7 +609,7 @@ async fn fee_021_a_date_outside_its_bounds_is_refused() {
         ("not-a-date", "InvalidDate"),
     ] {
         let error = ctx
-            .use_case
+            .fees
             .record_management_fee_entry(
                 &account.id,
                 asset_id.clone(),
@@ -618,7 +623,7 @@ async fn fee_021_a_date_outside_its_bounds_is_refused() {
         assert_eq!(code(&error), expected, "{date}");
     }
     let previewed = ctx
-        .use_case
+        .fees
         .preview_management_fee(&account.id, asset_id, "1899-12-31".to_string(), 0)
         .await
         .expect_err("a date before the lower bound");
@@ -634,7 +639,7 @@ async fn fee_022_a_percentage_that_removes_nothing_is_refused() {
     let (account, asset_id) = account_holding(&ctx, 25).await;
 
     let error = ctx
-        .use_case
+        .fees
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
@@ -671,9 +676,9 @@ async fn fee_029_the_preview_refuses_what_the_recording_refuses() {
         .await
         .unwrap();
     let preview = |account_id: String, asset: String| {
-        let use_case = &ctx.use_case;
+        let fees = &ctx.fees;
         async move {
-            let refused = use_case
+            let refused = fees
                 .preview_management_fee(&account_id, asset, "2024-06-15".to_string(), 0)
                 .await
                 .expect_err("refused");
@@ -723,7 +728,7 @@ async fn fee_063_a_deduction_is_edited_and_deleted_through_the_replay() {
     let (account, asset_id) = account_holding(&ctx, micro(25)).await;
     // 10 % of 25 removes 2.5; the sale then takes the 22.5 that are left.
     let fee = ctx
-        .use_case
+        .fees
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),

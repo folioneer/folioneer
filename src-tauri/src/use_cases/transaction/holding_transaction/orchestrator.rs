@@ -1,12 +1,12 @@
 use super::error::{
     DividendError, DividendTask, FreeSharesError, FreeSharesTask, InterestError, InterestTask,
-    ManagementFeeError, ManagementFeeTask, OpenHoldingError, OpenHoldingTask, SplitError,
-    SplitTask, TransactionDraftError, TransactionDraftTask, WriteOffError, WriteOffTask,
+    OpenHoldingError, OpenHoldingTask, SplitError, SplitTask, TransactionDraftError,
+    TransactionDraftTask, WriteOffError, WriteOffTask,
 };
 use crate::context::account::{
     Account, AccountError, AccountServiceContract, AgentRecording, EnteredAmount, FractionEntry,
-    FractionOperation, FractionPart, FractionView, ManagementFeeRemoval, RecordingOp,
-    RecordingPreview, StockSplitPosition, TradeOp, Transaction, TransactionType, WriteOffReason,
+    FractionOperation, FractionPart, FractionView, RecordingOp, RecordingPreview,
+    StockSplitPosition, TradeOp, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
@@ -294,11 +294,8 @@ impl HoldingTransactionUseCase {
     /// Whether the account holds the asset today: a quantity above zero. A closed position
     /// keeps its holding at zero, and is not held.
     async fn holds(&self, account_id: &str, asset_id: &str) -> Result<bool, AccountError> {
-        Ok(self
-            .account_service
-            .get_holding_by_account_asset(account_id, asset_id)
-            .await?
-            .is_some_and(|holding| holding.is_active()))
+        crate::use_cases::transaction::shared::holds(&*self.account_service, account_id, asset_id)
+            .await
     }
 
     /// SPL-062 — checks a split draft without writing anything: the factor it would store,
@@ -1100,89 +1097,6 @@ impl HoldingTransactionUseCase {
             )
             .await
             .map_err(SplitError::Account)
-    }
-
-    /// Records a one-off management fee entered either as a percentage of the holding or
-    /// as the quantity the holding should hold after it — exactly one of the two
-    /// (FEE-021/028). Refused on an unknown account or asset, one not held and a Cash Asset
-    /// (FEE-011).
-    pub async fn record_management_fee_entry(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: String,
-        percent_micros: Option<i64>,
-        resulting_quantity_micros: Option<i64>,
-        note: Option<String>,
-    ) -> Result<Transaction, ManagementFeeError> {
-        self.ensure_management_fee_target(account_id, &asset_id)
-            .await?;
-        self.account_service
-            .record_management_fee_entry(
-                account_id,
-                asset_id,
-                date,
-                percent_micros,
-                resulting_quantity_micros,
-                note,
-            )
-            .await
-            .map_err(ManagementFeeError::Account)
-    }
-
-    /// What a one-off management fee entered by its resulting quantity would remove
-    /// (FEE-029); same guards and rejections as the recording, writes nothing.
-    pub async fn preview_management_fee(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: String,
-        resulting_quantity_micros: i64,
-    ) -> Result<ManagementFeeRemoval, ManagementFeeError> {
-        self.ensure_management_fee_target(account_id, &asset_id)
-            .await?;
-        self.account_service
-            .preview_management_fee(account_id, &asset_id, &date, resulting_quantity_micros)
-            .await
-            .map_err(ManagementFeeError::Account)
-    }
-
-    /// FEE-012 — the account exists, the asset exists and is not a Cash Asset, and the
-    /// asset is currently held (quantity > 0).
-    async fn ensure_management_fee_target(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-    ) -> Result<(), ManagementFeeError> {
-        self.account_service
-            .get_by_id(account_id)
-            .await?
-            .ok_or_else(|| AccountError::AccountNotFound {
-                account_id: account_id.to_string(),
-            })?
-            .ensure_not_archived()?;
-
-        let asset = self
-            .asset_service
-            .get_asset_by_id(asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, err = ?e, "management fee: get_asset_by_id failed");
-                AccountError::DatabaseError
-            })?;
-        match asset {
-            None => return Err(ManagementFeeTask::AssetNotFound.into()),
-            Some(a) if a.class == AssetClass::Cash => {
-                return Err(ManagementFeeTask::ManagementFeeOnCashAsset.into())
-            }
-            Some(_) => {}
-        }
-
-        if self.holds(account_id, asset_id).await? {
-            Ok(())
-        } else {
-            Err(ManagementFeeTask::AssetNotHeld.into())
-        }
     }
 
     /// Records an Interest credit on a held asset or the account's cash line

@@ -66,8 +66,10 @@
     "src-tauri/src/use_cases/transaction/holding_transaction/named_change.rs": 1,
     "src-tauri/src/use_cases/transaction/holding_transaction/named_fraction.rs": 6,
     "src-tauri/src/use_cases/transaction/holding_transaction/named_listing.rs": 3,
-    "src-tauri/src/use_cases/transaction/holding_transaction/named_recording.rs": 27,
-    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 29,
+    "src-tauri/src/use_cases/transaction/holding_transaction/named_recording.rs": 25,
+    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 27,
+    "src-tauri/src/use_cases/transaction/management_fee/named.rs": 2,
+    "src-tauri/src/use_cases/transaction/management_fee/orchestrator.rs": 2,
     "src-tauri/src/use_cases/transaction/shared/told.rs": 3,
     "src-tauri/src/use_cases/transfer/orchestrator.rs": 4
   },

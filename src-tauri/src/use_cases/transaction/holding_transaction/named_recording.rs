@@ -21,8 +21,8 @@ use super::named_change::change_fields;
 pub use super::named_change::{Change, ChangeAsked, CorrectionFields};
 
 use super::named_refusal::{
-    refusal_from_asset, refusal_from_dividend, refusal_from_interest, refusal_from_management_fee,
-    refusal_from_open, refusal_from_write_off,
+    refusal_from_asset, refusal_from_dividend, refusal_from_interest, refusal_from_open,
+    refusal_from_write_off,
 };
 pub(super) use super::named_refusal::{refusal_from_free_shares, refusal_from_split};
 use super::orchestrator::{HoldingTransactionUseCase, OpeningBalanceDraft, SplitSize};
@@ -156,23 +156,6 @@ pub struct InterestCredit {
     pub note: Option<String>,
 }
 
-/// A management fee as typed; exactly one of the two figures is given (FEE-021).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ManagementFee {
-    /// The account's name as typed.
-    pub account: String,
-    /// The charged asset's name or reference as typed.
-    pub asset: String,
-    /// The date, or `None` for today.
-    pub date: Option<String>,
-    /// The share of what is held removed (micro-percent, FEE-022).
-    pub percent: Option<i64>,
-    /// What the holding holds after the fee, on the stored scale (TRX-024, FEE-028).
-    pub resulting_quantity: Option<i64>,
-    /// Optional note.
-    pub note: Option<String>,
-}
-
 /// A price of an asset at a date, as typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PriceAt {
@@ -229,8 +212,6 @@ pub enum Recording {
     WriteOff(WriteOff),
     /// Interest credited to a holding or to the cash (INT-023, INT-024).
     Interest(InterestCredit),
-    /// A one-off management fee taken in units (FEE-022).
-    ManagementFee(ManagementFee),
 }
 
 /// A recording on a holding: what `Recording` holds besides cash and dividends.
@@ -859,7 +840,6 @@ impl HoldingTransactionUseCase {
             }
             Recording::WriteOff(write_off) => self.record_write_off_named(write_off, today).await,
             Recording::Interest(interest) => self.record_interest_named(interest, today).await,
-            Recording::ManagementFee(fee) => self.record_management_fee_named(fee, today).await,
         }
     }
 
@@ -1021,7 +1001,7 @@ impl HoldingTransactionUseCase {
                 .await
             }
             // AGT-066 — `preview_recording` does not preview interest or a fee (AGT-072).
-            Recording::Interest(_) | Recording::ManagementFee(_) => Err(Refusal {
+            Recording::Interest(_) => Err(Refusal {
                 code: "InvalidArguments".to_string(),
                 message: "interest and management fees are not previewed".to_string(),
             }),
@@ -1205,49 +1185,6 @@ impl HoldingTransactionUseCase {
             zero_cost: false,
         })
         .map_err(|error| refusal_from_interest(&error))
-    }
-
-    /// AGT-066 — a management fee: the account and the asset found by what was typed, the
-    /// fee recorded through the rules of the window, unless the holding's schedule already
-    /// generated the fee of its period (AGT-067).
-    async fn record_management_fee_named(
-        &self,
-        fee: ManagementFee,
-        today: &str,
-    ) -> Result<Recorded, Refusal> {
-        let found = self
-            .find_by_name(&fee.account, &fee.asset)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let date = fee.date.unwrap_or_else(|| today.to_string());
-        let generated = self
-            .account_service
-            .has_generated_fee_for_period(&found.account_id, &found.asset_id, &date)
-            .await
-            .map_err(|error| refusal_from_account(&error))?;
-        if generated {
-            return Err(Refusal {
-                code: "GeneratedFeeExists".to_string(),
-                message: "the holding's fee schedule already generated the fee of this period: ask to change that fee with request_change instead".to_string(),
-            });
-        }
-        self.record_management_fee_entry(
-            &found.account_id,
-            found.asset_id.clone(),
-            date,
-            fee.percent,
-            fee.resulting_quantity,
-            fee.note,
-        )
-        .await
-        .map(|transaction| Recorded {
-            transaction: Box::new(transaction),
-            account_name: found.account_name,
-            currency: found.currency,
-            asset_reference: Some(found.asset_reference),
-            zero_cost: false,
-        })
-        .map_err(|error| refusal_from_management_fee(&error))
     }
 
     /// AGT-065 — a write-off: the account and the asset found by what was typed, the

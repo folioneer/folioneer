@@ -27,6 +27,10 @@ impl AgentTools {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),
+            management_fee: Arc::new(ManagementFeeUseCase::new(
+                Arc::clone(&account_service),
+                Arc::clone(&asset_service),
+            )),
             transfer: Arc::new(TransferUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

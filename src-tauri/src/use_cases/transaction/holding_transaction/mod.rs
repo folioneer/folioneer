@@ -31,8 +31,8 @@ mod orchestrator;
 pub use api::*;
 pub use error::{
     DividendError, DividendTask, FreeSharesError, FreeSharesTask, InterestError, InterestTask,
-    ManagementFeeError, ManagementFeeTask, OpenHoldingError, OpenHoldingTask, SplitError,
-    SplitTask, TransactionDraftError, TransactionDraftTask, WriteOffError, WriteOffTask,
+    OpenHoldingError, OpenHoldingTask, SplitError, SplitTask, TransactionDraftError,
+    TransactionDraftTask, WriteOffError, WriteOffTask,
 };
 pub use figures_as_text::{figures_as_text, WHOLE_NUMBERS};
 pub use named_fraction::{FractionByName, RecordedLines};
@@ -42,7 +42,7 @@ pub use named_listing::{
 };
 pub use named_recording::{
     decimal, decimal_to_micro, AsShown, Change, ChangeAsked, Correction, CorrectionFields,
-    DividendAmount, FreeShares, InterestCredit, ManagementFee, PriceAt, RecordedPrice, Recording,
+    DividendAmount, FreeShares, InterestCredit, PriceAt, RecordedPrice, Recording,
     SessionRecordings, SessionRemoval, StockSplit, Target, Trade, TradeAmount, TypedTransaction,
     WriteOff,
 };

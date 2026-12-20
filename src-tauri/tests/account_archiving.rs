@@ -32,6 +32,7 @@ use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::{
     DraftKind, HoldingTransactionUseCase, TransactionDraft,
 };
+use folioneer_lib::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use folioneer_lib::use_cases::transfer::{
     CashTransferEntry, ReplacementError, TransferError, TransferFigures, TransferUseCase,
 };
@@ -51,6 +52,7 @@ struct Ctx {
     services: AppContainer,
     accounts: Arc<dyn AccountServiceContract>,
     recording: HoldingTransactionUseCase,
+    fees: ManagementFeeUseCase,
     cash: CashUseCase,
     transfer: TransferUseCase,
     profiles: Arc<ProfileService>,
@@ -92,6 +94,7 @@ async fn ctx() -> Ctx {
         .id;
     Ctx {
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        fees: ManagementFeeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         cash: CashUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         transfer: TransferUseCase::new(
             Arc::clone(&accounts),
@@ -701,7 +704,9 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "management fee",
-            said!(uc.record_management_fee_entry(&old, nowhere(), never(), None, None, None)),
+            said!(ctx
+                .fees
+                .record_management_fee_entry(&old, nowhere(), never(), None, None, None)),
         ),
         (
             "correction",
