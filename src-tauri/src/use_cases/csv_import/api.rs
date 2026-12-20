@@ -2,7 +2,8 @@
 #![allow(clippy::unreachable)]
 
 use super::error::{CsvImportError, CsvImportTask};
-use super::orchestrator::{CsvImportUseCase, ImportPreview};
+use super::orchestrator::CsvImportUseCase;
+use super::preview::ImportPreview;
 use crate::context::account_import::{FileRead, ImportMapperDraft, ReadingChoices};
 use crate::core::logger::BACKEND;
 use crate::shared::infrastructure::e2e_run::e2e_picked_file;

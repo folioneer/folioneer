@@ -11,11 +11,14 @@ mod api;
 mod error;
 /// Cross-BC orchestrator.
 mod orchestrator;
+/// What the preview shows of each row and of the file.
+mod preview;
 
 #[cfg(feature = "app")]
 pub use api::*;
 pub use error::{CsvImportError, CsvImportTask};
-pub use orchestrator::{
-    CsvImportUseCase, DepositsNeeded, ImportPreview, MatchableAsset, PreviewCounts, PreviewRow,
-    RowReason, RowStatus, UnknownAssetRows,
+pub use orchestrator::CsvImportUseCase;
+pub use preview::{
+    DepositsNeeded, ImportPreview, MatchableAsset, PreviewCounts, PreviewRow, RowReason, RowStatus,
+    UnknownAssetRows,
 };
