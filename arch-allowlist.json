@@ -76,7 +76,8 @@
     "src-tauri/src/use_cases/holding_transaction/orchestrator.rs": 5,
     "src-tauri/src/use_cases/scheduled_fetch/orchestrator.rs": 1,
     "src-tauri/src/use_cases/shared/global_performance.rs": 1,
-    "src-tauri/src/use_cases/shared/performance.rs": 4,
+    "src-tauri/src/use_cases/shared/performance.rs": 2,
+    "src-tauri/src/use_cases/shared/performance_periods.rs": 2,
     "src-tauri/src/use_cases/shared/valuation.rs": 3
   }
 }
