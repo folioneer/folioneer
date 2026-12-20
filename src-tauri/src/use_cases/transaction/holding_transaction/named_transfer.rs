@@ -1,6 +1,8 @@
-use super::named_recording::{refusal_from_lookup, Change, Refusal};
-use super::orchestrator::{HoldingTransactionUseCase, NamedTarget};
+use super::named_recording::Change;
+use super::orchestrator::HoldingTransactionUseCase;
 use crate::context::account::{Account, WriteOffReason};
+use crate::use_cases::transaction::shared::NamedTarget;
+use crate::use_cases::transaction::shared::{refusal_from_lookup, Refusal};
 
 /// AGT-055 — refuses a change given an argument its transaction does not take: `taken`, beyond
 /// its date and its note.

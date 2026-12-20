@@ -53,11 +53,6 @@
     "src-tauri/src/use_cases/csv_import/preview.rs": 1,
     "src-tauri/src/use_cases/data_export/format.rs": 1,
     "src-tauri/src/use_cases/data_export/orchestrator.rs": 1,
-    "src-tauri/src/use_cases/transaction/holding_transaction/named_change.rs": 1,
-    "src-tauri/src/use_cases/transaction/holding_transaction/named_fraction.rs": 6,
-    "src-tauri/src/use_cases/transaction/holding_transaction/named_listing.rs": 3,
-    "src-tauri/src/use_cases/transaction/holding_transaction/named_recording.rs": 33,
-    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 31,
     "src-tauri/src/use_cases/price_freshness/orchestrator.rs": 1,
     "src-tauri/src/use_cases/rate_history_backfill/orchestrator.rs": 1,
     "src-tauri/src/use_cases/scheduled_fetch/repository.rs": 4,
@@ -66,6 +61,12 @@
     "src-tauri/src/use_cases/shared/performance.rs": 1,
     "src-tauri/src/use_cases/shared/price_movement.rs": 1,
     "src-tauri/src/use_cases/shared/unrecorded_split.rs": 1,
+    "src-tauri/src/use_cases/transaction/holding_transaction/named_change.rs": 1,
+    "src-tauri/src/use_cases/transaction/holding_transaction/named_fraction.rs": 6,
+    "src-tauri/src/use_cases/transaction/holding_transaction/named_listing.rs": 3,
+    "src-tauri/src/use_cases/transaction/holding_transaction/named_recording.rs": 30,
+    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 31,
+    "src-tauri/src/use_cases/transaction/shared/told.rs": 3,
     "src-tauri/src/use_cases/transfer/orchestrator.rs": 4
   },
   "argument_allowances": {
@@ -78,11 +79,11 @@
     "src-tauri/src/context/account/service/transfer_replacement.rs": 2,
     "src-tauri/src/context/asset/domain/asset.rs": 4,
     "src-tauri/src/use_cases/account_creation/orchestrator.rs": 1,
-    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 5,
     "src-tauri/src/use_cases/scheduled_fetch/orchestrator.rs": 1,
     "src-tauri/src/use_cases/shared/global_performance.rs": 1,
     "src-tauri/src/use_cases/shared/performance.rs": 2,
     "src-tauri/src/use_cases/shared/performance_periods.rs": 2,
-    "src-tauri/src/use_cases/shared/valuation.rs": 3
+    "src-tauri/src/use_cases/shared/valuation.rs": 3,
+    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 5
   }
 }

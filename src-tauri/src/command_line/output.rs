@@ -3,7 +3,8 @@
 use serde_json::json;
 
 use crate::context::account::{Transaction, TransactionType, TransactionView};
-use crate::use_cases::transaction::holding_transaction::{decimal, figures_as_text, Refusal};
+use crate::use_cases::transaction::holding_transaction::{decimal, figures_as_text};
+use crate::use_cases::transaction::shared::Refusal;
 
 use super::orchestrator::{verb, AssetRow, Listing, Outcome};
 

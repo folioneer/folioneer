@@ -1,11 +1,12 @@
 //! What an agent changes of a transaction: the arguments its type takes, and what the
 //! window's correction is given for them (AGT-050, AGT-087).
 
-use super::named_recording::{Correction, Refusal, TypedTransaction};
-use super::named_refusal::refusal_from_account;
+use super::named_recording::{Correction, TypedTransaction};
 use super::named_transfer::ensure_taken;
 use super::orchestrator::SplitSize;
 use crate::context::account::{Transaction, TransactionType, WriteOffReason};
+use crate::use_cases::transaction::shared::refusal_from_account;
+use crate::use_cases::transaction::shared::Refusal;
 
 /// What an agent asks to change of a transaction the owner typed (AGT-087): what is given
 /// replaces what is stored, the rest stays. Which of these a transaction takes depends on its

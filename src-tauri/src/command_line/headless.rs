@@ -10,8 +10,9 @@ use crate::shared::infrastructure::window_lock::WindowLock;
 
 use super::args::{parse, Command, Invocation, Listed, Writing};
 use super::help::help;
-use super::orchestrator::{CommandRunner, Refusal};
+use super::orchestrator::CommandRunner;
 use super::output::{refused, render, Printed, RECORDED, WRONG_USAGE};
+use crate::use_cases::transaction::shared::Refusal;
 
 /// Reads the arguments after the program name, runs the command against the data folder,
 /// and returns what to print with the exit code. `program` is the name the user typed it

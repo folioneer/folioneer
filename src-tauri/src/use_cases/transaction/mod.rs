@@ -3,3 +3,5 @@
 
 /// Holding transaction: unified cross-BC orchestrators for buy/sell/correct/cancel/open (TRX, SEL, CSH).
 pub mod holding_transaction;
+/// What the theme's use cases share.
+pub mod shared;

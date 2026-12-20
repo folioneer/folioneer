@@ -79,15 +79,7 @@ impl AgentTools {
             .preview_cash_transfer_on_accounts(&sending.account_id, &receiving.account_id, entry)
             .await
             .map_err(|error| refusal_from_transfer(&error))?;
-        previewed_on_both(
-            &self.recorder,
-            previewed,
-            &sending,
-            &receiving,
-            &date,
-            false,
-        )
-        .await
+        previewed_on_both(self, previewed, &sending, &receiving, &date, false).await
     }
 
     /// AGT-065G — corrects both sides of the cash transfer `transfer_id` (TRF-074): what
@@ -131,7 +123,7 @@ impl AgentTools {
             .preview_cash_transfer_correction_on_accounts(transfer_id, entry)
             .await
             .map_err(|error| refusal_from_transfer(&error))?;
-        previewed_on_both(&self.recorder, previewed, &sending, &receiving, &date, true).await
+        previewed_on_both(self, previewed, &sending, &receiving, &date, true).await
     }
 
     /// The cash transfer `transfer_id` with what `change` gives in place of what is recorded,

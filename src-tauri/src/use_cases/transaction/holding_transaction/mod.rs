@@ -26,16 +26,13 @@ mod named_refusal;
 mod named_transfer;
 /// Cross-BC orchestrator (one struct, one method per operation).
 mod orchestrator;
-/// Shared helpers used by the orchestrator.
-mod shared;
 
 #[cfg(feature = "app")]
 pub use api::*;
 pub use error::{
     DividendError, DividendTask, FreeSharesError, FreeSharesTask, InterestError, InterestTask,
-    ManagementFeeError, ManagementFeeTask, NameLookupError, OpenHoldingError, OpenHoldingTask,
-    SplitError, SplitTask, TransactionDraftError, TransactionDraftTask, WriteOffError,
-    WriteOffTask,
+    ManagementFeeError, ManagementFeeTask, OpenHoldingError, OpenHoldingTask, SplitError,
+    SplitTask, TransactionDraftError, TransactionDraftTask, WriteOffError, WriteOffTask,
 };
 pub use figures_as_text::{figures_as_text, WHOLE_NUMBERS};
 pub use named_fraction::{FractionByName, RecordedLines};
@@ -44,14 +41,13 @@ pub use named_listing::{
     TransactionsAsked, PRICES_PER_PAGE, TRANSACTIONS_PER_PAGE,
 };
 pub use named_recording::{
-    code_of, decimal, decimal_to_micro, refusal_from_account, AccountAsOf, AsShown, CashAmount,
-    Change, ChangeAsked, Correction, CorrectionFields, DividendAmount, FreeShares, HeldAsOf,
-    InterestCredit, ManagementFee, Previewed, PriceAt, Recorded, RecordedPrice, Recording, Refusal,
-    SessionRecordings, SessionRemoval, StockSplit, Target, Trade, TradeAmount, TypedTransaction,
-    WriteOff,
+    decimal, decimal_to_micro, AsShown, CashAmount, Change, ChangeAsked, Correction,
+    CorrectionFields, DividendAmount, FreeShares, InterestCredit, ManagementFee, PriceAt,
+    RecordedPrice, Recording, SessionRecordings, SessionRemoval, StockSplit, Target, Trade,
+    TradeAmount, TypedTransaction, WriteOff,
 };
 pub use named_transfer::ensure_taken;
 pub use orchestrator::{
-    DraftKind, HoldingTransactionUseCase, NamedTarget, OpeningBalanceDraft, OpeningBalancePreview,
-    SplitSize, StockSplitDraft, StockSplitPreview, TransactionDraft, TransactionPreview,
+    DraftKind, HoldingTransactionUseCase, OpeningBalanceDraft, OpeningBalancePreview, SplitSize,
+    StockSplitDraft, StockSplitPreview, TransactionDraft, TransactionPreview,
 };
