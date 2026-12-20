@@ -10,7 +10,9 @@ import { DateField } from "@/ui/components/field/DateField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { TextField } from "@/ui/components/field/TextField";
+import { FormProblem } from "@/ui/components/modal/FormProblem";
 import { sortedByName } from "@/ui/format/choiceOptions";
+import { messageText } from "@/ui/format/i18n";
 import { useAddTransaction } from "../add_transaction/useAddTransaction";
 import { useNonCashAssets } from "../shared/useNonCashAssets";
 
@@ -48,6 +50,8 @@ export function AddTransactionPage() {
     showExchangeRate,
     totalAmountDisplay,
     error,
+    fieldErrors,
+    problemHint,
     isSubmitting,
     isFormValid,
     handleChange,
@@ -116,6 +120,7 @@ export function AddTransactionPage() {
                 value={formData.accountId}
                 onChange={(e) => handleChange("accountId", e.target.value)}
                 options={[{ label: `— ${t("action.select")} —`, value: "" }, ...accountOptions]}
+                error={messageText(t, fieldErrors.account)}
                 required
               />
             )}
@@ -138,6 +143,7 @@ export function AddTransactionPage() {
                 idKey="id"
                 value={formData.assetId}
                 onChange={(id) => handleChange("assetId", id)}
+                error={messageText(t, fieldErrors.asset)}
                 searchKeys={["name", "reference"]}
                 placeholder={t("transaction.form_asset_placeholder")}
                 onCreateNew={handleCreateNewAsset}
@@ -152,6 +158,7 @@ export function AddTransactionPage() {
               value={formData.date}
               onChange={(e) => handleChange("date", e.target.value)}
               required
+              error={messageText(t, fieldErrors.date)}
             />
 
             {/* Quantity + Unit Price */}
@@ -163,6 +170,7 @@ export function AddTransactionPage() {
                 onValueChange={(v) => handleChange("quantity", v)}
                 placeholder={t("transaction.form_quantity_placeholder")}
                 required
+                error={messageText(t, fieldErrors.quantity)}
               />
               <CalcField
                 id="trx-unit-price"
@@ -171,6 +179,7 @@ export function AddTransactionPage() {
                 onValueChange={(v) => handleChange("unitPrice", v)}
                 placeholder={t("transaction.form_unit_price_placeholder")}
                 required
+                error={messageText(t, fieldErrors.unitPrice)}
               />
             </div>
 
@@ -182,6 +191,7 @@ export function AddTransactionPage() {
                 value={formData.exchangeRate}
                 onValueChange={(v) => handleChange("exchangeRate", v)}
                 placeholder={t("transaction.form_exchange_rate_placeholder")}
+                error={messageText(t, fieldErrors.exchangeRate)}
               />
             )}
 
@@ -193,6 +203,7 @@ export function AddTransactionPage() {
                 value={formData.fees}
                 onValueChange={(v) => handleChange("fees", v)}
                 placeholder={t("transaction.form_fees_placeholder")}
+                error={messageText(t, fieldErrors.fees)}
               />
               <TextField
                 id="trx-total"
@@ -213,17 +224,17 @@ export function AddTransactionPage() {
               onChange={(e) => handleChange("note", e.target.value)}
               placeholder={t("transaction.form_note_placeholder")}
             />
-
-            {error && (
-              <p role="alert" className="text-sm text-m3-error">
-                {t(error.key, error.vars)}
-              </p>
-            )}
           </form>
         </div>
 
         {/* Footer actions */}
-        <div className="px-6 py-4 bg-m3-surface-container-high flex justify-end gap-2">
+        <div className="px-6 py-4 bg-m3-surface-container-high flex items-center justify-end gap-2">
+          {/* TRX-067 — why saving is not possible: beside the actions, always in view */}
+          <FormProblem
+            idPrefix="trx"
+            error={messageText(t, error)}
+            hint={messageText(t, problemHint)}
+          />
           <Button
             id="trx-page-cancel"
             variant="secondary"

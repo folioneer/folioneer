@@ -35,6 +35,8 @@ vi.mock("../add_transaction/useAddTransaction", () => ({
     showExchangeRate: false,
     totalAmountDisplay: "",
     error: null,
+    fieldErrors: {},
+    problemHint: null,
     isSubmitting: false,
     isFormValid: false,
     handleChange: vi.fn(),
