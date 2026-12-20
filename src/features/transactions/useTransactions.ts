@@ -3,7 +3,7 @@ import type { BuyHoldingDTO, SellHoldingDTO, Transaction } from "@/bindings";
 import { logger } from "@/lib/logger";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "./gateway";
-import { transactionMutationErrorToI18n } from "./shared/presenter";
+import { transactionMutationErrorToI18n } from "./shared/transactionErrors";
 import type { CorrectTransactionFields } from "./shared/types";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
