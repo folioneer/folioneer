@@ -12,7 +12,6 @@ import { Button } from "@/ui/components/button/Button";
 import { FAB } from "@/ui/components/fab/FAB";
 import { AccountImportModal } from "../account_import/AccountImportModal";
 import { BuyTransactionModal } from "../buy_transaction/BuyTransactionModal";
-import { DepositTransactionModal } from "../deposit_transaction/DepositTransactionModal";
 import { DividendTransactionModal } from "../dividend_transaction/DividendTransactionModal";
 import { FreeSharesModal } from "../free_shares_transaction/FreeSharesModal";
 import { InterestModal } from "../interest_transaction/InterestModal";
@@ -22,8 +21,8 @@ import { PriceHistoryModal } from "../price_history/PriceHistoryModal";
 import { SellTransactionModal } from "../sell_transaction/SellTransactionModal";
 import { PINNED_ACTIONS_HEADER, PINNED_ASSET_HEADER } from "../shared/pinnedColumns";
 import { performanceColumnKey } from "../shared/presenter";
-import { WithdrawalTransactionModal } from "../withdrawal_transaction/WithdrawalTransactionModal";
 import { AccountDetailsHeader } from "./AccountDetailsHeader";
+import { CashActionForms } from "./CashActionForms";
 import { ClosedHoldingRow } from "./ClosedHoldingRow";
 import { HoldingActionForms } from "./HoldingActionForms";
 import { HoldingRow } from "./HoldingRow";
@@ -353,31 +352,7 @@ export function AccountDetailsView() {
         onSubmitSuccess={view.handleOpenBalanceSuccess}
       />
 
-      {/* CSH-022 — Deposit modal. Mounted only while open so the hook re-seeds the
-          date from the stored last-operation date on every open (matches the
-          buy/sell/dividend modals). */}
-      {view.depositOpen && (
-        <DepositTransactionModal
-          isOpen
-          onClose={view.handleDepositClose}
-          accountId={accountId}
-          accountName={view.summary?.accountName ?? ""}
-          accountCurrency={view.accountCurrency}
-          onSubmitSuccess={view.handleDepositSuccess}
-        />
-      )}
-
-      {/* CSH-032 — Withdrawal modal. Mounted only while open (see deposit note). */}
-      {view.withdrawalOpen && (
-        <WithdrawalTransactionModal
-          isOpen
-          onClose={view.handleWithdrawalClose}
-          accountId={accountId}
-          accountName={view.summary?.accountName ?? ""}
-          accountCurrency={view.accountCurrency}
-          onSubmitSuccess={view.handleWithdrawalSuccess}
-        />
-      )}
+      <CashActionForms accountId={accountId} view={view} />
 
       {/* #864's mock, #734's mock — Dividend modal (paying asset chosen inside) */}
       {view.dividendOpen && (
