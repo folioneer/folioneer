@@ -284,6 +284,21 @@ describe("TransactionTable", () => {
   // AGT-045 — the journal says which agent session recorded a row, and nothing for a row
   // the owner typed; the per-asset list has no such column.
   // IMP-054 — an added deposit shows its chip, with its hint.
+  // #1226's mock — in the journal, a note reads on a line of its own, whatever the type.
+  it("shows a transaction's note under it, over every column, in the journal only", () => {
+    const rows = [row({ id: "noted", note: "Custody fees" }), row({ id: "bare" })];
+    const { rerender } = render(
+      <TransactionTable rows={rows} {...baseProps} cashStatement showAssetColumn />,
+    );
+    const note = document.querySelector<HTMLTableCellElement>("#txl-note-noted");
+    expect(note).toHaveTextContent("Custody fees");
+    expect(note?.colSpan).toBe(document.querySelectorAll("thead th").length);
+    expect(document.querySelector("#txl-note-bare")).toBeNull();
+
+    rerender(<TransactionTable rows={rows} {...baseProps} />);
+    expect(document.querySelector("#txl-note-noted")).toBeNull();
+  });
+
   it("marks an added deposit in the journal", () => {
     render(
       <TransactionTable

@@ -120,7 +120,7 @@ impl Account {
     /// history, queues the `TransactionInserted` change, and replays the cash
     /// holding (CSH-012 — credits the account's always-present Cash Holding).
     ///
-    /// Returns a `Result` for signature symmetry with `apply_withdrawal`, but
+    /// Returns a `Result` for signature symmetry with `apply_cash_debit`, but
     /// the only failure path (`replay_cash_holding` raising `InsufficientCash`)
     /// is unreachable for a Deposit: deposits only add to the running balance,
     /// so back-dating one cannot create an interim shortfall.
@@ -132,13 +132,10 @@ impl Account {
         Ok(tx)
     }
 
-    /// Aggregate-root method: applies a pre-built Withdrawal transaction to
-    /// this account (CSH-032). The transaction must have been built via
-    /// `Transaction::new_withdrawal`. The cash replay judges it on its date
-    /// (CSH-031, CSH-082); a rejected transaction is never left in
-    /// `self.transactions`. Withdrawals debit the account's always-present Cash
-    /// Holding (CSH-012).
-    pub fn apply_withdrawal(&mut self, tx: Transaction) -> StdResult<Transaction, AccountError> {
+    /// Applies a pre-built transaction that takes cash out — a Withdrawal (CSH-032), an
+    /// Account Fee (AFE-020). The cash replay judges it on its date (CSH-031, CSH-082); a
+    /// rejected transaction is never left in `self.transactions`.
+    pub fn apply_cash_debit(&mut self, tx: Transaction) -> StdResult<Transaction, AccountError> {
         self.transactions.push(tx.clone());
         self.pending_changes
             .push(AccountChange::TransactionInserted(tx.clone()));
@@ -292,7 +289,7 @@ impl Account {
     }
 
     /// The cash a transaction moves on the account's cash line: Deposit / Sell / Dividend
-    /// bring in their total, Withdrawal / Purchase take out theirs, a cash transfer's sides
+    /// bring in their total, Withdrawal / Account Fee / Purchase take out theirs, a cash transfer's sides
     /// bring in and take out theirs (TRF-073), interest on the cash line brings in its
     /// quantity (INT-023); every other type moves no cash (SPL-010).
     pub(crate) fn cash_effect(transaction: &Transaction) -> CashEffect {
@@ -303,9 +300,9 @@ impl Account {
             | TransactionType::Fraction
             | TransactionType::Dividend
             | TransactionType::ShareExchangeCash => CashEffect::In(transaction.total_amount),
-            TransactionType::Withdrawal | TransactionType::Purchase => {
-                CashEffect::Out(transaction.total_amount)
-            }
+            TransactionType::Withdrawal
+            | TransactionType::AccountFee
+            | TransactionType::Purchase => CashEffect::Out(transaction.total_amount),
             // TRF-073 — a cash transfer in is a credit and a cash transfer out a debit; a
             // transfer of any other asset moves no cash (TRF-020).
             TransactionType::TransferIn if transaction.is_cash_transfer_side() => {
@@ -393,6 +390,6 @@ impl Account {
         let tx =
             Transaction::new_withdrawal(self.id.clone(), self.cash_asset_id(), date, amount, note)
                 .expect("test transaction inputs must be valid");
-        self.apply_withdrawal(tx)
+        self.apply_cash_debit(tx)
     }
 }

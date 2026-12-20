@@ -485,7 +485,7 @@ export function useAccountDetailsView(accountId: string) {
     holdingNoteTarget,
     lotsTarget,
     showsLots,
-    // Deposit and withdrawal forms
+    // Deposit, withdrawal and account fee forms
     ...cashActions,
     // Handlers
     handleAddTransaction,

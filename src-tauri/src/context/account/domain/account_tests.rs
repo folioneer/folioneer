@@ -2108,7 +2108,7 @@ fn imp_035a_a_day_tried_with_the_cash_aside_is_undone_when_refused() {
     .expect("withdrawal");
 
     let tried: StdResult<(), bool> = acc.attempt_cash_aside(|account| {
-        let taken = account.apply_withdrawal(withdrawal).is_ok();
+        let taken = account.apply_cash_debit(withdrawal).is_ok();
         let short = account.cash_shortfall(&[]).is_some();
         let covered = account
             .cash_shortfall(&[account.transactions[transactions].id.clone()])
@@ -2136,7 +2136,7 @@ fn day_debits(acc: &mut Account, amounts: &[(i64, bool)]) -> Vec<DayDebit> {
                     None,
                 )
                 .unwrap();
-                let taken = account.apply_withdrawal(withdrawal).unwrap();
+                let taken = account.apply_cash_debit(withdrawal).unwrap();
                 DayDebit {
                     id: taken.id,
                     amount: *amount,
@@ -2787,7 +2787,7 @@ fn csh_051_sell_delete_replays_cash_holding() {
     );
 }
 
-// --- apply_deposit / apply_withdrawal aggregate-method tests ---
+// --- apply_deposit / apply_cash_debit aggregate-method tests ---
 // These cover the new aggregate-level entry points directly. CSH-021/CSH-031
 // (AmountNotPositive) cases stay in the record_* wrapper tests since that
 // framing lives in the wrapper, not in apply_*.
@@ -2815,11 +2815,11 @@ fn apply_deposit_pushes_tx_and_replays_cash_holding() {
         .any(|c| matches!(c, AccountChange::TransactionInserted(_))));
 }
 
-// CSH-080 — apply_withdrawal rejects when current cash balance is below the
+// CSH-080 — apply_cash_debit rejects when current cash balance is below the
 // requested amount, and the rejected transaction is NOT left in
 // self.transactions (eligibility runs before any mutation).
 #[test]
-fn apply_withdrawal_rejects_when_insufficient_cash() {
+fn apply_cash_debit_rejects_when_insufficient_cash() {
     let mut acc = base_account();
     // No deposit → cash balance is 0.
     let tx = Transaction::new_withdrawal(
@@ -2830,7 +2830,7 @@ fn apply_withdrawal_rejects_when_insufficient_cash() {
         None,
     )
     .unwrap();
-    let err = acc.apply_withdrawal(tx).unwrap_err();
+    let err = acc.apply_cash_debit(tx).unwrap_err();
     assert!(
         matches!(
             err,
@@ -2844,10 +2844,10 @@ fn apply_withdrawal_rejects_when_insufficient_cash() {
     assert!(acc.transactions.is_empty(), "rejected tx must not be kept");
 }
 
-// CSH-080 — apply_withdrawal succeeds when balance >= requested amount and
+// CSH-080 — apply_cash_debit succeeds when balance >= requested amount and
 // the new running balance is reflected by the cash holding.
 #[test]
-fn apply_withdrawal_succeeds_when_balance_sufficient() {
+fn apply_cash_debit_succeeds_when_balance_sufficient() {
     let mut acc = cash_seeded_account();
     let before = acc.cash_holding_quantity();
     let tx = Transaction::new_withdrawal(
@@ -2858,7 +2858,7 @@ fn apply_withdrawal_succeeds_when_balance_sufficient() {
         None,
     )
     .unwrap();
-    acc.apply_withdrawal(tx).unwrap();
+    acc.apply_cash_debit(tx).unwrap();
     assert_eq!(acc.cash_holding_quantity(), before - micro(200));
 }
 
@@ -4416,19 +4416,19 @@ fn int_040_correct_interest_transaction_updates_holding() {
     );
 }
 
-// CSH-080 — apply_withdrawal rolls back the pushed tx + pending_change when
+// CSH-080 — apply_cash_debit rolls back the pushed tx + pending_change when
 // the chronological replay catches an interim shortfall the eager guard
 // cannot see (back-dated withdrawal between two deposits: current balance
 // covers it but the interim running balance at the back-dated date does not).
 #[test]
-fn apply_withdrawal_rolls_back_when_replay_overdraws_backdated() {
+fn apply_cash_debit_rolls_back_when_replay_overdraws_backdated() {
     let mut acc = base_account();
     acc.record_deposit("2026-01-01".to_string(), micro(100), None)
         .unwrap();
     acc.record_deposit("2026-03-01".to_string(), micro(200), None)
         .unwrap();
     // Current balance is 300 (>= 150) so the eager guard inside
-    // apply_withdrawal passes; replay catches the back-dated shortfall
+    // apply_cash_debit passes; replay catches the back-dated shortfall
     // (100 < 150 at 2026-02-01, between the two deposits).
     let txs_before = acc.transactions.len();
     let changes_before = acc.pending_changes.len();
@@ -4441,7 +4441,7 @@ fn apply_withdrawal_rolls_back_when_replay_overdraws_backdated() {
     )
     .unwrap();
 
-    let err = acc.apply_withdrawal(tx).unwrap_err();
+    let err = acc.apply_cash_debit(tx).unwrap_err();
 
     assert!(
         matches!(

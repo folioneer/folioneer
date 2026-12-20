@@ -30,7 +30,7 @@ impl AccountService {
     ///
     /// Application-layer composition mirroring `record_deposit`. Raises
     /// `InsufficientCash` (CSH-080) when the cash does not cover it on its date or leaves a
-    /// later day short (CSH-031, CSH-082) — the replay inside `Account::apply_withdrawal`
+    /// later day short (CSH-031, CSH-082) — the replay inside `Account::apply_cash_debit`
     /// judges it.
     pub async fn record_withdrawal(
         &self,

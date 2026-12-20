@@ -1,11 +1,12 @@
 import { Bot, FilePlus, Pencil, Trash2 } from "lucide-react";
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { SortIcon } from "@/ui/components/SortIcon";
 import { formatIsoDateNumeric, formatIsoDateTime } from "@/ui/format/date";
 import { type TransactionRowViewModel, transactionTypeKey } from "../shared/presenter";
-import { ShareExchangeLine, TransferLine } from "./TransactionLines";
+import { NoteRow, ShareExchangeLine, TransferLine } from "./TransactionLines";
 
 interface TransactionTableProps {
   /** Already-sorted rows to render. */
@@ -48,12 +49,16 @@ export function TransactionTable({
   const demoOpen = useAppStore(selectDemoOpen);
   const readOnly = demoOpen || accountReadOnly;
 
+  const columnCount = 7 + (showAssetColumn ? 1 : 0) + (cashStatement ? 4 : 1) + (readOnly ? 0 : 1);
+
   return (
     <div className="m3-table-container flex-1">
       <table className="w-full border-collapse">
         <thead className="sticky top-0 bg-m3-surface-container z-10">
           <tr>
-            <th className="m3-th">{t("transaction.column_type")}</th>
+            <th className={cashStatement ? "m3-th min-w-48" : "m3-th"}>
+              {t("transaction.column_type")}
+            </th>
             {showAssetColumn && <th className="m3-th">{t("transaction.column_asset")}</th>}
             <th className="m3-th">
               <button
@@ -100,146 +105,154 @@ export function TransactionTable({
             // SHX-020A — a spin-off's given side has no quantity and no unit price.
             const spinOffGiven =
               row.shareExchangeSpinOff === true && row.type === "ShareExchangeGiven";
+            // #1226's mock — in the journal, the note reads on a line of its own.
+            const note = cashStatement ? row.note : null;
             const moneyDash = (
               <span className="text-m3-on-surface-variant">
                 {t("account_details.pnl_placeholder")}
               </span>
             );
             return (
-              <tr
-                key={row.id}
-                id={`txl-row-${row.id}`}
-                className="m3-tr"
-                // #972 — a double-click opens the row's correction, as its pencil does; one on a
-                // control inside the row (the transfer's account, an action) keeps its own.
-                onDoubleClick={(e) => {
-                  if (readOnly || (e.target as Element).closest("button, a")) return;
-                  onEditTransaction(row.id);
-                }}
-              >
-                <td id={`txl-type-${row.id}`} className="m3-td">
-                  {t(transactionTypeKey(row))}
-                  {/* WOF-057 — a write-off reads with its reason */}
-                  {row.writeOffReason && ` · ${t(`write_off.short_reason_${row.writeOffReason}`)}`}
-                  <TransferLine row={row} onOpenAccount={onOpenAccount} />
-                  <ShareExchangeLine row={row} />
-                </td>
-                {showAssetColumn && (
-                  <td id={`txl-asset-${row.id}`} className="m3-td">
-                    {row.assetName}
+              <Fragment key={row.id}>
+                <tr
+                  id={`txl-row-${row.id}`}
+                  className={note ? "m3-tr border-b-0" : "m3-tr"}
+                  // #972 — a double-click opens the row's correction, as its pencil does; one on a
+                  // control inside the row (the transfer's account, an action) keeps its own.
+                  onDoubleClick={(e) => {
+                    if (readOnly || (e.target as Element).closest("button, a")) return;
+                    onEditTransaction(row.id);
+                  }}
+                >
+                  <td id={`txl-type-${row.id}`} className="m3-td">
+                    {t(transactionTypeKey(row))}
+                    {/* WOF-057 — a write-off reads with its reason */}
+                    {row.writeOffReason &&
+                      ` · ${t(`write_off.short_reason_${row.writeOffReason}`)}`}
+                    <TransferLine row={row} onOpenAccount={onOpenAccount} />
+                    <ShareExchangeLine row={row} />
                   </td>
-                )}
-                <td className="m3-td tabular-nums">
-                  {formatIsoDateNumeric(row.date, i18n.language)}
-                </td>
-                <td id={`txl-qty-${row.id}`} className="m3-td text-right tabular-nums">
-                  {spinOffGiven ? moneyDash : row.quantity}
-                </td>
-                <td id={`txl-unit-price-${row.id}`} className="m3-td text-right tabular-nums">
-                  {isQuantityOnly || spinOffGiven ? moneyDash : row.unitPrice}
-                </td>
-                <td className="m3-td text-right tabular-nums">{row.exchangeRate}</td>
-                <td className="m3-td text-right tabular-nums">{row.fees}</td>
-                {cashStatement ? (
-                  <>
-                    {/* cashOut/cashIn use `||` — an empty string means "no cash this
+                  {showAssetColumn && (
+                    <td id={`txl-asset-${row.id}`} className="m3-td">
+                      {row.assetName}
+                    </td>
+                  )}
+                  <td className="m3-td tabular-nums">
+                    {formatIsoDateNumeric(row.date, i18n.language)}
+                  </td>
+                  <td id={`txl-qty-${row.id}`} className="m3-td text-right tabular-nums">
+                    {spinOffGiven ? moneyDash : row.quantity}
+                  </td>
+                  <td id={`txl-unit-price-${row.id}`} className="m3-td text-right tabular-nums">
+                    {isQuantityOnly || spinOffGiven ? moneyDash : row.unitPrice}
+                  </td>
+                  <td className="m3-td text-right tabular-nums">{row.exchangeRate}</td>
+                  <td className="m3-td text-right tabular-nums">{row.fees}</td>
+                  {cashStatement ? (
+                    <>
+                      {/* cashOut/cashIn use `||` — an empty string means "no cash this
                         side", so it falls back to the placeholder; `balance` uses `??`
                         because "0" is a meaningful value that must still render. */}
+                      <td
+                        id={`txl-cash-out-${row.id}`}
+                        className="m3-td text-right tabular-nums text-m3-debit"
+                      >
+                        {row.cashOut || moneyDash}
+                      </td>
+                      <td
+                        id={`txl-cash-in-${row.id}`}
+                        className="m3-td text-right tabular-nums text-m3-credit"
+                      >
+                        {row.cashIn || moneyDash}
+                      </td>
+                      <td
+                        id={`txl-balance-${row.id}`}
+                        className="m3-td text-right tabular-nums font-medium"
+                      >
+                        {row.balance ?? moneyDash}
+                      </td>
+                    </>
+                  ) : (
                     <td
-                      id={`txl-cash-out-${row.id}`}
-                      className="m3-td text-right tabular-nums text-m3-debit"
-                    >
-                      {row.cashOut || moneyDash}
-                    </td>
-                    <td
-                      id={`txl-cash-in-${row.id}`}
-                      className="m3-td text-right tabular-nums text-m3-credit"
-                    >
-                      {row.cashIn || moneyDash}
-                    </td>
-                    <td
-                      id={`txl-balance-${row.id}`}
+                      id={`txl-total-${row.id}`}
                       className="m3-td text-right tabular-nums font-medium"
                     >
-                      {row.balance ?? moneyDash}
+                      {isQuantityOnly ? moneyDash : row.totalAmount}
                     </td>
-                  </>
-                ) : (
-                  <td
-                    id={`txl-total-${row.id}`}
-                    className="m3-td text-right tabular-nums font-medium"
-                  >
-                    {isQuantityOnly ? moneyDash : row.totalAmount}
-                  </td>
-                )}
-                {/* SEL-041 — Realized P&L column (SEL-043: zero/null shown as placeholder) */}
-                <td className="m3-td text-right tabular-nums">
-                  {row.realizedPnlRaw != null && row.realizedPnlRaw !== 0 ? (
-                    <span className={row.realizedPnlRaw > 0 ? "text-m3-gain" : "text-m3-loss"}>
-                      {row.realizedPnl}
-                    </span>
-                  ) : (
-                    <span className="text-m3-on-surface-variant">
-                      {t("account_details.pnl_placeholder")}
-                    </span>
                   )}
-                </td>
-                {/* AGT-045 — which agent session recorded the row; empty for the owner's own */}
-                {cashStatement && (
-                  <td id={`txl-recorded-by-${row.id}`} className="m3-td">
-                    {/* IMP-054 — a deposit an account import added */}
-                    {row.addedDeposit && (
-                      <span
-                        id={`txl-added-deposit-chip-${row.id}`}
-                        title={t("transaction.added_deposit_hint")}
-                        className="inline-flex items-center gap-1.5 max-w-36 px-2.5 py-1 rounded-full border border-m3-outline-variant text-xs text-m3-on-surface-variant"
-                      >
-                        <FilePlus size={12} aria-hidden="true" className="shrink-0" />
-                        <span className="truncate">{t("transaction.added_deposit")}</span>
+                  {/* SEL-041 — Realized P&L column (SEL-043: zero/null shown as placeholder) */}
+                  <td className="m3-td text-right tabular-nums">
+                    {row.realizedPnlRaw != null && row.realizedPnlRaw !== 0 ? (
+                      <span className={row.realizedPnlRaw > 0 ? "text-m3-gain" : "text-m3-loss"}>
+                        {row.realizedPnl}
+                      </span>
+                    ) : (
+                      <span className="text-m3-on-surface-variant">
+                        {t("account_details.pnl_placeholder")}
                       </span>
                     )}
-                    {row.recordedBy && (
-                      <span
-                        id={`txl-recorded-by-chip-${row.id}`}
-                        title={t("transaction.recorded_by_agent", {
-                          agent: row.recordedBy.agent,
-                          when: formatIsoDateTime(row.recordedBy.sessionStartedAt, i18n.language),
-                        })}
-                        className="inline-flex items-center gap-1.5 max-w-36 px-2.5 py-1 rounded-full border border-m3-outline-variant text-xs text-m3-on-surface-variant"
-                      >
-                        <Bot size={12} aria-hidden="true" className="shrink-0" />
-                        <span className="truncate">{row.recordedBy.agent}</span>
-                        <span className="sr-only">
-                          {t("transaction.recorded_by_session", {
+                  </td>
+                  {/* AGT-045 — which agent session recorded the row; empty for the owner's own */}
+                  {cashStatement && (
+                    <td id={`txl-recorded-by-${row.id}`} className="m3-td">
+                      {/* IMP-054 — a deposit an account import added */}
+                      {row.addedDeposit && (
+                        <span
+                          id={`txl-added-deposit-chip-${row.id}`}
+                          title={t("transaction.added_deposit_hint")}
+                          className="inline-flex items-center gap-1.5 max-w-36 px-2.5 py-1 rounded-full border border-m3-outline-variant text-xs text-m3-on-surface-variant"
+                        >
+                          <FilePlus size={12} aria-hidden="true" className="shrink-0" />
+                          <span className="truncate">{t("transaction.added_deposit")}</span>
+                        </span>
+                      )}
+                      {row.recordedBy && (
+                        <span
+                          id={`txl-recorded-by-chip-${row.id}`}
+                          title={t("transaction.recorded_by_agent", {
+                            agent: row.recordedBy.agent,
                             when: formatIsoDateTime(row.recordedBy.sessionStartedAt, i18n.language),
                           })}
+                          className="inline-flex items-center gap-1.5 max-w-36 px-2.5 py-1 rounded-full border border-m3-outline-variant text-xs text-m3-on-surface-variant"
+                        >
+                          <Bot size={12} aria-hidden="true" className="shrink-0" />
+                          <span className="truncate">{row.recordedBy.agent}</span>
+                          <span className="sr-only">
+                            {t("transaction.recorded_by_session", {
+                              when: formatIsoDateTime(
+                                row.recordedBy.sessionStartedAt,
+                                i18n.language,
+                              ),
+                            })}
+                          </span>
                         </span>
-                      </span>
-                    )}
-                  </td>
-                )}
-                {!readOnly && (
-                  <td className="m3-td">
-                    <div className="flex items-center gap-1">
-                      <IconButton
-                        icon={<Pencil size={16} />}
-                        size="sm"
-                        id={`txl-edit-${row.id}`}
-                        aria-label={t("action.edit")}
-                        onClick={() => onEditTransaction(row.id)}
-                      />
-                      <IconButton
-                        icon={<Trash2 size={16} />}
-                        size="sm"
-                        variant="danger"
-                        id={`txl-delete-${row.id}`}
-                        aria-label={t("action.delete")}
-                        onClick={() => onDeleteTransaction(row.id)}
-                      />
-                    </div>
-                  </td>
-                )}
-              </tr>
+                      )}
+                    </td>
+                  )}
+                  {!readOnly && (
+                    <td className="m3-td">
+                      <div className="flex items-center gap-1">
+                        <IconButton
+                          icon={<Pencil size={16} />}
+                          size="sm"
+                          id={`txl-edit-${row.id}`}
+                          aria-label={t("action.edit")}
+                          onClick={() => onEditTransaction(row.id)}
+                        />
+                        <IconButton
+                          icon={<Trash2 size={16} />}
+                          size="sm"
+                          variant="danger"
+                          id={`txl-delete-${row.id}`}
+                          aria-label={t("action.delete")}
+                          onClick={() => onDeleteTransaction(row.id)}
+                        />
+                      </div>
+                    </td>
+                  )}
+                </tr>
+                {note && <NoteRow id={row.id} note={note} columns={columnCount} />}
+              </Fragment>
             );
           })}
         </tbody>

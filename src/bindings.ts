@@ -1095,6 +1095,17 @@ async getTransferRate(fromAccountId: string, toAccountId: string, date: string) 
 }
 },
 /**
+ * Records an Account Fee, debited from the account's cash (AFE-020).
+ */
+async recordAccountFee(dto: AccountFeeDTO) : Promise<Result<Transaction, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("record_account_fee", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Records a share exchange as one operation (SHX-010 to SHX-029); returns its parts.
  */
 async recordShareExchange(dto: ShareExchangeDTO) : Promise<Result<Transaction[], ShareExchangeError>> {
@@ -2435,6 +2446,26 @@ export type AccountError =
  * translation site. FE shows the i18n key `error.DatabaseError`.
  */
 { code: "DatabaseError" }
+/**
+ * Parameters for recording an Account Fee (AFE-010).
+ */
+export type AccountFeeDTO = { 
+/**
+ * The account charged.
+ */
+account_id: string; 
+/**
+ * The day the bank debited it (YYYY-MM-DD).
+ */
+date: string; 
+/**
+ * What was debited, in the account's currency (micro-units); strictly positive.
+ */
+amount_micros: number; 
+/**
+ * Which fee it is; optional.
+ */
+note: string | null }
 /**
  * Single flat error enum for the `account_import` bounded context (gold error model).
  * 
@@ -7728,7 +7759,12 @@ export type TransactionType =
  * leaves at its cost as a sale's quantity, the cash credited, the rest realized
  * (FRA-020, FRA-021).
  */
-"Fraction"
+"Fraction" | 
+/**
+ * A charge the bank debits from the account's cash, tied to no asset: a cost, no money
+ * taken out (AFE-020, AFE-050).
+ */
+"AccountFee"
 /**
  * Parameters for recording a transfer (TRF-011).
  */

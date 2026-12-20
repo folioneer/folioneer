@@ -143,6 +143,17 @@ sides in a journal, in the same form — the mocks draw the row and the form onl
 - Rules: TRF-070 to TRF-075, TRF-072B (what the receiving account gets and every refusal,
   previewed by the core), TRF-077.
 
+## account-fee-form
+
+No E2E screenshot yet: the fees a bank takes from an account, from the Cash row's action after
+Withdraw (disabled while the account holds no cash); corrected and removed from a journal. The
+form opens with the note of the last one recorded in the account on this computer, none when it
+had none. In the account's journal, the note of any transaction that has one reads on a line of
+its own under it, and the Type column is wide enough for a type to read on one line.
+
+- Mocks: #1226 `1226/` (the Cash row's action, the form, the journal).
+- Rules: AFE-010 to AFE-030, TXL-060.
+
 ## share-exchange-form
 
 No E2E screenshot yet: a merger, an acquisition or a spin-off from a holding row, corrected and

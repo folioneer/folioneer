@@ -77,6 +77,9 @@ pub enum TransactionType {
     /// leaves at its cost as a sale's quantity, the cash credited, the rest realized
     /// (FRA-020, FRA-021).
     Fraction,
+    /// A charge the bank debits from the account's cash, tied to no asset: a cost, no money
+    /// taken out (AFE-020, AFE-050).
+    AccountFee,
 }
 
 /// Why a write-off's quantity left the holding (WOF entity).

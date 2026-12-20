@@ -10,6 +10,8 @@ pub mod account_deletion;
 /// Account Details: cross-context read of holdings + asset metadata (ACD feature),
 /// live or reconstructed as of a past date.
 pub mod account_details;
+/// Account Fee: a charge the bank takes from an account's cash (AFE).
+pub mod account_fee;
 /// Account Performance: recompute-on-read per-period values and Simple Dietz metrics (PRF spec, ADR-013).
 pub mod account_performance;
 /// Account Summary: per-account global value for the Accounts list (ACC-021).

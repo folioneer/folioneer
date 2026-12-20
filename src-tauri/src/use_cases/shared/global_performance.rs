@@ -299,7 +299,9 @@ pub(crate) fn reference_rate_dates(
             // PRF-076 — free shares and interest are earned, no flow.
             // SPL-050 — a split is not a flow and needs no rate.
             // TRF-028 — a transfer is no flow of the portfolio.
+            // AFE-050 — an account fee is a cost, no flow.
             TransactionType::FreeShares
+            | TransactionType::AccountFee
             | TransactionType::Interest
             | TransactionType::ManagementFee
             | TransactionType::Split
@@ -452,6 +454,7 @@ impl ConvertedAccount {
                     | TransactionType::FreeShares
                     | TransactionType::Interest
                     | TransactionType::ManagementFee
+                    | TransactionType::AccountFee
                     | TransactionType::Split
                     | TransactionType::WriteOff
                     // TRF-028 — what leaves one account reaches the other.
@@ -512,6 +515,7 @@ impl ConvertedAccount {
                     | TransactionType::FreeShares
                     | TransactionType::Interest
                     | TransactionType::ManagementFee
+                    | TransactionType::AccountFee
                     | TransactionType::Split
                     | TransactionType::WriteOff
                     // TRF-028 — what leaves one account reaches the other.

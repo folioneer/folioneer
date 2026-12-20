@@ -318,6 +318,7 @@ An asset that breaks a rule of its kind, or is the same as another, because it e
 | `ShareExchangeReceived` | The received side of a share exchange; quantity enters at the cost given up less the cash part's share (SHX-022)                                                          | confirmed |
 | `ShareExchangeCash`     | The cash part of a share exchange, on the asset given up; cash in, its share of the cost realized against it (SHX-021)                                                    | confirmed |
 | `Fraction`              | A fraction of a share sold for cash after its operation; units and cost leave as a sale's, the rest realized (FRA-020, FRA-021)                                           | confirmed |
+| `AccountFee`            | A charge the bank takes from the account's cash, tied to no asset: a cost, no money taken out (AFE-020, AFE-050)                                                          | confirmed |
 
 ### Total-Entry Mode
 
@@ -329,7 +330,7 @@ A way of recording a Purchase or Sell from the all-in broker total (fees include
 
 > Status: confirmed
 
-A purchase or a sale of an asset. Cash is never traded: it moves by a Deposit or a Withdrawal.
+A purchase or a sale of an asset. Cash is never traded: it moves by a Deposit or a Withdrawal, leaves by an Account Fee, or moves between two accounts by a cash transfer (CSH-062).
 
 ### Transaction draft
 
@@ -498,6 +499,12 @@ A recurring rule, one per `(account, asset)`, that generates Management Fee Dedu
 > Status: confirmed
 
 The cumulative cost of Management Fee Deductions attributed to a holding, in the account currency — each deduction valued at the market price as of its own date. Named to distinguish it from the brokerage-commission `fees` field on a `Transaction`.
+
+### Account Fee
+
+> Status: confirmed
+
+A charge a bank or a broker takes from an account's cash for the account itself — custody, account keeping, a platform, an inactivity — tied to no asset and typed once, by hand. It is a cost: it lowers the result and is no cash taken out (AFE-050). Neither a trade's brokerage `fees` nor a Management Fee Deduction, taken in shares of a holding. In French: "Frais de compte"; in German: "Kontogebühren".
 
 ---
 

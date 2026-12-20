@@ -1,7 +1,7 @@
 # Contract — Account
 
 > Domain: `account`
-> Last updated by: `account` spec, `financial-asset-transaction` spec, `sell-transaction` spec, `transaction-list` spec, `account-details` spec, `cash-tracking` spec, `cash-dividend` spec, `free-share-distribution` spec, `management-fee-deduction` spec, `interest-credit` spec, `stock-split` spec, `holding-note` spec, `account-performance` spec, `global-performance` spec, `fx-rate` spec, `market-price` spec, `trade-dialog-insights` spec, `agent-connection` spec, `write-off` spec, `transfer` spec, `cost-basis` spec, `profile` spec, `share-exchange` spec, `fraction` spec
+> Last updated by: `account` spec, `financial-asset-transaction` spec, `sell-transaction` spec, `transaction-list` spec, `account-details` spec, `cash-tracking` spec, `cash-dividend` spec, `free-share-distribution` spec, `management-fee-deduction` spec, `interest-credit` spec, `stock-split` spec, `holding-note` spec, `account-performance` spec, `global-performance` spec, `fx-rate` spec, `market-price` spec, `trade-dialog-insights` spec, `agent-connection` spec, `write-off` spec, `transfer` spec, `cost-basis` spec, `profile` spec, `share-exchange` spec, `fraction` spec, `account-fee` spec
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName", ...payload }` object. The FE matches on `code`. Per-command reachable codes are listed in the "Errors" column of each table below. Infrastructure failures surface as `{ code: "DatabaseError" }` (no payload; diagnostic chain preserved server-side via `tracing::error!`).
 >
@@ -120,17 +120,18 @@
 
 ### Cash Transactions
 
-> Both commands record cash-only movements (no asset selector, no unit price, no exchange rate)
+> These commands record cash-only movements (no asset selector, no unit price, no exchange rate)
 > and return the persisted `Transaction` so the frontend can mirror the buy/sell flow's success
-> path. Edit / delete of Deposit and Withdrawal reuse `correct_transaction` and
-> `cancel_transaction` (CSH-023 / CSH-033 / CSH-024 / CSH-034) — those commands accept any
+> path. Edit / delete of Deposit, Withdrawal and Account Fee reuse `correct_transaction` and
+> `cancel_transaction` (CSH-023 / CSH-033 / CSH-024 / CSH-034 / AFE-030) — those commands accept any
 > `transaction_type` and run the chronological replay across all cash-affecting transactions for
 > the account.
 
-| Command             | Args                                                                                           | Return        | Errors                                                                                                                                                                                                                                                                                                  |
-| ------------------- | ---------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `record_deposit`    | `DepositDTO { account_id: String, date: String, amount_micros: i64, note: Option<String> }`    | `Transaction` | `AccountNotFound { account_id }` (CSH-021), `QuantityOutOfRange` (TRX-024C), `AmountNotPositive` (CSH-021), `InvalidDate` (CSH-021), `DateInFuture` (CSH-021), `DateTooOld` (CSH-021), `DatabaseError`, `AmountOutOfRange` (TRX-020)                                                                    |
-| `record_withdrawal` | `WithdrawalDTO { account_id: String, date: String, amount_micros: i64, note: Option<String> }` | `Transaction` | `AccountNotFound { account_id }` (CSH-031), `QuantityOutOfRange` (TRX-024C), `AmountNotPositive` (CSH-031), `InvalidDate` (CSH-031), `DateInFuture` (CSH-031), `DateTooOld` (CSH-031), `InsufficientCash { current_balance_micros, currency }` (CSH-080), `DatabaseError`, `AmountOutOfRange` (TRX-020) |
+| Command              | Args                                                                                           | Return        | Errors                                                                                                                                                                                                                                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `record_deposit`     | `DepositDTO { account_id: String, date: String, amount_micros: i64, note: Option<String> }`    | `Transaction` | `AccountNotFound { account_id }` (CSH-021), `QuantityOutOfRange` (TRX-024C), `AmountNotPositive` (CSH-021), `InvalidDate` (CSH-021), `DateInFuture` (CSH-021), `DateTooOld` (CSH-021), `DatabaseError`, `AmountOutOfRange` (TRX-020)                                                                    |
+| `record_withdrawal`  | `WithdrawalDTO { account_id: String, date: String, amount_micros: i64, note: Option<String> }` | `Transaction` | `AccountNotFound { account_id }` (CSH-031), `QuantityOutOfRange` (TRX-024C), `AmountNotPositive` (CSH-031), `InvalidDate` (CSH-031), `DateInFuture` (CSH-031), `DateTooOld` (CSH-031), `InsufficientCash { current_balance_micros, currency }` (CSH-080), `DatabaseError`, `AmountOutOfRange` (TRX-020) |
+| `record_account_fee` | `AccountFeeDTO { account_id: String, date: String, amount_micros: i64, note: Option<String> }` | `Transaction` | `AccountNotFound { account_id }` (AFE-010), `QuantityOutOfRange` (TRX-024C), `AmountNotPositive` (AFE-010), `InvalidDate` (AFE-010), `DateInFuture` (AFE-010), `DateTooOld` (AFE-010), `InsufficientCash { current_balance_micros, currency }` (AFE-020), `DatabaseError`, `AmountOutOfRange` (TRX-020) |
 
 ### Dividend
 
@@ -512,6 +513,14 @@ struct WithdrawalDTO {
     note: Option<String>,
 }
 
+// A charge the bank takes from the account's cash, tied to no asset (AFE-010).
+struct AccountFeeDTO {
+    account_id: String,
+    date: String,
+    amount_micros: i64,
+    note: Option<String>, // which fee it is; None = no note (AFE-010)
+}
+
 // Cash dividend paid by a held asset (DIV-011/022). `asset_id` is the PAYING asset; the backend
 // credits the account's Cash Holding by `amount_micros × exchange_rate` (account currency) and
 // leaves the paying asset's holding untouched (DIV-023/024). No quantity, no unit price, no fees.
@@ -714,6 +723,7 @@ enum TransactionType {
     ShareExchangeReceived, // SHX-022 — the received side: enters at the cost given up less the cash part's share; exchange_rate the rate of the value of the shares received
     ShareExchangeCash,     // SHX-021 — the cash part, on the asset given up: no quantity, unit_price the cash paid in the given asset's currency, exchange_rate its rate to the account's, total_amount the cash credited, realized_pnl its result
     Fraction,              // FRA-020 / FRA-021 — a fraction of a share sold for cash after its operation: leaves at its cost as a sale's quantity, total_amount the cash credited (account currency, rate one, no fees), realized_pnl the rest
+    AccountFee,            // AFE-020 — a charge taken from the account's cash: a cost, no money taken out (AFE-050)
 }
 
 // WOF entity — why a write-off's quantity left. Carried only by a WriteOff transaction.
@@ -725,9 +735,9 @@ enum WriteOffReason {
 }
 
 // Returned by buy_holding, sell_holding, correct_transaction, open_holding, record_deposit,
-// record_withdrawal, record_transfer, correct_transfer, and get_transactions.
+// record_withdrawal, record_account_fee, record_transfer, correct_transfer, and get_transactions.
 //
-// For Deposit/Withdrawal: asset_id is always the Cash Asset for account.currency;
+// For Deposit/Withdrawal/AccountFee: asset_id is always the Cash Asset for account.currency;
 // quantity is total_amount as decimal text; unit_price == 1_000_000 (cash is its own unit); exchange_rate ==
 // 1_000_000; fees == 0 (v1); realized_pnl is None.
 // For Dividend (DIV-023): asset_id is the PAYING asset (not the Cash Asset); total_amount is the
@@ -898,7 +908,7 @@ struct PerformancePeriod {
     cash_flow: i64,                                 // deposits minus withdrawals within the period (PRF-070); asset-scoped rows: purchases minus sales (PRF-084)
     asset_flow: i64,                                // in-kind entries and exits within the period: opening balances and transfers at entry-date market value, typed cost when unpriced (PRF-071, PRF-086); transfers excluded in the all-accounts read (TRF-028)
     dividends: i64,                                 // dividend income within the period (PRF-072)
-    pnl: i64,                                       // realized gains, price movement, free shares and interest: end_value − previous_value − the three flows (PRF-073); asset-scoped rows leave dividends out (PRF-084)
+    pnl: i64,                                       // realized gains, price movement, free shares and interest, less Account Fees (AFE-050): end_value − previous_value − the three flows (PRF-073); asset-scoped rows leave dividends out (PRF-084)
     period_over_period: Option<PerformanceMetric>,  // None when no preceding period exists (PRF-033, PRF-042)
     year_to_date: Option<PerformanceMetric>,        // None for year rows (PRF-037); always Some for month rows — inception-year months use baseline 0, equal to since-inception (PRF-034)
     since_inception: Option<PerformanceMetric>,     // measured from net invested; inception baseline value 0 (PRF-035)
@@ -1138,6 +1148,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-20 — #1226 (AFE-010 to AFE-051): `record_account_fee` and `AccountFeeDTO`; `TransactionType` gains `AccountFee`, corrected with `correct_transaction` and removed with `cancel_transaction` as a withdrawal.
 - 2026-12-20 — #1224 (PRF-040A, PRF-081): the rows of `get_account_performance`, and of `get_global_performance` with an `account_id`, end at an archived account's latest transaction. No signature changed.
 - 2026-12-20 — #1223 (ACC-060 to ACC-065, PFL-023, PFL-040): `archive_account` and `unarchive_account`; `AccountError` gains `ArchivedAccount`, `AccountNotEmpty`, `NameOfArchivedAccount` and `ProfileHoldsArchivedAccounts`; `Account` and `AccountSummary` gain `archived`, `ProfileSummary` gains `archived_account_count`.
 - 2026-12-19 — #1197: `cancel_transfer` leaves the window, which removes a transfer with `cancel_transaction`.

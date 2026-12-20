@@ -15,7 +15,7 @@ pub struct Change {
     /// What a purchase, a sale, an opening balance, free shares, a fee or interest changes,
     /// as `Correction` gives it: its date, quantity, price, total, fees, rate and note.
     pub correction: Correction,
-    /// The amount of a deposit, a withdrawal or a dividend (micro-units).
+    /// The amount of a deposit, a withdrawal, an Account Fee or a dividend (micro-units).
     pub amount: Option<i64>,
     /// A split's shares after, for `old` before.
     pub new: Option<i64>,
@@ -64,7 +64,9 @@ fn changes_taken(kind: TransactionType) -> &'static [&'static str] {
         // FRA-030 — a Fraction takes neither fees nor a rate.
         TransactionType::Fraction => &["quantity", "price", "total"],
         TransactionType::OpeningBalance => &["quantity", "total"],
-        TransactionType::Deposit | TransactionType::Withdrawal => &["amount"],
+        TransactionType::Deposit | TransactionType::Withdrawal | TransactionType::AccountFee => {
+            &["amount"]
+        }
         TransactionType::Dividend => &["amount", "rate"],
         TransactionType::Split => &["new", "old"],
         TransactionType::FreeShares
@@ -125,9 +127,10 @@ pub(super) fn change_fields(
         });
     }
     let quantity = match kind {
-        TransactionType::Deposit | TransactionType::Withdrawal | TransactionType::Dividend => {
-            change.amount.unwrap_or(stored.quantity_figure())
-        }
+        TransactionType::Deposit
+        | TransactionType::Withdrawal
+        | TransactionType::AccountFee
+        | TransactionType::Dividend => change.amount.unwrap_or(stored.quantity_figure()),
         TransactionType::Split => match (change.new, change.old) {
             (None, None) => stored.quantity_figure(),
             (Some(new), Some(old)) => SplitSize::Ratio {

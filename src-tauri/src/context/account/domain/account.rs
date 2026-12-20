@@ -989,10 +989,13 @@ impl Account {
                     unit_price,
                     Self::compute_opening_balance_total(quantity, unit_price),
                 ),
-                // CSH-022 / CSH-032: cash transactions carry total_amount == quantity (no fees, no FX).
-                (TransactionType::Deposit | TransactionType::Withdrawal, _) => {
-                    (unit_price, quantity)
-                }
+                // CSH-022 / CSH-032 / AFE-030: cash transactions carry total_amount == quantity (no fees, no FX).
+                (
+                    TransactionType::Deposit
+                    | TransactionType::Withdrawal
+                    | TransactionType::AccountFee,
+                    _,
+                ) => (unit_price, quantity),
                 // DIV-040: dividend total_amount = floor(quantity × exchange_rate / MICRO).
                 // A correction takes the amount in the asset's currency as its quantity.
                 (TransactionType::Dividend, _) => {
@@ -2361,6 +2364,7 @@ impl Account {
                 // the paying asset's holding (DIV-024).
                 TransactionType::Deposit
                 | TransactionType::Withdrawal
+                | TransactionType::AccountFee
                 | TransactionType::Dividend => {}
                 // SHX-021 — a share exchange's cash part moves neither the quantity nor the
                 // cost; its realized result, set when the exchange is placed, counts as a

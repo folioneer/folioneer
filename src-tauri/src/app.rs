@@ -28,6 +28,7 @@ use crate::shared::infrastructure::window_lock::WindowLock;
 use crate::use_cases::account_creation::AccountCreationUseCase;
 use crate::use_cases::account_deletion::AccountDeletionUseCase;
 use crate::use_cases::account_details::AccountDetailsUseCase;
+use crate::use_cases::account_fee::AccountFeeUseCase;
 use crate::use_cases::account_performance::AccountPerformanceUseCase;
 use crate::use_cases::account_summary::AccountSummaryUseCase;
 use crate::use_cases::archive_asset::ArchiveAssetUseCase;
@@ -288,6 +289,8 @@ pub fn run() {
                     asset_service.clone(),
                     Arc::clone(&currency_service),
                 );
+                let account_fee_uc =
+                    AccountFeeUseCase::new(account_service.clone(), asset_service.clone());
                 let share_exchange_uc = ShareExchangeUseCase::new(
                     account_service.clone(),
                     asset_service.clone(),
@@ -317,6 +320,7 @@ pub fn run() {
                 app_handle.manage(account_creation_uc);
                 app_handle.manage(holding_transaction_uc);
                 app_handle.manage(transfer_uc);
+                app_handle.manage(account_fee_uc);
                 app_handle.manage(share_exchange_uc);
                 app_handle.manage(csv_import_uc);
                 app_handle.manage(fee_generation_uc);

@@ -673,6 +673,7 @@
     "type_openingbalance": "Opening Balance",
     "type_deposit": "Deposit",
     "type_withdrawal": "Withdrawal",
+    "type_accountfee": "Account fees",
     "type_dividend": "Dividend",
     "type_freeshares": "Free shares",
     "type_managementfee": "Management fee",
@@ -947,6 +948,14 @@
     "withdrawal_recorded": "Withdrawal recorded.",
     "withdrawal_updated": "Withdrawal updated.",
     "insufficient_cash_inline": "Not enough cash. Available balance: {{balance}} {{currency}}."
+  },
+  "account_fee": {
+    "action_record": "Record account fees",
+    "modal_title": "Record account fees",
+    "edit_modal_title": "Edit account fees",
+    "form_note_placeholder": "Custody fees, account keeping…",
+    "recorded": "Account fees recorded.",
+    "updated": "Account fees updated."
   },
   "dividend": {
     "modal_title": "Record a dividend",

@@ -1645,7 +1645,7 @@ async fn record_withdrawal_returns_infrastructure_when_save_fails() {
         .once()
         .returning(|_| {
             // Seed both a Cash Holding AND a matching Deposit Transaction
-            // via `Account::restore_with_positions`: `apply_withdrawal` runs
+            // via `Account::restore_with_positions`: `apply_cash_debit` runs
             // `replay_cash_holding()`, which rebuilds the running balance from
             // `transactions`, so a holding without its deposit would be refused.
             let acc =

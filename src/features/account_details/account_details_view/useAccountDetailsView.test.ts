@@ -631,6 +631,7 @@ describe("useAccountDetailsView — as-of read-only mode", () => {
     act(() => result.current.handleFreeSharesOpen());
     act(() => result.current.handleDepositOpen());
     act(() => result.current.handleWithdrawalOpen());
+    act(() => result.current.handleAccountFeeOpen());
     act(() => result.current.handleOpenBalanceOpen());
     act(() => result.current.handleImportOpen());
     act(() =>
@@ -658,6 +659,7 @@ describe("useAccountDetailsView — as-of read-only mode", () => {
     expect(result.current.freeSharesOpen).toBe(false);
     expect(result.current.depositOpen).toBe(false);
     expect(result.current.withdrawalOpen).toBe(false);
+    expect(result.current.accountFeeOpen).toBe(false);
     expect(result.current.openBalanceOpen).toBe(false);
     expect(result.current.importOpen).toBe(false);
     expect(result.current.buyTarget).toBeNull();
