@@ -1,6 +1,6 @@
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, HoldingNote, SplitMarkService,
-    ThresholdDirection, Transaction, TransactionType, WriteOffReason,
+    Account, AccountError, AccountServiceContract, HoldingNote, PeriodWindowStarts,
+    SplitMarkService, ThresholdDirection, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{is_price_outdated, AssetPriceSource, AssetServiceContract};
 use crate::context::currency::CurrencyService;
@@ -12,7 +12,7 @@ use crate::use_cases::shared::valuation::{
     at_rate, convert_at_rate, holding_metric_for_span, load_priced_assets, load_rate_map_for_dates,
     market_valued_flow_dates, position_transactions, PricedAsset, RateMap,
 };
-use chrono::{Datelike, NaiveDate};
+use chrono::NaiveDate;
 use serde::Serialize;
 use specta::Type;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -1123,61 +1123,6 @@ impl AccountDetailsUseCase {
             outdated_price_count: 0, // MKT-206
         })
     }
-}
-
-/// The five standard window-start valuation dates for the windowed position
-/// returns (ACD-055), all ending today.
-struct PeriodWindowStarts {
-    ytd: NaiveDate,
-    one_year: NaiveDate,
-    two_years: NaiveDate,
-    five_years: NaiveDate,
-    ten_years: NaiveDate,
-}
-
-impl PeriodWindowStarts {
-    /// ACD-055 — YTD starts at the prior 31 December; the year windows start
-    /// `today − N years`.
-    fn ending_at(today: NaiveDate) -> Self {
-        Self {
-            ytd: prior_december_31(today),
-            one_year: years_before(today, 1),
-            two_years: years_before(today, 2),
-            five_years: years_before(today, 5),
-            ten_years: years_before(today, 10),
-        }
-    }
-
-    /// Every window-start date, for FX-rate pre-resolution (FXR-035/042).
-    fn valuation_dates(&self) -> [NaiveDate; 5] {
-        [
-            self.ytd,
-            self.one_year,
-            self.two_years,
-            self.five_years,
-            self.ten_years,
-        ]
-    }
-}
-
-/// ACD-055 — 31 December of the year before `date`.
-fn prior_december_31(date: NaiveDate) -> NaiveDate {
-    NaiveDate::from_ymd_opt(date.year() - 1, 12, 31).unwrap_or_else(|| {
-        tracing::error!(target: BACKEND, year = date.year() - 1, "prior_december_31: unreachable invalid date");
-        NaiveDate::MIN
-    })
-}
-
-/// ACD-055 — `date` moved back `years` calendar years; 29 February clamps to
-/// 28 February when the target year is not a leap year.
-fn years_before(date: NaiveDate, years: i32) -> NaiveDate {
-    let target_year = date.year() - years;
-    date.with_year(target_year).unwrap_or_else(|| {
-        NaiveDate::from_ymd_opt(target_year, 2, 28).unwrap_or_else(|| {
-            tracing::error!(target: BACKEND, target_year, "years_before: unreachable invalid date");
-            NaiveDate::MIN
-        })
-    })
 }
 
 /// Preloaded inputs shared by every holding's windowed-return computation (ACD-054):

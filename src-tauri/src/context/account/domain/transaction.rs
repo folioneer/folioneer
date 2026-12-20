@@ -7,7 +7,6 @@ use crate::shared::domain::quantity::{
 use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::Result;
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::result::Result as StdResult;
@@ -1163,21 +1162,6 @@ impl Transaction {
         }
         if quantity > crate::shared::domain::quantity::LARGEST_QUANTITY {
             return Err(AccountError::QuantityOutOfRange);
-        }
-        Ok(())
-    }
-
-    /// TRX-020 — date must be parseable, not in the future, not before 1900-01-01.
-    pub fn validate_date(date: &str) -> StdResult<(), AccountError> {
-        let parsed_date = crate::shared::domain::iso_date::parse_iso_date(date)
-            .ok_or(AccountError::InvalidDate)?;
-        let today = chrono::Local::now().date_naive();
-        if parsed_date > today {
-            return Err(AccountError::DateInFuture);
-        }
-        let min_date = NaiveDate::from_ymd_opt(1900, 1, 1).expect("hardcoded valid date");
-        if parsed_date < min_date {
-            return Err(AccountError::DateTooOld);
         }
         Ok(())
     }

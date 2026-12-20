@@ -206,6 +206,20 @@ impl FeeSchedule {
         Ok(self)
     }
 
+    /// FEE-061 — where the cursor of a schedule switched back on `today` moves: the pause is
+    /// not charged, so it passes every period completed while paused. `None` when it stands
+    /// there already.
+    pub fn cursor_resuming_on(&self, today: NaiveDate) -> Option<String> {
+        self.frequency
+            .last_completed_period_end(today)
+            .map(|boundary| boundary.format("%Y-%m-%d").to_string())
+            .filter(|boundary| {
+                self.last_applied_period
+                    .as_deref()
+                    .is_none_or(|cursor| cursor < boundary.as_str())
+            })
+    }
+
     /// Reconstructs a FeeSchedule from storage without validation.
     #[allow(clippy::too_many_arguments)]
     pub fn restore(
@@ -345,6 +359,35 @@ mod rate_bound_tests {
                 frequency.last_completed_period_end(today),
                 Some(expected),
                 "{frequency} on {today}"
+            );
+        }
+    }
+
+    // FEE-061 — a schedule switched back on passes the periods completed while paused, and
+    // never goes back.
+    #[test]
+    fn fee_061_a_resumed_schedule_passes_the_periods_of_its_pause() {
+        let today = NaiveDate::from_ymd_opt(2025, 5, 20).expect("date");
+        for (cursor, expected) in [
+            (None, Some("2025-04-30")),
+            (Some("2025-01-31"), Some("2025-04-30")),
+            (Some("2025-04-30"), None),
+            (Some("2025-05-31"), None),
+        ] {
+            let mut schedule = FeeSchedule::new(
+                "acc".to_string(),
+                "asset".to_string(),
+                1_000_000,
+                FeeFrequency::Monthly,
+                "2025-01-01".to_string(),
+                None,
+            )
+            .expect("schedule");
+            schedule.last_applied_period = cursor.map(str::to_string);
+            assert_eq!(
+                schedule.cursor_resuming_on(today).as_deref(),
+                expected,
+                "{cursor:?}"
             );
         }
     }

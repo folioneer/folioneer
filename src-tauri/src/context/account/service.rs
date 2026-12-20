@@ -2364,21 +2364,10 @@ impl AccountService {
         let reactivated = !existing.active && active;
         let mut schedule = existing.update_from(annual_rate_percent_micros, end_date, active)?;
         if reactivated {
-            // FEE-061 — the pause is not charged: generation resumes from the current
-            // period, so the cursor passes every period completed while paused. It moves
-            // before the schedule is saved as active: a failure between the two writes
-            // leaves a paused schedule, never an active one that would charge the pause.
-            let resumed = schedule
-                .frequency
-                .last_completed_period_end(today)
-                .map(|boundary| boundary.format("%Y-%m-%d").to_string())
-                .filter(|boundary| {
-                    schedule
-                        .last_applied_period
-                        .as_deref()
-                        .is_none_or(|cursor| cursor < boundary.as_str())
-                });
-            if let Some(boundary) = resumed {
+            // FEE-061 — the cursor moves before the schedule is saved as active: a failure
+            // between the two writes leaves a paused schedule, never an active one that
+            // would charge the pause.
+            if let Some(boundary) = schedule.cursor_resuming_on(today) {
                 self.advance_fee_schedule_cursor(account_id, asset_id, boundary.clone())
                     .await?;
                 schedule.last_applied_period = Some(boundary);

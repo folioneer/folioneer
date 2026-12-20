@@ -10,6 +10,7 @@ use crate::context::asset::{
     SYSTEM_CATEGORY_ID,
 };
 use crate::shared::domain::quantity::from_surface;
+use chrono::Datelike;
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn setup(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<AssetService>) {
@@ -4471,7 +4472,7 @@ async fn period_performance_sell_inside_window_reduces_denominator() {
         .await
         .unwrap();
     // Sell 1 unit @ 110.00 on the first flow day → full-weight −110.00 flow.
-    let first_flow_day = years_before(today, 1) + chrono::Duration::days(1);
+    let first_flow_day = PeriodWindowStarts::ending_at(today).one_year + chrono::Duration::days(1);
     account_svc
         .sell_holding(
             &account.id,
@@ -4755,25 +4756,4 @@ async fn period_performance_as_of_view_is_all_none() {
     assert_eq!(holding.period_performance.two_years, None);
     assert_eq!(holding.period_performance.five_years, None);
     assert_eq!(holding.period_performance.ten_years, None);
-}
-
-// ACD-055 — 29 February clamps to 28 February when the target year is not a
-// leap year.
-#[test]
-fn years_before_clamps_feb_29_to_feb_28_on_non_leap_target() {
-    let leap_day = NaiveDate::from_ymd_opt(2024, 2, 29).expect("valid date");
-    assert_eq!(
-        years_before(leap_day, 1),
-        NaiveDate::from_ymd_opt(2023, 2, 28).expect("valid date")
-    );
-}
-
-// ACD-055 — a leap-year target keeps 29 February intact (no clamp).
-#[test]
-fn years_before_keeps_feb_29_on_leap_target() {
-    let leap_day = NaiveDate::from_ymd_opt(2024, 2, 29).expect("valid date");
-    assert_eq!(
-        years_before(leap_day, 4),
-        NaiveDate::from_ymd_opt(2020, 2, 29).expect("valid date")
-    );
 }
