@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { microToFormatted } from "@/lib/microUnits";
 import { dividendDraftMessage, dividendErrorToI18n, interestErrorToI18n } from "./incomeErrors";
 
 // ---------------------------------------------------------------------------
@@ -134,4 +135,19 @@ describe("interestErrorToI18n (INT-021/011/040)", () => {
       expect(interestErrorToI18n({ code } as never)).toEqual({ key: "error.Unknown" });
     },
   );
+});
+
+// CSH-081 (#1209) — a correction that leaves a later debit short of cash says what is available.
+describe.each([
+  ["a dividend", dividendErrorToI18n],
+  ["an interest", interestErrorToI18n],
+] as const)("%s refused for lack of cash", (_, toMessage) => {
+  it("says the balance available, with its currency", () => {
+    expect(
+      toMessage({ code: "InsufficientCash", current_balance_micros: 10_000_000, currency: "EUR" }),
+    ).toEqual({
+      key: "cash.insufficient_cash_inline",
+      vars: { balance: microToFormatted(10_000_000, 2), currency: "EUR" },
+    });
+  });
 });

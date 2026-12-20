@@ -36,6 +36,7 @@ import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import { formatIsoDateNumeric, todayIso } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 import type { StalenessLabel } from "@/ui/format/staleness";
+import { insufficientCashMessage } from "./incomeErrors";
 import { formatFxStaleness, formatStaleness } from "./staleness";
 import type { PriceableAsset } from "./types";
 
@@ -696,13 +697,7 @@ export function transferErrorToI18n(
     // TRF-073 / CSH-080 — a cash transfer that would leave an account short of cash.
     case "InsufficientCash":
       return {
-        message: {
-          key: "cash.insufficient_cash_inline",
-          vars: {
-            balance: microToFormatted(err.current_balance_micros, 2),
-            currency: err.currency,
-          },
-        },
+        message: insufficientCashMessage(err),
         onQuantity: false,
       };
     case "NegativeQuantity":
@@ -745,13 +740,7 @@ export function shareExchangeErrorToI18n(
     // SHX-030 / CSH-080 — a correction that would leave a later debit short of cash.
     case "InsufficientCash":
       return {
-        message: {
-          key: "cash.insufficient_cash_inline",
-          vars: {
-            balance: microToFormatted(err.current_balance_micros, 2),
-            currency: err.currency,
-          },
-        },
+        message: insufficientCashMessage(err),
         onQuantity: false,
       };
     case "ShareExchangeRateMissing":
