@@ -5,14 +5,13 @@ use self::correction::CorrectionAsked;
 use crate::demo::PortfolioSwitch;
 use crate::shared::domain::iso_date::iso_text;
 use crate::shared::infrastructure::uow::TransactionManager;
-use jiff::civil::Date;
 use std::sync::Arc;
 
 use serde_json::Value;
 
 use crate::context::account::{
-    date_entered, within_profile, Account, AccountError, AccountServiceContract, AgentRecording,
-    CostBasisMethod, Transaction, TransactionType, TransactionView, WriteOffReason,
+    within_profile, Account, AccountError, AccountServiceContract, AgentRecording, CostBasisMethod,
+    Transaction, TransactionType, TransactionView, WriteOffReason,
 };
 use crate::context::asset::{
     Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
@@ -50,6 +49,8 @@ mod cash;
 mod cash_transfer;
 /// AGT-050 — what a correction names and changes.
 mod correction;
+/// TRX-020, AGT-043 — the dates an agent types, and today.
+mod dates;
 /// AGT-063A / AGT-065D — a fraction sold for cash an agent records.
 mod fraction;
 /// AGT-066 — a management fee an agent records.
@@ -65,6 +66,8 @@ mod transfer;
 /// The tools wired over the application's services.
 mod wiring;
 
+pub(super) use dates::today;
+use dates::{is_a_date, not_a_date, optional_date};
 pub(super) use transfer::refusal_from_transfer;
 
 /// Why a tool call is refused: a stable code and a reason for the agent to read.
@@ -1145,11 +1148,6 @@ fn session_limit_reached() -> Refusal {
     }
 }
 
-/// Today on this computer, as a recording without a date takes it.
-pub(super) fn today() -> Date {
-    jiff::ZonedDateTime::now().date()
-}
-
 /// AGT-048 — what an agent sent as `name`: as it was typed, and as a plain decimal.
 fn written(arguments: &Value, name: &str) -> Option<(String, String)> {
     match arguments.get(name) {
@@ -1308,19 +1306,6 @@ fn refused_rate(error: CurrencyError) -> Refusal {
     Refusal {
         code: crate::use_cases::transaction::shared::code_of(&error),
         message: error.to_string(),
-    }
-}
-
-/// A date written `YYYY-MM-DD`.
-fn is_a_date(text: &str) -> bool {
-    crate::shared::domain::iso_date::parse_iso_date(text).is_some()
-}
-
-/// AGT-043 — a date that is not one, refused as a read refuses it.
-fn not_a_date(name: &str) -> Refusal {
-    Refusal {
-        code: "InvalidDate".to_string(),
-        message: format!("{name} is not a past date written YYYY-MM-DD"),
     }
 }
 
@@ -1702,18 +1687,6 @@ fn optional_text(arguments: &Value, name: &str) -> Result<Option<String>, Refusa
         bounded(name, typed)?;
     }
     Ok(typed.map(str::to_string))
-}
-
-/// A date argument (TRX-020): absent or null is none; one that is no date is refused as the
-/// recording refuses it.
-fn optional_date(arguments: &Value, name: &str) -> Result<Option<Date>, Refusal> {
-    optional_text(arguments, name)?
-        .map(|typed| {
-            date_entered(&typed).map_err(|error| {
-                crate::use_cases::transaction::shared::refusal_from_account(&error).into()
-            })
-        })
-        .transpose()
 }
 
 /// AGT-048 — a text argument as sent, before any bound: absent or null is none; anything
