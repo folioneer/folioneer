@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
 import { EditDividendModal } from "@/features/account_details/dividend_transaction/EditDividendModal";
 import { transactionGateway } from "@/features/transactions/gateway";
-import { transactionLoadErrorToI18n } from "@/features/transactions/shared/presenter";
+import { transactionLoadErrorToI18n } from "@/features/transactions/shared/transactionErrors";
 import { logger } from "@/lib/logger";
 import { microToExactDecimal } from "@/lib/microUnits";
 import { patchModalSearch } from "@/lib/modalSearch";

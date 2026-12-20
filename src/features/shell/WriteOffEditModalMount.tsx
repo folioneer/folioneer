@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
 import { WriteOffEditModal } from "@/features/account_details/write_off_transaction/WriteOffEditModal";
 import { transactionGateway } from "@/features/transactions/gateway";
-import { transactionLoadErrorToI18n } from "@/features/transactions/shared/presenter";
+import { transactionLoadErrorToI18n } from "@/features/transactions/shared/transactionErrors";
 import { logger } from "@/lib/logger";
 import { patchModalSearch } from "@/lib/modalSearch";
 import { useAppStore } from "@/lib/store";

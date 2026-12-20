@@ -10,7 +10,7 @@ import { decimalToMicro, decimalToQuantity } from "@/lib/microUnits";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { transactionGateway } from "../gateway";
-import { transactionDraftErrorToI18n } from "./presenter";
+import { transactionDraftErrorToI18n } from "./transactionErrors";
 import type { TransactionEntryMode, TransactionFormData } from "./types";
 
 /** What the draft check (TRX-062) answered for the latest draft. */

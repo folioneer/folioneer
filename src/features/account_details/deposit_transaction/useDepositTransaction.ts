@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
-import { transactionMutationErrorToI18n } from "@/features/transactions/shared/presenter";
+import { transactionMutationErrorToI18n } from "@/features/transactions/shared/transactionErrors";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
 import { decimalToMicro, microToExactDecimal, microToFieldDecimal } from "@/lib/microUnits";

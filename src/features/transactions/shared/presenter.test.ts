@@ -5,12 +5,14 @@ import {
   rowOperation,
   shareExchangeLineKey,
   toTransactionRow,
-  transactionDraftErrorToI18n,
-  transactionLoadErrorToI18n,
-  transactionMutationErrorToI18n,
   transactionTypeKey,
   transferLineKey,
 } from "./presenter";
+import {
+  transactionDraftErrorToI18n,
+  transactionLoadErrorToI18n,
+  transactionMutationErrorToI18n,
+} from "./transactionErrors";
 
 const MICRO = 1_000_000;
 
