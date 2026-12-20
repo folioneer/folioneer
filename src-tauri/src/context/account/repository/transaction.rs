@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use sqlx::{Pool, Sqlite};
+use sqlx::{Pool, Sqlite, SqliteConnection};
 use std::str::FromStr;
 
 use crate::context::account::domain::{
@@ -350,4 +350,115 @@ impl TransactionRepository for SqliteTransactionRepository {
 
         Ok(count as u32)
     }
+}
+
+/// Inserts a new transaction.
+pub(super) async fn insert_transaction(
+    conn: &mut SqliteConnection,
+    tx: &Transaction,
+) -> Result<()> {
+    let tx_type = tx.transaction_type.to_string();
+    let write_off_reason = tx.write_off_reason.map(|reason| reason.to_string());
+    let carried_lots = carried_lots_text(&tx.carried_lots)?;
+    sqlx::query!(
+        r#"INSERT INTO transactions (id, account_id, asset_id, transaction_type, date, quantity,
+               unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at,
+               write_off_reason, transfer_id, added_deposit, split_factor, dividend_amount,
+               carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
+        tx.id,
+        tx.account_id,
+        tx.asset_id,
+        tx_type,
+        tx.date,
+        tx.quantity,
+        tx.unit_price,
+        tx.exchange_rate,
+        tx.fees,
+        tx.total_amount,
+        tx.note,
+        tx.realized_pnl,
+        tx.created_at,
+        write_off_reason,
+        tx.transfer_id,
+        tx.added_deposit,
+        tx.split_factor,
+        tx.dividend_amount,
+        carried_lots,
+        tx.share_exchange_id,
+        tx.value_received,
+        tx.spin_off_percentage,
+        tx.operation_group_id
+    )
+    .execute(conn)
+    .await
+    .with_context(|| format!("Failed to insert transaction {}", tx.id))?;
+    Ok(())
+}
+
+/// Writes a stored transaction's fields; `created_at` stays.
+pub(super) async fn update_transaction(
+    conn: &mut SqliteConnection,
+    tx: &Transaction,
+) -> Result<()> {
+    let tx_type = tx.transaction_type.to_string();
+    let write_off_reason = tx.write_off_reason.map(|reason| reason.to_string());
+    let carried_lots = carried_lots_text(&tx.carried_lots)?;
+    // created_at is immutable after creation (SEL-024)
+    sqlx::query!(
+        r#"UPDATE transactions SET account_id = ?, asset_id = ?, transaction_type = ?,
+               date = ?, quantity = ?, unit_price = ?, exchange_rate = ?, fees = ?,
+               total_amount = ?, note = ?, realized_pnl = ?, write_off_reason = ?,
+               transfer_id = ?, added_deposit = ?, split_factor = ?,
+               dividend_amount = ?, carried_lots = ?, share_exchange_id = ?,
+               value_received = ?, spin_off_percentage = ?, operation_group_id = ?
+           WHERE id = ?"#,
+        tx.account_id,
+        tx.asset_id,
+        tx_type,
+        tx.date,
+        tx.quantity,
+        tx.unit_price,
+        tx.exchange_rate,
+        tx.fees,
+        tx.total_amount,
+        tx.note,
+        tx.realized_pnl,
+        write_off_reason,
+        tx.transfer_id,
+        tx.added_deposit,
+        tx.split_factor,
+        tx.dividend_amount,
+        carried_lots,
+        tx.share_exchange_id,
+        tx.value_received,
+        tx.spin_off_percentage,
+        tx.operation_group_id,
+        tx.id
+    )
+    .execute(conn)
+    .await
+    .with_context(|| format!("Failed to update transaction {}", tx.id))?;
+    Ok(())
+}
+
+/// The transactions of the account `id`, in the replay order (TRX-036).
+pub(super) async fn transactions_of(
+    conn: &mut SqliteConnection,
+    id: &str,
+) -> Result<Vec<Transaction>> {
+    let tx_rows = sqlx::query_as!(
+        TransactionRow,
+        r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price,
+                  exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id,
+                  added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
+           FROM transactions WHERE account_id = ?
+           ORDER BY date ASC, created_at ASC, id ASC"#,
+        id
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .with_context(|| format!("Failed to fetch transactions for account {}", id))?;
+
+    tx_rows.into_iter().map(Transaction::try_from).collect()
 }

@@ -21,7 +21,7 @@
     "src-tauri/src/context/account/domain/share_exchange.rs": 2,
     "src-tauri/src/context/account/domain/transaction.rs": 24,
     "src-tauri/src/context/account/domain/transfer.rs": 1,
-    "src-tauri/src/context/account/repository/account.rs": 2,
+    "src-tauri/src/context/account/repository/account.rs": 1,
     "src-tauri/src/context/account/repository/fee_schedule.rs": 2,
     "src-tauri/src/context/account/repository/holding.rs": 1,
     "src-tauri/src/context/account/repository/transaction.rs": 1,
