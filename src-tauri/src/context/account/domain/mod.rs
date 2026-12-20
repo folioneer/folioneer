@@ -1,4 +1,6 @@
 mod account;
+/// The transactions of an account's cash line (CSH, TRF-070).
+mod cash_transaction;
 #[cfg(test)]
 mod classified_tests;
 mod cost_basis;
