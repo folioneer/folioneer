@@ -94,8 +94,19 @@ describe("previewPresenter", () => {
 
   it("gives an already-recorded row its status", () => {
     expect(
-      rowViewOf(row({ status: "AlreadyRecorded", operation: purchase, asset_id: "a" })).status,
-    ).toEqual({ key: "account_import.status_already_recorded" });
+      rowViewOf(
+        row({
+          status: "AlreadyRecorded",
+          operation: purchase,
+          asset_id: "a",
+          transfer_date: null,
+        }),
+      ),
+    ).toMatchObject({
+      status: { key: "account_import.status_already_recorded" },
+      transferDate: null,
+      note: null,
+    });
   });
 
   // IMP-067 — a row reading no asset opens no step.

@@ -6826,7 +6826,7 @@ export type RowStatus =
 /**
  * The account holds it already (IMP-036).
  */
-{ status: "AlreadyRecorded"; operation: OperationRead; asset_id: string | null } | 
+{ status: "AlreadyRecorded"; operation: OperationRead; asset_id: string | null; transfer_date: string | null } | 
 /**
  * A label the mapper leaves to record by hand (IMP-022).
  */

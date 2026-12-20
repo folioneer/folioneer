@@ -76,4 +76,29 @@ describe("ImportPreviewTable", () => {
     expect(note(3)).toBeTruthy();
     expect(note(9)).toBe("account_import.note_not_imported");
   });
+
+  // IMP-036B — the transfer a row already is gives its date when it is not the row's.
+  it("gives the date of the transfer a row already is, when it is another", () => {
+    const deposit = (line: number, transfer_date: string | null): PreviewRow => ({
+      line,
+      amount: 300 * M,
+      status: {
+        status: "AlreadyRecorded",
+        asset_id: null,
+        transfer_date,
+        operation: {
+          date: "2026-04-08",
+          asset: { isin: null, reference: null, name: null },
+          currency: null,
+          figures: { type: "Deposit", amount: 300 * M },
+        },
+      },
+    });
+    const shown = [deposit(2, "2026-04-07"), deposit(3, null)].map(rowViewOf);
+    const { container } = render(<ImportPreviewTable rows={shown} currency="EUR" />);
+    expect(container.querySelector("#account-import-note-2")?.textContent).toBe(
+      'account_import.note_transfer {"date":"4/7/2026"}',
+    );
+    expect(container.querySelector("#account-import-note-3")).toBeNull();
+  });
 });

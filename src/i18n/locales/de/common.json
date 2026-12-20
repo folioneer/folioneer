@@ -1239,6 +1239,7 @@
     "status_joined": "Mit Zeile {{line}}",
     "operation_as_read": "{{label}}",
     "note_funding": "Die Liquidität reicht nicht: Eine Einzahlung von {{amount}} wird an ihrem Datum hinzugefügt.",
+    "note_transfer": "Das ist der Übertrag vom {{date}}.",
     "note_not_imported": "Diese Vorlage lässt sie weg: Erfassen Sie sie von Hand, wenn Sie sie brauchen.",
     "reason_over_held": "Mehr als die an diesem Datum gehaltenen {{held}}.",
     "reason_none_held": "An diesem Datum nichts gehalten.",

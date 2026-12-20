@@ -1,13 +1,150 @@
-//! Which rows of an imported file the account already holds (IMP-036).
+//! Which rows of an imported file the account already holds (IMP-036 to IMP-036C).
 
 use std::collections::HashMap;
 
-use super::{RecordingOp, TradeOp};
+use iso_currency::Currency;
+use jiff::civil::Date;
+
+use super::{RecordingOp, RecordingStep, TradeOp};
 use crate::context::account::domain::{Account, EnteredAmount, TransactionType};
+
+/// IMP-036B — how many days apart a row and the cash transfer it is a side of may be.
+const TRANSFER_DAYS: i32 = 5;
+
+/// One unit of a currency, in micro-units.
+const MICRO_UNITS: u64 = 1_000_000;
+
+/// The transaction the account already holds for a step.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct AlreadyHeld {
+    /// IMP-036B — the date of the cash transfer it is, when it is not the step's.
+    pub(super) transfer_date: Option<Date>,
+}
+
+/// IMP-036C — what the account already holds for each of the file's steps, each transaction
+/// matched once: the same transactions first, whatever the step's place, then the sides of
+/// the cash transfers for the deposits and withdrawals left.
+pub(super) fn already_held(account: &Account, steps: &[RecordingStep]) -> Vec<Option<AlreadyHeld>> {
+    let cash_asset_id = account.cash_asset_id();
+    let mut recorded = RecordedTransactions::of(account);
+    let mut held: Vec<Option<AlreadyHeld>> = steps
+        .iter()
+        .map(|step| {
+            recorded_key(&step.op, &cash_asset_id)
+                .is_some_and(|key| recorded.take(key))
+                .then_some(AlreadyHeld {
+                    transfer_date: None,
+                })
+        })
+        .collect();
+    match_transfer_sides(account, steps, &mut held);
+    held
+}
+
+/// A step and a cash transfer's side that may be one, ordered as IMP-036C takes them: the
+/// nearest day, then the closest amount, then the order the steps are judged in.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct SideMatch {
+    days: i32,
+    amount_gap: u64,
+    step: usize,
+    side: usize,
+}
+
+/// IMP-036B / IMP-036C — gives the steps left in `held` the cash transfers' sides they are.
+fn match_transfer_sides(
+    account: &Account,
+    steps: &[RecordingStep],
+    held: &mut [Option<AlreadyHeld>],
+) {
+    let smallest = smallest_amount(&account.currency);
+    let sides: Vec<_> = account
+        .transactions
+        .iter()
+        .filter(|transaction| transaction.is_cash_transfer_side())
+        .filter_map(|side| Some((side, side.date.parse::<Date>().ok()?)))
+        .collect();
+    let mut matches = Vec::new();
+    for (at, (step, _)) in steps
+        .iter()
+        .zip(held.iter())
+        .enumerate()
+        .filter(|(_, (_, held))| held.is_none())
+    {
+        let Some((side_type, date, amount)) = cash_row(&step.op) else {
+            continue;
+        };
+        for (side_at, (side, side_date)) in sides.iter().enumerate() {
+            let amount_gap = side.total_amount.abs_diff(amount);
+            if side.transaction_type != side_type || amount_gap >= smallest {
+                continue;
+            }
+            if let Some(days) = days_apart(side_type, date, *side_date) {
+                matches.push(SideMatch {
+                    days,
+                    amount_gap,
+                    step: at,
+                    side: side_at,
+                });
+            }
+        }
+    }
+    matches.sort_unstable();
+    let mut taken = vec![false; sides.len()];
+    for found in matches {
+        let (Some(slot), Some(taken), Some((_, side_date))) = (
+            held.get_mut(found.step),
+            taken.get_mut(found.side),
+            sides.get(found.side),
+        ) else {
+            continue;
+        };
+        if slot.is_none() && !*taken {
+            *taken = true;
+            *slot = Some(AlreadyHeld {
+                transfer_date: (found.days != 0).then_some(*side_date),
+            });
+        }
+    }
+}
+
+/// The side of a cash transfer a deposit or a withdrawal may be, with its date and amount.
+fn cash_row(op: &RecordingOp) -> Option<(TransactionType, Date, i64)> {
+    let (side, date, amount) = match op {
+        RecordingOp::Deposit { date, amount, .. } => (TransactionType::TransferIn, date, amount),
+        RecordingOp::Withdrawal { date, amount, .. } => {
+            (TransactionType::TransferOut, date, amount)
+        }
+        _ => return None,
+    };
+    Some((side, date.parse().ok()?, *amount))
+}
+
+/// IMP-036B — the days between a row and a side within reach of it: the money arrives on the
+/// transfer's day or after it; it leaves before or after it. `None` out of reach.
+fn days_apart(side: TransactionType, row: Date, transfer: Date) -> Option<i32> {
+    let days = (row - transfer).get_days();
+    let in_reach = match side {
+        TransactionType::TransferIn => (0..=TRANSFER_DAYS).contains(&days),
+        _ => days.abs() <= TRANSFER_DAYS,
+    };
+    in_reach.then(|| days.abs())
+}
+
+/// IMP-036B — the smallest amount a currency writes, a cent or a yen (micro-units).
+fn smallest_amount(currency: &str) -> u64 {
+    let decimals = Currency::from_code(currency)
+        .and_then(|currency| currency.exponent())
+        .unwrap_or(2);
+    10_u64
+        .checked_pow(u32::from(decimals))
+        .and_then(|units| MICRO_UNITS.checked_div(units))
+        .unwrap_or(1)
+}
 
 /// IMP-036 — what a transaction must hold to be the one a step records: its type, date and
 /// asset, with its quantity and total for a trade, its amount otherwise.
-pub(super) struct RecordedKey {
+struct RecordedKey {
     transaction_type: TransactionType,
     date: String,
     asset_id: String,
@@ -17,7 +154,7 @@ pub(super) struct RecordedKey {
 
 /// The key of a step, its total computed as manual entry computes it (TRX-026, SEL-023);
 /// `None` for a step that cannot compute one, which manual entry then refuses.
-pub(super) fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
+fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
     let trade = |transaction_type: TransactionType, trade: &TradeOp| {
         let entered = EnteredAmount::UnitPrice {
             unit_price: trade.unit_price,
@@ -68,13 +205,13 @@ pub(super) fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<Reco
 
 /// IMP-036 — the transactions the account held when judging began, each matched once.
 #[derive(Default)]
-pub(super) struct RecordedTransactions {
+struct RecordedTransactions {
     /// The quantities held under each type, date, asset and total.
     quantities: HashMap<(TransactionType, String, String, i64), Vec<i64>>,
 }
 
 impl RecordedTransactions {
-    pub(super) fn of(account: &Account) -> Self {
+    fn of(account: &Account) -> Self {
         let mut recorded = Self::default();
         for transaction in &account.transactions {
             recorded
@@ -92,7 +229,7 @@ impl RecordedTransactions {
     }
 
     /// Whether a transaction not matched yet is the one `key` records; found, it is taken.
-    pub(super) fn take(&mut self, key: RecordedKey) -> bool {
+    fn take(&mut self, key: RecordedKey) -> bool {
         let found = key.quantity;
         let Some(quantities) = self.quantities.get_mut(&(
             key.transaction_type,
@@ -110,3 +247,7 @@ impl RecordedTransactions {
         at.map(|at| quantities.swap_remove(at)).is_some()
     }
 }
+
+#[cfg(test)]
+#[path = "recorded_match_tests.rs"]
+mod tests;

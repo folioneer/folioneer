@@ -175,6 +175,7 @@ describe("AccountImportDialog", () => {
       quantity: 10_000_000,
       amount: 420_000_000,
       funding: null,
+      transferDate: null,
       note: null,
       opensAsset: true,
     };

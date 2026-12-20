@@ -177,7 +177,7 @@ enum RowStatus {
     Ready { operation: OperationRead, asset_id: Option<String>, funding: Option<i64> }, // funding: IMP-038
     Rejected { reason: RowReason, operation: Option<OperationRead> },                   // none: the row read as no operation
     UnknownAsset { asset: AssetRead, operation: OperationRead },                        // IMP-032
-    AlreadyRecorded { operation: OperationRead, asset_id: Option<String> },             // IMP-036
+    AlreadyRecorded { operation: OperationRead, asset_id: Option<String>, transfer_date: Option<String> }, // IMP-036; transfer_date: IMP-036B, when it is not the row's
     NotImported { label: String, date: Option<String>, asset: AssetRead },              // IMP-022
     JoinedTradeTax { purchase_line: u32, operation: OperationRead },                    // IMP-034
 }
@@ -241,6 +241,7 @@ enum MapperFileProblem { NotJson, MissingField, UnknownField, InvalidValue }
 
 ## Changelog
 
+- 2026-12-20 — #1208 (IMP-036B): `RowStatus::AlreadyRecorded` gains `transfer_date`, the date of the cash transfer the row is a side of, when it is not the row's.
 - 2026-12-12 — #1080: the mappers' note and `confirm_import` no longer cite multi-device sync. No signature changed.
 - 2026-11-28 — #779 (TRX-020, SYN-034): `confirm_import` refuses with `AmountOutOfRange` or `UnitPriceOutOfRange` an import whose replay would compute a figure past a trillion; nothing is recorded.
 - 2026-11-22 — #722 (IMP-020H): `MapperFileInvalid { reason }` becomes `MapperFileInvalid { problem: MapperFileProblem, field: Option<String>, line: u32 }`; `MapperFileProblem` is `NotJson`, `MissingField` or `UnknownField` (with `field`), or `InvalidValue`. The reader's text no longer travels.
