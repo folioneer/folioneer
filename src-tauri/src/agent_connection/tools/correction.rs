@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 use crate::context::account::WriteOffReason;
-use crate::use_cases::holding_transaction::Change;
+use crate::use_cases::transaction::holding_transaction::Change;
 
 use super::{change_of, text, write_off_reason, AgentTools, Refusal};
 

@@ -4,7 +4,7 @@
 use crate::context::asset::{AssetClass, AssetCreationDefaults, AssetKind, NamedAsset};
 use crate::shared::domain::quantity::{stored_non_cash_quantity, FigureTextError};
 
-use crate::use_cases::holding_transaction::{
+use crate::use_cases::transaction::holding_transaction::{
     decimal_to_micro, CashAmount, DividendAmount, PriceAt, Recording, Target, Trade, TradeAmount,
 };
 

@@ -18,7 +18,7 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
-use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transfer::{TransferFigures, TransferUseCase};
 use std::sync::Arc;
 

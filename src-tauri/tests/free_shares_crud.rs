@@ -17,7 +17,7 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
-use folioneer_lib::use_cases::holding_transaction::{
+use folioneer_lib::use_cases::transaction::holding_transaction::{
     FreeSharesError, FreeSharesTask, HoldingTransactionUseCase,
 };
 use std::sync::Arc;

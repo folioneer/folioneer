@@ -11,8 +11,8 @@ use crate::context::asset::{
     Asset, AssetClass, AssetError, AssetKind, AssetServiceContract, NamedAsset,
 };
 use crate::core::BACKEND;
-pub use crate::use_cases::holding_transaction::Refusal;
-use crate::use_cases::holding_transaction::{
+pub use crate::use_cases::transaction::holding_transaction::Refusal;
+use crate::use_cases::transaction::holding_transaction::{
     code_of, HoldingTransactionUseCase, PriceAt, Recording,
 };
 

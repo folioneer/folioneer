@@ -13,7 +13,7 @@ use super::under_way::{Call, CallsUnderWay};
 /// AGT-090 to AGT-093 — the replacement request and its wait for the owner's answer.
 mod replacement;
 use crate::context::account::{Transaction, TransactionType};
-use crate::use_cases::holding_transaction::CorrectionFields;
+use crate::use_cases::transaction::holding_transaction::CorrectionFields;
 pub use replacement::{
     CashTransferShown, ReplacedShown, ReplacedWith, ReplacementAnswer, ReplacementRequest,
     TransferShown, WaitingReplacement,

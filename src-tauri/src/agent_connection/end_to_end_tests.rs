@@ -121,7 +121,8 @@ async fn application_on_bus(data_dir: &Path) -> (Arc<AgentGate>, EventReceiver) 
 struct OnBus {
     gate: Arc<AgentGate>,
     window: EventReceiver,
-    pub(super) recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase,
+    pub(super) recorder:
+        crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase,
     pool: sqlx::SqlitePool,
 }
 
@@ -152,10 +153,11 @@ async fn owner_on_bus(data_dir: &Path) -> OnBus {
     OnBus {
         gate,
         window,
-        recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase::new(
-            Arc::clone(&container.account_service) as _,
-            Arc::clone(&container.asset_service) as _,
-        ),
+        recorder:
+            crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase::new(
+                Arc::clone(&container.account_service) as _,
+                Arc::clone(&container.asset_service) as _,
+            ),
         pool,
     }
 }
@@ -870,7 +872,8 @@ pub(super) struct Workbench {
     pub(super) connections: Arc<AgentConnections>,
     pub(super) accounts: Arc<crate::context::account::AccountService>,
     assets: Arc<crate::context::asset::AssetService>,
-    pub(super) recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase,
+    pub(super) recorder:
+        crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase,
     /// The window's transfer, which the owner's answer to a replacement records through.
     pub(super) transfers: crate::use_cases::transfer::TransferUseCase,
     /// The portfolio's database, for a test that makes it unreadable.
@@ -909,9 +912,10 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
             Arc::clone(&assets),
             Arc::clone(&container.currency_service),
         ),
-        recorder: crate::use_cases::holding_transaction::HoldingTransactionUseCase::new(
-            accounts, assets,
-        ),
+        recorder:
+            crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase::new(
+                accounts, assets,
+            ),
         pool,
         transactions: container.transactions,
         currencies: container.currency_service,
@@ -4912,7 +4916,7 @@ async fn agt_071_a_session_reads_the_price_of_an_asset_at_a_date() {
 // is an empty page, an unknown one is refused, and each answer is a read.
 #[tokio::test]
 async fn agt_075_an_agent_lists_an_assets_prices_over_a_period() {
-    use crate::use_cases::holding_transaction::PRICES_PER_PAGE;
+    use crate::use_cases::transaction::holding_transaction::PRICES_PER_PAGE;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -5273,7 +5277,9 @@ async fn agt_080_an_agent_asks_and_the_owner_answers_each_removal() {
 #[tokio::test]
 async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
     use super::gate::{answer_removal, AnswerRefused};
-    use crate::use_cases::holding_transaction::{Recording, Target, Trade, TradeAmount};
+    use crate::use_cases::transaction::holding_transaction::{
+        Recording, Target, Trade, TradeAmount,
+    };
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
@@ -5909,7 +5915,9 @@ async fn agt_063_the_edges_of_a_split_and_free_shares() {
 // AGT-063 / AGT-049 — a split that cannot be marked is undone, as any recording.
 #[tokio::test]
 async fn agt_063_a_split_that_cannot_be_marked_is_undone() {
-    use crate::use_cases::holding_transaction::{HoldingTransactionUseCase, Recording, Target};
+    use crate::use_cases::transaction::holding_transaction::{
+        HoldingTransactionUseCase, Recording, Target,
+    };
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let (gate, _, pool) = application_with_database(data_dir.path()).await;
@@ -6363,7 +6371,9 @@ async fn agt_087_an_agent_asks_and_the_owner_answers_each_change() {
 // does not take, and what the window's correction refuses, checked with nothing written.
 #[tokio::test]
 async fn agt_087_a_change_is_refused_before_asking() {
-    use crate::use_cases::holding_transaction::{Recording, Target, Trade, TradeAmount};
+    use crate::use_cases::transaction::holding_transaction::{
+        Recording, Target, Trade, TradeAmount,
+    };
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
@@ -6466,7 +6476,9 @@ async fn agt_087_a_change_is_refused_before_asking() {
 #[tokio::test]
 async fn agt_087_each_type_takes_what_its_correction_takes() {
     use super::gate::answer_change;
-    use crate::use_cases::holding_transaction::{Recording, Target, Trade, TradeAmount};
+    use crate::use_cases::transaction::holding_transaction::{
+        Recording, Target, Trade, TradeAmount,
+    };
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
@@ -6735,7 +6747,7 @@ async fn agt_080_a_portfolio_that_cannot_be_read_is_a_database_error() {
 async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
     use super::connections::MAX_RECORDINGS;
     use super::gate::{answer_removal, AnswerRefused};
-    use crate::use_cases::holding_transaction::{Recording, Target};
+    use crate::use_cases::transaction::holding_transaction::{Recording, Target};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
@@ -7143,7 +7155,9 @@ async fn written_rows(bench: &Workbench) -> Vec<i64> {
 // it and with it.
 #[tokio::test]
 async fn agt_072_a_preview_changes_nothing_and_shows_the_account_before_and_after() {
-    use crate::use_cases::holding_transaction::{Recording, Target, Trade, TradeAmount};
+    use crate::use_cases::transaction::holding_transaction::{
+        Recording, Target, Trade, TradeAmount,
+    };
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -7241,7 +7255,7 @@ async fn agt_072_a_preview_changes_nothing_and_shows_the_account_before_and_afte
 // its cash line: the cash its sale brings is still shown, as the account will hold it.
 #[tokio::test]
 async fn agt_072_the_cash_of_an_account_built_from_opening_balances_is_previewed() {
-    use crate::use_cases::holding_transaction::{Recording, Target};
+    use crate::use_cases::transaction::holding_transaction::{Recording, Target};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -7424,7 +7438,9 @@ async fn agt_072_a_preview_is_a_read_outside_the_limit() {
 // them and with them.
 #[tokio::test]
 async fn agt_072_cash_a_dividend_and_free_shares_are_previewed() {
-    use crate::use_cases::holding_transaction::{Recording, Target, Trade, TradeAmount};
+    use crate::use_cases::transaction::holding_transaction::{
+        Recording, Target, Trade, TradeAmount,
+    };
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -8094,7 +8110,7 @@ pub(super) async fn account_in(bench: &Workbench, name: &str, currency: &str) ->
 /// Records what the owner typed, through the window's recording: the transaction recorded.
 pub(super) async fn typed(
     bench: &Workbench,
-    recording: crate::use_cases::holding_transaction::Recording,
+    recording: crate::use_cases::transaction::holding_transaction::Recording,
 ) -> crate::context::account::Transaction {
     *bench
         .recorder
@@ -8106,7 +8122,7 @@ pub(super) async fn typed(
 
 /// What the owner typed, by kind: a trade of CW8 at `price`, or cash of `amount`.
 pub(super) mod owner {
-    use crate::use_cases::holding_transaction::{
+    use crate::use_cases::transaction::holding_transaction::{
         CashAmount, Recording, Target, Trade, TradeAmount,
     };
 
@@ -8153,14 +8169,16 @@ pub(super) mod owner {
     }
 
     pub fn dividend(account: &str, date: &str, amount: i64) -> Recording {
-        Recording::Dividend(crate::use_cases::holding_transaction::DividendAmount {
-            account: account.to_string(),
-            asset: "CW8".to_string(),
-            date: Some(date.to_string()),
-            amount: amount * M,
-            rate: None,
-            note: None,
-        })
+        Recording::Dividend(
+            crate::use_cases::transaction::holding_transaction::DividendAmount {
+                account: account.to_string(),
+                asset: "CW8".to_string(),
+                date: Some(date.to_string()),
+                amount: amount * M,
+                rate: None,
+                note: None,
+            },
+        )
     }
 }
 
@@ -9063,7 +9081,7 @@ fn assert_no_figure_is_a_number(value: &Value, tool: &str) {
             for (name, field) in fields {
                 assert!(
                     !field.is_number()
-                        || crate::use_cases::holding_transaction::WHOLE_NUMBERS
+                        || crate::use_cases::transaction::holding_transaction::WHOLE_NUMBERS
                             .contains(&name.as_str()),
                     "{tool} answers {name} as a number: {field}"
                 );
@@ -9589,7 +9607,7 @@ async fn agt_105_an_agent_lists_a_pairs_rates_over_a_period() {
 #[tokio::test]
 async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
     use crate::use_cases::global_performance::GlobalPerformanceUseCase;
-    use crate::use_cases::holding_transaction::figures_as_text;
+    use crate::use_cases::transaction::holding_transaction::figures_as_text;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;

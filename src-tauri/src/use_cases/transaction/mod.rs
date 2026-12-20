@@ -1,0 +1,5 @@
+//! The transaction theme: the use cases that record, correct and preview an operation on an
+//! account, one per transaction family, and what they share.
+
+/// Holding transaction: unified cross-BC orchestrators for buy/sell/correct/cancel/open (TRX, SEL, CSH).
+pub mod holding_transaction;

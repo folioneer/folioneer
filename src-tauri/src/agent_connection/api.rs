@@ -19,7 +19,9 @@ use super::gate::{
     answer_change, answer_removal, answer_replacement, AgentGate, AnswerRefused, GateError,
 };
 use crate::core::BACKEND;
-use crate::use_cases::holding_transaction::{HoldingTransactionUseCase, SessionRemoval};
+use crate::use_cases::transaction::holding_transaction::{
+    HoldingTransactionUseCase, SessionRemoval,
+};
 use crate::use_cases::transfer::TransferUseCase;
 
 /// Failures of the agent connection commands.

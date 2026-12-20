@@ -15,7 +15,7 @@ use folioneer_lib::context::asset::{
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
 use folioneer_lib::core::cash::system_cash_asset_id;
-use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {

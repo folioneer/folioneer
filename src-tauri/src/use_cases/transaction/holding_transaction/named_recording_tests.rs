@@ -1,6 +1,6 @@
 use super::*;
 use crate::context::asset::AssetError;
-use crate::use_cases::holding_transaction::error::{
+use crate::use_cases::transaction::holding_transaction::error::{
     DividendError, DividendTask, NameLookupError, OpenHoldingError, OpenHoldingTask,
 };
 

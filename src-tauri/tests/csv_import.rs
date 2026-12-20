@@ -29,7 +29,7 @@ use folioneer_lib::use_cases::csv_import::{
     CsvImportError, CsvImportTask, CsvImportUseCase, ImportPreview, PreviewCounts, RowReason,
     RowStatus,
 };
-use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::io::Write;
 use std::sync::Arc;
 use tempfile::NamedTempFile;

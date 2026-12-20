@@ -13,7 +13,7 @@ use crate::context::account::domain::default_profile_id;
 use crate::core::{logger::BACKEND, Event, SideEffectEventBus};
 use crate::shared::domain::name::same_name;
 use crate::shared::infrastructure::uow::UnitOfWork;
-use crate::use_cases::holding_transaction::OpenHoldingError;
+use crate::use_cases::transaction::holding_transaction::OpenHoldingError;
 use async_trait::async_trait;
 use chrono::NaiveDate;
 use jiff::civil::Date;

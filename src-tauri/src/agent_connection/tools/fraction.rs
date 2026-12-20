@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, FractionPart, TransactionView};
 use crate::core::BACKEND;
-use crate::use_cases::holding_transaction::{FractionByName, Recording};
+use crate::use_cases::transaction::holding_transaction::{FractionByName, Recording};
 
 use super::share_exchange::fraction_shown;
 use super::{
@@ -137,7 +137,7 @@ fn mark_of(granted: &Granted) -> AgentRecording {
     }
 }
 
-fn refused(refusal: crate::use_cases::holding_transaction::Refusal) -> Refusal {
+fn refused(refusal: crate::use_cases::transaction::holding_transaction::Refusal) -> Refusal {
     Refusal {
         code: refusal.code,
         message: refusal.message,

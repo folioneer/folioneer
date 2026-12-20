@@ -38,8 +38,6 @@ pub mod fee_generation;
 pub mod first_steps;
 /// Global Performance: portfolio-wide performance aggregated in the reference currency (GPF spec).
 pub mod global_performance;
-/// Holding transaction: unified cross-BC orchestrators for buy/sell/correct/cancel/open (TRX, SEL, CSH).
-pub mod holding_transaction;
 /// Why this installation's last fetch left each asset unpriced (MKT-221).
 pub mod price_fetch_failures;
 /// Price freshness: newest price date among held assets and the last fetch on this device (MKT-200–203).
@@ -65,6 +63,8 @@ pub mod share_exchange;
 /// Shared stateless valuation helpers reused across performance/summary use cases — owned by neither.
 pub mod shared;
 /// Transfer: a holding moved from one account to another at its cost (TRF spec).
+/// The transaction theme: one use case per transaction family (#1253).
+pub mod transaction;
 pub mod transfer;
 /// Application auto-update: detection, download, and installation (UPD spec).
 #[cfg(feature = "app")]

@@ -19,7 +19,7 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::account_details::AccountDetailsUseCase;
-use folioneer_lib::use_cases::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {
@@ -349,7 +349,7 @@ async fn record_dividend_account_not_found_propagates() {
         .unwrap_err();
 
     use folioneer_lib::context::account::AccountError;
-    use folioneer_lib::use_cases::holding_transaction::DividendError;
+    use folioneer_lib::use_cases::transaction::holding_transaction::DividendError;
     assert!(
         matches!(
             err,
@@ -392,7 +392,7 @@ async fn record_dividend_asset_not_held_propagates() {
         .await
         .unwrap_err();
 
-    use folioneer_lib::use_cases::holding_transaction::{DividendError, DividendTask};
+    use folioneer_lib::use_cases::transaction::holding_transaction::{DividendError, DividendTask};
     assert!(
         matches!(err, DividendError::UseCase(DividendTask::AssetNotHeld)),
         "expected UseCase(AssetNotHeld), got: {err:?}"
