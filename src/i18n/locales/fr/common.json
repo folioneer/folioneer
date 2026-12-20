@@ -673,6 +673,7 @@
     "type_openingbalance": "Solde d'ouverture",
     "type_deposit": "Dépôt",
     "type_withdrawal": "Retrait",
+    "type_accountfee": "Frais de compte",
     "type_dividend": "Dividende",
     "type_freeshares": "Actions gratuites",
     "type_managementfee": "Frais de gestion",
@@ -947,6 +948,14 @@
     "withdrawal_recorded": "Retrait enregistré.",
     "withdrawal_updated": "Retrait mis à jour.",
     "insufficient_cash_inline": "Liquidités insuffisantes. Solde disponible : {{balance}} {{currency}}."
+  },
+  "account_fee": {
+    "action_record": "Enregistrer les frais de compte",
+    "modal_title": "Enregistrer des frais de compte",
+    "edit_modal_title": "Modifier les frais de compte",
+    "form_note_placeholder": "Droits de garde, tenue de compte…",
+    "recorded": "Frais de compte enregistrés.",
+    "updated": "Frais de compte mis à jour."
   },
   "dividend": {
     "modal_title": "Enregistrer un dividende",

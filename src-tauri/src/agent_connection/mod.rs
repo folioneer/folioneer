@@ -24,6 +24,8 @@ mod under_way;
 mod wire;
 
 #[cfg(all(test, any(unix, windows)))]
+mod account_fee_tests;
+#[cfg(all(test, any(unix, windows)))]
 mod archived_account_tests;
 #[cfg(all(test, any(unix, windows)))]
 mod cash_replacement_tests;

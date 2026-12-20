@@ -319,7 +319,9 @@ fn period_bridge(
             // position value at period end, not as a flow adjustment.
             // SPL-050 — a split is not a flow.
             // SHX-026 — an exchange moves value between two holdings of the account.
+            // AFE-050 — an account fee is a cost, no flow: it lowers the residual pnl.
             TransactionType::Purchase
+            | TransactionType::AccountFee
             | TransactionType::Sell
             | TransactionType::Fraction
             | TransactionType::FreeShares
@@ -570,13 +572,15 @@ fn holding_period_bridge(
             TransactionType::ShareExchangeGiven => asset_flow -= transaction.total_amount as i128,
             TransactionType::ShareExchangeCash => cash_flow -= transaction.total_amount as i128,
             TransactionType::Dividend => dividends += transaction.total_amount as i128,
-            // Deposit/Withdrawal move the account's cash, never a position;
+            // Deposit, Withdrawal and AccountFee move the account's cash, never a position
+            // (AFE-051);
             // PRF-084 — free shares and interest are earned, no flow of the
             // position; FEE-071 — a management fee's drag surfaces via the reduced
             // position value at period end, not as a flow. SPL-050 — a split
             // is not a flow.
             TransactionType::Deposit
             | TransactionType::Withdrawal
+            | TransactionType::AccountFee
             | TransactionType::FreeShares
             | TransactionType::Interest
             | TransactionType::ManagementFee

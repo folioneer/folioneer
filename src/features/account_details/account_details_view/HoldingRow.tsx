@@ -63,6 +63,8 @@ type HoldingRowProps = {
   onDeposit?: () => void;
   /** Cash variant — open Withdrawal modal (CSH-091). */
   onWithdraw?: () => void;
+  /** Cash variant — open the Account Fee form (#1226's mock). */
+  onAccountFee?: () => void;
   /** MKT-153/156 — toggle whether the asset's price is typed by hand (`price_refresh_blocked`). */
   onTogglePriceRefreshBlocked?: (assetId: string, currentlyBlocked: boolean) => void;
   /** MKT-190 — fill the asset's price history over the period the account held it. */
@@ -102,6 +104,7 @@ export function HoldingRow({
   onPriceHistory,
   onDeposit,
   onWithdraw,
+  onAccountFee,
   onTogglePriceRefreshBlocked,
   onBackfillPriceHistory,
   isBackfillingPriceHistory = false,
@@ -271,6 +274,7 @@ export function HoldingRow({
             readOnly={readOnly}
             onDeposit={onDeposit}
             onWithdraw={onWithdraw}
+            onAccountFee={onAccountFee}
             onTransferCash={onTransferCash}
             onViewTransactions={handleViewTransactions}
           />

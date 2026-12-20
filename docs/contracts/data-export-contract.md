@@ -1,7 +1,7 @@
 # Contract — Data Export
 
 > Domain: `data_export` (use case — reads `account` accounts and transactions, `asset` assets and prices)
-> Last updated by: `data-export` spec, `share-exchange` spec, `fraction` spec, `backup` spec
+> Last updated by: `data-export` spec, `share-exchange` spec, `fraction` spec, `account-fee` spec, `backup` spec
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`. Infrastructure failures surface as `{ code: "DatabaseError" }` (no payload; diagnostic chain preserved server-side via `tracing::error!`).
 
@@ -42,6 +42,7 @@ struct ExportReport {
 ## Changelog
 
 - 2026-12-14 — #656: `pick_export_folder`; `export_portfolio` takes only the last folder picked.
+- 2026-12-20 — #1226 (EXP-024, EXP-031, EXP-032, EXP-051): the export's format version 8: the `AccountFee` type, which the mapper leaves not imported. No command changed.
 - 2026-12-20 — #1223 (EXP-020, EXP-031, EXP-032): the export's format version 7: the accounts table gains `archived`. No command changed.
 - 2026-11-29 — #525 (FRA-051, EXP-020, EXP-031, EXP-032, EXP-051): the export's format version 6: the `Fraction` type, the transactions table gains `operation_group_id`, the mapper leaves the type not imported. No command changed.
 - 2026-11-29 — #524 (SHX-053, EXP-026, EXP-031, EXP-032): the export's format version 5: the transactions table gains `spin_off_percentage`. No command changed.

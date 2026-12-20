@@ -151,6 +151,7 @@ export function AccountDetailsView() {
                         onPriceHistory={view.handlePriceHistory}
                         onDeposit={view.handleDepositOpen}
                         onWithdraw={view.handleWithdrawalOpen}
+                        onAccountFee={view.handleAccountFeeOpen}
                         onTogglePriceRefreshBlocked={
                           hasExternalProvider ? view.handleTogglePriceRefreshBlocked : undefined
                         }

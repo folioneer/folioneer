@@ -297,7 +297,7 @@ fn new_deposit_rejects_zero_amount_as_amount_not_positive() {
 
 // CSH-032 — Transaction::new_withdrawal sets the cash-specific defaults
 // with TransactionType::Withdrawal. CSH-080 is enforced by the aggregate
-// (Account::apply_withdrawal), not by this factory.
+// (Account::apply_cash_debit), not by this factory.
 #[test]
 fn new_withdrawal_sets_cash_defaults() {
     let tx = Transaction::new_withdrawal(

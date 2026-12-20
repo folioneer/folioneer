@@ -13,9 +13,9 @@ pub(crate) struct DatedFlow {
 
 /// PRF-030 — the account-level external flows of a transaction set as signed
 /// dated amounts: `Deposit` (+), `Withdrawal` (−), `OpeningBalance` cost (+).
-/// Dividends, interest, free shares and management fees are internal events;
+/// Dividends, interest, free shares, management fees and account fees are internal events;
 /// purchases and sells are cash↔asset conversions — none is an external flow
-/// (DIV-023, FSD-070, FEE-071, INT-024). Transactions with malformed dates are
+/// (DIV-023, FSD-070, FEE-071, INT-024, AFE-050). Transactions with malformed dates are
 /// skipped. This is the **lifetime** flow set (PRF-035): opening balances carry
 /// their typed cost; windowed metrics use `external_cash_flows_windowed`.
 pub(crate) fn external_cash_flows(transactions: &[Transaction]) -> Vec<DatedFlow> {
@@ -30,8 +30,9 @@ pub(crate) fn external_cash_flows(transactions: &[Transaction]) -> Vec<DatedFlow
             | TransactionType::OpeningBalance
             | TransactionType::TransferIn => transaction.total_amount,
             TransactionType::Withdrawal | TransactionType::TransferOut => -transaction.total_amount,
-            // SPL-050 — a split is not a flow.
+            // SPL-050 — a split is not a flow; AFE-050 — an account fee is a cost, no flow.
             TransactionType::Purchase
+            | TransactionType::AccountFee
             | TransactionType::Sell | TransactionType::Fraction
             | TransactionType::Dividend
             | TransactionType::FreeShares
@@ -74,8 +75,9 @@ pub(crate) fn external_cash_flows_windowed(
                 -opening_balance_flow_value(transaction, priced_assets, rate_map, account_currency)
             }
             TransactionType::Withdrawal => -transaction.total_amount,
-            // SPL-050 — a split is not a flow.
+            // SPL-050 — a split is not a flow; AFE-050 — an account fee is a cost, no flow.
             TransactionType::Purchase
+            | TransactionType::AccountFee
             | TransactionType::Sell | TransactionType::Fraction
             | TransactionType::Dividend
             | TransactionType::FreeShares
@@ -200,6 +202,7 @@ pub(crate) fn position_flows(asset_transactions: &[&Transaction]) -> PositionFlo
             // SPL-050 — a split is not a flow.
             TransactionType::Deposit
             | TransactionType::Withdrawal
+            | TransactionType::AccountFee
             | TransactionType::FreeShares
             | TransactionType::ManagementFee
             | TransactionType::Interest
@@ -273,6 +276,7 @@ pub(crate) fn position_flows_windowed(
             // SPL-050 — a split is not a flow.
             TransactionType::Deposit
             | TransactionType::Withdrawal
+            | TransactionType::AccountFee
             | TransactionType::FreeShares
             | TransactionType::ManagementFee
             | TransactionType::Interest

@@ -673,6 +673,7 @@
     "type_openingbalance": "Anfangsbestand",
     "type_deposit": "Einzahlung",
     "type_withdrawal": "Auszahlung",
+    "type_accountfee": "Kontogebühren",
     "type_dividend": "Dividende",
     "type_freeshares": "Gratisaktien",
     "type_managementfee": "Verwaltungsgebühr",
@@ -947,6 +948,14 @@
     "withdrawal_recorded": "Auszahlung erfasst.",
     "withdrawal_updated": "Auszahlung aktualisiert.",
     "insufficient_cash_inline": "Nicht genug Liquidität. Verfügbarer Saldo: {{balance}} {{currency}}."
+  },
+  "account_fee": {
+    "action_record": "Kontogebühren erfassen",
+    "modal_title": "Kontogebühren erfassen",
+    "edit_modal_title": "Kontogebühren bearbeiten",
+    "form_note_placeholder": "Depotgebühren, Kontoführung…",
+    "recorded": "Kontogebühren erfasst.",
+    "updated": "Kontogebühren aktualisiert."
   },
   "dividend": {
     "modal_title": "Dividende erfassen",

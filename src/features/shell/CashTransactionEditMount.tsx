@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
+import { AccountFeeModal } from "@/features/account_details/account_fee_transaction/AccountFeeModal";
 import { DepositTransactionModal } from "@/features/account_details/deposit_transaction/DepositTransactionModal";
 import { WithdrawalTransactionModal } from "@/features/account_details/withdrawal_transaction/WithdrawalTransactionModal";
 import { transactionGateway } from "@/features/transactions/gateway";
@@ -11,10 +12,10 @@ import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 
 /**
- * Shell-level URL-driven mount for editing a cash Deposit/Withdrawal (CSH-111).
+ * Shell-level URL-driven mount for editing a cash Deposit/Withdrawal (CSH-111) or an Account Fee (AFE-030).
  *
  * Subscribes to URL search params
- * (`modal=edit-cash-deposit|edit-cash-withdrawal&editTxId=…&editTxAccountId=…&editTxAssetId=…`)
+ * (`modal=edit-cash-deposit|edit-cash-withdrawal|edit-account-fee&editTxId=…&editTxAccountId=…&editTxAssetId=…`)
  * and overlays the dedicated cash modal in edit mode. The transaction list (a
  * sibling feature) opens it by mutating URL params only — no cross-feature
  * import of the cash modals at the call site (CSH-111 / B13). The transaction is
@@ -34,7 +35,9 @@ export function CashTransactionEditMount() {
 
   const isDeposit = modal === "edit-cash-deposit";
   const isWithdrawal = modal === "edit-cash-withdrawal";
-  const active = (isDeposit || isWithdrawal) && !!editTxId && !!accountId && !!assetId;
+  const isAccountFee = modal === "edit-account-fee";
+  const active =
+    (isDeposit || isWithdrawal || isAccountFee) && !!editTxId && !!accountId && !!assetId;
 
   const [transaction, setTransaction] = useState<Transaction | null>(null);
 
@@ -104,8 +107,9 @@ export function CashTransactionEditMount() {
     );
   }
 
+  const EditModal = isAccountFee ? AccountFeeModal : WithdrawalTransactionModal;
   return (
-    <WithdrawalTransactionModal
+    <EditModal
       isOpen
       onClose={handleClose}
       accountId={accountId}

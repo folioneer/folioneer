@@ -28,6 +28,8 @@ use transfer::{follow_transfers, StagedTransfer};
 
 /// ACC-060 to ACC-065 — an emptied account archived, and refused every write.
 mod account_archiving;
+/// AFE-010 to AFE-020 — a charge taken from an account's cash.
+mod account_fee;
 /// CSH-022, CSH-032 — a deposit and a withdrawal.
 mod cash_recording;
 /// TRF-070 to TRF-075 — a cash transfer between two accounts.
@@ -2932,6 +2934,14 @@ pub trait AccountServiceContract: Send + Sync {
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError>;
+    /// Records an Account Fee, debited from the account's cash (AFE-020).
+    async fn record_account_fee(
+        &self,
+        account_id: &str,
+        date: Date,
+        amount: i64,
+        note: Option<String>,
+    ) -> StdResult<Transaction, AccountError>;
     /// Records a cash Dividend attributed to a held paying asset (DIV-023).
     async fn record_dividend(
         &self,
@@ -3673,6 +3683,16 @@ impl AccountServiceContract for AccountService {
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError> {
         AccountService::record_withdrawal(self, account_id, date, amount, note).await
+    }
+
+    async fn record_account_fee(
+        &self,
+        account_id: &str,
+        date: Date,
+        amount: i64,
+        note: Option<String>,
+    ) -> StdResult<Transaction, AccountError> {
+        AccountService::record_account_fee(self, account_id, date, amount, note).await
     }
 
     async fn record_dividend(
@@ -4666,7 +4686,7 @@ fn apply(account: &mut Account, op: RecordingOp) -> Result<Transaction, AccountE
                 amount,
                 note,
             )?;
-            Ok(account.apply_withdrawal(tx)?)
+            Ok(account.apply_cash_debit(tx)?)
         }
         RecordingOp::Dividend {
             asset_id,

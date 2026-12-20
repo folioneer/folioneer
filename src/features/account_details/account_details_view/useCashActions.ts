@@ -26,6 +26,7 @@ function useCashForm({ isClosedToRecording, retry }: CashActionsInput) {
 export function useCashActions(input: CashActionsInput) {
   const deposit = useCashForm(input);
   const withdrawal = useCashForm(input);
+  const accountFee = useCashForm(input);
 
   return {
     depositOpen: deposit.open,
@@ -36,5 +37,9 @@ export function useCashActions(input: CashActionsInput) {
     handleWithdrawalOpen: withdrawal.handleOpen,
     handleWithdrawalClose: withdrawal.handleClose,
     handleWithdrawalSuccess: withdrawal.handleSuccess,
+    accountFeeOpen: accountFee.open,
+    handleAccountFeeOpen: accountFee.handleOpen,
+    handleAccountFeeClose: accountFee.handleClose,
+    handleAccountFeeSuccess: accountFee.handleSuccess,
   };
 }

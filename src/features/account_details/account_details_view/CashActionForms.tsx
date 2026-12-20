@@ -1,3 +1,4 @@
+import { AccountFeeModal } from "../account_fee_transaction/AccountFeeModal";
 import { DepositTransactionModal } from "../deposit_transaction/DepositTransactionModal";
 import { WithdrawalTransactionModal } from "../withdrawal_transaction/WithdrawalTransactionModal";
 import type { useAccountDetailsView } from "./useAccountDetailsView";
@@ -34,6 +35,18 @@ export function CashActionForms({ accountId, view }: CashActionFormsProps) {
           accountName={view.summary?.accountName ?? ""}
           accountCurrency={view.accountCurrency}
           onSubmitSuccess={view.handleWithdrawalSuccess}
+        />
+      )}
+
+      {/* #1226's mock — Account Fee modal. Mounted only while open (see deposit note). */}
+      {view.accountFeeOpen && (
+        <AccountFeeModal
+          isOpen
+          onClose={view.handleAccountFeeClose}
+          accountId={accountId}
+          accountName={view.summary?.accountName ?? ""}
+          accountCurrency={view.accountCurrency}
+          onSubmitSuccess={view.handleAccountFeeSuccess}
         />
       )}
     </>

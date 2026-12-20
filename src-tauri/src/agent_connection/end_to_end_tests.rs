@@ -6215,7 +6215,9 @@ async fn agt_085_a_line_written_in_part_holds_nothing_back() {
 }
 
 /// The owner answers the next change request of `connections`.
-async fn change_waiting(connections: &AgentConnections) -> super::connections::ChangeRequest {
+pub(super) async fn change_waiting(
+    connections: &AgentConnections,
+) -> super::connections::ChangeRequest {
     for _ in 0..400 {
         if let Some(request) = connections.changes().into_iter().next() {
             return request;

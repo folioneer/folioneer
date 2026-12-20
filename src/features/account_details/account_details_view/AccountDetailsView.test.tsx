@@ -41,6 +41,9 @@ vi.mock("../sell_transaction/SellTransactionModal", () => ({ SellTransactionModa
 vi.mock("../deposit_transaction/DepositTransactionModal", () => ({
   DepositTransactionModal: () => <div data-testid="deposit-modal-mounted" />,
 }));
+vi.mock("../account_fee_transaction/AccountFeeModal", () => ({
+  AccountFeeModal: () => <div data-testid="account-fee-modal-mounted" />,
+}));
 vi.mock("../withdrawal_transaction/WithdrawalTransactionModal", () => ({
   WithdrawalTransactionModal: () => <div data-testid="withdrawal-modal-mounted" />,
 }));
@@ -237,6 +240,15 @@ describe("AccountDetailsView — header actions (#864's mock)", () => {
     mockUseAccountDetailsView.mockReturnValue(makeView({ depositOpen: true }));
     rerender(<AccountDetailsView />);
     expect(screen.getByTestId("deposit-modal-mounted")).toBeInTheDocument();
+  });
+
+  it("mounts the account fee modal only while accountFeeOpen is true", () => {
+    const { rerender } = render(<AccountDetailsView />);
+    expect(screen.queryByTestId("account-fee-modal-mounted")).toBeNull();
+
+    mockUseAccountDetailsView.mockReturnValue(makeView({ accountFeeOpen: true }));
+    rerender(<AccountDetailsView />);
+    expect(screen.getByTestId("account-fee-modal-mounted")).toBeInTheDocument();
   });
 
   it("mounts the withdrawal modal only while withdrawalOpen is true (CSH-032)", () => {

@@ -1,8 +1,9 @@
-//! The transactions of an account's cash line: a deposit, a withdrawal and the sides of a
-//! cash transfer.
+//! The transactions of an account's cash line: a deposit, a withdrawal, an account fee
+//! and the sides of a cash transfer.
 
 use super::transaction::{Transaction, TransactionType};
 use crate::context::account::error::AccountError;
+use jiff::civil::Date;
 use std::result::Result as StdResult;
 
 impl Transaction {
@@ -44,7 +45,7 @@ impl Transaction {
     ///
     /// CSH-031 — `amount <= 0` is rejected here as `AmountNotPositive`
     /// (mirrors `new_deposit`). CSH-080 (insufficient cash) is enforced by
-    /// `Account::apply_withdrawal`, not here — this factory only validates
+    /// `Account::apply_cash_debit`, not here — this factory only validates
     /// the transaction itself.
     pub fn new_withdrawal(
         account_id: String,
@@ -69,6 +70,20 @@ impl Transaction {
             note,
             None,
         )
+    }
+
+    /// Factory: builds an Account Fee, refused as a withdrawal is (AFE-010).
+    pub fn new_account_fee(
+        account_id: String,
+        cash_asset_id: String,
+        date: Date,
+        amount: i64,
+        note: Option<String>,
+    ) -> StdResult<Self, AccountError> {
+        let mut fee =
+            Self::new_withdrawal(account_id, cash_asset_id, date.to_string(), amount, note)?;
+        fee.transaction_type = TransactionType::AccountFee;
+        Ok(fee)
     }
 
     /// Factory: one side of the cash transfer `transfer_id` (TRF-070): `amount` of the

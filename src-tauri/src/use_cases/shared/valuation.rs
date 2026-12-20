@@ -521,6 +521,7 @@ pub(crate) fn end_value_as_of(
             }
             TransactionType::Deposit
             | TransactionType::Withdrawal
+            | TransactionType::AccountFee
             | TransactionType::Dividend
             | TransactionType::ShareExchangeCash => {}
         }
@@ -892,6 +893,7 @@ pub(crate) fn holding_close_date_as_of(
             TransactionType::Sell
             | TransactionType::Fraction
             | TransactionType::Withdrawal
+            | TransactionType::AccountFee
             | TransactionType::ManagementFee
             | TransactionType::WriteOff
             | TransactionType::TransferOut

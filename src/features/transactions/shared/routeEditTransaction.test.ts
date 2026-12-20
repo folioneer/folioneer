@@ -47,6 +47,14 @@ describe("routeEditTransaction", () => {
     );
   });
 
+  it("routes an AccountFee to its modal (AFE-030)", () => {
+    routeEditTransaction(navigate, tx("AccountFee"), vi.fn());
+    expect(patchModalSearch).toHaveBeenCalledWith(
+      navigate,
+      expect.objectContaining({ modal: "edit-account-fee" }),
+    );
+  });
+
   it("routes FreeShares to the free-shares modal", () => {
     routeEditTransaction(navigate, tx("FreeShares"), vi.fn());
     expect(patchModalSearch).toHaveBeenCalledWith(

@@ -1,4 +1,10 @@
-import { ArrowDownToLine, ArrowRightLeft, ArrowUpFromLine, ScrollText } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowRightLeft,
+  ArrowUpFromLine,
+  ReceiptText,
+  ScrollText,
+} from "lucide-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { otherAccounts } from "@/lib/accountChoices";
@@ -17,6 +23,8 @@ type CashRowActionsProps = {
   onDeposit?: () => void;
   /** Open the Withdrawal modal (CSH-091). */
   onWithdraw?: () => void;
+  /** Open the Account Fee form (#1226's mock). */
+  onAccountFee?: () => void;
   /** Open the cash transfer form (window.md § cash-transfer-form). */
   onTransferCash?: (target: CashTransferTarget) => void;
   onViewTransactions: () => void;
@@ -29,6 +37,7 @@ export function CashRowActions({
   readOnly,
   onDeposit,
   onWithdraw,
+  onAccountFee,
   onTransferCash,
   onViewTransactions,
 }: CashRowActionsProps) {
@@ -68,7 +77,16 @@ export function CashRowActions({
             onClick={onWithdraw}
             disabled={!isPositiveQuantity(row.heldQuantity)}
           />
-          {/* The cash transfer, after Withdraw, while another account exists and
+          <IconButton
+            icon={<ReceiptText size={16} />}
+            size="sm"
+            tooltip
+            id={`action-record-account-fee-${row.assetId}`}
+            aria-label={t("account_fee.action_record")}
+            onClick={onAccountFee}
+            disabled={!isPositiveQuantity(row.heldQuantity)}
+          />
+          {/* The cash transfer, after the account fee, while another account exists and
               cash is held (window.md § cash-transfer-form). */}
           {onTransferCash && hasOtherAccount && isPositiveQuantity(row.heldQuantity) && (
             <IconButton

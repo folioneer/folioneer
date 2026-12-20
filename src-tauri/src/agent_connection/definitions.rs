@@ -108,7 +108,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     "asset": { "type": "string", "description": "Only this asset's transactions: its name, reference or ISIN, or REFERENCE@EXCHANGE when a reference is shared." },
                     "from": { "type": "string", "description": "Only from this date on, YYYY-MM-DD." },
                     "to": { "type": "string", "description": "Only up to this date, YYYY-MM-DD." },
-                    "transaction_type": { "type": "string", "description": "Only this type: Purchase, Sell, OpeningBalance, Deposit, Withdrawal, Dividend, FreeShares, ManagementFee, Split, Interest, WriteOff, TransferOut, TransferIn, ShareExchangeGiven, ShareExchangeReceived, ShareExchangeCash or Fraction." },
+                    "transaction_type": { "type": "string", "description": "Only this type: Purchase, Sell, OpeningBalance, Deposit, Withdrawal, Dividend, FreeShares, ManagementFee, Split, Interest, WriteOff, TransferOut, TransferIn, ShareExchangeGiven, ShareExchangeReceived, ShareExchangeCash, Fraction or AccountFee." },
                     "recorded_by": { "type": "string", "description": "Only what the owner typed (owner), what an agent recorded (agent), or what this session recorded (session)." },
                     "page": { "type": "integer", "description": "The page, from 1. Default: 1." }
                 },
@@ -555,7 +555,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "request_change",
             title: "Ask to change a transaction you typed",
             only_reads: false,
-            description: "Ask the owner to change a transaction the owner typed: give its id, as list_transactions gives it, and what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity and total (its total cost); a deposit or a withdrawal amount; a dividend amount (in the asset's currency) and rate; a split new and old, its ratio; free shares, interest, a management fee or a write-off quantity. A change the window's correction would refuse is refused before asking. The owner is shown it as it is and as it would become, and answers it alone; the call waits for that answer. Answered changed, with the transaction as it now stands, or refused with ChangeRefused, which gives nothing else. A transaction an agent recorded is refused: change it with cancel_recording or correct_recording, without asking.",
+            description: "Ask the owner to change a transaction the owner typed: give its id, as list_transactions gives it, and what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity and total (its total cost); a deposit, a withdrawal or an account fee amount; a dividend amount (in the asset's currency) and rate; a split new and old, its ratio; free shares, interest, a management fee or a write-off quantity. A change the window's correction would refuse is refused before asking. The owner is shown it as it is and as it would become, and answers it alone; the call waits for that answer. Answered changed, with the transaction as it now stands, or refused with ChangeRefused, which gives nothing else. A transaction an agent recorded is refused: change it with cancel_recording or correct_recording, without asking.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -566,7 +566,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     "total": { "type": ["string", "number"], "description": "The new all-in total, in the account's currency; an opening balance's total cost." },
                     "fees": { "type": ["string", "number"], "description": "The new fees." },
                     "rate": { "type": ["string", "number"], "description": "The new exchange rate." },
-                    "amount": { "type": ["string", "number"], "description": "The new amount of a deposit, a withdrawal or a dividend." },
+                    "amount": { "type": ["string", "number"], "description": "The new amount of a deposit, a withdrawal, an account fee or a dividend." },
                     "new": { "type": ["string", "integer"], "description": "A split's shares after, for old shares before." },
                     "old": { "type": ["string", "integer"], "description": "A split's shares before." },
                     "note": { "type": "string", "description": "The new note." }

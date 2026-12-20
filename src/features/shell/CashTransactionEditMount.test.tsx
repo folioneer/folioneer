@@ -39,6 +39,11 @@ vi.mock("@/features/account_details/withdrawal_transaction/WithdrawalTransaction
     <div data-testid="withdrawal-modal">{editTransaction.id}</div>
   ),
 }));
+vi.mock("@/features/account_details/account_fee_transaction/AccountFeeModal", () => ({
+  AccountFeeModal: ({ editTransaction }: { editTransaction: { id: string } }) => (
+    <div data-testid="account-fee-modal">{editTransaction.id}</div>
+  ),
+}));
 
 const depositTx = {
   id: "tx-dep-1",
@@ -94,6 +99,24 @@ describe("CashTransactionEditMount (CSH-111)", () => {
     render(<CashTransactionEditMount />);
 
     expect(await screen.findByTestId("withdrawal-modal")).toHaveTextContent("tx-wd-1");
+  });
+
+  it("renders the Account Fee modal for an edit-account-fee param (AFE-030)", async () => {
+    mockUseSearch.mockReturnValue({
+      modal: "edit-account-fee",
+      editTxId: "tx-fee-1",
+      editTxAccountId: "acc-1",
+      editTxAssetId: "system-cash-eur",
+    });
+    mockGetTransactions.mockResolvedValue({
+      status: "ok",
+      data: [{ ...depositTx, id: "tx-fee-1", transaction_type: "AccountFee" }],
+    });
+
+    render(<CashTransactionEditMount />);
+
+    expect(await screen.findByTestId("account-fee-modal")).toHaveTextContent("tx-fee-1");
+    expect(screen.queryByTestId("withdrawal-modal")).toBeNull();
   });
 
   it("renders nothing when the transaction is not found in the fetch result", async () => {
