@@ -8,12 +8,7 @@ import { type ReportedUpdate, reportedRows } from "../update_failure/presenter";
 
 /** What the last action ended in. */
 export type ReportOutcome =
-  | "copied"
-  | "opened"
-  | "copy_failed"
-  | "unavailable"
-  | ProblemReportError["code"]
-  | null;
+  "copied" | "opened" | "copy_failed" | "unavailable" | ProblemReportError["code"] | null;
 
 /**
  * REP — the report of one opening of the dialog: the text, what is added to it as the core
