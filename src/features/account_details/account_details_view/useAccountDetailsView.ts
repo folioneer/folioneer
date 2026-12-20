@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HoldingDetail } from "@/bindings";
 import { isCashAsset } from "@/lib/cashAsset";
-import { logger } from "@/lib/logger";
 import { isPositiveQuantity } from "@/lib/microUnits";
 import { patchModalSearch, useOpenOnModalParam } from "@/lib/modalSearch";
 import {
@@ -13,17 +12,11 @@ import {
 } from "@/lib/perfPeriodStorage";
 import { otherAccounts, selectDemoOpen, useAppStore } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
-import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { formatIsoDateNumeric } from "@/ui/format/date";
-import { accountDetailsGateway, useCachedAssets } from "../gateway";
+import { useCachedAssets } from "../gateway";
 import { toLotsTarget } from "../holding_lots/presenter";
 import type { ShareExchangeTarget } from "../share_exchange_transaction/useShareExchange";
-import {
-  priceHistoryBackfillErrorToI18n,
-  priceHistoryBackfillOutcomeToMessage,
-  priceRefreshBlockedErrorToI18n,
-  toPriceableAssets,
-} from "../shared/presenter";
+import { toPriceableAssets } from "../shared/presenter";
 import type {
   CashTransferTarget,
   FractionTarget,
@@ -35,6 +28,7 @@ import type {
   WriteOffTarget,
 } from "../shared/types";
 import { useAccountDetails } from "./useAccountDetails";
+import { usePriceActions } from "./usePriceActions";
 import { useSplitActions } from "./useSplitActions";
 
 /**
@@ -59,9 +53,7 @@ export function useAccountDetailsView(accountId: string) {
   const data = useAccountDetails(accountId, isAsOf ? asOfDate : "");
   const accounts = useAppStore((state) => state.accounts);
   const cachedAssets = useCachedAssets();
-  const fetchAssets = useAppStore((state) => state.fetchAssets);
-  const showSnackbar = useSnackbar();
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? "";
   // FEE-076 — gate for every % management-fee surface on this view.
   const managementFeesEnabled =
@@ -396,65 +388,7 @@ export function useAccountDetailsView(accountId: string) {
     data.retry();
   }, [data]);
 
-  // MKT-153/156/157 — toggle whether an asset's price is typed by hand. Calls the
-  // block/unblock command, then re-reads the asset list (so the row's typed-by-hand
-  // icon flips from the store, mirroring archive/unarchive) and confirms
-  // with a snackbar. Errors surface via the snackbar's i18n pipeline.
-  const handleTogglePriceRefreshBlocked = useCallback(
-    async (assetId: string, currentlyBlocked: boolean) => {
-      if (isAsOf) return;
-      try {
-        const res = currentlyBlocked
-          ? await accountDetailsGateway.unblockAssetPriceRefresh(assetId)
-          : await accountDetailsGateway.blockAssetPriceRefresh(assetId);
-        if (res.status === "ok") {
-          await fetchAssets();
-          showSnackbar(
-            t(
-              currentlyBlocked
-                ? "mkt.typed_by_hand.success_fetched_automatically"
-                : "mkt.typed_by_hand.success_typed_by_hand",
-            ),
-            "success",
-          );
-        } else {
-          const msg = priceRefreshBlockedErrorToI18n(res.error);
-          showSnackbar(t(msg.key, msg.vars), "error");
-        }
-      } catch (e) {
-        logger.error("Failed to toggle price typed by hand", { error: e, assetId });
-        showSnackbar(t("error.Unknown"), "error");
-      }
-    },
-    [fetchAssets, showSnackbar, t, isAsOf],
-  );
-
-  // MKT-190/197 — fill a holding's price history over the held period, then report
-  // the outcome. Several holdings may run at once; each row reads its own flag.
-  // reviewer-frontend FP: no data.retry() — the backfill publishes AssetPriceUpdated when it writes, and useAccountDetails re-fetches on it (MKT-194, MKT-036) — see PR #145
-  const [backfillingAssetIds, setBackfillingAssetIds] = useState<string[]>([]);
-  const handleBackfillPriceHistory = useCallback(
-    async (assetId: string) => {
-      if (isAsOf) return;
-      setBackfillingAssetIds((running) => [...running, assetId]);
-      try {
-        const res = await accountDetailsGateway.backfillHoldingPriceHistory(accountId, assetId);
-        if (res.status === "ok") {
-          const message = priceHistoryBackfillOutcomeToMessage(res.data);
-          showSnackbar(t(message.key, message.vars), message.variant);
-        } else {
-          const msg = priceHistoryBackfillErrorToI18n(res.error);
-          showSnackbar(t(msg.key, msg.vars), "error");
-        }
-      } catch (e) {
-        logger.error("Failed to backfill price history", { error: e, assetId });
-        showSnackbar(t("error.Unknown"), "error");
-      } finally {
-        setBackfillingAssetIds((running) => running.filter((id) => id !== assetId));
-      }
-    },
-    [accountId, isAsOf, showSnackbar, t],
-  );
+  const priceActions = usePriceActions({ accountId, isAsOf });
 
   // ---------------------------------------------------------------------------
   // Derived flags
@@ -625,8 +559,6 @@ export function useAccountDetailsView(accountId: string) {
     handleLotsOpen,
     handleLotsClose,
     handleHoldingNoteSuccess,
-    handleTogglePriceRefreshBlocked,
-    backfillingAssetIds,
-    handleBackfillPriceHistory,
+    ...priceActions,
   };
 }
