@@ -186,7 +186,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "get_performance",
             title: "Get performance by period",
             only_reads: true,
-            description: "The performance the application's performance views show, by year and by month, newest first: an account's, named, or with no account the whole portfolio's in its reference currency, optionally one asset's position. Each row has its value bridge (end_value = previous_value + cash_flow + asset_flow + dividends + pnl) and its returns in percent with their gain — period_over_period, year_to_date (month rows), since_inception, annualized_yield (year rows) — each null when it cannot be computed. describe_rules says how a return is computed. Use it to answer how an account or the portfolio did over a period instead of working a return out.",
+            description: "The performance the application's performance views show, by year and by month, newest first: an account's, named, or with no account the whole portfolio's in its reference currency, optionally one asset's position. The rows run to today, an archived account's to its latest transaction. Each row has its value bridge (end_value = previous_value + cash_flow + asset_flow + dividends + pnl) and its returns in percent with their gain — period_over_period, year_to_date (month rows), since_inception, annualized_yield (year rows) — each null when it cannot be computed. describe_rules says how a return is computed. Use it to answer how an account or the portfolio did over a period instead of working a return out.",
             input_schema: json!({
                 "type": "object",
                 "properties": {

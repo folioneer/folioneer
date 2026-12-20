@@ -220,6 +220,26 @@ describe("GlobalPerformancePage", () => {
     expect(screen.getByTestId("global-performance-add-transaction")).toBeInTheDocument();
   });
 
+  // ACC-061 — nothing to add to an archived account: its empty page offers nothing
+  it("offers no transaction to add once an archived account is chosen (ACC-061)", async () => {
+    useAppStore.setState({ accounts: [makeAccount({ archived: true })] });
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockImplementation(
+      async (accountId) => ({
+        status: "ok",
+        data: accountId === null ? makeResponse() : makeResponse({ yearly: [], monthly: [] }),
+      }),
+    );
+
+    render(<GlobalPerformancePage />);
+    await userEvent.selectOptions(
+      await screen.findByTestId("global-performance-account-selector"),
+      "account-1",
+    );
+
+    expect(await screen.findByTestId("global-performance-empty")).toBeInTheDocument();
+    expect(screen.queryByTestId("global-performance-add-transaction")).toBeNull();
+  });
+
   // F27 — error state with Retry re-fetching
   it("renders the error state and re-fetches on Retry", async () => {
     vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockResolvedValue({

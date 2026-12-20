@@ -74,7 +74,8 @@
 > `get_account_performance` is implemented in `use_cases/account_performance/` — it reads from
 > both the account BC (transaction replay → as-of-date holdings + cash) and the asset BC (price
 > history) but mutates neither; owned here as the account aggregate is the primary subject. Period
-> values and metrics are recomputed on read per ADR-013; nothing is persisted.
+> values and metrics are recomputed on read per ADR-013; nothing is persisted. An archived account's
+> rows end at the period of its latest transaction (PRF-040A).
 
 | Command                   | Args                                                                                                        | Return                       | Errors                                                                                                                                                                                     |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -1137,6 +1138,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-20 — #1224 (PRF-040A, PRF-081): the rows of `get_account_performance`, and of `get_global_performance` with an `account_id`, end at an archived account's latest transaction. No signature changed.
 - 2026-12-20 — #1223 (ACC-060 to ACC-065, PFL-023, PFL-040): `archive_account` and `unarchive_account`; `AccountError` gains `ArchivedAccount`, `AccountNotEmpty`, `NameOfArchivedAccount` and `ProfileHoldsArchivedAccounts`; `Account` and `AccountSummary` gain `archived`, `ProfileSummary` gains `archived_account_count`.
 - 2026-12-19 — #1197: `cancel_transfer` leaves the window, which removes a transfer with `cancel_transaction`.
 - 2026-12-19 — #876 (FEE-035, FEE-036): `get_period_fee_rate` and `PeriodFeeRate`.

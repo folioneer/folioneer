@@ -82,6 +82,8 @@ journals offering neither edit nor deletion. No form offers an archived account.
 ## account-performance-past-year
 
 - Mocks: none yet.
+- An archived account's page opens on the year of its latest transaction, where its rows end;
+  empty, it offers no transaction to add, nor does the portfolio's page with that account chosen.
 - Rules: PRF-010 to PRF-016, PRF-036 to PRF-053, PRF-060, PRF-072 to PRF-075, PRF-088.
 
 ## account-import-pick-file

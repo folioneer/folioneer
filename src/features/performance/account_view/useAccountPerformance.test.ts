@@ -227,6 +227,19 @@ describe("useAccountPerformance — asset scope", () => {
     await waitFor(() => expect(result.current.selectedYear).toBe(2026));
   });
 
+  // PRF-S1 / PRF-015 — the rows of an archived account end in 2019: the page opens there.
+  it("opens on the latest year the rows hold, the current year or not (PRF-015)", async () => {
+    vi.mocked(gateway.accountPerformanceGateway.getAccountPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse({
+        monthly: [makeYearRow({ year: 2019, month: 5 }), makeYearRow({ year: 2018, month: 12 })],
+      }),
+    });
+    const { result } = renderHook(() => useAccountPerformance("account-1"));
+    await waitFor(() => expect(result.current.selectedYear).toBe(2019));
+    expect(result.current.availableYears).toEqual([2019, 2018]);
+  });
+
   // PRF-015 — the chosen year belongs to its account: another account opens on its own
   // most recent year, even when it carries the year chosen on the first, and whatever
   // order the months arrive in.

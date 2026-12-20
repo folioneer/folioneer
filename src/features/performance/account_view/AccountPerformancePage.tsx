@@ -2,7 +2,9 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { isArchivedAccount } from "@/lib/accountChoices";
 import { logger } from "@/lib/logger";
+import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { LifetimeUnavailableNote } from "../shared/LifetimeUnavailableNote";
 import { AccountValueChart } from "../value_chart/AccountValueChart";
@@ -13,6 +15,7 @@ export function AccountPerformancePage() {
   const { t } = useTranslation();
   const { accountId } = useParams({ from: "/accounts/$accountId/performance" });
   const view = useAccountPerformance(accountId);
+  const isArchived = useAppStore((state) => isArchivedAccount(state.accounts, accountId));
 
   useEffect(() => {
     logger.info("[AccountPerformancePage] mounted");
@@ -117,28 +120,30 @@ export function AccountPerformancePage() {
               </Button>
             </div>
           ) : view.isEmpty ? (
-            /* PRF-051 — empty state with Add Transaction affordance */
+            /* PRF-051 — empty state with Add Transaction affordance, none once archived */
             <div
               id="account-performance-empty"
               data-testid="account-performance-empty"
               className="flex flex-col items-center justify-center h-full gap-4 py-12"
             >
               <p className="text-m3-on-surface-variant italic">{t("account_performance.empty")}</p>
-              <Link
-                to="/transactions/new"
-                search={{ prefillAccountId: accountId, prefillAssetId: undefined }}
-                aria-label={t("account_performance.add_transaction")}
-              >
-                <Button
-                  id="account-performance-add-transaction"
-                  data-testid="account-performance-add-transaction"
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus size={14} />}
+              {!isArchived && (
+                <Link
+                  to="/transactions/new"
+                  search={{ prefillAccountId: accountId, prefillAssetId: undefined }}
+                  aria-label={t("account_performance.add_transaction")}
                 >
-                  {t("account_performance.add_transaction")}
-                </Button>
-              </Link>
+                  <Button
+                    id="account-performance-add-transaction"
+                    data-testid="account-performance-add-transaction"
+                    variant="primary"
+                    size="sm"
+                    icon={<Plus size={14} />}
+                  >
+                    {t("account_performance.add_transaction")}
+                  </Button>
+                </Link>
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-3 p-2">
