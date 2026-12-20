@@ -29,6 +29,7 @@ import type {
   WriteOffTarget,
 } from "../shared/types";
 import { useAccountDetails } from "./useAccountDetails";
+import { useCashActions } from "./useCashActions";
 import { usePriceActions } from "./usePriceActions";
 import { useSplitActions } from "./useSplitActions";
 
@@ -92,8 +93,6 @@ export function useAccountDetailsView(accountId: string) {
   const [historyTarget, setHistoryTarget] = useState<HoldingDetail | null>(null);
   const [openBalanceOpen, setOpenBalanceOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [depositOpen, setDepositOpen] = useState(false);
-  const [withdrawalOpen, setWithdrawalOpen] = useState(false);
   const [dividendOpen, setDividendOpen] = useState(false);
   const [freeSharesOpen, setFreeSharesOpen] = useState(false);
   const [managementFeeOpen, setManagementFeeOpen] = useState(false);
@@ -176,25 +175,7 @@ export function useAccountDetailsView(accountId: string) {
   useOpenOnModalParam("opening-balance", handleOpenBalanceOpen);
   useOpenOnModalParam("account-import", handleImportOpen);
 
-  const handleDepositOpen = useCallback(() => {
-    if (isClosedToRecording) return;
-    setDepositOpen(true);
-  }, [isClosedToRecording]);
-  const handleDepositClose = useCallback(() => setDepositOpen(false), []);
-  const handleDepositSuccess = useCallback(() => {
-    setDepositOpen(false);
-    data.retry();
-  }, [data]);
-
-  const handleWithdrawalOpen = useCallback(() => {
-    if (isClosedToRecording) return;
-    setWithdrawalOpen(true);
-  }, [isClosedToRecording]);
-  const handleWithdrawalClose = useCallback(() => setWithdrawalOpen(false), []);
-  const handleWithdrawalSuccess = useCallback(() => {
-    setWithdrawalOpen(false);
-    data.retry();
-  }, [data]);
+  const cashActions = useCashActions({ isClosedToRecording, retry: data.retry });
 
   // #864's mock — dividend modal state (entered from the header)
   const handleDividendOpen = useCallback(() => {
@@ -490,8 +471,6 @@ export function useAccountDetailsView(accountId: string) {
     historyTarget,
     openBalanceOpen,
     importOpen,
-    depositOpen,
-    withdrawalOpen,
     dividendOpen,
     freeSharesOpen,
     managementFeeOpen,
@@ -506,6 +485,8 @@ export function useAccountDetailsView(accountId: string) {
     holdingNoteTarget,
     lotsTarget,
     showsLots,
+    // Deposit and withdrawal forms
+    ...cashActions,
     // Handlers
     handleAddTransaction,
     handleBuyOpen,
@@ -521,12 +502,6 @@ export function useAccountDetailsView(accountId: string) {
     handleImportClose,
     handleOpenBalanceClose,
     handleOpenBalanceSuccess,
-    handleDepositOpen,
-    handleDepositClose,
-    handleDepositSuccess,
-    handleWithdrawalOpen,
-    handleWithdrawalClose,
-    handleWithdrawalSuccess,
     handleDividendOpen,
     handleDividendClose,
     handleDividendSuccess,
