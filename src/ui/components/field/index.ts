@@ -1,6 +1,7 @@
 export { CalcField } from "./CalcField";
 export { CheckboxField } from "./CheckboxField";
 export { ComboboxField } from "./ComboboxField";
+export { CompactSelect } from "./CompactSelect";
 export { DateField } from "./DateField";
 export { SearchField } from "./SearchField";
 export { SelectField } from "./SelectField";
