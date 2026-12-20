@@ -1661,7 +1661,7 @@
   },
   "welcome": {
     "title": "Welcome",
-    "subtitle": "Your investments, on this computer: no account to create, nothing sent anywhere.",
+    "subtitle": "Your investments are stored on this computer, with no account to create.",
     "demo_title": "Explore the demo",
     "demo_text": "An invented portfolio, read-only, to see what Folioneer shows. Your own stays empty.",
     "start_title": "Start my portfolio",

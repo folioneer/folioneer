@@ -1661,7 +1661,7 @@
   },
   "welcome": {
     "title": "Willkommen",
-    "subtitle": "Ihre Anlagen, auf diesem Computer: kein Konto anzulegen, nichts wird irgendwohin gesendet.",
+    "subtitle": "Ihre Anlagen werden auf diesem Computer gespeichert, ohne dass Sie ein Konto anlegen müssen.",
     "demo_title": "Die Demo erkunden",
     "demo_text": "Ein erfundenes Portfolio, nur zum Lesen, um zu sehen, was Folioneer zeigt. Ihres bleibt leer.",
     "start_title": "Mein Portfolio beginnen",
