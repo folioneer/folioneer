@@ -131,10 +131,6 @@ export const selectHasExternalProvider = (state: AppState): boolean => state.has
 /** DEM-020 — whether the demo is open: the screens offer no action that would record. */
 export const selectDemoOpen = (state: AppState): boolean => state.demo.open;
 
-/** TRF-050 / TRF-051 — the portfolio's accounts a holding of `accountId` can be transferred to. */
-export const otherAccounts = (accounts: Account[], accountId: string): Account[] =>
-  accounts.filter((a) => a.id !== accountId);
-
 export const useAppStore = create<AppState>((set, get) => {
   return {
     appName: "Folioneer",

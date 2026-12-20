@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HoldingDetail } from "@/bindings";
+import { otherAccounts } from "@/lib/accountChoices";
 import { isCashAsset } from "@/lib/cashAsset";
 import { isPositiveQuantity } from "@/lib/microUnits";
 import { patchModalSearch, useOpenOnModalParam } from "@/lib/modalSearch";
@@ -10,7 +11,7 @@ import {
   setPerfPeriod as persistPerfPeriod,
   type StoredPerfPeriod,
 } from "@/lib/perfPeriodStorage";
-import { otherAccounts, selectDemoOpen, useAppStore } from "@/lib/store";
+import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import { useCachedAssets } from "../gateway";
