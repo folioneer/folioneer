@@ -1,9 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
-  ArrowDownToLine,
   ArrowRightLeft,
-  ArrowUpFromLine,
   Bell,
   BellRing,
   CalendarSync,
@@ -24,7 +22,6 @@ import {
 import { type KeyboardEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { otherAccounts } from "@/lib/accountChoices";
-import { isPositiveQuantity } from "@/lib/microUnits";
 import { patchModalSearch } from "@/lib/modalSearch";
 import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import { IconButton } from "@/ui/components/button/IconButton";
@@ -45,6 +42,7 @@ import type {
   TransferTarget,
   WriteOffTarget,
 } from "../shared/types";
+import { CashRowActions } from "./CashRowActions";
 import { UnrecordedSplitWarnings } from "./UnrecordedSplitWarnings";
 
 type HoldingRowProps = {
@@ -169,13 +167,6 @@ export function HoldingRow({
       accountCurrency: sendingAccount?.currency ?? "",
     });
   }, [onTransfer, row, sendingAccount]);
-  const handleTransferCash = useCallback(() => {
-    onTransferCash?.({
-      heldCash: row.heldQuantity,
-      accountName: sendingAccount?.name ?? "",
-      accountCurrency: sendingAccount?.currency ?? "",
-    });
-  }, [onTransferCash, row.heldQuantity, sendingAccount]);
   const handleShareExchange = useCallback(() => {
     onShareExchange?.({
       assetId: row.assetId,
@@ -274,53 +265,15 @@ export function HoldingRow({
       <tr className="group m3-tr">
         {/* TODO-005 — actions first, filling two rows */}
         <td className={`m3-td ${PINNED_ACTIONS_CELL}`}>
-          <div className="grid grid-flow-col grid-rows-2 gap-1 justify-start">
-            {/* As-of view is read-only: Deposit/Withdraw are hidden (CSH-091). */}
-            {!readOnly && (
-              <>
-                <IconButton
-                  icon={<ArrowDownToLine size={16} />}
-                  variant="success"
-                  size="sm"
-                  tooltip
-                  id={`action-record-deposit-${row.assetId}`}
-                  aria-label={t("cash.action_record_deposit")}
-                  onClick={onDeposit}
-                />
-                <IconButton
-                  icon={<ArrowUpFromLine size={16} />}
-                  variant="error"
-                  size="sm"
-                  tooltip
-                  id={`action-record-withdrawal-${row.assetId}`}
-                  aria-label={t("cash.action_record_withdrawal")}
-                  onClick={onWithdraw}
-                  disabled={!isPositiveQuantity(row.heldQuantity)}
-                />
-                {/* The cash transfer, after Withdraw, while another account exists and
-                    cash is held (window.md § cash-transfer-form). */}
-                {onTransferCash && hasOtherAccount && isPositiveQuantity(row.heldQuantity) && (
-                  <IconButton
-                    icon={<ArrowRightLeft size={16} />}
-                    size="sm"
-                    tooltip
-                    id={`action-transfer-cash-${row.assetId}`}
-                    aria-label={t("cash_transfer.modal_title")}
-                    onClick={handleTransferCash}
-                  />
-                )}
-              </>
-            )}
-            {/* CSH-110 — view the cash transaction history (deposits/withdrawals) */}
-            <IconButton
-              icon={<ScrollText size={16} />}
-              size="sm"
-              tooltip
-              id={`action-view-transactions-${row.assetId}`}
-              aria-label={t("transaction.list_title")}
-              onClick={handleViewTransactions}
-            />
-          </div>
+          <CashRowActions
+            row={row}
+            accountId={accountId}
+            readOnly={readOnly}
+            onDeposit={onDeposit}
+            onWithdraw={onWithdraw}
+            onTransferCash={onTransferCash}
+            onViewTransactions={handleViewTransactions}
+          />
         </td>
         <td className={`m3-td ${PINNED_ASSET_CELL}`}>
           <div className="flex flex-col">
