@@ -1,5 +1,16 @@
 import type { AccountError, DividendError, InterestError, TransactionDraftError } from "@/bindings";
+import { microToFormatted } from "@/lib/microUnits";
 import type { I18nMessage } from "@/ui/format/i18n";
+
+/** CSH-081 — the cash there is, when a write would leave a debit short of it. */
+export function insufficientCashMessage(
+  err: Extract<AccountError, { code: "InsufficientCash" }>,
+): I18nMessage {
+  return {
+    key: "cash.insufficient_cash_inline",
+    vars: { balance: microToFormatted(err.current_balance_micros, 2), currency: err.currency },
+  };
+}
 
 /**
  * F27 — Maps the `record_dividend` error surface to an i18n key. `DividendError`
@@ -33,6 +44,8 @@ export function dividendErrorToI18n(err: DividendError): I18nMessage {
     case "QuantityOutOfRange":
     case "AmountOutOfRange":
       return { key: "error.AmountOutOfRange" };
+    case "InsufficientCash":
+      return insufficientCashMessage(err);
     // DIV-011 — a dividend is judged on its date, not today.
     case "AssetNotHeld":
       return { key: "dividend.error_not_held_on_date" };
@@ -56,13 +69,17 @@ export function dividendDraftMessage(
  * F27 — Maps the interest error surfaces to an i18n key (INT-021/011/040).
  * Covers both the create path (`InterestError`) and the edit path
  * (`AccountError`, via `correct_transaction`). Every reachable code resolves to
- * `error.{code}`; the two holding-internal codes that never reach the wire
+ * `error.{code}`; `InsufficientCash` says the balance available. The two
+ * holding-internal codes that never reach the wire
  * (`NegativeQuantity`, `NegativeAveragePrice`) have no i18n key, so they fall
  * back to `error.Unknown`.
  */
 export function interestErrorToI18n(err: InterestError | AccountError): I18nMessage {
   if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
     return { key: "error.Unknown" };
+  }
+  if (err.code === "InsufficientCash") {
+    return insufficientCashMessage(err);
   }
   return { key: `error.${err.code}` };
 }
