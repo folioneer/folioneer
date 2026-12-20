@@ -39,10 +39,13 @@ pub(super) async fn profile_in_use(pool: &Pool<Sqlite>) -> Result<String> {
 #[async_trait]
 impl ProfileRepository for SqliteProfileRepository {
     async fn list(&self) -> Result<Vec<ProfileSummary>> {
-        // PFL-023 — an account whose profile is gone counts in the
+        // PFL-023 — archived accounts are counted apart; an account whose profile is gone
+        // counts in the
         // default profile ('default-profile', DEFAULT_PROFILE_ID).
         let rows = sqlx::query!(
-            r#"SELECT p.id AS "id!", p.name, COUNT(a.id) AS "account_count!: i64"
+            r#"SELECT p.id AS "id!", p.name, 
+                      COUNT(a.id) FILTER (WHERE a.archived = 0) AS "account_count!: i64",
+                      COUNT(a.id) FILTER (WHERE a.archived = 1) AS "archived_account_count!: i64"
                FROM profiles p LEFT JOIN accounts a
                  ON COALESCE((SELECT q.id FROM profiles q WHERE q.id = a.profile_id),
                              'default-profile') = p.id
@@ -57,6 +60,7 @@ impl ProfileRepository for SqliteProfileRepository {
                 ProfileSummary::new(
                     Profile::restore(row.id, row.name),
                     u32::try_from(row.account_count).unwrap_or(u32::MAX),
+                    u32::try_from(row.archived_account_count).unwrap_or(u32::MAX),
                 )
             })
             .collect())

@@ -92,6 +92,9 @@ impl TransferUseCase {
         asset_id: String,
         figures: TransferFigures,
     ) -> Result<Vec<Transaction>, TransferError> {
+        self.account_service
+            .ensure_transfer_ends_not_archived(from_account_id, to_account_id)
+            .await?;
         self.ensure_transferable(&asset_id).await?;
         let rate = self.rate(from_account_id, to_account_id, &figures).await?;
         Ok(self
@@ -119,6 +122,10 @@ impl TransferUseCase {
         figures: TransferFigures,
         mark: &AgentRecording,
     ) -> Result<Vec<Transaction>, AgentTransferError> {
+        self.account_service
+            .ensure_transfer_ends_not_archived(from_account_id, to_account_id)
+            .await
+            .map_err(|error| AgentTransferError::Refused(error.into()))?;
         self.ensure_transferable(&asset_id)
             .await
             .map_err(AgentTransferError::Refused)?;
@@ -156,6 +163,9 @@ impl TransferUseCase {
         asset_id: String,
         figures: TransferFigures,
     ) -> Result<TransferPreview, TransferError> {
+        self.account_service
+            .ensure_transfer_ends_not_archived(from_account_id, to_account_id)
+            .await?;
         self.ensure_transferable(&asset_id).await?;
         let rate = self.rate(from_account_id, to_account_id, &figures).await?;
         Ok(self
@@ -181,6 +191,9 @@ impl TransferUseCase {
         figures: TransferFigures,
     ) -> Result<Vec<Transaction>, TransferError> {
         let (from, to, asset_id) = self.account_service.transfer_sides(transfer_id).await?;
+        self.account_service
+            .ensure_transfer_ends_not_archived(&from, &to)
+            .await?;
         self.ensure_transferable(&asset_id).await?;
         let rate = self.rate(&from, &to, &figures).await?;
         Ok(self
@@ -284,6 +297,9 @@ impl TransferUseCase {
         to_account_id: &str,
         entry: CashTransferEntry,
     ) -> Result<CashTransferFigures, TransferError> {
+        self.account_service
+            .ensure_transfer_ends_not_archived(from_account_id, to_account_id)
+            .await?;
         let exchange_rate = self
             .rate_on(
                 from_account_id,

@@ -195,8 +195,18 @@ describe("AccountForm — cost basis method (#515, the validated mock)", () => {
         setCountry={vi.fn()}
         wrapperLists={null}
         profiles={[
-          { profile: { id: "default-profile", name: null }, account_count: 1, removable: false },
-          { profile: { id: "p-1", name: "Parent" }, account_count: 0, removable: true },
+          {
+            profile: { id: "default-profile", name: null },
+            account_count: 1,
+            archived_account_count: 0,
+            removable: false,
+          },
+          {
+            profile: { id: "p-1", name: "Parent" },
+            account_count: 0,
+            archived_account_count: 0,
+            removable: true,
+          },
         ]}
         profileMoveWarning={{ key: "account.form_profile_move_warning" }}
       />,

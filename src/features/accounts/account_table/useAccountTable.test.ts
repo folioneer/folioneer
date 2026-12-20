@@ -20,6 +20,7 @@ function makeAccount(
     total_global_value,
     total_unrealized_pnl,
     ytd_performance_pct,
+    archived: false,
     outdated_price_count: 0,
     created_by: null,
   };

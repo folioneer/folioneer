@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { openAccounts } from "@/lib/accountChoices";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
@@ -70,10 +71,12 @@ export function AddTransactionPage() {
     knownAssets.find((a) => a.id === formData.assetId);
   const selectedAccount = accounts.find((a) => a.id === formData.accountId);
 
-  const accountOptions = sortedByName(accounts, (a) => a.name, i18n.language).map((a) => ({
-    label: a.name,
-    value: a.id,
-  }));
+  const accountOptions = sortedByName(openAccounts(accounts), (a) => a.name, i18n.language).map(
+    (a) => ({
+      label: a.name,
+      value: a.id,
+    }),
+  );
 
   const handleCreateNewAsset = useCallback(
     (query: string) => {

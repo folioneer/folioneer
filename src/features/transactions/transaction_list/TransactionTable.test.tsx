@@ -324,6 +324,14 @@ describe("TransactionTable", () => {
     expect(document.getElementById("txl-recorded-by-by-agent")).toBeNull();
   });
 
+  // ACC-061 — nor in an archived account.
+  it("offers no correction in an archived account", () => {
+    render(<TransactionTable rows={[row({ id: "old" })]} {...baseProps} readOnly />);
+    expect(document.querySelector("#txl-row-old")).not.toBeNull();
+    expect(document.querySelector("#txl-edit-old")).toBeNull();
+    expect(document.querySelector("#txl-delete-old")).toBeNull();
+  });
+
   // DEM-020 — in the demo, a row offers no edit nor deletion, and a double-click opens nothing.
   it("offers no correction in the demo", () => {
     useAppStore.setState({ demo: { available: true, open: true } });

@@ -17,11 +17,11 @@ impl AccountService {
         to_account_id: &str,
         figures: TransferFigures,
     ) -> Result<(StagedTransfer, Vec<Transaction>), AccountError> {
+        let (mut sending, mut receiving) =
+            load_transfer_ends(&*self.account_repo, from_account_id, to_account_id).await?;
         if from_account_id == to_account_id {
             return Err(AccountError::TransferToSameAccount);
         }
-        let mut sending = load_account(&*self.account_repo, from_account_id).await?;
-        let mut receiving = load_account(&*self.account_repo, to_account_id).await?;
         let stored = replaced
             .iter()
             .map(|id| {
@@ -76,7 +76,7 @@ impl AccountService {
 
     /// AGT-090 — what replacing the transactions `replaced` with a transfer would make of its
     /// two accounts: the checks of `replace_with_transfer`, nothing written.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the fields of a transfer")]
     pub async fn preview_replacement(
         &self,
         replaced: &[String],
@@ -110,7 +110,7 @@ impl AccountService {
     /// `stage_replacement` stages it, only while each stands as it was shown and the
     /// transfer moves `cost_shown`; `None` when not, nothing written. With `mark`, the
     /// transfer's parts are an agent's, marked in the same write (AGT-045).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the fields of a transfer")]
     pub async fn replace_with_transfer(
         &self,
         shown: &[Transaction],

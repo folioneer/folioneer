@@ -903,6 +903,11 @@ impl AgentTools {
                     AccountError::NameAlreadyExists => {
                         "the portfolio already has an account of this name".to_string()
                     }
+                    // ACC-064 — the name stays taken by an archived account.
+                    AccountError::NameOfArchivedAccount => {
+                        "the portfolio already has an account of this name, which is archived"
+                            .to_string()
+                    }
                     AccountError::DatabaseError => {
                         "the portfolio could not be read or written".to_string()
                     }

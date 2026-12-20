@@ -314,7 +314,7 @@ async fn exp_032_the_json_file_holds_every_table() {
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
     assert_eq!(value["format"], "folioneer-export");
-    assert_eq!(value["version"], 6);
+    assert_eq!(value["version"], 7);
     assert_eq!(value["accounts"].as_array().map(Vec::len), Some(2));
     assert_eq!(value["transactions"].as_array().map(Vec::len), Some(8));
     let deposit = &value["transactions"][0];
@@ -547,7 +547,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
     };
     assert_eq!(
         header("accounts.csv"),
-        "id,name,bank,currency,country,wrapper,holder,management_fees_enabled,cost_basis_method"
+        "id,name,bank,currency,country,wrapper,holder,management_fees_enabled,cost_basis_method,archived"
     );
     assert_eq!(
         header("prices.csv"),
@@ -645,7 +645,7 @@ async fn exp_031_an_account_s_holder_is_exported_in_both_formats() {
         .expect("exported");
     let written = read(Path::new(&json.written_to));
     let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
-    assert_eq!(value["version"], 6);
+    assert_eq!(value["version"], 7);
     assert_eq!(value["accounts"][0]["name"], "Joint");
     assert_eq!(value["accounts"][0]["holder"], "Alice, Bob");
     assert_eq!(value["accounts"][1]["holder"], serde_json::Value::Null);
@@ -666,10 +666,43 @@ async fn exp_031_an_account_s_holder_is_exported_in_both_formats() {
     let rows: Vec<&str> = accounts.lines().collect();
     assert!(rows[1].contains(",\"Alice, Bob\",false,"), "{}", rows[1]);
     assert!(
-        rows[2].ends_with(",,,,false,WeightedAverage"),
+        rows[2].ends_with(",,,,false,WeightedAverage,false"),
         "{}",
         rows[2]
     );
+}
+
+// EXP-031 / ACC-060 — an export says which accounts are archived, in both formats.
+#[tokio::test]
+async fn exp_031_an_archived_account_says_so_in_both_formats() {
+    let p = portfolio().await;
+    let old = account(&p, "A Old Broker").await;
+    account(&p, "Bank").await;
+    p.accounts.archive(&old).await.expect("archived");
+    let out = tempfile::tempdir().expect("folder");
+
+    let json = p
+        .export
+        .export(ExportFormat::Json, out.path())
+        .await
+        .expect("exported");
+    let value: serde_json::Value =
+        serde_json::from_str(&read(Path::new(&json.written_to))).expect("JSON");
+    assert_eq!(value["accounts"][0]["archived"], true);
+    assert_eq!(value["accounts"][1]["archived"], false);
+
+    let csv = p
+        .export
+        .export(ExportFormat::Csv, out.path())
+        .await
+        .expect("exported");
+    let accounts = read(&Path::new(&csv.written_to).join("accounts.csv"));
+    let ends: Vec<bool> = accounts
+        .lines()
+        .skip(1)
+        .map(|row| row.ends_with(",true"))
+        .collect();
+    assert_eq!(ends, [true, false]);
 }
 
 // EXP-027 / EXP-033 — every recorded exchange rate is in the export, by its currencies then
@@ -695,7 +728,7 @@ async fn exp_027_the_exchange_rates_are_exported() {
         .expect("exported");
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
-    assert_eq!(value["version"], 6);
+    assert_eq!(value["version"], 7);
     let rates: Vec<(String, String, String, String)> = value["rates"]
         .as_array()
         .expect("rates")

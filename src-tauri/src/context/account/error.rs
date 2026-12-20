@@ -353,6 +353,23 @@ pub enum AccountError {
         /// The ID the caller asked for.
         account_id: String,
     },
+    /// ACC-061 / ACC-061A / ACC-061B — a write in an archived account, or one that would reach
+    /// it through a transfer.
+    #[error("Account {account_id} is archived")]
+    ArchivedAccount {
+        /// The archived account.
+        account_id: String,
+        /// Its name.
+        account_name: String,
+        /// The end of the transfer it is at; none when the write is in the account alone.
+        transfer_end: Option<super::domain::TransferEnd>,
+    },
+    /// ACC-060 — an account that still holds an asset or cash is not archived.
+    #[error("The account still holds an asset or cash")]
+    AccountNotEmpty,
+    /// ACC-064 — an archived account of the profile has this name (case-insensitive).
+    #[error("An archived account has this name")]
+    NameOfArchivedAccount,
     /// Account name (case-insensitive) collides with an existing one of its profile (PFL-022).
     #[error("Account name already exists")]
     NameAlreadyExists,
@@ -374,6 +391,9 @@ pub enum AccountError {
     /// PFL-040 — a profile that holds an account is not removed.
     #[error("The profile holds accounts")]
     ProfileNotEmpty,
+    /// PFL-040 — nor one whose accounts are all archived.
+    #[error("The profile holds archived accounts")]
+    ProfileHoldsArchivedAccounts,
     /// PFL-011 / PFL-040 — the default profile is never removed.
     #[error("The default profile cannot be removed")]
     DefaultProfileKept,

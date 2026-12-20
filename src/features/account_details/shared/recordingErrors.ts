@@ -6,6 +6,7 @@ import type {
   TransactionDraftError,
 } from "@/bindings";
 import { formatQuantity } from "@/lib/microUnits";
+import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
 
 /**
@@ -17,6 +18,7 @@ import type { I18nMessage } from "@/ui/format/i18n";
  * back to `error.Unknown`.
  */
 export function freeSharesErrorToI18n(err: FreeSharesError | AccountError): I18nMessage {
+  if (err.code === "ArchivedAccount") return archivedAccountToI18n(err);
   if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
     return { key: "error.Unknown" };
   }
@@ -59,6 +61,7 @@ export function transactionDraftErrorToI18n(err: TransactionDraftError): I18nMes
  * back to `error.Unknown`.
  */
 export function splitErrorToI18n(err: SplitError | AccountError): I18nMessage {
+  if (err.code === "ArchivedAccount") return archivedAccountToI18n(err);
   if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
     return { key: "error.Unknown" };
   }
@@ -80,6 +83,7 @@ export function managementFeeErrorToI18n(err: ManagementFeeError | AccountError)
       vars: { held: formatQuantity(err.held_quantity) },
     };
   }
+  if (err.code === "ArchivedAccount") return archivedAccountToI18n(err);
   return { key: `error.${err.code}` };
 }
 
@@ -91,6 +95,7 @@ export function managementFeeErrorToI18n(err: ManagementFeeError | AccountError)
  * `NegativeAveragePrice`) have no i18n key, so they fall back to `error.Unknown`.
  */
 export function holdingNoteErrorToI18n(err: AccountError): I18nMessage {
+  if (err.code === "ArchivedAccount") return archivedAccountToI18n(err);
   if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
     return { key: "error.Unknown" };
   }

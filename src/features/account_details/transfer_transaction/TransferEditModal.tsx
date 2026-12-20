@@ -1,4 +1,4 @@
-import { otherAccounts } from "@/lib/accountChoices";
+import { destinationsOfTransfer } from "@/lib/accountChoices";
 import { isCashAsset } from "@/lib/cashAsset";
 import { microToFieldDecimal, quantityToFieldDecimal } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
@@ -35,7 +35,7 @@ export function TransferEditModal({
   const { transfer, heldQuantity } = loaded;
   const asset = assets.find((a) => a.id === transfer.asset_id);
   const from = accounts.find((a) => a.id === transfer.from_account_id);
-  const destinations = otherAccounts(accounts, transfer.from_account_id);
+  const destinations = destinationsOfTransfer(accounts, transfer);
 
   // TRF-074 — a cash transfer is corrected in its own form.
   if (isCashAsset(transfer.asset_id)) {

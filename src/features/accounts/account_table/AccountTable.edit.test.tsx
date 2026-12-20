@@ -33,6 +33,7 @@ const summary: AccountSummary = {
   total_global_value: 0,
   total_unrealized_pnl: null,
   ytd_performance_pct: null,
+  archived: false,
   outdated_price_count: 0,
   created_by: null,
 };
@@ -58,7 +59,7 @@ const field = (name: string) =>
   document.querySelector<HTMLSelectElement>(`#edit-account-form [name="${name}"]`);
 
 async function openTheForm() {
-  render(<AccountTable searchTerm="" onAccountClick={vi.fn()} />);
+  render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
   await act(async () => {});
   await act(async () => {
     fireEvent.click(document.getElementById("action-edit-account-a") as HTMLElement);

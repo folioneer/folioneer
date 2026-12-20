@@ -984,3 +984,36 @@ describe("useAccountDetailsView — holding-note modal target (HNO-042)", () => 
     expect(result.current.holdingNoteTarget).toBeNull();
   });
 });
+
+// ACC-061 — an archived account is read: no form opens, whatever asks, the first steps' link
+// included (it calls the same handler).
+describe("useAccountDetailsView — an archived account (ACC-061)", () => {
+  const open = (archived: boolean) => {
+    useAppStore.setState({
+      accounts: [{ id: "acc-1", name: "Old", currency: "EUR", archived }] as never,
+    });
+    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+    act(() => {
+      result.current.handleImportOpen();
+      result.current.handleDepositOpen();
+      result.current.handleOpenBalanceOpen();
+    });
+    return result.current;
+  };
+
+  it("opens no form", () => {
+    const view = open(true);
+    expect([view.archived, view.readOnly, view.isAsOf]).toEqual([true, true, false]);
+    expect([view.importOpen, view.depositOpen, view.openBalanceOpen]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("opens them in any other account", () => {
+    const view = open(false);
+    expect([view.archived, view.readOnly]).toEqual([false, false]);
+    expect([view.importOpen, view.depositOpen, view.openBalanceOpen]).toEqual([true, true, true]);
+  });
+});

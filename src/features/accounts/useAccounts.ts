@@ -66,6 +66,26 @@ export function useAccounts() {
     }
   }, []);
 
+  const archiveAccount = useCallback(async (id: string) => {
+    try {
+      const res = await accountGateway.archiveAccount(id);
+      return { error: res.status === "ok" ? null : accountMutationErrorToI18n(res.error) };
+    } catch (e) {
+      logger.error("Failed to archive account", { error: e });
+      return { error: UNKNOWN_ERROR };
+    }
+  }, []);
+
+  const unarchiveAccount = useCallback(async (id: string) => {
+    try {
+      const res = await accountGateway.unarchiveAccount(id);
+      return { error: res.status === "ok" ? null : accountMutationErrorToI18n(res.error) };
+    } catch (e) {
+      logger.error("Failed to unarchive account", { error: e });
+      return { error: UNKNOWN_ERROR };
+    }
+  }, []);
+
   return {
     accounts,
     loading,
@@ -74,6 +94,8 @@ export function useAccounts() {
     addAccount,
     updateAccount,
     deleteAccount,
+    archiveAccount,
+    unarchiveAccount,
     getAccountDeletionSummary,
   };
 }

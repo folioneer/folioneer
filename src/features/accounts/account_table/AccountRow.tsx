@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, Edit2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Bot, ChevronRight, Edit2, Trash2 } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountSummary, AgentRecording } from "@/bindings";
@@ -22,6 +22,8 @@ interface AccountRowProps {
   onKeyDown: (e: KeyboardEvent, accountId: string) => void;
   onEdit: (e: MouseEvent, account: AccountSummary) => void;
   onDelete: (e: MouseEvent, id: string, name: string) => void;
+  onArchive: (e: MouseEvent, account: AccountSummary) => void;
+  onUnarchive: (e: MouseEvent, account: AccountSummary) => void;
 }
 
 /** A row of the accounts table. */
@@ -34,6 +36,8 @@ export function AccountRow({
   onKeyDown,
   onEdit,
   onDelete,
+  onArchive,
+  onUnarchive,
 }: AccountRowProps) {
   const { t, i18n } = useTranslation();
   const createdByHint = (createdBy: AgentRecording) =>
@@ -44,7 +48,7 @@ export function AccountRow({
   return (
     <tr
       id={`account-row-${account.id}`}
-      className="m3-tr cursor-pointer group hover:bg-m3-primary/5"
+      className={`m3-tr cursor-pointer group hover:bg-m3-primary/5 ${account.archived ? "opacity-50" : ""}`}
       tabIndex={0}
       aria-label={t("account.open_account", { name: account.name })}
       onClick={() => onOpen(account.id)}
@@ -53,6 +57,14 @@ export function AccountRow({
       <td className="m3-td">
         <div className="flex items-center gap-2">
           <span className="font-medium text-m3-on-surface">{account.name}</span>
+          {account.archived && (
+            <span
+              id={`account-archived-${account.id}`}
+              className="m3-chip-outline text-xs text-m3-on-surface-variant"
+            >
+              {t("account.badge_archived")}
+            </span>
+          )}
           {/* AGT-069 — an agent created this account on this computer */}
           {account.created_by && (
             <span
@@ -133,14 +145,35 @@ export function AccountRow({
               variant="ghost"
               id={`action-edit-account-${account.id}`}
               aria-label={t("action.edit")}
+              // ACC-061 — an archived account is neither edited nor deleted.
+              disabled={account.archived}
               onClick={(e) => onEdit(e, account)}
             />
+            {account.archived ? (
+              <IconButton
+                icon={<ArchiveRestore size={16} />}
+                variant="ghost"
+                id={`action-unarchive-account-${account.id}`}
+                aria-label={t("account.action_unarchive")}
+                title={t("account.action_unarchive")}
+                onClick={(e) => onUnarchive(e, account)}
+              />
+            ) : (
+              <IconButton
+                icon={<Archive size={16} />}
+                variant="ghost"
+                id={`action-archive-account-${account.id}`}
+                aria-label={t("account.action_archive")}
+                title={t("account.action_archive")}
+                onClick={(e) => onArchive(e, account)}
+              />
+            )}
             <IconButton
               icon={<Trash2 size={16} />}
               variant="danger"
               id={`action-delete-account-${account.id}`}
               aria-label={t("action.delete")}
-              disabled={isDeleteOpening}
+              disabled={isDeleteOpening || account.archived}
               onClick={(e) => onDelete(e, account.id, account.name)}
             />
           </div>

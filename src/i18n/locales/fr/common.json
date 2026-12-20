@@ -172,7 +172,14 @@
     "form_holder_hint": "Au nom de qui est le compte. Affiché et filtré, jamais compté.",
     "column_holder": "Titulaire",
     "filter_holder": "Titulaire",
-    "filter_all": "Tous"
+    "filter_all": "Tous",
+    "toggle_show_archived": "Afficher les comptes clôturés",
+    "badge_archived": "Clôturé",
+    "action_archive": "Clôturer",
+    "action_unarchive": "Rouvrir",
+    "archive_confirm_title": "Clôturer ce compte",
+    "archive_confirm_message": "« {{name}} » ne s'affichera plus dans la liste des comptes et plus rien ne pourra y être enregistré. Son historique est conservé et reste compté. Vous pourrez le rouvrir à tout moment.",
+    "all_archived": "Tous vos comptes sont clôturés. Cochez « Afficher les comptes clôturés » pour les voir."
   },
   "action": {
     "add": "Ajouter",
@@ -761,6 +768,7 @@
     "as_of_today_placeholder": "Aujourd'hui",
     "as_of_banner": "Affichage à la date du {{date}}",
     "as_of_back_to_today": "Revenir à aujourd'hui",
+    "archived_banner": "Ce compte est clôturé : son historique reste consultable, rien ne peut y être enregistré.",
     "column_closed_on": "Clôturée le",
     "realized_lost": "dont perdu : {{amount}}"
   },
@@ -1412,6 +1420,11 @@
       "NotSaved": "Le choix n'a pas pu être enregistré sur cet ordinateur ; rien n'a changé."
     },
     "AccountNotFound": "Compte introuvable.",
+    "ArchivedAccount": "Le compte « {{account}} » est clôturé : rouvrez-le pour y enregistrer quelque chose.",
+    "ArchivedAccountSending": "Le compte source, « {{account}} », est clôturé : rouvrez-le d'abord.",
+    "ArchivedAccountReceiving": "Le compte de destination, « {{account}} », est clôturé : rouvrez-le d'abord.",
+    "AccountNotEmpty": "Ce compte contient encore des actifs ou des liquidités : videz-le avant de le clôturer.",
+    "NameOfArchivedAccount": "Un compte clôturé porte déjà ce nom.",
     "TransactionNotFound": "Transaction introuvable.",
     "AssetNotFound": "Actif introuvable.",
     "AssetNotHeld": "Cet actif n'est pas actuellement détenu dans ce compte.",
@@ -1485,6 +1498,7 @@
     "ProfileNameAlreadyExists": "Un autre profil porte déjà ce nom.",
     "ProfileNotFound": "Ce profil n'existe plus.",
     "ProfileNotEmpty": "Ce profil contient encore des comptes.",
+    "ProfileHoldsArchivedAccounts": "Ce profil contient encore des comptes clôturés.",
     "DefaultProfileKept": "Le profil par défaut ne peut pas être supprimé.",
     "TransferAcrossProfiles": "Un transfert relie ce compte à un compte d'un autre profil : annulez d'abord le transfert.",
     "AccountOutsideProfileInUse": "Ce compte appartient à un autre profil.",
@@ -1527,11 +1541,13 @@
       "account_count_one": "{{count}} compte",
       "account_count_other": "{{count}} comptes",
       "no_account": "aucun compte",
+      "archived_count_one": "{{count}} clôturé",
+      "archived_count_other": "{{count}} clôturés",
       "rename": "Renommer {{name}}",
       "remove": "Supprimer {{name}}",
       "remove_confirm_title": "Supprimer ce profil ?",
       "remove_confirm_message": "« {{name}} » ne contient aucun compte.",
-      "remove_hint": "Un profil se supprime une fois qu'il ne contient plus aucun compte.",
+      "remove_hint": "Un profil se supprime une fois qu'il ne contient plus aucun compte, clôturé compris.",
       "add": "Ajouter un profil"
     },
     "name_dialog": {

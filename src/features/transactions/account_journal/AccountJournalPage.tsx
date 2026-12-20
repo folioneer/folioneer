@@ -3,7 +3,9 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
+import { isArchivedAccount } from "@/lib/accountChoices";
 import { logger } from "@/lib/logger";
+import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { SelectField } from "@/ui/components/field/SelectField";
@@ -35,6 +37,8 @@ export function AccountJournalPage() {
     reload,
   } = useAccountJournal();
 
+  // ACC-061 — an archived account's history is read only.
+  const archived = useAppStore((state) => isArchivedAccount(state.accounts, accountId));
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [deletingTransactionId, setDeletingTransactionId] = useState<string | null>(null);
 
@@ -119,7 +123,7 @@ export function AccountJournalPage() {
           ) : error ? (
             <div className="flex flex-col items-center justify-center h-full gap-3 py-12">
               <span className="text-m3-error text-sm">{t("transaction.error_load")}</span>
-              <Button variant="secondary" size="sm" onClick={() => reload()}>
+              <Button id="journal-retry" variant="secondary" size="sm" onClick={() => reload()}>
                 {t("action.retry")}
               </Button>
             </div>
@@ -145,6 +149,7 @@ export function AccountJournalPage() {
                 if (raw) routeEditTransaction(navigate, raw, setEditingTransaction);
               }}
               onDeleteTransaction={setDeletingTransactionId}
+              readOnly={archived}
               onOpenAccount={(otherId) =>
                 navigate({ to: "/accounts/$accountId", params: { accountId: otherId } })
               }

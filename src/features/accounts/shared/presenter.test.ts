@@ -317,3 +317,24 @@ describe("countryOptions (ACC-045)", () => {
     expect(options[1]?.label).toBe("Germany");
   });
 });
+
+// ACC-061 / ACC-061A — the refusal names the account, and its end of a transfer.
+describe("archivedAccountToI18n", () => {
+  it.each([
+    [null, "error.ArchivedAccount"],
+    ["Sending", "error.ArchivedAccountSending"],
+    ["Receiving", "error.ArchivedAccountReceiving"],
+  ] as const)("says which end the account is: %s", (transfer_end, key) => {
+    const error = {
+      code: "ArchivedAccount",
+      account_id: "a",
+      account_name: "Old Broker",
+      transfer_end,
+    } as const;
+    expect(accountMutationErrorToI18n(error)).toEqual({ key, vars: { account: "Old Broker" } });
+  });
+
+  it.each(["AccountNotEmpty", "NameOfArchivedAccount"] as const)("words %s", (code) => {
+    expect(accountMutationErrorToI18n({ code })).toEqual({ key: `error.${code}` });
+  });
+});

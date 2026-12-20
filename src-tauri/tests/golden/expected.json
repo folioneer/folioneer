@@ -3,6 +3,7 @@
     "holders": [],
     "summaries": [
       {
+        "archived": false,
         "created_by": null,
         "currency": "EUR",
         "holder": null,
@@ -13,6 +14,7 @@
         "wrapper": null
       },
       {
+        "archived": false,
         "created_by": null,
         "currency": "USD",
         "holder": null,

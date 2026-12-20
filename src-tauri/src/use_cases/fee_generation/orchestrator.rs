@@ -26,25 +26,25 @@ impl FeeGenerationOrchestrator {
     pub async fn apply_due_fee_deductions(&self) -> Result<(), FeeGenerationError> {
         let today = chrono::Local::now().date_naive();
         let schedules = self.account_service.list_active_fee_schedules().await?;
-        // FEE-078 — schedules of accounts with management fees disabled are
-        // paused: skipped without advancing the cursor, so re-enabling
+        // FEE-078 / ACC-062 — schedules of archived accounts, and of accounts with
+        // management fees disabled, are paused: skipped without advancing the cursor, so re-enabling
         // backfills the paused periods on the next run. Each account is loaded
         // once, not once per schedule.
-        let mut management_fees_enabled_by_account: HashMap<String, bool> = HashMap::new();
+        let mut generates_by_account: HashMap<String, bool> = HashMap::new();
         // reviewer-backend FP: the Entry API would hold the map borrow across
         // the get_by_id await; contains_key + insert is clearer here (2026-07-05).
         for schedule in &schedules {
-            if !management_fees_enabled_by_account.contains_key(&schedule.account_id) {
+            if !generates_by_account.contains_key(&schedule.account_id) {
                 let account = self.account_service.get_by_id(&schedule.account_id).await?;
-                let enabled = account.is_some_and(|account| account.management_fees_enabled);
-                management_fees_enabled_by_account.insert(schedule.account_id.clone(), enabled);
+                let enabled = account.is_some_and(|account| account.generates_fees());
+                generates_by_account.insert(schedule.account_id.clone(), enabled);
             }
         }
         // FEE-049 — a schedule that cannot be saved stops nothing: it is logged and
         // generation goes on to the next schedule.
         let mut first_failure = None;
         for schedule in schedules {
-            let enabled = management_fees_enabled_by_account
+            let enabled = generates_by_account
                 .get(&schedule.account_id)
                 .copied()
                 .unwrap_or(false);

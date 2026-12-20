@@ -65,6 +65,9 @@ export function ManageProfilesDialog({ isOpen, onClose }: ManageProfilesDialogPr
                 <span className="flex-1 font-medium text-m3-on-surface truncate">{name}</span>
                 <span className="text-sm text-m3-on-surface-variant">
                   {t(count.key, count.vars)}
+                  {/* PFL-040 — an archived account keeps its profile from being removed */}
+                  {summary.archived_account_count > 0 &&
+                    ` · ${t("profile.manage.archived_count", { count: summary.archived_account_count })}`}
                 </span>
                 <IconButton
                   id={`manage-profiles-rename-${summary.profile.id}`}

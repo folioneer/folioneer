@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { openAccounts } from "@/lib/accountChoices";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
@@ -65,10 +66,12 @@ export function AddTransactionModal({
 
   const selectedAsset = assets.find((a) => a.id === formData.assetId);
 
-  const accountOptions = sortedByName(accounts, (a) => a.name, i18n.language).map((a) => ({
-    label: a.name,
-    value: a.id,
-  }));
+  const accountOptions = sortedByName(openAccounts(accounts), (a) => a.name, i18n.language).map(
+    (a) => ({
+      label: a.name,
+      value: a.id,
+    }),
+  );
 
   const footer = (
     <div className="flex items-center justify-end gap-2">

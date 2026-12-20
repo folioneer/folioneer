@@ -12,6 +12,7 @@ import type {
   OperationType,
   Separator,
 } from "@/bindings";
+import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
 
 /** What the user picked instead of the detected format (IMP-018). */
@@ -236,6 +237,8 @@ export function accountImportErrorToI18n(error: CsvImportError | AccountImportEr
       return { key: "account_import.error.matched_asset_not_found" };
     case "AccountNotFound":
       return { key: "error.AccountNotFound" };
+    case "ArchivedAccount":
+      return archivedAccountToI18n(error);
     // PFL-051A — the account is not in the profile in use.
     case "AccountOutsideProfileInUse":
       return { key: "error.AccountOutsideProfileInUse" };

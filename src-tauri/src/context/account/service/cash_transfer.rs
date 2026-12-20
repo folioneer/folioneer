@@ -198,11 +198,11 @@ impl AccountService {
         figures: CashTransferFigures,
         received: i64,
     ) -> Result<(StagedTransfer, Vec<Transaction>), AccountError> {
+        let (mut sending, mut receiving) =
+            load_transfer_ends(&*self.account_repo, from_account_id, to_account_id).await?;
         if from_account_id == to_account_id {
             return Err(AccountError::TransferToSameAccount);
         }
-        let mut sending = load_account(&*self.account_repo, from_account_id).await?;
-        let mut receiving = load_account(&*self.account_repo, to_account_id).await?;
         let stored = replaced
             .iter()
             .map(|id| {
@@ -246,11 +246,11 @@ impl AccountService {
         to_account_id: &str,
         figures: CashTransferFigures,
     ) -> Result<StagedTransfer, AccountError> {
+        let (sending, receiving) =
+            load_transfer_ends(&*self.account_repo, from_account_id, to_account_id).await?;
         if from_account_id == to_account_id {
             return Err(AccountError::TransferToSameAccount);
         }
-        let sending = load_account(&*self.account_repo, from_account_id).await?;
-        let receiving = load_account(&*self.account_repo, to_account_id).await?;
         stage_cash_on(transfer_id, sending, receiving, figures)
     }
 }

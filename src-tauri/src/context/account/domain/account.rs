@@ -22,8 +22,12 @@ use std::result::Result as StdResult;
 use std::str::FromStr;
 use uuid::Uuid;
 
+/// An emptied account put aside (ACC-060 to ACC-065).
+mod archiving;
 /// The sides of transfers: placed, removed and re-costed (TRF).
 mod transfers;
+
+pub use archiving::TransferEnd;
 
 /// What the user should know about an opening balance that can be recorded (TRX-066).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -257,6 +261,9 @@ pub struct Account {
     /// reads it (ACC-052).
     #[serde(default)]
     pub holder: Option<String>,
+    /// ACC-060 — whether the account is put aside: its history kept, nothing written in it.
+    #[serde(default)]
+    pub archived: bool,
     /// Holdings owned by this account. Populated only in aggregate load — excluded from bindings.
     #[serde(skip)]
     #[specta(skip)]
@@ -304,6 +311,7 @@ impl Account {
             cost_basis_method: CostBasisMethod::default(),
             profile_id: default_profile_id(),
             holder: None,
+            archived: false,
             holdings: Vec::new(),
             transactions: Vec::new(),
             pending_changes: Vec::new(),
@@ -336,6 +344,7 @@ impl Account {
             cost_basis_method: CostBasisMethod::default(),
             profile_id: default_profile_id(),
             holder: None,
+            archived: false,
             holdings: Vec::new(),
             transactions: Vec::new(),
             pending_changes: Vec::new(),
@@ -362,6 +371,7 @@ impl Account {
             cost_basis_method: CostBasisMethod::default(),
             profile_id: default_profile_id(),
             holder: None,
+            archived: false,
             holdings: Vec::new(),
             transactions: Vec::new(),
             pending_changes: Vec::new(),
@@ -392,6 +402,7 @@ impl Account {
             cost_basis_method: CostBasisMethod::default(),
             profile_id: default_profile_id(),
             holder: None,
+            archived: false,
             holdings,
             transactions,
             pending_changes: Vec::new(),
@@ -3394,6 +3405,11 @@ pub trait AccountRepository: Send + Sync {
     /// Permanently deletes an account inside `unit`, its holdings cascading with it (ACC-005,
     /// ADR-006).
     async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> Result<()>;
+    /// ACC-060 — archives the account while no holding of it has a quantity above zero,
+    /// checked in the statement that writes; whether it did.
+    async fn archive_if_empty(&self, id: &str) -> Result<bool>;
+    /// ACC-063 — unarchives the account.
+    async fn unarchive(&self, id: &str) -> Result<()>;
     /// Loads the full aggregate: account + all holdings + all transactions (ordered by date, created_at).
     async fn get_with_holdings_and_transactions(&self, id: &str) -> Result<Option<Account>>;
     /// Atomically applies all pending changes accumulated by aggregate operations.

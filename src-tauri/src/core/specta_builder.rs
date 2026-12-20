@@ -206,6 +206,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             account::get_implied_cost_basis,
             account::get_holding_lots,
             account::set_account_holder,
+            account::archive_account,
+            account::unarchive_account,
             account::list_profiles,
             account::set_profile_in_use,
             account::create_profile,

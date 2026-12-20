@@ -1,5 +1,6 @@
 import type { AccountError, DividendError, InterestError, TransactionDraftError } from "@/bindings";
 import { microToFormatted } from "@/lib/microUnits";
+import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
 
 /** CSH-081 — the cash there is, when a write would leave a debit short of it. */
@@ -46,6 +47,8 @@ export function dividendErrorToI18n(err: DividendError): I18nMessage {
       return { key: "error.AmountOutOfRange" };
     case "InsufficientCash":
       return insufficientCashMessage(err);
+    case "ArchivedAccount":
+      return archivedAccountToI18n(err);
     // DIV-011 — a dividend is judged on its date, not today.
     case "AssetNotHeld":
       return { key: "dividend.error_not_held_on_date" };
@@ -81,5 +84,6 @@ export function interestErrorToI18n(err: InterestError | AccountError): I18nMess
   if (err.code === "InsufficientCash") {
     return insufficientCashMessage(err);
   }
+  if (err.code === "ArchivedAccount") return archivedAccountToI18n(err);
   return { key: `error.${err.code}` };
 }

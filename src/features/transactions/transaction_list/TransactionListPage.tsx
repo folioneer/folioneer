@@ -3,7 +3,9 @@ import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
+import { isArchivedAccount } from "@/lib/accountChoices";
 import { logger } from "@/lib/logger";
+import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { AddTransactionModal } from "../add_transaction/AddTransactionModal";
@@ -49,6 +51,8 @@ export function TransactionListPage() {
     retryTransactions,
   } = useTransactionList();
 
+  // ACC-061 — an archived account's history is read only.
+  const archived = useAppStore((state) => isArchivedAccount(state.accounts, selectedAccountId));
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [deletingTransactionId, setDeletingTransactionId] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -156,15 +160,17 @@ export function TransactionListPage() {
               <p className="text-m3-on-surface-variant italic">
                 {t("transaction.no_transactions")}
               </p>
-              <Button
-                id="txl-add-transaction"
-                variant="primary"
-                size="sm"
-                icon={<Plus size={14} />}
-                onClick={() => setIsAddModalOpen(true)}
-              >
-                {t("account_details.add_transaction")}
-              </Button>
+              {!archived && (
+                <Button
+                  id="txl-add-transaction"
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus size={14} />}
+                  onClick={() => setIsAddModalOpen(true)}
+                >
+                  {t("account_details.add_transaction")}
+                </Button>
+              )}
             </div>
           ) : (
             /* TXL-022 — transaction table */
@@ -177,6 +183,7 @@ export function TransactionListPage() {
                 if (raw) routeEditTransaction(navigate, raw, setEditingTransaction);
               }}
               onDeleteTransaction={setDeletingTransactionId}
+              readOnly={archived}
               onOpenAccount={(otherId) =>
                 navigate({ to: "/accounts/$accountId", params: { accountId: otherId } })
               }

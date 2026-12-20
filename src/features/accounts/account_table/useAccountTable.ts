@@ -13,14 +13,20 @@ export type SortConfig = {
 };
 
 export function useAccountTable(
-  accounts: AccountSummary[],
+  summaries: AccountSummary[],
   searchTerm: string,
   deleteAccount: (id: string) => Promise<{ error: I18nMessage | null }>,
   getAccountDeletionSummary: (
     id: string,
   ) => Promise<{ data: AccountDeletionSummary | null; error: I18nMessage | null }>,
   onAccountClick: (accountId: string) => void,
+  showArchived = false,
 ) {
+  // #1223 (the validated mock) — an archived account is listed only when asked.
+  const accounts = useMemo(
+    () => (showArchived ? summaries : summaries.filter((a) => !a.archived)),
+    [summaries, showArchived],
+  );
   const [sortConfig, setSortConfig] = useState<SortConfig>({
     key: "name",
     direction: "asc",
@@ -244,7 +250,10 @@ export function useAccountTable(
       : null;
 
   // ACC-012 — no accounts exist and no search is active
-  const isEmpty = accounts.length === 0 && searchTerm.trim().length === 0;
+  const isEmpty = summaries.length === 0 && searchTerm.trim().length === 0;
+
+  // #1223 — every account is archived and hidden: the list says so, never that there is none.
+  const isAllArchived = !isEmpty && accounts.length === 0 && searchTerm.trim().length === 0;
 
   // ACC-011 — search is active but no results match
   const hasNoSearchResults = searchTerm.trim().length > 0 && sortedAndFilteredAccounts.length === 0;
@@ -264,6 +273,7 @@ export function useAccountTable(
     handleDeleteClick,
     handleDeleteCancel,
     isEmpty,
+    isAllArchived,
     hasNoSearchResults,
     deleteData,
     deleteSummary,

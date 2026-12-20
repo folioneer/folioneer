@@ -87,6 +87,14 @@ export const accountGateway = {
     return await commands.deleteAccount(id);
   },
 
+  async archiveAccount(id: string): Promise<Result<Account, AccountError>> {
+    return await commands.archiveAccount(id);
+  },
+
+  async unarchiveAccount(id: string): Promise<Result<Account, AccountError>> {
+    return await commands.unarchiveAccount(id);
+  },
+
   async getAccountDeletionSummary(
     accountId: string,
   ): Promise<Result<AccountDeletionSummary, AccountError>> {

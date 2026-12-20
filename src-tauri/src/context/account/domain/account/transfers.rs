@@ -272,6 +272,34 @@ impl Account {
         moved
     }
 
+    /// ACC-061B / CBM-024 (f) — whether this account is archived and its transfer in of
+    /// `transfer_id`, recorded before its sides carried lots, keeps its cost at `sending_cost`:
+    /// only its lots would be written.
+    pub fn leaves_without_lots(&self, transfer_id: &str, sending_cost: i64) -> bool {
+        self.archived
+            && self.transactions.iter().any(|t| {
+                t.transfer_id.as_deref() == Some(transfer_id)
+                    && t.transaction_type == TransactionType::TransferIn
+                    && t.carried_lots.is_empty()
+                    && t.total_amount == converted_cost(sending_cost, t.exchange_rate)
+            })
+    }
+
+    /// CBM-024 (f) — the transfers out of `transfer_ids` carry no lot, as their other side.
+    pub fn forget_lots_of(&mut self, transfer_ids: &[String]) {
+        for tx in self.transactions.iter_mut().filter(|t| {
+            t.transaction_type == TransactionType::TransferOut
+                && !t.carried_lots.is_empty()
+                && t.transfer_id
+                    .as_ref()
+                    .is_some_and(|id| transfer_ids.contains(id))
+        }) {
+            tx.carried_lots = Vec::new();
+            self.pending_changes
+                .push(AccountChange::TransactionUpdated(tx.clone()));
+        }
+    }
+
     /// TRF-025 / CBM-024 — gives the transfer in of `transfer_id` the cost and the lots its
     /// transfer out now moves, converted at its recorded rate (TRF-022), and replays the
     /// receiving holding. What does not move them leaves the account as it was; `false` when

@@ -172,7 +172,14 @@
     "form_holder_hint": "Whose name the account is in. Shown and filtered, never counted.",
     "column_holder": "Holder",
     "filter_holder": "Holder",
-    "filter_all": "All"
+    "filter_all": "All",
+    "toggle_show_archived": "Show archived accounts",
+    "badge_archived": "Archived",
+    "action_archive": "Archive",
+    "action_unarchive": "Unarchive",
+    "archive_confirm_title": "Archive this account",
+    "archive_confirm_message": "“{{name}}” will no longer show in the list of accounts and nothing more can be recorded in it. Its history is kept and still counts. You can unarchive it at any time.",
+    "all_archived": "All your accounts are archived. Tick “Show archived accounts” to see them."
   },
   "action": {
     "add": "Add",
@@ -761,6 +768,7 @@
     "as_of_today_placeholder": "Today",
     "as_of_banner": "Viewing as of {{date}}",
     "as_of_back_to_today": "Back to today",
+    "archived_banner": "This account is archived: its history can still be read, nothing can be recorded in it.",
     "column_closed_on": "Closed on",
     "realized_lost": "of which lost: {{amount}}"
   },
@@ -1412,6 +1420,11 @@
       "NotSaved": "The choice could not be saved on this computer; nothing changed."
     },
     "AccountNotFound": "Account not found.",
+    "ArchivedAccount": "The account “{{account}}” is archived: unarchive it to record anything in it.",
+    "ArchivedAccountSending": "The sending account, “{{account}}”, is archived: unarchive it first.",
+    "ArchivedAccountReceiving": "The receiving account, “{{account}}”, is archived: unarchive it first.",
+    "AccountNotEmpty": "This account still holds assets or cash: empty it before archiving it.",
+    "NameOfArchivedAccount": "An archived account already has this name.",
     "TransactionNotFound": "Transaction not found.",
     "AssetNotFound": "Asset not found.",
     "AssetNotHeld": "This asset is not currently held in this account.",
@@ -1485,6 +1498,7 @@
     "ProfileNameAlreadyExists": "Another profile already has this name.",
     "ProfileNotFound": "This profile no longer exists.",
     "ProfileNotEmpty": "This profile still holds accounts.",
+    "ProfileHoldsArchivedAccounts": "This profile still holds archived accounts.",
     "DefaultProfileKept": "The default profile cannot be deleted.",
     "TransferAcrossProfiles": "A transfer links this account to an account of another profile: cancel the transfer first.",
     "AccountOutsideProfileInUse": "This account belongs to another profile.",
@@ -1527,11 +1541,13 @@
       "account_count_one": "{{count}} account",
       "account_count_other": "{{count}} accounts",
       "no_account": "no account",
+      "archived_count_one": "{{count}} archived",
+      "archived_count_other": "{{count}} archived",
       "rename": "Rename {{name}}",
       "remove": "Delete {{name}}",
       "remove_confirm_title": "Delete this profile?",
       "remove_confirm_message": "“{{name}}” holds no account.",
-      "remove_hint": "A profile is deleted once it holds no account.",
+      "remove_hint": "A profile is deleted once it holds no account, archived ones included.",
       "add": "Add a profile"
     },
     "name_dialog": {

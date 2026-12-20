@@ -74,18 +74,21 @@ impl AccountDetailsUseCase {
         })
     }
 
-    /// The split mark `account_id`, `asset_id` and `date` name, the account known.
+    /// The split mark `account_id`, `asset_id` and `date` name, the account known
+    /// and not archived (ACC-061).
     async fn split_mark(
         &self,
         account_id: &str,
         asset_id: &str,
         date: Date,
     ) -> Result<SplitMark, AccountError> {
-        if self.account_service.get_by_id(account_id).await?.is_none() {
-            return Err(AccountError::AccountNotFound {
+        self.account_service
+            .get_by_id(account_id)
+            .await?
+            .ok_or_else(|| AccountError::AccountNotFound {
                 account_id: account_id.to_string(),
-            });
-        }
+            })?
+            .ensure_not_archived()?;
         Ok(SplitMark::new(account_id, asset_id, date))
     }
 

@@ -9,6 +9,7 @@ import type {
   WrapperLists,
 } from "@/bindings";
 import { microToFormatted } from "@/lib/microUnits";
+import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import { countriesInFormOrder } from "@/ui/format/choiceOptions";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { I18nMessage, SnackbarMessage } from "@/ui/format/i18n";
@@ -78,11 +79,16 @@ export function accountMutationErrorToI18n(err: AccountError): I18nMessage {
     // ACC-041 — the account's country or wrapper it cannot take.
     case "InvalidCountry":
       return { key: "error.InvalidCountry", vars: { country: err.country } };
+    case "ArchivedAccount":
+      return archivedAccountToI18n(err);
     case "WrapperNotAvailable":
       return { key: "error.WrapperNotAvailable", vars: { wrapper: err.wrapper } };
     case "NameEmpty":
     case "AccountNotFound":
     case "NameAlreadyExists":
+    // ACC-060 / ACC-064 — an account still holding something, a name an archived one has.
+    case "AccountNotEmpty":
+    case "NameOfArchivedAccount":
     // ACC-002A — an account's currency is fixed once created.
     case "CurrencyNotChangeable":
     case "DatabaseError":

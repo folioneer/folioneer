@@ -172,7 +172,14 @@
     "form_holder_hint": "Auf wessen Namen das Konto läuft. Angezeigt und gefiltert, nie gezählt.",
     "column_holder": "Inhaber",
     "filter_holder": "Inhaber",
-    "filter_all": "Alle"
+    "filter_all": "Alle",
+    "toggle_show_archived": "Archivierte Konten anzeigen",
+    "badge_archived": "Archiviert",
+    "action_archive": "Archivieren",
+    "action_unarchive": "Archivierung aufheben",
+    "archive_confirm_title": "Dieses Konto archivieren",
+    "archive_confirm_message": "„{{name}}“ erscheint nicht mehr in der Kontenliste, und es kann nichts mehr darin erfasst werden. Der Verlauf bleibt erhalten und zählt weiter. Sie können die Archivierung jederzeit aufheben.",
+    "all_archived": "Alle Ihre Konten sind archiviert. Aktivieren Sie „Archivierte Konten anzeigen“, um sie zu sehen."
   },
   "action": {
     "add": "Hinzufügen",
@@ -761,6 +768,7 @@
     "as_of_today_placeholder": "Heute",
     "as_of_banner": "Ansicht zum Stand {{date}}",
     "as_of_back_to_today": "Zurück zu heute",
+    "archived_banner": "Dieses Konto ist archiviert: Der Verlauf bleibt einsehbar, es kann nichts darin erfasst werden.",
     "column_closed_on": "Geschlossen am",
     "realized_lost": "davon verloren: {{amount}}"
   },
@@ -1412,6 +1420,11 @@
       "NotSaved": "Die Wahl konnte auf diesem Computer nicht gespeichert werden; nichts hat sich geändert."
     },
     "AccountNotFound": "Konto nicht gefunden.",
+    "ArchivedAccount": "Das Konto „{{account}}“ ist archiviert: Heben Sie die Archivierung auf, um etwas darin zu erfassen.",
+    "ArchivedAccountSending": "Das sendende Konto, „{{account}}“, ist archiviert: Heben Sie zuerst die Archivierung auf.",
+    "ArchivedAccountReceiving": "Das empfangende Konto, „{{account}}“, ist archiviert: Heben Sie zuerst die Archivierung auf.",
+    "AccountNotEmpty": "Dieses Konto enthält noch Anlagen oder Bargeld: Leeren Sie es, bevor Sie es archivieren.",
+    "NameOfArchivedAccount": "Ein archiviertes Konto trägt bereits diesen Namen.",
     "TransactionNotFound": "Transaktion nicht gefunden.",
     "AssetNotFound": "Anlage nicht gefunden.",
     "AssetNotHeld": "Diese Anlage wird derzeit nicht in diesem Konto gehalten.",
@@ -1485,6 +1498,7 @@
     "ProfileNameAlreadyExists": "Ein anderes Profil trägt diesen Namen bereits.",
     "ProfileNotFound": "Dieses Profil existiert nicht mehr.",
     "ProfileNotEmpty": "Dieses Profil enthält noch Konten.",
+    "ProfileHoldsArchivedAccounts": "Dieses Profil enthält noch archivierte Konten.",
     "DefaultProfileKept": "Das Standardprofil kann nicht gelöscht werden.",
     "TransferAcrossProfiles": "Eine Übertragung verbindet dieses Konto mit einem Konto eines anderen Profils: Stornieren Sie zuerst die Übertragung.",
     "AccountOutsideProfileInUse": "Dieses Konto gehört zu einem anderen Profil.",
@@ -1527,11 +1541,13 @@
       "account_count_one": "{{count}} Konto",
       "account_count_other": "{{count}} Konten",
       "no_account": "kein Konto",
+      "archived_count_one": "{{count}} archiviert",
+      "archived_count_other": "{{count}} archiviert",
       "rename": "{{name}} umbenennen",
       "remove": "{{name}} löschen",
       "remove_confirm_title": "Dieses Profil löschen?",
       "remove_confirm_message": "„{{name}}“ enthält kein Konto.",
-      "remove_hint": "Ein Profil lässt sich löschen, sobald es kein Konto mehr enthält.",
+      "remove_hint": "Ein Profil lässt sich löschen, sobald es kein Konto mehr enthält, auch kein archiviertes.",
       "add": "Profil hinzufügen"
     },
     "name_dialog": {

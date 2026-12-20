@@ -316,6 +316,28 @@ async setAccountHolder(accountId: string, holder: string | null) : Promise<Resul
 }
 },
 /**
+ * ACC-060 — archives an account holding no asset and no cash.
+ */
+async archiveAccount(accountId: string) : Promise<Result<Account, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("archive_account", { accountId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * ACC-063 — unarchives an account.
+ */
+async unarchiveAccount(accountId: string) : Promise<Result<Account, AccountError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("unarchive_account", { accountId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * PFL-023 — every profile with its account count, the default one first, and the profile
  * in use (PFL-012).
  */
@@ -1892,7 +1914,11 @@ profile_id?: string;
  * ACC-050 — whose name the account is in: free text, none when unset. No figure
  * reads it (ACC-052).
  */
-holder?: string | null }
+holder?: string | null; 
+/**
+ * ACC-060 — whether the account is put aside: its history kept, nothing written in it.
+ */
+archived?: boolean }
 /**
  * Pre-deletion counts for an account (ACC-020).
  */
@@ -2350,6 +2376,19 @@ export type AccountError =
  */
 { code: "AccountNotFound"; account_id: string } | 
 /**
+ * ACC-061 / ACC-061A / ACC-061B — a write in an archived account, or one that would reach
+ * it through a transfer.
+ */
+{ code: "ArchivedAccount"; account_id: string; account_name: string; transfer_end: TransferEnd | null } | 
+/**
+ * ACC-060 — an account that still holds an asset or cash is not archived.
+ */
+{ code: "AccountNotEmpty" } | 
+/**
+ * ACC-064 — an archived account of the profile has this name (case-insensitive).
+ */
+{ code: "NameOfArchivedAccount" } | 
+/**
  * Account name (case-insensitive) collides with an existing one of its profile (PFL-022).
  */
 { code: "NameAlreadyExists" } | 
@@ -2373,6 +2412,10 @@ export type AccountError =
  * PFL-040 — a profile that holds an account is not removed.
  */
 { code: "ProfileNotEmpty" } | 
+/**
+ * PFL-040 — nor one whose accounts are all archived.
+ */
+{ code: "ProfileHoldsArchivedAccounts" } | 
 /**
  * PFL-011 / PFL-040 — the default profile is never removed.
  */
@@ -2562,6 +2605,10 @@ wrapper: string | null;
  * ACC-050 — whose name the account is in; none when unset.
  */
 holder: string | null; 
+/**
+ * ACC-065 — whether the account is archived.
+ */
+archived: boolean; 
 /**
  * Total economic value in account-currency micros (CSH-094 / FXR-041): cash
  * quantity plus the sum of `quantity × latest_price` over priced active non-cash
@@ -6423,11 +6470,15 @@ export type ProfileSummary = {
  */
 profile: Profile; 
 /**
- * How many accounts belong to it.
+ * How many accounts belong to it, archived ones left out (ACC-064).
  */
 account_count: number; 
 /**
- * PFL-040 — whether it may be removed: it holds no account and is not the default one.
+ * How many of its accounts are archived: they keep it from being removed.
+ */
+archived_account_count: number; 
+/**
+ * PFL-040 — whether it may be removed: it holds no account, archived or not, and is not the default one.
  */
 removable: boolean }
 /**
@@ -7716,6 +7767,18 @@ exchange_rate: number | null;
  * Optional note, carried by every part.
  */
 note: string | null }
+/**
+ * ACC-061A — the end of a transfer an archived account is at.
+ */
+export type TransferEnd = 
+/**
+ * The sending account.
+ */
+"Sending" | 
+/**
+ * The receiving account.
+ */
+"Receiving"
 /**
  * Use-case composite for the transfer failure surface.
  * 

@@ -13,9 +13,15 @@ validated mock joins its screen as `docs/workflow.md` § Design proposal says.
 
 ## accounts-list
 
-- Mocks: #769 `769/` (holder column), #767 `767/` (one profile, the switcher), #405
+An archived account is listed only while "Show archived accounts" is ticked (off at first,
+remembered on this computer): dimmed, with its chip, its edit and deletion disabled, and the
+action that unarchives it in place of the one that archives. When every account is archived and
+hidden, the list says so.
+
+- Mocks: #1223 `1223/` (the archived accounts, the dialog and its refusal), #769 `769/` (holder column), #767 `767/` (one profile, the switcher), #405
   `405/` (no update frequency), #386 `386/` (an account an AI agent created).
-- Rules: ACC-007 to ACC-014, ACC-023, ACC-024, ACC-030 to ACC-033, ACC-046; AGT-069.
+- Rules: ACC-007 to ACC-014, ACC-023, ACC-024, ACC-030 to ACC-033, ACC-046; AGT-069; the
+  core's ACC-060 to ACC-065.
 
 ## account-form
 
@@ -28,7 +34,11 @@ No E2E screenshot yet: the create and edit dialogs of an account.
 
 ## account-details-holdings
 
-- Mocks: #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
+The page of an archived account says that it is archived, with the action that unarchives it,
+and offers no other that records; its performance, its journals and a past date stay, the
+journals offering neither edit nor deletion. No form offers an archived account.
+
+- Mocks: #1223 `1223/` (an archived account), #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
   (the row's fraction action), #864 `864/` (the header's Global Value, as of a date), #734 `734/` (the header), #712 `712/` (row actions and hints), #551 `551/` (a removal on the row),
   #529 `529/` (a split the provider reports), #515 `515/` (a holding's lots).
 - Rules: ACD-010 to ACD-012, ACD-034 to ACD-042, ACD-047 to ACD-052A; HNO-041,
@@ -227,6 +237,7 @@ No E2E screenshot yet: the General section of the Settings dialog.
 No E2E screenshot yet: the profile switcher in the header and the profiles overview.
 
 - Mocks: #768 `768/` (the overview), #767 `767/` (the switcher, managing profiles).
+- A profile's archived accounts are counted beside its accounts where profiles are managed.
 - Rules: the core's PFL-032, PFL-040, PFL-055 (their window part is the mocks).
 
 ## agent-session

@@ -492,3 +492,23 @@ pub async fn set_account_holder(
 ) -> Result<Account, AccountError> {
     state.account_service.set_holder(&account_id, holder).await
 }
+
+/// ACC-060 — archives an account holding no asset and no cash.
+#[tauri::command]
+#[specta::specta]
+pub async fn archive_account(
+    state: State<'_, AppState>,
+    account_id: String,
+) -> Result<Account, AccountError> {
+    state.account_service.archive(&account_id).await
+}
+
+/// ACC-063 — unarchives an account.
+#[tauri::command]
+#[specta::specta]
+pub async fn unarchive_account(
+    state: State<'_, AppState>,
+    account_id: String,
+) -> Result<Account, AccountError> {
+    state.account_service.unarchive(&account_id).await
+}

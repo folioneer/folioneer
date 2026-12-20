@@ -231,6 +231,7 @@ impl ShareExchangeUseCase {
         account_id: &str,
         request: ShareExchangeRequest,
     ) -> Result<ShareExchangeEntry, ShareExchangeError> {
+        self.account_service.ensure_not_archived(account_id).await?;
         Transaction::validate_date(&request.date)?;
         let given = self.exchangeable(&request.asset_given_id).await?;
         let received = self.exchangeable(&request.asset_received_id).await?;

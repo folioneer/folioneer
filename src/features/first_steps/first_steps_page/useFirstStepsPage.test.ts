@@ -11,6 +11,7 @@ const fetchFirstSteps = vi.fn().mockResolvedValue(undefined);
 const hideFirstSteps = vi.fn();
 let mockState: Record<string, unknown> = {};
 vi.mock("@/lib/store", () => ({
+  openAccounts: (accounts: { archived?: boolean }[]) => accounts.filter((a) => !a.archived),
   selectDemoOpen: (state: { demo: { open: boolean } }) => state.demo.open,
   useAppStore: (select: (state: Record<string, unknown>) => unknown) => select(mockState),
 }));
@@ -52,6 +53,16 @@ describe("useFirstStepsPage (FST-010, #1030)", () => {
     const { result } = renderHook(() => useFirstStepsPage());
     act(() => result.current.open(action));
     expect(mockNavigateWithModal).toHaveBeenCalledWith(mockNavigate, to, params);
+  });
+
+  // ACC-061 — no form offers an archived account.
+  it("puts the holdings in the first account that is not archived", () => {
+    mockState.accounts = [{ id: "old", archived: true }, { id: "acc-2" }];
+    const { result } = renderHook(() => useFirstStepsPage());
+    act(() => result.current.open("import"));
+    expect(mockNavigateWithModal).toHaveBeenCalledWith(mockNavigate, "/accounts/acc-2", {
+      modal: "account-import",
+    });
   });
 
   // Without an account, the holdings have nowhere to go: nothing opens.
