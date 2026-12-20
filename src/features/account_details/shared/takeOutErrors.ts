@@ -1,5 +1,6 @@
 import type { AccountError, ShareExchangeError, TransferError, WriteOffError } from "@/bindings";
 import { formatQuantity } from "@/lib/microUnits";
+import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { insufficientCashMessage } from "./incomeErrors";
@@ -34,6 +35,8 @@ export function writeOffErrorToI18n(
     case "NegativeQuantity":
     case "NegativeAveragePrice":
       return { message: { key: "error.Unknown" }, onQuantity: false };
+    case "ArchivedAccount":
+      return { message: archivedAccountToI18n(err), onQuantity: false };
     default:
       return { message: { key: `error.${err.code}` }, onQuantity: false };
   }
@@ -88,6 +91,8 @@ export function transferErrorToI18n(
     case "NegativeQuantity":
     case "NegativeAveragePrice":
       return { message: { key: "error.Unknown" }, onQuantity: false };
+    case "ArchivedAccount":
+      return { message: archivedAccountToI18n(err), onQuantity: false };
     default:
       return { message: { key: `error.${err.code}` }, onQuantity: false };
   }
@@ -148,6 +153,8 @@ export function shareExchangeErrorToI18n(
     case "NegativeQuantity":
     case "NegativeAveragePrice":
       return { message: { key: "error.Unknown" }, onQuantity: false };
+    case "ArchivedAccount":
+      return { message: archivedAccountToI18n(err), onQuantity: false };
     default:
       return { message: { key: `error.${err.code}` }, onQuantity: false };
   }

@@ -26,6 +26,7 @@ export function profileErrorToI18n(err: AccountError): I18nMessage {
     case "ProfileNameAlreadyExists":
     case "ProfileNotFound":
     case "ProfileNotEmpty":
+    case "ProfileHoldsArchivedAccounts":
     case "DefaultProfileKept":
     case "DatabaseError":
       return { key: `error.${err.code}` };

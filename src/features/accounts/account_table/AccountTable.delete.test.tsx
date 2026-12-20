@@ -22,6 +22,7 @@ const summaries: AccountSummary[] = [
     total_global_value: 0,
     total_unrealized_pnl: null,
     ytd_performance_pct: null,
+    archived: false,
     outdated_price_count: 0,
     created_by: null,
   },
@@ -65,7 +66,7 @@ describe("AccountTable — a refused delete (ACC-014)", () => {
       error: null,
     });
     deleteAccountMock.mockResolvedValue({ error: { key: "error.DatabaseError" } });
-    render(<AccountTable searchTerm="" onAccountClick={vi.fn()} />);
+    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
 
     fireEvent.click(document.querySelector("#action-delete-account-acc-1") as Element);
     await waitFor(() =>

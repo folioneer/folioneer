@@ -127,6 +127,10 @@ impl TransferUseCase {
     ) -> Result<Replacement, ReplacementError> {
         let steps = FourSteps::of(four).map_err(ReplacementError::NotATransfer)?;
         let (from, to, asset_id) = sides(&steps);
+        self.account_service()
+            .ensure_transfer_ends_not_archived(&from, &to)
+            .await
+            .map_err(TransferError::from)?;
         self.ensure_transferable(&asset_id).await?;
         let figures = figures_of(&steps, exchange_rate);
         let exchange_rate = self.rate(&from, &to, &figures).await?;

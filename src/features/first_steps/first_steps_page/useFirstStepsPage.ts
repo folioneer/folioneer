@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import type { FirstSteps } from "@/bindings";
+import { openAccounts } from "@/lib/accountChoices";
 import { firstStepsProgress } from "@/lib/firstSteps";
 import { logger } from "@/lib/logger";
 import { navigateWithModal } from "@/lib/modalSearch";
@@ -44,8 +45,8 @@ export function useFirstStepsPage(): UseFirstStepsPageResult {
     void fetchFirstSteps();
   }, [fetchFirstSteps]);
 
-  // The holdings go into the profile in use's first account.
-  const accountId = accounts[0]?.id;
+  // The holdings go into the profile in use's first account that is not archived (ACC-061).
+  const accountId = openAccounts(accounts)[0]?.id;
 
   const open = useCallback(
     (action: FirstStepAction) => {

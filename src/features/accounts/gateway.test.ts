@@ -194,6 +194,14 @@ describe("accountGateway", () => {
     expect(result).toEqual({ status: "error", error: err });
   });
 
+  it("archives and unarchives an account", async () => {
+    mockInvoke.mockResolvedValue({ id: "acc-1" });
+    await accountGateway.archiveAccount("acc-1");
+    expect(mockInvoke).toHaveBeenLastCalledWith("archive_account", { accountId: "acc-1" });
+    await accountGateway.unarchiveAccount("acc-1");
+    expect(mockInvoke).toHaveBeenLastCalledWith("unarchive_account", { accountId: "acc-1" });
+  });
+
   // ── getAccountDeletionSummary ─────────────────────────────────────────────────
 
   it("getAccountDeletionSummary returns summary on success", async () => {
@@ -284,6 +292,7 @@ describe("accountGateway — fetchAllAssetPrices (MKT-130)", () => {
         total_global_value: 470_000_000,
         total_unrealized_pnl: null,
         ytd_performance_pct: null,
+        archived: false,
         outdated_price_count: 0,
         created_by: null,
       },

@@ -1062,3 +1062,33 @@ async fn cli_024_help_and_wrong_usage() {
         )
     );
 }
+
+// ACC-S8 — the command line records nothing in an archived account, and says why.
+#[tokio::test]
+async fn acc_s8_the_command_line_records_in_an_archived_account() {
+    let dir = portfolio("archived-account").await;
+    let database = Database::new(dir.clone()).await.expect("database");
+    let accounts = AppContainer::for_headless(database.pool).account_service;
+    let pea = accounts.get_all().await.expect("accounts").remove(0).id;
+    accounts
+        .record_withdrawal(&pea, "2026-01-03".to_string(), 5_000 * M, None)
+        .await
+        .expect("emptied");
+    accounts.archive(&pea).await.expect("archived");
+
+    let refused = run_line(
+        &dir,
+        "account deposit --account PEA --amount 50 --date 2026-01-05",
+    )
+    .await;
+    assert_eq!(refused.exit_code, REFUSED);
+    assert_eq!(
+        refused.stderr.as_deref(),
+        Some("Refused: the account \"PEA\" is archived: nothing is written in it until the owner unarchives it")
+    );
+    let recorded = accounts
+        .get_all_transactions_for_account(&pea)
+        .await
+        .expect("read");
+    assert_eq!(recorded.len(), 2);
+}

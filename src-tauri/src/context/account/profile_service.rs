@@ -139,6 +139,21 @@ impl ProfileService {
         Ok(profile)
     }
 
+    /// PFL-040 — why a profile holding an account stays: an owner who sees it empty is told
+    /// that its accounts are archived.
+    async fn refusal_of_removal(&self, id: &str) -> Result<AccountError, AccountError> {
+        let only_archived = self.summaries().await?.iter().any(|summary| {
+            summary.profile.id == id
+                && summary.account_count == 0
+                && summary.archived_account_count > 0
+        });
+        Ok(if only_archived {
+            AccountError::ProfileHoldsArchivedAccounts
+        } else {
+            AccountError::ProfileNotEmpty
+        })
+    }
+
     /// PFL-040 — removes a profile holding no account; never the default one.
     pub async fn remove(&self, id: &str) -> Result<(), AccountError> {
         let profile = self.existing(id).await?;
@@ -151,7 +166,7 @@ impl ProfileService {
             .await
             .map_err(|e| database("remove_profile", e))?;
         if !removed {
-            return Err(AccountError::ProfileNotEmpty);
+            return Err(self.refusal_of_removal(id).await?);
         }
         self.signal();
         Ok(())

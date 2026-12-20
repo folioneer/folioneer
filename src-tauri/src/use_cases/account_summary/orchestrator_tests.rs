@@ -1052,6 +1052,7 @@ fn summary(currency: &str, global_value: i64, unrealized_pnl: Option<i64>) -> Ac
         currency: currency.to_string(),
         wrapper: None,
         holder: None,
+        archived: false,
         total_global_value: global_value,
         total_unrealized_pnl: unrealized_pnl,
         ytd_performance_pct: None,

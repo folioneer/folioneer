@@ -25,6 +25,8 @@ interface TransactionTableProps {
   cashStatement?: boolean;
   onEditTransaction: (transactionId: string) => void;
   onDeleteTransaction: (transactionId: string) => void;
+  /** ACC-061 — the account is archived: no row offers an edit or a deletion. */
+  readOnly?: boolean;
   /** TRF-056 — open the other account of a part of a transfer. */
   onOpenAccount?: (accountId: string) => void;
 }
@@ -43,10 +45,12 @@ export function TransactionTable({
   onEditTransaction,
   onDeleteTransaction,
   onOpenAccount,
+  readOnly: accountReadOnly = false,
 }: TransactionTableProps) {
   const { t, i18n } = useTranslation();
   // DEM-020 — in the demo, no row offers an edit or a deletion.
-  const readOnly = useAppStore(selectDemoOpen);
+  const demoOpen = useAppStore(selectDemoOpen);
+  const readOnly = demoOpen || accountReadOnly;
 
   return (
     <div className="m3-table-container flex-1">

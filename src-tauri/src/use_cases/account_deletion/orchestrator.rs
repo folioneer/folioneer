@@ -47,6 +47,8 @@ impl AccountDeletionUseCase {
     /// ACC-006A — deletes the account, its transactions, holding notes, fee schedules,
     /// catch-up positions and split marks together: a failure midway leaves the account whole.
     pub async fn delete_account(&self, account_id: &str) -> StdResult<(), AccountError> {
+        // ACC-061 — asked before the unit of work, which holds the only connection that writes.
+        self.account_service.ensure_not_archived(account_id).await?;
         let mut unit = self.transactions.begin().await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "delete_account: unit of work not begun");
             AccountError::DatabaseError

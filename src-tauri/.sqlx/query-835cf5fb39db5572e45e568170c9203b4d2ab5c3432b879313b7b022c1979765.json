@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE accounts SET archived = 1\n               WHERE id = ?\n                 AND NOT EXISTS (SELECT 1 FROM holdings\n                                 WHERE holdings.account_id = accounts.id AND quantity > 0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "835cf5fb39db5572e45e568170c9203b4d2ab5c3432b879313b7b022c1979765"
+}

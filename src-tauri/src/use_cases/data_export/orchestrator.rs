@@ -56,6 +56,7 @@ const ACCOUNT_COLUMNS: &[&str] = &[
     "holder",
     "management_fees_enabled",
     "cost_basis_method",
+    "archived",
 ];
 const ASSET_COLUMNS: &[&str] = &[
     "id",
@@ -471,6 +472,7 @@ fn account_row(account: &Account) -> Vec<Cell> {
         optional_text(account.holder.as_deref()),
         Cell::Flag(account.management_fees_enabled),
         text(account.cost_basis_method.as_str()),
+        Cell::Flag(account.archived),
     ]
 }
 

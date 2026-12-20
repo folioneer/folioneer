@@ -14,15 +14,18 @@ import { useAccountSummaries } from "../useAccountSummaries";
 import { useAccounts } from "../useAccounts";
 import { useWrapperLists } from "../useWrapperLists";
 import { AccountRow } from "./AccountRow";
+import { useAccountArchiving } from "./useAccountArchiving";
 import { useAccountTable } from "./useAccountTable";
 
 interface AccountTableProps {
   searchTerm: string;
+  /** Whether the archived accounts are listed. */
+  showArchived: boolean;
   /** ACD-010 — callback when the user clicks an account row (excluding action buttons). */
   onAccountClick: (accountId: string) => void;
 }
 
-export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) {
+export function AccountTable({ searchTerm, showArchived, onAccountClick }: AccountTableProps) {
   const { t, i18n } = useTranslation();
   // ACC-046 — the wrapper lists name each account's wrapper.
   const wrapperLists = useWrapperLists();
@@ -66,6 +69,7 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
     handleDeleteClick,
     handleDeleteCancel,
     isEmpty,
+    isAllArchived,
     hasNoSearchResults,
     deleteData,
     deleteSummary,
@@ -83,7 +87,9 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
     deleteAccount,
     getAccountDeletionSummary,
     onAccountClick,
+    showArchived,
   );
+  const archiving = useAccountArchiving(setActionError);
 
   const columns = readOnly ? 7 : 8;
 
@@ -105,6 +111,7 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
         >
           <span>{t(actionError.key, actionError.vars)}</span>
           <IconButton
+            id="account-table-dismiss-error"
             icon={<X size={14} />}
             size="sm"
             aria-label={t("action.close")}
@@ -277,7 +284,7 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
               <td colSpan={columns} className="m3-td text-center py-12">
                 <div className="flex flex-col items-center gap-3">
                   <span className="text-m3-error text-sm">{t("account.error_load")}</span>
-                  <Button variant="outline" size="sm" onClick={refetch}>
+                  <Button id="account-table-retry" variant="outline" size="sm" onClick={refetch}>
                     {t("action.retry")}
                   </Button>
                 </div>
@@ -291,6 +298,15 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
                 className="m3-td text-center py-12 text-m3-on-surface-variant italic"
               >
                 {t("account.empty")}
+              </td>
+            </tr>
+          ) : isAllArchived ? (
+            <tr id="account-table-all-archived">
+              <td
+                colSpan={columns}
+                className="m3-td text-center py-12 text-m3-on-surface-variant italic"
+              >
+                {t("account.all_archived")}
               </td>
             </tr>
           ) : hasNoSearchResults ? (
@@ -315,6 +331,8 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
                 onKeyDown={handleRowKeyDown}
                 onEdit={handleEditClick}
                 onDelete={handleDeleteClick}
+                onArchive={archiving.ask}
+                onUnarchive={archiving.unarchive}
               />
             ))
           )}
@@ -383,6 +401,19 @@ export function AccountTable({ searchTerm, onAccountClick }: AccountTableProps) 
 
       <EditAccountModal isOpen={!!editData} onClose={handleEditClose} account={editData} />
 
+      {/* ACC-060 — archiving is confirmed; a refusal is told inside the dialog */}
+      <ConfirmationDialog
+        isOpen={archiving.asked !== null}
+        onCancel={archiving.cancel}
+        onConfirm={archiving.confirm}
+        title={t("account.archive_confirm_title")}
+        message={t("account.archive_confirm_message", { name: archiving.asked?.name ?? "" })}
+        confirmLabel={t("account.action_archive")}
+        cancelLabel={t("action.cancel")}
+        variant="default"
+        confirmId="confirm-archive-account"
+        error={archiving.error && t(archiving.error.key, archiving.error.vars)}
+      />
       {/* ACC-018 — standard confirmation dialog for an account never used */}
       <ConfirmationDialog
         isOpen={deleteDialog === "standard"}

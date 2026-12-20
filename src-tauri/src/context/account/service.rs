@@ -22,9 +22,12 @@ use std::sync::Arc;
 use tracing::info;
 use uuid::Uuid;
 
+use account_archiving::{end_of, load_account_to_write, load_transfer_ends};
 use recorded_match::already_held;
 use transfer::{follow_transfers, StagedTransfer};
 
+/// ACC-060 to ACC-065 — an emptied account archived, and refused every write.
+mod account_archiving;
 /// TRF-070 to TRF-075 — a cash transfer between two accounts.
 mod cash_transfer;
 /// IMP-036 — the rows of an imported file the account already holds.
@@ -505,11 +508,10 @@ impl AccountService {
 
     /// ACC-003 — stores a valid new account whose name no other account has.
     async fn create_account(&self, account: Account) -> Result<Account, AccountError> {
-        if find_account_by_name(&*self.account_repo, &account.name, &account.profile_id)
-            .await?
-            .is_some()
+        if let Some(clashing) =
+            find_account_by_name(&*self.account_repo, &account.name, &account.profile_id).await?
         {
-            return Err(AccountError::NameAlreadyExists);
+            return Err(clashing.name_taken());
         }
         info!(target: BACKEND, account_id = %account.id, name = %account.name, "creating account");
         let created = self.account_repo.create(account).await.map_err(|e| {
@@ -538,8 +540,8 @@ impl AccountService {
                 tracing::error!(target: BACKEND, name = %account.name, err = ?e, "find_by_name: repository failure");
                 AccountError::DatabaseError
             })?;
-        if clashing.is_some() {
-            return Err(AccountError::NameAlreadyExists);
+        if let Some(clashing) = clashing {
+            return Err(clashing.name_taken());
         }
         info!(target: BACKEND, account_id = %account.id, name = %account.name, by_agent = mark.is_some(), "creating account");
         account.seed_cash_holding();
@@ -603,15 +605,14 @@ impl AccountService {
         account_id: &str,
         profile_id: &str,
     ) -> Result<Account, AccountError> {
-        let account = load_account(&*self.account_repo, account_id).await?;
+        let account = load_account_to_write(&*self.account_repo, account_id).await?;
         if account.profile_id == profile_id {
             return Ok(account);
         }
-        if find_account_by_name(&*self.account_repo, &account.name, profile_id)
-            .await?
-            .is_some()
+        if let Some(clashing) =
+            find_account_by_name(&*self.account_repo, &account.name, profile_id).await?
         {
-            return Err(AccountError::NameAlreadyExists);
+            return Err(clashing.name_taken());
         }
         let transfers: std::collections::BTreeSet<&str> = account
             .transactions
@@ -675,7 +676,7 @@ impl AccountService {
         account_id: &str,
         method: CostBasisMethod,
     ) -> Result<Account, AccountError> {
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         if account.cost_basis_method == method {
             return Ok(account);
         }
@@ -705,6 +706,10 @@ impl AccountService {
         // ACC-043 — read apart from the write: the worst case of another process writing in
         // between keeps the wrapper it set, which ACC-040 allows anyway.
         let stored = self.get_by_id(&id).await?;
+        // ACC-061 — said before what is wrong with the new values.
+        if let Some(stored) = &stored {
+            stored.ensure_not_archived()?;
+        }
         let stored_wrapper = stored.as_ref().and_then(|stored| stored.wrapper.clone());
         // CBM-030 / PFL-031 / ACC-050 — the method, the profile and the holder change only
         // through their own actions.
@@ -724,6 +729,7 @@ impl AccountService {
     async fn update_account(&self, account: Account) -> Result<Account, AccountError> {
         let current = self.get_by_id(&account.id).await?;
         if let Some(current) = &current {
+            current.ensure_not_archived()?;
             account.keeps_currency_of(current)?;
         }
         // ACC-003 — a rename into another account's name is rejected. No rule: a stored name
@@ -735,7 +741,7 @@ impl AccountService {
                     .await?
             {
                 if existing.id != account.id {
-                    return Err(AccountError::NameAlreadyExists);
+                    return Err(existing.name_taken());
                 }
             }
         }
@@ -1085,7 +1091,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "buy_holding");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::Buy(TradeOp {
@@ -1121,7 +1127,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "sell_holding");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::Sell(TradeOp {
@@ -1149,7 +1155,7 @@ impl AccountService {
         entry: FractionEntry,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %entry.asset_id, "record_fraction");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = self.place_fraction(&mut account, entry).await?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
@@ -1211,7 +1217,7 @@ impl AccountService {
         mark: &AgentRecording,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, "record_fraction_by_agent");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let sold = self.place_fraction(&mut account, entry).await?;
         let ids = [sold.id.clone()];
         save_accounts_marked(&*self.account_repo, &mut [&mut account], Some((&ids, mark))).await?;
@@ -1226,7 +1232,7 @@ impl AccountService {
         account_id: &str,
         entry: FractionEntry,
     ) -> Result<FractionView, AccountError> {
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let sold = self.place_fraction(&mut account, entry).await?;
         Ok(account.fraction_view(&sold))
     }
@@ -1238,7 +1244,7 @@ impl AccountService {
         operation_group_id: &str,
     ) -> Result<(), AccountError> {
         info!(target: BACKEND, account_id = %account_id, operation_group_id = %operation_group_id, "remove_operation_group");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         account
             .remove_operation_group(operation_group_id)
             .map_err(to_holding_tx_error)?;
@@ -1294,7 +1300,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, tx_id = %tx_id, reason = %reason, "correct_write_off");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = account
             .correct_write_off(tx_id, date, quantity, reason, note)
             .map_err(to_holding_tx_error)?;
@@ -1355,7 +1361,7 @@ impl AccountService {
         total_amount: Option<i64>,
         note: Option<String>,
     ) -> Result<(Vec<Transaction>, Account, Transaction), AccountError> {
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let before = account.transactions.clone();
         let tx = account
             .correct_transaction(
@@ -1400,7 +1406,7 @@ impl AccountService {
         account_id: &str,
         steps: Vec<RecordingStep>,
     ) -> Result<Vec<RecordingJudgment>, AccountError> {
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         Ok(judge_all(&mut account, steps, true))
     }
 
@@ -1415,7 +1421,7 @@ impl AccountService {
         add_deposits: bool,
     ) -> Result<PreparedRecordings, AccountError> {
         info!(target: BACKEND, account_id = %account_id, steps = steps.len(), "prepare_recordings");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let judgments = judge_all(&mut account, steps, add_deposits);
         let followers = follow_transfers(&*self.account_repo, &mut [&mut account]).await?;
         Ok(PreparedRecordings {
@@ -1485,6 +1491,7 @@ impl AccountService {
         {
             return self.cancel_transfer(&transfer_id).await;
         }
+        account.ensure_not_archived()?;
         // SHX-040 — a part of a share exchange is removed with the whole exchange.
         if let Some(share_exchange_id) = account
             .transactions
@@ -1543,7 +1550,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, amount = amount, "record_deposit");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = apply(&mut account, RecordingOp::Deposit { date, amount, note })?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
@@ -1564,7 +1571,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, amount = amount, "record_withdrawal");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = apply(&mut account, RecordingOp::Withdrawal { date, amount, note })?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
@@ -1640,7 +1647,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %paying_asset_id, amount = amount_micros, "record_dividend");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::Dividend {
@@ -1673,7 +1680,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, quantity = quantity, "record_free_shares");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::FreeShares {
@@ -1700,7 +1707,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, quantity = quantity, reason = %reason, "record_write_off");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::WriteOff {
@@ -1826,7 +1833,7 @@ impl AccountService {
         operation: FractionOperation,
         fraction: FractionPart,
     ) -> Result<(Account, (Vec<Transaction>, Transaction)), AccountError> {
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let (op, asset_id) = match operation {
             FractionOperation::Split {
                 asset_id,
@@ -1872,7 +1879,7 @@ impl AccountService {
         mut entry: ShareExchangeEntry,
     ) -> Result<(Account, Vec<Transaction>, Vec<Transaction>), AccountError> {
         let share_exchange_id = Uuid::new_v4().to_string();
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         account.ensure_share_exchange_rates(&entry)?;
         let before = account.transactions.clone();
         let fraction = entry.fraction.take();
@@ -1925,6 +1932,7 @@ impl AccountService {
     ) -> Result<Vec<Transaction>, AccountError> {
         info!(target: BACKEND, share_exchange_id = %share_exchange_id, "correct_share_exchange");
         let mut account = self.share_exchange_holder(share_exchange_id).await?;
+        account.ensure_not_archived()?;
         account.ensure_share_exchange_rates(&entry)?;
         let stored: Vec<Transaction> = account
             .share_exchange_parts(share_exchange_id)
@@ -1964,6 +1972,7 @@ impl AccountService {
     pub async fn cancel_share_exchange(&self, share_exchange_id: &str) -> Result<(), AccountError> {
         info!(target: BACKEND, share_exchange_id = %share_exchange_id, "cancel_share_exchange");
         let mut account = self.share_exchange_holder(share_exchange_id).await?;
+        account.ensure_not_archived()?;
         account
             .remove_share_exchange(share_exchange_id)
             .map_err(to_holding_tx_error)?;
@@ -2006,7 +2015,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, factor = factor, "record_split");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::Split {
@@ -2122,7 +2131,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, resulting_quantity = resulting_quantity, "record_management_fee_by_resulting_quantity");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         // FEE-077 — the % fee mechanism must be enabled on the account.
         account.ensure_management_fees_enabled()?;
         let removal = account.management_fee_removal(&asset_id, &date, resulting_quantity)?;
@@ -2175,7 +2184,7 @@ impl AccountService {
         if percent_micros > 100_000_000 {
             return Err(AccountError::PercentageAboveHundred);
         }
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         // FEE-077 — the % fee mechanism must be enabled on the account.
         account.ensure_management_fees_enabled()?;
         // FEE-022a / FEE-041 — removed qty = floor(holding_qty_as_of(date) × percent /
@@ -2265,7 +2274,7 @@ impl AccountService {
             }
             _ => return Err(AccountError::InterestAmountInvalid),
         }
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
         let credited = match (percent_micros, quantity_micros) {
             // INT-022 — credited qty = floor(holding_qty_as_of(date) × percent / 100%).
             // The cash line's balance moves with Purchase/Sell/Dividend transactions
@@ -2309,6 +2318,7 @@ impl AccountService {
         end_date: Option<String>,
     ) -> Result<FeeSchedule, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "create_fee_schedule");
+        self.ensure_not_archived(account_id).await?;
         // FEE-077 — the % fee mechanism must be enabled on the account.
         self.get_by_id(account_id)
             .await?
@@ -2381,6 +2391,7 @@ impl AccountService {
         today: chrono::NaiveDate,
     ) -> Result<FeeSchedule, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "update_fee_schedule");
+        self.ensure_not_archived(account_id).await?;
         let repo = self.fee_schedule_repo()?;
         let existing = repo
             .get_by_account_asset(account_id, asset_id)
@@ -2430,6 +2441,7 @@ impl AccountService {
         asset_id: &str,
     ) -> Result<(), AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "delete_fee_schedule");
+        self.ensure_not_archived(account_id).await?;
         let repo = self.fee_schedule_repo()?;
         repo.delete_by_account_asset(account_id, asset_id)
             .await
@@ -2548,6 +2560,7 @@ impl AccountService {
         threshold_direction: Option<ThresholdDirection>,
     ) -> Result<HoldingNote, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "upsert_holding_note");
+        self.ensure_not_archived(account_id).await?;
         self.get_by_id(account_id)
             .await?
             .ok_or_else(|| AccountError::AccountNotFound {
@@ -2587,6 +2600,7 @@ impl AccountService {
         asset_id: &str,
     ) -> Result<(), AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "delete_holding_note");
+        self.ensure_not_archived(account_id).await?;
         self.holding_note_repo()?
             .delete(account_id, asset_id)
             .await
@@ -2625,6 +2639,7 @@ impl AccountService {
                 .ok_or_else(|| AccountError::AccountNotFound {
                     account_id: account_id.to_string(),
                 })?;
+        account.ensure_not_archived()?;
         let current = account.holder.clone();
         let account = account.with_holder(holder);
         if account.holder == current {
@@ -2734,6 +2749,18 @@ pub trait AccountServiceContract: Send + Sync {
         -> StdResult<Option<Transaction>, AccountError>;
     /// Retrieves an account by ID.
     async fn get_by_id(&self, id: &str) -> StdResult<Option<Account>, AccountError>;
+    /// ACC-060 — archives an account holding no asset and no cash.
+    async fn archive(&self, account_id: &str) -> StdResult<Account, AccountError>;
+    /// ACC-063 — unarchives an account.
+    async fn unarchive(&self, account_id: &str) -> StdResult<Account, AccountError>;
+    /// ACC-061 — refuses a write in an archived account, before any other rule is read.
+    async fn ensure_not_archived(&self, account_id: &str) -> StdResult<(), AccountError>;
+    /// ACC-061A — refuses a transfer with an archived account at either end.
+    async fn ensure_transfer_ends_not_archived(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+    ) -> StdResult<(), AccountError>;
     /// AGT-069 — the mark of every account an agent created on this computer, by account id.
     async fn agent_creations(
         &self,
@@ -3284,6 +3311,27 @@ pub trait AccountServiceContract: Send + Sync {
 
 #[async_trait]
 impl AccountServiceContract for AccountService {
+    async fn archive(&self, account_id: &str) -> StdResult<Account, AccountError> {
+        AccountService::archive(self, account_id).await
+    }
+
+    async fn unarchive(&self, account_id: &str) -> StdResult<Account, AccountError> {
+        AccountService::unarchive(self, account_id).await
+    }
+
+    async fn ensure_not_archived(&self, account_id: &str) -> StdResult<(), AccountError> {
+        AccountService::ensure_not_archived(self, account_id).await
+    }
+
+    async fn ensure_transfer_ends_not_archived(
+        &self,
+        from_account_id: &str,
+        to_account_id: &str,
+    ) -> StdResult<(), AccountError> {
+        AccountService::ensure_transfer_ends_not_archived(self, from_account_id, to_account_id)
+            .await
+    }
+
     async fn portfolio_country(&self) -> StdResult<String, AccountError> {
         AccountService::portfolio_country(self).await
     }
@@ -4351,7 +4399,10 @@ async fn load_account_for_open_holding(
     account_id: &str,
 ) -> Result<Account, OpenHoldingError> {
     match repo.get_with_holdings_and_transactions(account_id).await {
-        Ok(Some(acc)) => Ok(acc),
+        Ok(Some(acc)) => {
+            acc.ensure_not_archived()?;
+            Ok(acc)
+        }
         Ok(None) => Err(AccountError::AccountNotFound {
             account_id: account_id.to_string(),
         }

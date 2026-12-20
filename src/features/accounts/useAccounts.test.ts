@@ -10,18 +10,22 @@ import type {
 import { useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
 
-const { mockAddAccount, mockUpdateAccount, mockDeleteAccount, mockGetSummary } = vi.hoisted(() => ({
-  mockAddAccount: vi.fn(),
-  mockUpdateAccount: vi.fn(),
-  mockDeleteAccount: vi.fn(),
-  mockGetSummary: vi.fn(),
-}));
+const { mockAddAccount, mockUpdateAccount, mockDeleteAccount, mockArchive, mockGetSummary } =
+  vi.hoisted(() => ({
+    mockAddAccount: vi.fn(),
+    mockUpdateAccount: vi.fn(),
+    mockDeleteAccount: vi.fn(),
+    mockArchive: vi.fn(),
+    mockGetSummary: vi.fn(),
+  }));
 
 vi.mock("./gateway", () => ({
   accountGateway: {
     addAccount: mockAddAccount,
     updateAccount: mockUpdateAccount,
     deleteAccount: mockDeleteAccount,
+    archiveAccount: mockArchive,
+    unarchiveAccount: mockArchive,
     getAccountDeletionSummary: mockGetSummary,
     getAccounts: vi.fn(),
   },
@@ -154,6 +158,22 @@ describe("useAccounts", () => {
     });
     expect(ret.error).toEqual({ key: "error.NameAlreadyExists" });
   });
+
+  // ACC-060 / ACC-063 — done, refused, or failed.
+  it.each(["archiveAccount", "unarchiveAccount"] as const)(
+    "%s reports its refusal",
+    async (action) => {
+      const { result } = renderHook(() => useAccounts());
+      mockArchive.mockResolvedValueOnce({ status: "ok", data: makeAccount() });
+      expect(await result.current[action]("acc-1")).toEqual({ error: null });
+      mockArchive.mockResolvedValueOnce({ status: "error", error: { code: "AccountNotEmpty" } });
+      expect(await result.current[action]("acc-1")).toEqual({
+        error: { key: "error.AccountNotEmpty" },
+      });
+      mockArchive.mockRejectedValueOnce(new Error("gone"));
+      expect(await result.current[action]("acc-1")).toEqual({ error: { key: "error.Unknown" } });
+    },
+  );
 
   // ── deleteAccount ─────────────────────────────────────────────────────────────
 

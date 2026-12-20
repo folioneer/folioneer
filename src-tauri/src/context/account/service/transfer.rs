@@ -2,14 +2,14 @@
 //! one, and the costs that follow it (TRF-010 to TRF-062).
 
 use super::*;
-use crate::context::account::domain;
+use crate::context::account::domain::{self, TransferEnd};
 
 impl AccountService {
     /// TRF-020/021/022 — records a transfer of `asset_id` from one account to another, its
     /// fee in kind included when less is received than sent, at the rate the caller
     /// resolved (micro-units; one between accounts of one currency). Both accounts are
     /// written together; asset existence and archiving are the caller's (TRF-010).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the fields of a transfer")]
     pub async fn record_transfer(
         &self,
         from_account_id: &str,
@@ -86,7 +86,7 @@ impl AccountService {
 
     /// TRF-030 — corrects the transfer `transfer_id` as one operation: its date, quantities,
     /// rate and note; its accounts and asset stay. Checked again on the history without it.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the fields of a transfer")]
     pub async fn correct_transfer(
         &self,
         transfer_id: &str,
@@ -185,11 +185,15 @@ impl AccountService {
         }
         let mut accounts = Vec::with_capacity(account_ids.len());
         for account_id in &account_ids {
-            let mut account = load_account(&*self.account_repo, account_id).await?;
+            let account = load_account(&*self.account_repo, account_id).await?;
+            // ACC-061A — every account is asked before any part is taken out.
+            account.ensure_not_archived_at(end_of(&account, transfer_id))?;
+            accounts.push(account);
+        }
+        for account in &mut accounts {
             account
                 .remove_transfer_parts(transfer_id)
                 .map_err(to_holding_tx_error)?;
-            accounts.push(account);
         }
         let mut written: Vec<&mut Account> = accounts.iter_mut().collect();
         save_accounts(&*self.account_repo, &mut written).await?;
@@ -199,7 +203,7 @@ impl AccountService {
 
     /// AGT-065A — what recording a transfer would make of its two accounts: the checks of
     /// `record_transfer`, nothing written.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the fields of a transfer")]
     pub async fn preview_transfer(
         &self,
         from_account_id: &str,
@@ -263,11 +267,11 @@ impl AccountService {
         to_account_id: &str,
         figures: TransferFigures,
     ) -> Result<StagedTransfer, AccountError> {
+        let (sending, receiving) =
+            load_transfer_ends(&*self.account_repo, from_account_id, to_account_id).await?;
         if from_account_id == to_account_id {
             return Err(AccountError::TransferToSameAccount);
         }
-        let sending = load_account(&*self.account_repo, from_account_id).await?;
-        let receiving = load_account(&*self.account_repo, to_account_id).await?;
         stage_on(transfer_id, sending, receiving, figures)
     }
 }
@@ -456,6 +460,7 @@ pub(super) async fn follow_transfers(
     // once per pass (CBM-024), so the passes end — bounded all the same against a corrupt
     // ledger, which is logged.
     let mut settled = false;
+    let mut left_without_lots: Vec<String> = Vec::new();
     for _ in 0..64 {
         let mut moved = Vec::new();
         // SHX-025 — an account's share exchanges follow its holdings first, so a transfer out
@@ -468,6 +473,7 @@ pub(super) async fn follow_transfers(
             account.restate_share_exchanges();
             moved.extend(account.restate_transfers_out());
         }
+        moved.retain(|(transfer_id, _, _)| !left_without_lots.contains(transfer_id));
         if moved.is_empty() {
             settled = true;
             break;
@@ -488,15 +494,30 @@ pub(super) async fn follow_transfers(
                         .map_err(to_holding_tx_error)?;
                 } else {
                     let mut account = load_account(repo, &holder).await?;
+                    // ACC-061B — no cost moves: the transfer waits for the account to be
+                    // unarchived to carry its lots (CBM-024 (f)).
+                    if account.leaves_without_lots(&transfer_id, cost) {
+                        left_without_lots.push(transfer_id.clone());
+                        continue;
+                    }
                     if account
                         .recost_transfer_in(&transfer_id, cost, &lots)
                         .map_err(to_holding_tx_error)?
                     {
+                        // ACC-061B — its history may not move, even through a transfer.
+                        account.ensure_not_archived_at(TransferEnd::Receiving)?;
                         followers.push(account);
                     }
                 }
             }
         }
+    }
+    for account in accounts
+        .iter_mut()
+        .map(|account| &mut **account)
+        .chain(followers.iter_mut())
+    {
+        account.forget_lots_of(&left_without_lots);
     }
     if !settled {
         tracing::error!(target: BACKEND, "follow_transfers: the transfers still moved after 64 passes");

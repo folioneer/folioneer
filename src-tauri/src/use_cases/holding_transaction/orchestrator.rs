@@ -553,6 +553,7 @@ impl HoldingTransactionUseCase {
         account_id: &str,
         asset_id: &str,
     ) -> Result<(), OpenHoldingError> {
+        self.account_service.ensure_not_archived(account_id).await?;
         let asset = self
             .asset_service
             .get_asset_by_id(asset_id)
@@ -639,15 +640,15 @@ impl HoldingTransactionUseCase {
             .map_err(SplitError::Account)
     }
 
-    /// The account exists, as `ensure_cash_for` requires it before seeding the cash line.
+    /// The account exists and is not archived, as `ensure_cash_for` requires it before seeding the cash line.
     async fn ensure_account(&self, account_id: &str) -> Result<(), AccountError> {
         self.account_service
             .get_by_id(account_id)
             .await?
-            .map(|_| ())
             .ok_or_else(|| AccountError::AccountNotFound {
                 account_id: account_id.to_string(),
-            })
+            })?
+            .ensure_not_archived()
     }
 
     /// Records a purchase of an asset into an account (TRX-027).
@@ -785,6 +786,7 @@ impl HoldingTransactionUseCase {
         total_amount: Option<i64>,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
+        self.account_service.ensure_not_archived(account_id).await?;
         self.ensure_corrected_dividend_rate(transaction_id, exchange_rate)
             .await?;
         self.ensure_cash_for(account_id, "correct_transaction")
@@ -811,8 +813,9 @@ impl HoldingTransactionUseCase {
         account_id: &str,
         transaction_id: &str,
     ) -> Result<(), AccountError> {
-        self.ensure_cash_for(account_id, "cancel_transaction")
-            .await?;
+        // ACC-061A — the account service refuses an archived account, which may be at either
+        // end of the transfer removed.
+        self.seed_cash_for(account_id, "cancel_transaction").await?;
         self.account_service
             .cancel_transaction(account_id, transaction_id)
             .await
@@ -1308,7 +1311,8 @@ impl HoldingTransactionUseCase {
             .await?
             .ok_or_else(|| AccountError::AccountNotFound {
                 account_id: account_id.to_string(),
-            })?;
+            })?
+            .ensure_not_archived()?;
 
         let asset = self
             .asset_service
@@ -1353,6 +1357,7 @@ impl HoldingTransactionUseCase {
         quantity_micros: Option<i64>,
         note: Option<String>,
     ) -> Result<Transaction, InterestError> {
+        self.account_service.ensure_not_archived(account_id).await?;
         // INT-011 — account must exist (checked before any asset work).
         self.account_service
             .get_by_id(account_id)
@@ -1413,6 +1418,7 @@ impl HoldingTransactionUseCase {
         date: &str,
         exchange_rate: i64,
     ) -> Result<crate::context::account::Account, DividendError> {
+        self.account_service.ensure_not_archived(account_id).await?;
         let (account, asset_currency) = self
             .ensure_held_asset(account_id, asset_id, Some(date))
             .await
@@ -1481,6 +1487,7 @@ impl HoldingTransactionUseCase {
         account_id: &str,
         asset_id: &str,
     ) -> Result<(), FreeSharesError> {
+        self.account_service.ensure_not_archived(account_id).await?;
         // FSD-011 — free shares need the asset held today (`None`); only a dividend is
         // judged on its own date (DIV-011).
         self.ensure_held_asset(account_id, asset_id, None)
@@ -1618,6 +1625,7 @@ impl HoldingTransactionUseCase {
     /// SEL-037 — an archived asset is not sold: it is unarchived first (AST-018). An asset
     /// that does not exist is left to the recording's own refusal.
     async fn ensure_sellable(&self, account_id: &str, asset_id: &str) -> Result<(), AccountError> {
+        self.account_service.ensure_not_archived(account_id).await?;
         let asset = self
             .asset_service
             .get_asset_by_id(asset_id)
@@ -1635,6 +1643,7 @@ impl HoldingTransactionUseCase {
     /// SPL-012 — the account exists, the asset exists and is not the cash line, and the
     /// account holds it today.
     async fn ensure_splittable(&self, account_id: &str, asset_id: &str) -> Result<(), SplitError> {
+        self.account_service.ensure_not_archived(account_id).await?;
         self.account_service
             .get_by_id(account_id)
             .await?
@@ -1678,6 +1687,12 @@ impl HoldingTransactionUseCase {
         account_id: &str,
         op: &str,
     ) -> Result<(), AccountError> {
+        self.ensure_account(account_id).await?;
+        self.seed_cash_for(account_id, op).await
+    }
+
+    /// `ensure_cash_for`, an archived account included.
+    async fn seed_cash_for(&self, account_id: &str, op: &str) -> Result<(), AccountError> {
         let account = self
             .account_service
             .get_by_id(account_id)

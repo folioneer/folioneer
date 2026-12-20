@@ -34,6 +34,8 @@ pub struct AccountSummary {
     pub wrapper: Option<String>,
     /// ACC-050 — whose name the account is in; none when unset.
     pub holder: Option<String>,
+    /// ACC-065 — whether the account is archived.
+    pub archived: bool,
     /// Total economic value in account-currency micros (CSH-094 / FXR-041): cash
     /// quantity plus the sum of `quantity × latest_price` over priced active non-cash
     /// holdings, with foreign holdings converted to account currency. A holding with no
@@ -154,6 +156,7 @@ impl SummaryReader {
                 currency: account.currency,
                 wrapper: account.wrapper,
                 holder: account.holder,
+                archived: account.archived,
                 total_global_value,
                 total_unrealized_pnl,
                 ytd_performance_pct,

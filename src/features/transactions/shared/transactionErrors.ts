@@ -1,5 +1,6 @@
 import type { AccountError, OpenHoldingError, TransactionDraftError } from "@/bindings";
 import { formatQuantity, microToFormatted } from "@/lib/microUnits";
+import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import { formatIsoDateNumeric } from "@/ui/format/date";
 import type { I18nMessage } from "@/ui/format/i18n";
 
@@ -23,6 +24,8 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
           currency: err.currency,
         },
       };
+    case "ArchivedAccount":
+      return archivedAccountToI18n(err);
     case "Oversell":
       return {
         key: "error.Oversell",

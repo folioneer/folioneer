@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS \"profile_id!: String\", holder FROM accounts WHERE COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') = ?",
+  "query": "SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS \"profile_id!: String\", holder, archived AS \"archived: bool\" FROM accounts",
   "describe": {
     "columns": [
       {
@@ -107,10 +107,21 @@
             "name": "holder"
           }
         }
+      },
+      {
+        "name": "archived: bool",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "archived"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
@@ -122,8 +133,9 @@
       true,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "1a0422a73359523f4d1ac1f8cc80d485e2dc9b189249da73aafbb2312d0a8366"
+  "hash": "cbab3ab764b73bf36b508d7f5da7401f64ba75395795c7aa4c998d3bc4795349"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT p.id AS \"id!\", p.name, COUNT(a.id) AS \"account_count!: i64\"\n               FROM profiles p LEFT JOIN accounts a\n                 ON COALESCE((SELECT q.id FROM profiles q WHERE q.id = a.profile_id),\n                             'default-profile') = p.id\n               GROUP BY p.id, p.name",
+  "query": "SELECT p.id AS \"id!\", p.name, \n                      COUNT(a.id) FILTER (WHERE a.archived = 0) AS \"account_count!: i64\",\n                      COUNT(a.id) FILTER (WHERE a.archived = 1) AS \"archived_account_count!: i64\"\n               FROM profiles p LEFT JOIN accounts a\n                 ON COALESCE((SELECT q.id FROM profiles q WHERE q.id = a.profile_id),\n                             'default-profile') = p.id\n               GROUP BY p.id, p.name",
   "describe": {
     "columns": [
       {
@@ -30,6 +30,12 @@
         "ordinal": 2,
         "type_info": "Integer",
         "origin": "Expression"
+      },
+      {
+        "name": "archived_account_count!: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -38,8 +44,9 @@
     "nullable": [
       false,
       true,
+      false,
       false
     ]
   },
-  "hash": "0e1fd007bb21a2a9cd87706a53153d5aa29b8d61e181e7e9352fa7b27f615769"
+  "hash": "ba038a03abb3e3f9e0b3b74da2dfce7d94c62958beae16bdae9457278f718b9e"
 }

@@ -67,19 +67,22 @@ impl Profile {
 pub struct ProfileSummary {
     /// The profile.
     pub profile: Profile,
-    /// How many accounts belong to it.
+    /// How many accounts belong to it, archived ones left out (ACC-064).
     pub account_count: u32,
-    /// PFL-040 — whether it may be removed: it holds no account and is not the default one.
+    /// How many of its accounts are archived: they keep it from being removed.
+    pub archived_account_count: u32,
+    /// PFL-040 — whether it may be removed: it holds no account, archived or not, and is not the default one.
     pub removable: bool,
 }
 
 impl ProfileSummary {
     /// PFL-023 / PFL-040 — a profile with its account count, and whether it may be removed.
-    pub fn new(profile: Profile, account_count: u32) -> Self {
-        let removable = account_count == 0 && !profile.is_default();
+    pub fn new(profile: Profile, account_count: u32, archived_account_count: u32) -> Self {
+        let removable = account_count == 0 && archived_account_count == 0 && !profile.is_default();
         Self {
             profile,
             account_count,
+            archived_account_count,
             removable,
         }
     }
@@ -107,7 +110,7 @@ pub trait ProfileRepository: Send + Sync {
     async fn name_taken(&self, name: &str, except_id: Option<String>) -> Result<bool>;
     /// PFL-020 / PFL-030 — creates or renames `profile`.
     async fn save(&self, profile: &Profile) -> Result<()>;
-    /// PFL-040 — removes the profile when it holds no account and is not the default one, in
+    /// PFL-040 — removes the profile when it holds no account, archived or not, and is not the default one, in
     /// one statement; whether it was removed.
     async fn delete_if_empty(&self, id: &str) -> Result<bool>;
     /// PFL-012 / PFL-014 — the profile in use: the default profile until another is chosen,
@@ -159,9 +162,10 @@ mod tests {
     #[test]
     fn a_profile_is_removable_when_empty_and_not_the_default() {
         let parent = Profile::new("Parent").expect("named");
-        assert!(ProfileSummary::new(parent.clone(), 0).removable);
-        assert!(!ProfileSummary::new(parent, 2).removable);
+        assert!(ProfileSummary::new(parent.clone(), 0, 0).removable);
+        assert!(!ProfileSummary::new(parent.clone(), 2, 0).removable);
+        assert!(!ProfileSummary::new(parent, 0, 1).removable);
         let default = Profile::restore(default_profile_id(), None);
-        assert!(!ProfileSummary::new(default, 0).removable);
+        assert!(!ProfileSummary::new(default, 0, 0).removable);
     }
 }

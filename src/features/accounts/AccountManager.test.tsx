@@ -40,7 +40,9 @@ vi.mock("@/lib/store", async (importOriginal) => {
 
 // Stub the children so the manager renders in isolation (no gateway, no Tauri).
 vi.mock("./account_table/AccountTable", () => ({
-  AccountTable: () => <div data-testid="account-table" />,
+  AccountTable: ({ showArchived }: { showArchived: boolean }) => (
+    <div data-testid="account-table" data-archived={String(showArchived)} />
+  ),
 }));
 vi.mock("./add_account/AddAccountModal", () => ({ AddAccountModal: () => null }));
 vi.mock("./refresh_prices/useRefreshGlobalPrices", () => ({
@@ -193,5 +195,24 @@ describe("AccountManager — in the demo (DEM-020, DEM-021)", () => {
     render(<AccountManager />);
     expect(document.querySelector("#fab-add-account")).toBeNull();
     expect(document.querySelector("#account-manager-refresh-prices")).toBeNull();
+  });
+});
+
+// #1223 (the validated mock) — the archived accounts are hidden at first; the choice is kept.
+describe("AccountManager — the archived accounts", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockUsePriceMovementReport.mockReturnValue({ report: null, dismiss: vi.fn() });
+  });
+
+  it("shows them when asked, and remembers it", () => {
+    const shown = () => screen.getByTestId("account-table").getAttribute("data-archived");
+    const { unmount } = render(<AccountManager />);
+    expect(shown()).toBe("false");
+    fireEvent.click(screen.getByLabelText("account.toggle_show_archived"));
+    expect(shown()).toBe("true");
+    unmount();
+    render(<AccountManager />);
+    expect(shown()).toBe("true");
   });
 });

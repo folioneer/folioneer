@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { transactionMutationErrorToI18n } from "@/features/transactions/shared/transactionErrors";
 import { formatQuantity } from "@/lib/microUnits";
+import { accountImportErrorToI18n } from "../account_import/presenter";
+import { splitMarkErrorToI18n } from "../split_transaction/presenter";
+import { dividendErrorToI18n, interestErrorToI18n } from "./incomeErrors";
 import {
   fractionErrorToI18n,
   freeSharesErrorToI18n,
   holdingNoteErrorToI18n,
   managementFeeErrorToI18n,
+  splitErrorToI18n,
   transactionDraftErrorToI18n,
 } from "./recordingErrors";
-import { writeOffErrorToI18n } from "./takeOutErrors";
+import {
+  shareExchangeErrorToI18n,
+  transferErrorToI18n,
+  writeOffErrorToI18n,
+} from "./takeOutErrors";
 
 // ---------------------------------------------------------------------------
 // freeSharesErrorToI18n — F27 presenter for the free-shares error surfaces (FSD).
@@ -191,6 +200,42 @@ describe("fractionErrorToI18n", () => {
     });
     expect(fractionErrorToI18n({ code: "FractionOperationOfAnotherAsset" })).toEqual({
       key: "error.FractionOperationOfAnotherAsset",
+    });
+  });
+});
+
+// ACC-061 — every form names the archived account that refuses the recording.
+describe("an archived account (ACC-061, ACC-061A)", () => {
+  const refused = {
+    code: "ArchivedAccount",
+    account_id: "a",
+    account_name: "Old Broker",
+    transfer_end: "Receiving",
+  } as const;
+  const told = { key: "error.ArchivedAccountReceiving", vars: { account: "Old Broker" } };
+
+  it.each([
+    ["free shares", freeSharesErrorToI18n],
+    ["split", splitErrorToI18n],
+    ["management fee", managementFeeErrorToI18n],
+    ["holding note", holdingNoteErrorToI18n],
+    ["dividend", dividendErrorToI18n],
+    ["interest", interestErrorToI18n],
+    ["split mark", splitMarkErrorToI18n],
+    ["transaction", transactionMutationErrorToI18n],
+    ["import", accountImportErrorToI18n],
+  ] as const)("%s", (_form, toMessage) => {
+    expect(toMessage(refused)).toEqual(told);
+  });
+
+  it.each([
+    ["transfer", transferErrorToI18n],
+    ["write-off", writeOffErrorToI18n],
+    ["share exchange", shareExchangeErrorToI18n],
+  ] as const)("%s, not under the quantity", (_form, toMessage) => {
+    expect(toMessage(refused, "ALP", "2026-06-15", "en")).toEqual({
+      message: told,
+      onQuantity: false,
     });
   });
 });

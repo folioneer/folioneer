@@ -1879,6 +1879,43 @@ async fn imp_010_only_the_file_last_picked_is_read() {
     ));
 }
 
+// IMP-010 / ACC-061 — nothing is read into an archived account: refused before the file is.
+#[tokio::test]
+async fn imp_010_no_file_is_imported_into_an_archived_account() {
+    let ctx = build_ctx().await;
+    let account_id = account(&ctx, 0).await;
+    ctx.account_service
+        .archive(&account_id)
+        .await
+        .expect("archived");
+    let file = "/no/such/file.csv";
+    let answers = [
+        ctx.import
+            .read_import_file(&account_id, file, &ReadingChoices::default())
+            .await
+            .err(),
+        ctx.import
+            .preview_import(&account_id, file, None, &english_mapper())
+            .await
+            .err(),
+        ctx.import
+            .confirm_import(&account_id, file, None, &english_mapper(), false)
+            .await
+            .err(),
+    ];
+    for answer in answers {
+        assert!(
+            matches!(
+                answer,
+                Some(CsvImportError::Account(
+                    AccountError::ArchivedAccount { .. }
+                ))
+            ),
+            "{answer:?}"
+        );
+    }
+}
+
 // IMP-035 / IMP-037 — a row is refused as manual entry would refuse it: a future date, a sale
 // of nothing held, a sale leaving a later transaction short; an asset in another currency.
 #[tokio::test]

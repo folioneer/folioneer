@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use crate::context::account::AccountError;
+use crate::context::account::{AccountError, TransferEnd};
 use crate::context::asset::AssetError;
 use crate::shared::domain::quantity::non_cash_quantity_text;
 
@@ -364,6 +364,22 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         AccountError::ManagementFeesDisabled => {
             "management fees are turned off for this account: the owner turns them on when editing the account in the window".to_string()
         }
+        // ACC-061 / ACC-061A — the account is named, and where it stands in a transfer.
+        AccountError::ArchivedAccount {
+            account_name,
+            transfer_end,
+            ..
+        } => {
+            let which = match transfer_end {
+                None => "account",
+                Some(TransferEnd::Sending) => "sending account",
+                Some(TransferEnd::Receiving) => "receiving account",
+            };
+            format!(
+                "the {which} \"{}\" is archived: nothing is written in it until the owner unarchives it",
+                account_name.escape_debug()
+            )
+        }
         AccountError::AccountNotFound { .. } => "the account no longer exists".to_string(),
         AccountError::DatabaseError => {
             "the portfolio could not be read or written".to_string()
@@ -391,11 +407,14 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         | AccountError::SplitNotUnrecorded
         | AccountError::SplitNotMarked
         | AccountError::NameAlreadyExists
+        | AccountError::NameOfArchivedAccount
+        | AccountError::AccountNotEmpty
         | AccountError::CurrencyNotChangeable
         | AccountError::ProfileNameEmpty
         | AccountError::ProfileNameAlreadyExists
         | AccountError::ProfileNotFound { .. }
         | AccountError::ProfileNotEmpty
+        | AccountError::ProfileHoldsArchivedAccounts
         | AccountError::DefaultProfileKept
         | AccountError::TransferAcrossProfiles
         | AccountError::AccountOutsideProfileInUse { .. } => {

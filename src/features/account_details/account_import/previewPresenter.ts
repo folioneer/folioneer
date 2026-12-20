@@ -1,5 +1,6 @@
 import type { AccountError, AssetLookupResult, AssetRead, PreviewRow, RowReason } from "@/bindings";
 import { formatQuantity } from "@/lib/microUnits";
+import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { OPERATION_TYPE_LABELS } from "./presenter";
 
@@ -48,6 +49,8 @@ function refusalToI18n(refusal: AccountError): I18nMessage {
       return { key: "transaction.error_later_left_short" };
     case "InsufficientCash":
       return { key: "account_import.reason_no_cash" };
+    case "ArchivedAccount":
+      return archivedAccountToI18n(refusal);
     default:
       return { key: `error.${refusal.code}` };
   }

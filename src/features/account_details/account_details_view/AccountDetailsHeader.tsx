@@ -13,12 +13,13 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PERF_PERIODS, type StoredPerfPeriod } from "@/lib/perfPeriodStorage";
-import { selectHasExternalProvider, useAppStore } from "@/lib/store";
+import { selectDemoOpen, selectHasExternalProvider, useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { WarningChip } from "@/ui/components/chip/WarningChip";
 import { CompactSelect } from "@/ui/components/field/CompactSelect";
 import { DateField } from "@/ui/components/field/DateField";
+import { useUnarchiveAccount } from "../archiving/useUnarchiveAccount";
 import { useRefreshAccountPrices } from "../refresh_prices/useRefreshAccountPrices";
 import type { useAccountDetailsView } from "./useAccountDetailsView";
 
@@ -33,6 +34,9 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
   const navigate = useNavigate();
   // MKT-212 — without an External provider nothing here may start a fetch.
   const hasExternalProvider = useAppStore(selectHasExternalProvider);
+  // DEM-020 — the demo offers no action that would write.
+  const demoOpen = useAppStore(selectDemoOpen);
+  const { unarchive, isUnarchiving } = useUnarchiveAccount(accountId);
   const { isPending: isRefreshPending, refresh: refreshPrices } =
     useRefreshAccountPrices(accountId);
   return (
@@ -224,6 +228,28 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
           </div>
         ) : null}
       </div>
+
+      {/* ACC-061 / ACC-063 — an archived account is read, and unarchived from here */}
+      {view.archived && (
+        <div
+          id="account-details-archived-banner"
+          className="flex items-center justify-between gap-3 px-6 py-2 bg-m3-tertiary-container text-m3-on-tertiary-container text-sm"
+        >
+          <span>{t("account_details.archived_banner")}</span>
+          {!demoOpen && (
+            <Button
+              id="account-details-unarchive"
+              variant="secondary"
+              size="sm"
+              icon={<RotateCcw size={14} />}
+              disabled={isUnarchiving}
+              onClick={() => void unarchive()}
+            >
+              {t("account.action_unarchive")}
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Read-only as-of banner: shown while a past date is selected. */}
       {view.isAsOf && (

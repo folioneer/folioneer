@@ -163,6 +163,17 @@ async fn opens_with_everything_but_sync(seeds: &[&'static str], rows_of_sync: us
     let opened = Database::new(folder.path().to_path_buf()).await.unwrap();
 
     let mut opened_with = contents(&opened.pool).await;
+    // ACC-060 — the one column added since: no account is archived.
+    let (definition, accounts) = expected.get_mut("accounts").unwrap();
+    let columns = definition.trim_end_matches(')').to_string();
+    *definition = opened_with["accounts"].0.clone();
+    assert!(
+        definition.starts_with(&columns) && definition[columns.len()..].starts_with(", archived"),
+        "the archived column alone is added: {definition}"
+    );
+    for account in accounts {
+        account.push_str(",0");
+    }
     for table in ADDED_SINCE {
         let (_, rows) = opened_with.remove(table).expect(table);
         assert!(rows.is_empty(), "{table} is added empty");

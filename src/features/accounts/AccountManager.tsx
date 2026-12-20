@@ -5,6 +5,10 @@ import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
 import { useOpenOnModalParam } from "@/lib/modalSearch";
 import {
+  getShowArchivedAccounts,
+  setShowArchivedAccounts as persistShowArchived,
+} from "@/lib/showArchivedAccountsStorage";
+import {
   selectDemoOpen,
   selectHasExternalProvider,
   selectUnpricedModalOpen,
@@ -13,6 +17,7 @@ import {
 import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { FAB } from "@/ui/components/fab/FAB";
+import { CheckboxField } from "@/ui/components/field/CheckboxField";
 import { ManagerLayout } from "@/ui/components/layout/ManagerLayout";
 import { AccountTable } from "./account_table/AccountTable";
 import { AddAccountModal } from "./add_account/AddAccountModal";
@@ -35,6 +40,8 @@ export function AccountManager() {
   const demoOpen = useAppStore(selectDemoOpen);
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  // #1223 (the validated mock) — off at first, then as last chosen.
+  const [showArchived, setShowArchived] = useState(getShowArchivedAccounts);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   // #1030 — "Create an account" from the first steps.
   useOpenOnModalParam("add-account", () => setIsAddModalOpen(true));
@@ -58,6 +65,17 @@ export function AccountManager() {
         searchPlaceholder={t("account.search_placeholder")}
         searchExtra={
           <>
+            <div className="shrink-0">
+              <CheckboxField
+                id="account-show-archived"
+                label={t("account.toggle_show_archived")}
+                checked={showArchived}
+                onChange={(shown) => {
+                  setShowArchived(shown);
+                  persistShowArchived(shown);
+                }}
+              />
+            </div>
             {/* GPF — entry point to the portfolio-wide performance page */}
             <IconButton
               id="accounts-performance"
@@ -83,7 +101,13 @@ export function AccountManager() {
             )}
           </>
         }
-        table={<AccountTable searchTerm={query} onAccountClick={handleAccountClick} />}
+        table={
+          <AccountTable
+            searchTerm={query}
+            showArchived={showArchived}
+            onAccountClick={handleAccountClick}
+          />
+        }
       />
       {/* R14 — FAB opens add modal */}
       {!demoOpen && (

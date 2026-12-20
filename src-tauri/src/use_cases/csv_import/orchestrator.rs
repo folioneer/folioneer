@@ -214,14 +214,15 @@ impl CsvImportUseCase {
         })
     }
 
-    /// The account's currency, refused when the account is unknown (IMP-010) or not in the
-    /// profile in use (PFL-051A).
+    /// The account's currency, refused when the account is unknown or archived (IMP-010), or
+    /// not in the profile in use (PFL-051A).
     async fn account_currency(&self, account_id: &str) -> Result<String, AccountError> {
-        Ok(self
+        let account = self
             .account_service
             .account_in_profile_in_use(account_id)
-            .await?
-            .currency)
+            .await?;
+        account.ensure_not_archived()?;
+        Ok(account.currency)
     }
 
     /// IMP-050 — the Cash Asset of the account's currency (CSH-010), which a deposit needs,

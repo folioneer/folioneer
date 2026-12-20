@@ -22,6 +22,7 @@ impl ProfileMoveUseCase {
         account_id: &str,
         profile_id: &str,
     ) -> Result<Account, AccountError> {
+        self.accounts.ensure_not_archived(account_id).await?;
         self.profiles.existing(profile_id).await?;
         self.accounts.move_to_profile(account_id, profile_id).await
     }

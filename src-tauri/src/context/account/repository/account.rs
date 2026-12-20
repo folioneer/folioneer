@@ -26,6 +26,7 @@ struct AccountRow {
     /// names is gone; the stored value is left as it is.
     profile_id: String,
     holder: Option<String>,
+    archived: bool,
 }
 
 impl From<AccountRow> for Account {
@@ -41,6 +42,7 @@ impl From<AccountRow> for Account {
         .with_cost_basis_method(CostBasisMethod::from_stored(&row.cost_basis_method))
         .with_profile(row.profile_id)
         .with_holder(row.holder)
+        .with_archived(row.archived)
     }
 }
 
@@ -251,7 +253,7 @@ impl SqliteAccountRepository {
 async fn load_aggregate_on(conn: &mut SqliteConnection, id: &str) -> Result<Option<Account>> {
     let account_row = sqlx::query_as!(
         AccountRow,
-        r#"SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS "profile_id!: String", holder FROM accounts WHERE id = ?"#,
+        r#"SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS "profile_id!: String", holder, archived AS "archived: bool" FROM accounts WHERE id = ?"#,
         id
     )
     .fetch_optional(&mut *conn)
@@ -291,7 +293,8 @@ async fn load_aggregate_on(conn: &mut SqliteConnection, id: &str) -> Result<Opti
         .with_stored_classification(base.country, base.wrapper)
         .with_cost_basis_method(base.cost_basis_method)
         .with_profile(base.profile_id)
-        .with_holder(base.holder),
+        .with_holder(base.holder)
+        .with_archived(base.archived),
     ))
 }
 
@@ -305,7 +308,7 @@ async fn account_by_name<'e>(
     // letter (ACC-003).
     let rows = sqlx::query_as!(
         AccountRow,
-        r#"SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS "profile_id!: String", holder FROM accounts WHERE COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') = ?"#,
+        r#"SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS "profile_id!: String", holder, archived AS "archived: bool" FROM accounts WHERE COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') = ?"#,
         profile_id
     )
     .fetch_all(executor)
@@ -323,7 +326,7 @@ impl AccountRepository for SqliteAccountRepository {
     async fn get_all(&self) -> Result<Vec<Account>> {
         let rows = sqlx::query_as!(
             AccountRow,
-            r#"SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS "profile_id!: String", holder FROM accounts"#
+            r#"SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS "profile_id!: String", holder, archived AS "archived: bool" FROM accounts"#
         )
         .fetch_all(&self.pool)
         .await
@@ -335,7 +338,7 @@ impl AccountRepository for SqliteAccountRepository {
     async fn get_by_id(&self, id: &str) -> Result<Option<Account>> {
         let row = sqlx::query_as!(
             AccountRow,
-            r#"SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS "profile_id!: String", holder FROM accounts WHERE id = ?"#,
+            r#"SELECT id, name, bank_name, currency, management_fees_enabled, country, wrapper, cost_basis_method, COALESCE((SELECT p.id FROM profiles p WHERE p.id = accounts.profile_id), 'default-profile') AS "profile_id!: String", holder, archived AS "archived: bool" FROM accounts WHERE id = ?"#,
             id
         )
         .fetch_optional(&self.pool)
@@ -429,6 +432,30 @@ impl AccountRepository for SqliteAccountRepository {
             .execute(unit.connection())
             .await
             .with_context(|| format!("Failed to delete account {}", id))?;
+        Ok(())
+    }
+
+    // The rule is `Account::ensure_empty`; the condition here keeps a holding written since
+    // that check from being archived with the account.
+    async fn archive_if_empty(&self, id: &str) -> Result<bool> {
+        let archived = sqlx::query!(
+            r#"UPDATE accounts SET archived = 1
+               WHERE id = ?
+                 AND NOT EXISTS (SELECT 1 FROM holdings
+                                 WHERE holdings.account_id = accounts.id AND quantity > 0)"#,
+            id
+        )
+        .execute(&self.pool)
+        .await
+        .with_context(|| format!("Failed to archive account {}", id))?;
+        Ok(archived.rows_affected() > 0)
+    }
+
+    async fn unarchive(&self, id: &str) -> Result<()> {
+        sqlx::query!(r#"UPDATE accounts SET archived = 0 WHERE id = ?"#, id)
+            .execute(&self.pool)
+            .await
+            .with_context(|| format!("Failed to unarchive account {}", id))?;
         Ok(())
     }
 
