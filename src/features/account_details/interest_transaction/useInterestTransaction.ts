@@ -11,7 +11,7 @@ import {
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { interestErrorToI18n } from "../shared/presenter";
+import { interestErrorToI18n } from "../shared/incomeErrors";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
 import { validatePercentage } from "../shared/validateFeeForm";
 

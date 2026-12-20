@@ -1,0 +1,68 @@
+import type { AccountError, DividendError, InterestError, TransactionDraftError } from "@/bindings";
+import type { I18nMessage } from "@/ui/format/i18n";
+
+/**
+ * F27 — Maps the `record_dividend` error surface to an i18n key. `DividendError`
+ * is an untagged union of two tagged leaves (`AccountError` |
+ * `DividendTask`) whose combined `code` set is wider than what the
+ * command can actually raise, so this switch lists the reachable codes (per the
+ * account contract) and falls back to a generic key for any other — mirroring
+ * `priceRefreshBlockedErrorToI18n` rather than the `never`-exhaustive style used
+ * for narrow single-type errors.
+ */
+export function dividendErrorToI18n(err: DividendError): I18nMessage {
+  switch (err.code) {
+    case "AccountNotFound":
+    case "DatabaseError":
+    case "AssetNotFound":
+    case "DividendOnCashAsset":
+    case "AmountNotPositive":
+    case "ExchangeRateNotPositive":
+    case "DateInFuture":
+    case "DateTooOld":
+    case "InvalidDate":
+    // DIV-040 — a correction that dates the dividend before its asset was first held.
+    case "DividendBeforeHolding":
+    // DIV-022 / DIV-022A — an amount that converts to nothing in the account's currency, and
+    // a rate other than one between the same currency.
+    case "TotalAmountNotPositive":
+    case "DividendRateNotOne":
+      return { key: `error.${err.code}` };
+    // DIV-021 / TRX-020 — a dividend's quantity is its amount: past a trillion, either code
+    // says the figure is too large.
+    case "QuantityOutOfRange":
+    case "AmountOutOfRange":
+      return { key: "error.AmountOutOfRange" };
+    // DIV-011 — a dividend is judged on its date, not today.
+    case "AssetNotHeld":
+      return { key: "dividend.error_not_held_on_date" };
+    default:
+      return { key: "error.Unknown" };
+  }
+}
+
+/**
+ * DIV-021 — the message of a dividend draft's problem: a dividend's quantity is its amount,
+ * so a quantity past the limit is said as the amount past a trillion.
+ */
+export function dividendDraftMessage(
+  problem: TransactionDraftError | null,
+  message: I18nMessage | null,
+): I18nMessage | null {
+  return problem?.code === "QuantityOutOfRange" ? { key: "error.AmountOutOfRange" } : message;
+}
+
+/**
+ * F27 — Maps the interest error surfaces to an i18n key (INT-021/011/040).
+ * Covers both the create path (`InterestError`) and the edit path
+ * (`AccountError`, via `correct_transaction`). Every reachable code resolves to
+ * `error.{code}`; the two holding-internal codes that never reach the wire
+ * (`NegativeQuantity`, `NegativeAveragePrice`) have no i18n key, so they fall
+ * back to `error.Unknown`.
+ */
+export function interestErrorToI18n(err: InterestError | AccountError): I18nMessage {
+  if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
+    return { key: "error.Unknown" };
+  }
+  return { key: `error.${err.code}` };
+}
