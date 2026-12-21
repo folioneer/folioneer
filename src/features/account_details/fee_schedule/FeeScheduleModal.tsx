@@ -193,6 +193,7 @@ export function FeeScheduleModal({
         isOpen={showDeleteConfirm}
         onCancel={() => setShowDeleteConfirm(false)}
         onConfirm={() => {
+          // Given once: the dialog closes before the deletion is sent.
           setShowDeleteConfirm(false);
           void handleDelete();
         }}

@@ -106,7 +106,7 @@ export function ManageProfilesDialog({ isOpen, onClose }: ManageProfilesDialogPr
       <ConfirmationDialog
         isOpen={pendingRemoval !== null}
         onCancel={cancelRemoval}
-        onConfirm={() => void confirmRemoval()}
+        onConfirm={confirmRemoval}
         title={t("profile.manage.remove_confirm_title")}
         message={t("profile.manage.remove_confirm_message", {
           name: pendingRemoval ? profileDisplayName(pendingRemoval, defaultName) : "",

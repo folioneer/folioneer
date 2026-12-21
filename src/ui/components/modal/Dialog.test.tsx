@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ConfirmationDialog, Dialog } from "./Dialog";
 
@@ -74,5 +74,50 @@ describe("ConfirmationDialog — a refusal inside the dialog", () => {
       />,
     );
     expect(document.querySelector("#confirm-delete-x-error")).toBeNull();
+  });
+});
+
+describe("ConfirmationDialog — a confirmation is given once (#1199)", () => {
+  const renderWaiting = (onConfirm: () => Promise<void>) =>
+    render(
+      <ConfirmationDialog
+        isOpen
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+        title="Title"
+        message="Message"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        confirmId="sample-confirm"
+        secondary={{ label: "Other", onClick: vi.fn() }}
+      />,
+    );
+
+  it("sends nothing on a second click while the confirmed action is on its way", async () => {
+    let finish: () => void = () => {};
+    const onConfirm = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    renderWaiting(onConfirm);
+    const confirm = document.querySelector("#sample-confirm") as HTMLButtonElement;
+
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toBeDisabled();
+    expect(document.querySelector("#sample-confirm-secondary")).toBeDisabled();
+    await act(async () => finish());
+    expect(confirm).toBeEnabled();
+  });
+
+  it("can be confirmed again once a refused action has answered", async () => {
+    const onConfirm = vi.fn(() => Promise.reject(new Error("refused")));
+    renderWaiting(onConfirm);
+    const confirm = document.querySelector("#sample-confirm") as HTMLButtonElement;
+
+    await act(async () => fireEvent.click(confirm));
+
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(onConfirm).toHaveBeenCalledTimes(2);
   });
 });
