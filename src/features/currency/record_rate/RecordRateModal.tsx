@@ -30,24 +30,31 @@ export function RecordRateModal({
   onSuccess,
 }: RecordRateModalProps) {
   const { t } = useTranslation();
-  const { date, rate, setDate, setRate, isSubmitting, error, isEditMode, submit } = useRecordRate({
-    fromCurrency,
-    toCurrency,
-    initialRate,
-    onSuccess,
-  });
+  const { date, rate, setDate, setRate, isSubmitting, error, errorField, isEditMode, submit } =
+    useRecordRate({
+      fromCurrency,
+      toCurrency,
+      initialRate,
+      onSuccess,
+    });
 
-  // FXR-020–023 — non-blocking inline hints mirroring the domain guards. The
-  // hints surface immediately, but submit still round-trips to the gateway
-  // (the backend is the source of truth for rejection).
+  // FXR-020–023 — the form's own checks: submit is disabled until they pass (FXR-020,
+  // FXR-021), and each shows beside its field once the field is filled, so a pristine form
+  // stays clean.
   const validation = validateRateForm({ fromCurrency, toCurrency, date, rate });
-  // Only hint on a field the user has touched, so a pristine form stays clean.
-  const dateHint = date.trim() !== "" ? validation.errors.date : undefined;
-  const rateHint = rate.trim() !== "" ? validation.errors.rate : undefined;
+  const typedHint = (value: string, key: string | undefined) =>
+    value.trim() !== "" && key !== undefined ? t(key) : undefined;
+  // FXR-029 — the core's refusal beside the field it concerns; any other at the form's foot.
+  const refusal = error ? t(error.key, error.vars) : undefined;
+  const dateHint =
+    typedHint(date, validation.errors.date) ?? (errorField === "date" ? refusal : undefined);
+  const rateHint =
+    typedHint(rate, validation.errors.rate) ?? (errorField === "rate" ? refusal : undefined);
+  const footError = errorField === null ? refusal : undefined;
 
   const actions = (
     <>
-      <Button variant="secondary" onClick={onClose}>
+      <Button variant="secondary" id="record-rate-cancel" onClick={onClose}>
         {t("action.cancel")}
       </Button>
       <Button
@@ -56,7 +63,7 @@ export function RecordRateModal({
         id="record-rate-submit"
         data-testid="record-rate-submit"
         loading={isSubmitting}
-        disabled={isSubmitting}
+        disabled={isSubmitting || !validation.isValid}
         onClick={() => void submit()}
       >
         {t("action.save")}
@@ -81,6 +88,8 @@ export function RecordRateModal({
           <DateField
             id="record-rate-date"
             data-testid="record-rate-date"
+            aria-invalid={dateHint ? true : undefined}
+            aria-describedby={dateHint ? "record-rate-date-hint" : undefined}
             label={t("currency.form_date_label")}
             value={date}
             onChange={(e) => setDate(e.target.value)}
@@ -88,10 +97,11 @@ export function RecordRateModal({
           {dateHint && (
             <p
               id="record-rate-date-hint"
+              aria-live="polite"
               data-testid="record-rate-date-hint"
               className="text-xs text-m3-error"
             >
-              {t(dateHint)}
+              {dateHint}
             </p>
           )}
         </div>
@@ -99,6 +109,8 @@ export function RecordRateModal({
           <TextField
             id="record-rate-rate"
             data-testid="record-rate-rate"
+            aria-invalid={rateHint ? true : undefined}
+            aria-describedby={rateHint ? "record-rate-rate-hint" : undefined}
             type="text"
             inputMode="decimal"
             label={t("currency.form_rate_label", { from: fromCurrency, to: toCurrency })}
@@ -109,16 +121,17 @@ export function RecordRateModal({
           {rateHint && (
             <p
               id="record-rate-rate-hint"
+              aria-live="polite"
               data-testid="record-rate-rate-hint"
               className="text-xs text-m3-error"
             >
-              {t(rateHint)}
+              {rateHint}
             </p>
           )}
         </div>
-        {error && (
+        {footError && (
           <p role="alert" data-testid="record-rate-error" className="text-sm text-m3-error">
-            {t(error.key, error.vars)}
+            {footError}
           </p>
         )}
       </div>
@@ -158,7 +171,12 @@ export function DeleteRateConfirmation({
 
   const actions = (
     <>
-      <Button variant="secondary" data-testid="delete-rate-cancel" onClick={onClose}>
+      <Button
+        variant="secondary"
+        id="delete-rate-cancel"
+        data-testid="delete-rate-cancel"
+        onClick={onClose}
+      >
         {t("action.cancel")}
       </Button>
       <Button
