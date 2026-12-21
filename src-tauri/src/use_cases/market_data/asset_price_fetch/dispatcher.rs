@@ -104,9 +104,13 @@ impl Dispatcher {
     /// start (PMV-020) while the command itself acknowledges immediately
     /// (MKT-130). The task then builds the report from that baseline and the
     /// prices it actually wrote, and carries it on the completion event.
+    /// `without_symbol` are the assets whose symbol cannot be derived (MKT-110): each is
+    /// skipped and listed unpriced without asking the provider, and no reason is recorded
+    /// for it (MKT-114, MKT-220).
     pub fn spawn(
         self: Arc<Self>,
         scope: Vec<(Asset, String)>,
+        without_symbol: Vec<Asset>,
         lease: FetchGuardLease,
         movement_capture: Option<Arc<PriceMovementCapture>>,
     ) {
@@ -126,16 +130,31 @@ impl Dispatcher {
             let mut ok: u32 = 0;
             let mut skipped: u32 = 0;
             // MKT-180 — announce the task and report progress after every attempt.
-            let total = scope.len() as u32;
+            let total = (scope.len() + without_symbol.len()) as u32;
             self.event_bus
                 .publish(Event::AssetPriceFetchProgress { done: 0, total });
             // MKT-170/171 — one entry per skipped asset, for the manual-fill modal.
-            let mut unpriced: Vec<UnpricedAsset> = Vec::with_capacity(scope.len());
+            let mut unpriced: Vec<UnpricedAsset> = Vec::with_capacity(total as usize);
             // PMV-022/026 — what THIS refresh wrote, and which assets it could not
             // price (MKT-171). Accumulated here so the report never re-reads the
             // database and so a concurrent writer cannot enter the comparison.
             let mut fetched: HashMap<String, AssetPrice> = HashMap::new();
             let mut unpriced_asset_ids: HashSet<String> = HashSet::new();
+            // MKT-114 — an asset with no symbol is skipped unasked, and no reason is kept.
+            for asset in without_symbol {
+                tracing::debug!(
+                    target: BACKEND,
+                    asset_id = %asset.id,
+                    "asset_price_fetch: no symbol can be derived; skipped unasked (MKT-114)"
+                );
+                skipped += 1;
+                unpriced_asset_ids.insert(asset.id.clone());
+                unpriced.push(self.unpriced_entry(&asset).await);
+                self.event_bus.publish(Event::AssetPriceFetchProgress {
+                    done: ok + skipped,
+                    total,
+                });
+            }
             for (index, (asset, symbol)) in scope.into_iter().enumerate() {
                 // Space out requests after the first to avoid a burst (see
                 // INTER_FETCH_DELAY); the provider is hit at most once per asset.
@@ -392,6 +411,8 @@ mod task_tests {
         let started = tokio::time::Instant::now();
         dispatcher.spawn(
             vec![asset("PRICED"), asset("WRITEFAIL"), asset("NODATA")],
+            // #1201 — an asset with no symbol is counted in the total and ticked too.
+            vec![asset("NOSYMBOL").0],
             lease,
             None,
         );
@@ -410,12 +431,16 @@ mod task_tests {
             }
         };
 
-        assert_eq!((ok, skipped), (1, 2));
+        assert_eq!((ok, skipped), (1, 3));
         let unpriced: Vec<String> = unpriced.into_iter().map(|asset| asset.asset_id).collect();
-        assert_eq!(unpriced, vec!["asset-writefail", "asset-nodata"]);
-        assert!(
-            progress.contains(&(1, 3)) && progress.contains(&(2, 3)),
-            "{progress:?}"
+        assert_eq!(
+            unpriced,
+            vec!["asset-nosymbol", "asset-writefail", "asset-nodata"]
+        );
+        assert_eq!(
+            progress,
+            vec![(0, 4), (1, 4), (2, 4), (3, 4), (4, 4)],
+            "MKT-180 — one tick per asset handled, the one with no symbol included"
         );
         assert_eq!(started.elapsed(), INTER_FETCH_DELAY * 2);
     }
@@ -497,6 +522,8 @@ mod task_tests {
                 asset("DOWN"),
                 asset("HUGE"),
             ],
+            // #1201 / MKT-114 — skipped unasked, and no reason is recorded or cleared for it.
+            vec![asset("NOSYMBOL").0],
             lease,
             None,
         );

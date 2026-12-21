@@ -1,7 +1,7 @@
 use crate::context::account::{AccountError, AccountServiceContract};
-use crate::context::asset::{Asset, AssetError, AssetServiceContract};
+use crate::context::asset::{AssetError, AssetServiceContract};
 use crate::context::currency::CurrencyService;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use super::dispatcher::Dispatcher;
@@ -9,6 +9,7 @@ use super::error::{FetchAccountAssetPricesError, FetchAllAssetPricesError, Fetch
 use super::guard::FetchGuard;
 use super::movement_capture::PriceMovementCapture;
 use super::trigger::FetchTrigger;
+use crate::use_cases::market_data::shared::scope::FetchScope;
 
 /// Orchestrates the asset-price fetch tasks — `fetch_all` (MKT-122 / MKT-130) and
 /// `fetch_for_account` (MKT-132 / MKT-131). Both methods share the same in-flight
@@ -44,7 +45,7 @@ impl AssetPriceFetchUseCase {
     /// (a) acquire guard or return `FetchAlreadyRunning`;
     /// (b) load all active holdings across all accounts;
     /// (c) filter system cash assets (MKT-116);
-    /// (d) derive Yahoo symbols, discard non-derivable entries;
+    /// (d) derive Yahoo symbols, keeping apart the assets with none (MKT-114);
     /// (e) if empty scope → `NoFetchableHoldings` (MKT-111);
     /// (f) dispatch background task and return `Ok(())`.
     ///
@@ -74,7 +75,7 @@ impl AssetPriceFetchUseCase {
             }
         }
 
-        let (scope, _) = self.build_scope(asset_ids).await?;
+        let scope = self.build_scope(asset_ids).await?;
         if scope.is_empty() {
             return Err(FetchPriceTask::NoFetchableHoldings.into());
         }
@@ -91,7 +92,12 @@ impl AssetPriceFetchUseCase {
             ))),
             FetchTrigger::Launch => None,
         };
-        Arc::clone(&self.dispatcher).spawn(scope, lease, movement_capture);
+        Arc::clone(&self.dispatcher).spawn(
+            scope.asked,
+            scope.without_symbol,
+            lease,
+            movement_capture,
+        );
         Ok(())
     }
 
@@ -100,7 +106,7 @@ impl AssetPriceFetchUseCase {
     /// (b) acquire guard or return `FetchAlreadyRunning` (MKT-113);
     /// (c) load holdings for the account;
     /// (d) filter system cash assets (MKT-116);
-    /// (e) derive Yahoo symbols, discard non-derivable entries;
+    /// (e) derive Yahoo symbols, keeping apart the assets with none (MKT-114);
     /// (f) if empty scope → `NoFetchableHoldings` (MKT-111);
     /// (g) dispatch background task and return `Ok(())`.
     pub async fn fetch_for_account(
@@ -132,7 +138,7 @@ impl AssetPriceFetchUseCase {
             .map(|holding| holding.asset_id)
             .collect();
 
-        let (scope, _) = self.build_scope(asset_ids).await?;
+        let scope = self.build_scope(asset_ids).await?;
         if scope.is_empty() {
             return Err(FetchPriceTask::NoFetchableHoldings.into());
         }
@@ -141,17 +147,14 @@ impl AssetPriceFetchUseCase {
         // the trigger value that never produces a report, same as the launch
         // auto-fetch. `fetch_for_account` carries no trigger of its own on the
         // wire (unchanged contract) — this is purely an internal `spawn` value.
-        Arc::clone(&self.dispatcher).spawn(scope, lease, None);
+        Arc::clone(&self.dispatcher).spawn(scope.asked, scope.without_symbol, lease, None);
         Ok(())
     }
 
     /// Builds the auto-fetch scope via the shared builder (MKT-116/151
     /// exclusions live in `use_cases::market_data::shared::scope`).
-    async fn build_scope(
-        &self,
-        asset_ids: HashSet<String>,
-    ) -> Result<(Vec<(Asset, String)>, HashMap<String, String>), AssetError> {
-        crate::use_cases::market_data::shared::scope::build_scope(
+    async fn build_scope(&self, asset_ids: HashSet<String>) -> Result<FetchScope, AssetError> {
+        crate::use_cases::market_data::shared::scope::build_fetch_scope(
             self.asset_service.as_ref(),
             asset_ids,
         )

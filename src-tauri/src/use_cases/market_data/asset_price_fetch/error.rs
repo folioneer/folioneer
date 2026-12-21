@@ -16,7 +16,8 @@ pub enum FetchPriceTask {
     /// A fetch task is already in progress (MKT-113).
     #[error("A fetch task is already running")]
     FetchAlreadyRunning,
-    /// No active holdings with a derivable provider symbol found in scope (MKT-111).
+    /// No active holding of an asset a fetch covers: cash and a price typed by hand are not
+    /// covered, an asset with no symbol is (MKT-111).
     #[error("No fetchable holdings in scope")]
     NoFetchableHoldings,
     /// No External provider is chosen on this computer (MKT-210).
