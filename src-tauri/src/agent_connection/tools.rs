@@ -66,8 +66,9 @@ mod transfer;
 /// The tools wired over the application's services.
 mod wiring;
 
+use crate::shared::domain::iso_date::parse_iso_date;
 pub(super) use dates::today;
-use dates::{is_a_date, not_a_date, optional_date};
+use dates::{not_a_date, optional_date};
 pub(super) use transfer::refusal_from_transfer;
 
 /// Why a tool call is refused: a stable code and a reason for the agent to read.
@@ -420,7 +421,7 @@ impl AgentTools {
         let bound = |name: &str| -> Result<Option<String>, Refusal> {
             let bound = optional_text(arguments, name).map_err(|_| not_a_date(name))?;
             match bound {
-                Some(date) if !is_a_date(&date) => Err(not_a_date(name)),
+                Some(date) if parse_iso_date(&date).is_none() => Err(not_a_date(name)),
                 bound => Ok(bound),
             }
         };

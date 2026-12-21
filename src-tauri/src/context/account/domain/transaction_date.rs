@@ -15,7 +15,7 @@ pub fn date_entered(text: &str) -> StdResult<Date, AccountError> {
 impl Transaction {
     /// TRX-020 — the date is not in the future and not before 1900-01-01.
     pub fn validate_date(date: Date) -> StdResult<(), AccountError> {
-        if date > jiff::ZonedDateTime::now().date() {
+        if date > crate::shared::domain::iso_date::today() {
             return Err(AccountError::DateInFuture);
         }
         if date < civil::date(1900, 1, 1) {

@@ -7,15 +7,8 @@ use serde_json::Value;
 use super::{optional_text, Refusal};
 use crate::context::account::date_entered;
 
-/// Today on this computer, as a recording without a date takes it.
-pub(in crate::agent_connection) fn today() -> Date {
-    jiff::ZonedDateTime::now().date()
-}
-
-/// A date written `YYYY-MM-DD`.
-pub(super) fn is_a_date(text: &str) -> bool {
-    crate::shared::domain::iso_date::parse_iso_date(text).is_some()
-}
+/// Today on this computer's clock, for what an agent records and reads.
+pub(in crate::agent_connection) use crate::shared::domain::iso_date::today;
 
 /// AGT-043 — a date that is not one, refused as a read refuses it.
 pub(super) fn not_a_date(name: &str) -> Refusal {

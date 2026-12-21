@@ -323,7 +323,7 @@ pub async fn update_fee_schedule(
             dto.annual_rate_percent_micros,
             dto.end_date.as_deref().map(date_entered).transpose()?,
             dto.active,
-            jiff::ZonedDateTime::now().date(),
+            crate::shared::domain::iso_date::today(),
         )
         .await
 }
