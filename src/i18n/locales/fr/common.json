@@ -1596,6 +1596,7 @@
     "summary_moved": "{{given}} {{givenReference}} remis pour un coût de {{cost}} {{currency}} → {{received}} {{receivedReference}} reçus, qui gardent {{kept}} {{currency}}.",
     "summary_moved_nothing_realized": "{{given}} {{givenReference}} remis pour un coût de {{cost}} {{currency}} → {{received}} {{receivedReference}} reçus, qui gardent {{kept}} {{currency}}. Aucun résultat réalisé.",
     "summary_cash": "La soulte créditée, {{cash}} {{currency}}, prend {{share}} {{currency}} du coût : {{realized}} {{currency}} réalisés.",
+    "error_assets_unread": "Les actifs n'ont pas pu être lus : fermez le formulaire et rouvrez-le.",
     "error_ArchivedAsset": "Un actif de l'échange est archivé : désarchivez-le pour enregistrer l'échange.",
     "error_ShareExchangeOfCash": "Les espèces ne s'échangent pas : choisissez une action ou un fonds.",
     "error_ShareExchangeSameAsset": "Choisissez un autre actif à recevoir.",

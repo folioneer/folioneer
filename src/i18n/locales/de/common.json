@@ -1596,6 +1596,7 @@
     "summary_moved": "{{given}} {{givenReference}} zu Kosten von {{cost}} {{currency}} abgegeben → {{received}} {{receivedReference}} erhalten, die {{kept}} {{currency}} behalten.",
     "summary_moved_nothing_realized": "{{given}} {{givenReference}} zu Kosten von {{cost}} {{currency}} abgegeben → {{received}} {{receivedReference}} erhalten, die {{kept}} {{currency}} behalten. Nichts realisiert.",
     "summary_cash": "Der gutgeschriebene Barausgleich von {{cash}} {{currency}} nimmt {{share}} {{currency}} der Kosten: {{realized}} {{currency}} realisiert.",
+    "error_assets_unread": "Die Anlagen konnten nicht gelesen werden: Schließen Sie das Formular und öffnen Sie es erneut.",
     "error_ArchivedAsset": "Eine Anlage des Umtauschs ist archiviert: zum Erfassen dearchivieren.",
     "error_ShareExchangeOfCash": "Bargeld wird nicht umgetauscht: eine Aktie oder einen Fonds wählen.",
     "error_ShareExchangeSameAsset": "Eine andere zu erhaltende Anlage wählen.",

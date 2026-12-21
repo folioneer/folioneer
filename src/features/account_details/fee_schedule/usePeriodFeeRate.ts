@@ -31,15 +31,22 @@ export function usePeriodFeeRate(
     }
     let current = true;
     const annualRatePercentMicros = decimalToMicro(ratePercent);
-    feeScheduleGateway.getPeriodFeeRate(annualRatePercentMicros, frequency).then((result) => {
-      if (!current) return;
-      if (result.status === "error") {
-        logger.warn("[usePeriodFeeRate] the core read no rate", { error: result.error });
+    feeScheduleGateway.getPeriodFeeRate(annualRatePercentMicros, frequency).then(
+      (result) => {
+        if (!current) return;
+        if (result.status === "error") {
+          logger.warn("[usePeriodFeeRate] the core read no rate", { error: result.error });
+          setReading(null);
+          return;
+        }
+        setReading({ annualRatePercentMicros, frequency, rate: result.data });
+      },
+      (error: unknown) => {
+        if (!current) return;
+        logger.warn("[usePeriodFeeRate] the rate could not be read", { error });
         setReading(null);
-        return;
-      }
-      setReading({ annualRatePercentMicros, frequency, rate: result.data });
-    });
+      },
+    );
     return () => {
       current = false;
     };

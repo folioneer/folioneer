@@ -117,4 +117,18 @@ describe("usePeriodFeeRate (FEE-035, FEE-036)", () => {
       rate: USUAL,
     });
   });
+
+  // #1193 — a read that throws clears the reading shown and logs a warning.
+  it("clears its reading and warns when the read throws", async () => {
+    mockGetPeriodFeeRate
+      .mockResolvedValueOnce(ok(LOW))
+      .mockRejectedValueOnce(new Error("ipc closed"));
+    const { result, rerender } = renderRate({ rate: "0.0625", frequency: "Monthly" });
+    await waitFor(() => expect(result.current?.rate).toEqual(LOW));
+
+    rerender({ rate: "0.8", frequency: "Monthly" });
+
+    await waitFor(() => expect(logger.warn).toHaveBeenCalled());
+    expect(result.current).toBeNull();
+  });
 });
