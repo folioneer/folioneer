@@ -50,6 +50,31 @@ describe("usePortfolioCountry", () => {
     expect(result.current.error).toBeNull();
   });
 
+  // ACC-041E / ACC-045 (#1203) — the list follows the country just chosen, and its previous
+  // order comes back on a refusal.
+  it("orders the choices from the country just chosen", async () => {
+    let answer: (value: Awaited<ReturnType<typeof gateway.setPortfolioCountry>>) => void = () => {};
+    vi.mocked(gateway.setPortfolioCountry).mockReturnValue(
+      new Promise((resolve) => (answer = resolve)) as ReturnType<
+        typeof gateway.setPortfolioCountry
+      >,
+    );
+    const { result } = renderHook(() => usePortfolioCountry());
+    await waitFor(() => expect(result.current.country).toBe("FR"));
+
+    let chosen: Promise<void> = Promise.resolve();
+    act(() => {
+      chosen = result.current.choose("AD");
+    });
+    expect(result.current.choices).toEqual(["AD", "FR", "DE"]);
+
+    await act(async () => {
+      answer({ status: "error", error: { code: "InvalidCountry", country: "AD" } });
+      await chosen;
+    });
+    expect(result.current.choices).toEqual(["FR", "DE", "AD"]);
+  });
+
   // ACC-041C — a refused country puts the previous one back and says why.
   it("puts the previous country back on a refusal", async () => {
     vi.mocked(gateway.setPortfolioCountry).mockResolvedValue({
