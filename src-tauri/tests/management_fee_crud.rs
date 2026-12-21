@@ -597,8 +597,8 @@ async fn fee_012_an_unknown_asset_or_account_is_refused() {
     assert_eq!(code(&unknown_account), "AccountNotFound");
 }
 
-/// FEE-021 — a date in the future, before the lower bound, or that is no date is refused
-/// on recording, and the lower bound is refused by the preview too.
+/// FEE-021 — a date in the future or before the lower bound is refused on recording
+/// (one that is no date is refused where it enters, `date_entered`), and the lower bound is refused by the preview too.
 #[tokio::test]
 async fn fee_021_a_date_outside_its_bounds_is_refused() {
     let ctx = build_ctx().await;

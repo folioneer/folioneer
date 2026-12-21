@@ -19,25 +19,48 @@ pub fn iso_text(date: Date) -> String {
 pub fn stored_date(text: &str) -> Option<Date> {
     let mut parts = text.split('-');
     let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
-    if parts.next().is_some() {
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    if parts.next().is_some() || ![year, month, day].into_iter().all(digits) {
         return None;
     }
     Date::new(year.parse().ok()?, month.parse().ok()?, day.parse().ok()?).ok()
 }
 
-/// The same day in chrono's type, for the modules that still carry it (#1065).
+/// The same day in chrono's type, for the modules that still carry it (#1065). Every day
+/// of jiff's years (±9999) is one of chrono's: no day is lost.
 pub fn to_chrono(date: Date) -> chrono::NaiveDate {
     chrono::NaiveDate::from_ymd_opt(
         i32::from(date.year()),
         date.month().unsigned_abs().into(),
         date.day().unsigned_abs().into(),
     )
-    .unwrap_or(chrono::NaiveDate::MIN)
+    .unwrap_or_else(|| out_of_range(date, chrono::NaiveDate::MIN))
 }
 
-/// The same day from chrono's type, for the modules that still carry it (#1065).
+/// The same day from chrono's type, for the modules that still carry it (#1065). Its days
+/// come from this computer's clock or from rows the application wrote, all within jiff's
+/// years (±9999); one past them is a defect, logged, never a day the core keeps quietly.
 pub fn from_chrono(date: chrono::NaiveDate) -> Date {
-    parse_iso_date(&date.format("%Y-%m-%d").to_string()).unwrap_or(Date::MIN)
+    use chrono::Datelike;
+    i16::try_from(date.year())
+        .ok()
+        .zip(i8::try_from(date.month()).ok())
+        .zip(i8::try_from(date.day()).ok())
+        .and_then(|((year, month), day)| Date::new(year, month, day).ok())
+        .unwrap_or_else(|| out_of_range(date, Date::MIN))
+}
+
+/// A day the other type cannot hold: a defect, told in the log and stopped in a debug build.
+fn out_of_range<T>(date: impl std::fmt::Display, fallback: T) -> T {
+    tracing::error!(target: crate::core::logger::BACKEND, %date, "BUG: a day past the years both date types hold");
+    debug_assert!(false, "a day past the years both date types hold: {date}");
+    fallback
+}
+
+/// Today on this computer's clock, for what is recorded and entered; a read of the demo takes
+/// the core's (`core::today`, DEM-017).
+pub fn today() -> Date {
+    jiff::ZonedDateTime::now().date()
 }
 
 /// A date of a test, written `YYYY-MM-DD`.

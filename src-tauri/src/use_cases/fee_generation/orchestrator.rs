@@ -24,7 +24,7 @@ impl FeeGenerationOrchestrator {
     /// `AccountService::record_generated_management_fee`, which gives the sequential
     /// per-period reduction and the oversell guard.
     pub async fn apply_due_fee_deductions(&self) -> Result<(), FeeGenerationError> {
-        let today = jiff::ZonedDateTime::now().date();
+        let today = crate::shared::domain::iso_date::today();
         let schedules = self.account_service.list_active_fee_schedules().await?;
         // FEE-078 / ACC-062 — schedules of archived accounts, and of accounts with
         // management fees disabled, are paused: skipped without advancing the cursor, so re-enabling

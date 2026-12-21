@@ -967,8 +967,8 @@ struct FeeSchedule {
     asset_id: String,
     annual_rate_percent_micros: i64,     // micro-percent per year (0.20% = 200_000); strictly positive and strictly below 100_000_000 (FEE-032)
     frequency: FeeFrequency,
-    start_date: String,                  // as sent, its form is not checked (FEE-032); immutable after creation (FEE-060)
-    end_date: Option<String>,            // as sent, its form is not checked (FEE-032); None = open-ended (FEE-045)
+    start_date: String,                  // a calendar date YYYY-MM-DD, checked (FEE-032); immutable after creation (FEE-060)
+    end_date: Option<String>,            // a calendar date YYYY-MM-DD, checked (FEE-032); None = open-ended (FEE-045)
     active: bool,                        // false while paused — no deductions generated (FEE-061)
     last_applied_period: Option<String>, // ISO date of last generated period boundary; None initially (FEE-043). A record of its own, exposed here as a derived read field
 }

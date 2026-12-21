@@ -48,3 +48,12 @@ fn the_bridge_to_chrono_keeps_the_day() {
     );
     assert_eq!(from_chrono(to_chrono(day)), day);
 }
+
+// A stored date is read only from digits: a sign or a space is no part of a date.
+#[test]
+fn a_stored_date_is_read_from_digits_only() {
+    for text in ["2026-+4-+6", "+2026-04-06", "2026- 4-06", "2026--06"] {
+        assert_eq!(stored_date(text), None, "{text}");
+    }
+    assert_eq!(stored_date("2026-4-6"), Some(day("2026-04-06")));
+}
