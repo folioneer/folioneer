@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ManageProfilesDialog } from "./ManageProfilesDialog";
 
@@ -8,11 +8,17 @@ const row = (id: string, accounts: number, archived: number) => ({
   archived_account_count: archived,
   removable: accounts + archived === 0,
 });
+const removal = vi.hoisted(() => ({
+  pending: null as { id: string; name: string } | null,
+  confirm: () => {},
+}));
 vi.mock("./useManageProfiles", () => ({
   useManageProfiles: () => ({
     profiles: [row("Parent", 0, 1), row("Child", 0, 0)],
     error: null,
-    pendingRemoval: null,
+    pendingRemoval: removal.pending,
+    confirmRemoval: removal.confirm,
+    cancelRemoval: () => {},
     nameDialog: { open: false },
   }),
 }));
@@ -31,4 +37,18 @@ it("counts the archived accounts that keep a profile from being removed", async 
   expect(document.getElementById("manage-profiles-remove-Parent")).toBeDisabled();
   expect(document.getElementById("manage-profiles-remove-Child")).toBeEnabled();
   expect(screen.getByText("profile.manage.remove_hint")).toBeInTheDocument();
+});
+
+// #1199 — the removal is confirmed once: a second click while it is on its way sends nothing.
+it("sends one removal for a double click on its confirmation", () => {
+  const confirm = vi.fn(() => new Promise<void>(() => {}));
+  removal.pending = { id: "Child", name: "Child" };
+  removal.confirm = confirm;
+  render(<ManageProfilesDialog isOpen onClose={() => {}} />);
+  const button = document.getElementById("manage-profiles-remove-confirm") as HTMLButtonElement;
+
+  fireEvent.click(button);
+  fireEvent.click(button);
+
+  expect(confirm).toHaveBeenCalledTimes(1);
 });

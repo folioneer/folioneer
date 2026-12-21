@@ -96,6 +96,16 @@ describe("AccountTable — archived accounts (ACC-060 to ACC-065)", () => {
     expect(onAccountClick).not.toHaveBeenCalled();
   });
 
+  // #1199 — a double click on the confirmation archives once.
+  it("archives once for a double click on its confirmation", () => {
+    archiveAccount.mockReturnValue(new Promise(() => {}));
+    show(false);
+    click("#action-archive-account-open");
+    click("#confirm-archive-account");
+    click("#confirm-archive-account");
+    expect(archiveAccount).toHaveBeenCalledTimes(1);
+  });
+
   it("tells inside the dialog that the account must be emptied first", async () => {
     archiveAccount.mockResolvedValue({ error: { key: "error.AccountNotEmpty" } });
     show(false);

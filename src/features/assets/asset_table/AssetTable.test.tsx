@@ -193,6 +193,17 @@ describe("AssetTable — archive and unarchive refused (AST-014)", () => {
     unarchiveAssetMock.mockReset();
   });
 
+  // #1199 — a double click on the confirmation archives once.
+  it("archives once for a double click on its confirmation", () => {
+    mockAssets = [makeAsset()];
+    archiveAssetMock.mockReturnValue(new Promise(() => {}));
+    render(<AssetTable searchTerm="" showArchived={false} />);
+    fireEvent.click(document.querySelector("#action-archive-asset-a1") as Element);
+    fireEvent.click(document.querySelector("#confirm-archive-asset") as Element);
+    fireEvent.click(document.querySelector("#confirm-archive-asset") as Element);
+    expect(archiveAssetMock).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the archive dialog open with the refusal inside it", async () => {
     mockAssets = [makeAsset()];
     archiveAssetMock.mockResolvedValue({ error: { key: "error.DatabaseError" } });

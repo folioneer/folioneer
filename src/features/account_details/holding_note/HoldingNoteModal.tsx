@@ -172,6 +172,7 @@ export function HoldingNoteModal({
         isOpen={confirmDelete}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => {
+          // Given once: the dialog closes before the deletion is sent.
           setConfirmDelete(false);
           void handleDelete();
         }}

@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import type React from "react";
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../button";
 import { FormProblem } from "./FormProblem";
@@ -92,7 +92,9 @@ export function Dialog({
 interface ConfirmationDialogProps {
   isOpen: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  /** The confirmed action; while the promise it hands back is on its way, both ways to
+   *  confirm are disabled and a second click sends nothing. */
+  onConfirm: () => void | Promise<unknown>;
   title: string;
   message: string;
   confirmLabel: string;
@@ -103,8 +105,9 @@ interface ConfirmationDialogProps {
   /** Why the confirmed action was refused, told beside the actions (`{confirmId}-error`). */
   error?: string | null;
   /** A second way to confirm, between cancelling and confirming (`{confirmId}-secondary`). */
-  secondary?: { label: string; onClick: () => void };
-  /** While the confirmed action is on its way: both ways to confirm are disabled. */
+  secondary?: { label: string; onClick: () => void | Promise<unknown> };
+  /** While an action the dialog does not see is on its way: both ways to confirm are
+   *  disabled. */
   busy?: boolean;
 }
 
@@ -122,6 +125,22 @@ export function ConfirmationDialog({
   secondary,
   busy = false,
 }: ConfirmationDialogProps) {
+  const waiting = useRef(false);
+  const [pending, setPending] = useState(false);
+  // A confirmation is given once: a click while the confirmed action answers sends nothing.
+  const once = (action: () => void | Promise<unknown>) => () => {
+    if (waiting.current) return;
+    const answer = action();
+    if (!(answer instanceof Promise)) return;
+    waiting.current = true;
+    setPending(true);
+    const done = () => {
+      waiting.current = false;
+      setPending(false);
+    };
+    answer.then(done, done);
+  };
+  const disabled = busy || pending;
   const actions = (
     <div className="flex w-full flex-wrap items-center justify-end gap-3">
       <FormProblem idPrefix={confirmId} error={error ?? undefined} />
@@ -133,8 +152,8 @@ export function ConfirmationDialog({
           variant="secondary"
           id={`${confirmId}-secondary`}
           data-testid={`${confirmId}-secondary`}
-          onClick={secondary.onClick}
-          disabled={busy}
+          onClick={once(secondary.onClick)}
+          disabled={disabled}
         >
           {secondary.label}
         </Button>
@@ -143,8 +162,8 @@ export function ConfirmationDialog({
         variant={variant === "danger" ? "danger" : "primary"}
         id={confirmId}
         data-testid={confirmId}
-        onClick={onConfirm}
-        disabled={busy}
+        onClick={once(onConfirm)}
+        disabled={disabled}
       >
         {confirmLabel}
       </Button>
