@@ -49,7 +49,7 @@ export function UnrecordedSplitWarnings({
             })}
           </span>
           {(onRecord || onMark) && (
-            <span className="flex items-center gap-1 pl-4 whitespace-nowrap">
+            <span className="flex flex-wrap items-center gap-x-1 pl-4">
               {onRecord && (
                 <LinkButton
                   id={`action-record-unrecorded-split-${assetId}-${split.date}`}
