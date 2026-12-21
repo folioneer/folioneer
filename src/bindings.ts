@@ -4679,7 +4679,8 @@ export type FetchPriceTask =
  */
 { code: "FetchAlreadyRunning" } | 
 /**
- * No active holdings with a derivable provider symbol found in scope (MKT-111).
+ * No active holding of an asset a fetch covers: cash and a price typed by hand are not
+ * covered, an asset with no symbol is (MKT-111).
  */
 { code: "NoFetchableHoldings" } | 
 /**

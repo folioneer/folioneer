@@ -1,7 +1,8 @@
 //! Shared fetch-scope builder (SPF-040) reused by `asset_price_fetch` and
 //! `scheduled_fetch` so the MKT-116 (system cash) / MKT-151 (refresh-locked)
-//! exclusions are defined once. Extracted from
-//! `use_cases::market_data::asset_price_fetch::orchestrator::build_scope`.
+//! exclusions are defined once. An in-app fetch keeps apart the assets with no
+//! symbol (`build_fetch_scope`, MKT-114); the scheduled run leaves them out
+//! (`build_scope`).
 
 use crate::context::account::{AccountError, AccountServiceContract};
 use crate::context::asset::{
@@ -12,17 +13,49 @@ use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
 use std::collections::{HashMap, HashSet};
 
+/// What an in-app fetch covers (MKT-110, MKT-114, MKT-116, MKT-151): the assets asked of the
+/// provider, each with its symbol, and those with no symbol, skipped without asking it.
+#[derive(Debug)]
+pub struct FetchScope {
+    /// The assets asked of the provider, each with its Yahoo symbol.
+    pub asked: Vec<(Asset, String)>,
+    /// MKT-114 — the assets whose symbol cannot be derived: skipped and listed unpriced
+    /// (MKT-171), never asked of the provider.
+    pub without_symbol: Vec<Asset>,
+    /// `asset_id → currency` for every asset loaded (FXR-071).
+    pub currency_by_asset: HashMap<String, String>,
+}
+
+impl FetchScope {
+    /// MKT-111 — whether the fetch covers no asset at all.
+    pub fn is_empty(&self) -> bool {
+        self.asked.is_empty() && self.without_symbol.is_empty()
+    }
+}
+
 /// Loads every asset in `asset_ids` once and returns the fetchable `scope`
 /// (assets with a derivable Yahoo symbol and an unlocked price refresh, MKT-110,
 /// MKT-151, ADR-014) alongside an `asset_id → currency` map covering all loaded
 /// assets — including locked and non-derivable ones, which are excluded from
 /// scope but still needed by FX-pair derivation (FXR-071). System cash assets
-/// (MKT-116) never enter the map at all.
+/// (MKT-116) never enter the map at all. An asset with no symbol is left out, as the
+/// scheduled run leaves it (SPF-040).
 pub async fn build_scope(
     asset_service: &dyn AssetServiceContract,
     asset_ids: HashSet<String>,
 ) -> Result<(Vec<(Asset, String)>, HashMap<String, String>), AssetError> {
-    let mut scope: Vec<(Asset, String)> = Vec::new();
+    let scope = build_fetch_scope(asset_service, asset_ids).await?;
+    Ok((scope.asked, scope.currency_by_asset))
+}
+
+/// MKT-110/114/116/151 — the scope of an in-app fetch: `build_scope`'s, with the assets that
+/// have no symbol kept apart rather than left out.
+pub async fn build_fetch_scope(
+    asset_service: &dyn AssetServiceContract,
+    asset_ids: HashSet<String>,
+) -> Result<FetchScope, AssetError> {
+    let mut asked: Vec<(Asset, String)> = Vec::new();
+    let mut without_symbol: Vec<Asset> = Vec::new();
     let mut currency_by_asset: HashMap<String, String> = HashMap::new();
     for asset_id in asset_ids {
         if is_cash_asset(&asset_id) {
@@ -48,14 +81,16 @@ pub async fn build_scope(
         if asset.price_refresh_blocked {
             continue;
         }
-        let Some(symbol) =
-            derive_yahoo_symbol_with_exchange(&asset.reference, asset.exchange.as_ref())
-        else {
-            continue;
-        };
-        scope.push((asset, symbol));
+        match derive_yahoo_symbol_with_exchange(&asset.reference, asset.exchange.as_ref()) {
+            Some(symbol) => asked.push((asset, symbol)),
+            None => without_symbol.push(asset),
+        }
     }
-    Ok((scope, currency_by_asset))
+    Ok(FetchScope {
+        asked,
+        without_symbol,
+        currency_by_asset,
+    })
 }
 
 /// Derives the distinct foreign-currency `CurrencyPair`s (`asset_currency →

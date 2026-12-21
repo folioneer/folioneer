@@ -109,7 +109,7 @@ async fn build_ctx() -> Ctx {
     }
 }
 
-/// MKT-111 — fetch_all returns NoFetchableHoldings when no non-cash derivable holdings exist
+/// MKT-111 — fetch_all returns NoFetchableHoldings when no holding a fetch covers exists
 /// (empty database). Exercises the full stack end-to-end.
 #[tokio::test]
 async fn fetch_all_returns_no_fetchable_holdings_on_empty_db() {

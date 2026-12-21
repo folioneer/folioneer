@@ -105,9 +105,9 @@ pub fn build_report(
         let before = before_by_account.get(&account.id).copied().unwrap_or(0);
         let after = account_global_value(&account.currency, holdings, &after_snapshot);
 
-        // PMV-032 — only a holding that was MEANT to be read at its current price
-        // counts. The MKT-171 skip set already excludes system cash (MKT-116) and
-        // refresh-locked holdings (MKT-151), so no further filtering is owed here.
+        // PMV-032 — only a holding MEANT to be read at its current price counts: the
+        // MKT-171 skip set leaves out system cash (MKT-116) and locked holdings (MKT-151)
+        // and holds an asset with no ticker (MKT-114), so no further filtering is owed.
         let incomplete = rate_missing_accounts.contains(&account.id)
             || holdings
                 .iter()
