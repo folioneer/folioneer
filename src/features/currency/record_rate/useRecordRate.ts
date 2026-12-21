@@ -9,7 +9,7 @@ import {
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { recordCurrencyRate, updateCurrencyRate } from "../gateway";
-import { currencyErrorToI18n } from "../shared/presenter";
+import { currencyErrorField, currencyErrorToI18n } from "../shared/presenter";
 
 interface UseRecordRateArgs {
   fromCurrency: string;
@@ -26,6 +26,8 @@ interface UseRecordRateResult {
   setRate: (value: string) => void;
   isSubmitting: boolean;
   error: I18nMessage | null;
+  /** The field the core's refusal is told beside (FXR-029); null: at the foot of the form. */
+  errorField: "date" | "rate" | null;
   isEditMode: boolean;
   submit: () => Promise<void>;
 }
@@ -39,20 +41,39 @@ export function useRecordRate({
 }: UseRecordRateArgs): UseRecordRateResult {
   const showSnackbar = useSnackbar();
   const isEditMode = initialRate !== undefined;
-  const [date, setDate] = useState(initialRate?.date ?? "");
+  const [date, setDateText] = useState(initialRate?.date ?? "");
   // NUM-010/011 — the field shows the decimal separator of the display language, a rate
   // being corrected with every decimal recorded (TRX-024).
   const [rate, setRateText] = useState(
     initialRate !== undefined ? decimalToDisplayed(microToFieldDecimal(initialRate.rate)) : "",
   );
-  // NUM-011 — the field keeps what is typed.
-  const setRate = useCallback((typed: string) => setRateText(typed), []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<I18nMessage | null>(null);
+  const [errorField, setErrorField] = useState<"date" | "rate" | null>(null);
+  // A refusal is the answer to what was sent: a field changed, it no longer holds.
+  const clearRefusal = useCallback(() => {
+    setError(null);
+    setErrorField(null);
+  }, []);
+  const setDate = useCallback(
+    (value: string) => {
+      setDateText(value);
+      clearRefusal();
+    },
+    [clearRefusal],
+  );
+  // NUM-011 — the field keeps what is typed.
+  const setRate = useCallback(
+    (typed: string) => {
+      setRateText(typed);
+      clearRefusal();
+    },
+    [clearRefusal],
+  );
 
   const submit = useCallback(async () => {
     setIsSubmitting(true);
-    setError(null);
+    clearRefusal();
     const rateValue = decimalToNumber(typedToDecimal(rate));
 
     const result =
@@ -65,9 +86,20 @@ export function useRecordRate({
       onSuccess();
     } else {
       setError(currencyErrorToI18n(result.error));
+      setErrorField(currencyErrorField(result.error));
     }
     setIsSubmitting(false);
-  }, [fromCurrency, toCurrency, date, rate, initialRate, isEditMode, onSuccess, showSnackbar]);
+  }, [
+    fromCurrency,
+    toCurrency,
+    date,
+    rate,
+    initialRate,
+    isEditMode,
+    onSuccess,
+    showSnackbar,
+    clearRefusal,
+  ]);
 
-  return { date, rate, setDate, setRate, isSubmitting, error, isEditMode, submit };
+  return { date, rate, setDate, setRate, isSubmitting, error, errorField, isEditMode, submit };
 }

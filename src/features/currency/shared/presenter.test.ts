@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CurrencyError, CurrencyRateSource } from "@/bindings";
 import { setDisplayLocale } from "@/lib/microUnits";
 import {
+  currencyErrorField,
   currencyErrorToI18n,
   formatRateMicros,
   formatRateSource,
@@ -307,5 +308,21 @@ describe("validateRateForm (FXR-020–023)", () => {
     );
     expect(result.isValid).toBe(true);
     expect(Object.keys(result.errors)).toHaveLength(0);
+  });
+});
+
+// FXR-029 — the field a refusal of the core is told beside.
+describe("currencyErrorField (FXR-029)", () => {
+  it.each([
+    [{ code: "InvalidDateFormat", date: "2026-13-01" }, "date"],
+    [{ code: "DateInFuture" }, "date"],
+    [{ code: "NotPositive" }, "rate"],
+    [{ code: "RateOutOfRange" }, "rate"],
+    [{ code: "NonFinite" }, "rate"],
+    [{ code: "IdentityPair" }, null],
+    [{ code: "RateNotFound" }, null],
+    [{ code: "DatabaseError" }, null],
+  ] as [CurrencyError, "date" | "rate" | null][])("%o → %s", (error, field) => {
+    expect(currencyErrorField(error)).toBe(field);
   });
 });

@@ -107,7 +107,7 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
   });
 
   // FXR-029 — error: inline error shown, modal stays open
-  it("renders inline error and keeps modal open on NotPositive error (FXR-029)", async () => {
+  it("tells the core's refusal of the rate beside the rate and keeps the form open (FXR-029)", async () => {
     vi.mocked(gateway.recordCurrencyRate).mockResolvedValue({
       status: "error",
       error: { code: "NotPositive" },
@@ -125,15 +125,22 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
     );
 
     setDate("06/01/2026");
-    await userEvent.type(screen.getByTestId("record-rate-rate"), "0");
+    await userEvent.type(screen.getByTestId("record-rate-rate"), "0,000001");
     await userEvent.click(screen.getByTestId("record-rate-submit"));
 
-    expect(await screen.findByTestId("record-rate-error")).toBeInTheDocument();
+    expect(await screen.findByTestId("record-rate-rate-hint")).toHaveTextContent(
+      "error.currency.NotPositive",
+    );
+    expect(screen.getByTestId("record-rate-rate")).toHaveAttribute(
+      "aria-describedby",
+      "record-rate-rate-hint",
+    );
+    expect(screen.queryByTestId("record-rate-error")).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });
 
   // FXR-029 — DateInFuture inline error
-  it("renders inline error on DateInFuture (FXR-029)", async () => {
+  it("tells the core's refusal of the date beside the date (FXR-029)", async () => {
     vi.mocked(gateway.recordCurrencyRate).mockResolvedValue({
       status: "error",
       error: { code: "DateInFuture" },
@@ -149,11 +156,15 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
       />,
     );
 
-    setDate("12/31/2099");
+    // The core's today may be behind the form's: a date it finds in the future.
+    setDate("06/01/2026");
     await userEvent.type(screen.getByTestId("record-rate-rate"), "0,92");
     await userEvent.click(screen.getByTestId("record-rate-submit"));
 
-    expect(await screen.findByTestId("record-rate-error")).toBeInTheDocument();
+    expect(await screen.findByTestId("record-rate-date-hint")).toHaveTextContent(
+      "error.currency.DateInFuture",
+    );
+    expect(screen.queryByTestId("record-rate-error")).toBeNull();
   });
 
   // FXR-021 — inline non-blocking hint renders when the typed rate is invalid
@@ -192,13 +203,12 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
     expect(screen.getByTestId("record-rate-date-hint")).toBeInTheDocument();
   });
 
-  // FXR-021/029 — the inline hint does NOT block submit: gateway is still called
-  it("still calls the gateway on submit even when an inline hint is showing (FXR-029)", async () => {
+  // FXR-029 — the refusal answers what was sent: once its field changes, it no longer shows.
+  it("drops the core's refusal once its field is typed again (FXR-029)", async () => {
     vi.mocked(gateway.recordCurrencyRate).mockResolvedValue({
       status: "error",
-      error: { code: "NotPositive" },
+      error: { code: "RateOutOfRange" },
     });
-
     render(
       <RecordRateModal
         isOpen
@@ -210,12 +220,54 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
     );
 
     setDate("06/01/2026");
-    await userEvent.type(screen.getByTestId("record-rate-rate"), "0");
-    // Inline hint visible, but submit must still round-trip to the gateway.
-    expect(screen.getByTestId("record-rate-rate-hint")).toBeInTheDocument();
+    await userEvent.type(screen.getByTestId("record-rate-rate"), "2000000000000");
     await userEvent.click(screen.getByTestId("record-rate-submit"));
+    expect(await screen.findByTestId("record-rate-rate-hint")).toHaveTextContent(
+      "error.currency.RateOutOfRange",
+    );
 
-    expect(gateway.recordCurrencyRate).toHaveBeenCalledWith("USD", "EUR", "2026-06-01", 0);
+    await userEvent.type(screen.getByTestId("record-rate-rate"), "{backspace}");
+
+    expect(screen.queryByTestId("record-rate-rate-hint")).toBeNull();
+  });
+
+  // FXR-020 / FXR-021 — submit is disabled while a field is empty or the rate not above zero.
+  it.each([
+    ["the date is empty", "", "0,92"],
+    ["the rate is empty", "06/01/2026", ""],
+    ["the rate is not above zero", "06/01/2026", "0"],
+  ])("disables submit while %s (FXR-020, FXR-021)", async (_, date, rate) => {
+    render(
+      <RecordRateModal
+        isOpen
+        fromCurrency="USD"
+        toCurrency="EUR"
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+      />,
+    );
+
+    if (date) setDate(date);
+    if (rate) await userEvent.type(screen.getByTestId("record-rate-rate"), rate);
+
+    expect(screen.getByTestId("record-rate-submit")).toBeDisabled();
+  });
+
+  it("enables submit once the date and a rate above zero are given (FXR-020)", async () => {
+    render(
+      <RecordRateModal
+        isOpen
+        fromCurrency="USD"
+        toCurrency="EUR"
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+      />,
+    );
+
+    setDate("06/01/2026");
+    await userEvent.type(screen.getByTestId("record-rate-rate"), "0,92");
+
+    expect(screen.getByTestId("record-rate-submit")).toBeEnabled();
   });
 
   // gateway call — recordCurrencyRate invoked with correct positional args (F27)

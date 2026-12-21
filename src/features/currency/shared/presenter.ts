@@ -50,6 +50,24 @@ export function currencyErrorToI18n(error: CurrencyError): I18nMessage {
 }
 
 /**
+ * FXR-029 — the field of the rate form a refusal of the core is told beside: the date, the
+ * rate, or none (told at the foot of the form).
+ */
+export function currencyErrorField(error: CurrencyError): "date" | "rate" | null {
+  switch (error.code) {
+    case "InvalidDateFormat":
+    case "DateInFuture":
+      return "date";
+    case "NotPositive":
+    case "RateOutOfRange":
+    case "NonFinite":
+      return "rate";
+    default:
+      return null;
+  }
+}
+
+/**
  * Formats an i64-micros rate (ADR-001) for display: 6 decimals below 1, 2 from 1 up,
  * in the application's language (`1_000_000` → `"1.00"`, `920_000` → `"0.920000"`).
  */
