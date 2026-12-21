@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { logger } from "@/lib/logger";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { countriesInFormOrder } from "@/ui/format/choiceOptions";
@@ -27,7 +27,10 @@ export interface UsePortfolioCountryResult {
 export function usePortfolioCountry(): UsePortfolioCountryResult {
   const readOnly = useAppStore(selectDemoOpen);
   const [country, setCountry] = useState<string | null>(null);
-  const [choices, setChoices] = useState<string[]>([]);
+  // The countries and those with wrappers, as read; ordered from the country in use.
+  const [lists, setLists] = useState<{ countries: string[]; listed: (string | null)[] } | null>(
+    null,
+  );
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<I18nMessage | null>(null);
 
@@ -37,15 +40,9 @@ export function usePortfolioCountry(): UsePortfolioCountryResult {
       const result = await getWrapperLists();
       if (!mounted) return;
       if (result.status === "ok") {
-        setCountry(result.data.portfolio_country);
         const { countries, portfolio_country, wrappers } = result.data;
-        setChoices(
-          countriesInFormOrder(
-            countries,
-            portfolio_country,
-            wrappers.map((wrapper) => wrapper.country),
-          ),
-        );
+        setCountry(portfolio_country);
+        setLists({ countries, listed: wrappers.map((wrapper) => wrapper.country) });
       } else {
         logger.error("[usePortfolioCountry] reading the portfolio's country failed", {
           code: result.error.code,
@@ -73,6 +70,16 @@ export function usePortfolioCountry(): UsePortfolioCountryResult {
       }
     },
     [country],
+  );
+
+  // ACC-045 — the list follows the country in use: the one chosen at once, the previous one
+  // back on a refusal.
+  const choices = useMemo(
+    () =>
+      lists === null || country === null
+        ? []
+        : countriesInFormOrder(lists.countries, country, lists.listed),
+    [lists, country],
   );
 
   return { country, choices, isBusy, error, choose, readOnly };
