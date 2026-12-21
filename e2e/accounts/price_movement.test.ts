@@ -37,7 +37,7 @@
  *   so the asset always lands in the MKT-114 skip set and the account's reading is always
  *   marked incomplete (PMV-032). The holding has
  *   never had a price recorded, so both the "before" and "after" readings
- *   value it at 0 (a missing price contributes 0) and the account's value
+ *   value it at its cost basis (PMV-021/022, PRF-022A) and the account's value
  *   cannot move — "nothing moved" (PMV-060) is therefore the only possible
  *   report state.
  *
@@ -156,7 +156,7 @@ describe("price_movement", () => {
     await dialog.waitForExist({ timeout: 8_000 });
 
     // PMV-060 — nothing moved (the only holding never had a price, so both
-    //   readings value it at 0); PMV-032 — that account is incomplete, so the
+    //   readings value it at its cost basis); PMV-032 — that account is incomplete, so the
     //   report states both in one sentence rather than an empty/zeroed table.
     const dialogText = await dialog.getText();
     assert.ok(
