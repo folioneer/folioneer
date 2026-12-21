@@ -18,7 +18,7 @@ use folioneer_lib::use_cases::backup::{
     AgentsConnected, AgentsKeptOut, BackupError, BackupUseCase, KeptCopyOrigin, OfferedCopy,
     RestoreAtStartUseCase, RestoreSource,
 };
-use folioneer_lib::use_cases::scheduled_fetch::{
+use folioneer_lib::use_cases::market_data::scheduled_fetch::{
     ScheduledFetchRepository, SqliteScheduledFetchRepository,
 };
 use sqlx::sqlite::SqliteConnectOptions;

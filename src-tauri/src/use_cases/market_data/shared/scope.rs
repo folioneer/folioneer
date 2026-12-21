@@ -1,7 +1,7 @@
 //! Shared fetch-scope builder (SPF-040) reused by `asset_price_fetch` and
 //! `scheduled_fetch` so the MKT-116 (system cash) / MKT-151 (refresh-locked)
 //! exclusions are defined once. Extracted from
-//! `use_cases::asset_price_fetch::orchestrator::build_scope`.
+//! `use_cases::market_data::asset_price_fetch::orchestrator::build_scope`.
 
 use crate::context::account::{AccountError, AccountServiceContract};
 use crate::context::asset::{

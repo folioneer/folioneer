@@ -20,7 +20,7 @@ use folioneer_lib::context::asset::{
     SYSTEM_CATEGORY_ID,
 };
 use folioneer_lib::core::SideEffectEventBus;
-use folioneer_lib::use_cases::price_history_backfill::{
+use folioneer_lib::use_cases::market_data::price_history_backfill::{
     PriceHistoryBackfillError, PriceHistoryBackfillTask, PriceHistoryBackfillUseCase,
 };
 

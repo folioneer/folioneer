@@ -12,11 +12,13 @@ use super::guard::FetchGuardLease;
 use std::collections::{HashMap, HashSet};
 
 use super::movement_capture::PriceMovementCapture;
-use crate::use_cases::shared::price_fetch_failures::{
+use crate::use_cases::market_data::shared::price_fetch_failures::{
     PriceFetchFailureReason, PriceFetchFailureRepository,
 };
-use crate::use_cases::shared::price_fetch_log::{FetchMomentClock, PriceFetchLogRepository};
-use crate::use_cases::shared::price_movement::build_report;
+use crate::use_cases::market_data::shared::price_fetch_log::{
+    FetchMomentClock, PriceFetchLogRepository,
+};
+use crate::use_cases::market_data::shared::price_movement::build_report;
 
 /// Injectable source of "today" so tests can fix the date deterministically.
 pub type Clock = Arc<dyn Fn() -> NaiveDate + Send + Sync>;
@@ -327,7 +329,7 @@ mod task_tests {
         AssetCategory, AssetClass, MockAssetPriceRepository, MockPriceProvider, Quote,
         SYSTEM_CATEGORY_ID,
     };
-    use crate::use_cases::asset_price_fetch::guard::FetchGuard;
+    use crate::use_cases::market_data::asset_price_fetch::guard::FetchGuard;
 
     fn asset(reference: &str) -> (Asset, String) {
         (
@@ -422,7 +424,7 @@ mod task_tests {
     // the failure of each asset it priced, before it announces its completion.
     #[tokio::test(start_paused = true)]
     async fn mkt_220_a_task_records_why_each_asset_was_not_priced() {
-        use crate::use_cases::shared::price_fetch_failures::{
+        use crate::use_cases::market_data::shared::price_fetch_failures::{
             MockPriceFetchFailureRepository, PriceFetchFailureReason,
         };
         use std::sync::Mutex;

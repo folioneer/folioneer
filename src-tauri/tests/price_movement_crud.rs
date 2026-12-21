@@ -23,8 +23,8 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::SideEffectEventBus;
-use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
-use folioneer_lib::use_cases::asset_price_fetch::{
+use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
+use folioneer_lib::use_cases::market_data::asset_price_fetch::{
     AssetPriceFetchUseCase, FetchGuard, FetchTrigger,
 };
 use std::sync::Arc;

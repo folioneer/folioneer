@@ -146,7 +146,8 @@ mod tests {
             .await
             .unwrap();
         }
-        let migration = include_str!("../../../migrations/202609190001_create_price_fetch_log.sql");
+        let migration =
+            include_str!("../../../../migrations/202609190001_create_price_fetch_log.sql");
         let repo = SqlitePriceFetchLogRepository::new(pool.clone());
 
         sqlx::raw_sql(migration).execute(&pool).await.unwrap();

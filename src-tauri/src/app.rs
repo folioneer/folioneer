@@ -32,35 +32,39 @@ use crate::use_cases::account_fee::AccountFeeUseCase;
 use crate::use_cases::account_performance::AccountPerformanceUseCase;
 use crate::use_cases::account_summary::AccountSummaryUseCase;
 use crate::use_cases::archive_asset::ArchiveAssetUseCase;
-use crate::use_cases::asset_price_fetch::dispatcher::Dispatcher as PriceFetchDispatcher;
-use crate::use_cases::asset_price_fetch::{AssetPriceFetchUseCase, FetchGuard};
-use crate::use_cases::asset_web_lookup::AssetWebLookupUseCase;
 use crate::use_cases::backup::BackupUseCase;
-use crate::use_cases::capabilities::Capabilities;
 use crate::use_cases::csv_import::CsvImportUseCase;
 use crate::use_cases::data_export::DataExportUseCase;
 use crate::use_cases::delete_asset::DeleteAssetUseCase;
 use crate::use_cases::fee_generation::FeeGenerationOrchestrator;
 use crate::use_cases::first_steps::FirstStepsUseCase;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
-use crate::use_cases::price_fetch_failures::PriceFetchFailuresUseCase;
-use crate::use_cases::price_freshness::PriceFreshnessUseCase;
-use crate::use_cases::price_history_backfill::PriceHistoryBackfillUseCase;
-use crate::use_cases::price_provider_choice::{FetchScheduleFollower, PriceProviderChoiceUseCase};
-use crate::use_cases::problem_report;
-use crate::use_cases::rate_history_backfill::RateHistoryBackfillUseCase;
-use crate::use_cases::rate_refresh::RateRefreshUseCase;
-use crate::use_cases::scheduled_fetch::{
+use crate::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher as PriceFetchDispatcher;
+use crate::use_cases::market_data::asset_price_fetch::{AssetPriceFetchUseCase, FetchGuard};
+use crate::use_cases::market_data::asset_web_lookup::AssetWebLookupUseCase;
+use crate::use_cases::market_data::capabilities::Capabilities;
+use crate::use_cases::market_data::price_fetch_failures::PriceFetchFailuresUseCase;
+use crate::use_cases::market_data::price_freshness::PriceFreshnessUseCase;
+use crate::use_cases::market_data::price_history_backfill::PriceHistoryBackfillUseCase;
+use crate::use_cases::market_data::price_provider_choice::{
+    FetchScheduleFollower, PriceProviderChoiceUseCase,
+};
+use crate::use_cases::market_data::rate_history_backfill::RateHistoryBackfillUseCase;
+use crate::use_cases::market_data::rate_refresh::RateRefreshUseCase;
+use crate::use_cases::market_data::scheduled_fetch::{
     ScheduledFetchOrchestrator, SqliteScheduledFetchRepository,
 };
-use crate::use_cases::share_exchange::ShareExchangeUseCase;
-use crate::use_cases::shared::chosen_price_provider::{choice_file, ChosenPriceProvider};
-use crate::use_cases::shared::price_fetch_failures::{
+use crate::use_cases::market_data::shared::chosen_price_provider::{
+    choice_file, ChosenPriceProvider,
+};
+use crate::use_cases::market_data::shared::price_fetch_failures::{
     PriceFetchFailureRepository, SqlitePriceFetchFailureRepository,
 };
-use crate::use_cases::shared::price_fetch_log::{
+use crate::use_cases::market_data::shared::price_fetch_log::{
     PriceFetchLogRepository, SqlitePriceFetchLogRepository,
 };
+use crate::use_cases::problem_report;
+use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;

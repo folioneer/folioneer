@@ -11,8 +11,10 @@ use crate::context::currency::{
     ReqwestFrankfurterClient,
 };
 use crate::shared::infrastructure::e2e_run;
-use crate::use_cases::asset_web_lookup::{OpenFigiClient, ReqwestOpenFigiClient};
-use crate::use_cases::shared::chosen_price_provider::{OfferedPriceProvider, PriceProviders};
+use crate::use_cases::market_data::asset_web_lookup::{OpenFigiClient, ReqwestOpenFigiClient};
+use crate::use_cases::market_data::shared::chosen_price_provider::{
+    OfferedPriceProvider, PriceProviders,
+};
 #[cfg(feature = "app")]
 use crate::use_cases::update_checker::UpdateChannel;
 

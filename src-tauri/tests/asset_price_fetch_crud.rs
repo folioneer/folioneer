@@ -18,7 +18,9 @@ use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
 use folioneer_lib::core::SideEffectEventBus;
-use folioneer_lib::use_cases::asset_price_fetch::{AssetPriceFetchUseCase, FetchGuard};
+use folioneer_lib::use_cases::market_data::asset_price_fetch::{
+    AssetPriceFetchUseCase, FetchGuard,
+};
 use std::sync::Arc;
 
 async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
@@ -62,7 +64,7 @@ async fn build_ctx() -> Ctx {
     let fetch_guard = Arc::new(FetchGuard::new());
 
     let use_case = {
-        use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
+        use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 
         struct NoOpProvider;
         #[async_trait::async_trait]
@@ -111,7 +113,7 @@ async fn build_ctx() -> Ctx {
 /// (empty database). Exercises the full stack end-to-end.
 #[tokio::test]
 async fn fetch_all_returns_no_fetchable_holdings_on_empty_db() {
-    use folioneer_lib::use_cases::asset_price_fetch::{
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::{
         FetchAllAssetPricesError, FetchPriceTask, FetchTrigger,
     };
 
@@ -134,7 +136,7 @@ async fn fetch_all_returns_no_fetchable_holdings_on_empty_db() {
 #[tokio::test]
 async fn fetch_for_account_returns_account_not_found_for_unknown_id() {
     use folioneer_lib::context::account::AccountError;
-    use folioneer_lib::use_cases::asset_price_fetch::FetchAccountAssetPricesError;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::FetchAccountAssetPricesError;
 
     let ctx = build_ctx().await;
     let result = ctx.use_case.fetch_for_account("does-not-exist").await;
@@ -154,7 +156,7 @@ async fn fetch_for_account_returns_account_not_found_for_unknown_id() {
 /// Verifies the in-flight guard propagates through the public use-case API.
 #[tokio::test]
 async fn fetch_all_returns_fetch_already_running_while_guard_held() {
-    use folioneer_lib::use_cases::asset_price_fetch::{
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::{
         FetchAllAssetPricesError, FetchPriceTask, FetchTrigger,
     };
 
@@ -192,7 +194,7 @@ async fn fetch_for_account_passes_exchange_qualified_symbol_to_provider() {
         SYSTEM_CATEGORY_ID,
     };
     use folioneer_lib::core::SideEffectEventBus;
-    use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
     use std::sync::Mutex;
 
     struct CapturingProvider {
@@ -313,8 +315,8 @@ async fn fetch_for_account_skips_locked_asset() {
     use folioneer_lib::context::asset::{
         AssetClass, AssetPriceRepository, CreateAssetDTO, PriceProvider, SYSTEM_CATEGORY_ID,
     };
-    use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
-    use folioneer_lib::use_cases::asset_price_fetch::{
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::{
         FetchAccountAssetPricesError, FetchPriceTask,
     };
 
@@ -422,7 +424,7 @@ async fn fetch_for_account_includes_unblocked_asset() {
     use folioneer_lib::context::asset::{
         AssetClass, AssetPriceRepository, CreateAssetDTO, PriceProvider, SYSTEM_CATEGORY_ID,
     };
-    use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 
     struct NoOpProvider;
     #[async_trait::async_trait]
@@ -528,7 +530,7 @@ async fn fetch_publishes_completion_event_with_counts() {
         AssetClass, CreateAssetDTO, PriceProvider, SYSTEM_CATEGORY_ID,
     };
     use folioneer_lib::core::event_bus::Event;
-    use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 
     struct OkProvider;
     #[async_trait::async_trait]
@@ -656,7 +658,7 @@ async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_p
         SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
     };
     use folioneer_lib::core::event_bus::{Event, UnpricedAsset};
-    use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 
     // Provider that returns no data — the canonical MKT-114 "no data" skip arm.
     struct NoDataProvider;
@@ -736,13 +738,14 @@ async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_p
         Arc::clone(&bus),
         Arc::new(|| chrono::Local::now().date_naive()),
     ));
-    let use_case = folioneer_lib::use_cases::asset_price_fetch::AssetPriceFetchUseCase::new(
-        account_service.clone(),
-        asset_service.clone(),
-        Arc::new(folioneer_lib::use_cases::asset_price_fetch::FetchGuard::new()),
-        dispatcher,
-        currency_service,
-    );
+    let use_case =
+        folioneer_lib::use_cases::market_data::asset_price_fetch::AssetPriceFetchUseCase::new(
+            account_service.clone(),
+            asset_service.clone(),
+            Arc::new(folioneer_lib::use_cases::market_data::asset_price_fetch::FetchGuard::new()),
+            dispatcher,
+            currency_service,
+        );
 
     let mut rx = bus.subscribe();
     use_case
@@ -820,7 +823,7 @@ async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced()
         SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
     };
     use folioneer_lib::core::event_bus::{Event, UnpricedAsset};
-    use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 
     struct NoDataProvider;
     #[async_trait::async_trait]
@@ -891,13 +894,14 @@ async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced()
         Arc::clone(&bus),
         Arc::new(|| chrono::Local::now().date_naive()),
     ));
-    let use_case = folioneer_lib::use_cases::asset_price_fetch::AssetPriceFetchUseCase::new(
-        account_service.clone(),
-        asset_service.clone(),
-        Arc::new(folioneer_lib::use_cases::asset_price_fetch::FetchGuard::new()),
-        dispatcher,
-        currency_service,
-    );
+    let use_case =
+        folioneer_lib::use_cases::market_data::asset_price_fetch::AssetPriceFetchUseCase::new(
+            account_service.clone(),
+            asset_service.clone(),
+            Arc::new(folioneer_lib::use_cases::market_data::asset_price_fetch::FetchGuard::new()),
+            dispatcher,
+            currency_service,
+        );
 
     let mut rx = bus.subscribe();
     use_case
@@ -941,7 +945,7 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
         SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
     };
     use folioneer_lib::core::event_bus::{Event, UnpricedAsset};
-    use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 
     struct OkProvider;
     #[async_trait::async_trait]
@@ -1014,13 +1018,14 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
         Arc::clone(&bus),
         Arc::new(|| chrono::Local::now().date_naive()),
     ));
-    let use_case = folioneer_lib::use_cases::asset_price_fetch::AssetPriceFetchUseCase::new(
-        account_service.clone(),
-        asset_service.clone(),
-        Arc::new(folioneer_lib::use_cases::asset_price_fetch::FetchGuard::new()),
-        dispatcher,
-        currency_service,
-    );
+    let use_case =
+        folioneer_lib::use_cases::market_data::asset_price_fetch::AssetPriceFetchUseCase::new(
+            account_service.clone(),
+            asset_service.clone(),
+            Arc::new(folioneer_lib::use_cases::market_data::asset_price_fetch::FetchGuard::new()),
+            dispatcher,
+            currency_service,
+        );
 
     let mut rx = bus.subscribe();
     use_case
@@ -1060,7 +1065,7 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
         SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
     };
     use folioneer_lib::core::event_bus::{Event, UnpricedAsset};
-    use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 
     // Provider: succeeds for the first symbol queried, fails for the second.
     // Errors deterministically for one symbol so the ok/err split is independent of
@@ -1160,13 +1165,14 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
         Arc::clone(&bus),
         Arc::new(|| chrono::Local::now().date_naive()),
     ));
-    let use_case = folioneer_lib::use_cases::asset_price_fetch::AssetPriceFetchUseCase::new(
-        account_service.clone(),
-        asset_service.clone(),
-        Arc::new(folioneer_lib::use_cases::asset_price_fetch::FetchGuard::new()),
-        dispatcher,
-        currency_service,
-    );
+    let use_case =
+        folioneer_lib::use_cases::market_data::asset_price_fetch::AssetPriceFetchUseCase::new(
+            account_service.clone(),
+            asset_service.clone(),
+            Arc::new(folioneer_lib::use_cases::market_data::asset_price_fetch::FetchGuard::new()),
+            dispatcher,
+            currency_service,
+        );
 
     let mut rx = bus.subscribe();
     use_case
@@ -1224,7 +1230,7 @@ async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
         AssetClass, AssetService, CreateAssetDTO, PriceProvider, SqliteAssetCategoryRepository,
         SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
     };
-    use folioneer_lib::use_cases::asset_price_fetch::{
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::{
         FetchAccountAssetPricesError, FetchPriceTask,
     };
 
@@ -1298,20 +1304,21 @@ async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
         Box::new(folioneer_lib::context::currency::SqliteCurrencyRateRepository::new(pool.clone())),
     ));
     let dispatcher = Arc::new(
-        folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher::new(
+        folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher::new(
             Arc::new(NoDataProvider),
             Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
             Arc::clone(&bus),
             Arc::new(|| chrono::Local::now().date_naive()),
         ),
     );
-    let use_case = folioneer_lib::use_cases::asset_price_fetch::AssetPriceFetchUseCase::new(
-        account_service.clone(),
-        asset_service.clone(),
-        Arc::new(folioneer_lib::use_cases::asset_price_fetch::FetchGuard::new()),
-        dispatcher,
-        currency_service,
-    );
+    let use_case =
+        folioneer_lib::use_cases::market_data::asset_price_fetch::AssetPriceFetchUseCase::new(
+            account_service.clone(),
+            asset_service.clone(),
+            Arc::new(folioneer_lib::use_cases::market_data::asset_price_fetch::FetchGuard::new()),
+            dispatcher,
+            currency_service,
+        );
 
     // The locked asset is excluded from scope upstream: the task is rejected with
     // NoFetchableHoldings, and no AssetPriceFetchCompleted is published.
@@ -1335,8 +1342,8 @@ async fn a_price_fetch_leaves_exchange_rates_alone() {
     use folioneer_lib::context::asset::{
         AssetClass, CreateAssetDTO, PriceProvider, SYSTEM_CATEGORY_ID,
     };
-    use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
-    use folioneer_lib::use_cases::asset_price_fetch::FetchTrigger;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
+    use folioneer_lib::use_cases::market_data::asset_price_fetch::FetchTrigger;
 
     struct PricedProvider;
     #[async_trait::async_trait]

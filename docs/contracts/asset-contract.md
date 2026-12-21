@@ -74,7 +74,7 @@
 
 ### Price History Backfill
 
-> `backfill_holding_price_history` is implemented in `use_cases/price_history_backfill/`. It fills the dates of one holding's held period (MKT-191) that carry no recorded price with the provider's daily closes, and never overwrites a recorded price (MKT-192). Every window is fetched before anything is written, so a provider failure writes nothing (MKT-195).
+> `backfill_holding_price_history` is implemented in `use_cases/market_data/price_history_backfill/`. It fills the dates of one holding's held period (MKT-191) that carry no recorded price with the provider's daily closes, and never overwrites a recorded price (MKT-192). Every window is fetched before anything is written, so a provider failure writes nothing (MKT-195).
 
 | Command                          | Args                                   | Return                        | Errors                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------- | -------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,13 +82,13 @@
 
 ### Price Freshness
 
-> `get_price_freshness` is implemented in `use_cases/price_freshness/`. It reads the newest price date among the assets held in any account of the profile in use (MKT-200, PFL-050) and the moment this installation last fetched prices, kept on this computer (MKT-201).
+> `get_price_freshness` is implemented in `use_cases/market_data/price_freshness/`. It reads the newest price date among the assets held in any account of the profile in use (MKT-200, PFL-050) and the moment this installation last fetched prices, kept on this computer (MKT-201).
 
 | Command               | Args | Return           | Errors          |
 | --------------------- | ---- | ---------------- | --------------- |
 | `get_price_freshness` | —    | `PriceFreshness` | `DatabaseError` |
 
-> `get_price_fetch_failures` is implemented in `use_cases/price_fetch_failures/`. It reads, for each asset, why this installation's last fetch could not price it — kept on this computer — leaving out the assets whose price is typed by hand (MKT-220, MKT-221).
+> `get_price_fetch_failures` is implemented in `use_cases/market_data/price_fetch_failures/`. It reads, for each asset, why this installation's last fetch could not price it — kept on this computer — leaving out the assets whose price is typed by hand (MKT-220, MKT-221).
 
 | Command                    | Args | Return                   | Errors          |
 | -------------------------- | ---- | ------------------------ | --------------- |
@@ -96,11 +96,11 @@
 
 ### Capabilities
 
-> `get_capabilities` is implemented in `use_cases/capabilities/`. It returns whether an External provider is chosen on this computer (MKT-211), and the distribution channel the build belongs to (UPD-030). Infallible — both values exist before any window opens. The interface asks again after the choice changes.
+> `get_capabilities` is implemented in `use_cases/market_data/capabilities/`. It returns whether an External provider is chosen on this computer (MKT-211), and the distribution channel the build belongs to (UPD-030). Infallible — both values exist before any window opens. The interface asks again after the choice changes.
 >
 > With none, `fetch_all_asset_prices`, `fetch_account_asset_prices` and `backfill_holding_price_history` are refused with `NoExternalProvider` before any work is done (MKT-210): nothing is fetched or written. The interface never calls them then (MKT-212).
 >
-> `get_price_provider_choice` and `set_price_provider_choice` are implemented in `use_cases/price_provider_choice/` (MKT-214). `chosen` is the id of a provider the build offers, or null for none; the answer also lists the ids on offer. A new choice holds at once and the scheduled fetch follows it (SPF-070).
+> `get_price_provider_choice` and `set_price_provider_choice` are implemented in `use_cases/market_data/price_provider_choice/` (MKT-214). `chosen` is the id of a provider the build offers, or null for none; the answer also lists the ids on offer. A new choice holds at once and the scheduled fetch follows it (SPF-070).
 
 | Command                     | Args                     | Return                | Errors                         |
 | --------------------------- | ------------------------ | --------------------- | ------------------------------ |
@@ -110,7 +110,7 @@
 
 ### Web Lookup
 
-> `lookup_asset` is implemented in `use_cases/asset_web_lookup/` — it reads from an external web
+> `lookup_asset` is implemented in `use_cases/market_data/asset_web_lookup/` — it reads from an external web
 > API and returns transient value objects; it does not persist anything. Owned here as the asset
 > aggregate is the primary subject. The frontend selects which path to invoke via the explicit
 > `mode` parameter (WEB-014); the backend does not infer it from the query shape.
@@ -409,6 +409,7 @@ struct AssetClassDefault {
 
 ## Changelog
 
+- 2026-12-21 — #1265: the price and rate use cases sit under `use_cases/market_data/`; the paths of their notes follow. No signature changed.
 - 2026-12-13 — #1031 (UPD-030): the public build belongs to the alpha; `distribution_channel` is `None` only for a build of no channel. No signature changed.
 - 2026-12-12 — #1080: the rules of multi-device sync leave this contract. No signature changed.
 - 2026-12-12 — #1077: sync leaves the window — the `SyncCompleted` event is removed.

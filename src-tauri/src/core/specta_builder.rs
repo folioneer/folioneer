@@ -5,10 +5,14 @@ use crate::{
     demo,
     use_cases::{
         account_creation, account_deletion, account_details, account_fee, account_performance,
-        account_summary, archive_asset, asset_price_fetch, asset_web_lookup, backup, capabilities,
-        csv_import, data_export, delete_asset, fee_generation, first_steps, global_performance,
-        price_fetch_failures, price_freshness, price_history_backfill, price_provider_choice,
-        problem_report, rate_history_backfill, rate_refresh, scheduled_fetch, share_exchange,
+        account_summary, archive_asset, backup, csv_import, data_export, delete_asset,
+        fee_generation, first_steps, global_performance,
+        market_data::{
+            asset_price_fetch, asset_web_lookup, capabilities, price_fetch_failures,
+            price_freshness, price_history_backfill, price_provider_choice, rate_history_backfill,
+            rate_refresh, scheduled_fetch,
+        },
+        problem_report, share_exchange,
         transaction::{cash, holding_transaction, management_fee},
         transfer, update_checker,
     },
@@ -167,8 +171,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<rate_history_backfill::RateHistoryBackfillError>()
         .typ::<rate_refresh::RateRefreshError>()
         .typ::<price_fetch_failures::PriceFetchFailuresError>()
-        .typ::<crate::use_cases::shared::price_fetch_failures::PriceFetchFailure>()
-        .typ::<crate::use_cases::shared::price_fetch_failures::PriceFetchFailureReason>()
+        .typ::<crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailure>()
+        .typ::<crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailureReason>()
         .typ::<first_steps::FirstSteps>()
         .typ::<price_freshness::PriceFreshness>()
         .typ::<price_freshness::PriceFreshnessError>()

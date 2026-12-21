@@ -13,8 +13,8 @@ use crate::shared::infrastructure::scheduler::platform_scheduler;
 
 use super::orchestrator::ScheduledFetchOrchestrator;
 use super::repository::SqliteScheduledFetchRepository;
-use crate::use_cases::shared::price_fetch_failures::SqlitePriceFetchFailureRepository;
-use crate::use_cases::shared::price_fetch_log::SqlitePriceFetchLogRepository;
+use crate::use_cases::market_data::shared::price_fetch_failures::SqlitePriceFetchFailureRepository;
+use crate::use_cases::market_data::shared::price_fetch_log::SqlitePriceFetchLogRepository;
 
 /// The external data sources the headless run fetches from, built by the composition
 /// root once logging is up so a client that cannot start is logged like any failure.

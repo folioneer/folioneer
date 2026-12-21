@@ -10,7 +10,7 @@ use crate::context::account::AccountServiceContract;
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::{CurrencyError, CurrencyService};
 use crate::core::logger::BACKEND;
-use crate::use_cases::shared::scope::holding_fx_pairs;
+use crate::use_cases::market_data::shared::scope::holding_fx_pairs;
 
 use super::error::RateHistoryBackfillError;
 

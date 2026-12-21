@@ -83,7 +83,7 @@
       "FE-3": ["src/features/shell/*"],
       "FE-17": ["src/features/design-system/*"],
       "FE-19": ["src/features/design-system/*"],
-      "BE-19": ["src-tauri/src/use_cases/scheduled_fetch/headless.rs"]
+      "BE-19": ["src-tauri/src/use_cases/market_data/scheduled_fetch/headless.rs"]
     }
   },
   "design-proposal": {
