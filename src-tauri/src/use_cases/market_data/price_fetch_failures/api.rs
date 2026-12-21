@@ -7,7 +7,7 @@ use tauri::State;
 
 use super::error::PriceFetchFailuresError;
 use super::orchestrator::PriceFetchFailuresUseCase;
-use crate::use_cases::shared::price_fetch_failures::PriceFetchFailure;
+use crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailure;
 
 /// Reads why this installation's last fetch could not price each asset (MKT-221).
 #[tauri::command]

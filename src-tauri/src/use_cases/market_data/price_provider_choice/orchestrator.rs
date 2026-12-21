@@ -5,7 +5,9 @@ use async_trait::async_trait;
 
 use super::error::PriceProviderChoiceError;
 use crate::core::logger::BACKEND;
-use crate::use_cases::shared::chosen_price_provider::{save_choice, ChosenPriceProvider};
+use crate::use_cases::market_data::shared::chosen_price_provider::{
+    save_choice, ChosenPriceProvider,
+};
 
 /// MKT-214 — the External provider chosen on this computer, and what the build offers.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
@@ -83,7 +85,7 @@ impl PriceProviderChoiceUseCase {
 mod tests {
     use super::*;
     use crate::context::asset::MockPriceProvider;
-    use crate::use_cases::shared::chosen_price_provider::{
+    use crate::use_cases::market_data::shared::chosen_price_provider::{
         choice_file, OfferedPriceProvider, PriceProviders,
     };
 

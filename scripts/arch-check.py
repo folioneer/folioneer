@@ -13,7 +13,7 @@ rules daneel's `arch-check.py` checks on each pull request (`Common rules`):
       test modules: no `repository` / `infrastructure` module path and no
       concrete implementation a context defines (`Sqlite…`, `Fs…`); repository
       traits and services are allowed (B24). A composition root that wires
-      the implementations (`use_cases/scheduled_fetch/headless.rs`) is exempt.
+      the implementations (`use_cases/market_data/scheduled_fetch/headless.rs`) is exempt.
       daneel's BE-19 sees only the types that implement a `…Repository` trait.
   A12 feature code makes no business decision (F32, ADR-027): no `validate*.ts`
       file, and no `.sort(` / `.filter(` outside a hook (`use*.ts`) or a presenter
@@ -115,7 +115,7 @@ def production_lines(path: Path):
 # --- rules -----------------------------------------------------------------
 
 
-A9_COMPOSITION_ROOTS = {"src-tauri/src/use_cases/scheduled_fetch/headless.rs"}
+A9_COMPOSITION_ROOTS = {"src-tauri/src/use_cases/market_data/scheduled_fetch/headless.rs"}
 
 
 def context_implementations() -> set[str]:

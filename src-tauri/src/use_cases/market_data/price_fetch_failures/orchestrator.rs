@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::error::PriceFetchFailuresError;
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
-use crate::use_cases::shared::price_fetch_failures::{
+use crate::use_cases::market_data::shared::price_fetch_failures::{
     PriceFetchFailure, PriceFetchFailureRepository,
 };
 
@@ -58,7 +58,7 @@ mod tests {
     use crate::context::asset::{
         Asset, AssetCategory, AssetClass, AssetKind, MockAssetServiceContract, SYSTEM_CATEGORY_ID,
     };
-    use crate::use_cases::shared::price_fetch_failures::{
+    use crate::use_cases::market_data::shared::price_fetch_failures::{
         MockPriceFetchFailureRepository, PriceFetchFailureReason,
     };
 

@@ -146,12 +146,16 @@ impl AssetPriceFetchUseCase {
     }
 
     /// Builds the auto-fetch scope via the shared builder (MKT-116/151
-    /// exclusions live in `use_cases::shared::scope`).
+    /// exclusions live in `use_cases::market_data::shared::scope`).
     async fn build_scope(
         &self,
         asset_ids: HashSet<String>,
     ) -> Result<(Vec<(Asset, String)>, HashMap<String, String>), AssetError> {
-        crate::use_cases::shared::scope::build_scope(self.asset_service.as_ref(), asset_ids).await
+        crate::use_cases::market_data::shared::scope::build_scope(
+            self.asset_service.as_ref(),
+            asset_ids,
+        )
+        .await
     }
 }
 

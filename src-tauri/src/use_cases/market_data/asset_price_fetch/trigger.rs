@@ -8,7 +8,7 @@ use serde::Deserialize;
 use specta::Type;
 
 /// PMV-015 — exactly two variants. The Scheduled fetch (SPF) owns its own
-/// sweep (`use_cases::scheduled_fetch::orchestrator`) and never reaches
+/// sweep (`use_cases::market_data::scheduled_fetch::orchestrator`) and never reaches
 /// `Dispatcher::spawn` or publishes `AssetPriceFetchCompleted`, so it needs no
 /// third variant here.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Deserialize, Type)]

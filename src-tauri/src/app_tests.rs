@@ -1,6 +1,8 @@
 use super::*;
 use crate::context::asset::MockPriceProvider;
-use crate::use_cases::shared::chosen_price_provider::{OfferedPriceProvider, PriceProviders};
+use crate::use_cases::market_data::shared::chosen_price_provider::{
+    OfferedPriceProvider, PriceProviders,
+};
 
 async fn parts() -> PriceFetchingParts {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
@@ -64,15 +66,15 @@ async fn with_no_provider_chosen_every_fetching_command_is_refused() {
     let app = managed(offering_one(None)).await;
     const REFUSED: &str = "NoExternalProvider";
 
-    let error = crate::use_cases::asset_price_fetch::fetch_all_asset_prices(
+    let error = crate::use_cases::market_data::asset_price_fetch::fetch_all_asset_prices(
         app.state(),
         app.state(),
-        crate::use_cases::asset_price_fetch::FetchTrigger::Manual,
+        crate::use_cases::market_data::asset_price_fetch::FetchTrigger::Manual,
     )
     .await
     .expect_err("refused");
     assert_eq!(code_of(error), REFUSED);
-    let error = crate::use_cases::asset_price_fetch::fetch_account_asset_prices(
+    let error = crate::use_cases::market_data::asset_price_fetch::fetch_account_asset_prices(
         app.state(),
         app.state(),
         "nobody".to_string(),
@@ -80,16 +82,17 @@ async fn with_no_provider_chosen_every_fetching_command_is_refused() {
     .await
     .expect_err("refused");
     assert_eq!(code_of(error), REFUSED);
-    let error = crate::use_cases::price_history_backfill::backfill_holding_price_history(
-        app.state(),
-        app.state(),
-        "nobody".to_string(),
-        "nothing".to_string(),
-    )
-    .await
-    .expect_err("refused");
+    let error =
+        crate::use_cases::market_data::price_history_backfill::backfill_holding_price_history(
+            app.state(),
+            app.state(),
+            "nobody".to_string(),
+            "nothing".to_string(),
+        )
+        .await
+        .expect_err("refused");
     assert_eq!(code_of(error), REFUSED);
-    let error = crate::use_cases::scheduled_fetch::configure_scheduled_fetch(
+    let error = crate::use_cases::market_data::scheduled_fetch::configure_scheduled_fetch(
         app.state(),
         app.state(),
         true,
@@ -98,10 +101,12 @@ async fn with_no_provider_chosen_every_fetching_command_is_refused() {
     .await
     .expect_err("refused");
     assert_eq!(code_of(error), REFUSED);
-    let error =
-        crate::use_cases::scheduled_fetch::get_scheduled_fetch_status(app.state(), app.state())
-            .await
-            .expect_err("refused");
+    let error = crate::use_cases::market_data::scheduled_fetch::get_scheduled_fetch_status(
+        app.state(),
+        app.state(),
+    )
+    .await
+    .expect_err("refused");
     assert_eq!(code_of(error), REFUSED);
 }
 
@@ -112,10 +117,12 @@ async fn the_capabilities_follow_the_choice() {
     let app = managed(Arc::clone(&chosen)).await;
     app.manage(Capabilities::of(false, None));
 
-    let answer = crate::use_cases::capabilities::get_capabilities(app.state(), app.state());
+    let answer =
+        crate::use_cases::market_data::capabilities::get_capabilities(app.state(), app.state());
     assert!(!answer.external_provider);
     chosen.choose(Some("first"));
-    let answer = crate::use_cases::capabilities::get_capabilities(app.state(), app.state());
+    let answer =
+        crate::use_cases::market_data::capabilities::get_capabilities(app.state(), app.state());
     assert!(answer.external_provider);
 }
 

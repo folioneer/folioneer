@@ -13,10 +13,10 @@ use crate::context::account::{AccountServiceContract, Holding};
 use crate::context::asset::{AssetClass, AssetPrice, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
+use crate::use_cases::market_data::shared::price_movement::PriceMovementBaseline;
 use crate::use_cases::shared::global_value::{
     account_global_value, AssetValuationFacts, ValuationSnapshot,
 };
-use crate::use_cases::shared::price_movement::PriceMovementBaseline;
 
 /// Captures the "before" snapshot at refresh start (PMV-020/021): every
 /// account's holdings, the prices and rates they carry right now, and each

@@ -7,10 +7,10 @@ use crate::context::account::AccountServiceContract;
 use crate::context::asset::{AssetServiceContract, PriceProvider};
 use crate::context::currency::CurrencyService;
 use crate::shared::infrastructure::scheduler::DailyFetchScheduler;
-use crate::use_cases::shared::price_fetch_failures::{
+use crate::use_cases::market_data::shared::price_fetch_failures::{
     PriceFetchFailureReason, PriceFetchFailureRepository,
 };
-use crate::use_cases::shared::price_fetch_log::PriceFetchLogRepository;
+use crate::use_cases::market_data::shared::price_fetch_log::PriceFetchLogRepository;
 use chrono::{NaiveDate, NaiveDateTime};
 use std::sync::Arc;
 
@@ -21,7 +21,7 @@ use super::repository::{
 };
 
 /// Injectable source of "now" so tests can fix the current wall-clock moment
-/// deterministically (mirrors `use_cases::asset_price_fetch::dispatcher::Clock`,
+/// deterministically (mirrors `use_cases::market_data::asset_price_fetch::dispatcher::Clock`,
 /// extended to a full timestamp — SPF-021's guard needs to know whether
 /// *today's* trigger time has already passed, not just the calendar date).
 pub type Clock = Arc<dyn Fn() -> NaiveDateTime + Send + Sync>;
@@ -393,7 +393,7 @@ impl ScheduledFetchOrchestrator {
                 asset_ids.insert(holding.asset_id);
             }
         }
-        let (scope, currency_by_asset) = match crate::use_cases::shared::scope::build_scope(
+        let (scope, currency_by_asset) = match super::super::shared::scope::build_scope(
             self.asset_service.as_ref(),
             asset_ids,
         )
@@ -405,8 +405,8 @@ impl ScheduledFetchOrchestrator {
                 return Err(());
             }
         };
-        let fx_pairs = crate::use_cases::shared::scope::with_reference_pairs(
-            crate::use_cases::shared::scope::build_fx_pairs(fx_inputs, &currency_by_asset),
+        let fx_pairs = super::super::shared::scope::with_reference_pairs(
+            super::super::shared::scope::build_fx_pairs(fx_inputs, &currency_by_asset),
             account_currencies.iter().map(String::as_str),
             &reference,
         );
@@ -610,7 +610,7 @@ mod tests {
     use crate::context::asset::{MockAssetServiceContract, MockPriceProvider};
     use crate::context::currency::{MockCurrencyPairRepository, MockCurrencyRateRepository};
     use crate::shared::infrastructure::scheduler::MockDailyFetchScheduler;
-    use crate::use_cases::shared::price_fetch_log::MockPriceFetchLogRepository;
+    use crate::use_cases::market_data::shared::price_fetch_log::MockPriceFetchLogRepository;
 
     // SPF-070 — a build without a provider removes the daily download a build that had
     // one left behind, so nothing wakes up to fetch what cannot be fetched.
@@ -1956,7 +1956,7 @@ mod tests {
     // no data (MKT-220).
     #[tokio::test]
     async fn spf_032a_a_week_without_a_price_skips_the_asset() {
-        use crate::use_cases::shared::price_fetch_failures::{
+        use crate::use_cases::market_data::shared::price_fetch_failures::{
             MockPriceFetchFailureRepository, PriceFetchFailureReason,
         };
         let mut failures = MockPriceFetchFailureRepository::new();
@@ -2038,7 +2038,7 @@ mod tests {
     // asset, once, after its last attempt.
     #[tokio::test(start_paused = true)]
     async fn mkt_220_a_run_records_why_each_asset_was_not_priced() {
-        use crate::use_cases::shared::price_fetch_failures::{
+        use crate::use_cases::market_data::shared::price_fetch_failures::{
             MockPriceFetchFailureRepository, PriceFetchFailureReason,
         };
         use std::sync::Mutex;

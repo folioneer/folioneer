@@ -17,10 +17,14 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::SideEffectEventBus;
-use folioneer_lib::use_cases::asset_price_fetch::dispatcher::Dispatcher;
-use folioneer_lib::use_cases::asset_price_fetch::{AssetPriceFetchUseCase, FetchGuard};
-use folioneer_lib::use_cases::price_freshness::{PriceFreshness, PriceFreshnessUseCase};
-use folioneer_lib::use_cases::shared::price_fetch_log::{
+use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
+use folioneer_lib::use_cases::market_data::asset_price_fetch::{
+    AssetPriceFetchUseCase, FetchGuard,
+};
+use folioneer_lib::use_cases::market_data::price_freshness::{
+    PriceFreshness, PriceFreshnessUseCase,
+};
+use folioneer_lib::use_cases::market_data::shared::price_fetch_log::{
     PriceFetchLogRepository, SqlitePriceFetchLogRepository,
 };
 use std::sync::Arc;

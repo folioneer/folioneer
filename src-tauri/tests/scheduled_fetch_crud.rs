@@ -18,7 +18,7 @@ use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
 use folioneer_lib::shared::infrastructure::scheduler::NoopScheduler;
-use folioneer_lib::use_cases::scheduled_fetch::{
+use folioneer_lib::use_cases::market_data::scheduled_fetch::{
     ScheduledFetchError, ScheduledFetchOrchestrator, SqliteScheduledFetchRepository,
 };
 use std::sync::Arc;

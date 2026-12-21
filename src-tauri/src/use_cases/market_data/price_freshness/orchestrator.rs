@@ -11,7 +11,7 @@ use super::error::PriceFreshnessError;
 use crate::context::account::AccountServiceContract;
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
-use crate::use_cases::shared::price_fetch_log::PriceFetchLogRepository;
+use crate::use_cases::market_data::shared::price_fetch_log::PriceFetchLogRepository;
 
 /// The two figures behind the header's price item (MKT-202).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -103,7 +103,7 @@ mod tests {
     use super::*;
     use crate::context::account::{Account, Holding, MockAccountServiceContract};
     use crate::context::asset::{AssetPrice, AssetPriceSource, MockAssetServiceContract};
-    use crate::use_cases::shared::price_fetch_log::MockPriceFetchLogRepository;
+    use crate::use_cases::market_data::shared::price_fetch_log::MockPriceFetchLogRepository;
 
     /// One account holding `held` (asset id, quantity); `prices` gives each asset's latest
     /// price date.
