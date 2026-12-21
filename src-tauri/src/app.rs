@@ -63,6 +63,7 @@ use crate::use_cases::shared::price_fetch_log::{
 };
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transfer::TransferUseCase;
 use crate::use_cases::update_checker;
 use crate::{extensions, AppState};
@@ -272,6 +273,9 @@ pub fn run() {
                 );
                 // CSH-022 / CSH-032 — the deposit and the withdrawal.
                 let cash_uc = CashUseCase::new(account_service.clone(), asset_service.clone());
+                // FEE-020 — a one-off management fee.
+                let management_fee_uc =
+                    ManagementFeeUseCase::new(account_service.clone(), asset_service.clone());
 
                 // IMP-020 — the mappers are files of the user data.
                 let account_import_service = Arc::new(AccountImportService::new(
@@ -323,6 +327,7 @@ pub fn run() {
                 app_handle.manage(account_creation_uc);
                 app_handle.manage(holding_transaction_uc);
                 app_handle.manage(cash_uc);
+                app_handle.manage(management_fee_uc);
                 app_handle.manage(transfer_uc);
                 app_handle.manage(account_fee_uc);
                 app_handle.manage(share_exchange_uc);

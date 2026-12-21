@@ -28,9 +28,10 @@ use crate::use_cases::shared::performance::LifetimeUnavailable;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
     decimal_to_micro, figures_as_text, Change, Correction, DividendAmount, FreeShares,
-    HoldingTransactionUseCase, InterestCredit, ManagementFee, PriceAt, RecordedBy, Recording,
-    StockSplit, Target, Trade, TradeAmount, TransactionsAsked, TypedTransaction, WriteOff,
+    HoldingTransactionUseCase, InterestCredit, PriceAt, RecordedBy, Recording, StockSplit, Target,
+    Trade, TradeAmount, TransactionsAsked, TypedTransaction, WriteOff,
 };
+use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::shared::code_of;
 use crate::use_cases::transfer::TransferUseCase;
 
@@ -49,6 +50,8 @@ mod cash_transfer;
 mod correction;
 /// AGT-063A / AGT-065D — a fraction sold for cash an agent records.
 mod fraction;
+/// AGT-066 — a management fee an agent records.
+mod management_fee;
 /// AGT-044 / AGT-049 — a recording an agent named, marked as its own.
 mod marked;
 /// AGT-090 — the replacement of four transactions the owner typed with a transfer.
@@ -159,6 +162,8 @@ pub struct AgentTools {
     recorder: Arc<HoldingTransactionUseCase>,
     /// AGT-060 — the deposit and the withdrawal.
     cash: Arc<CashUseCase>,
+    /// AGT-066 — a one-off management fee.
+    management_fee: Arc<ManagementFeeUseCase>,
     transfer: Arc<TransferUseCase>,
     /// AGT-065B — the window's share exchange.
     share_exchange: Arc<ShareExchangeUseCase>,
@@ -272,10 +277,11 @@ impl AgentTools {
                 self.record(granted, recording).await
             }
             "record_fraction" => self.record_fraction(granted, arguments).await,
-            "record_interest" | "record_management_fee" => {
+            "record_interest" => {
                 let recording = interest_or_fee(tool, arguments)?;
                 self.record(granted, recording).await
             }
+            "record_management_fee" => self.record_management_fee(granted, arguments).await,
             "record_transfer" => self.record_transfer(granted, arguments).await,
             "record_cash_transfer" => self.record_cash_transfer(granted, arguments).await,
             "record_share_exchange" => self.record_share_exchange(granted, arguments).await,
@@ -1414,7 +1420,7 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
     RECORDINGS.contains(&tool).then(read)
 }
 
-/// AGT-066 — interest or a management fee, read as its tool reads it; neither is previewed.
+/// AGT-066 — interest, read as its tool reads it; it is not previewed (the fee: `management_fee.rs`).
 fn interest_or_fee(tool: &str, arguments: &Value) -> Result<Recording, Refusal> {
     match tool {
         "record_interest" => {
@@ -1429,21 +1435,6 @@ fn interest_or_fee(tool: &str, arguments: &Value) -> Result<Recording, Refusal> 
                 date: optional_text(arguments, "date")?,
                 percent,
                 quantity,
-                note: note(arguments)?,
-            }))
-        }
-        "record_management_fee" => {
-            // AGT-066 — neither and both figures are refused by the window's rules (FEE-021).
-            let (percent, resulting_quantity) = (
-                figure(arguments, "percent")?,
-                quantity(arguments, "resulting_quantity")?,
-            );
-            Ok(Recording::ManagementFee(ManagementFee {
-                account: text(arguments, "account")?.to_string(),
-                asset: text(arguments, "asset")?.to_string(),
-                date: optional_text(arguments, "date")?,
-                percent,
-                resulting_quantity,
                 note: note(arguments)?,
             }))
         }

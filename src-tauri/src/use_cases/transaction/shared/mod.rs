@@ -7,6 +7,8 @@ mod agent_mark;
 mod cash_line;
 /// Cash Asset seeding helper (CSH-010).
 mod ensure_cash_asset;
+/// Whether an account holds an asset today.
+mod holding;
 /// The account and the asset named by what was typed (CLI-011).
 mod name_lookup;
 /// What a recording by name recorded.
@@ -19,6 +21,7 @@ mod told;
 pub use agent_mark::marked_by_agent;
 pub use cash_line::{ensure_account, ensure_cash_for, seed_cash_for};
 pub use ensure_cash_asset::ensure_cash_asset;
+pub use holding::holds;
 pub use name_lookup::{
     find_account_by_name, find_asset_by_name, find_by_name, NameLookupError, NamedTarget,
 };

@@ -5,5 +5,7 @@
 pub mod cash;
 /// Holding transaction: unified cross-BC orchestrators for buy/sell/correct/cancel/open (TRX, SEL, CSH).
 pub mod holding_transaction;
+/// Management fee: a one-off fee taken in units (FEE-020).
+pub mod management_fee;
 /// What the theme's use cases share.
 pub mod shared;

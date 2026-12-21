@@ -5,8 +5,7 @@ use crate::context::asset::AssetError;
 
 use super::error::{
     DividendError, DividendTask, FreeSharesError, FreeSharesTask, InterestError, InterestTask,
-    ManagementFeeError, ManagementFeeTask, OpenHoldingError, OpenHoldingTask, SplitError,
-    SplitTask, WriteOffError, WriteOffTask,
+    OpenHoldingError, OpenHoldingTask, SplitError, SplitTask, WriteOffError, WriteOffTask,
 };
 use crate::use_cases::transaction::shared::{code_of, refusal_from_account, Refusal};
 
@@ -76,25 +75,6 @@ pub(super) fn refusal_from_interest(error: &InterestError) -> Refusal {
                 }
                 InterestTask::AssetNotHeld => {
                     "nothing of this asset is held in the account".to_string()
-                }
-            },
-        },
-    }
-}
-
-/// AGT-066 — a rejection of a management fee keeps its code.
-pub(super) fn refusal_from_management_fee(error: &ManagementFeeError) -> Refusal {
-    match error {
-        ManagementFeeError::Account(error) => refusal_from_account(error),
-        ManagementFeeError::UseCase(task) => Refusal {
-            code: code_of(task),
-            message: match task {
-                ManagementFeeTask::AssetNotFound => "the asset no longer exists".to_string(),
-                ManagementFeeTask::AssetNotHeld => {
-                    "nothing of this asset is held in the account".to_string()
-                }
-                ManagementFeeTask::ManagementFeeOnCashAsset => {
-                    "a management fee cannot be taken from cash".to_string()
                 }
             },
         },

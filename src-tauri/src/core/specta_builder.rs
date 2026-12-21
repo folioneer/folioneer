@@ -9,7 +9,7 @@ use crate::{
         csv_import, data_export, delete_asset, fee_generation, first_steps, global_performance,
         price_fetch_failures, price_freshness, price_history_backfill, price_provider_choice,
         problem_report, rate_history_backfill, rate_refresh, scheduled_fetch, share_exchange,
-        transaction::{cash, holding_transaction},
+        transaction::{cash, holding_transaction, management_fee},
         transfer, update_checker,
     },
 };
@@ -89,9 +89,9 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<account::ThresholdDirection>()
         .typ::<account::UpsertHoldingNoteDTO>()
         .typ::<account::DeleteHoldingNoteDTO>()
-        .typ::<holding_transaction::ManagementFeeDTO>()
-        .typ::<holding_transaction::ManagementFeeError>()
-        .typ::<holding_transaction::ManagementFeeTask>()
+        .typ::<management_fee::ManagementFeeDTO>()
+        .typ::<management_fee::ManagementFeeError>()
+        .typ::<management_fee::ManagementFeeTask>()
         .typ::<fee_generation::FeeGenerationError>()
         // ----- currency BC (FXR) -----
         .typ::<currency::CurrencyPair>()
@@ -283,8 +283,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             share_exchange::correct_share_exchange,
             share_exchange::get_share_exchange,
             holding_transaction::record_split,
-            holding_transaction::record_management_fee,
-            holding_transaction::preview_management_fee,
+            management_fee::record_management_fee,
+            management_fee::preview_management_fee,
             holding_transaction::record_interest,
             fee_generation::apply_due_fee_deductions,
             account_details::get_account_details,
