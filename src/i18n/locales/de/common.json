@@ -1199,7 +1199,7 @@
     "type_trade_tax": "Transaktionssteuer",
     "type_not_imported": "Nicht importiert",
     "provider_label": "Anbieter",
-    "provider_placeholder": "Fortuneo PEA",
+    "provider_placeholder": "Mein Broker Depot",
     "saved": "Vorlage gespeichert.",
     "action_save": "Vorlage speichern",
     "action_preview": "Vorschau",
