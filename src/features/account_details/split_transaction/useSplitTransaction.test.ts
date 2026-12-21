@@ -178,6 +178,21 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
     },
   );
 
+  // #1200 / SPL-061 — a factor past a trillion (the core's AmountOutOfRange, SPL-011), or a
+  // split that would push the quantity or the average price past what can be held, is stated
+  // under the ratio in the split's own words.
+  it.each([
+    ["AmountOutOfRange", "split.error_factor_too_large"],
+    ["QuantityOutOfRange", "split.error_quantity_too_large"],
+    ["UnitPriceOutOfRange", "split.error_average_price_too_large"],
+  ])("states %s under the ratio, in the split's words (#1200)", async (code, key) => {
+    mockValidateStockSplitDraft.mockResolvedValue(problem(code));
+    const { result } = renderHook(() => useSplitTransaction(BASE_PROPS));
+    await waitFor(() => expect(result.current.ratioError).toEqual({ key }));
+    expect(result.current.error).toBeNull();
+    expect(result.current.isFormValid).toBe(false);
+  });
+
   // SPL-021 — a split the core says leaves nothing is stated, with its own message.
   it("states a split the core says leaves nothing", async () => {
     mockValidateStockSplitDraft.mockResolvedValue(problem("SplitCollapsesPosition"));

@@ -13,8 +13,8 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
-import { transferErrorToI18n } from "../shared/takeOutErrors";
 import type { TransferDestination } from "../shared/types";
+import { type CashTransferRefusal, cashTransferErrorToI18n } from "./presenter";
 
 /** A figure as typed: digits, an optional point and sign. */
 const FIGURE = /^[+-]?(\d+\.?\d*|\.\d+)$/;
@@ -75,7 +75,7 @@ export function useCashTransfer({
   onSubmitSuccess,
   editMode,
 }: UseCashTransferProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const showSnackbar = useSnackbar();
 
   const [formData, setFormData] = useState<CashTransferFormData>(() => ({
@@ -88,7 +88,7 @@ export function useCashTransfer({
   // A correction's filled rate counts as typed.
   const [rateTyped, setRateTyped] = useState(!!editMode);
   const [storedRate, setStoredRate] = useState<StoredCashRate>(editMode ? "typed" : "loading");
-  const [refusal, setRefusal] = useState<I18nMessage | null>(null);
+  const [refusal, setRefusal] = useState<CashTransferRefusal | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const destination = destinations.find((d) => d.id === formData.toAccountId) ?? null;
@@ -162,11 +162,12 @@ export function useCashTransfer({
     preview,
     logFailure,
   );
-  const problem = useMemo<I18nMessage | null>(() => {
-    if (check.failed) return CHECK_FAILED;
+  const problem = useMemo<CashTransferRefusal | null>(() => {
+    if (check.failed) return { message: CHECK_FAILED, onAmount: false };
     if (check.error === null) return null;
-    return transferErrorToI18n(check.error, "", formData.date, i18n.language).message;
-  }, [check.failed, check.error, formData.date, i18n.language]);
+    return cashTransferErrorToI18n(check.error);
+  }, [check.failed, check.error]);
+  const shown = refusal ?? problem;
 
   const handleChange = useCallback((field: keyof CashTransferFormData, value: string) => {
     if (field !== "note") setRefusal(null);
@@ -201,7 +202,7 @@ export function useCashTransfer({
             : await accountDetailsGateway.recordCashTransfer({ ...draft, note });
         if (result.status === "error") {
           logger.error("[useCashTransfer] cash transfer refused", { error: result.error });
-          setRefusal(transferErrorToI18n(result.error, "", draft.date, i18n.language).message);
+          setRefusal(cashTransferErrorToI18n(result.error));
           return;
         }
         if (!editMode) setLastOperationDate(accountId, draft.date);
@@ -211,17 +212,7 @@ export function useCashTransfer({
         setIsSubmitting(false);
       }
     },
-    [
-      draft,
-      check.data,
-      formData.note,
-      editMode,
-      accountId,
-      i18n.language,
-      showSnackbar,
-      t,
-      onSubmitSuccess,
-    ],
+    [draft, check.data, formData.note, editMode, accountId, showSnackbar, t, onSubmitSuccess],
   );
 
   return {
@@ -231,7 +222,9 @@ export function useCashTransfer({
     storedRate,
     /** What the core answered for the transfer as typed; null until it answers ok. */
     preview: check.data,
-    error: refusal ?? problem,
+    /** #1200 — a refusal of the amount, stated under it (TRF-071). */
+    amountError: shown?.onAmount ? shown.message : null,
+    error: shown && !shown.onAmount ? shown.message : null,
     isSubmitting,
     isFormValid: draft !== null && check.data !== null,
     handleChange,

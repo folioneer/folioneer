@@ -197,7 +197,7 @@ The reviewer-frontend lane flags any literal string passed to those props.
 
 1. **Gateway** returns `Result<T, *CommandError>` unchanged — no translation, no swallow, no `throw` (daneel's FE-8).
 2. **Hook** branches on `result.status`. For `error`, it MUST either (a) return the typed error as state for the component to render, OR (b) dispatch to a snackbar/toast store. Silently dropping the error branch — or coercing it to a stringified message — is forbidden.
-3. **Presenter** owns the typed-error → i18n-key mapping. The presenter (`shared/presenter.ts`) is a pure function that returns a key string (e.g. `"record_price.error.duplicate_date"`) — no `useTranslation`, no React, no runtime concerns. Trivially unit-testable. Components never inspect `error.code` directly. daneel's FE-10 fails on a presenter importing React or react-i18next.
+3. **Presenter** owns the typed-error → i18n-key mapping. The presenter (the `presenter.ts` of the form's folder) is a pure function that returns a key string (e.g. `"record_price.error.duplicate_date"`) — no `useTranslation`, no React, no runtime concerns. Trivially unit-testable. Components never inspect `error.code` directly. daneel's FE-10 fails on a presenter importing React or react-i18next. A form owns its messages: its own mapping and its own keys, even when another form says the same thing; only plain words (OK, Cancel, Accept) are shared. A `shared/` helper may build a sentence several forms state alike, each form still mapping its own codes (owner, 2026-12-20).
 4. **Component** owns the runtime translation. It calls `t(key)` via `useTranslation` to render the string, surfaced inline (form context) or via snackbar (action context). The component knows nothing about the error's domain shape.
 
 The presenter / component split mirrors the selector / view split in modern React: selectors return data, views handle runtime presentation. Mixing the two would couple the presenter to React's runtime and force tests to mock `useTranslation`.
@@ -221,7 +221,7 @@ function useRecordPrice() {
   return { submit, error };
 }
 
-// 3. Presenter — pure mapping, lives in shared/presenter.ts
+// 3. Presenter — pure mapping, lives in the form's presenter.ts
 export function presentRecordPriceError(e: RecordPriceError): string {
   switch (e.code) {
     case "DUPLICATE_DATE":

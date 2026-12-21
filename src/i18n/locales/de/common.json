@@ -1039,7 +1039,12 @@
     "held_line": "{{amount}} {{currency}} in {{account}}",
     "form_amount_label": "Betrag ({{currency}})",
     "summary": "Überträgt {{amount}} {{currency}} von {{from}} nach {{to}}. Es fließt kein Geld in das Portfolio hinein oder aus ihm heraus.",
-    "summary_converted": "Bucht {{amount}} {{currency}} aus {{from}} aus; {{to}} erhält {{received}} {{to_currency}} zum Kurs von {{rate}}. Es fließt kein Geld in das Portfolio hinein oder aus ihm heraus."
+    "summary_converted": "Bucht {{amount}} {{currency}} aus {{from}} aus; {{to}} erhält {{received}} {{to_currency}} zum Kurs von {{rate}}. Es fließt kein Geld in das Portfolio hinein oder aus ihm heraus.",
+    "error_amount_too_large": "Dieser Betrag ist zu groß.",
+    "error_same_account": "Wählen Sie ein anderes Konto für die Liquidität.",
+    "error_not_found": "Dieser Liquiditätsübertrag hat nicht mehr beide Seiten: Löschen Sie, was davon übrig ist.",
+    "error_rate_not_one": "Beide Konten haben dieselbe Währung: Der Kurs ist eins.",
+    "error_rate_missing": "Für dieses Datum ist kein Kurs {{from}} → {{to}} gespeichert: Geben Sie einen ein."
   },
   "interest": {
     "modal_title": "Zinsen erfassen",
@@ -1066,7 +1071,10 @@
     "form_price_label": "Kurs nach dem Split",
     "action_record": "Aktiensplit erfassen",
     "recorded": "Aktiensplit erfasst.",
-    "updated": "Aktiensplit aktualisiert."
+    "updated": "Aktiensplit aktualisiert.",
+    "error_factor_too_large": "Dieser Split ist zu groß: Er vervielfacht die Menge um mehr als eine Billion.",
+    "error_average_price_too_large": "Dieser Split würde den Durchschnittspreis über eine Billion bringen.",
+    "error_quantity_too_large": "Dieser Split würde die gehaltene Menge über das Erfassbare hinaus bringen."
   },
   "holding_note": {
     "modal_title": "Notiz zu {{asset}}",

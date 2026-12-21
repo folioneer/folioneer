@@ -15,12 +15,9 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
-import {
-  fractionRefusalToI18n,
-  splitErrorToI18n,
-  transactionDraftErrorToI18n,
-} from "../shared/recordingErrors";
+import { fractionRefusalToI18n, transactionDraftErrorToI18n } from "../shared/recordingErrors";
 import type { SplitTarget } from "../shared/types";
+import { splitErrorToI18n, splitRatioProblemToI18n } from "./presenter";
 import { useSplitFraction } from "./useSplitFraction";
 
 /** Edit-mode context (SPL-030): the split being corrected; the asset is immutable. */
@@ -66,7 +63,6 @@ function typedInteger(value: string): number | null {
   return /^\d+$/.test(value) ? Number(value) : null;
 }
 
-const SPLIT_SIZE_PROBLEMS = new Set(["SplitFactorNotPositive", "SplitFactorIsOne"]);
 const CHECK_FAILED: I18nMessage = { key: "error.Unknown" };
 
 export function useSplitTransaction({
@@ -129,14 +125,8 @@ export function useSplitTransaction({
   const check = useLatestCheck(draft, accountDetailsGateway.validateStockSplitDraft, logFailure);
   const problemCode = check.error?.code ?? null;
 
-  // SPL-011 — the factor must be strictly positive and different from ×1: the core says.
-  const ratioError = useMemo<I18nMessage | null>(
-    () =>
-      problemCode !== null && SPLIT_SIZE_PROBLEMS.has(problemCode)
-        ? { key: "transaction.error_validation_split_ratio" }
-        : null,
-    [problemCode],
-  );
+  // SPL-011 / SPL-061 — a problem with the ratio is stated under it: the core says.
+  const ratioError = useMemo(() => splitRatioProblemToI18n(problemCode), [problemCode]);
 
   // Any other problem — a date, a position not held then, a split that leaves nothing
   // (SPL-021), a check that could not run — is stated.

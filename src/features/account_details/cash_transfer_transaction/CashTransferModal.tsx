@@ -53,6 +53,7 @@ export function CashTransferModal({
     betweenCurrencies,
     storedRate,
     preview,
+    amountError,
     error,
     isSubmitting,
     isFormValid,
@@ -148,6 +149,7 @@ export function CashTransferModal({
           label={t("cash_transfer.form_amount_label", { currency: target.accountCurrency })}
           value={formData.amount}
           onValueChange={(v) => handleChange("amount", v)}
+          error={amountError ? t(amountError.key, amountError.vars) : undefined}
           required
         />
 
