@@ -40,10 +40,11 @@ shared/              gold shared code: domain/ (amount.rs, quantity.rs; name.rs,
                      infrastructure/ (app_directories, container, e2e_run, http, link_opener, scheduler/, uow,
                      window_lock)
 lib.rs               the crate root: modules, the headless entry, tracing — the application core
-app.rs               the Tauri shell (feature `app`, B46): wires services, use cases and dispatchers
-                     into the window; app/, its price-fetching paths and the demo's invoke guard;
-                     app_folders.rs, the folders of its run; refused_start.rs, a start whose portfolio
-                     could not be opened
+app/                 the Tauri shell (feature `app`, B46): run.rs wires services, use cases and
+                     dispatchers into the window; price_fetching.rs, its price-fetching paths;
+                     demo_guard.rs, the demo's invoke guard; beside it, app_folders.rs, the
+                     folders of its run, and refused_start.rs, a start whose portfolio could not
+                     be opened
 command_line/        the command line (CLI): an interface beside the shell, calling the same use cases without a window
 demo/                the demo (DEM, ADR-026): its dataset, its read-only database, the switch (`in_portfolio!`)
                      every read command goes through, and the guard listing what runs while it is open

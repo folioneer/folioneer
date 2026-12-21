@@ -1,29 +1,22 @@
-//! The Tauri shell: the composition root that wires services, use cases and
-//! dispatchers into the window, the command registry and the updater.
+//! The assembly of the window: the composition root that wires services, use cases
+//! and dispatchers into the window, the command registry and the updater.
 
 use crate::agent_connection::connections::AgentConnections;
 use crate::agent_connection::gate::AgentGate;
 use crate::agent_connection::restore::ServedAgents;
 use crate::agent_connection::tools::AgentTools;
 use crate::app_folders::create_app_dirs;
-use crate::context::account::AccountService;
 use crate::context::account_import::{
     built_in_presets, AccountImportService, FsImportMapperStore, SqliteMapperChoiceRepository,
 };
-use crate::context::asset::{
-    AssetPriceRepository, AssetService, PriceProvider, SqliteAssetPriceRepository,
-};
-use crate::context::currency::CurrencyService;
 use crate::core::event_bus::Event;
 use crate::core::{
     create_specta_builder, export_bindings, Database, PortfolioStore, SideEffectEventBus, BACKEND,
 };
-use crate::demo::guard::allowed_while_open;
 use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
 use crate::refused_start;
 use crate::shared::infrastructure::container::AppContainer;
 use crate::shared::infrastructure::picked_path::PickedPaths;
-use crate::shared::infrastructure::scheduler::platform_scheduler;
 use crate::shared::infrastructure::window_lock::WindowLock;
 use crate::use_cases::account_creation::AccountCreationUseCase;
 use crate::use_cases::account_deletion::AccountDeletionUseCase;
@@ -39,21 +32,12 @@ use crate::use_cases::delete_asset::DeleteAssetUseCase;
 use crate::use_cases::fee_generation::FeeGenerationOrchestrator;
 use crate::use_cases::first_steps::FirstStepsUseCase;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
-use crate::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher as PriceFetchDispatcher;
-use crate::use_cases::market_data::asset_price_fetch::{AssetPriceFetchUseCase, FetchGuard};
 use crate::use_cases::market_data::asset_web_lookup::AssetWebLookupUseCase;
 use crate::use_cases::market_data::capabilities::Capabilities;
 use crate::use_cases::market_data::price_fetch_failures::PriceFetchFailuresUseCase;
 use crate::use_cases::market_data::price_freshness::PriceFreshnessUseCase;
-use crate::use_cases::market_data::price_history_backfill::PriceHistoryBackfillUseCase;
-use crate::use_cases::market_data::price_provider_choice::{
-    FetchScheduleFollower, PriceProviderChoiceUseCase,
-};
 use crate::use_cases::market_data::rate_history_backfill::RateHistoryBackfillUseCase;
 use crate::use_cases::market_data::rate_refresh::RateRefreshUseCase;
-use crate::use_cases::market_data::scheduled_fetch::{
-    ScheduledFetchOrchestrator, SqliteScheduledFetchRepository,
-};
 use crate::use_cases::market_data::shared::chosen_price_provider::{
     choice_file, ChosenPriceProvider,
 };
@@ -71,17 +55,12 @@ use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transfer::TransferUseCase;
 use crate::use_cases::update_checker;
 use crate::{extensions, AppState};
-use std::{path::PathBuf, sync::Arc};
+use std::sync::Arc;
 use tauri::Manager;
 use tauri_specta::Event as _;
 
-/// The invoke guard of the demo (DEM-020 to DEM-023A).
-mod demo_guard;
-/// The price-fetching paths of the composition root (MKT-210, SPF-070).
-mod price_fetching;
-
-use demo_guard::refused_in_the_demo;
-use price_fetching::{manage_price_fetching, PriceFetchingParts};
+use super::demo_guard::refused_in_the_demo;
+use super::price_fetching::{manage_price_fetching, PriceFetchingParts};
 
 /// Entry point for the Tauri application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -492,7 +471,3 @@ pub fn run() {
 /// The data folder lock this window holds for as long as it runs (CLI-030).
 // Held only for its release when the window's process ends; never read.
 struct HeldWindowLock(#[allow(dead_code)] WindowLock);
-
-#[cfg(test)]
-#[path = "app_tests.rs"]
-mod tests;

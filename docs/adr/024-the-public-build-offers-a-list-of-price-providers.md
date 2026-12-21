@@ -30,4 +30,4 @@ Alternatives considered:
 ## Guard
 
 - **Reversal looks like**: a price provider that fetches without a choice on this computer, or a client constructed outside `extensions.rs`.
-- **Guard**: tests `the_public_build_offers_a_price_provider_off_by_default` (`src-tauri/src/extensions.rs`), `off_reaches_no_provider`, `only_the_chosen_provider_is_called` (`use_cases/market_data/shared/chosen_price_provider.rs`), `with_no_provider_chosen_every_fetching_command_is_refused` (`src-tauri/src/app.rs`).
+- **Guard**: tests `the_public_build_offers_a_price_provider_off_by_default` (`src-tauri/src/extensions.rs`), `off_reaches_no_provider`, `only_the_chosen_provider_is_called` (`use_cases/market_data/shared/chosen_price_provider.rs`), `with_no_provider_chosen_every_fetching_command_is_refused` (`src-tauri/src/app/price_fetching_tests.rs`).
