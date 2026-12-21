@@ -1,6 +1,6 @@
 import { decimalToNumber } from "@/lib/microUnits";
 import type { I18nMessage } from "@/ui/format/i18n";
-import { validateDate } from "./validateCashForm";
+import { validateDateFormat } from "./validateCashForm";
 
 /**
  * Validation helpers for the management-fee forms — the one-off deduction
@@ -38,8 +38,9 @@ export function validateScheduleRate(ratePercent: string): I18nMessage | null {
 }
 
 /**
- * FEE-032 — a schedule needs a valid rate strictly below 100 %, a valid start date, and (when present)
- * an end date that is valid and strictly after the start date. The first failing
+ * FEE-032 — a schedule needs a valid rate strictly below 100 %, a start date, and (when present)
+ * an end date strictly after the start date. FEE-032 bounds neither date: one to come is
+ * the usual end, and the backend accepts any date. The first failing
  * field wins so the modal surfaces one message at a time.
  */
 export function validateFeeSchedule(fields: {
@@ -49,10 +50,10 @@ export function validateFeeSchedule(fields: {
 }): I18nMessage | null {
   const rateErr = validateScheduleRate(fields.ratePercent);
   if (rateErr) return rateErr;
-  const startErr = validateDate(fields.startDate);
+  const startErr = validateDateFormat(fields.startDate);
   if (startErr) return startErr;
   if (fields.endDate.length > 0) {
-    const endErr = validateDate(fields.endDate);
+    const endErr = validateDateFormat(fields.endDate);
     if (endErr) return endErr;
     if (fields.endDate <= fields.startDate) return { key: "validation.end_date_before_start" };
   }

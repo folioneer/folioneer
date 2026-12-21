@@ -438,6 +438,27 @@ describe("useFeeSchedule (FEE-030/060/061/062)", () => {
     );
   });
 
+  it("saves a schedule whose end date is to come (#1281)", async () => {
+    mockGetFeeSchedule.mockResolvedValue({ status: "ok", data: null });
+    mockCreateFeeSchedule.mockResolvedValue({ status: "ok", data: EXISTING_SCHEDULE });
+    const { result } = renderHook(() => useFeeSchedule(BASE_PROPS));
+    await act(async () => {});
+
+    act(() => {
+      result.current.handleChange("ratePercent", "1.5");
+      result.current.handleChange("startDate", TODAY);
+      result.current.handleChange("endDate", "2999-12-31");
+    });
+
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+
+    expect(mockCreateFeeSchedule).toHaveBeenCalledWith(
+      expect.objectContaining({ end_date: "2999-12-31" }),
+    );
+  });
+
   // FEE-061 — active flag is sent to updateFeeSchedule
   it("passes active flag to updateFeeSchedule when toggled (FEE-061)", async () => {
     mockGetFeeSchedule.mockResolvedValue({ status: "ok", data: EXISTING_SCHEDULE });
