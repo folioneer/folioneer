@@ -1596,6 +1596,7 @@
     "summary_moved": "{{given}} {{givenReference}} given up at a cost of {{cost}} {{currency}} → {{received}} {{receivedReference}} received, keeping {{kept}} {{currency}}.",
     "summary_moved_nothing_realized": "{{given}} {{givenReference}} given up at a cost of {{cost}} {{currency}} → {{received}} {{receivedReference}} received, keeping {{kept}} {{currency}}. Nothing realized.",
     "summary_cash": "Cash credited {{cash}} {{currency}} takes {{share}} {{currency}} of the cost: {{realized}} {{currency}} realized.",
+    "error_assets_unread": "The assets could not be read: close the form and open it again.",
     "error_ArchivedAsset": "An asset of the exchange is archived: unarchive it to record the exchange.",
     "error_ShareExchangeOfCash": "Cash is not exchanged: choose a share or a fund.",
     "error_ShareExchangeSameAsset": "Choose another asset to receive.",
