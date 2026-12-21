@@ -1,8 +1,12 @@
 use super::*;
 use crate::context::asset::MockPriceProvider;
+use crate::shared::infrastructure::container::AppContainer;
+use crate::use_cases::market_data::capabilities::Capabilities;
 use crate::use_cases::market_data::shared::chosen_price_provider::{
     OfferedPriceProvider, PriceProviders,
 };
+use crate::use_cases::market_data::shared::price_fetch_failures::SqlitePriceFetchFailureRepository;
+use crate::use_cases::market_data::shared::price_fetch_log::SqlitePriceFetchLogRepository;
 
 async fn parts() -> PriceFetchingParts {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()

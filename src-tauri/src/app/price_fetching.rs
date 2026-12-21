@@ -1,7 +1,27 @@
 //! The price-fetching paths of the composition root: the three that fetch prices, all
 //! through the provider this computer chose (MKT-210, SPF-070).
 
-use super::*;
+use crate::context::account::AccountService;
+use crate::context::asset::{
+    AssetPriceRepository, AssetService, PriceProvider, SqliteAssetPriceRepository,
+};
+use crate::context::currency::CurrencyService;
+use crate::core::SideEffectEventBus;
+use crate::shared::infrastructure::scheduler::platform_scheduler;
+use crate::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher as PriceFetchDispatcher;
+use crate::use_cases::market_data::asset_price_fetch::{AssetPriceFetchUseCase, FetchGuard};
+use crate::use_cases::market_data::price_history_backfill::PriceHistoryBackfillUseCase;
+use crate::use_cases::market_data::price_provider_choice::{
+    FetchScheduleFollower, PriceProviderChoiceUseCase,
+};
+use crate::use_cases::market_data::scheduled_fetch::{
+    ScheduledFetchOrchestrator, SqliteScheduledFetchRepository,
+};
+use crate::use_cases::market_data::shared::chosen_price_provider::ChosenPriceProvider;
+use crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailureRepository;
+use crate::use_cases::market_data::shared::price_fetch_log::PriceFetchLogRepository;
+use std::{path::PathBuf, sync::Arc};
+use tauri::Manager;
 
 /// What the price-fetching paths of the composition root are built from.
 pub(super) struct PriceFetchingParts {
@@ -112,3 +132,7 @@ impl FetchScheduleFollower for ScheduleFollowsChoice {
         self.0.follow_provider(on).await;
     }
 }
+
+#[cfg(test)]
+#[path = "price_fetching_tests.rs"]
+mod tests;

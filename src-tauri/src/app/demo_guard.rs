@@ -1,7 +1,10 @@
 //! The invoke guard of the demo: which of the window's commands is refused while the demo
 //! is open (DEM-020 to DEM-023A).
 
-use super::*;
+use crate::demo::guard::allowed_while_open;
+use crate::demo::PortfolioSwitch;
+use std::sync::Arc;
+use tauri::Manager;
 
 /// DEM-020 to DEM-023A — whether the demo is open and `message`'s command may not run in it.
 pub(super) fn refused_in_the_demo(message: &tauri::ipc::InvokeMessage) -> bool {

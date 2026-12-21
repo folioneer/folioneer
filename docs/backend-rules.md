@@ -141,7 +141,7 @@ kind it removed, never a generic one followed by a specific one. A new event is 
 `core/event_bus/event.rs`, published after persistence, and subscribed in the feature hook that
 re-fetches.
 
-**B46** — Tauri lives only in the `app` feature (on by default): the `api.rs` adapters, `app.rs`
+**B46** — Tauri lives only in the `app` feature (on by default): the `api.rs` adapters, `app/run.rs`
 (the composition root of the window), the command registry, the logger's frontend command and the
 updater. Everything else — contexts, use cases, persistence, the headless entry — is the application
 core and builds without it (`cargo check --lib --no-default-features`), so any other adapter (the
