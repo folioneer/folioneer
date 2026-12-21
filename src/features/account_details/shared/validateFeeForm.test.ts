@@ -65,6 +65,13 @@ describe("validateFeeSchedule (FEE-032/045)", () => {
     });
   });
 
+  it("accepts a start and an end date to come, and an old start (#1281)", () => {
+    expect(
+      validateFeeSchedule({ ...valid, startDate: "2998-01-01", endDate: "2999-12-31" }),
+    ).toBeNull();
+    expect(validateFeeSchedule({ ...valid, startDate: "1850-01-01" })).toBeNull();
+  });
+
   it("rejects an end date on or before the start date", () => {
     expect(validateFeeSchedule({ ...valid, endDate: "2024-01-01" })).toEqual({
       key: "validation.end_date_before_start",
