@@ -25,6 +25,8 @@ mod named_listing;
 mod named_recording;
 /// The code and the sentence of a refusal of a recording by name (CLI-021, AGT-044).
 mod named_refusal;
+/// What a person asks recorded by name (CLI-011, AGT-044).
+mod named_request;
 /// The accounts a transfer names, and what a change of one takes (AGT-065A, AGT-065E).
 mod named_transfer;
 /// Cross-BC orchestrator (one struct, one method per operation).
@@ -45,9 +47,11 @@ pub use named_listing::{
 };
 pub use named_recording::{
     decimal, decimal_to_micro, AsShown, Change, ChangeAsked, Correction, CorrectionFields,
-    DividendAmount, FreeShares, InterestCredit, PriceAt, RecordedPrice, Recording,
-    SessionRecordings, SessionRemoval, StockSplit, Target, Trade, TradeAmount, TypedTransaction,
-    WriteOff,
+    RecordedPrice, SessionRecordings, SessionRemoval, TypedTransaction,
+};
+pub use named_request::{
+    DividendAmount, FreeShares, InterestCredit, PriceAt, Recording, StockSplit, Target, Trade,
+    TradeAmount, WriteOff,
 };
 pub use named_transfer::ensure_taken;
 pub use orchestrator::{
