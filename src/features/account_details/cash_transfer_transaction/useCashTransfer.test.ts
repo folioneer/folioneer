@@ -153,9 +153,7 @@ describe("useCashTransfer (window.md § cash-transfer-form)", () => {
     act(() => result.current.handleChange("amount", "1000"));
     await waitFor(() => expect(result.current.storedRate).toBe("none"));
     expect(result.current.formData.rate).toBe("");
-    await waitFor(() =>
-      expect(result.current.error?.key).toBe("transfer.error_TransferRateMissing"),
-    );
+    await waitFor(() => expect(result.current.error?.key).toBe("cash_transfer.error_rate_missing"));
     expect(mockPreview.mock.lastCall?.[0].exchange_rate).toBeNull();
     expect(result.current.isFormValid).toBe(false);
   });
@@ -193,6 +191,20 @@ describe("useCashTransfer (window.md § cash-transfer-form)", () => {
     expect(field === "date" ? sent.date : sent.amount_micros).toBe(
       field === "date" ? value : -5_000_000,
     );
+    expect(result.current.isFormValid).toBe(false);
+  });
+
+  // #1200 / TRF-071 — an amount past the cash line's limit is stated under the amount, as an
+  // amount.
+  it("states an amount too large under the amount (#1200)", async () => {
+    mockPreview.mockResolvedValue({ status: "error", error: { code: "QuantityOutOfRange" } });
+    const { result } = setup();
+    act(() => result.current.handleChange("toAccountId", "acc-savings"));
+    act(() => result.current.handleChange("amount", "9999999999999"));
+    await waitFor(() =>
+      expect(result.current.amountError).toEqual({ key: "cash_transfer.error_amount_too_large" }),
+    );
+    expect(result.current.error).toBeNull();
     expect(result.current.isFormValid).toBe(false);
   });
 
@@ -255,7 +267,7 @@ describe("useCashTransfer (window.md § cash-transfer-form)", () => {
     act(() => result.current.handleChange("amount", "250"));
     await waitFor(() => expect(result.current.isFormValid).toBe(true));
     await act(() => result.current.handleSubmit(fakeSubmit));
-    expect(result.current.error?.key).toBe("transfer.error_TransferToSameAccount");
+    expect(result.current.error?.key).toBe("cash_transfer.error_same_account");
     expect(onSubmitSuccess).not.toHaveBeenCalled();
     act(() => result.current.handleChange("note", "kept"));
     expect(result.current.error).not.toBeNull();

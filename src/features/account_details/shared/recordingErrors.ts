@@ -53,22 +53,6 @@ export function transactionDraftErrorToI18n(err: TransactionDraftError): I18nMes
 }
 
 /**
- * F27 — Maps the split error surfaces to an i18n key (SPL-011/012/021/030).
- * Covers both the create path (`SplitError`) and the edit path
- * (`AccountError`, via `correct_transaction`). Every reachable code resolves to
- * `error.{code}`; the two holding-internal codes that never reach the wire
- * (`NegativeQuantity`, `NegativeAveragePrice`) have no i18n key, so they fall
- * back to `error.Unknown`.
- */
-export function splitErrorToI18n(err: SplitError | AccountError): I18nMessage {
-  if (err.code === "ArchivedAccount") return archivedAccountToI18n(err);
-  if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
-    return { key: "error.Unknown" };
-  }
-  return { key: `error.${err.code}` };
-}
-
-/**
  * F27 — Maps the management-fee error surfaces to an i18n key (FEE-021/011/027).
  * Covers the one-off record path (`ManagementFeeError`, which folds the cross-BC
  * `AssetNotFound` / `AssetNotHeld` / `ManagementFeeOnCashAsset` checks together
@@ -100,11 +84,6 @@ export function holdingNoteErrorToI18n(err: AccountError): I18nMessage {
     return { key: "error.Unknown" };
   }
   return { key: `error.${err.code}` };
-}
-
-/** F27 — a Fraction recorded alone refused: an oversell says both quantities (FRA-011). */
-export function fractionErrorToI18n(err: AccountError): I18nMessage {
-  return fractionRefusalToI18n(err, splitErrorToI18n);
 }
 
 /** FRA-024 — a refusal of an operation with its Fraction: an oversell says both quantities. */

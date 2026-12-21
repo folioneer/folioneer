@@ -1039,7 +1039,12 @@
     "held_line": "{{amount}} {{currency}} dans {{account}}",
     "form_amount_label": "Montant ({{currency}})",
     "summary": "Transfère {{amount}} {{currency}} de {{from}} vers {{to}}. Aucun argent n'entre dans le portefeuille ni n'en sort.",
-    "summary_converted": "Sort {{amount}} {{currency}} de {{from}} ; {{to}} reçoit {{received}} {{to_currency}} au taux de {{rate}}. Aucun argent n'entre dans le portefeuille ni n'en sort."
+    "summary_converted": "Sort {{amount}} {{currency}} de {{from}} ; {{to}} reçoit {{received}} {{to_currency}} au taux de {{rate}}. Aucun argent n'entre dans le portefeuille ni n'en sort.",
+    "error_amount_too_large": "Ce montant est trop grand.",
+    "error_same_account": "Choisissez un autre compte vers lequel envoyer les liquidités.",
+    "error_not_found": "Ce transfert de liquidités n'a plus ses deux côtés : supprimez ce qu'il en reste.",
+    "error_rate_not_one": "Les deux comptes partagent une devise : le taux est un.",
+    "error_rate_missing": "Aucun taux {{from}} → {{to}} n'est enregistré pour cette date : saisissez-en un."
   },
   "interest": {
     "modal_title": "Enregistrer des intérêts",
@@ -1066,7 +1071,10 @@
     "form_price_label": "Prix post-division",
     "action_record": "Enregistrer la division",
     "recorded": "Division d'actions enregistrée.",
-    "updated": "Division d'actions modifiée."
+    "updated": "Division d'actions modifiée.",
+    "error_factor_too_large": "Cette division est trop grande : elle multiplie la quantité par plus de mille milliards.",
+    "error_average_price_too_large": "Cette division porterait le prix moyen au-delà de mille milliards.",
+    "error_quantity_too_large": "Cette division porterait la quantité détenue au-delà de ce qui peut être enregistré."
   },
   "holding_note": {
     "modal_title": "Note sur {{asset}}",

@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { transactionMutationErrorToI18n } from "@/features/transactions/shared/transactionErrors";
-import { formatQuantity } from "@/lib/microUnits";
 import { accountImportErrorToI18n } from "../account_import/presenter";
-import { splitMarkErrorToI18n } from "../split_transaction/presenter";
+import { splitErrorToI18n, splitMarkErrorToI18n } from "../split_transaction/presenter";
 import { dividendErrorToI18n, interestErrorToI18n } from "./incomeErrors";
 import {
-  fractionErrorToI18n,
   freeSharesErrorToI18n,
   holdingNoteErrorToI18n,
   managementFeeErrorToI18n,
-  splitErrorToI18n,
   transactionDraftErrorToI18n,
 } from "./recordingErrors";
 import {
@@ -187,20 +184,6 @@ describe("writeOffErrorToI18n", () => {
     ["AssetNotFound", "error.AssetNotFound"],
   ] as const)("%s shows below the form", (code, key) => {
     expect(refuse({ code })).toEqual({ message: { key }, onQuantity: false });
-  });
-});
-
-// FRA-011 / FRA-013A — a Fraction recorded alone refused: both quantities of an oversell,
-// else the refusal's own sentence.
-describe("fractionErrorToI18n", () => {
-  it("says both quantities of an oversell and names any other refusal", () => {
-    expect(fractionErrorToI18n({ code: "Oversell", available: "0.25", requested: "0.5" })).toEqual({
-      key: "error.Oversell",
-      vars: { available: formatQuantity("0.25", 6), requested: formatQuantity("0.5", 6) },
-    });
-    expect(fractionErrorToI18n({ code: "FractionOperationOfAnotherAsset" })).toEqual({
-      key: "error.FractionOperationOfAnotherAsset",
-    });
   });
 });
 

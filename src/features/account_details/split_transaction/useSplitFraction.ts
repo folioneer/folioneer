@@ -6,7 +6,8 @@ import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
 import { useFractionPart } from "../shared/fraction/useFractionPart";
 import { fractionHeldMessage, fractionSoldMessage } from "../shared/presenter";
-import { fractionRefusalToI18n, splitErrorToI18n } from "../shared/recordingErrors";
+import { fractionRefusalToI18n } from "../shared/recordingErrors";
+import { splitFractionErrorToI18n } from "./presenter";
 
 interface UseSplitFractionProps {
   accountId: string;
@@ -54,7 +55,7 @@ export function useSplitFraction({
     logFractionFailure,
   );
   const fractionRefusal = fractionCheck.error
-    ? fractionRefusalToI18n(fractionCheck.error, splitErrorToI18n)
+    ? fractionRefusalToI18n(fractionCheck.error, splitFractionErrorToI18n)
     : null;
 
   /** FRA-025 — the Fraction's summary lines, for the asset named `asset`. */

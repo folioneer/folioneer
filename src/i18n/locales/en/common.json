@@ -1039,7 +1039,12 @@
     "held_line": "{{amount}} {{currency}} in {{account}}",
     "form_amount_label": "Amount ({{currency}})",
     "summary": "Moves {{amount}} {{currency}} from {{from}} to {{to}}. No money enters or leaves the portfolio.",
-    "summary_converted": "Moves {{amount}} {{currency}} out of {{from}}; {{to}} receives {{received}} {{to_currency}} at {{rate}}. No money enters or leaves the portfolio."
+    "summary_converted": "Moves {{amount}} {{currency}} out of {{from}}; {{to}} receives {{received}} {{to_currency}} at {{rate}}. No money enters or leaves the portfolio.",
+    "error_amount_too_large": "This amount is too large.",
+    "error_same_account": "Choose another account to send the cash to.",
+    "error_not_found": "This cash transfer no longer has both its sides: delete what is left of it.",
+    "error_rate_not_one": "Both accounts share a currency: the rate is one.",
+    "error_rate_missing": "No {{from}} → {{to}} rate is stored for this date: type one."
   },
   "interest": {
     "modal_title": "Record interest",
@@ -1066,7 +1071,10 @@
     "form_price_label": "Post-split price",
     "action_record": "Record split",
     "recorded": "Stock split recorded.",
-    "updated": "Stock split updated."
+    "updated": "Stock split updated.",
+    "error_factor_too_large": "This split is too large: it multiplies the quantity by more than a trillion.",
+    "error_average_price_too_large": "This split would take the average price above a trillion.",
+    "error_quantity_too_large": "This split would take the quantity held beyond what can be recorded."
   },
   "holding_note": {
     "modal_title": "Note on {{asset}}",
