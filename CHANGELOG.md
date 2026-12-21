@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-21
+
+### Added
+
+- [transaction] the fees a bank takes from an account are recorded as account fees
+- [performance] the performance of an archived account ends at its last transaction
+- [account] an emptied account can be archived: its history is kept and nothing is recorded in it
+- [import] a deposit or withdrawal already recorded as a cash transfer is recognised
+- [fee] a fee schedule's form says what its annual rate takes each period and warns of a rate unusually low
+- [split] a split a price provider reports can be marked as handled in an account, and its warning shown again
+- [agent] an AI agent replaces a withdrawal and a deposit with the cash transfer they stand for
+- [agent] an AI agent records the cash for a fraction as part of the operation it names
+
+### Fixed
+
+- [price] an asset whose symbol cannot be found is listed among the prices not updated
+- [split] a figure too large is refused in the words of the split and cash transfer forms, under its field
+- [fee] a fee schedule can start or end on a date to come
+- [settings] the list of countries follows the portfolio's country as soon as it is chosen
+- [rate] the rate form waits for a date and a rate above zero, and tells a refusal beside its field
+- a double click on a confirmation sends its request once
+- the examples of accounts in English and German no longer name a French account or broker
+- a list of assets, a fee rate or the profiles that cannot be read is told instead of left blank
+- [split] the actions of an unrecorded split wrap in a narrow column instead of overflowing
+- the welcome screen says where your investments are stored, no longer that nothing is sent
+- [transaction] the full-page purchase form says why Save is disabled
+- [cash] an interest or a dividend refused for lack of cash says the balance available
+- in French, the links to the website open its French pages, whatever the browser's language
+- started from a terminal, Folioneer prints only its warnings and errors there
+- [agent] an AI agent that corrects a fraction's quantity no longer changes the cash it brought in
+- behind a proxy set in Windows, updates, prices and rates go through it
+
 ## [0.29.0] - 2026-12-14
 
 ### Added
