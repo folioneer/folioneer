@@ -8,6 +8,9 @@
 /// Tauri command handlers for transaction-recording operations.
 #[cfg(feature = "app")]
 mod api;
+/// What the window sends, read as the core takes it (TRX-024B).
+#[cfg(feature = "app")]
+mod dto_reading;
 /// Use-case-owned typed errors (composite + application leaf).
 mod error;
 /// What an agent and the command line's JSON read: figures as decimal text.

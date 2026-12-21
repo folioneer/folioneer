@@ -1,29 +1,22 @@
 // Allow unreachable lint as tauri::command and specta::specta macros generate false positives
 #![allow(clippy::unreachable)]
 
+use super::dto_reading::{first_line, read_quantity};
 use super::error::{DividendError, OpenHoldingError};
 use super::{
     DraftKind, HoldingTransactionUseCase, OpeningBalanceDraft, OpeningBalancePreview,
-    StockSplitDraft, StockSplitPreview, TransactionDraft, TransactionDraftError,
-    TransactionPreview,
+    StockSplitDraft, StockSplitPreview, TransactionDraftError, TransactionPreview,
 };
 use crate::context::account::{
-    AccountError, EnteredAmount, FractionEntry, FractionView, TransactionView, WriteOffReason,
+    AccountError, EnteredAmount, FractionView, TransactionView, WriteOffReason,
 };
 use crate::demo::PortfolioSwitch;
-use crate::shared::domain::quantity::{
-    read_scaled, stored_non_cash_quantity, stored_quantity, MONEY_DECIMALS,
-};
+use crate::shared::domain::quantity::stored_non_cash_quantity;
 pub use crate::use_cases::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;
 use tauri::State;
-
-/// TRX-024B — a quantity the window sent as decimal text, as stored.
-fn read_quantity(asset_id: &str, text: &str) -> Result<i64, AccountError> {
-    Ok(stored_quantity(asset_id, text)?)
-}
 
 // =============================================================================
 // Opening Balance — DTO + dedicated error
@@ -117,25 +110,6 @@ pub struct FractionDTO {
     pub operation_id: Option<String>,
     /// Optional user note.
     pub note: Option<String>,
-}
-
-impl FractionDTO {
-    /// The Fraction as the core takes it, its quantity read from its decimal text.
-    fn read(self) -> Result<(String, FractionEntry), AccountError> {
-        let quantity = read_quantity(&self.asset_id, &self.quantity)?;
-        Ok((
-            self.account_id,
-            FractionEntry {
-                asset_id: self.asset_id,
-                date: self.date,
-                quantity,
-                cash: self.cash,
-                operation_group_id: self.operation_group_id,
-                operation_id: self.operation_id,
-                note: self.note,
-            },
-        ))
-    }
 }
 
 /// Parameters for correcting an existing transaction.
@@ -449,16 +423,6 @@ pub async fn preview_free_shares_fraction(
     .map(Some)
 }
 
-/// The operation's line of a group recorded with its Fraction (FRA-024).
-fn first_line(
-    lines: &[crate::context::account::Transaction],
-) -> Result<TransactionView, AccountError> {
-    lines.first().map(TransactionView::from).ok_or_else(|| {
-        tracing::error!(target: crate::core::logger::BACKEND, "BUG: a group recorded without its operation's line");
-        AccountError::DatabaseError
-    })
-}
-
 // =============================================================================
 // Write-off — DTOs + commands (WOF-056)
 // =============================================================================
@@ -688,24 +652,6 @@ pub struct TransactionDraftDTO {
     pub entered: EnteredAmount,
     /// The transaction being corrected, if any.
     pub correcting: Option<String>,
-}
-
-impl TransactionDraftDTO {
-    fn into_draft(self) -> Result<TransactionDraft, AccountError> {
-        let quantity = match self.kind {
-            DraftKind::Dividend => read_scaled(&self.quantity, MONEY_DECIMALS)?,
-            DraftKind::Purchase | DraftKind::Sell => stored_non_cash_quantity(&self.quantity)?,
-        };
-        Ok(TransactionDraft {
-            kind: self.kind,
-            account_id: self.account_id,
-            asset_id: self.asset_id,
-            date: self.date,
-            quantity,
-            entered: self.entered,
-            correcting: self.correcting,
-        })
-    }
 }
 
 /// An opening balance draft as the window sends it: the quantity as decimal text (TRX-024B).
