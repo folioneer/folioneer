@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import atexit
 import os
+import signal
 import sys
 import time
 from datetime import datetime, timezone
@@ -75,11 +76,13 @@ def start(tool: str | None = None) -> None:
         leave(status)
 
     def report_noting_the_failure(*raised) -> None:
-        code[0] = 1
+        code[0] = 130 if raised[0] is KeyboardInterrupt else 1
         report(*raised)
 
     # atexit sees no exit code: it is noted on the two ways out a script has.
     sys.exit, sys.excepthook = exit_noting_the_code, report_noting_the_failure
+    # SIGTERM ends Python without atexit: turned into an exit.
+    signal.signal(signal.SIGTERM, lambda *_: exit_noting_the_code(143))
     atexit.register(lambda: record(name, time.monotonic() - started, result(code[0])))
 
 

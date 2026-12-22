@@ -125,7 +125,8 @@ requires the checks of `required-checks.json` of every update of `main`: `merge.
 `release.py` land through a pull request GitHub merges, and neither pushes to `main`.
 
 **The usage log.** The audit after a batch reads `logs/usage.log`: one line per run of
-a script or a recipe (time, tool, duration, result), written by `scripts/usage_log.py`.
+a script or a recipe (time, tool, duration, result), written by `scripts/usage_log.py`;
+an interrupted run's result is its signal's, `exit 130` or `exit 143`.
 The file is local, never committed, capped at 5 000 lines, and emptied once its figures
 are in the batch's audit. A new Python or shell script logs itself
 (`usage_log.start()` first thing in its `__main__` block, `. scripts/usage-log.sh` after
