@@ -5,8 +5,6 @@ mod api;
 mod domain;
 /// Flat BC error enum (`AccountError`).
 mod error;
-mod profile_scope;
-mod profile_service;
 /// Account repository implementations.
 mod repository;
 /// Account business logic service.
@@ -18,8 +16,6 @@ mod split_mark_service;
 pub use api::*;
 pub use domain::*;
 pub use error::AccountError;
-pub use profile_scope::{spawn_within_profile, within_profile};
-pub use profile_service::ProfileService;
 pub use repository::*;
 pub use service::*;
 pub use split_mark_service::SplitMarkService;

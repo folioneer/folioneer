@@ -8,7 +8,7 @@ use std::sync::Arc;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
-use crate::context::account::spawn_within_profile;
+use crate::context::profile::spawn_within_profile;
 
 tokio::task_local! {
     /// The call the current work serves.

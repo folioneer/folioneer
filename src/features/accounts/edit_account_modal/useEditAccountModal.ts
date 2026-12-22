@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Account, AccountError, Result } from "@/bindings";
+import type { Account, AccountError, ProfileMoveError, Result } from "@/bindings";
 import { logger } from "@/lib/logger";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountGateway } from "../gateway";
@@ -86,8 +86,8 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
   // form and Save free again.
   const run = async (
     what: string,
-    action: () => Promise<Result<Account, AccountError>>,
-    messageOf: (error: AccountError | null) => I18nMessage,
+    action: () => Promise<Result<Account, AccountError | ProfileMoveError>>,
+    messageOf: (error: AccountError | ProfileMoveError | null) => I18nMessage,
   ): Promise<boolean> => {
     setIsSubmitting(true);
     try {
@@ -106,7 +106,7 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
     }
     return false;
   };
-  const told = (error: AccountError | null) =>
+  const told = (error: AccountError | ProfileMoveError | null) =>
     error ? accountMutationErrorToI18n(error) : UNKNOWN_ERROR;
 
   const handleSubmit = async (e: React.FormEvent) => {

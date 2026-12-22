@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use super::ProfileMoveUseCase;
-use crate::context::account::{Account, AccountError};
+use super::{ProfileMoveError, ProfileMoveUseCase};
+use crate::context::account::Account;
 
 /// PFL-031 — moves an account into another profile with its whole history.
 #[tauri::command]
@@ -15,6 +15,6 @@ pub async fn move_account_to_profile(
     uc: State<'_, Arc<ProfileMoveUseCase>>,
     account_id: String,
     profile_id: String,
-) -> Result<Account, AccountError> {
+) -> Result<Account, ProfileMoveError> {
     uc.move_account(&account_id, &profile_id).await
 }

@@ -25,9 +25,11 @@ use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
+use folioneer_lib::context::profile::{ProfileService, SqliteProfileRepository};
 use folioneer_lib::core::cash::is_cash_asset;
 use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::SideEffectEventBus;
+use folioneer_lib::shared::infrastructure::container::ProfilesFromService;
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
 use folioneer_lib::use_cases::files::csv_import::{
     CsvImportError, CsvImportTask, CsvImportUseCase, ImportPreview, PreviewCounts, RowReason,
@@ -53,6 +55,7 @@ struct Ctx {
     asset_service: Arc<AssetService>,
     bus: Arc<SideEffectEventBus>,
     pool: sqlx::SqlitePool,
+    profiles: Arc<ProfileService>,
 }
 
 async fn build_ctx() -> Ctx {
@@ -66,13 +69,17 @@ async fn build_ctx() -> Ctx {
         .await
         .expect("migrations");
     let bus = Arc::new(SideEffectEventBus::new());
+    let profiles = Arc::new(ProfileService::new(Box::new(SqliteProfileRepository::new(
+        pool.clone(),
+    ))));
     let account_service = Arc::new(
         AccountService::new(
             Box::new(SqliteAccountRepository::new(pool.clone())),
             Box::new(SqliteHoldingRepository::new(pool.clone())),
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
-        .with_event_bus(Arc::clone(&bus)),
+        .with_event_bus(Arc::clone(&bus))
+        .with_profiles(Arc::new(ProfilesFromService(Arc::clone(&profiles)))),
     );
     let asset_service = Arc::new(
         AssetService::new(
@@ -97,6 +104,7 @@ async fn build_ctx() -> Ctx {
             Arc::new(SqliteTransactionManager::new(pool.clone())),
         ),
         mappers,
+        profiles,
         mappers_dir,
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
@@ -2304,12 +2312,10 @@ async fn imp_051a_a_corrected_added_deposit_stays_added() {
 // PFL-051A — an import into an account outside the profile in use is refused.
 #[tokio::test]
 async fn pfl_051a_an_import_outside_the_profile_in_use_is_refused() {
-    use folioneer_lib::context::account::{ProfileService, SqliteProfileRepository};
     let ctx = build_ctx().await;
     let account_id = account(&ctx, 0).await;
-    let profiles = ProfileService::new(Box::new(SqliteProfileRepository::new(ctx.pool.clone())));
-    let parent = profiles.create("Parent").await.expect("created").id;
-    profiles.choose(&parent).await.expect("chosen");
+    let parent = ctx.profiles.create("Parent").await.expect("created").id;
+    ctx.profiles.choose(&parent).await.expect("chosen");
     let file = picked(&ctx, &fixture("english_broker.csv"), false).await;
     let refused = ctx
         .import

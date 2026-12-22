@@ -11,7 +11,9 @@ import {
   type FetchAllAssetPricesError,
   type FetchTrigger,
   type ImpliedCostBasis,
+  type ProfileError,
   type ProfileList,
+  type ProfileMoveError,
   type Result,
   type UpdateAccountDTO,
   type WrapperLists,
@@ -71,7 +73,7 @@ export const accountGateway = {
   },
 
   // PFL-023 / PFL-012 — the profiles an account may belong to, and the profile in use.
-  async listProfiles(): Promise<Result<ProfileList, AccountError>> {
+  async listProfiles(): Promise<Result<ProfileList, ProfileError>> {
     return await commands.listProfiles();
   },
 
@@ -79,7 +81,7 @@ export const accountGateway = {
   async moveAccountToProfile(
     accountId: string,
     profileId: string,
-  ): Promise<Result<Account, AccountError>> {
+  ): Promise<Result<Account, ProfileMoveError>> {
     return await commands.moveAccountToProfile(accountId, profileId);
   },
 

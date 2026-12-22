@@ -561,22 +561,6 @@ impl AccountRepository for SqliteAccountRepository {
         .with_context(|| format!("Failed to read the accounts of transfer {}", transfer_id))?;
         Ok(rows)
     }
-
-    async fn profile_in_use(&self) -> Result<String> {
-        super::profile::profile_in_use(&self.pool).await
-    }
-
-    async fn profile_for_new_account(&self, given: Option<String>) -> Result<Option<String>> {
-        let row = match given {
-            Some(id) => sqlx::query!(r#"SELECT id AS "id!" FROM profiles WHERE id = ?"#, id)
-                .fetch_optional(&self.pool)
-                .await
-                .context("Failed to read the profile given")?
-                .map(|row| row.id),
-            None => Some(self.profile_in_use().await?),
-        };
-        Ok(row)
-    }
 }
 
 #[cfg(test)]

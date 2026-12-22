@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::{Pool, Sqlite};
 
-use crate::context::account::domain::{
+use crate::context::profile::domain::{
     Profile, ProfileRepository, ProfileSummary, DEFAULT_PROFILE_ID,
 };
 use crate::shared::domain::name::same_name;
@@ -21,27 +21,11 @@ impl SqliteProfileRepository {
     }
 }
 
-/// PFL-012 / PFL-014 — the profile in use, read on `pool`: the chosen one while it exists,
-/// the default profile otherwise. The one query both repositories of the context use.
-pub(super) async fn profile_in_use(pool: &Pool<Sqlite>) -> Result<String> {
-    let row = sqlx::query!(
-        r#"SELECT COALESCE(
-               (SELECT p.id FROM profiles p JOIN profile_in_use u ON u.profile_id = p.id),
-               ?) AS "id!: String""#,
-        DEFAULT_PROFILE_ID
-    )
-    .fetch_one(pool)
-    .await
-    .context("read the profile in use")?;
-    Ok(row.id)
-}
-
 #[async_trait]
 impl ProfileRepository for SqliteProfileRepository {
     async fn list(&self) -> Result<Vec<ProfileSummary>> {
-        // PFL-023 — archived accounts are counted apart; an account whose profile is gone
-        // counts in the
-        // default profile ('default-profile', DEFAULT_PROFILE_ID).
+        // PFL-023 — archived accounts are counted apart; an account whose profile is gone counts
+        // in the default profile ('default-profile', DEFAULT_PROFILE_ID).
         let rows = sqlx::query!(
             r#"SELECT p.id AS "id!", p.name, 
                       COUNT(a.id) FILTER (WHERE a.archived = 0) AS "account_count!: i64",
@@ -101,7 +85,17 @@ impl ProfileRepository for SqliteProfileRepository {
     }
 
     async fn in_use(&self) -> Result<String> {
-        profile_in_use(&self.pool).await
+        // PFL-014 — the chosen profile while it exists, the default one otherwise.
+        let row = sqlx::query!(
+            r#"SELECT COALESCE(
+               (SELECT p.id FROM profiles p JOIN profile_in_use u ON u.profile_id = p.id),
+               ?) AS "id!: String""#,
+            DEFAULT_PROFILE_ID
+        )
+        .fetch_one(&self.pool)
+        .await
+        .context("read the profile in use")?;
+        Ok(row.id)
     }
 
     async fn set_in_use(&self, id: &str) -> Result<()> {

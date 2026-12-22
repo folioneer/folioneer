@@ -17,7 +17,7 @@ This file is a **map** — where code lives and what each place holds. Rules liv
 
 ```
 context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, repository/, service.rs)
-                     currency/, account_import/ (gold layout: application/, domain/, infrastructure/) — each with
+                     currency/, account_import/, profile/ (gold layout: application/, domain/, infrastructure/) — each with
                      api.rs (its Tauri commands), error.rs, mod.rs (its public surface)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
@@ -39,7 +39,7 @@ core/                legacy shared bucket: db.rs, portfolio_copy.rs (the copy at
                      (the versions left, the failed update and the restore still to tell),
                      event_bus/ (Event enum), logger.rs, log_lines.rs (the log a problem report reads),
                      specta_builder.rs (the command registry), cash.rs
-shared/              gold shared code: domain/ (amount.rs, quantity.rs; name.rs, whether two names are one),
+shared/              gold shared code: domain/ (amount.rs, quantity.rs; name.rs, whether two names are one; profile_id.rs, the default profile's),
                      infrastructure/ (app_directories, container, e2e_run, http, link_opener, program_path, scheduler/, uow,
                      window_lock)
 lib.rs               the crate root: modules, the headless entry, tracing — the application core

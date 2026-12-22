@@ -3,12 +3,12 @@ use super::country::CostBasisMethod;
 use super::fee_schedule::FeeCatchUpPosition;
 use super::fraction::{FractionEntry, FractionPart, FractionView};
 use super::holding::{Holding, HoldingAsOfReconstruction, HoldingSnapshot, StockSplitPosition};
-use super::profile::default_profile_id;
 use super::transaction::{
     AgentRecording, EnteredAmount, Transaction, TransactionType, WriteOffReason,
 };
 use super::wrapper::{all_wrappers, country_well_formed, wrapper_known};
 use crate::context::account::error::AccountError;
+use crate::shared::domain::profile_id::default_profile_id;
 use crate::shared::domain::quantity::{quantity_text, QUANTITY_UNIT};
 use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::{anyhow, Result};
@@ -3086,12 +3086,6 @@ pub trait AccountRepository: Send + Sync {
     /// SHX entity — the account holding the parts of the share exchange `share_exchange_id`,
     /// or none.
     async fn share_exchange_account(&self, share_exchange_id: &str) -> Result<Option<String>>;
-
-    /// PFL-012 / PFL-014 — the identifier of the profile in use.
-    async fn profile_in_use(&self) -> Result<String>;
-    /// PFL-021 — the profile a new account goes into: `given` when it exists, the profile in use
-    /// when none is given (PFL-012, PFL-014); `None` for an unknown `given`.
-    async fn profile_for_new_account(&self, given: Option<String>) -> Result<Option<String>>;
 }
 
 #[cfg(test)]

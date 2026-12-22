@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use crate::context::account::{Account, AccountError, AccountServiceContract, ProfileService};
+use super::error::ProfileMoveError;
+use crate::context::account::{Account, AccountServiceContract};
+use crate::context::profile::ProfileService;
 
 /// PFL-031 — moves an account into an existing profile with its whole history.
 pub struct ProfileMoveUseCase {
@@ -21,9 +23,12 @@ impl ProfileMoveUseCase {
         &self,
         account_id: &str,
         profile_id: &str,
-    ) -> Result<Account, AccountError> {
+    ) -> Result<Account, ProfileMoveError> {
         self.accounts.ensure_not_archived(account_id).await?;
         self.profiles.existing(profile_id).await?;
-        self.accounts.move_to_profile(account_id, profile_id).await
+        Ok(self
+            .accounts
+            .move_to_profile(account_id, profile_id)
+            .await?)
     }
 }

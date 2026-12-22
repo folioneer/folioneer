@@ -1,4 +1,4 @@
-import type { AccountError, Profile } from "@/bindings";
+import type { Profile, ProfileError, ProfileOverviewError } from "@/bindings";
 import { microToFormatted } from "@/lib/microUnits";
 import type { I18nMessage } from "@/ui/format/i18n";
 
@@ -18,9 +18,9 @@ export function accountCountMessage(count: number): I18nMessage {
 }
 
 /**
- * F27 — a profile action's error (create, rename, remove, choose) as a message. Pure.
+ * F27 — a profile action's error (create, rename, remove, choose, read) as a message. Pure.
  */
-export function profileErrorToI18n(err: AccountError): I18nMessage {
+export function profileErrorToI18n(err: ProfileError | ProfileOverviewError): I18nMessage {
   switch (err.code) {
     case "ProfileNameEmpty":
     case "ProfileNameAlreadyExists":

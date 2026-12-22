@@ -4,14 +4,14 @@ use super::domain::{
     FeeCatchUpRepository, FeeSchedule, FeeScheduleRepository, FractionEntry, FractionPart,
     FractionView, Holding, HoldingLot, HoldingNote, HoldingNoteRepository, HoldingRepository,
     HoldingSnapshot, ImpliedCostBasis, JournalFilter, ManagementFeeRemoval, PortfolioCountrySource,
-    SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
+    ProfileSource, SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
     ThresholdDirection, Transaction, TransactionRepository, TransactionType, TransferView,
     WriteOffReason,
 };
 use super::error::AccountError;
-use crate::context::account::domain::default_profile_id;
 use crate::core::{logger::BACKEND, Event, SideEffectEventBus};
 use crate::shared::domain::name::same_name;
+use crate::shared::domain::profile_id::default_profile_id;
 use crate::shared::infrastructure::uow::UnitOfWork;
 use crate::use_cases::transaction::holding_transaction::OpenHoldingError;
 use async_trait::async_trait;
@@ -33,6 +33,8 @@ mod account_fee;
 mod cash_recording;
 /// TRF-070 to TRF-075 — a cash transfer between two accounts.
 mod cash_transfer;
+/// PFL — the profile in use, and the one a new account goes into.
+mod profile_access;
 /// IMP-036 — the rows of an imported file the account already holds.
 mod recorded_match;
 /// TRF-010 to TRF-062 — a transfer of an asset between two accounts.
@@ -50,6 +52,7 @@ pub struct AccountService {
     fee_catch_up_repo: Option<Box<dyn FeeCatchUpRepository>>,
     holding_note_repo: Option<Box<dyn HoldingNoteRepository>>,
     portfolio_country: Option<Arc<dyn PortfolioCountrySource>>,
+    profiles: Option<Arc<dyn ProfileSource>>,
 }
 
 /// ACC-041A — the portfolio's country of a service with no source attached (a test's): France,
@@ -310,6 +313,7 @@ impl AccountService {
             fee_catch_up_repo: None,
             holding_note_repo: None,
             portfolio_country: None,
+            profiles: None,
         }
     }
 
@@ -413,18 +417,6 @@ impl AccountService {
         let mut accounts = self.get_all().await?;
         accounts.retain(|account| account.profile_id == profile_id);
         Ok(accounts)
-    }
-
-    /// PFL-012 / PFL-014 — the identifier of the profile in use.
-    pub async fn profile_in_use(&self) -> StdResult<String, AccountError> {
-        // AGT-100 — work scoped to a profile (an AI agent's session) reads it as the one in use.
-        if let Some(profile_id) = super::profile_scope::scoped_profile() {
-            return Ok(profile_id);
-        }
-        self.account_repo.profile_in_use().await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "profile_in_use: repository failure");
-            AccountError::DatabaseError
-        })
     }
 
     /// PFL-051A — the account with this id, refused when unknown (`AccountNotFound`) or not
@@ -2568,30 +2560,6 @@ impl AccountService {
         })?;
         self.emit_account_updated();
         Ok(updated)
-    }
-
-    /// PFL-021 — the profile a new account goes into: `given` when it exists, the profile in
-    /// use otherwise; an unknown `given` is rejected.
-    pub async fn profile_for_new_account(
-        &self,
-        given: Option<String>,
-    ) -> StdResult<String, AccountError> {
-        // AGT-100 — work scoped to a profile creates its accounts there.
-        let given = given.or_else(super::profile_scope::scoped_profile);
-        let found = self
-            .account_repo
-            .profile_for_new_account(given.clone())
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "profile_for_new_account: repository failure");
-                AccountError::DatabaseError
-            })?;
-        match (found, given) {
-            (Some(profile_id), _) => Ok(profile_id),
-            (None, profile_id) => Err(AccountError::ProfileNotFound {
-                profile_id: profile_id.unwrap_or_default(),
-            }),
-        }
     }
 
     // -------------------------------------------------------------------------

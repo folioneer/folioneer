@@ -506,7 +506,7 @@ impl AgentConnections {
     #[cfg(test)]
     pub async fn ask(&self, client: &str) -> Option<Granted> {
         self.ask_in_profile(client, async {
-            Some(crate::context::account::default_profile_id())
+            Some(crate::shared::domain::profile_id::default_profile_id())
         })
         .await
     }

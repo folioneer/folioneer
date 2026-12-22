@@ -6,15 +6,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
-use crate::context::account::error::AccountError;
-
-/// PFL-011 — the default profile's identifier.
-pub const DEFAULT_PROFILE_ID: &str = "default-profile";
-
-/// `DEFAULT_PROFILE_ID`, owned.
-pub fn default_profile_id() -> String {
-    DEFAULT_PROFILE_ID.to_string()
-}
+use crate::context::profile::error::ProfileError;
+use crate::shared::domain::profile_id::DEFAULT_PROFILE_ID;
 
 /// PFL — a set of accounts, named or, for the default profile, not yet named.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -27,7 +20,7 @@ pub struct Profile {
 
 impl Profile {
     /// PFL-020 — a new profile with a trimmed name; an empty one is refused.
-    pub fn new(name: &str) -> Result<Self, AccountError> {
+    pub fn new(name: &str) -> Result<Self, ProfileError> {
         Ok(Self {
             id: Uuid::new_v4().to_string(),
             name: Some(Self::checked_name(name)?),
@@ -40,7 +33,7 @@ impl Profile {
     }
 
     /// PFL-030 — this profile under a new name, trimmed; an empty one is refused.
-    pub fn renamed(self, name: &str) -> Result<Self, AccountError> {
+    pub fn renamed(self, name: &str) -> Result<Self, ProfileError> {
         Ok(Self {
             name: Some(Self::checked_name(name)?),
             ..self
@@ -48,10 +41,10 @@ impl Profile {
     }
 
     /// PFL-020 / PFL-030 — a name trimmed, refused when empty.
-    pub fn checked_name(name: &str) -> Result<String, AccountError> {
+    pub fn checked_name(name: &str) -> Result<String, ProfileError> {
         let trimmed = name.trim();
         if trimmed.is_empty() {
-            return Err(AccountError::ProfileNameEmpty);
+            return Err(ProfileError::ProfileNameEmpty);
         }
         Ok(trimmed.to_string())
     }
@@ -121,51 +114,5 @@ pub trait ProfileRepository: Send + Sync {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // PFL-020 — a name is trimmed; an empty one is refused.
-    #[test]
-    fn a_name_is_trimmed_and_never_empty() {
-        assert_eq!(
-            Profile::new("  Parent ").expect("named").name.as_deref(),
-            Some("Parent")
-        );
-        assert!(matches!(
-            Profile::new("   "),
-            Err(AccountError::ProfileNameEmpty)
-        ));
-    }
-
-    // PFL-011 — the default profile is told apart by its identifier.
-    #[test]
-    fn the_default_profile_is_known_by_its_identifier() {
-        let default = Profile::restore(default_profile_id(), None);
-        assert!(default.is_default());
-        assert!(!Profile::new("Parent").expect("named").is_default());
-    }
-
-    // PFL-030 — a rename trims the name, keeps the identifier, and refuses an empty one.
-    #[test]
-    fn a_rename_trims_and_keeps_the_identifier() {
-        let default = Profile::restore(default_profile_id(), None);
-        let renamed = default.clone().renamed(" Me ").expect("renamed");
-        assert_eq!(renamed.id, default.id);
-        assert_eq!(renamed.name.as_deref(), Some("Me"));
-        assert!(matches!(
-            default.renamed(" "),
-            Err(AccountError::ProfileNameEmpty)
-        ));
-    }
-
-    // PFL-040 — only a profile holding no account, never the default one, may be removed.
-    #[test]
-    fn a_profile_is_removable_when_empty_and_not_the_default() {
-        let parent = Profile::new("Parent").expect("named");
-        assert!(ProfileSummary::new(parent.clone(), 0, 0).removable);
-        assert!(!ProfileSummary::new(parent.clone(), 2, 0).removable);
-        assert!(!ProfileSummary::new(parent, 0, 1).removable);
-        let default = Profile::restore(default_profile_id(), None);
-        assert!(!ProfileSummary::new(default, 0, 0).removable);
-    }
-}
+#[path = "profile_tests.rs"]
+mod tests;

@@ -16,6 +16,7 @@ import type {
   OfferedCopy,
   PriceFreshness,
   PriceFreshnessError,
+  ProfileError,
   ProfileList,
   RateHistoryBackfillError,
   ReferenceCurrency,
@@ -51,12 +52,12 @@ export function leaveDemo(): Promise<Result<null, DemoError>> {
 }
 
 // PFL-012 / PFL-023 — the header's profile chip reads the profiles and the one in use.
-export function listProfiles(): Promise<Result<ProfileList, AccountError>> {
+export function listProfiles(): Promise<Result<ProfileList, ProfileError>> {
   return commands.listProfiles();
 }
 
 // PFL-032 — another profile becomes the one in use.
-export function setProfileInUse(profileId: string): Promise<Result<null, AccountError>> {
+export function setProfileInUse(profileId: string): Promise<Result<null, ProfileError>> {
   return commands.setProfileInUse(profileId);
 }
 
