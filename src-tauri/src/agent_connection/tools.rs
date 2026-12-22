@@ -10,8 +10,8 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::context::account::{
-    within_profile, Account, AccountError, AccountServiceContract, AgentRecording, CostBasisMethod,
-    Transaction, TransactionType, TransactionView, WriteOffReason,
+    Account, AccountError, AccountServiceContract, AgentRecording, CostBasisMethod, Transaction,
+    TransactionType, TransactionView, WriteOffReason,
 };
 use crate::context::asset::{
     Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
@@ -59,6 +59,8 @@ mod management_fee;
 mod marked;
 /// AGT-090 — the replacement of four transactions the owner typed with a transfer.
 mod replacement;
+/// AGT-100 — the profile a session works in.
+mod session_profile;
 /// AGT-065B — a share exchange an agent records.
 mod share_exchange;
 /// AGT-065A — the transfer tool.
@@ -198,35 +200,6 @@ impl AgentTools {
             }),
             _ => Ok(()),
         }
-    }
-
-    /// AGT-100 — the profile in use as the owner allows a session: the one it works in; none
-    /// when it cannot be read (AGT-100A).
-    pub async fn profile_in_use(&self) -> Option<String> {
-        match self.account_service.profile_in_use().await {
-            Ok(profile_id) => Some(profile_id),
-            Err(error) => {
-                tracing::error!(target: BACKEND, err = ?error, "the profile in use of an allowed session could not be read");
-                None
-            }
-        }
-    }
-
-    /// AGT-040 / AGT-044 — runs `tool` for the session `granted` and returns its result, or
-    /// why it is refused. A refusal names only what the agent sent (AGT-042).
-    pub async fn call(
-        &self,
-        granted: &Granted,
-        tool: &str,
-        arguments: &Value,
-    ) -> Result<Value, Refusal> {
-        self.answers_now()?;
-        // AGT-100 — every tool runs in the profile the session was allowed in.
-        within_profile(
-            granted.profile_id.clone(),
-            self.call_in_profile(granted, tool, arguments),
-        )
-        .await
     }
 
     /// AGT-100 — `call`, within the session's profile.
