@@ -346,6 +346,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             price_provider_choice::set_price_provider_choice,
             agent_connection::api::get_agent_connection_state,
             agent_connection::api::set_agents_allowed,
+            agent_connection::api::get_agent_program_path,
             agent_connection::api::answer_agent_connection,
             agent_connection::api::answer_removal_request,
             agent_connection::api::answer_change_request,

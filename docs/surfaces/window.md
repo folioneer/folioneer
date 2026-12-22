@@ -245,6 +245,14 @@ No E2E screenshot yet: the General section of the Settings dialog.
 - Rules: FXR-129 to FXR-131, ACC-041A, ACC-041E; the countries in the account form's order
   (ACC-045).
 
+## settings-agents
+
+No E2E screenshot yet: the AI agents section of the Settings dialog. Once AI agents are allowed,
+it says how to connect each client, with this computer's path to Folioneer.
+
+- Mocks: #865 `865/` (one tab per client).
+- Rules: AGT-010, AGT-022, AGT-023.
+
 ## profiles
 
 No E2E screenshot yet: the profile switcher in the header and the profiles overview.

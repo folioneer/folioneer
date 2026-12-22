@@ -5,6 +5,7 @@
 //! the owner's setting, the answer to a connection request or to a removal request (AGT-081),
 //! the disconnect, and the removal of what a session recorded.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -19,6 +20,7 @@ use super::gate::{
     answer_change, answer_removal, answer_replacement, AgentGate, AnswerRefused, GateError,
 };
 use crate::core::BACKEND;
+use crate::shared::infrastructure::program_path::program_path;
 use crate::use_cases::transaction::holding_transaction::{
     HoldingTransactionUseCase, SessionRemoval,
 };
@@ -67,6 +69,9 @@ pub enum AgentConnectionError {
         /// The code the agent is given.
         reason: String,
     },
+    /// The system does not say where this program is; the cause is in the log.
+    #[error("The path of the program could not be read")]
+    ProgramPathUnknown,
     /// The portfolio could not be read or written; the cause is in the log.
     #[error("The portfolio could not be read or written")]
     DatabaseError,
@@ -157,6 +162,27 @@ pub fn state_of(gate: &AgentGate) -> AgentConnectionState {
 #[specta::specta]
 pub fn get_agent_connection_state(gate: State<'_, Arc<AgentGate>>) -> AgentConnectionState {
     state_of(&gate)
+}
+
+/// #865 — the file an AI agent client starts with `--mcp` to reach this application, for the
+/// settings to write in what the owner copies.
+#[tauri::command]
+#[specta::specta]
+pub fn get_agent_program_path() -> Result<String, AgentConnectionError> {
+    path_text(program_path())
+}
+
+/// The path as text: one the system does not say, or that is no text, is refused.
+fn path_text(path: anyhow::Result<PathBuf>) -> Result<String, AgentConnectionError> {
+    path.and_then(|path| {
+        path.into_os_string()
+            .into_string()
+            .map_err(|_| anyhow::anyhow!("the program's path is no text"))
+    })
+    .map_err(|error| {
+        tracing::error!(target: BACKEND, err = ?error, "the program's path could not be read");
+        AgentConnectionError::ProgramPathUnknown
+    })
 }
 
 /// AGT-022 — the owner allows or stops allowing agents to connect.
@@ -327,6 +353,32 @@ mod tests {
             })
             .expect("json"),
             json!({ "code": "TransactionNotChanged", "reason": "TransactionChanged" })
+        );
+    }
+
+    // #865 — the path is given as it is; one that cannot be written as text, or that the
+    // system does not say, is refused rather than altered.
+    #[test]
+    fn the_program_path_is_given_whole_or_refused() {
+        assert_eq!(
+            path_text(Ok(PathBuf::from("/opt/My apps/Folioneer.AppImage"))),
+            Ok("/opt/My apps/Folioneer.AppImage".to_string())
+        );
+        assert_eq!(
+            path_text(Err(anyhow::anyhow!("no such process"))),
+            Err(AgentConnectionError::ProgramPathUnknown)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_path_that_is_no_text_is_refused() {
+        use std::os::unix::ffi::OsStringExt;
+        let path = std::ffi::OsString::from_vec(b"/opt/\xff/folioneer".to_vec());
+
+        assert_eq!(
+            path_text(Ok(PathBuf::from(path))),
+            Err(AgentConnectionError::ProgramPathUnknown)
         );
     }
 }

@@ -1777,6 +1777,18 @@ async setAgentsAllowed(allowed: boolean) : Promise<Result<AgentConnectionState, 
 }
 },
 /**
+ * #865 — the file an AI agent client starts with `--mcp` to reach this application, for the
+ * settings to write in what the owner copies.
+ */
+async getAgentProgramPath() : Promise<Result<string, AgentConnectionError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_agent_program_path") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * AGT-032 — the owner's answer to a connection request.
  */
 async answerAgentConnection(requestId: number, allow: boolean) : Promise<Result<null, AgentConnectionError>> {
@@ -2717,6 +2729,10 @@ export type AgentConnectionError =
  * A yes replaced nothing (AGT-091): `reason` is the code the agent is given.
  */
 { code: "TransactionsNotReplaced"; reason: string } | 
+/**
+ * The system does not say where this program is; the cause is in the log.
+ */
+{ code: "ProgramPathUnknown" } | 
 /**
  * The portfolio could not be read or written; the cause is in the log.
  */
