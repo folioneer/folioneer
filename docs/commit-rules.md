@@ -102,7 +102,7 @@ Populate latestProcedureType and latestFund when creating procedures.
 Improves UX by reducing required data entry.
 ```
 
-**Pull Requests** provide context and VALIDATION (max 10 lines, include test results):
+**Pull Requests** provide context and VALIDATION (`loop.md` § 1, The PR):
 
 ```
 ## Summary
@@ -153,40 +153,11 @@ Commit types automatically determine version bumps following SemVer:
 
 Before committing, ensure:
 
-### 1. Tests Pass ✅
+### 1. The Checks Pass ✅
 
-```bash
-npm run test
-```
+`just harness` runs the linters and the tests of what changed; `just format` fixes the formatting. A failure is fixed before committing.
 
-All tests must pass. If a test fails, fix the issue before committing.
-
-### 2. Code Quality ✅
-
-Run the linters appropriate to your changes:
-
-**Frontend (JavaScript/TypeScript):**
-
-```bash
-npm run lint
-```
-
-Auto-fix issues when possible:
-
-```bash
-npm run lint:fix
-```
-
-**Backend (Rust):**
-
-```bash
-cd src-tauri
-cargo clippy -- -D warnings
-```
-
-Linter errors must be fixed before committing. Minor warnings can be acknowledged if documented.
-
-### 3. No Sensitive Data ✅
+### 2. No Sensitive Data ✅
 
 Never commit files containing:
 
@@ -195,93 +166,11 @@ Never commit files containing:
 - API tokens or secrets
 - Database passwords
 
-### 4. Logical Changes ✅
+### 3. Logical Changes ✅
 
 Each commit should represent a single logical change. If you're tempted to say "and" in your commit message, you might need multiple commits.
 
 The reverse holds too: one piece of work lands as **one** commit. A correction to a commit of the same pull request is not a commit of its own: use `git commit --fixup <sha>`. The hook and the pull-request check accept a `fixup!` title; the plugin refuses one that names nothing, as well as `squash!` and `amend!` commits, whose message no check has read.
-
-## Approval Requirement ✅
-
-**Always ask for approval before committing.** Do not commit changes without explicit user consent.
-
-## Commit Workflow
-
-### Using the Smart Commit Tool
-
-The easiest way to create a compliant commit:
-
-```bash
-/commit
-```
-
-This tool will:
-
-1. Show you what files have changed
-2. Check for sensitive files
-3. Run tests and linters
-4. Suggest an appropriate commit type
-5. Guide you through writing the message
-6. Create the commit with proper formatting
-
-### Manual Commit
-
-If you prefer to commit manually:
-
-```bash
-# 1. Check your changes
-git status
-
-# 2. Run quality checks
-npm run test
-npm run lint
-
-# 3. Stage your changes
-git add <files>
-
-# 4. Commit with proper format
-git commit -m "type: description"
-```
-
-## Examples
-
-### Adding a Feature
-
-```bash
-# 1. Implement feature and tests
-# 2. Run quality checks
-npm run test
-npm run lint
-
-# 3. Commit
-/commit
-# Select: feat
-# Message: "add asset price alarms"
-```
-
-### Fixing a Bug
-
-```bash
-# 1. Fix the issue and add test for regression
-# 2. Run quality checks
-npm run test
-npm run lint
-
-# 3. Commit
-/commit
-# Select: fix
-# Message: "handle null values in reimbursement calculator"
-```
-
-### Updating Documentation
-
-```bash
-# 1. Update README or docs
-# 2. Commit
-/commit
-# Select: docs
-# Message: "update database schema documentation"
-```
 
 ## Breaking Changes
 
@@ -328,20 +217,9 @@ These checks are enforced by the `commit-msg` hook, again on a pull request's co
 
 ## Troubleshooting
 
-### "Linter reported errors"
+### "A check failed"
 
-Fix the linting issues:
-
-```bash
-npm run lint:fix      # Auto-fix fixable issues
-cargo clippy -- -D warnings  # Check Rust code
-```
-
-Then commit again.
-
-### "Tests failed"
-
-See [Testing Strategy](test-rules.md) for debugging help.
+`just format` fixes the formatting; `just check` names what is left. For a test, see [Testing Strategy](test-rules.md).
 
 ### "Commit message too long"
 
@@ -349,11 +227,3 @@ The description after `: ` is over the ceiling of § Commit Format. Keep one sen
 
 - ❌ `feat(asset): add ability for users to search and filter assets by various criteria including name, date, status and category`
 - ✅ `feat(asset): search and filter the assets by name, date or status`
-
-### "Can't remember commit types"
-
-The `/commit` smart tool will suggest the right type based on your changes. Just run:
-
-```bash
-/commit
-```
