@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use folioneer_lib::core::{Database, PortfolioStore, SideEffectEventBus, StartFailure, WayBack};
 use folioneer_lib::shared::infrastructure::container::AppContainer;
-use folioneer_lib::use_cases::backup::{
+use folioneer_lib::use_cases::files::backup::{
     AgentsConnected, AgentsKeptOut, BackupError, BackupUseCase, KeptCopyOrigin, OfferedCopy,
     RestoreAtStartUseCase, RestoreSource,
 };

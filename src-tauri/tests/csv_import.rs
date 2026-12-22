@@ -29,7 +29,7 @@ use folioneer_lib::core::cash::is_cash_asset;
 use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
-use folioneer_lib::use_cases::csv_import::{
+use folioneer_lib::use_cases::files::csv_import::{
     CsvImportError, CsvImportTask, CsvImportUseCase, ImportPreview, PreviewCounts, RowReason,
     RowStatus,
 };

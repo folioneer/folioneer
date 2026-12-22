@@ -7,14 +7,10 @@
 pub mod account_fee;
 /// Account Performance: recompute-on-read per-period values and Simple Dietz metrics (PRF spec, ADR-013).
 pub mod account_performance;
-/// The whole portfolio saved to one file, and restored from one or from a kept copy (BAK spec).
-pub mod backup;
-/// CSV import: a broker's export read through an import mapper and previewed (IMP).
-pub mod csv_import;
-/// Data export: every account, asset, transaction and price as CSV or JSON (EXP).
-pub mod data_export;
 /// Fee generation: lazy catch-up management fee deduction across all active schedules (FEE-040+).
 pub mod fee_generation;
+/// The files theme: the portfolio brought in or out through a file (#1266).
+pub mod files;
 /// Global Performance: portfolio-wide performance aggregated in the reference currency (GPF spec).
 pub mod global_performance;
 /// Market data: the prices and the currency rates fetched from the providers, what they cover

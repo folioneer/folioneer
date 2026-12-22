@@ -5,7 +5,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::connections::AgentConnections;
-use crate::use_cases::backup::{AgentsConnected, AgentsKeptOut};
+use crate::use_cases::files::backup::{AgentsConnected, AgentsKeptOut};
 
 /// Lets agents ask to connect again once dropped, when they could before.
 struct KeptOut {
