@@ -11,7 +11,7 @@
 
 | Command          | Args | Return      | Errors                                                                                                                        |
 | ---------------- | ---- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `get_demo_state` | —    | `DemoState` | _(infallible — reads the portfolio's country and the switch; a country that cannot be read offers no demo: no rule — logged)_ |
+| `get_demo_state` | —    | `DemoState` | _(infallible — reads the portfolio's country and the switch; a country that cannot be read offers no demo: DEM-011 — logged)_ |
 | `open_demo`      | —    | `()`        | `NotAvailable` (DEM-011; also when the portfolio's country cannot be read), `AlreadyOpen` (DEM-019), `Unreadable` (DEM-019A)  |
 | `leave_demo`     | —    | `()`        | `NotOpen` (DEM-019)                                                                                                           |
 
@@ -27,8 +27,11 @@ computer alone (the guard's lists, `demo/guard.rs`). Refused: what records, corr
 (DEM-020), with the previews and draft checks that prepare it; a refresh or a backfill asked in
 the demo (DEM-021); an export, a backup saved or
 restored, with the pickers of their folder and file (DEM-022); the profile in use (DEM-023A); an AI agent's asks and
-sessions, answered or ended once the demo is left (DEM-032A). Still answered: this computer's
-settings — the External provider, the scheduled fetch, AI agents allowed (DEM-023,
+sessions, answered or ended once the demo is left (DEM-032A). Still answered: the demo's own
+commands, each with its own errors (`open_demo` answers `AlreadyOpen`, DEM-019), what this build
+and its start hold (`get_capabilities`, `get_supported_exchanges`, `get_startup_failure`), the
+computation of a fee's period rate (`get_period_fee_rate`, FEE-035), the log (`log_frontend`), this computer's
+settings — the External provider, the scheduled fetch, AI agents allowed, with the program an AI agent client starts (`get_agent_program_path`) (DEM-023,
 DEM-031) —, a fetch under the `Launch` trigger, which an External provider just chosen
 starts for the user's portfolio (MKT-218), the first steps, read from the user's portfolio
 (`get_first_steps`, FST-021), the copies kept on this computer (`get_kept_copies`, DEM-016), the restore made at a start
@@ -67,15 +70,26 @@ enum DemoRefusal {
 
 ## Events
 
-| Event        | Payload |
-| ------------ | ------- |
-| `DemoOpened` | —       |
-| `DemoLeft`   | —       |
+### Published
+
+| Event        | Payload | Published by                           |
+| ------------ | ------- | -------------------------------------- |
+| `DemoOpened` | —       | `open_demo`, once it is open (DEM-018) |
+| `DemoLeft`   | —       | `leave_demo`, once left (DEM-018)      |
+
+### Subscribed (frontend re-fetch triggers)
+
+| Event                     | Payload | Rule                                                                           |
+| ------------------------- | ------- | ------------------------------------------------------------------------------ |
+| `DemoOpened`              | —       | DEM-016 — the app store reads the demo's state and the whole portfolio again   |
+| `DemoLeft`                | —       | DEM-013 — the same, from the user's portfolio                                  |
+| `PortfolioCountryUpdated` | —       | DEM-011 — the app store reads again whether a demo is available (`currency`'s) |
 
 ---
 
 ## Changelog
 
+- 2026-12-22 — #1059 (DEM-011, DEM-013, DEM-016, DEM-018, DEM-019): the demo's own commands and this build's are named among those still answered; the events say who publishes and who reads them. No signature changed.
 - 2026-12-14 — #1032: `open_guide` is answered while the demo is open.
 - 2026-12-14 — #656 (DEM-022): `pick_export_folder` and `pick_backup_file` are refused while the demo is open.
 - 2026-12-14 — #1144 (UPD-047): `get_failed_update` and `forget_failed_update` are still answered in the demo.
