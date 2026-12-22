@@ -4,7 +4,8 @@ use crate::{
     core::{logger, Event},
     demo,
     use_cases::{
-        account_fee, account_performance, backup, csv_import, data_export, fee_generation,
+        account_fee, account_performance, fee_generation,
+        files::{backup, csv_import, data_export},
         global_performance,
         market_data::{
             asset_price_fetch, asset_web_lookup, capabilities, price_fetch_failures,

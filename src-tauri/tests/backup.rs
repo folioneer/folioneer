@@ -20,7 +20,7 @@ use folioneer_lib::context::asset::{
 use folioneer_lib::core::{Database, PortfolioStore, SideEffectEventBus};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
-use folioneer_lib::use_cases::backup::{
+use folioneer_lib::use_cases::files::backup::{
     AgentsConnected, AgentsKeptOut, BackupError, BackupSummary, BackupUseCase, KeptCopy,
     KeptCopyOrigin, RestoreSource,
 };

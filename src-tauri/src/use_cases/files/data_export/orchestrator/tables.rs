@@ -11,7 +11,7 @@ use crate::context::asset::{Asset, AssetPrice};
 use crate::context::currency::CurrencyRate;
 use crate::core::cash::is_cash_asset;
 use crate::shared::domain::iso_date::iso_text;
-use crate::use_cases::data_export::format::{fills, money, quantity, Cell, Table};
+use crate::use_cases::files::data_export::format::{fills, money, quantity, Cell, Table};
 
 fn text(value: impl Into<String>) -> Cell {
     Cell::Text(Some(value.into()))

@@ -6,7 +6,7 @@ use super::super::end_to_end_tests::{session, workbench, Workbench};
 use super::ServedAgents;
 use crate::core::event_bus::Event;
 use crate::core::{PortfolioStore, SideEffectEventBus};
-use crate::use_cases::backup::{BackupUseCase, RestoreSource};
+use crate::use_cases::files::backup::{BackupUseCase, RestoreSource};
 
 fn backup_of(
     bench: &Workbench,
