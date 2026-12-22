@@ -2,6 +2,7 @@
 
 import importlib.util
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -114,6 +115,46 @@ class Entrypoints(unittest.TestCase):
         result = subprocess.run(["bash", str(script)], env=self.env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
         self.assertEqual([(tool, outcome) for _, tool, _, outcome in self.lines()], [("tool.sh", "exit 2")])
+
+    def interrupt(self, command, sent):
+        """Run the command in a group of its own, signal the group once it is ready; its exit code."""
+        process = subprocess.Popen(
+            command,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            start_new_session=True,
+            # A run in the background ignores SIGINT, and its children with it.
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+        )
+        with process:
+            self.assertEqual(process.stdout.readline(), "ready\n")
+            os.killpg(process.pid, sent)
+            return process.wait(timeout=20)
+
+    # #1312 — the trap read 0: an interrupted harness run was logged as passed.
+    def test_1312_an_interrupted_shell_script_is_logged_with_its_signal(self):
+        script = Path(self.dir.name) / "tool.sh"
+        # "ready" comes from the command under way: a signal sent before it starts would be lost.
+        script.write_text(
+            f'#!/usr/bin/env bash\nset -euo pipefail\n. "{SCRIPTS}/usage-log.sh"\nsh -c "echo ready; exec sleep 30"\n',
+            encoding="utf-8",
+        )
+        for sent, code in ((signal.SIGINT, 130), (signal.SIGTERM, 143)):
+            self.assertEqual(self.interrupt(["bash", str(script)], sent), code)
+        self.assertEqual([outcome for _, _, _, outcome in self.lines()], ["exit 130", "exit 143"])
+
+    def test_1312_an_interrupted_python_script_is_logged_with_its_signal(self):
+        script = Path(self.dir.name) / "tool.py"
+        script.write_text(
+            f"import sys, time\nsys.path.insert(0, {str(SCRIPTS)!r})\nimport usage_log\nusage_log.start()\n"
+            "print('ready', flush=True)\ntime.sleep(30)\n",
+            encoding="utf-8",
+        )
+        for sent in (signal.SIGINT, signal.SIGTERM):
+            self.interrupt([sys.executable, str(script)], sent)
+        self.assertEqual([outcome for _, _, _, outcome in self.lines()], ["exit 130", "exit 143"])
 
     def test_flow_035_a_recipe_logs_through_the_command_line(self):
         subprocess.run([sys.executable, str(SCRIPTS / "usage_log.py"), "used", "format"], env=self.env, check=True)

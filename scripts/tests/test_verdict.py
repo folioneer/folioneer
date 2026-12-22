@@ -1,7 +1,10 @@
 """Tests for scripts/verdict.sh (FLOW-001) — run with `just test-scripts`."""
 
+import os
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -55,6 +58,29 @@ class Verdict(unittest.TestCase):
                 env={"PATH": "/usr/bin:/bin", "VERDICT_TAIL": "3", "USAGE_LOG": "off"},
             )
         self.assertEqual(result.stdout.splitlines()[2:], ["48", "49", "50"])
+
+    # #1312 — an interrupted run answers its signal's code, and says so.
+    def test_1312_an_interrupted_run_answers_its_signal(self):
+        for sent, code in ((signal.SIGINT, 130), (signal.SIGTERM, 143)):
+            with tempfile.TemporaryDirectory() as folder:
+                # A file says the command runs: verdict.sh keeps its output.
+                process = subprocess.Popen(
+                    ["bash", str(SCRIPT), "suite", "sh", "-c", "touch up; exec sleep 30"],
+                    cwd=folder,
+                    stdout=subprocess.PIPE,
+                    text=True,
+                    env={**os.environ, "USAGE_LOG": "off"},
+                    start_new_session=True,
+                    # A run in the background ignores SIGINT, and its children with it.
+                    preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+                )
+                with process:
+                    while not Path(folder, "up").exists():
+                        time.sleep(0.01)
+                    os.killpg(process.pid, sent)
+                    printed = process.stdout.read()
+                    self.assertEqual(process.wait(timeout=20), code)
+            self.assertIn("suite: interrupted", printed)
 
     # A second run replaces the log; nothing of the first is left in it.
     def test_a_second_run_replaces_the_log(self):

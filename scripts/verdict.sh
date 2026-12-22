@@ -37,9 +37,10 @@ finish() {
 interrupted() {
     finish
     echo "❌ ${name}: interrupted — log: ${log}"
-    exit 130
+    exit "$1"
 }
-trap interrupted INT TERM
+trap 'interrupted 130' INT
+trap 'interrupted 143' TERM
 # Written aside and moved onto the log at the end: two runs never interleave in one file.
 partial=$(mktemp "${root}/tmp/${name}.XXXXXX")
 
