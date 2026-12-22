@@ -9,7 +9,9 @@ use jiff::civil::Date;
 use super::AccountDetailsUseCase;
 use crate::context::account::{AccountError, SplitMark, SplitMarkService};
 use crate::core::logger::BACKEND;
-use crate::use_cases::shared::unrecorded_split::{unrecorded_splits, UnrecordedSplit};
+use crate::use_cases::portfolio::account_details::unrecorded_split::{
+    unrecorded_splits, UnrecordedSplit,
+};
 
 /// The split marks of one account, by asset and the split's date (MKT-238).
 pub(super) type Marks = HashSet<(String, Date)>;

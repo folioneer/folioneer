@@ -8,7 +8,7 @@ use crate::context::asset::{
     SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
 use crate::shared::domain::iso_date::day;
-use crate::use_cases::shared::account_summaries::portfolio_total;
+use crate::use_cases::portfolio::shared::account_summaries::portfolio_total;
 use chrono::Datelike;
 use sqlx::sqlite::SqlitePoolOptions;
 use std::collections::HashMap;

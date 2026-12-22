@@ -13,8 +13,8 @@ use crate::context::currency::{
 };
 use crate::shared::domain::quantity::from_surface;
 use crate::shared::infrastructure::uow::SqliteTransactionManager;
-use crate::use_cases::account_deletion::AccountDeletionUseCase;
-use crate::use_cases::account_details::HoldingDetail;
+use crate::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
+use crate::use_cases::portfolio::account_details::HoldingDetail;
 use sqlx::sqlite::SqlitePoolOptions;
 use std::sync::Arc;
 

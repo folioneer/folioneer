@@ -4,7 +4,7 @@ use crate::command_line::output::{REFUSED, WRONG_USAGE};
 use crate::context::asset::{AssetClass, CreateAssetDTO};
 use crate::shared::domain::iso_date::day;
 use crate::shared::infrastructure::window_lock::WindowLock;
-use crate::use_cases::account_creation::AccountCreationUseCase;
+use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use std::path::PathBuf;
 use std::sync::Arc;
 

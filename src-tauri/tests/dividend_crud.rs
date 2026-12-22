@@ -22,7 +22,7 @@ use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
 use folioneer_lib::core::SideEffectEventBus;
-use folioneer_lib::use_cases::account_details::AccountDetailsUseCase;
+use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;

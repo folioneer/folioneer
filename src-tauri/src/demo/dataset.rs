@@ -10,7 +10,7 @@ use std::sync::Arc;
 use chrono::{Datelike, Months, NaiveDate};
 
 use crate::context::asset::{AssetClass, AssetService, CreateAssetDTO, SYSTEM_CATEGORY_ID};
-use crate::use_cases::account_creation::AccountCreationUseCase;
+use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 

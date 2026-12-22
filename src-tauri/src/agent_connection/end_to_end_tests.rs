@@ -14,7 +14,7 @@ use crate::context::asset::{AssetClass, AssetServiceContract, CreateAssetDTO};
 use crate::core::event_bus::{Event, EventReceiver, SideEffectEventBus};
 use crate::core::Database;
 use crate::shared::infrastructure::container::AppContainer;
-use crate::use_cases::account_creation::AccountCreationUseCase;
+use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 
 use super::bridge::{self, Channel, Connector, NOT_ALLOWED, NOT_OPEN};
 use super::channel;
@@ -3228,7 +3228,7 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
         .expect("an account");
 
     let container = AppContainer::for_headless(bench.pool.clone());
-    let rows = crate::use_cases::account_summary::AccountSummaryUseCase::new(
+    let rows = crate::use_cases::portfolio::account_summary::AccountSummaryUseCase::new(
         Arc::clone(&container.account_service) as _,
         Arc::clone(&container.asset_service) as _,
         Arc::clone(&container.currency_service),
@@ -3278,7 +3278,7 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
         .into_iter()
         .find(|account| account.name == "Hardware wallet")
         .expect("created");
-    crate::use_cases::account_deletion::AccountDeletionUseCase::new(
+    crate::use_cases::portfolio::account_deletion::AccountDeletionUseCase::new(
         Arc::clone(&bench.accounts) as _,
         Arc::clone(&bench.transactions),
     )
@@ -9817,7 +9817,7 @@ async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
 #[tokio::test(flavor = "multi_thread")]
 async fn fst_021_e1_the_first_steps_read_the_users_portfolio_while_the_demo_is_open() {
     use crate::demo::{DemoPortfolio, PortfolioSwitch};
-    use crate::use_cases::first_steps::FirstStepsUseCase;
+    use crate::use_cases::portfolio::first_steps::FirstStepsUseCase;
     let data_dir = tempfile::tempdir().expect("tempdir");
     let demo_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
