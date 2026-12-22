@@ -18,6 +18,7 @@ class ChangedScope(unittest.TestCase):
             "rust-toolchain.toml": "backend",
             "docs/workflow.md": "docs",
             "scripts/check.py": "none",
+            "src/bindings.ts": "both",
             "coverage-gates.json\nsrc-tauri/src/app/run.rs": "both",
         }
         for paths, scope in scopes.items():
