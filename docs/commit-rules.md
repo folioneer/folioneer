@@ -65,7 +65,7 @@ A scope is optional. When given, it names the part of Folioneer the change is ab
 
 - **A title is the user-visible outcome in plain words, for a reader who knows neither the code nor Folioneer's vocabulary.** `feat` / `fix` titles are copied into `CHANGELOG.md` (titles only; bodies stay in git history) and shown by the What's-new dialog: what the reader can now do or what changed for them, without shorthand from the work ("replace four with a transfer" says nothing to that reader; "an AI agent can offer to merge the four entries of a past move into one transfer" does); no layer tags (`(FE)`, "backend"), no rule IDs or trigrams, no code identifiers, no abbreviations. The scope says where; the sentence need not repeat it. The technical why stays in the body, two lines at most.
 - **One changelog line per user-visible change.** A `feat` / `fix` commit adds user-visible value of its own. A commit that does not (a review fix of an unreleased feature, the second layer of a feature another commit announced) is folded into its feature commit or typed `refactor` / `chore` / `test` / `docs`. Two near-identical `feat` / `fix` titles in one release are the tell.
-- **One entry, one commit.** An entry — or a run of record and documentation updates that follow one another — lands on `main` as one commit: review fixes, coverage fix-ups and closure edits belong inside it. Before the first push run what CI will judge (`just harness --coverage`) and fold locally with `git commit --amend`; after a push, a fix is a `git commit --fixup <sha>` that the plugin's `merge.py` folds. Never force-push to squash.
+- **One entry, one commit.** An entry — or a run of record and documentation updates that follow one another — lands on `main` as one commit: review fixes, coverage fix-ups and closure edits belong inside it. Before the first push run what CI will judge (`just harness --coverage`); a fix is a `git commit --fixup <sha>`, which the plugin's `push.py` folds on the first push and its `merge.py` after it. Never force-push to squash.
 
 ### Choosing the type
 
@@ -199,7 +199,7 @@ Never commit files containing:
 
 Each commit should represent a single logical change. If you're tempted to say "and" in your commit message, you might need multiple commits.
 
-The reverse holds too: one piece of work lands as **one** commit. A correction to a commit of the same pull request is not a commit of its own — amend it before the first push, and after it use `git commit --fixup <sha>`. The hook and the pull-request check accept a `fixup!` title; the plugin's `merge.py` folds it into the commit it names before landing, and refuses one that names nothing, as well as `squash!` and `amend!` commits, whose message no check has read.
+The reverse holds too: one piece of work lands as **one** commit. A correction to a commit of the same pull request is not a commit of its own: use `git commit --fixup <sha>`. The hook and the pull-request check accept a `fixup!` title; the plugin refuses one that names nothing, as well as `squash!` and `amend!` commits, whose message no check has read.
 
 ## Approval Requirement ✅
 
