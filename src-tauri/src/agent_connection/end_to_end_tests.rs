@@ -335,7 +335,7 @@ async fn agt_040_the_read_tools_answer_from_the_running_application() {
 // not found; an account it creates goes into that profile.
 #[tokio::test]
 async fn agt_100_a_session_works_in_the_profile_in_use_when_allowed() {
-    use crate::context::account::{ProfileService, SqliteProfileRepository};
+    use crate::context::profile::{ProfileService, SqliteProfileRepository};
     let data_dir = tempfile::tempdir().expect("tempdir");
     let (gate, accounts, pool) = application_with_database(data_dir.path()).await;
     let profiles = ProfileService::new(Box::new(SqliteProfileRepository::new(pool)));
@@ -408,7 +408,8 @@ async fn agt_100_a_session_works_in_the_profile_in_use_when_allowed() {
 // agent recorded cannot be cancelled or corrected, one the owner typed cannot be asked about.
 #[tokio::test]
 async fn agt_101_a_transaction_of_another_profile_is_not_found() {
-    use crate::context::account::{JournalFilter, ProfileService, SqliteProfileRepository};
+    use crate::context::account::JournalFilter;
+    use crate::context::profile::{ProfileService, SqliteProfileRepository};
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
     let in_default = session(&bench.connections).await;

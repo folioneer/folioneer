@@ -1,6 +1,6 @@
 use crate::{
     agent_connection,
-    context::{account, account_import, asset, currency},
+    context::{account, account_import, asset, currency, profile},
     core::{logger, Event},
     demo,
     use_cases::{
@@ -73,7 +73,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         )
         .constant("SYSTEM_CATEGORY_IDS", asset::SYSTEM_CATEGORY_IDS)
         // PFL-011 — the default profile, told apart once named.
-        .constant("DEFAULT_PROFILE_ID", account::DEFAULT_PROFILE_ID)
+        .constant("DEFAULT_PROFILE_ID", profile::DEFAULT_PROFILE_ID)
         .typ::<asset::Asset>()
         .typ::<demo::DemoRefusal>()
         .typ::<asset::AssetCategory>()
@@ -87,6 +87,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<account::Holding>()
         .typ::<account::HoldingSnapshotView>()
         .typ::<account::AccountError>()
+        .typ::<profile::ProfileError>()
         .typ::<account::TransactionView>()
         .typ::<account::TransactionType>()
         .typ::<account::FeeSchedule>()
@@ -217,11 +218,11 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             account::set_account_holder,
             account::archive_account,
             account::unarchive_account,
-            account::list_profiles,
-            account::set_profile_in_use,
-            account::create_profile,
-            account::rename_profile,
-            account::remove_profile,
+            profile::list_profiles,
+            profile::set_profile_in_use,
+            profile::create_profile,
+            profile::rename_profile,
+            profile::remove_profile,
             crate::use_cases::portfolio::profile_move::move_account_to_profile,
             crate::use_cases::portfolio::profile_overview::get_profile_overview,
             account::get_asset_ids_for_account,

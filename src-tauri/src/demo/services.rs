@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use crate::context::account::{ProfileService, SqliteProfileRepository};
 use crate::context::currency::CurrencyService;
+use crate::context::profile::ProfileService;
 use crate::core::{Database, SideEffectEventBus};
 use crate::shared::infrastructure::container::AppContainer;
 use crate::use_cases::account_performance::AccountPerformanceUseCase;
@@ -72,13 +72,11 @@ impl DemoServices {
     pub fn over(db: Arc<Database>) -> Self {
         let AppContainer {
             account_service,
+            profile_service: profiles,
             asset_service,
             currency_service,
             ..
         } = container(&db);
-        let profiles = Arc::new(ProfileService::new(Box::new(SqliteProfileRepository::new(
-            db.pool.clone(),
-        ))));
         let fetch_log = Arc::new(SqlitePriceFetchLogRepository::new(db.pool.clone()));
         let failures = Arc::new(SqlitePriceFetchFailureRepository::new(db.pool.clone()));
         Self {

@@ -4,9 +4,11 @@ use chrono::Datelike;
 use serde::Serialize;
 use specta::Type;
 
-use crate::context::account::{AccountError, AccountServiceContract, Profile, ProfileService};
+use super::error::ProfileOverviewError;
+use crate::context::account::AccountServiceContract;
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
+use crate::context::profile::{Profile, ProfileService};
 use crate::use_cases::portfolio::shared::account_summaries::SummaryReader;
 use crate::use_cases::shared::global_performance::PerformanceAggregator;
 
@@ -71,7 +73,7 @@ impl ProfileOverviewUseCase {
     }
 
     /// PFL-055 — every profile with its own figures; nothing is summed across them.
-    pub async fn read(&self) -> Result<ProfileOverview, AccountError> {
+    pub async fn read(&self) -> Result<ProfileOverview, ProfileOverviewError> {
         let list = self.profiles.list().await?;
         let year = crate::core::today().year();
         let mut rows = Vec::with_capacity(list.profiles.len());

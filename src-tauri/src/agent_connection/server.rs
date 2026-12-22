@@ -213,7 +213,7 @@ mod tests {
         }
 
         async fn profile_in_use(&self) -> Option<String> {
-            Some(crate::context::account::default_profile_id())
+            Some(crate::shared::domain::profile_id::default_profile_id())
         }
     }
 

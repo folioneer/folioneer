@@ -177,6 +177,7 @@ pub fn run() {
 
                 let AppContainer {
                     account_service,
+                    profile_service,
                     asset_service,
                     currency_service,
                     transactions,
@@ -189,12 +190,6 @@ pub fn run() {
                 );
 
                 // PFL — the profiles, and the move of an account between them (PFL-031).
-                let profile_service = Arc::new(
-                    crate::context::account::ProfileService::new(Box::new(
-                        crate::context::account::SqliteProfileRepository::new(db.pool.clone()),
-                    ))
-                    .with_event_bus(Arc::clone(&event_bus)),
-                );
                 app_handle.manage(Arc::new(
                     crate::use_cases::portfolio::profile_move::ProfileMoveUseCase::new(
                         Arc::clone(&profile_service),

@@ -8,9 +8,10 @@ use std::sync::Arc;
 use sqlx::{Pool, Sqlite};
 
 use crate::context::account::{
-    AccountService, PortfolioCountrySource, SplitMarkService, SqliteAccountRepository,
-    SqliteFeeCatchUpRepository, SqliteFeeScheduleRepository, SqliteHoldingNoteRepository,
-    SqliteHoldingRepository, SqliteSplitMarkRepository, SqliteTransactionRepository,
+    AccountService, PortfolioCountrySource, ProfileSource, SplitMarkService,
+    SqliteAccountRepository, SqliteFeeCatchUpRepository, SqliteFeeScheduleRepository,
+    SqliteHoldingNoteRepository, SqliteHoldingRepository, SqliteSplitMarkRepository,
+    SqliteTransactionRepository,
 };
 use crate::context::asset::{
     AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
@@ -19,6 +20,7 @@ use crate::context::currency::{
     CurrencyService, RateHistoryProvider, RateProvider, SqliteCurrencyPairRepository,
     SqliteCurrencyRateRepository, SqlitePortfolioSettingRepository,
 };
+use crate::context::profile::{ProfileError, ProfileService, SqliteProfileRepository};
 use crate::core::SideEffectEventBus;
 
 /// Fully wired service layer shared by every process entry point.
@@ -33,6 +35,8 @@ pub struct AppContainer {
     /// Account management service (accounts, holdings, transactions, fee
     /// schedules, holding notes).
     pub account_service: Arc<AccountService>,
+    /// The profiles and the one in use (PFL).
+    pub profile_service: Arc<ProfileService>,
     /// Unified asset management service (assets, categories, prices).
     pub asset_service: Arc<AssetService>,
     /// Currency pair and rate service.
@@ -84,7 +88,11 @@ impl AppContainer {
             pool.clone(),
         )));
 
+        let mut profile_service =
+            ProfileService::new(Box::new(SqliteProfileRepository::new(pool.clone())));
+
         if let Some(event_bus) = &event_bus {
+            profile_service = profile_service.with_event_bus(Arc::clone(event_bus));
             asset_service = asset_service.with_event_bus(Arc::clone(event_bus));
             account_service = account_service.with_event_bus(Arc::clone(event_bus));
             currency_service = currency_service.with_event_bus(Arc::clone(event_bus));
@@ -99,12 +107,16 @@ impl AppContainer {
         let currency_service = Arc::new(currency_service);
         // ACC-041A — the account context reads the portfolio's country from the settings the
         // currency context keeps (the currency contract, § Portfolio Country).
-        let account_service = account_service.with_portfolio_country(Arc::new(
-            PortfolioCountryFromSettings(Arc::clone(&currency_service)),
-        ));
+        let profile_service = Arc::new(profile_service);
+        let account_service = account_service
+            .with_portfolio_country(Arc::new(PortfolioCountryFromSettings(Arc::clone(
+                &currency_service,
+            ))))
+            .with_profiles(Arc::new(ProfilesFromService(Arc::clone(&profile_service))));
 
         Self {
             account_service: Arc::new(account_service),
+            profile_service,
             asset_service: Arc::new(asset_service),
             currency_service,
             transactions,
@@ -129,6 +141,27 @@ impl PortfolioCountrySource for PortfolioCountryFromSettings {
         self.0.portfolio_country().await.map_err(|error| {
             anyhow::Error::new(error).context("reading the portfolio's country setting")
         })
+    }
+}
+
+/// PFL — the account context's port on the profiles, answered by the profile context.
+pub struct ProfilesFromService(pub Arc<ProfileService>);
+
+#[async_trait::async_trait]
+impl ProfileSource for ProfilesFromService {
+    async fn profile_in_use(&self) -> anyhow::Result<String> {
+        self.0
+            .in_use()
+            .await
+            .map_err(|error| anyhow::Error::new(error).context("reading the profile in use"))
+    }
+
+    async fn profile_exists(&self, profile_id: &str) -> anyhow::Result<bool> {
+        match self.0.existing(profile_id).await {
+            Ok(_) => Ok(true),
+            Err(ProfileError::ProfileNotFound { .. }) => Ok(false),
+            Err(error) => Err(anyhow::Error::new(error).context("reading a profile")),
+        }
     }
 }
 
@@ -168,7 +201,7 @@ mod tests {
         assert!(accounts.is_empty());
     }
 
-    // App shape: the event bus must be cloned into each of the three services.
+    // App shape: the event bus must be cloned into each of the four services.
     #[tokio::test]
     async fn build_attaches_event_bus_to_every_service() {
         let pool = make_pool().await;
@@ -181,7 +214,7 @@ mod tests {
             Some(Arc::clone(&event_bus)),
         );
 
-        // One clone per service (asset, account, currency) plus this handle.
-        assert_eq!(Arc::strong_count(&event_bus), 4);
+        // One clone per service (asset, account, currency, profile) plus this handle.
+        assert_eq!(Arc::strong_count(&event_bus), 5);
     }
 }

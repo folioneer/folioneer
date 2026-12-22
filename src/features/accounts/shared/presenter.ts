@@ -4,6 +4,7 @@ import type {
   FetchAllAssetPricesError,
   ImpliedCostBasis,
   Profile,
+  ProfileMoveError,
   ProfileSummary,
   Wrapper,
   WrapperLists,
@@ -69,10 +70,10 @@ export function fetchPriceErrorToI18n(
  * to an i18n key + interpolation vars. Pure function, no React, no useTranslation.
  *
  * Covers the account-BC mutation surface (add / update / delete and the
- * pre-deletion summary lookup), all typed `AccountError`. Lists the reachable
+ * pre-deletion summary lookup) and the move to another profile. Lists the reachable
  * codes and falls back to `error.Unknown` for the rest of the BC-wide union.
  */
-export function accountMutationErrorToI18n(err: AccountError): I18nMessage {
+export function accountMutationErrorToI18n(err: AccountError | ProfileMoveError): I18nMessage {
   switch (err.code) {
     case "InvalidCurrency":
       return { key: "error.InvalidCurrency", vars: { currency: err.currency } };

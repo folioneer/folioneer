@@ -6,8 +6,6 @@ use super::domain::{
     all_wrappers, countries_by_code, country_offers, generic_wrapper_ids, Account, CostBasisMethod,
     FeeFrequency, FeeSchedule, HoldingNote, PeriodFeeRate, ThresholdDirection, Wrapper,
 };
-use super::domain::{Profile, ProfileList};
-use super::ProfileService;
 use crate::context::account::{
     AccountError, AccountJournal, HoldingLots, HoldingSnapshotView, ImpliedCostBasis,
     JournalFilter, TransactionView,
@@ -428,60 +426,6 @@ pub async fn delete_holding_note(
         .account_service
         .delete_holding_note(&dto.account_id, &dto.asset_id)
         .await
-}
-
-/// PFL-023 — every profile with its account count, the default one first, and the profile
-/// in use (PFL-012).
-#[tauri::command]
-#[specta::specta]
-pub async fn list_profiles(
-    profiles: State<'_, Arc<ProfileService>>,
-    switch: State<'_, Arc<PortfolioSwitch>>,
-) -> Result<ProfileList, AccountError> {
-    crate::in_portfolio!(switch, profiles, profiles, |profiles| {
-        profiles.list().await
-    })
-}
-
-/// PFL-032 — makes an existing profile the profile in use.
-#[tauri::command]
-#[specta::specta]
-pub async fn set_profile_in_use(
-    profiles: State<'_, Arc<ProfileService>>,
-    profile_id: String,
-) -> Result<(), AccountError> {
-    profiles.choose(&profile_id).await
-}
-
-/// PFL-020 — creates a profile.
-#[tauri::command]
-#[specta::specta]
-pub async fn create_profile(
-    profiles: State<'_, Arc<ProfileService>>,
-    name: String,
-) -> Result<Profile, AccountError> {
-    profiles.create(&name).await
-}
-
-/// PFL-030 — renames a profile, the default one included.
-#[tauri::command]
-#[specta::specta]
-pub async fn rename_profile(
-    profiles: State<'_, Arc<ProfileService>>,
-    profile_id: String,
-    name: String,
-) -> Result<Profile, AccountError> {
-    profiles.rename(&profile_id, &name).await
-}
-
-/// PFL-040 — removes a profile holding no account.
-#[tauri::command]
-#[specta::specta]
-pub async fn remove_profile(
-    profiles: State<'_, Arc<ProfileService>>,
-    profile_id: String,
-) -> Result<(), AccountError> {
-    profiles.remove(&profile_id).await
 }
 
 /// ACC-050 — puts an account in a holder's name; none, or an empty one, clears it.

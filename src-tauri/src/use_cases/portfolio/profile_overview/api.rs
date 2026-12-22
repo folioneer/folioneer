@@ -6,8 +6,7 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use super::{ProfileOverview, ProfileOverviewUseCase};
-use crate::context::account::AccountError;
+use super::{ProfileOverview, ProfileOverviewError, ProfileOverviewUseCase};
 
 /// PFL-055 — every profile with its own figures, never added across profiles.
 #[tauri::command]
@@ -15,6 +14,6 @@ use crate::context::account::AccountError;
 pub async fn get_profile_overview(
     uc: State<'_, Arc<ProfileOverviewUseCase>>,
     switch: State<'_, Arc<PortfolioSwitch>>,
-) -> Result<ProfileOverview, AccountError> {
+) -> Result<ProfileOverview, ProfileOverviewError> {
     crate::in_portfolio!(switch, uc, profile_overview, |uc| { uc.read().await })
 }

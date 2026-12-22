@@ -7,6 +7,6 @@ describe("shell presenter", () => {
     expect(profileErrorToI18n({ code: "ProfileNotFound", profile_id: "p-1" })).toEqual({
       key: "error.ProfileNotFound",
     });
-    expect(profileErrorToI18n({ code: "NameEmpty" })).toEqual({ key: "error.Unknown" });
+    expect(profileErrorToI18n({ code: "ProfileNameEmpty" })).toEqual({ key: "error.Unknown" });
   });
 });

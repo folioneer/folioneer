@@ -267,12 +267,7 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         | AccountError::NameOfArchivedAccount
         | AccountError::AccountNotEmpty
         | AccountError::CurrencyNotChangeable
-        | AccountError::ProfileNameEmpty
-        | AccountError::ProfileNameAlreadyExists
         | AccountError::ProfileNotFound { .. }
-        | AccountError::ProfileNotEmpty
-        | AccountError::ProfileHoldsArchivedAccounts
-        | AccountError::DefaultProfileKept
         | AccountError::TransferAcrossProfiles
         | AccountError::AccountOutsideProfileInUse { .. } => {
             format!("refused by the rules ({})", code_of(error))

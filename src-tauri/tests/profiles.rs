@@ -11,8 +11,8 @@ mod day;
 use chrono::Datelike;
 use day::day;
 use folioneer_lib::context::account::{
-    AccountError, AccountService, ProfileService, SqliteAccountRepository, SqliteHoldingRepository,
-    SqliteProfileRepository, SqliteTransactionRepository, DEFAULT_PROFILE_ID,
+    AccountError, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
+    SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
@@ -21,15 +21,19 @@ use folioneer_lib::context::asset::{
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
+use folioneer_lib::context::profile::{
+    ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,
+};
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
+use folioneer_lib::shared::infrastructure::container::ProfilesFromService;
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
 use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::market_data::price_freshness::PriceFreshnessUseCase;
 use folioneer_lib::use_cases::market_data::shared::price_fetch_log::SqlitePriceFetchLogRepository;
 use folioneer_lib::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use folioneer_lib::use_cases::portfolio::account_summary::AccountSummaryUseCase;
-use folioneer_lib::use_cases::portfolio::profile_move::ProfileMoveUseCase;
+use folioneer_lib::use_cases::portfolio::profile_move::{ProfileMoveError, ProfileMoveUseCase};
 use folioneer_lib::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
@@ -67,13 +71,18 @@ async fn ctx() -> Ctx {
         .await
         .expect("migrations");
     let bus = Arc::new(SideEffectEventBus::new());
+    let profiles = Arc::new(
+        ProfileService::new(Box::new(SqliteProfileRepository::new(pool.clone())))
+            .with_event_bus(Arc::clone(&bus)),
+    );
     let accounts = Arc::new(
         AccountService::new(
             Box::new(SqliteAccountRepository::new(pool.clone())),
             Box::new(SqliteHoldingRepository::new(pool.clone())),
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
-        .with_event_bus(Arc::clone(&bus)),
+        .with_event_bus(Arc::clone(&bus))
+        .with_profiles(Arc::new(ProfilesFromService(Arc::clone(&profiles)))),
     );
     let assets = Arc::new(
         AssetService::new(
@@ -87,10 +96,6 @@ async fn ctx() -> Ctx {
         Box::new(SqliteCurrencyPairRepository::new(pool.clone())),
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
-    let profiles = Arc::new(
-        ProfileService::new(Box::new(SqliteProfileRepository::new(pool.clone())))
-            .with_event_bus(Arc::clone(&bus)),
-    );
     Ctx {
         creation: AccountCreationUseCase::new(
             accounts.clone(),
@@ -153,11 +158,11 @@ async fn pfl_020_names_differing_only_in_accented_capitals_are_one_name() {
     ctx.profiles.create("Élodie").await.expect("created");
     assert!(matches!(
         ctx.profiles.create("élodie").await,
-        Err(AccountError::ProfileNameAlreadyExists)
+        Err(ProfileError::ProfileNameAlreadyExists)
     ));
     assert!(matches!(
         ctx.profiles.rename(DEFAULT_PROFILE_ID, "éLODIE").await,
-        Err(AccountError::ProfileNameAlreadyExists)
+        Err(ProfileError::ProfileNameAlreadyExists)
     ));
 }
 
@@ -170,11 +175,11 @@ async fn pfl_020_a_profile_is_named_once() {
     assert_eq!(parent.name.as_deref(), Some("Parent"));
     assert!(matches!(
         ctx.profiles.create("   ").await,
-        Err(AccountError::ProfileNameEmpty)
+        Err(ProfileError::ProfileNameEmpty)
     ));
     assert!(matches!(
         ctx.profiles.create("parent").await,
-        Err(AccountError::ProfileNameAlreadyExists)
+        Err(ProfileError::ProfileNameAlreadyExists)
     ));
     let renamed = ctx
         .profiles
@@ -184,11 +189,11 @@ async fn pfl_020_a_profile_is_named_once() {
     assert_eq!(renamed.name.as_deref(), Some("Me"));
     assert!(matches!(
         ctx.profiles.rename(DEFAULT_PROFILE_ID, "PARENT").await,
-        Err(AccountError::ProfileNameAlreadyExists)
+        Err(ProfileError::ProfileNameAlreadyExists)
     ));
     assert!(matches!(
         ctx.profiles.rename("nope", "Other").await,
-        Err(AccountError::ProfileNotFound { .. })
+        Err(ProfileError::ProfileNotFound { .. })
     ));
 }
 
@@ -224,7 +229,7 @@ async fn pfl_031_an_account_moves_and_names_are_per_profile() {
     let other = account(&ctx, "PEA").await;
     assert!(matches!(
         ctx.moving.move_account(&other, &parent).await,
-        Err(AccountError::NameAlreadyExists)
+        Err(ProfileMoveError::Account(AccountError::NameAlreadyExists))
     ));
     // #810 — a name differing only by the case of an accented letter is the same name.
     let accented = account(&ctx, "épargne").await;
@@ -235,11 +240,13 @@ async fn pfl_031_an_account_moves_and_names_are_per_profile() {
     let capital = account(&ctx, "ÉPARGNE").await;
     assert!(matches!(
         ctx.moving.move_account(&capital, &parent).await,
-        Err(AccountError::NameAlreadyExists)
+        Err(ProfileMoveError::Account(AccountError::NameAlreadyExists))
     ));
     assert!(matches!(
         ctx.moving.move_account(&other, "nope").await,
-        Err(AccountError::ProfileNotFound { .. })
+        Err(ProfileMoveError::Profile(
+            ProfileError::ProfileNotFound { .. }
+        ))
     ));
 }
 
@@ -291,7 +298,9 @@ async fn pfl_033_no_transfer_across_profiles() {
         .expect("transfer within one profile");
     assert!(matches!(
         ctx.moving.move_account(&to, &parent).await,
-        Err(AccountError::TransferAcrossProfiles)
+        Err(ProfileMoveError::Account(
+            AccountError::TransferAcrossProfiles
+        ))
     ));
     let elsewhere = account(&ctx, "Elsewhere").await;
     ctx.moving
@@ -330,7 +339,9 @@ async fn trf_071_no_cash_transfer_across_profiles() {
         .expect("cash transfer within one profile");
     assert!(matches!(
         ctx.moving.move_account(&to, &parent).await,
-        Err(AccountError::TransferAcrossProfiles)
+        Err(ProfileMoveError::Account(
+            AccountError::TransferAcrossProfiles
+        ))
     ));
     let elsewhere = account(&ctx, "Elsewhere").await;
     ctx.moving
@@ -355,11 +366,11 @@ async fn pfl_040_only_an_empty_profile_is_removed() {
     ctx.moving.move_account(&id, &parent).await.expect("moved");
     assert!(matches!(
         ctx.profiles.remove(&parent).await,
-        Err(AccountError::ProfileNotEmpty)
+        Err(ProfileError::ProfileNotEmpty)
     ));
     assert!(matches!(
         ctx.profiles.remove(DEFAULT_PROFILE_ID).await,
-        Err(AccountError::DefaultProfileKept)
+        Err(ProfileError::DefaultProfileKept)
     ));
     ctx.moving
         .move_account(&id, DEFAULT_PROFILE_ID)
@@ -368,7 +379,7 @@ async fn pfl_040_only_an_empty_profile_is_removed() {
     ctx.profiles.remove(&parent).await.expect("removed");
     assert!(matches!(
         ctx.profiles.remove(&parent).await,
-        Err(AccountError::ProfileNotFound { .. })
+        Err(ProfileError::ProfileNotFound { .. })
     ));
 }
 
@@ -387,7 +398,7 @@ async fn pfl_032_the_profile_in_use_is_chosen() {
     assert_eq!(ctx.profiles.list().await.expect("listed").in_use, parent);
     assert!(matches!(
         ctx.profiles.choose("nope").await,
-        Err(AccountError::ProfileNotFound { .. })
+        Err(ProfileError::ProfileNotFound { .. })
     ));
     assert_eq!(ctx.profiles.in_use().await.expect("read"), parent);
 }
@@ -782,7 +793,7 @@ async fn acc_051_the_holders_read_with_the_summaries() {
 // use, whatever the window chose: its accounts, its lookups, and where it creates one.
 #[tokio::test]
 async fn agt_100_scoped_work_reads_its_profile_not_the_windows() {
-    use folioneer_lib::context::account::within_profile;
+    use folioneer_lib::context::profile::within_profile;
     let ctx = ctx().await;
     let parent = ctx.profiles.create("Parent").await.expect("created").id;
     let mine = account(&ctx, "PEA").await;
@@ -845,7 +856,7 @@ async fn agt_100_scoped_work_reads_its_profile_not_the_windows() {
 // it creates is refused as one given an unknown profile.
 #[tokio::test]
 async fn agt_100b_a_removed_profile_lists_nothing_and_creates_nothing() {
-    use folioneer_lib::context::account::within_profile;
+    use folioneer_lib::context::profile::within_profile;
     let ctx = ctx().await;
     account(&ctx, "PEA").await;
     let gone = ctx.profiles.create("Gone").await.expect("created").id;

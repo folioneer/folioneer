@@ -6,3 +6,5 @@ pub mod account_import;
 pub mod asset;
 /// Currency-pair and rate management (FXR).
 pub mod currency;
+/// The profiles, sets of accounts followed apart from one another (PFL).
+pub mod profile;

@@ -10,11 +10,13 @@ mod day;
 use day::day;
 use folioneer_lib::context::account::{
     Account, AccountError, AccountServiceContract, CostBasisMethod, EnteredAmount, FeeFrequency,
-    FractionEntry, FractionPart, ProfileService, SqliteProfileRepository, TradeOp, TransactionType,
-    TransferEnd, WriteOffReason, DEFAULT_PROFILE_ID,
+    FractionEntry, FractionPart, TradeOp, TransactionType, TransferEnd, WriteOffReason,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetServiceContract, CreateAssetDTO, SYSTEM_CATEGORY_ID,
+};
+use folioneer_lib::context::profile::{
+    ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -1174,12 +1176,12 @@ async fn pfl_s1_a_profile_with_only_archived_accounts() {
     assert!(!summary.removable);
     assert!(matches!(
         ctx.profiles.remove(&parents).await,
-        Err(AccountError::ProfileHoldsArchivedAccounts)
+        Err(ProfileError::ProfileHoldsArchivedAccounts)
     ));
     ctx.accounts.unarchive(&old).await.expect("unarchived");
     assert!(matches!(
         ctx.profiles.remove(&parents).await,
-        Err(AccountError::ProfileNotEmpty)
+        Err(ProfileError::ProfileNotEmpty)
     ));
 }
 

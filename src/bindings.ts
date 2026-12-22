@@ -341,7 +341,7 @@ async unarchiveAccount(accountId: string) : Promise<Result<Account, AccountError
  * PFL-023 — every profile with its account count, the default one first, and the profile
  * in use (PFL-012).
  */
-async listProfiles() : Promise<Result<ProfileList, AccountError>> {
+async listProfiles() : Promise<Result<ProfileList, ProfileError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_profiles") };
 } catch (e) {
@@ -352,7 +352,7 @@ async listProfiles() : Promise<Result<ProfileList, AccountError>> {
 /**
  * PFL-032 — makes an existing profile the profile in use.
  */
-async setProfileInUse(profileId: string) : Promise<Result<null, AccountError>> {
+async setProfileInUse(profileId: string) : Promise<Result<null, ProfileError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("set_profile_in_use", { profileId }) };
 } catch (e) {
@@ -363,7 +363,7 @@ async setProfileInUse(profileId: string) : Promise<Result<null, AccountError>> {
 /**
  * PFL-020 — creates a profile.
  */
-async createProfile(name: string) : Promise<Result<Profile, AccountError>> {
+async createProfile(name: string) : Promise<Result<Profile, ProfileError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("create_profile", { name }) };
 } catch (e) {
@@ -374,7 +374,7 @@ async createProfile(name: string) : Promise<Result<Profile, AccountError>> {
 /**
  * PFL-030 — renames a profile, the default one included.
  */
-async renameProfile(profileId: string, name: string) : Promise<Result<Profile, AccountError>> {
+async renameProfile(profileId: string, name: string) : Promise<Result<Profile, ProfileError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("rename_profile", { profileId, name }) };
 } catch (e) {
@@ -385,7 +385,7 @@ async renameProfile(profileId: string, name: string) : Promise<Result<Profile, A
 /**
  * PFL-040 — removes a profile holding no account.
  */
-async removeProfile(profileId: string) : Promise<Result<null, AccountError>> {
+async removeProfile(profileId: string) : Promise<Result<null, ProfileError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("remove_profile", { profileId }) };
 } catch (e) {
@@ -396,7 +396,7 @@ async removeProfile(profileId: string) : Promise<Result<null, AccountError>> {
 /**
  * PFL-031 — moves an account into another profile with its whole history.
  */
-async moveAccountToProfile(accountId: string, profileId: string) : Promise<Result<Account, AccountError>> {
+async moveAccountToProfile(accountId: string, profileId: string) : Promise<Result<Account, ProfileMoveError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("move_account_to_profile", { accountId, profileId }) };
 } catch (e) {
@@ -407,7 +407,7 @@ async moveAccountToProfile(accountId: string, profileId: string) : Promise<Resul
 /**
  * PFL-055 — every profile with its own figures, never added across profiles.
  */
-async getProfileOverview() : Promise<Result<ProfileOverview, AccountError>> {
+async getProfileOverview() : Promise<Result<ProfileOverview, ProfileOverviewError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_profile_overview") };
 } catch (e) {
@@ -2420,29 +2420,9 @@ export type AccountError =
  */
 { code: "CurrencyNotChangeable" } | 
 /**
- * PFL-020 — a profile's name is empty or whitespace-only.
- */
-{ code: "ProfileNameEmpty" } | 
-/**
- * PFL-020 / PFL-030 — another profile has this name (case-insensitive).
- */
-{ code: "ProfileNameAlreadyExists" } | 
-/**
- * PFL-030 / PFL-031 / PFL-040 — no profile has this identifier.
+ * PFL-021 — no profile has this identifier.
  */
 { code: "ProfileNotFound"; profile_id: string } | 
-/**
- * PFL-040 — a profile that holds an account is not removed.
- */
-{ code: "ProfileNotEmpty" } | 
-/**
- * PFL-040 — nor one whose accounts are all archived.
- */
-{ code: "ProfileHoldsArchivedAccounts" } | 
-/**
- * PFL-011 / PFL-040 — the default profile is never removed.
- */
-{ code: "DefaultProfileKept" } | 
 /**
  * PFL-033 — a transfer links two accounts of one profile.
  */
@@ -6456,6 +6436,38 @@ id: string;
  */
 name: string | null }
 /**
+ * The profile context's errors; each serializes as `{ "code": "VariantName", ... }`.
+ */
+export type ProfileError = 
+/**
+ * PFL-020 — a profile's name is empty or whitespace-only.
+ */
+{ code: "ProfileNameEmpty" } | 
+/**
+ * PFL-020 / PFL-030 — another profile has this name (case-insensitive).
+ */
+{ code: "ProfileNameAlreadyExists" } | 
+/**
+ * PFL-030 / PFL-031 / PFL-040 — no profile has this identifier.
+ */
+{ code: "ProfileNotFound"; profile_id: string } | 
+/**
+ * PFL-040 — a profile that holds an account is not removed.
+ */
+{ code: "ProfileNotEmpty" } | 
+/**
+ * PFL-040 — nor one whose accounts are all archived.
+ */
+{ code: "ProfileHoldsArchivedAccounts" } | 
+/**
+ * PFL-011 / PFL-040 — the default profile is never removed.
+ */
+{ code: "DefaultProfileKept" } | 
+/**
+ * A repository failure; the cause is logged, never sent.
+ */
+{ code: "DatabaseError" }
+/**
  * PFL-023 — the profiles, with the profile in use (PFL-012).
  */
 export type ProfileList = { 
@@ -6467,6 +6479,18 @@ profiles: ProfileSummary[];
  * The identifier of the profile in use, the default profile's when it is gone (PFL-014).
  */
 in_use: string }
+/**
+ * What moving an account to another profile fails with: the profiles' refusals and the accounts'.
+ */
+export type ProfileMoveError = 
+/**
+ * A profile-context rejection.
+ */
+ProfileError | 
+/**
+ * An account-context rejection.
+ */
+AccountError
 /**
  * PFL-055 — every profile with its own figures, in the order of PFL-023.
  */
@@ -6483,6 +6507,18 @@ currency: string;
  * The identifier of the profile in use (PFL-012).
  */
 in_use: string }
+/**
+ * What reading the profiles' figures fails with: the profiles' refusals and the accounts'.
+ */
+export type ProfileOverviewError = 
+/**
+ * A profile-context rejection.
+ */
+ProfileError | 
+/**
+ * An account-context rejection.
+ */
+AccountError
 /**
  * PFL-055 — one profile's own figures.
  */

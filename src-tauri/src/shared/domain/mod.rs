@@ -6,4 +6,6 @@ pub mod amount;
 pub mod iso_date;
 /// Whether two names a user typed are one name (ACC-003, PFL-020, CAT-001).
 pub mod name;
+/// The default profile's identifier (PFL-011).
+pub mod profile_id;
 pub mod quantity;
