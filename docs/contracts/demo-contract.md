@@ -1,7 +1,7 @@
 # Contract — Demo Portfolio
 
 > Domain: `demo` (beside the contexts, as `agent_connection` — opens an invented portfolio, read-only, in place of the user's)
-> Last updated by: `demo-portfolio` spec (DEM-010 to DEM-032A), `account` spec (ACC-041A), `problem-report` spec (REP-011), `update` spec (UPD-047)
+> Last updated by: `demo-portfolio` spec (DEM-010 to DEM-032A), `account` spec (ACC-041A), `problem-report` spec (REP-011), `update` spec (UPD-047), `management-fee-deduction` spec (FEE-035), `market-price` spec (MKT-218)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object. The FE matches on `code`.
 
@@ -79,11 +79,11 @@ enum DemoRefusal {
 
 ### Subscribed (frontend re-fetch triggers)
 
-| Event                     | Payload | Rule                                                                           |
-| ------------------------- | ------- | ------------------------------------------------------------------------------ |
-| `DemoOpened`              | —       | DEM-016 — the app store reads the demo's state and the whole portfolio again   |
-| `DemoLeft`                | —       | DEM-013 — the same, from the user's portfolio                                  |
-| `PortfolioCountryUpdated` | —       | DEM-011 — the app store reads again whether a demo is available (`currency`'s) |
+| Event                     | Payload | Rule                                                                                  |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------- |
+| `DemoOpened`              | —       | DEM-016, DEM-018 — the app store reads the demo's state and the whole portfolio again |
+| `DemoLeft`                | —       | DEM-013, DEM-018 — the same, from the user's portfolio                                |
+| `PortfolioCountryUpdated` | —       | DEM-011 — the app store reads again whether a demo is available (`currency`'s)        |
 
 ---
 
