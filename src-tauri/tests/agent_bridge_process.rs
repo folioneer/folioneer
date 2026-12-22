@@ -196,6 +196,6 @@ fn agt_011_the_program_started_with_mcp_reaches_no_closed_application() {
     assert!(refused["content"][0]["text"]
         .as_str()
         .expect("a reason")
-        .starts_with("Folioneer is not open, or agents are not allowed to connect"));
+        .starts_with("Folioneer is not open, or AI agents are not allowed to connect"));
     assert_eq!(answers[2]["error"]["message"], "no such tool");
 }

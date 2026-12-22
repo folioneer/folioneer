@@ -275,7 +275,7 @@ mod tests {
     // without control or invisible characters, bounded, and never empty.
     #[test]
     fn agt_037_a_client_name_is_bounded_and_printable() {
-        use crate::agent_connection::wire::{AGENT_NAME_LENGTH, UNNAMED_AGENT};
+        use crate::agent_connection::wire::AGENT_NAME_LENGTH;
 
         let named = |name: &str| client_name(Some(&json!({ "clientInfo": { "name": name } })));
         assert_eq!(named("claude-code"), "claude-code");
@@ -285,7 +285,7 @@ mod tests {
             named("claude\u{202E}edoc\u{200B}-\u{FEFF}x"),
             "claudeedoc-x"
         );
-        assert_eq!(named(" \n "), UNNAMED_AGENT);
-        assert_eq!(client_name(None), UNNAMED_AGENT);
+        assert_eq!(named(" \n "), "An AI agent");
+        assert_eq!(client_name(None), "An AI agent");
     }
 }

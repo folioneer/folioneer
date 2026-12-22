@@ -1,4 +1,4 @@
-//! The owner's setting "Allow agents to connect" (AGT-022): off unless the owner switched
+//! The owner's setting "Allow AI agents to connect" (AGT-022): off unless the owner switched
 //! it on, kept on this computer across restarts, and the only thing that opens the channel.
 
 use std::path::PathBuf;

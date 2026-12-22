@@ -16,7 +16,7 @@ use super::mcp::{Conversation, ToolHost, ToolOutcome};
 use super::wire::{read_frame, write_frame, Answer, Request, DEMO_OPEN, MAX_FRAME_BYTES};
 
 /// AGT-011 — what an agent reads when no application answers.
-pub const NOT_OPEN: &str = "Folioneer is not open, or agents are not allowed to connect: open Folioneer and switch on \"Allow agents to connect\" in its settings.";
+pub const NOT_OPEN: &str = "Folioneer is not open, or AI agents are not allowed to connect: open Folioneer and switch on \"Allow AI agents to connect\" in its settings.";
 /// AGT-032 — what an agent reads when the owner refuses the connection.
 pub const NOT_ALLOWED: &str = "The connection was refused in Folioneer.";
 /// AGT-034 — what an agent reads when the application ends the connection.
@@ -254,6 +254,18 @@ mod tests {
     use serde_json::json;
     use std::sync::{Arc, Mutex};
     use tokio::io::{duplex, AsyncBufReadExt, DuplexStream};
+
+    /// AGT-011 / AGT-022 — the refusal names the setting by the words the window gives it.
+    #[test]
+    fn agt_011_the_refusal_names_the_setting_as_the_window_does() {
+        let locale = include_str!("../../../src/i18n/locales/en/common.json");
+        let locale: Value = serde_json::from_str(locale).expect("the English texts are JSON");
+        let label = locale["settings"]["agents_allowed_label"]
+            .as_str()
+            .expect("the setting has a label");
+        assert!(NOT_OPEN.contains(&format!("\"{label}\"")), "{NOT_OPEN}");
+        assert!(NOT_OPEN.contains("AI agents are not allowed to connect"));
+    }
 
     fn nobody() -> Connector {
         Box::new(|| Box::pin(async { None }))
