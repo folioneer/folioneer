@@ -112,6 +112,11 @@ export async function setAgentsAllowed(
   return await commands.setAgentsAllowed(allowed);
 }
 
+// #865 — the file an AI agent client starts with `--mcp`: this program's own.
+export async function getAgentProgramPath(): Promise<Result<string, AgentConnectionError>> {
+  return await commands.getAgentProgramPath();
+}
+
 // DEM-010 — opens the demo, read-only, in place of the user's portfolio.
 export async function openDemo(): Promise<Result<null, DemoError>> {
   return await commands.openDemo();
@@ -121,6 +126,7 @@ export const settingsGateway = {
   configureScheduledFetch,
   getAgentConnectionState,
   setAgentsAllowed,
+  getAgentProgramPath,
   getScheduledFetchStatus,
   pickExportFolder,
   exportPortfolio,

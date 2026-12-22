@@ -78,6 +78,7 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
     "configure_scheduled_fetch",
     "get_agent_connection_state",
     "set_agents_allowed",
+    "get_agent_program_path",
 ];
 
 /// Whether `command`, called with `arguments`, runs while the demo is open.

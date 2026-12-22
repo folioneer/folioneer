@@ -15,6 +15,7 @@
 | ---------------------------- | ---------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `get_agent_connection_state` | —                                  | `AgentConnectionState` | _(infallible — reads what is in memory)_                                                                      |
 | `set_agents_allowed`         | `allowed: bool`                    | `AgentConnectionState` | `NoAgentChannel`, `AgentChannelFailed`                                                                        |
+| `get_agent_program_path`     | —                                  | `String`               | `ProgramPathUnknown` _(no rule)_                                                                              |
 | `answer_agent_connection`    | `request_id: u32`, `allow: bool`   | `()`                   | `ConnectionRequestGone`                                                                                       |
 | `answer_removal_request`     | `request_id: u32`, `remove: bool`  | `()`                   | `RemovalRequestGone` (AGT-081), `TransactionNotRemoved { reason }` (AGT-081), `DatabaseError` (AGT-081)       |
 | `answer_change_request`      | `request_id: u32`, `change: bool`  | `()`                   | `ChangeRequestGone` (AGT-088), `TransactionNotChanged { reason }` (AGT-088), `DatabaseError` (AGT-088)        |
@@ -24,6 +25,7 @@
 
 - `get_agent_connection_state` — AGT-036. Called by the Settings dialog (the setting) and by the shell (the dialog and the header).
 - `set_agents_allowed` — AGT-022. `NoAgentChannel`: this system has no AI agent connection (AGT-023). `AgentChannelFailed`: the setting or the channel could not be written — another running application holds the channel, its folder is not a folder of the data folder — and the cause is in the log. A switch on that fails leaves the setting off. A switch off that fails has still closed the channel and ended every session: the window reads the state again.
+- `get_agent_program_path` _(no rule)_ — the validated design of #865 (`docs/surfaces/window.md` § settings-agents). The absolute path of the file that starts this program — an AppImage's own file, not its mount — for the Settings dialog to write in what an AI agent client is given (#865). `ProgramPathUnknown`: the system does not say it, or it is no text; the cause is in the log.
 - `answer_agent_connection` — AGT-032; a yes fixes the session's profile, the one in use at that moment (AGT-100). `ConnectionRequestGone`: the request was already answered, or its AI agent client went away (AGT-030).
 - `answer_removal_request` — AGT-081. Removes the transaction through the deletion of the window (TRX-034) when `remove`, or refuses; either way the AI agent that asked is told (AGT-080) and the request is gone. `RemovalRequestGone`: the request was already answered, or its session ended (AGT-082). `TransactionNotRemoved`: a yes removed nothing, and the transaction stays — `reason` is the code the AI agent is given: `TransactionChanged` (it no longer stands as the owner was shown it), `TransactionNotFound` (deleted meanwhile), or the deletion's own code (a later transaction depends on it). `DatabaseError`: the portfolio could not be read or written; the request is gone all the same.
 - `answer_change_request` — AGT-088. Changes the transaction through the correction of the window (TRX-031), with what the AI agent asked, when `change`, or refuses; either way the AI agent that asked is told (AGT-087) and the request is gone. `ChangeRequestGone`: the request was already answered, or its session ended (AGT-082). `TransactionNotChanged`: a yes changed nothing, and the transaction stays as it was — `reason` is the code the AI agent is given: `TransactionChanged` (it no longer stands as the owner was shown it), `TransactionNotFound` (deleted meanwhile), or the correction's own code. `DatabaseError`: the portfolio could not be read or written; the request is gone all the same.
@@ -201,6 +203,7 @@ enum AgentConnectionError {
     TransactionNotChanged { reason: String }, // AGT-088 — the correction's code
     ReplacementRequestGone,                   // AGT-091
     TransactionsNotReplaced { reason: String }, // AGT-091 — the code the agent is given
+    ProgramPathUnknown,                       // _(no rule)_ — #865
     DatabaseError,
 }
 ```
@@ -215,6 +218,7 @@ The mark of a transaction an AI agent recorded (AGT-045) reaches the window in t
 
 ## Changelog
 
+- 2026-12-22 — #865: new command `get_agent_program_path` and its error `ProgramPathUnknown`.
 - 2026-12-18 — #1072 (AGT-094–097): `ReplacementRequest.transfer` is a `ReplacedWith`, the four's `TransferShown` or a withdrawal's and a deposit's `CashTransferShown`; `answer_replacement_request` replaces either. The tools `request_transfer_replacement` and `replace_with_transfer` take two or four ids; they are no Tauri command.
 - 2026-12-18 — #1010: the tool `record_fraction` (AGT-065D) and its preview take `operation_id`, the operation a Fraction names by the id of its line (FRA-013A); the window's `FractionDTO.operation_id` already carried it. No command, type or error changed.
 - 2026-12-14 — #885: the tool `record_cash_transfer` (AGT-065E to AGT-065H) is no Tauri command; its two sides reach the window as `AgentSession.recordings` and `transactions_recorded` count them. No command, type or error changes.

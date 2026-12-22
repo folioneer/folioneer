@@ -16,6 +16,8 @@ pub mod link_opener;
 /// What the user picked in the system's picker, the only paths a command takes.
 #[cfg(feature = "app")]
 pub mod picked_path;
+/// The file that starts the running program again.
+pub(crate) mod program_path;
 /// Daily fetch scheduler abstraction + platform adapters (SPF-012, SPF-017).
 pub mod scheduler;
 /// The addresses of Folioneer's site, opened in the browser.

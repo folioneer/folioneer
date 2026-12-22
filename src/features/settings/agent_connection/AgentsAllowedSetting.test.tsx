@@ -6,6 +6,11 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => k
 const hook = vi.fn();
 vi.mock("./useAgentsAllowed", () => ({ useAgentsAllowed: () => hook() }));
 
+vi.mock("../gateway", () => ({
+  getAgentProgramPath: async () => ({ status: "ok", data: "/usr/bin/folioneer" }),
+}));
+vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
+
 import { AgentsAllowedSetting } from "./AgentsAllowedSetting";
 
 const setAllowed = vi.fn();
@@ -43,6 +48,19 @@ describe("AgentsAllowedSetting", () => {
 
     expect(screen.getByLabelText(/settings.agents_allowed_label/)).toBeDisabled();
     expect(screen.getByText("settings.agents_unavailable_description")).toBeInTheDocument();
+  });
+
+  // #865 — how to connect is shown only while an agent may.
+  it.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+  ])("available %s, allowed %s: how to connect shown %s", async (available, allowed, isShown) => {
+    hook.mockReturnValue(state({ available, allowed }));
+    render(<AgentsAllowedSetting />);
+    if (isShown) await screen.findByRole("tablist");
+    expect(screen.queryByText("settings.connect_agent.title") !== null).toBe(isShown);
+    expect(screen.queryByText("settings.connect_agent.loading")).toBeNull();
   });
 
   it("shows nothing until the setting is read", () => {
