@@ -1,5 +1,4 @@
-//! MKT-231 — which reported splits an account holding the asset has not recorded. Pure:
-//! the account details view and the agent connection both read it, so it lives here.
+//! MKT-231 — which reported splits an account holding the asset has not recorded. Pure.
 
 use crate::shared::domain::iso_date::{from_chrono, to_chrono};
 use chrono::NaiveDate;
@@ -31,7 +30,7 @@ pub struct UnrecordedSplit {
 /// and neither a split nor free shares of the asset recorded within [`MATCHING_DAYS`] of
 /// that date, whatever the factor or the quantity — a provider reports a bonus issue as a
 /// split, and its owner records it as free shares.
-pub fn unrecorded_splits(
+pub(super) fn unrecorded_splits(
     transactions: &[Transaction],
     asset_id: &str,
     reported: &[ReportedSplit],

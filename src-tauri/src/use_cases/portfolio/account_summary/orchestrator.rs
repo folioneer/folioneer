@@ -1,8 +1,8 @@
 use crate::context::account::{AccountError, AccountServiceContract};
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
-use crate::use_cases::shared::account_summaries::SummaryReader;
-pub use crate::use_cases::shared::account_summaries::{
+use crate::use_cases::portfolio::shared::account_summaries::SummaryReader;
+pub use crate::use_cases::portfolio::shared::account_summaries::{
     AccountSummaries, AccountSummary, PortfolioTotal,
 };
 use std::result::Result as StdResult;

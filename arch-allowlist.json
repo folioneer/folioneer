@@ -37,7 +37,7 @@
     "src-tauri/src/use_cases/shared/fraction_part.rs": 1,
     "src-tauri/src/use_cases/shared/performance.rs": 1,
     "src-tauri/src/use_cases/market_data/shared/price_movement.rs": 1,
-    "src-tauri/src/use_cases/shared/unrecorded_split.rs": 1,
+    "src-tauri/src/use_cases/portfolio/account_details/unrecorded_split.rs": 1,
     "src-tauri/src/use_cases/transaction/holding_transaction/named_listing.rs": 1,
     "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 3
   },
@@ -50,7 +50,7 @@
     "src-tauri/src/context/account/service/transfer.rs": 4,
     "src-tauri/src/context/account/service/transfer_replacement.rs": 2,
     "src-tauri/src/context/asset/domain/asset.rs": 4,
-    "src-tauri/src/use_cases/account_creation/orchestrator.rs": 1,
+    "src-tauri/src/use_cases/portfolio/account_creation/orchestrator.rs": 1,
     "src-tauri/src/use_cases/market_data/scheduled_fetch/orchestrator.rs": 1,
     "src-tauri/src/use_cases/shared/global_performance.rs": 1,
     "src-tauri/src/use_cases/shared/performance.rs": 2,

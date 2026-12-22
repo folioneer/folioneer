@@ -137,7 +137,7 @@ struct CurrencyPairSummary {
 
 ## Notes
 
-- **Valuation effect is not a command.** Lifting the currency-mismatch guards (FXR-030–042) changes how `use_cases/account_details/` and `use_cases/account_performance/` value foreign holdings by consuming an injected currency-rate service (B18/B24). It rides the **existing** `account` contract's `get_account_details` / `get_account_summaries` / `get_account_performance` — **no new command and no change to the `account` contract's command list**. The planner wires the use cases to a `currency` service; this introduces no FE-visible command here.
+- **Valuation effect is not a command.** Lifting the currency-mismatch guards (FXR-030–042) changes how `use_cases/portfolio/account_details/` and `use_cases/account_performance/` value foreign holdings by consuming an injected currency-rate service (B18/B24). It rides the **existing** `account` contract's `get_account_details` / `get_account_summaries` / `get_account_performance` — **no new command and no change to the `account` contract's command list**. The planner wires the use cases to a `currency` service; this introduces no FE-visible command here.
 - **Cross-contract event wiring (FXR-036/037).** `CurrencyRateUpdated` is also in the `account` contract's _Subscribed_ events table: the account details view and the accounts list read again on it.
 - **Auto-follow (FXR-013, FXR-015) has no command of its own.** A foreign holding's pair, and each account's pair to the reference currency, is ensured inside `refresh_currency_rates` and `backfill_currency_rate_history` (FXR-071). Apart from those, the only command that creates a pair is `declare_currency_pair` (FXR-054).
 - **Rate refresh (FXR-070–076) is its own command.** The frontend calls `refresh_currency_rates` once at launch (FXR-075) and `backfill_currency_rate_history` from "Update rates" (FXR-110); the price fetch tasks fetch no rate, and no in-flight guard covers rates (FXR-076).
@@ -146,6 +146,7 @@ struct CurrencyPairSummary {
 
 ## Changelog
 
+- 2026-12-22 — #1263: the account, asset and profile use cases sit under `use_cases/portfolio/`; the paths of their notes follow. No signature changed.
 - 2026-12-21 — #1265: the price and rate use cases sit under `use_cases/market_data/`; the paths of their notes follow. No signature changed.
 - 2026-12-13 — #1044 (ACC-041B): the accounts list and the account forms read again on `PortfolioCountryUpdated`. No signature changed.
 - 2026-12-12 — #1080: the rules of multi-device sync leave this contract. No signature changed.

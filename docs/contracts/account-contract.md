@@ -47,11 +47,11 @@
 | `remove_profile`          | `profile_id: String`                     | `()`              | `ProfileNotFound { profile_id }`, `ProfileNotEmpty` (PFL-040), `ProfileHoldsArchivedAccounts` (PFL-040 — its accounts are all archived), `DefaultProfileKept` (PFL-040), `DatabaseError`                                                                                                                 |
 | `move_account_to_profile` | `account_id: String, profile_id: String` | `Account`         | `AccountNotFound { account_id }`, `ProfileNotFound { profile_id }` (PFL-031), `NameAlreadyExists` (PFL-022), `TransferAcrossProfiles` (PFL-033), `NameOfArchivedAccount` (ACC-064 — an archived account of the profile has the name), `DatabaseError` _(the profile it is in: nothing changes, PFL-031)_ |
 | `set_profile_in_use`      | `profile_id: String`                     | `()`              | `ProfileNotFound { profile_id }` (PFL-032), `DatabaseError` _(the profile in use chosen again: nothing changes)_                                                                                                                                                                                         |
-| `get_profile_overview`    | —                                        | `ProfileOverview` | `DatabaseError` _(PFL-055 — implemented in `use_cases/profile_overview/`: reads the account summaries and the global performance per profile, none added across profiles; mutates nothing)_                                                                                                              |
+| `get_profile_overview`    | —                                        | `ProfileOverview` | `DatabaseError` _(PFL-055 — implemented in `use_cases/portfolio/profile_overview/`: reads the account summaries and the global performance per profile, none added across profiles; mutates nothing)_                                                                                                    |
 
 ### Account Details
 
-> `get_account_details` is implemented in `use_cases/account_details/` — it reads from both the
+> `get_account_details` is implemented in `use_cases/portfolio/account_details/` — it reads from both the
 > account and asset BCs but mutates neither; owned here as the account aggregate is the primary subject.
 
 | Command               | Args                                                                                                                | Return                   | Errors                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -62,7 +62,7 @@
 
 ### Account Summaries
 
-> `get_account_summaries` is implemented in `use_cases/account_summary/` — it reads from both the
+> `get_account_summaries` is implemented in `use_cases/portfolio/account_summary/` — it reads from both the
 > account and asset BCs (price lookups for each account's holdings) but mutates neither.
 
 | Command                 | Args                     | Return             | Errors                                                                                                                                                                                                                                                                                                                                  |
@@ -1148,6 +1148,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-22 — #1263: the account, asset and profile use cases sit under `use_cases/portfolio/`; the paths of their notes follow. No signature changed.
 - 2026-12-20 — #1064 (FEE-032): `create_fee_schedule` and `update_fee_schedule` refuse a date not written YYYY-MM-DD with `InvalidDate`. No signature changed.
 - 2026-12-20 — #1226 (AFE-010 to AFE-051): `record_account_fee` and `AccountFeeDTO`; `TransactionType` gains `AccountFee`, corrected with `correct_transaction` and removed with `cancel_transaction` as a withdrawal.
 - 2026-12-20 — #1224 (PRF-040A, PRF-081): the rows of `get_account_performance`, and of `get_global_performance` with an `account_id`, end at an archived account's latest transaction. No signature changed.

@@ -18,19 +18,12 @@ use crate::refused_start;
 use crate::shared::infrastructure::container::AppContainer;
 use crate::shared::infrastructure::picked_path::PickedPaths;
 use crate::shared::infrastructure::window_lock::WindowLock;
-use crate::use_cases::account_creation::AccountCreationUseCase;
-use crate::use_cases::account_deletion::AccountDeletionUseCase;
-use crate::use_cases::account_details::AccountDetailsUseCase;
 use crate::use_cases::account_fee::AccountFeeUseCase;
 use crate::use_cases::account_performance::AccountPerformanceUseCase;
-use crate::use_cases::account_summary::AccountSummaryUseCase;
-use crate::use_cases::archive_asset::ArchiveAssetUseCase;
 use crate::use_cases::backup::BackupUseCase;
 use crate::use_cases::csv_import::CsvImportUseCase;
 use crate::use_cases::data_export::DataExportUseCase;
-use crate::use_cases::delete_asset::DeleteAssetUseCase;
 use crate::use_cases::fee_generation::FeeGenerationOrchestrator;
-use crate::use_cases::first_steps::FirstStepsUseCase;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::market_data::asset_web_lookup::AssetWebLookupUseCase;
 use crate::use_cases::market_data::capabilities::Capabilities;
@@ -47,6 +40,13 @@ use crate::use_cases::market_data::shared::price_fetch_failures::{
 use crate::use_cases::market_data::shared::price_fetch_log::{
     PriceFetchLogRepository, SqlitePriceFetchLogRepository,
 };
+use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
+use crate::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
+use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
+use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
+use crate::use_cases::portfolio::archive_asset::ArchiveAssetUseCase;
+use crate::use_cases::portfolio::delete_asset::DeleteAssetUseCase;
+use crate::use_cases::portfolio::first_steps::FirstStepsUseCase;
 use crate::use_cases::problem_report;
 use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
@@ -196,7 +196,7 @@ pub fn run() {
                     .with_event_bus(Arc::clone(&event_bus)),
                 );
                 app_handle.manage(Arc::new(
-                    crate::use_cases::profile_move::ProfileMoveUseCase::new(
+                    crate::use_cases::portfolio::profile_move::ProfileMoveUseCase::new(
                         Arc::clone(&profile_service),
                         account_service.clone(),
                     ),
@@ -294,7 +294,7 @@ pub fn run() {
                 app_handle.manage(account_details_uc);
                 // PFL-055 — every profile's own figures.
                 app_handle.manage(Arc::new(
-                    crate::use_cases::profile_overview::ProfileOverviewUseCase::new(
+                    crate::use_cases::portfolio::profile_overview::ProfileOverviewUseCase::new(
                         Arc::clone(&profile_service),
                         account_service.clone(),
                         asset_service.clone(),

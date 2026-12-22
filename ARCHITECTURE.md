@@ -26,8 +26,10 @@ use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds 
                      holding_transaction/ (the other families) and shared/ (lookup by name,
                      the refusals, the preview's account as of a date, the agent's mark);
                      market_data/ holds the price and rate fetches, backfills and readings, and shared/
-                     (price movement, fetch scope, the chosen External provider, the fetch log and failures)
-use_cases/shared/    what use cases share (Global Value, the account summaries, the cross-account performance, the fraction a surface sends with its operation)
+                     (price movement, fetch scope, the chosen External provider, the fetch log and failures);
+                     portfolio/ holds the accounts, assets and profiles created, read, archived and
+                     deleted, the first steps, and shared/ (the account summaries)
+use_cases/shared/    what use cases share (Global Value, the cross-account performance, the fraction a surface sends with its operation)
 core/                legacy shared bucket: db.rs, portfolio_copy.rs (the copy at each change of version),
                      portfolio_store.rs (the portfolio saved and replaced whole), portfolio_candidate.rs (what may
                      replace it, checked apart), portfolio_folder.rs (the copies kept around it),

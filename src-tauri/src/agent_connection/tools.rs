@@ -20,10 +20,10 @@ use crate::context::asset::{
 use crate::context::currency::{CurrencyError, CurrencyRate, CurrencyService};
 use crate::core::BACKEND;
 use crate::shared::domain::quantity::{stored_non_cash_quantity, FigureTextError};
-use crate::use_cases::account_creation::{AccountAskedByAgent, AccountCreationUseCase};
-use crate::use_cases::account_details::AccountDetailsUseCase;
-use crate::use_cases::account_summary::AccountSummaryUseCase;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
+use crate::use_cases::portfolio::account_creation::{AccountAskedByAgent, AccountCreationUseCase};
+use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
+use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::shared::performance::LifetimeUnavailable;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};

@@ -7,7 +7,7 @@ use specta::Type;
 use crate::context::account::{AccountError, AccountServiceContract, Profile, ProfileService};
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
-use crate::use_cases::shared::account_summaries::SummaryReader;
+use crate::use_cases::portfolio::shared::account_summaries::SummaryReader;
 use crate::use_cases::shared::global_performance::PerformanceAggregator;
 
 /// PFL-055 — one profile's own figures.

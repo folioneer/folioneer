@@ -641,7 +641,7 @@ fn cbm_014_the_implied_method_names_its_country() {
 #[tokio::test]
 async fn cbm_011a_a_chosen_method_is_kept() {
     use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
-    use folioneer_lib::use_cases::account_creation::AccountCreationUseCase;
+    use folioneer_lib::use_cases::portfolio::account_creation::AccountCreationUseCase;
     let ctx = ctx().await;
     let creation = AccountCreationUseCase::new(
         ctx.accounts.clone(),

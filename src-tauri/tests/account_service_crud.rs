@@ -18,7 +18,7 @@ use folioneer_lib::context::account::{
     SqliteTransactionRepository, TransactionType,
 };
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
-use folioneer_lib::use_cases::account_deletion::AccountDeletionUseCase;
+use folioneer_lib::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use sqlx::sqlite::SqlitePoolOptions;
 use std::sync::Arc;
 

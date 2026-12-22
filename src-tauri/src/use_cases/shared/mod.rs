@@ -5,9 +5,6 @@
 //! `account_summary` and `global_performance` compose, so no use case has to
 //! import from another (B18).
 
-/// The account summaries and their portfolio total over a set of accounts (ACC-021, ACC-027),
-/// read by `account_summary` and `profile_overview`.
-pub mod account_summaries;
 /// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
 /// `holding_transaction` and `share_exchange`.
 pub mod fraction_part;
@@ -20,7 +17,4 @@ pub mod global_value;
 pub mod performance;
 /// The yearly and the monthly rows of `performance`.
 mod performance_periods;
-/// MKT-231 — the reported splits an account holding the asset has not recorded, read by
-/// `account_details` and the agent connection.
-pub mod unrecorded_split;
 pub mod valuation;

@@ -22,8 +22,8 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
-use folioneer_lib::use_cases::account_deletion::AccountDeletionUseCase;
 use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
+use folioneer_lib::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transfer::{
