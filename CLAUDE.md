@@ -10,7 +10,7 @@ After cloning: `git config core.hooksPath .githooks`, and clone the spec at `doc
 
 ## Who decides what
 
-- The **owner** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes and a **spec** change before its branch exists, validates a domain term of the glossary, and publishes **releases**.
+- The **owner** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes and a **spec** change before its branch exists (a correction made during a task: `loop.md` § 2), validates a domain term of the glossary, and publishes **releases**.
 - The **agent** files the issues of every kind (GitHub, the folioneer Project — no commit touches the backlog), does the task end to end and merges on green. No pull request waits for the owner.
 - The **harness** (`just harness` locally, `--coverage` before a first push; the required checks in CI) proves the code.
 
@@ -70,5 +70,5 @@ What the owner is told rests on what was read. A statement that the code does or
 - **Nothing about credentials in public text** — PR bodies, issues, comments and commit messages never mention secrets, tokens, keys or their handling.
 - **Concise by default** — each fact once, in the fewest words that keep it verifiable. A finding is one line: location, claim, fix. A PR body is `loop.md` § 1, The PR.
 - **Where a rule lives** — a rule about how we work is written in the repository (its home: this file, `docs/workflow.md` or a rules document; a rule of the method or the loop, an issue on daneel). The decisions of one discussion are recorded together, in one pull request.
-- **Commits** — `docs/commit-rules.md`: conventional types; `feat` / `fix` titles are user-facing changelog lines (≤ 100 characters after `: `, an optional scope from its list); one task, one commit; fixes after a push are `--fixup` commits.
+- **Commits** — `docs/commit-rules.md`: conventional types; `feat` / `fix` titles are user-facing changelog lines (≤ 100 characters after `: `, an optional scope from its list); one task, one commit; fixes are `--fixup` commits.
 - **Visual proof** — any `.tsx` / `.css` change carries screenshots (`/app:visual-proof`, `docs/visual-proof-rules.md`); a change with none states "No visual impact" and points to a screen that consumes it.

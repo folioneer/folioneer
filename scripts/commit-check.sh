@@ -36,8 +36,8 @@ for sha in $SHAS; do
     continue
   fi
   TITLE=$(git log -1 --pretty=%s "$sha")
-  # A `fixup!` commit is folded by the plugin's `merge.py` into the commit it
-  # names; the rules apply to the title it carries.
+  # A `fixup!` commit is folded by the plugin's `push.py` or `merge.py` into the
+  # commit it names; the rules apply to the title it carries.
   TITLE=${TITLE#fixup! }
   BODY=$(git log -1 --pretty=%b "$sha")
   AUTHOR=$(git log -1 --pretty='%an <%ae>' "$sha")
