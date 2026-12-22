@@ -49,7 +49,7 @@ pub enum Answer {
 pub const DEMO_OPEN: &str = "DemoOpen";
 
 /// The name an agent is shown under when it gives none.
-pub const UNNAMED_AGENT: &str = "An agent";
+pub const UNNAMED_AGENT: &str = "An AI agent";
 /// The longest agent name kept, in characters.
 pub const AGENT_NAME_LENGTH: usize = 60;
 
