@@ -20,7 +20,6 @@ use tracing::info;
 use uuid::Uuid;
 
 use account_archiving::end_of;
-pub use recorded_match::{ImportStep, KnownRows, RowJudgment};
 pub use transfer::TransferPreview;
 use transfer::{follow_transfers, StagedTransfer};
 
@@ -34,8 +33,6 @@ mod cash_recording;
 mod cash_transfer;
 /// PFL — the profile in use, and the one a new account goes into.
 mod profile_access;
-/// IMP-036 — the rows of an imported file the account already holds.
-mod recorded_match;
 /// TRF-010 to TRF-062 — a transfer of an asset between two accounts.
 mod transfer;
 /// AGT-090 to AGT-093 — transactions replaced with the transfer they were.

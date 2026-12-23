@@ -4,6 +4,8 @@
 //! Reads the file and its rows in the account import context, matches the assets in the asset
 //! context, and lets the account context judge the rows in order, nothing written.
 
+/// The rows the account already holds, and the sales of an archived asset.
+mod already_recorded;
 /// Tauri command handlers for the import preview.
 #[cfg(feature = "app")]
 mod api;

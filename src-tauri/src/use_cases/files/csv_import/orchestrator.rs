@@ -1,11 +1,11 @@
+use super::already_recorded::{ImportStep, KnownRows, RowJudgment};
 use super::error::{CsvImportError, CsvImportTask};
 use super::preview::{
     amount_of, count, deposits_needed, matchable, status_of, unknown_assets, ImportPreview,
     PreviewRow, RowReason, RowStatus, SAME_CURRENCY,
 };
 use crate::context::account::{
-    Account, AccountError, AccountService, ImportStep, KnownRows, RecordingJudgment, RecordingOp,
-    RecordingStep, RowJudgment, TradeOp,
+    Account, AccountError, AccountService, RecordingJudgment, RecordingOp, RecordingStep, TradeOp,
 };
 use crate::context::account_import::{
     folded, read_file, read_rows, AccountImportError, AccountImportService, AssetMatch, AssetRead,
