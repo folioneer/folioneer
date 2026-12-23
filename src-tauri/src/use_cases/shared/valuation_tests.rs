@@ -425,6 +425,7 @@ fn a_dividend_outside_the_period_adds_nothing_to_the_gain() {
         amount: 7_000_000,
     };
     let metric = holding_performance_for_span_over_flows(
+        &PositionDays::read(&[], None, Transfers::MoveUnits),
         &[],
         &[
             dividend("2022-12-31"),

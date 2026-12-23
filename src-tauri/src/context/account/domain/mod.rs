@@ -20,6 +20,8 @@ mod split_mark;
 mod transaction;
 mod transaction_date;
 mod transfer;
+/// What each type of transaction does to the units held.
+mod unit_move;
 mod wrapper;
 
 pub use account::AccountChange;
@@ -41,4 +43,5 @@ pub use split_mark::*;
 pub use transaction::*;
 pub use transaction_date::date_entered;
 pub use transfer::*;
+pub use unit_move::UnitMove;
 pub use wrapper::*;

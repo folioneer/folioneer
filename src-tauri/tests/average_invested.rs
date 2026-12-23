@@ -1,0 +1,308 @@
+//! The percentage of one asset's position, read on what was really invested in it (PRF-083A to
+//! PRF-083E): a line of the account's details, and its performance year by year.
+//!
+//! Exercises the full stack through the container the application is wired with, over real
+//! in-memory SQLite. The portfolio is invented data.
+
+#[path = "common/day.rs"]
+mod day;
+
+use std::sync::Arc;
+
+use chrono::{Duration, Local};
+use day::day;
+use folioneer_lib::context::account::AccountError;
+use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
+use folioneer_lib::shared::domain::quantity::from_surface;
+use folioneer_lib::shared::infrastructure::container::AppContainer;
+use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
+use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
+use folioneer_lib::use_cases::portfolio::account_details::{
+    AccountDetailsUseCase, HoldingPeriodPerformance,
+};
+use folioneer_lib::use_cases::shared::performance::{
+    AccountPerformanceResponse, PerformancePeriod,
+};
+use folioneer_lib::use_cases::shared::valuation::PerformanceMetric;
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+
+const EURO: i64 = 1_000_000;
+
+struct Ctx {
+    services: AppContainer,
+    ardent: String,
+}
+
+impl Ctx {
+    /// Ardent, worth 1.00 € a unit.
+    async fn new() -> Self {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("test pool");
+        sqlx::migrate!("./migrations")
+            .run(&pool)
+            .await
+            .expect("migrations");
+        let services = AppContainer::for_headless(pool);
+        let ardent = services
+            .asset_service
+            .create_asset(CreateAssetDTO {
+                kind: None,
+                name: "Ardent".to_string(),
+                reference: "ARD".to_string(),
+                isin: None,
+                class: AssetClass::Stocks,
+                currency: "EUR".to_string(),
+                risk_level: 3,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: None,
+                interest_bearing: false,
+            })
+            .await
+            .expect("asset")
+            .id;
+        let ctx = Self { services, ardent };
+        ctx.priced("2010-01-01", EURO).await;
+        ctx
+    }
+
+    async fn priced(&self, date: &str, price: i64) {
+        self.services
+            .asset_service
+            .record_asset_price_in_micros(&self.ardent, date, price)
+            .await
+            .expect("price");
+    }
+
+    /// An account with `cash` euros paid in on `date`.
+    async fn account(&self, name: &str, date: &str, cash: i64) -> String {
+        self.services
+            .asset_service
+            .seed_cash_asset("EUR")
+            .await
+            .expect("cash asset");
+        let id = self
+            .services
+            .account_service
+            .create(name.into(), String::new(), "EUR".into(), false)
+            .await
+            .expect("account")
+            .id;
+        self.cash()
+            .record_deposit(&id, day(date), cash * EURO, None)
+            .await
+            .expect("deposit");
+        id
+    }
+
+    fn cash(&self) -> CashUseCase {
+        CashUseCase::new(
+            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.asset_service) as _,
+        )
+    }
+
+    /// Units worth `worth` micros at 1.00 €, bought for `total`.
+    async fn buy(&self, account: &str, date: &str, worth: i64, total: i64) {
+        self.traded(
+            self.services
+                .account_service
+                .buy_holding(
+                    account,
+                    self.ardent.clone(),
+                    day(date),
+                    from_surface(worth),
+                    (total as i128 * EURO as i128 / worth as i128) as i64,
+                    EURO,
+                    0,
+                    Some(total),
+                    None,
+                )
+                .await,
+        );
+    }
+
+    async fn sell(&self, account: &str, date: &str, worth: i64, total: i64) {
+        self.traded(
+            self.services
+                .account_service
+                .sell_holding(
+                    account,
+                    self.ardent.clone(),
+                    day(date),
+                    from_surface(worth),
+                    (total as i128 * EURO as i128 / worth as i128) as i64,
+                    EURO,
+                    0,
+                    Some(total),
+                    None,
+                )
+                .await,
+        );
+    }
+
+    fn traded<T>(&self, recorded: Result<T, AccountError>) {
+        assert!(recorded.is_ok(), "{:?}", recorded.err());
+    }
+
+    /// Ardent's windows in the account's details.
+    async fn line(&self, account: &str) -> HoldingPeriodPerformance {
+        AccountDetailsUseCase::new(
+            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.asset_service) as _,
+            Arc::clone(&self.services.currency_service),
+        )
+        .get_account_details(account, None)
+        .await
+        .expect("details")
+        .holdings
+        .into_iter()
+        .find(|holding| holding.asset_id == self.ardent)
+        .expect("Ardent")
+        .period_performance
+    }
+
+    async fn performance(&self, account: &str, asset: Option<&str>) -> AccountPerformanceResponse {
+        AccountPerformanceUseCase::new(
+            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.asset_service) as _,
+            Arc::clone(&self.services.currency_service),
+        )
+        .get_account_performance(account, asset)
+        .await
+        .expect("performance")
+    }
+}
+
+fn year(read: &AccountPerformanceResponse, year: i32) -> &PerformancePeriod {
+    read.yearly
+        .iter()
+        .find(|row| row.year == year)
+        .expect("a row")
+}
+
+/// A figure as the window shows it, in cents and in hundredths of a percent.
+fn shown(metric: &Option<PerformanceMetric>) -> (i64, Option<i64>) {
+    let metric = metric.as_ref().expect("a figure");
+    let hundredths = |pct: i64| (pct as f64 / 10_000.0).round() as i64;
+    (metric.gain / 10_000, metric.pct.map(hundredths))
+}
+
+// ACD-S1 / ACD-056 — the account's line, dust with two round trips in a week, reads its loss
+// on what was invested.
+#[tokio::test]
+async fn acd_s1_a_line_reads_its_windows_on_what_was_invested() {
+    let ctx = Ctx::new().await;
+    let on = |days_ago: i64| (Local::now().date_naive() - Duration::days(days_ago)).to_string();
+    let broker = ctx.account("Broker", "2015-01-02", 10_000).await;
+    ctx.buy(&broker, "2015-01-05", 20_000, 20_000).await;
+    ctx.buy(&broker, &on(600), 3_000 * EURO, 3_000 * EURO).await;
+    ctx.sell(&broker, &on(597), 3_000 * EURO, 2_930 * EURO)
+        .await;
+    ctx.buy(&broker, &on(596), 3_000 * EURO, 3_000 * EURO).await;
+    ctx.sell(&broker, &on(594), 3_000 * EURO, 2_935 * EURO)
+        .await;
+
+    let ardent = ctx.line(&broker).await;
+    assert_eq!(ardent.five_years, Some(-4_500_000));
+    assert_eq!(ardent.one_year, Some(0));
+}
+
+// ACD-S3 / ACD-057 — bought three years ago and not touched since: ten percent over two years,
+// and no figure over five.
+#[tokio::test]
+async fn acd_s3_a_window_longer_than_the_line_has_no_figure() {
+    let ctx = Ctx::new().await;
+    let today = Local::now().date_naive();
+    let bought_on = (today - Duration::days(1_095)).to_string();
+    let broker = ctx.account("Broker", &bought_on, 10_000).await;
+    ctx.buy(&broker, &bought_on, 1_000 * EURO, 1_000 * EURO)
+        .await;
+    ctx.priced(&(today - Duration::days(800)).to_string(), 1_100_000)
+        .await;
+    ctx.priced(&today.to_string(), 1_210_000).await;
+
+    let ardent = ctx.line(&broker).await;
+    assert_eq!(ardent.two_years, Some(10_000_000));
+    assert_eq!(ardent.five_years, None);
+}
+
+// PRF-S4 / PRF-035 / PRF-083D — sold out for a year, then bought again: since the start, the
+// year without it does not count.
+#[tokio::test]
+async fn prf_s4_sold_out_then_bought_again() {
+    let ctx = Ctx::new().await;
+    let broker = ctx.account("Broker", "2023-01-01", 10_000).await;
+    ctx.buy(&broker, "2023-01-01", 1_000 * EURO, 1_000 * EURO)
+        .await;
+    ctx.sell(&broker, "2023-12-31", 1_000 * EURO, 1_500 * EURO)
+        .await;
+    ctx.buy(&broker, "2025-01-01", 2_000 * EURO, 2_000 * EURO)
+        .await;
+    ctx.priced("2025-12-31", 1_050_000).await;
+
+    let read = ctx.performance(&broker, Some(&ctx.ardent)).await;
+    let since_the_start = |of: i32| shown(&year(&read, of).since_inception);
+    assert_eq!(since_the_start(2023), (50_000, Some(5_000)));
+    assert_eq!(since_the_start(2024), (50_000, Some(5_000)));
+    assert_eq!(since_the_start(2025), (60_000, Some(4_000)));
+}
+
+// PRF-S5 / PRF-032 — an account's percentage counts the whole year.
+#[tokio::test]
+async fn prf_s5_money_that_only_passed_through_an_account() {
+    let ctx = Ctx::new().await;
+    let broker = ctx.account("Broker", "2024-01-02", 100).await;
+    ctx.cash()
+        .record_withdrawal(&broker, day("2024-06-03"), 100 * EURO, None)
+        .await
+        .expect("withdrawal");
+    ctx.cash()
+        .record_deposit(&broker, day("2025-03-03"), 3_000 * EURO, None)
+        .await
+        .expect("deposit");
+    ctx.buy(&broker, "2025-03-03", 3_000 * EURO, 3_000 * EURO)
+        .await;
+    ctx.sell(&broker, "2025-03-10", 3_000 * EURO, 2_930 * EURO)
+        .await;
+    ctx.cash()
+        .record_withdrawal(&broker, day("2025-03-10"), 2_930 * EURO, None)
+        .await
+        .expect("withdrawal");
+
+    let read = ctx.performance(&broker, None).await;
+    let shown = shown(&year(&read, 2025).period_over_period);
+    assert_eq!(shown, (-7_000, Some(-6_107)));
+}
+
+// PRF-S6 / GPF-031 — one asset in two accounts: held all year in the whole portfolio, one week
+// in the account that traded it.
+#[tokio::test]
+async fn prf_s6_one_asset_in_two_accounts() {
+    let ctx = Ctx::new().await;
+    let bank = ctx.account("Bank", "2020-01-02", 1_000).await;
+    ctx.buy(&bank, "2020-01-02", 1_000 * EURO, 1_000 * EURO)
+        .await;
+    let broker = ctx.account("Broker", "2025-03-03", 3_000).await;
+    ctx.buy(&broker, "2025-03-03", 3_000 * EURO, 3_000 * EURO)
+        .await;
+    ctx.sell(&broker, "2025-03-10", 3_000 * EURO, 2_930 * EURO)
+        .await;
+
+    let whole = GlobalPerformanceUseCase::new(
+        Arc::clone(&ctx.services.account_service) as _,
+        Arc::clone(&ctx.services.asset_service) as _,
+        Arc::clone(&ctx.services.currency_service),
+    )
+    .get_global_performance(None, Some(&ctx.ardent))
+    .await
+    .expect("performance");
+    let (_, whole) = shown(&year(&whole, 2025).period_over_period);
+    assert_eq!(whole, Some(-628));
+
+    let broker = ctx.performance(&broker, Some(&ctx.ardent)).await;
+    let (_, broker) = shown(&year(&broker, 2025).since_inception);
+    assert_eq!(broker, Some(-233));
+}

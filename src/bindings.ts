@@ -5566,7 +5566,8 @@ asset: string;
 date: string }
 /**
  * PRF-087 — why the lifetime metrics (since-inception %, annualized yield) cannot be
- * computed: the Simple Dietz denominator over the lifetime span is not positive (PRF-032).
+ * computed: the Simple Dietz denominator over the lifetime span, or one position's average
+ * invested, is not positive (PRF-032, PRF-083A).
  */
 export type LifetimeUnavailable = 
 /**
@@ -5984,7 +5985,8 @@ export type PerformanceMetric = {
 gain: number; 
 /**
  * Simple Dietz percentage as micro-percent (8.00% = 8_000_000).
- * None when the Dietz denominator is not positive (PRF-032).
+ * None when the Dietz denominator is not positive (PRF-032), or one position's average
+ * invested (PRF-083A).
  */
 pct: number | null }
 /**

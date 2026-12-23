@@ -790,8 +790,9 @@ struct UnrecordedSplit {
     old: i64,       // old shares of its split factor (SPL-062)
 }
 
-// Simple Dietz returns of one position over standard windows ending today, micro-percent; every
-// field None for the cash row and in the as-of view (ACD-054–057)
+// One position's gain over what was invested in it on average (PRF-083A), over standard windows
+// ending today, micro-percent; a field is None for a window the position was not held at the start
+// of (ACD-057), every one for the cash row and in the as-of view (ACD-054–057)
 struct HoldingPeriodPerformance {
     ytd: Option<i64>,         // since the prior 31 December
     one_year: Option<i64>,
@@ -863,7 +864,7 @@ struct PortfolioTotal {
 // Net-of-flows performance for one period; Simple Dietz percentage (PRF-031, PRF-032)
 struct PerformanceMetric {
     gain: i64,          // micros, account currency
-    pct: Option<i64>,   // micro-percent (8.00% = 8_000_000); None when the Dietz denominator is not positive (PRF-032)
+    pct: Option<i64>,   // micro-percent (8.00% = 8_000_000); None when the Dietz denominator is not positive (PRF-032), one position's average invested in an asset-scoped read (PRF-083A)
 }
 
 // One calendar period row — a month or a year (PRF-020, PRF-040)
@@ -1115,6 +1116,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-23 — #1301 (PRF-083A to PRF-083E): a position's percentage, in `HoldingDetail.period_performance` and in an asset-scoped performance read, is its gain over what was invested in it on average, the days it was dust left out. No signature changed.
 - 2026-12-23 — #1315 (PFL-051B): every command naming an account, or anything of it, answers another profile's as an unknown one. `update_account` answers an unknown account with `AccountNotFound`, and a transfer with an account of another profile too (TRF-010, TRF-071): only `move_account_to_profile` returns `TransferAcrossProfiles`. No signature changed. `AccountError` loses `AccountOutsideProfileInUse`.
 - 2026-12-22 — #1318: the profiles' commands, types and event have their own contract, [`profile-contract.md`](profile-contract.md); `AccountError` loses the five codes only they return. The move to another profile stays here. No code changed for a command.
 - 2026-12-22 — #1263: the account, asset and profile use cases sit under `use_cases/portfolio/`; the paths of their notes follow. No signature changed.

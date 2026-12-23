@@ -14,11 +14,11 @@ use crate::use_cases::shared::performance::{
 use crate::use_cases::shared::performance_bridge::{residual_pnl, PeriodBridge};
 use crate::use_cases::shared::valuation::{
     at_rate, convert_at_rate, end_value_as_of, external_cash_flows, external_cash_flows_windowed,
-    holding_close_date_as_of, holding_end_value_as_of, holding_performance_for_span_over_flows,
-    load_priced_assets, load_rate_map_for_dates, market_valued_flow_dates,
-    metric_for_span_over_flows, month_periods, opening_balance_flow_value, position_flows,
-    position_flows_windowed, position_held_as_of, position_transactions, share_exchange_flow_value,
-    year_periods, DatedFlow, MonthPeriod, PerformanceMetric, PricedAsset, RateMap, YearPeriod,
+    holding_close_date_as_of, holding_end_value_as_of, load_priced_assets, load_rate_map_for_dates,
+    market_valued_flow_dates, metric_for_span_over_flows, month_periods,
+    opening_balance_flow_value, position_flows, position_flows_windowed, position_held_as_of,
+    position_transactions, share_exchange_flow_value, year_periods, DatedFlow, MonthPeriod,
+    PerformanceMetric, PricedAsset, RateMap, YearPeriod,
 };
 use chrono::{Datelike, NaiveDate};
 use std::collections::{BTreeSet, HashMap};
@@ -136,10 +136,14 @@ impl PerformanceAggregator {
                 .collect(),
         };
 
+        let position = asset_scope.map(|asset_id| {
+            ScopedPosition::new(asset_id, &scoped_transactions, &converted_accounts)
+        });
+
         let yearly = build_yearly_aggregated(
             &converted_accounts,
             &flows,
-            &scoped_transactions,
+            position.as_ref(),
             asset_scope,
             earliest_date,
             today,
@@ -147,7 +151,7 @@ impl PerformanceAggregator {
         let monthly = build_monthly_aggregated(
             &converted_accounts,
             &flows,
-            &scoped_transactions,
+            position.as_ref(),
             asset_scope,
             earliest_date,
             today,
@@ -612,7 +616,7 @@ fn summed_bridge(
 fn build_yearly_aggregated(
     accounts: &[ConvertedAccount],
     flows: &AggregatedFlows,
-    scoped_transactions: &[Transaction],
+    position: Option<&ScopedPosition>,
     asset_scope: Option<&str>,
     earliest_date: NaiveDate,
     today: NaiveDate,
@@ -633,10 +637,9 @@ fn build_yearly_aggregated(
             None
         } else {
             windowed_aggregated_metric(
-                scoped_transactions,
                 &flows.windowed_trades,
                 &flows.dividends,
-                asset_scope,
+                position,
                 previous_end_value,
                 end_value,
                 period_start,
@@ -645,16 +648,12 @@ fn build_yearly_aggregated(
         };
         // PRF-085 — a scoped position closed across every included account
         // freezes its cumulative metrics at the aggregation-wide close date.
-        let cumulative_end = match asset_scope {
-            None => period_end,
-            Some(_) => {
-                holding_close_date_as_of(scoped_transactions, period_end).unwrap_or(period_end)
-            }
-        };
+        let cumulative_end =
+            position.map_or(period_end, |position| position.cumulative_end(period_end));
         let since_inception = Some(aggregated_metric(
             &flows.trades,
             &flows.dividends,
-            asset_scope,
+            position,
             0,
             end_value,
             earliest_date,
@@ -692,7 +691,7 @@ fn build_yearly_aggregated(
 fn build_monthly_aggregated(
     accounts: &[ConvertedAccount],
     flows: &AggregatedFlows,
-    scoped_transactions: &[Transaction],
+    position: Option<&ScopedPosition>,
     asset_scope: Option<&str>,
     earliest_date: NaiveDate,
     today: NaiveDate,
@@ -717,10 +716,9 @@ fn build_monthly_aggregated(
             None
         } else {
             windowed_aggregated_metric(
-                scoped_transactions,
                 &flows.windowed_trades,
                 &flows.dividends,
-                asset_scope,
+                position,
                 previous_end_value,
                 end_value,
                 period_start,
@@ -730,20 +728,15 @@ fn build_monthly_aggregated(
 
         // PRF-085 — a scoped position closed across every included account
         // freezes its cumulative metrics at the aggregation-wide close date.
-        let cumulative_end = match asset_scope {
-            None => period_end,
-            Some(_) => {
-                holding_close_date_as_of(scoped_transactions, period_end).unwrap_or(period_end)
-            }
-        };
+        let cumulative_end =
+            position.map_or(period_end, |position| position.cumulative_end(period_end));
         // PRF-034 — year-to-date baseline is the prior 31 December end value.
         let year_start_baseline_value =
             summed_end_value(accounts, asset_scope, year_start_baseline);
         let year_to_date = windowed_aggregated_metric(
-            scoped_transactions,
             &flows.windowed_trades,
             &flows.dividends,
-            asset_scope,
+            position,
             year_start_baseline_value,
             end_value,
             year_start,
@@ -753,7 +746,7 @@ fn build_monthly_aggregated(
         let since_inception = Some(aggregated_metric(
             &flows.trades,
             &flows.dividends,
-            asset_scope,
+            position,
             0,
             end_value,
             earliest_date,

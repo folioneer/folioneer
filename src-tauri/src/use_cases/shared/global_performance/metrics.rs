@@ -1,6 +1,9 @@
 //! GPF-031 — the percentages of the aggregation, over the flows of every included account.
 
 use super::*;
+use crate::use_cases::shared::valuation::{
+    holding_performance_for_span_over_flows, PositionDays, Transfers,
+};
 
 /// The converted Simple Dietz flow set of the whole aggregation (GPF-030):
 /// every included account's trade flows — lifetime and windowed variants — and,
@@ -29,6 +32,38 @@ pub(super) fn aggregated_flows(accounts: &[ConvertedAccount]) -> AggregatedFlows
     }
 }
 
+/// The position of an asset-scoped read: what the included accounts hold together (GPF-031).
+pub(super) struct ScopedPosition<'a> {
+    asset_id: &'a str,
+    transactions: &'a [Transaction],
+    days: PositionDays<'a>,
+}
+
+impl<'a> ScopedPosition<'a> {
+    /// The position the `transactions` of every included account make of `asset_id`.
+    pub(super) fn new(
+        asset_id: &'a str,
+        transactions: &'a [Transaction],
+        accounts: &'a [ConvertedAccount],
+    ) -> Self {
+        let priced = accounts
+            .iter()
+            .find_map(|account| account.priced_assets.get(asset_id));
+        let all: Vec<&Transaction> = transactions.iter().collect();
+        Self {
+            asset_id,
+            transactions,
+            days: PositionDays::read(&all, priced, Transfers::StayInside),
+        }
+    }
+
+    /// PRF-085 — the end of the cumulative metrics: the date the position closed across every
+    /// included account, or `period_end` while it is held.
+    pub(super) fn cumulative_end(&self, period_end: NaiveDate) -> NaiveDate {
+        holding_close_date_as_of(self.transactions, period_end).unwrap_or(period_end)
+    }
+}
+
 /// GPF-031 — the span metric of the aggregation, over the given converted trade
 /// set (`flows.windowed_trades` for calendar windows per PRF-086,
 /// `flows.trades` for lifetime metrics per PRF-035): the PRF-031/032 account
@@ -37,17 +72,18 @@ pub(super) fn aggregated_flows(accounts: &[ConvertedAccount]) -> AggregatedFlows
 pub(super) fn aggregated_metric(
     trades: &[DatedFlow],
     dividends: &[DatedFlow],
-    asset_scope: Option<&str>,
+    scope: Option<&ScopedPosition>,
     start_value: i64,
     end_value: i64,
     period_start: NaiveDate,
     period_end: NaiveDate,
 ) -> PerformanceMetric {
-    match asset_scope {
+    match scope {
         None => {
             metric_for_span_over_flows(trades, start_value, end_value, period_start, period_end)
         }
-        Some(_) => holding_performance_for_span_over_flows(
+        Some(position) => holding_performance_for_span_over_flows(
+            &position.days,
             trades,
             dividends,
             start_value,
@@ -61,27 +97,25 @@ pub(super) fn aggregated_metric(
 /// PRF-083, ACD-057 — a calendar-window metric of the aggregation: in asset scope, a
 /// window whose baseline day (the end of the day before `period_start`) finds the
 /// position holding nothing across the included accounts has no figure.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn windowed_aggregated_metric(
-    scoped_transactions: &[Transaction],
     trades: &[DatedFlow],
     dividends: &[DatedFlow],
-    asset_scope: Option<&str>,
+    scope: Option<&ScopedPosition>,
     start_value: i64,
     end_value: i64,
     period_start: NaiveDate,
     period_end: NaiveDate,
 ) -> Option<PerformanceMetric> {
-    if let Some(asset_id) = asset_scope {
+    if let Some(position) = scope {
         let baseline = period_start.pred_opt()?;
-        if !position_held_as_of(scoped_transactions, asset_id, baseline) {
+        if !position_held_as_of(position.transactions, position.asset_id, baseline) {
             return None;
         }
     }
     Some(aggregated_metric(
         trades,
         dividends,
-        asset_scope,
+        scope,
         start_value,
         end_value,
         period_start,

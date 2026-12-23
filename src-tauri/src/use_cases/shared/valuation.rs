@@ -3,14 +3,13 @@
 //! (PRF / GPF / FXR / ADR-013). Owned by no use case.
 
 use crate::context::account::{
-    Account, AccountError, CostBasisMethod, Transaction, TransactionType,
+    Account, AccountError, CostBasisMethod, Transaction, TransactionType, UnitMove,
 };
 use crate::context::asset::{AssetClass, AssetPrice, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::from_chrono;
-use crate::shared::domain::iso_date::iso_text;
+use crate::shared::domain::iso_date::{from_chrono, iso_text, to_chrono};
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
@@ -21,6 +20,9 @@ use std::result::Result as StdResult;
 /// The dated flows of an account and of a position (PRF-030, PRF-083).
 mod flows;
 pub(crate) use flows::*;
+/// What was invested in a position on average (PRF-083A to PRF-083E).
+mod average_invested;
+pub(crate) use average_invested::*;
 /// One asset's position and its performance (PRF-082, PRF-083).
 mod position;
 pub(crate) use position::*;
@@ -109,7 +111,8 @@ pub struct PerformanceMetric {
     /// Net-of-flows gain in account-currency micros (PRF-031).
     pub gain: i64,
     /// Simple Dietz percentage as micro-percent (8.00% = 8_000_000).
-    /// None when the Dietz denominator is not positive (PRF-032).
+    /// None when the Dietz denominator is not positive (PRF-032), or one position's average
+    /// invested (PRF-083A).
     pub pct: Option<i64>,
 }
 

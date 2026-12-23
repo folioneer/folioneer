@@ -65,7 +65,8 @@ pub struct PerformancePeriod {
 }
 
 /// PRF-087 — why the lifetime metrics (since-inception %, annualized yield) cannot be
-/// computed: the Simple Dietz denominator over the lifetime span is not positive (PRF-032).
+/// computed: the Simple Dietz denominator over the lifetime span, or one position's average
+/// invested, is not positive (PRF-032, PRF-083A).
 #[derive(Debug, Serialize, Clone, Type, PartialEq, Eq)]
 #[serde(tag = "reason")]
 pub enum LifetimeUnavailable {
@@ -321,6 +322,7 @@ pub(super) fn windowed_metric_for_scope(
 /// cost here, so the pre-account gain stays in since-inception performance.
 fn lifetime_metric_for_scope(
     transactions: &[Transaction],
+    priced_assets: &HashMap<String, PricedAsset>,
     start_value: i64,
     end_value: i64,
     period_start: NaiveDate,
@@ -339,6 +341,7 @@ fn lifetime_metric_for_scope(
             let asset_transactions: Vec<&Transaction> = transactions.iter().collect();
             holding_performance_for_span(
                 &asset_transactions,
+                priced_assets,
                 start_value,
                 end_value,
                 period_start,
@@ -367,6 +370,7 @@ pub(super) fn cumulative_metric_end(
 /// net invested over the lifetime span `[inception_start, period_end]`.
 pub(super) fn since_inception_metric(
     transactions: &[Transaction],
+    priced_assets: &HashMap<String, PricedAsset>,
     end_value: i64,
     earliest_date: NaiveDate,
     period_end: NaiveDate,
@@ -374,6 +378,7 @@ pub(super) fn since_inception_metric(
 ) -> PerformanceMetric {
     lifetime_metric_for_scope(
         transactions,
+        priced_assets,
         0,
         end_value,
         earliest_date,
