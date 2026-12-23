@@ -1,7 +1,7 @@
 use super::*;
 use crate::context::account::{
-    AccountService, Holding, HoldingRepository, SqliteAccountRepository,
-    SqliteHoldingNoteRepository, SqliteHoldingRepository, SqliteTransactionRepository,
+    AccountService, Holding, HoldingRepository, SqliteAccountRepository, SqliteHoldingRepository,
+    SqliteTransactionRepository,
 };
 use crate::context::asset::AssetService;
 use crate::context::asset::{
@@ -14,14 +14,11 @@ use chrono::Datelike;
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn setup(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<AssetService>) {
-    let account_svc = Arc::new(
-        AccountService::new(
-            Box::new(SqliteAccountRepository::new(pool.clone())),
-            Box::new(SqliteHoldingRepository::new(pool.clone())),
-            Box::new(SqliteTransactionRepository::new(pool.clone())),
-        )
-        .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone()))),
-    );
+    let account_svc = Arc::new(AccountService::new(
+        Box::new(SqliteAccountRepository::new(pool.clone())),
+        Box::new(SqliteHoldingRepository::new(pool.clone())),
+        Box::new(SqliteTransactionRepository::new(pool.clone())),
+    ));
     let asset_svc = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
         Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
@@ -46,6 +43,11 @@ fn schedules(
 fn fee_schedules(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<FeeScheduleService> {
     crate::shared::infrastructure::container::AppContainer::build(pool.clone(), None, None, None)
         .fee_schedules
+}
+
+fn holding_notes(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<HoldingNoteService> {
+    crate::shared::infrastructure::container::AppContainer::build(pool.clone(), None, None, None)
+        .holding_notes
 }
 
 async fn enable_management_fees(svc: &AccountService, account: &Account) -> Account {
@@ -1617,7 +1619,8 @@ async fn live_view_carries_note_on_the_right_holding_with_computed_alarm() {
         .record_asset_price(&noted_asset_id, "2026-01-16", 110.0)
         .await
         .unwrap();
-    account_svc
+    let notes = holding_notes(&pool);
+    notes
         .upsert_holding_note(
             &account.id,
             noted_asset_id.clone(),
@@ -1629,7 +1632,8 @@ async fn live_view_carries_note_on_the_right_holding_with_computed_alarm() {
         .unwrap();
 
     let uc =
-        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
+        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate())
+            .with_holding_notes(notes);
     let resp = uc.get_account_details(&account.id, None).await.unwrap();
 
     let noted = resp
@@ -1690,7 +1694,8 @@ async fn live_view_alarm_not_triggered_when_price_on_armed_side() {
         .record_asset_price(&asset_id, "2026-01-16", 130.0)
         .await
         .unwrap();
-    account_svc
+    let notes = holding_notes(&pool);
+    notes
         .upsert_holding_note(
             &account.id,
             asset_id.clone(),
@@ -1702,7 +1707,8 @@ async fn live_view_alarm_not_triggered_when_price_on_armed_side() {
         .unwrap();
 
     let uc =
-        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
+        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate())
+            .with_holding_notes(notes);
     let resp = uc.get_account_details(&account.id, None).await.unwrap();
     let noted = resp
         .holdings
@@ -1735,7 +1741,8 @@ async fn as_of_view_omits_notes() {
         .record_asset_price(&asset_id, "2026-01-16", 110.0)
         .await
         .unwrap();
-    account_svc
+    let notes = holding_notes(&pool);
+    notes
         .upsert_holding_note(
             &account.id,
             asset_id.clone(),
@@ -1747,7 +1754,8 @@ async fn as_of_view_omits_notes() {
         .unwrap();
 
     let uc =
-        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
+        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate())
+            .with_holding_notes(notes);
     let resp = uc
         .get_account_details(&account.id, Some(day("2026-01-20")))
         .await

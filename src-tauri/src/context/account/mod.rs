@@ -5,6 +5,8 @@ mod api;
 mod domain;
 /// Flat BC error enum (`AccountError`).
 mod error;
+/// HNO — the holding notes.
+mod holding_note_service;
 /// Account repository implementations.
 mod repository;
 /// Account business logic service.
@@ -16,6 +18,7 @@ mod split_mark_service;
 pub use api::*;
 pub use domain::*;
 pub use error::AccountError;
+pub use holding_note_service::HoldingNoteService;
 pub use repository::*;
 pub use service::*;
 pub use split_mark_service::SplitMarkService;

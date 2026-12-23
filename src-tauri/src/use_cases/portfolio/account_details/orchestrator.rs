@@ -1,7 +1,7 @@
 use super::unrecorded_split::{unrecorded_splits, UnrecordedSplit};
 use crate::context::account::{
-    Account, AccountError, AccountService, HoldingNote, PeriodWindowStarts, SplitMarkService,
-    ThresholdDirection, Transaction, TransactionType, WriteOffReason,
+    Account, AccountError, AccountService, HoldingNoteService, PeriodWindowStarts,
+    SplitMarkService, ThresholdDirection, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{is_price_outdated, AssetPriceSource, AssetServiceContract};
 use crate::context::currency::CurrencyService;
@@ -24,6 +24,8 @@ use std::sync::Arc;
 
 /// FEE-074 — the annual rate of each holding's active fee schedule.
 mod fee_rate;
+/// HNO-040 — the holdings' notes.
+mod holding_note;
 /// MKT-235 to MKT-238 — the split marks of an account's reported splits.
 mod split_mark;
 
@@ -241,6 +243,8 @@ pub struct AccountDetailsUseCase {
     /// are: a use case built without them (the demo, a test of another rule) reads no split
     /// as marked and refuses to mark one.
     split_marks: Option<Arc<SplitMarkService>>,
+    /// The holding notes (HNO-040); without them, no holding shows one.
+    holding_notes: Option<Arc<HoldingNoteService>>,
     /// The fee schedules (FEE-074); without them, no holding shows a rate.
     fee_schedules: Option<Arc<FeeScheduleService>>,
 }
@@ -258,6 +262,7 @@ impl AccountDetailsUseCase {
             asset_service,
             currency_service,
             split_marks: None,
+            holding_notes: None,
             fee_schedules: None,
         }
     }
@@ -372,13 +377,7 @@ impl AccountDetailsUseCase {
         let split_marks = self.marks_of(account_id).await?;
 
         // HNO-040 — holding notes per asset for this account (live view only).
-        let note_by_asset: HashMap<String, HoldingNote> = self
-            .account_service
-            .get_holding_notes(account_id)
-            .await?
-            .into_iter()
-            .map(|note| (note.asset_id.clone(), note))
-            .collect();
+        let note_by_asset = self.notes_of(account_id).await?;
 
         // FXR-035 — valuation date for resolving FX rates is "today"; the
         // write-guard (FXR-022) forbids future-dated rates, so the latest rate

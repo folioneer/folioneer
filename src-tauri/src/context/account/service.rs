@@ -1,11 +1,11 @@
 use super::domain::{
     implied_cost_basis, Account, AccountJournal, AccountRepository, AgentRecording,
-    CostBasisMethod, FractionEntry, FractionPart, FractionView, Holding, HoldingLot, HoldingNote,
-    HoldingNoteRepository, HoldingRepository, HoldingSnapshot, ImpliedCostBasis, InterestAmount,
-    JournalFilter, ManagementFeeRemoval, Percentage, PortfolioCountrySource, ProfileSource,
-    RecordingJudgment, RecordingOp, RecordingStep, SessionRecording, ShareExchangeEntry,
-    ShareExchangeView, StockSplitPosition, ThresholdDirection, TradeOp, Transaction,
-    TransactionRepository, TransactionType, TransferView, WriteOffReason,
+    CostBasisMethod, FractionEntry, FractionPart, FractionView, Holding, HoldingLot,
+    HoldingRepository, HoldingSnapshot, ImpliedCostBasis, InterestAmount, JournalFilter,
+    ManagementFeeRemoval, Percentage, PortfolioCountrySource, ProfileSource, RecordingJudgment,
+    RecordingOp, RecordingStep, SessionRecording, ShareExchangeEntry, ShareExchangeView,
+    StockSplitPosition, TradeOp, Transaction, TransactionRepository, TransactionType, TransferView,
+    WriteOffReason,
 };
 use super::error::{to_holding_tx_error, AccountError};
 use crate::core::{logger::BACKEND, Event, SideEffectEventBus};
@@ -44,7 +44,6 @@ pub struct AccountService {
     holding_repo: Box<dyn HoldingRepository>,
     transaction_repo: Box<dyn TransactionRepository>,
     event_bus: Option<Arc<SideEffectEventBus>>,
-    holding_note_repo: Option<Box<dyn HoldingNoteRepository>>,
     portfolio_country: Option<Arc<dyn PortfolioCountrySource>>,
     profiles: Option<Arc<dyn ProfileSource>>,
 }
@@ -151,7 +150,6 @@ impl AccountService {
             holding_repo,
             transaction_repo,
             event_bus: None,
-            holding_note_repo: None,
             portfolio_country: None,
             profiles: None,
         }
@@ -178,22 +176,6 @@ impl AccountService {
     pub fn with_event_bus(mut self, bus: Arc<SideEffectEventBus>) -> Self {
         self.event_bus = Some(bus);
         self
-    }
-
-    /// Attaches the holding-note repository (HNO-010) — required for the
-    /// `*_holding_note` methods; absent in constructions that never touch them.
-    pub fn with_holding_note_repo(mut self, repo: Box<dyn HoldingNoteRepository>) -> Self {
-        self.holding_note_repo = Some(repo);
-        self
-    }
-
-    /// Returns the wired holding-note repository or a `DatabaseError` if absent
-    /// (a wiring bug — the repo must be attached via `with_holding_note_repo`).
-    fn holding_note_repo(&self) -> StdResult<&dyn HoldingNoteRepository, AccountError> {
-        self.holding_note_repo.as_deref().ok_or_else(|| {
-            tracing::error!(target: BACKEND, "holding_note_repo not wired on AccountService");
-            AccountError::DatabaseError
-        })
     }
 
     // -------------------------------------------------------------------------
@@ -505,37 +487,21 @@ impl AccountService {
         Ok(updated)
     }
 
-    /// Permanently deletes an account and cascades to its holdings (R5).
+    /// Permanently deletes an account with its holdings and transactions (ACC-005, ACC-006).
     ///
-    /// ACC-006A — every child of this context (transactions, holding notes) is removed
-    /// through its own repository first. All of it is written inside `unit` (ADR-006): the
-    /// caller, which deletes the other contexts' part in it, commits, then notifies.
+    /// ACC-006A — the transactions are removed through their own repository first. All of it
+    /// is written inside `unit` (ADR-006): the caller, which deletes what other services keep
+    /// of the account in it, commits, then notifies.
     pub async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> StdResult<(), AccountError> {
         info!(target: BACKEND, account_id = %id, "deleting account");
-        self.remove_children_in(unit, id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, account_id = %id, err = ?e, "delete: child removal failure");
+        self.transaction_repo.delete_all_of_account_in(unit, id).await.map_err(|e| {
+            tracing::error!(target: BACKEND, account_id = %id, err = ?e, "delete: transactions' removal failure");
             AccountError::DatabaseError
         })?;
         self.account_repo.delete_in(unit, id).await.map_err(|e| {
             tracing::error!(target: BACKEND, account_id = %id, err = ?e, "delete: repository failure");
             AccountError::DatabaseError
         })
-    }
-
-    /// ACC-006A — the account's children, removed inside `unit` with the account: all of them
-    /// or none.
-    async fn remove_children_in(
-        &self,
-        unit: &mut UnitOfWork,
-        account_id: &str,
-    ) -> anyhow::Result<()> {
-        self.transaction_repo
-            .delete_all_of_account_in(unit, account_id)
-            .await?;
-        if let Some(repo) = self.holding_note_repo.as_deref() {
-            repo.delete_all_of_account_in(unit, account_id).await?;
-        }
-        Ok(())
     }
 
     // -------------------------------------------------------------------------
@@ -1928,97 +1894,6 @@ impl AccountService {
         Ok(tx)
     }
 
-    // -------------------------------------------------------------------------
-    // HNO-010/011/020/021/040 — holding note CRUD
-    // -------------------------------------------------------------------------
-
-    /// Creates or fully replaces the note for the (account, asset) pair (HNO-020).
-    ///
-    /// HNO-011 — the account must exist (`AccountNotFound`), the asset must not
-    /// be the cash line (`NoteOnCashAsset`), and the pair must have at least one
-    /// transaction entry (`NoteOnUnheldAsset`); `HoldingNote::new` validates the
-    /// text and alarm fields.
-    pub async fn upsert_holding_note(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        text: String,
-        threshold_price: Option<i64>,
-        threshold_direction: Option<ThresholdDirection>,
-    ) -> Result<HoldingNote, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "upsert_holding_note");
-        self.ensure_not_archived(account_id).await?;
-        self.get_by_id(account_id)
-            .await?
-            .ok_or_else(|| AccountError::AccountNotFound {
-                account_id: account_id.to_string(),
-            })?;
-        if crate::core::cash::is_cash_asset(&asset_id) {
-            return Err(AccountError::NoteOnCashAsset);
-        }
-        if self
-            .get_transactions(account_id, &asset_id)
-            .await?
-            .is_empty()
-        {
-            return Err(AccountError::NoteOnUnheldAsset);
-        }
-        let note = HoldingNote::new(
-            account_id.to_string(),
-            asset_id,
-            text,
-            threshold_price,
-            threshold_direction,
-        )?;
-        self.holding_note_repo()?.upsert(&note).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "upsert_holding_note: persist failed");
-            AccountError::DatabaseError
-        })?;
-        self.emit_holding_note_updated();
-        Ok(note)
-    }
-
-    /// Deletes the note for the (account, asset) pair (HNO-021).
-    ///
-    /// Silent no-op if no note exists.
-    pub async fn delete_holding_note(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-    ) -> Result<(), AccountError> {
-        if !self.reaches(account_id).await? {
-            return Ok(());
-        }
-        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "delete_holding_note");
-        self.ensure_not_archived(account_id).await?;
-        self.holding_note_repo()?
-            .delete(account_id, asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "delete_holding_note: delete failed");
-                AccountError::DatabaseError
-            })?;
-        self.emit_holding_note_updated();
-        Ok(())
-    }
-
-    /// Returns all holding notes of one account (HNO-040).
-    pub async fn get_holding_notes(
-        &self,
-        account_id: &str,
-    ) -> Result<Vec<HoldingNote>, AccountError> {
-        if !self.reaches(account_id).await? {
-            return Ok(Vec::new());
-        }
-        self.holding_note_repo()?
-            .get_for_account(account_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "get_holding_notes: query failed");
-                AccountError::DatabaseError
-            })
-    }
-
     /// ACC-050 — puts the account in `holder`'s name, trimmed; an empty one clears it. The same
     /// holder changes nothing; no figure moves (ACC-052).
     pub async fn set_holder(
@@ -2059,12 +1934,6 @@ impl AccountService {
     fn emit_transaction_updated(&self) {
         if let Some(bus) = &self.event_bus {
             bus.publish(Event::TransactionUpdated);
-        }
-    }
-
-    fn emit_holding_note_updated(&self) {
-        if let Some(bus) = &self.event_bus {
-            bus.publish(Event::HoldingNoteUpdated);
         }
     }
 }

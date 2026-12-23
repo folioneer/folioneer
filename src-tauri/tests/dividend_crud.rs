@@ -10,8 +10,8 @@ mod day;
 
 use day::day;
 use folioneer_lib::context::account::{
-    AccountService, SqliteAccountRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
-    SqliteTransactionRepository, TransactionType,
+    AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
+    TransactionType,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
@@ -61,7 +61,6 @@ async fn build_ctx() -> Ctx {
             Box::new(SqliteHoldingRepository::new(pool.clone())),
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
-        .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone())))
         .with_event_bus(Arc::clone(&bus)),
     );
     let asset_service = Arc::new(
@@ -432,7 +431,6 @@ async fn record_dividend_publishes_transaction_updated_event() {
             Box::new(SqliteHoldingRepository::new(pool.clone())),
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
-        .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone())))
         .with_event_bus(Arc::clone(&bus)),
     );
     let asset_service = Arc::new(

@@ -179,6 +179,7 @@ pub fn run() {
 
                 let AppContainer {
                     account_service,
+                    holding_notes,
                     profile_service,
                     asset_service,
                     currency_service,
@@ -206,6 +207,7 @@ pub fn run() {
                     asset_service.clone(),
                     Arc::clone(&currency_service),
                 )
+                .with_holding_notes(Arc::clone(&holding_notes))
                 .with_split_marks(Arc::clone(&split_marks))
                 .with_fee_schedules(Arc::clone(&fee_schedules));
 
@@ -241,6 +243,7 @@ pub fn run() {
                     account_service.clone(),
                     Arc::clone(&transactions),
                     Arc::clone(&fee_schedules),
+                    Arc::clone(&holding_notes),
                 )
                 .with_split_marks(Arc::clone(&split_marks));
 
@@ -437,6 +440,7 @@ pub fn run() {
                         fee_schedules,
                         agent_connections,
                     )
+                    .with_holding_notes(Arc::clone(&holding_notes))
                     .with_split_marks(split_marks)
                     .with_demo_switch(Arc::clone(&portfolio_switch))),
                 ));
@@ -464,6 +468,7 @@ pub fn run() {
                     event_bus,
                     asset_service,
                     account_service,
+                    holding_notes,
                 });
 
                 tracing::info!(target: BACKEND, "Application backend initialized successfully");

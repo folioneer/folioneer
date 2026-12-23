@@ -11,7 +11,7 @@
 #![cfg_attr(not(test), deny(clippy::todo))]
 #![cfg_attr(not(test), deny(clippy::unimplemented))]
 
-use crate::context::account::AccountService;
+use crate::context::account::{AccountService, HoldingNoteService};
 use crate::context::asset::AssetService;
 use crate::core::{SideEffectEventBus, BACKEND};
 use anyhow::Context;
@@ -57,6 +57,8 @@ pub struct AppState {
     pub asset_service: Arc<AssetService>,
     /// Account management service (owns account, holding, and transaction operations).
     pub account_service: Arc<AccountService>,
+    /// The notes on the accounts' holdings (HNO).
+    pub holding_notes: Arc<HoldingNoteService>,
 }
 
 /// Headless entry for the OS-triggered scheduled run (SPF-016, SPF-020):

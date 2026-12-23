@@ -176,7 +176,12 @@ impl Ctx {
                 .get_all_transactions_for_account(account_id)
                 .await
                 .expect("transactions");
-            let notes = accounts.get_holding_notes(account_id).await.expect("notes");
+            let notes = self
+                .services
+                .holding_notes
+                .get_holding_notes(account_id)
+                .await
+                .expect("notes");
             let schedule = schedules
                 .get_fee_schedule(account_id, &self.fund)
                 .await
@@ -213,7 +218,8 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
     let schedules = ctx.schedules();
     let broker = ctx.broker("Broker").await;
     let fund = ctx.fund.as_str();
-    accounts
+    ctx.services
+        .holding_notes
         .upsert_holding_note(&broker, fund.into(), "Keep".into(), None, None)
         .await
         .expect("note");
@@ -289,7 +295,12 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
         .await
         .expect("read");
     assert_eq!(snapshot.quantity, 0);
-    let notes = accounts.get_holding_notes(&broker).await.expect("read");
+    let notes = ctx
+        .services
+        .holding_notes
+        .get_holding_notes(&broker)
+        .await
+        .expect("read");
     assert!(notes.is_empty());
     let schedule = schedules
         .get_fee_schedule(&broker, fund)
@@ -346,7 +357,9 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
     assert!(not_found(archived));
     let moved = accounts.move_to_profile(&broker, &ctx.parents).await;
     assert!(not_found(moved));
-    let noted = accounts
+    let noted = ctx
+        .services
+        .holding_notes
         .upsert_holding_note(&broker, fund.into(), "Sell".into(), None, None)
         .await;
     assert!(not_found(noted));
@@ -360,7 +373,8 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
         ))
     ));
     // What succeeds on nothing removes nothing.
-    accounts
+    ctx.services
+        .holding_notes
         .delete_holding_note(&broker, fund)
         .await
         .expect("no such note");
@@ -372,6 +386,7 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
         Arc::clone(&accounts) as _,
         Arc::clone(&ctx.services.transactions),
         Arc::clone(&ctx.services.fee_schedules),
+        Arc::clone(&ctx.services.holding_notes),
     )
     .with_split_marks(Arc::clone(&ctx.services.split_marks))
     .delete_account(&broker)

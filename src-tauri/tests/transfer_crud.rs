@@ -82,6 +82,12 @@ async fn build_ctx() -> Ctx {
         Box::new(SqliteCurrencyPairRepository::new(pool.clone())),
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
+    let services = folioneer_lib::shared::infrastructure::container::AppContainer::build(
+        pool.clone(),
+        None,
+        None,
+        None,
+    );
     Ctx {
         transfer: TransferUseCase::new(
             account_service.clone(),
@@ -93,13 +99,8 @@ async fn build_ctx() -> Ctx {
         deletion: AccountDeletionUseCase::new(
             account_service.clone(),
             Arc::new(SqliteTransactionManager::new(pool.clone())),
-            folioneer_lib::shared::infrastructure::container::AppContainer::build(
-                pool.clone(),
-                None,
-                None,
-                None,
-            )
-            .fee_schedules,
+            services.fee_schedules,
+            services.holding_notes,
         ),
         account_service,
         asset_service,

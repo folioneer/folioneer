@@ -285,7 +285,7 @@ pub async fn upsert_holding_note(
     dto: UpsertHoldingNoteDTO,
 ) -> Result<HoldingNote, AccountError> {
     state
-        .account_service
+        .holding_notes
         .upsert_holding_note(
             &dto.account_id,
             dto.asset_id,
@@ -304,7 +304,7 @@ pub async fn delete_holding_note(
     dto: DeleteHoldingNoteDTO,
 ) -> Result<(), AccountError> {
     state
-        .account_service
+        .holding_notes
         .delete_holding_note(&dto.account_id, &dto.asset_id)
         .await
 }

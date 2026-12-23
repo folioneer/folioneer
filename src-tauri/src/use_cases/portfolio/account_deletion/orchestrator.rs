@@ -1,4 +1,4 @@
-use crate::context::account::{AccountError, AccountService, SplitMarkService};
+use crate::context::account::{AccountError, AccountService, HoldingNoteService, SplitMarkService};
 use crate::context::fee_schedule::FeeScheduleService;
 use crate::core::logger::BACKEND;
 use crate::shared::infrastructure::uow::TransactionManager;
@@ -22,8 +22,8 @@ pub struct AccountDeletionUseCase {
     account_service: Arc<AccountService>,
     transactions: Arc<dyn TransactionManager>,
     fee_schedules: Arc<FeeScheduleService>,
-    /// The accounts' split marks (MKT-238). Optional as the account service's own children
-    /// are; an account deleted without them loses its split marks by the table's cascade.
+    holding_notes: Arc<HoldingNoteService>,
+    /// The accounts' split marks (MKT-238). Optional; an account deleted without them loses its split marks by the table's cascade.
     split_marks: Option<Arc<SplitMarkService>>,
 }
 
@@ -33,11 +33,13 @@ impl AccountDeletionUseCase {
         account_service: Arc<AccountService>,
         transactions: Arc<dyn TransactionManager>,
         fee_schedules: Arc<FeeScheduleService>,
+        holding_notes: Arc<HoldingNoteService>,
     ) -> Self {
         Self {
             account_service,
             transactions,
             fee_schedules,
+            holding_notes,
             split_marks: None,
         }
     }
@@ -71,6 +73,9 @@ impl AccountDeletionUseCase {
             .await
             // Its only failure here is the database's, already logged.
             .map_err(|_| AccountError::DatabaseError)?;
+        self.holding_notes
+            .delete_all_of_account_in(&mut unit, account_id)
+            .await?;
         self.account_service
             .delete_in(&mut unit, account_id)
             .await?;

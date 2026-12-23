@@ -1,7 +1,7 @@
 //! Integration tests for the holding-note commands (HNO spec).
 //!
 //! Exercises the full stack through the public `folioneer_lib` API:
-//! `AccountService::{upsert_holding_note, delete_holding_note}` over the real
+//! `HoldingNoteService::{upsert_holding_note, delete_holding_note}` over the real
 //! `SqliteHoldingNoteRepository` and in-memory SQLite. No mocks — per
 //! test-rules.md Tier 3 constraint. Mirrors `free_shares_crud.rs` /
 //! `management_fee_crud.rs` in structure.
@@ -11,14 +11,12 @@ mod day;
 
 use day::day;
 use folioneer_lib::context::account::{
-    AccountError, AccountService, SqliteAccountRepository, SqliteHoldingNoteRepository,
-    SqliteHoldingRepository, SqliteTransactionRepository, ThresholdDirection,
+    AccountError, AccountService, HoldingNoteService, ThresholdDirection,
 };
-use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
-};
+use folioneer_lib::context::asset::{AssetClass, AssetService, CreateAssetDTO, SYSTEM_CATEGORY_ID};
 use folioneer_lib::core::cash::system_cash_asset_id;
+use folioneer_lib::core::{Event, SideEffectEventBus};
+use folioneer_lib::shared::infrastructure::container::AppContainer;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use std::sync::Arc;
@@ -44,25 +42,21 @@ struct Ctx {
     use_case: HoldingTransactionUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
+    holding_notes: Arc<HoldingNoteService>,
+    bus: Arc<SideEffectEventBus>,
     asset_service: Arc<AssetService>,
 }
 
 async fn build_ctx() -> Ctx {
     let pool = make_pool().await;
 
-    let account_service = Arc::new(
-        AccountService::new(
-            Box::new(SqliteAccountRepository::new(pool.clone())),
-            Box::new(SqliteHoldingRepository::new(pool.clone())),
-            Box::new(SqliteTransactionRepository::new(pool.clone())),
-        )
-        .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone()))),
-    );
-    let asset_service = Arc::new(AssetService::new(
-        Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
-        Box::new(SqliteAssetPriceRepository::new(pool.clone())),
-    ));
+    let bus = Arc::new(SideEffectEventBus::new());
+    let AppContainer {
+        account_service,
+        asset_service,
+        holding_notes,
+        ..
+    } = AppContainer::build(pool, None, None, Some(Arc::clone(&bus)));
 
     let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
 
@@ -72,6 +66,8 @@ async fn build_ctx() -> Ctx {
         use_case,
         cash,
         account_service,
+        holding_notes,
+        bus,
         asset_service,
     }
 }
@@ -145,7 +141,7 @@ async fn upsert_holding_note_creates_note_with_alarm() {
     let (account_id, asset_id) = seed_held_position(&ctx).await;
 
     let note = ctx
-        .account_service
+        .holding_notes
         .upsert_holding_note(
             &account_id,
             asset_id.clone(),
@@ -161,7 +157,7 @@ async fn upsert_holding_note_creates_note_with_alarm() {
     );
 
     let notes = ctx
-        .account_service
+        .holding_notes
         .get_holding_notes(&account_id)
         .await
         .unwrap();
@@ -187,7 +183,7 @@ async fn upsert_holding_note_replaces_existing_note() {
     let ctx = build_ctx().await;
     let (account_id, asset_id) = seed_held_position(&ctx).await;
 
-    ctx.account_service
+    ctx.holding_notes
         .upsert_holding_note(
             &account_id,
             asset_id.clone(),
@@ -197,7 +193,7 @@ async fn upsert_holding_note_replaces_existing_note() {
         )
         .await
         .unwrap();
-    ctx.account_service
+    ctx.holding_notes
         .upsert_holding_note(
             &account_id,
             asset_id.clone(),
@@ -209,7 +205,7 @@ async fn upsert_holding_note_replaces_existing_note() {
         .unwrap();
 
     let notes = ctx
-        .account_service
+        .holding_notes
         .get_holding_notes(&account_id)
         .await
         .unwrap();
@@ -236,7 +232,7 @@ async fn delete_holding_note_removes_note() {
     let ctx = build_ctx().await;
     let (account_id, asset_id) = seed_held_position(&ctx).await;
 
-    ctx.account_service
+    ctx.holding_notes
         .upsert_holding_note(
             &account_id,
             asset_id.clone(),
@@ -246,13 +242,13 @@ async fn delete_holding_note_removes_note() {
         )
         .await
         .unwrap();
-    ctx.account_service
+    ctx.holding_notes
         .delete_holding_note(&account_id, &asset_id)
         .await
         .unwrap();
 
     let notes = ctx
-        .account_service
+        .holding_notes
         .get_holding_notes(&account_id)
         .await
         .unwrap();
@@ -265,7 +261,7 @@ async fn delete_holding_note_without_note_is_ok() {
     let ctx = build_ctx().await;
     let (account_id, asset_id) = seed_held_position(&ctx).await;
 
-    ctx.account_service
+    ctx.holding_notes
         .delete_holding_note(&account_id, &asset_id)
         .await
         .expect("deleting a non-existent note must succeed (HNO-021)");
@@ -283,7 +279,7 @@ async fn upsert_holding_note_invalid_text_rejected() {
     let (account_id, asset_id) = seed_held_position(&ctx).await;
 
     let err = ctx
-        .account_service
+        .holding_notes
         .upsert_holding_note(&account_id, asset_id.clone(), "   ".to_string(), None, None)
         .await
         .unwrap_err();
@@ -293,7 +289,7 @@ async fn upsert_holding_note_invalid_text_rejected() {
     );
 
     let err = ctx
-        .account_service
+        .holding_notes
         .upsert_holding_note(&account_id, asset_id.clone(), "x".repeat(501), None, None)
         .await
         .unwrap_err();
@@ -310,7 +306,7 @@ async fn upsert_holding_note_incomplete_alarm_rejected() {
     let (account_id, asset_id) = seed_held_position(&ctx).await;
 
     let err = ctx
-        .account_service
+        .holding_notes
         .upsert_holding_note(
             &account_id,
             asset_id.clone(),
@@ -326,7 +322,7 @@ async fn upsert_holding_note_incomplete_alarm_rejected() {
     );
 
     let err = ctx
-        .account_service
+        .holding_notes
         .upsert_holding_note(
             &account_id,
             asset_id.clone(),
@@ -349,7 +345,7 @@ async fn upsert_holding_note_on_cash_line_rejected() {
     let (account_id, _) = seed_held_position(&ctx).await;
 
     let err = ctx
-        .account_service
+        .holding_notes
         .upsert_holding_note(
             &account_id,
             system_cash_asset_id("USD"),
@@ -377,7 +373,7 @@ async fn upsert_holding_note_on_unheld_asset_rejected() {
         .unwrap();
 
     let err = ctx
-        .account_service
+        .holding_notes
         .upsert_holding_note(
             &account_id,
             unheld_asset.id.clone(),
@@ -390,5 +386,43 @@ async fn upsert_holding_note_on_unheld_asset_rejected() {
     assert!(
         matches!(err, AccountError::NoteOnUnheldAsset),
         "expected NoteOnUnheldAsset, got: {err:?}"
+    );
+}
+
+// HNO-020 / HNO-021 — writing a note and deleting it each announce it, so an open view
+// refreshes on the note's own signal rather than on a broader one.
+#[tokio::test]
+async fn hno_020_a_note_written_or_deleted_is_announced() {
+    let ctx = build_ctx().await;
+    let (account_id, asset_id) = seed_held_position(&ctx).await;
+
+    let mut rx = ctx.bus.subscribe();
+    ctx.holding_notes
+        .upsert_holding_note(&account_id, asset_id.clone(), "watch".into(), None, None)
+        .await
+        .expect("written");
+    assert_eq!(rx.drain().pop(), Some(Event::HoldingNoteUpdated));
+
+    ctx.holding_notes
+        .delete_holding_note(&account_id, &asset_id)
+        .await
+        .expect("deleted");
+    assert_eq!(rx.drain().pop(), Some(Event::HoldingNoteUpdated));
+}
+
+// HNO-011 — the account must exist
+#[tokio::test]
+async fn hno_011_upsert_holding_note_rejects_unknown_account() {
+    let ctx = build_ctx().await;
+    let (_, asset_id) = seed_held_position(&ctx).await;
+
+    let err = ctx
+        .holding_notes
+        .upsert_holding_note("nonexistent-account", asset_id, "orphan".into(), None, None)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&err, AccountError::AccountNotFound { account_id } if account_id == "nonexistent-account"),
+        "got: {err:?}"
     );
 }
