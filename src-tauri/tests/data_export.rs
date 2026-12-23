@@ -157,7 +157,7 @@ async fn buy(
         .expect("buy");
 }
 
-/// The source portfolio: two accounts of the five types the import reads, and a price.
+/// The source portfolio: two accounts, their transactions of types the import reads, and a price.
 async fn source() -> (Portfolio, String, String, String) {
     let p = portfolio().await;
     let acme = asset(&p, "Acme World", "ACM", "FR0000000010").await;

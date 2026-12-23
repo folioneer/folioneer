@@ -115,7 +115,7 @@ enum Separator { Semicolon, Comma, Tab }                    // IMP-012
 enum DecimalMark { Dot, Comma }                             // IMP-013
 enum DateFormat { DayMonthYear, MonthDayYear, YearMonthDay } // IMP-014
 enum Encoding { Utf8, Windows1252 }                         // IMP-011
-enum OperationType { Purchase, Sale, Dividend, Deposit, Withdrawal, DepositOrWithdrawal, TradeTax, NotImported } // IMP-022, IMP-031A
+enum OperationType { Purchase, Sale, Dividend, Deposit, Withdrawal, DepositOrWithdrawal, AccountFee, TradeTax, NotImported } // IMP-022, IMP-031A
 
 // IMP-018 — what the user picked; each `None` is detected. `date_column`: the header the date
 // format is detected on (IMP-014), once mapped.
@@ -204,7 +204,7 @@ enum RowRejection {
 // A row read as an operation, figures in micro-units, signs ignored (IMP-031).
 struct OperationRead {
     date: String,             // YYYY-MM-DD
-    asset: AssetRead,         // all None for a deposit and a withdrawal
+    asset: AssetRead,         // all None for a deposit, a withdrawal and an Account Fee
     currency: Option<String>, // the row's own, when mapped
     figures: RowFigures,
 }
@@ -218,6 +218,7 @@ enum RowFigures {
     Dividend { amount: i64 },
     Deposit { amount: i64 },
     Withdrawal { amount: i64 },
+    AccountFee { amount: i64 },
     TradeTax { amount: i64, quantity: Option<i64> },
 }
 
@@ -259,3 +260,4 @@ enum MapperFileProblem { NotJson, MissingField, UnknownField, InvalidValue }
 - 2026-10-31 — Amended by `csv-import` (#714): the domain is `account_import`; `ImportError` is `AccountImportError`, its codes unchanged.
 - 2026-10-31 — Amended by `csv-import` (#503): `MappedColumnNotInFile { column }` becomes `MappedColumnsNotInFile { columns }`, naming every column the file lacks (IMP-021); `ReadingChoices` gains `operation_column` and `FileRead` gains `operation_labels` (IMP-022A).
 - 2026-10-31 — Amended by `csv-import` (#504): each previewed row carries what it read and its amount (IMP-030); the preview adds `all_recorded`, `deposits`, `unknown_assets`, `matchable_assets` (IMP-066 to IMP-068).
+- 2026-12-23 — #1331 (IMP-022, IMP-031, IMP-036D): `OperationType` gains `AccountFee` and `RowFigures` its amount; a fee and a withdrawal alike are already recorded.

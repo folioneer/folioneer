@@ -43,7 +43,7 @@ pub enum RowStatus {
     Ready {
         /// The operation read.
         operation: OperationRead,
-        /// The asset matched; `None` for a deposit and a withdrawal.
+        /// The asset matched; `None` for a row of cash.
         asset_id: Option<String>,
         /// The deposit the purchase needs, in the account's currency (micro-units).
         funding: Option<i64>,
@@ -66,7 +66,7 @@ pub enum RowStatus {
     AlreadyRecorded {
         /// The operation read.
         operation: OperationRead,
-        /// The asset matched; `None` for a deposit and a withdrawal.
+        /// The asset matched; `None` for a row of cash.
         asset_id: Option<String>,
         /// The date of the cash transfer it is a side of, when it is not the row's (IMP-036B).
         #[specta(type = Option<String>)]
@@ -283,6 +283,7 @@ pub(super) fn amount_of(status: &RowStatus) -> Option<i64> {
         RowFigures::Dividend { amount }
         | RowFigures::Deposit { amount }
         | RowFigures::Withdrawal { amount }
+        | RowFigures::AccountFee { amount }
         | RowFigures::TradeTax { amount, .. } => amount,
     })
 }

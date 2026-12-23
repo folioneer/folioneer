@@ -230,6 +230,7 @@ pub fn import_mapper_file(date: &str) -> serde_json::Result<Vec<u8>> {
         ("Dividend", OperationType::Dividend),
         ("Deposit", OperationType::Deposit),
         ("Withdrawal", OperationType::Withdrawal),
+        ("AccountFee", OperationType::AccountFee),
     ];
     let left_out = [
         "OpeningBalance",
@@ -245,8 +246,6 @@ pub fn import_mapper_file(date: &str) -> serde_json::Result<Vec<u8>> {
         "ShareExchangeCash",
         // FRA-051 — a Fraction is left out of an import (EXP-051).
         "Fraction",
-        // No import records an Account Fee (EXP-051).
-        "AccountFee",
     ];
     let operation_types = imported
         .into_iter()
@@ -438,13 +437,12 @@ mod tests {
         assert_eq!(mapper.info.provider, "Folioneer export 2026-11-07");
         assert!(mapper.asset_matches.is_empty());
         assert_eq!(mapper.operation_types.len(), 18);
-        // EXP-051 — neither a share exchange's three types, a Fraction nor an Account Fee is imported.
+        // EXP-051 — neither a share exchange's three types nor a Fraction is imported.
         for kind in [
             "ShareExchangeGiven",
             "ShareExchangeReceived",
             "ShareExchangeCash",
             "Fraction",
-            "AccountFee",
         ] {
             let mapped = mapper
                 .operation_types
@@ -457,5 +455,10 @@ mod tests {
                 "{kind}"
             );
         }
+        // EXP-051 — an Account Fee is.
+        assert!(mapper.operation_types.contains(&OperationLabel {
+            label: "AccountFee".to_string(),
+            transaction_type: OperationType::AccountFee,
+        }));
     }
 }

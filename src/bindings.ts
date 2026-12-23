@@ -5914,7 +5914,7 @@ export type OperationRead = {
  */
 date: string; 
 /**
- * The asset as read; all `None` for a deposit and a withdrawal (IMP-032).
+ * The asset as read; all `None` for a deposit, a withdrawal and an Account Fee (IMP-032).
  */
 asset: AssetRead; 
 /**
@@ -5954,6 +5954,10 @@ export type OperationType =
  * withdrawal (IMP-031A).
  */
 "DepositOrWithdrawal" | 
+/**
+ * An Account Fee, a charge taken from the account's cash.
+ */
+"AccountFee" | 
 /**
  * A trade tax, added to its purchase's fees (IMP-034).
  */
@@ -6889,6 +6893,10 @@ export type RowFigures =
  * A withdrawal's amount.
  */
 { type: "Withdrawal"; amount: number } | 
+/**
+ * An Account Fee's amount.
+ */
+{ type: "AccountFee"; amount: number } | 
 /**
  * A trade tax: its amount, and its quantity when the row has one (IMP-034).
  */

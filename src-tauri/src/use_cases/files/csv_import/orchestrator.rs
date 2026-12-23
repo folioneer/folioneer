@@ -469,6 +469,14 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
             }),
             None,
         ),
+        RowFigures::AccountFee { amount } => (
+            cash(RecordingOp::AccountFee {
+                date,
+                amount: *amount,
+                note: None,
+            }),
+            None,
+        ),
         figures => {
             let Some(asset) = matched(&operation.asset, matches, assets) else {
                 return Pending::Done(RowStatus::UnknownAsset {
@@ -513,7 +521,7 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
                     },
                     true,
                 ),
-                // Deposits and withdrawals are matched above; a trade tax is joined or
+                // Rows of cash are matched above; a trade tax is joined or
                 // rejected when the rows are read (IMP-034).
                 _ => {
                     return Pending::Done(RowStatus::Rejected {

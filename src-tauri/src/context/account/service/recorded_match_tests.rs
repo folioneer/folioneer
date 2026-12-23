@@ -202,3 +202,26 @@ fn imp_036c_a_row_takes_the_side_of_the_nearest_day() {
     let found = already_held(&account, &[withdrawal("2026-06-07", micro(500))]);
     assert_eq!(found, [held(Some("2026-06-09"))]);
 }
+
+// IMP-036C — a withdrawal takes the fee of its day and amount before a transfer's side.
+#[test]
+fn imp_036c_a_withdrawal_takes_a_fee_before_a_transfer() {
+    let mut account = holding("EUR", &[(OUT, "2026-06-05", micro(20))]);
+    let fee = Transaction::new_account_fee(
+        account.id.clone(),
+        account.cash_asset_id(),
+        day("2026-06-06"),
+        micro(20),
+        None,
+    )
+    .expect("fee");
+    account.transactions.push(fee);
+    let rows = [
+        withdrawal("2026-06-06", micro(20)),
+        withdrawal("2026-06-06", micro(20)),
+    ];
+    assert_eq!(
+        already_held(&account, &rows),
+        [held(None), held(Some("2026-06-05"))]
+    );
+}
