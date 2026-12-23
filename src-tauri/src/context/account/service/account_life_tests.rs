@@ -115,7 +115,8 @@ async fn acc_043_any_account_takes_a_known_wrapper_and_an_unknown_one_is_refused
         create("A", None, Some("isa")).await,
         Err(AccountError::WrapperNotAvailable { .. })
     ));
-    assert!(svc.get_all().await.unwrap().is_empty());
+    let created = svc.get_all().await.unwrap();
+    assert!(created.is_empty());
     let french_in_spain = create("A", Some("ES"), Some("fr_pea")).await.unwrap();
     assert_eq!(french_in_spain.wrapper.as_deref(), Some("fr_pea"));
     let german_in_portfolio = create("B", None, Some("de_depot")).await.unwrap();

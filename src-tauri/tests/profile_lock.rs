@@ -29,7 +29,6 @@ use folioneer_lib::use_cases::transaction::fee_generation::FeeGenerationOrchestr
 use folioneer_lib::use_cases::transaction::fee_schedule::{
     FeeScheduleCommandError, FeeScheduleUseCase,
 };
-use folioneer_lib::use_cases::transaction::holding_transaction::OpenHoldingError;
 use folioneer_lib::use_cases::transaction::transfer::{CashTransferEntry, TransferUseCase};
 
 fn micro(v: i64) -> i64 {
@@ -333,12 +332,7 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
             micro(100),
         )
         .await;
-    assert!(matches!(
-        opened,
-        Err(OpenHoldingError::Account(
-            AccountError::AccountNotFound { .. }
-        ))
-    ));
+    assert!(not_found(opened));
     let cancelled = accounts.cancel_transaction(&broker, &transaction.id).await;
     assert!(not_found(cancelled));
     let renamed = accounts

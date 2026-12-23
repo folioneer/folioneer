@@ -119,12 +119,8 @@ async fn open_holding_account_not_found_propagates() {
         .await
         .unwrap_err();
 
-    use folioneer_lib::use_cases::transaction::holding_transaction::OpenHoldingError;
     assert!(
-        matches!(
-            err,
-            OpenHoldingError::Account(AccountError::AccountNotFound { .. })
-        ),
+        matches!(err, AccountError::AccountNotFound { .. }),
         "expected Application(AccountNotFound), got: {err:?}"
     );
 }

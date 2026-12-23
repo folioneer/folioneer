@@ -82,9 +82,10 @@ impl HoldingTransactionUseCase {
         total_cost: i64,
     ) -> Result<Transaction, OpenHoldingError> {
         self.ensure_openable(account_id, &asset_id).await?;
-        self.account_service
+        Ok(self
+            .account_service
             .open_holding(account_id, asset_id, date, quantity, total_cost)
-            .await
+            .await?)
     }
 
     /// TRX-050 / TRX-056 / CSH-061 — the asset an opening balance seeds exists, is not
@@ -126,8 +127,9 @@ impl HoldingTransactionUseCase {
         total_cost: i64,
     ) -> Result<RecordingPreview, OpenHoldingError> {
         self.ensure_openable(account_id, &asset_id).await?;
-        self.account_service
+        Ok(self
+            .account_service
             .preview_opening(account_id, asset_id, date, quantity, total_cost)
-            .await
+            .await?)
     }
 }
