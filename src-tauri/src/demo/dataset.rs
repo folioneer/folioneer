@@ -4,6 +4,7 @@
 //! invented.
 
 use crate::shared::domain::iso_date::from_chrono;
+use crate::shared::domain::quantity::from_surface;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -109,6 +110,11 @@ fn micros(euros: f64) -> i64 {
     (euros * MICROS as f64).round() as i64
 }
 
+/// A quantity as a holding keeps it, in hundred-millionths of a unit.
+fn units(quantity: f64) -> i64 {
+    from_surface(micros(quantity))
+}
+
 fn day(year: i32, month: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(year, month, d).unwrap_or_default()
 }
@@ -191,7 +197,7 @@ pub async fn record_french_demo(r: Recorders<'_>) -> anyhow::Result<()> {
         let date = day(year, 1, 20);
         deposit(&r, &life, date, amount).await?;
         let euro_units = amount * 0.6 / price_on(&EURO_FUND, date);
-        let diversified_units = amount * 0.4 / price_on(&PATRIMOINE, date);
+        let diversified_units = amount * 0.39 / price_on(&PATRIMOINE, date);
         buy(
             &r,
             &life,
@@ -318,7 +324,7 @@ async fn buy(
             account_id,
             ids.of(asset)?,
             from_chrono(date),
-            micros(quantity),
+            units(quantity),
             micros(price_on(asset, date)),
             RATE_ONE,
             micros(FEES),
@@ -343,7 +349,7 @@ async fn sell(
             account_id,
             ids.of(asset)?,
             from_chrono(date),
-            micros(quantity),
+            units(quantity),
             micros(price_on(asset, date)),
             RATE_ONE,
             micros(FEES),

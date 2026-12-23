@@ -216,6 +216,25 @@ mod tests {
         assert!(names.contains(&"Assurance vie"));
     }
 
+    // DEM-010 — the demo holds the shares its dataset names: 120 Atlas in the PEA.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn dem_010_the_demo_holds_whole_shares() {
+        let (uc, switch, _folder) = use_case("FR");
+        uc.open().await.unwrap();
+        let demo = switch.demo().unwrap();
+        let first_purchase = sqlx::query_scalar::<_, i64>(
+            "SELECT quantity FROM transactions WHERE transaction_type = 'Purchase' ORDER BY date LIMIT 1",
+        );
+        let bought = first_purchase
+            .fetch_one(&demo.services.app_state.db.pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            bought as i128,
+            120 * crate::shared::domain::quantity::QUANTITY_UNIT
+        );
+    }
+
     // DEM-011-E2 — another country has no demo: opening is refused.
     #[tokio::test(flavor = "multi_thread")]
     async fn dem_011_e2_a_german_portfolio_has_no_demo() {
