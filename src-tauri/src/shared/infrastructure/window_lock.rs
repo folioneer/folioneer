@@ -73,40 +73,37 @@ pub fn window_state(data_dir: &Path) -> io::Result<WindowState> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn fresh_dir(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("folioneer-lock-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("temp dir");
-        dir
-    }
+    use tempfile::tempdir;
 
     // CLI-030 — a running window holds the lock; a command sees it open until it closes.
     #[test]
     fn cli_030_a_held_lock_reads_as_an_open_window_until_released() {
-        let dir = fresh_dir("held");
-        assert_eq!(window_state(&dir).expect("probe"), WindowState::Closed);
+        let dir = tempdir().expect("temp dir");
+        let before = window_state(dir.path()).expect("probe");
+        assert_eq!(before, WindowState::Closed);
 
-        let lock = WindowLock::acquire(&dir)
+        let lock = WindowLock::acquire(dir.path())
             .expect("acquire")
             .expect("free lock");
-        assert_eq!(window_state(&dir).expect("probe"), WindowState::Open);
-        assert!(WindowLock::acquire(&dir).expect("second acquire").is_none());
+        let held = window_state(dir.path()).expect("probe");
+        assert_eq!(held, WindowState::Open);
+        let second = WindowLock::acquire(dir.path()).expect("second acquire");
+        assert!(second.is_none());
 
         drop(lock);
-        assert_eq!(window_state(&dir).expect("probe"), WindowState::Closed);
+        let after = window_state(dir.path()).expect("probe");
+        assert_eq!(after, WindowState::Closed);
     }
 
     // CLI-030 — a lock file replaced by a symbolic link is refused, not followed.
     #[cfg(unix)]
     #[test]
     fn cli_030_a_symbolic_link_is_refused() {
-        let dir = fresh_dir("link");
-        let elsewhere = dir.join("elsewhere");
+        let dir = tempdir().expect("temp dir");
+        let elsewhere = dir.path().join("elsewhere");
         std::fs::write(&elsewhere, b"").expect("target");
-        std::os::unix::fs::symlink(&elsewhere, dir.join(LOCK_FILE)).expect("link");
-        assert!(WindowLock::acquire(&dir).is_err());
+        std::os::unix::fs::symlink(&elsewhere, dir.path().join(LOCK_FILE)).expect("link");
+        assert!(WindowLock::acquire(dir.path()).is_err());
     }
 
     // CLI-030 — a folder the lock file cannot be created in is an error, not a guess.
