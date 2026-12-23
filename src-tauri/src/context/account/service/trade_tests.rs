@@ -1,47 +1,12 @@
 use super::super::tests::{
     make_pool, micro, seed_cash_for_account, setup, setup_service, SimulatedSaveError,
 };
-use super::*;
 use crate::context::account::{
     Account, AccountError, AccountService, MockAccountRepository, MockHoldingRepository,
     MockTransactionRepository,
 };
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
-
-// to_open_holding_error is the anyhow→typed bridge for `Account::open_holding`
-// (which still returns `anyhow::Result`). One global test covers the three
-// branches: known domain leaves route to their typed variants; unrecognized
-// errors translate to Application(DatabaseError).
-#[test]
-fn to_open_holding_error_maps_every_branch() {
-    use crate::context::account::AccountError;
-    use OpenHoldingError;
-
-    // AccountError leaf → Validation
-    assert!(matches!(
-        to_open_holding_error(anyhow::Error::new(AccountError::InvalidTotalCost)),
-        OpenHoldingError::Account(AccountError::InvalidTotalCost)
-    ));
-
-    // AccountError leaf → TxValidation
-    assert!(matches!(
-        to_open_holding_error(anyhow::Error::new(AccountError::QuantityNotPositive)),
-        OpenHoldingError::Account(AccountError::QuantityNotPositive)
-    ));
-
-    // AccountError leaf → cash-line guard (CSH-061)
-    assert!(matches!(
-        to_open_holding_error(anyhow::Error::new(AccountError::OpeningBalanceOnCashAsset)),
-        OpenHoldingError::Account(AccountError::OpeningBalanceOnCashAsset)
-    ));
-
-    // Anything else → Application(DatabaseError) (the catch-all path)
-    assert!(matches!(
-        to_open_holding_error(anyhow::anyhow!("synthetic infra failure")),
-        OpenHoldingError::Account(AccountError::DatabaseError)
-    ));
-}
 
 // TRX-026 / TRX-030 — buy_holding persists transaction and updates holding VWAP
 #[tokio::test]
@@ -256,9 +221,8 @@ async fn test_open_holding_returns_database_error_when_save_fails() {
         .await;
 
     let err = result.unwrap_err();
-    use crate::use_cases::transaction::holding_transaction::OpenHoldingError;
     assert!(
-        matches!(err, OpenHoldingError::Account(AccountError::DatabaseError)),
+        matches!(err, AccountError::DatabaseError),
         "open_holding must surface save failures as Application(DatabaseError), got: {err:?}"
     );
 }
@@ -292,9 +256,8 @@ async fn test_open_holding_returns_database_error_when_load_fails() {
         .await;
 
     let err = result.unwrap_err();
-    use crate::use_cases::transaction::holding_transaction::OpenHoldingError;
     assert!(
-        matches!(err, OpenHoldingError::Account(AccountError::DatabaseError)),
+        matches!(err, AccountError::DatabaseError),
         "open_holding must surface load failures as Application(DatabaseError), got: {err:?}"
     );
 }
@@ -313,12 +276,8 @@ async fn test_open_holding_returns_account_not_found() {
         )
         .await
         .unwrap_err();
-    use OpenHoldingError;
     assert!(
-        matches!(
-            err,
-            OpenHoldingError::Account(AccountError::AccountNotFound { .. })
-        ),
+        matches!(err, AccountError::AccountNotFound { .. }),
         "expected Application(AccountNotFound), got: {err:?}"
     );
 }
@@ -345,12 +304,8 @@ async fn test_open_holding_propagates_quantity_not_positive() {
         .unwrap_err();
 
     use crate::context::account::AccountError;
-    use OpenHoldingError;
     assert!(
-        matches!(
-            err,
-            OpenHoldingError::Account(AccountError::QuantityNotPositive)
-        ),
+        matches!(err, AccountError::QuantityNotPositive),
         "expected TxValidation(QuantityNotPositive), got: {err:?}"
     );
 }
@@ -359,7 +314,6 @@ async fn test_open_holding_propagates_quantity_not_positive() {
 #[tokio::test]
 async fn open_holding_rejects_cash_line_through_the_service() {
     use crate::context::account::AccountError;
-    use OpenHoldingError;
     let pool = make_pool().await;
     let (svc, _asset_id) = setup(&pool).await;
     let account = svc
@@ -379,10 +333,7 @@ async fn open_holding_rejects_cash_line_through_the_service() {
         .unwrap_err();
 
     assert!(
-        matches!(
-            err,
-            OpenHoldingError::Account(AccountError::OpeningBalanceOnCashAsset)
-        ),
+        matches!(err, AccountError::OpeningBalanceOnCashAsset),
         "expected Account(OpeningBalanceOnCashAsset), got: {err:?}"
     );
 }
@@ -391,7 +342,6 @@ async fn open_holding_rejects_cash_line_through_the_service() {
 #[tokio::test]
 async fn test_open_holding_propagates_invalid_total_cost() {
     use crate::context::account::AccountError;
-    use OpenHoldingError;
     let pool = make_pool().await;
     let (svc, asset_id) = setup(&pool).await;
     let account = svc
@@ -411,10 +361,7 @@ async fn test_open_holding_propagates_invalid_total_cost() {
         .unwrap_err();
 
     assert!(
-        matches!(
-            err,
-            OpenHoldingError::Account(AccountError::InvalidTotalCost)
-        ),
+        matches!(err, AccountError::InvalidTotalCost),
         "expected Validation(InvalidTotalCost), got: {err:?}"
     );
 }

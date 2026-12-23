@@ -2,12 +2,9 @@
 
 use super::recording_batch::RecordingPreview;
 use super::{save_account, AccountService};
-use crate::context::account::domain::{
-    Account, AccountRepository, RecordingOp, TradeOp, Transaction,
-};
-use crate::context::account::error::AccountError;
+use crate::context::account::domain::{Account, RecordingOp, TradeOp, Transaction};
+use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
-use crate::use_cases::transaction::holding_transaction::OpenHoldingError;
 use jiff::civil::Date;
 use tracing::info;
 
@@ -87,11 +84,6 @@ impl AccountService {
     ///
     /// Asset existence and archived-status checks are the caller's responsibility
     /// (handled by `HoldingTransactionUseCase::open_holding` — TRX-050, TRX-056).
-    /// Returns the use-case-owned `OpenHoldingError`; the service-internal slice
-    /// (load + aggregate + save) raises `Application(AccountNotFound | DatabaseError)`,
-    /// `Validation(InvalidTotalCost)`, or `TxValidation(...)`. Cross-BC asset
-    /// rejections never reach this method — the orchestrator raises them before
-    /// delegating.
     pub async fn open_holding(
         &self,
         account_id: &str,
@@ -99,11 +91,12 @@ impl AccountService {
         date: Date,
         quantity: i64,
         total_cost: i64,
-    ) -> Result<Transaction, OpenHoldingError> {
+    ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "open_holding");
         let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply_opening(&mut account, asset_id, date, quantity, total_cost)?;
-        save_account_for_open_holding(&*self.account_repo, &mut account).await?;
+        // TRF-025 — a backdated opening balance re-costs the transfers out it precedes.
+        save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
     }
@@ -117,7 +110,7 @@ impl AccountService {
         date: Date,
         quantity: i64,
         total_cost: i64,
-    ) -> Result<RecordingPreview, OpenHoldingError> {
+    ) -> Result<RecordingPreview, AccountError> {
         let mut account = self.loaded_to_write(account_id).await?;
         let before = account.transactions.clone();
         let transaction = apply_opening(&mut account, asset_id, date, quantity, total_cost)?;
@@ -136,34 +129,11 @@ fn apply_opening(
     date: Date,
     quantity: i64,
     total_cost: i64,
-) -> Result<Transaction, OpenHoldingError> {
+) -> Result<Transaction, AccountError> {
     account
         .open_holding(asset_id, date, quantity, total_cost)
-        .map_err(to_open_holding_error)
+        .map_err(to_holding_tx_error)
         .cloned()
-}
-
-/// Open-holding parallel to `save_account`. Same shape; targets `OpenHoldingError`.
-async fn save_account_for_open_holding(
-    repo: &dyn AccountRepository,
-    account: &mut Account,
-) -> Result<(), OpenHoldingError> {
-    // TRF-025 — a backdated opening balance re-costs the transfers out it precedes.
-    save_account(repo, account).await.map_err(Into::into)
-}
-
-/// Bridge for the open_holding aggregate method, which still returns
-/// `anyhow::Result` boxing an `AccountError` (`InvalidTotalCost` or any variant
-/// reachable from `Transaction::new`). Same shape as `to_holding_tx_error`;
-/// targets `OpenHoldingError` instead.
-fn to_open_holding_error(e: anyhow::Error) -> OpenHoldingError {
-    match e.downcast::<AccountError>() {
-        Ok(err) => err.into(),
-        Err(e) => {
-            tracing::error!(target: BACKEND, err = ?e, "unexpected error in open_holding service method");
-            AccountError::DatabaseError.into()
-        }
-    }
 }
 
 #[cfg(test)]
