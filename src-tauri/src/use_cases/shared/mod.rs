@@ -7,9 +7,6 @@
 
 /// The AI agents a restore or another profile disconnects (BAK-027, AGT-100D).
 pub mod agents_connected;
-/// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
-/// `holding_transaction` and `share_exchange`.
-pub mod fraction_part;
 /// The cross-account performance aggregation in the reference currency (GPF-012–041), read by
 /// `global_performance` and `profile_overview`.
 pub mod global_performance;

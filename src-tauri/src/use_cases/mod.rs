@@ -3,12 +3,8 @@
 //! Cross-cutting application use cases that orchestrate multiple bounded
 //! contexts or platform capabilities.
 
-/// Account Fee: a charge the bank takes from an account's cash (AFE).
-pub mod account_fee;
 /// Account Performance: recompute-on-read per-period values and Simple Dietz metrics (PRF spec, ADR-013).
 pub mod account_performance;
-/// Fee generation: lazy catch-up management fee deduction across all active schedules (FEE-040+).
-pub mod fee_generation;
 /// The files theme: the portfolio brought in or out through a file (#1266).
 pub mod files;
 /// Global Performance: portfolio-wide performance aggregated in the reference currency (GPF spec).
@@ -21,14 +17,10 @@ pub mod market_data;
 pub mod portfolio;
 /// Problem report (REP): what a user tells the maintainer, handed to their email program.
 pub mod problem_report;
-/// Share exchange: one asset given for another within an account, its cost moved (SHX spec).
-pub mod share_exchange;
 /// Shared stateless valuation helpers reused across performance/summary use cases — owned by neither.
 pub mod shared;
 /// The transaction theme: one use case per transaction family (#1253).
 pub mod transaction;
-/// Transfer: a holding moved from one account to another at its cost (TRF spec).
-pub mod transfer;
 /// Application auto-update: detection, download, and installation (UPD spec).
 #[cfg(feature = "app")]
 pub mod update_checker;

@@ -24,7 +24,7 @@ use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
-use folioneer_lib::use_cases::transfer::{TransferFigures, TransferUseCase};
+use folioneer_lib::use_cases::transaction::transfer::{TransferFigures, TransferUseCase};
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {

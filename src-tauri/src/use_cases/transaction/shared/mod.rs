@@ -7,6 +7,9 @@ mod agent_mark;
 mod cash_line;
 /// Cash Asset seeding helper (CSH-010).
 mod ensure_cash_asset;
+/// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
+/// `holding_transaction` and `share_exchange`.
+pub mod fraction_part;
 /// Whether an account holds an asset today.
 mod holding;
 /// The account and the asset named by what was typed (CLI-011).

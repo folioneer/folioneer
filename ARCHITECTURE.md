@@ -22,7 +22,8 @@ context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, 
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
 use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds cash/ (deposit and withdrawal),
-                     management_fee/ (a one-off fee taken in units),
+                     management_fee/ (a one-off fee taken in units), fee_generation/ (the fees a schedule
+                     owes), account_fee/, transfer/, share_exchange/,
                      holding_transaction/ (the other families) and shared/ (lookup by name,
                      the refusals, the preview's account as of a date, the agent's mark);
                      market_data/ holds the price and rate fetches, backfills and readings, and shared/

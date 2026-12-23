@@ -24,7 +24,7 @@ use crate::shared::infrastructure::program_path::program_path;
 use crate::use_cases::transaction::holding_transaction::{
     HoldingTransactionUseCase, SessionRemoval,
 };
-use crate::use_cases::transfer::TransferUseCase;
+use crate::use_cases::transaction::transfer::TransferUseCase;
 
 /// Failures of the agent connection commands.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, Type)]

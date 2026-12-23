@@ -9,7 +9,7 @@ use tokio::task::JoinHandle;
 use crate::core::BACKEND;
 use crate::use_cases::transaction::holding_transaction::{AsShown, HoldingTransactionUseCase};
 use crate::use_cases::transaction::shared::Refusal;
-use crate::use_cases::transfer::TransferUseCase;
+use crate::use_cases::transaction::transfer::TransferUseCase;
 
 use super::channel;
 use super::connections::{

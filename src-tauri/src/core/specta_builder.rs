@@ -4,7 +4,7 @@ use crate::{
     core::{logger, Event},
     demo,
     use_cases::{
-        account_fee, account_performance, fee_generation,
+        account_performance,
         files::{backup, csv_import, data_export},
         global_performance,
         market_data::{
@@ -16,9 +16,12 @@ use crate::{
             account_creation, account_deletion, account_details, account_summary, archive_asset,
             delete_asset, first_steps, profile_in_use,
         },
-        problem_report, share_exchange,
-        transaction::{cash, holding_transaction, management_fee},
-        transfer, update_checker,
+        problem_report,
+        transaction::{
+            account_fee, cash, fee_generation, holding_transaction, management_fee, share_exchange,
+            transfer,
+        },
+        update_checker,
     },
 };
 
