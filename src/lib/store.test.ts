@@ -35,7 +35,12 @@ const mockGetReferenceCurrency = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ status: "ok", data: { currency: "CHF", choices: ["CHF", "EUR"] } }),
 );
 const mockGetDemoState = vi.hoisted(() =>
-  vi.fn().mockResolvedValue({ available: true, open: false, date: "2026-06-30" }),
+  vi.fn().mockResolvedValue({
+    available: true,
+    welcome_available: false,
+    open: false,
+    date: "2026-06-30",
+  }),
 );
 const mockGetFirstSteps = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ account: false, holdings: false, prices: false, backup: false }),
@@ -558,12 +563,14 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
     useAppStore.setState({ isInitialized: false, demo: { available: false, open: false } });
   });
 
-  // DEM-018 — the launch reads whether a demo is available; DEM-015 — it starts outside it.
+  // DEM-018, DEM-011A — the launch reads whether a demo is available, in Settings and in the
+  // welcome; DEM-015 — it starts outside it.
   it("reads the demo's state at launch", async () => {
     const cleanup = useAppStore.getState().init();
     await new Promise((r) => setTimeout(r, 0));
     expect(useAppStore.getState().demo).toEqual({
       available: true,
+      welcome_available: false,
       open: false,
       date: "2026-06-30",
     });

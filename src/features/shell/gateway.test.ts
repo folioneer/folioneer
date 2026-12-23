@@ -6,7 +6,9 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 const mockInvoke = vi.mocked(invoke);
 
 // Import after mock is registered so bindings.ts picks up the mock
-const { shellGateway, answerRemovalRequest, answerChangeRequest } = await import("./gateway");
+const { shellGateway, answerRemovalRequest, answerChangeRequest, openDemo } = await import(
+  "./gateway"
+);
 
 describe("shellGateway — getPriceFreshness (MKT-202)", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -113,5 +115,16 @@ describe("shellGateway — the agent connection (AGT-032, AGT-034, AGT-036)", ()
       error: { code: "SessionAlreadyEnded" },
     });
     expect(mockInvoke).toHaveBeenCalledWith("disconnect_agent", { sessionId: 2 });
+  });
+
+  // DEM-011A — the welcome's demo follows this computer's language, which the core is told.
+  it("tells the core this computer's language when it asks about the demo", async () => {
+    const language = vi.spyOn(navigator, "language", "get").mockReturnValue("en-GB");
+    mockInvoke.mockResolvedValue(null);
+    await shellGateway.getDemoState();
+    expect(mockInvoke).toHaveBeenCalledWith("get_demo_state", { language: "en-GB" });
+    await openDemo();
+    expect(mockInvoke).toHaveBeenCalledWith("open_demo", { welcomeLanguage: "en-GB" });
+    language.mockRestore();
   });
 });

@@ -292,13 +292,13 @@ No E2E screenshot yet: an AI agent's connection, its session and its request dia
 
 - Mocks: #505 `505/` (the two ways in; the three settings to start), #1032 `1032/` (the link to the
   guide, on the first step).
-- Rules: ACC-041A, DEM-011; the welcome's own window part is the mocks.
+- Rules: ACC-041A, ACC-041H, DEM-011, DEM-011A; the welcome's own window part is the mocks.
 - Variant: `welcome-essentials` (#505 `505/`, the three settings).
 
 ## demo
 
 - Mocks: #506 `506/` (the accounts in the demo, the banner, the header with the theme only).
-- Rules: DEM-012, DEM-013, DEM-016, DEM-020, DEM-021, DEM-023A, DEM-032.
+- Rules: DEM-010A, DEM-012, DEM-013, DEM-016, DEM-020, DEM-021, DEM-023A, DEM-032.
 
 ## whats-new
 

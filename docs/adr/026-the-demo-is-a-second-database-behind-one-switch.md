@@ -48,7 +48,7 @@ Alternatives considered:
   switch.
 - **Guard**: tests `dem_016_dem_017_a_read_answers_from_the_demo_at_its_date`,
   `dem_020_the_demo_database_takes_no_write`
-  (`demo/orchestrator.rs`), the guard's tests
+  (`demo/orchestrator_tests.rs`), the guard's tests
   (`demo/guard.rs`) and
   `dem_032_e1_a_call_is_refused_while_the_demo_is_open`
   (`agent_connection/end_to_end_tests.rs`).

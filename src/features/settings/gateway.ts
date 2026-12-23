@@ -117,9 +117,10 @@ export async function getAgentProgramPath(): Promise<Result<string, AgentConnect
   return await commands.getAgentProgramPath();
 }
 
-// DEM-010 — opens the demo, read-only, in place of the user's portfolio.
+// DEM-010, DEM-011 — opens the demo of the portfolio's country, read-only, in place of the
+// user's portfolio.
 export async function openDemo(): Promise<Result<null, DemoError>> {
-  return await commands.openDemo();
+  return await commands.openDemo(null);
 }
 
 export const settingsGateway = {

@@ -41,9 +41,10 @@ export function getFirstSteps(): Promise<FirstSteps> {
   return commands.getFirstSteps();
 }
 
-// DEM-018 — whether a demo is available and whether it is open.
+// DEM-018 — whether a demo is available, for the country and for the welcome (DEM-011A), and
+// whether it is open.
 export function getDemoState(): Promise<DemoState> {
-  return commands.getDemoState();
+  return commands.getDemoState(navigator.language);
 }
 
 // DEM-013 — the banner's "Leave the demo".
@@ -223,9 +224,10 @@ export function getReferenceCurrency(): Promise<Result<ReferenceCurrency, Curren
   return commands.getReferenceCurrency();
 }
 
-// #505 — the welcome's "Explore the demo" (DEM-010 to DEM-016).
+// #505 — the welcome's "Explore the demo" (DEM-010 to DEM-016): before a country is chosen, the
+// demo of this computer's language (DEM-011A).
 export function openDemo(): Promise<Result<null, DemoError>> {
-  return commands.openDemo();
+  return commands.openDemo(navigator.language);
 }
 
 // #505 — the welcome's reference currency (FXR-123, FXR-126).

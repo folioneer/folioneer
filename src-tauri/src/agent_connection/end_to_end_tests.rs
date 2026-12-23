@@ -9790,15 +9790,11 @@ async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
     let demo = DemoPortfolio::new(
         Arc::clone(&switch),
         demo_dir.path().to_path_buf(),
-        Arc::new(
-            crate::shared::infrastructure::container::PortfolioCountryFromSettings(Arc::clone(
-                &bench.currencies,
-            )),
-        ),
+        Arc::clone(&bench.currencies),
     );
     let granted = session(&bench.connections).await;
 
-    demo.open().await.expect("opened");
+    demo.open(None).await.expect("opened");
     let refused = tools
         .call(&granted, "list_accounts", &json!({}))
         .await
@@ -9835,15 +9831,11 @@ async fn fst_021_e1_the_first_steps_read_the_users_portfolio_while_the_demo_is_o
     let demo = DemoPortfolio::new(
         Arc::new(PortfolioSwitch::default()),
         demo_dir.path().to_path_buf(),
-        Arc::new(
-            crate::shared::infrastructure::container::PortfolioCountryFromSettings(Arc::clone(
-                &bench.currencies,
-            )),
-        ),
+        Arc::clone(&bench.currencies),
     );
     let before = first_steps.read().await;
 
-    demo.open().await.expect("opened");
+    demo.open(None).await.expect("opened");
     let during = first_steps.read().await;
     demo.leave().expect("left");
 
@@ -9853,12 +9845,12 @@ async fn fst_021_e1_the_first_steps_read_the_users_portfolio_while_the_demo_is_o
 
 // ACC-041-E1, ACC-041-E2 — once the portfolio is German, an account without a country of its
 // own reads as German and a French PEA stays French; ACC-041G-E1 — no AI agent tool sets the
-// portfolio's country; DEM-011, ACC-041B — a German portfolio is offered no demo.
+// portfolio's country; DEM-011, ACC-041B — a German portfolio is offered its
+// country's demo, a Belgian one none.
 #[tokio::test(flavor = "multi_thread")]
 async fn acc_041_the_portfolio_country_reaches_accounts_agents_and_the_demo() {
     use crate::demo::error::DemoError;
     use crate::demo::{DemoPortfolio, PortfolioSwitch};
-    use crate::shared::infrastructure::container::PortfolioCountryFromSettings;
     let data_dir = tempfile::tempdir().expect("tempdir");
     let demo_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -9901,8 +9893,14 @@ async fn acc_041_the_portfolio_country_reaches_accounts_agents_and_the_demo() {
     let demo = DemoPortfolio::new(
         Arc::new(PortfolioSwitch::default()),
         demo_dir.path().to_path_buf(),
-        Arc::new(PortfolioCountryFromSettings(Arc::clone(&bench.currencies))),
+        Arc::clone(&bench.currencies),
     );
-    assert!(!demo.state().await.available);
-    assert_eq!(demo.open().await, Err(DemoError::NotAvailable));
+    assert!(demo.state("de").await.available);
+    bench
+        .currencies
+        .set_portfolio_country("BE")
+        .await
+        .expect("set");
+    assert!(!demo.state("de").await.available);
+    assert_eq!(demo.open(None).await, Err(DemoError::NotAvailable));
 }

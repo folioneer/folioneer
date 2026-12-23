@@ -19,7 +19,7 @@ describe("useDemoSection", () => {
     useAppStore.setState({ demo: { available: true, open: false } });
   });
 
-  // DEM-011-E2 — no demo for the portfolio's country: nothing to explore.
+  // DEM-011, DEM-S3 — no demo for the portfolio's country: nothing to explore.
   it("tells whether a demo is available", () => {
     useAppStore.setState({ demo: { available: false, open: false } });
     const { result } = renderHook(() => useDemoSection(onOpened));

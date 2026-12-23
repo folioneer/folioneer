@@ -23,7 +23,7 @@ use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCas
 use crate::use_cases::transfer::TransferUseCase;
 use crate::AppState;
 
-use super::dataset::{record_french_demo, Recorders};
+use super::dataset::{Demo, Recorders};
 
 /// The demo's reads, each the same type as the user's, so a command reads either.
 pub struct DemoServices {
@@ -46,11 +46,12 @@ fn container(db: &Database) -> AppContainer {
     AppContainer::build(db.pool.clone(), None, None, None)
 }
 
-/// DEM-010 — records the French demo into the empty database `db`.
-pub async fn record(db: &Database) -> anyhow::Result<()> {
+/// DEM-010 — records `demo` into the empty database `db`.
+pub async fn record(demo: Demo, db: &Database) -> anyhow::Result<()> {
     let AppContainer {
         account_service,
         asset_service,
+        currency_service,
         transactions,
         ..
     } = container(db);
@@ -58,11 +59,12 @@ pub async fn record(db: &Database) -> anyhow::Result<()> {
         AccountCreationUseCase::new(account_service.clone(), asset_service.clone(), transactions);
     let recorder = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
-    record_french_demo(Recorders {
+    demo.record(Recorders {
         creation: &creation,
         recorder: &recorder,
         cash: &cash,
         asset_service: &asset_service,
+        currency: &currency_service,
     })
     .await
 }
