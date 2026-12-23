@@ -109,16 +109,17 @@ async fn test_delete_account_removes_it_from_get_all() {
         .await
         .unwrap();
 
+    let services = folioneer_lib::shared::infrastructure::container::AppContainer::build(
+        pool.clone(),
+        None,
+        None,
+        None,
+    );
     AccountDeletionUseCase::new(
         Arc::clone(&svc) as _,
         Arc::new(SqliteTransactionManager::new(pool.clone())),
-        folioneer_lib::shared::infrastructure::container::AppContainer::build(
-            pool.clone(),
-            None,
-            None,
-            None,
-        )
-        .fee_schedules,
+        services.fee_schedules,
+        services.holding_notes,
     )
     .delete_account(&account.id)
     .await

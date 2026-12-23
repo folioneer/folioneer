@@ -1,7 +1,7 @@
 use super::*;
 use crate::context::account::{
-    AccountService, SqliteAccountRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
-    SqliteSplitMarkRepository, SqliteTransactionRepository,
+    AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteSplitMarkRepository,
+    SqliteTransactionRepository,
 };
 use crate::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, DatedSplitFactor, SqliteAssetCategoryRepository,
@@ -45,14 +45,11 @@ async fn fixture() -> Fixture {
         .run(&pool)
         .await
         .expect("migrations");
-    let accounts = Arc::new(
-        AccountService::new(
-            Box::new(SqliteAccountRepository::new(pool.clone())),
-            Box::new(SqliteHoldingRepository::new(pool.clone())),
-            Box::new(SqliteTransactionRepository::new(pool.clone())),
-        )
-        .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone()))),
-    );
+    let accounts = Arc::new(AccountService::new(
+        Box::new(SqliteAccountRepository::new(pool.clone())),
+        Box::new(SqliteHoldingRepository::new(pool.clone())),
+        Box::new(SqliteTransactionRepository::new(pool.clone())),
+    ));
     let split_marks = Arc::new(SplitMarkService::new(Box::new(
         SqliteSplitMarkRepository::new(pool.clone()),
     )));
@@ -376,16 +373,17 @@ async fn mkt_s4_a_moved_date_is_unrecorded_again_on_its_new_day() {
 async fn mkt_238_deleting_the_account_deletes_its_split_marks() {
     let f = fixture().await;
     f.mark(SPLIT_DAY).await.expect("marked");
+    let services = crate::shared::infrastructure::container::AppContainer::build(
+        f.pool.clone(),
+        None,
+        None,
+        None,
+    );
     let deletion = AccountDeletionUseCase::new(
         f.accounts.clone(),
         Arc::new(SqliteTransactionManager::new(f.pool.clone())),
-        crate::shared::infrastructure::container::AppContainer::build(
-            f.pool.clone(),
-            None,
-            None,
-            None,
-        )
-        .fee_schedules,
+        services.fee_schedules,
+        services.holding_notes,
     )
     .with_split_marks(Arc::clone(&f.split_marks));
 

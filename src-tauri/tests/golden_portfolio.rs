@@ -26,8 +26,7 @@ use day::day;
 use std::sync::Arc;
 
 use folioneer_lib::context::account::{
-    AccountService, SqliteAccountRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
-    SqliteTransactionRepository,
+    AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, PriceProvider, Quote, SqliteAssetCategoryRepository,
@@ -136,8 +135,7 @@ fn open_portfolio(pool: sqlx::SqlitePool, main_eur: String, growth_usd: String) 
             Box::new(SqliteHoldingRepository::new(pool.clone())),
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
-        .with_event_bus(Arc::clone(&bus))
-        .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone()))),
+        .with_event_bus(Arc::clone(&bus)),
     );
     let asset_service = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),

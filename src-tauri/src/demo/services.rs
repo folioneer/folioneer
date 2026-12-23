@@ -76,6 +76,7 @@ impl DemoServices {
     pub fn over(db: Arc<Database>) -> Self {
         let AppContainer {
             account_service,
+            holding_notes,
             profile_service: profiles,
             asset_service,
             currency_service,
@@ -96,6 +97,7 @@ impl DemoServices {
                 asset_service.clone(),
                 Arc::clone(&currency_service),
             )
+            .with_holding_notes(Arc::clone(&holding_notes))
             .with_fee_schedules(Arc::clone(&fee_schedules)),
             account_performance: AccountPerformanceUseCase::new(
                 account_service.clone(),
@@ -143,6 +145,7 @@ impl DemoServices {
                 event_bus: Arc::new(SideEffectEventBus::new()),
                 asset_service,
                 account_service,
+                holding_notes,
             },
         }
     }

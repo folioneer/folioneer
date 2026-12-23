@@ -891,6 +891,7 @@ pub(super) struct Workbench {
     /// The units of work of the window's account creation (ADR-006).
     transactions: Arc<dyn crate::shared::infrastructure::uow::TransactionManager>,
     fee_schedules: Arc<crate::context::fee_schedule::FeeScheduleService>,
+    holding_notes: Arc<crate::context::account::HoldingNoteService>,
     /// The window's currency rates, which the owner types (FXR-025).
     currencies: Arc<crate::context::currency::CurrencyService>,
 }
@@ -931,6 +932,7 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
         pool,
         transactions: container.transactions,
         fee_schedules: container.fee_schedules,
+        holding_notes: container.holding_notes,
         currencies: container.currency_service,
     }
 }
@@ -3303,6 +3305,7 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
         Arc::clone(&bench.accounts) as _,
         Arc::clone(&bench.transactions),
         Arc::clone(&bench.fee_schedules),
+        Arc::clone(&bench.holding_notes),
     )
     .delete_account(&account.id)
     .await

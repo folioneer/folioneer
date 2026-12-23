@@ -2,7 +2,7 @@
 //! through, built from the services the window uses.
 
 use super::*;
-use crate::context::account::SplitMarkService;
+use crate::context::account::{HoldingNoteService, SplitMarkService};
 use crate::context::fee_schedule::FeeScheduleService;
 use crate::use_cases::shared::by_name::PortfolioNames;
 
@@ -74,6 +74,12 @@ impl AgentTools {
             connections,
             demo: None,
         }
+    }
+
+    /// HNO-040 — the holdings an AI agent reads carry their notes, as the window's do.
+    pub fn with_holding_notes(mut self, holding_notes: Arc<HoldingNoteService>) -> Self {
+        self.details = self.details.with_holding_notes(holding_notes);
+        self
     }
 
     /// MKT-235 — the holdings an AI agent reads set the splits that carry a split mark aside,
