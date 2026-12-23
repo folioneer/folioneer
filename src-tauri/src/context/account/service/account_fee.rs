@@ -13,7 +13,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, "record_account_fee");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let fee = Transaction::new_account_fee(
             account.id.clone(),
             account.cash_asset_id(),

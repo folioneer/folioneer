@@ -156,6 +156,10 @@ impl ProfileSource for ProfilesFromService {
             .map_err(|error| anyhow::Error::new(error).context("reading the profile in use"))
     }
 
+    fn reaches_every_profile(&self) -> bool {
+        crate::context::profile::reaches_every_profile()
+    }
+
     async fn profile_exists(&self, profile_id: &str) -> anyhow::Result<bool> {
         match self.0.existing(profile_id).await {
             Ok(_) => Ok(true),

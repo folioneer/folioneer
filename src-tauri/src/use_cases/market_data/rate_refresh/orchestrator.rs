@@ -3,6 +3,7 @@ use std::sync::Arc;
 use crate::context::account::AccountServiceContract;
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
+use crate::context::profile::across_profiles;
 use crate::core::logger::BACKEND;
 use crate::use_cases::market_data::shared::scope::holding_fx_pairs;
 
@@ -37,11 +38,11 @@ impl RateRefreshUseCase {
             tracing::error!(target: BACKEND, err = ?error, "rate refresh: reference currency not read");
             RateRefreshError::DatabaseError
         })?;
-        let pairs = holding_fx_pairs(
+        let pairs = across_profiles(holding_fx_pairs(
             self.account_service.as_ref(),
             self.asset_service.as_ref(),
             &reference,
-        )
+        ))
         .await
         .map_err(|error| {
             tracing::error!(target: BACKEND, err = ?error, "rate refresh: holding lookup failed");

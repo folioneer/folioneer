@@ -125,18 +125,11 @@ impl AccountService {
         &self,
         transfer_id: &str,
     ) -> Result<(String, String, String), AccountError> {
-        let accounts = self
-            .account_repo
-            .transfer_accounts(transfer_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, transfer_id = %transfer_id, err = ?e, "transfer_sides: repository failure");
-                AccountError::DatabaseError
-            })?;
+        let accounts = self.transfer_account_ids(transfer_id).await?;
         let [from, to] = accounts.as_slice() else {
             return Err(AccountError::TransferNotFound);
         };
-        let sending = load_account(&*self.account_repo, from).await?;
+        let sending = self.loaded(from).await?;
         let asset_id = sending
             .transfer_parts(transfer_id)
             .iter()
@@ -153,20 +146,28 @@ impl AccountService {
     ) -> Result<Vec<Transaction>, AccountError> {
         let mut parts = Vec::new();
         for account_id in self.transfer_account_ids(transfer_id).await? {
-            let account = load_account(&*self.account_repo, &account_id).await?;
+            let account = self.loaded(&account_id).await?;
             parts.extend(account.transfer_parts(transfer_id).into_iter().cloned());
         }
         Ok(parts)
     }
 
+    /// The accounts holding a part of the transfer `transfer_id`; none for a transfer unknown
+    /// or of another profile (PFL-051B), its accounts being of one profile (PFL-033).
     async fn transfer_account_ids(&self, transfer_id: &str) -> Result<Vec<String>, AccountError> {
-        self.account_repo
+        let holders = self
+            .account_repo
             .transfer_accounts(transfer_id)
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, transfer_id = %transfer_id, err = ?e, "transfer_accounts: repository failure");
                 AccountError::DatabaseError
-            })
+            })?;
+        // One answer for all of them: a transfer is never read by one side.
+        match holders.first() {
+            Some(holder) if self.reaches(holder).await? => Ok(holders),
+            _ => Ok(Vec::new()),
+        }
     }
 
     /// TRF-060 — the transfer `transfer_id` read as one from its parts; an unknown transfer,
@@ -186,7 +187,7 @@ impl AccountService {
         }
         let mut accounts = Vec::with_capacity(account_ids.len());
         for account_id in &account_ids {
-            let account = load_account(&*self.account_repo, account_id).await?;
+            let account = self.loaded(account_id).await?;
             // ACC-061A — every account is asked before any part is taken out.
             account.ensure_not_archived_at(end_of(&account, transfer_id))?;
             accounts.push(account);
@@ -268,8 +269,9 @@ impl AccountService {
         to_account_id: &str,
         figures: TransferFigures,
     ) -> Result<StagedTransfer, AccountError> {
-        let (sending, receiving) =
-            load_transfer_ends(&*self.account_repo, from_account_id, to_account_id).await?;
+        let (sending, receiving) = self
+            .loaded_transfer_ends(from_account_id, to_account_id)
+            .await?;
         if from_account_id == to_account_id {
             return Err(AccountError::TransferToSameAccount);
         }
@@ -295,9 +297,12 @@ pub(super) fn stage_on(
     mut receiving: Account,
     figures: TransferFigures,
 ) -> Result<StagedTransfer, AccountError> {
-    // PFL-033 — a transfer links two accounts of one profile.
+    // PFL-033 / PFL-051B — a transfer links two accounts of one profile: should another be
+    // chosen between the two reads, the receiving account is an unknown one.
     if sending.profile_id != receiving.profile_id {
-        return Err(AccountError::TransferAcrossProfiles);
+        return Err(AccountError::AccountNotFound {
+            account_id: receiving.id,
+        });
     }
     let (from_account_id, to_account_id) = (sending.id.clone(), receiving.id.clone());
     let (from_account_id, to_account_id) = (from_account_id.as_str(), to_account_id.as_str());

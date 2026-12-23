@@ -15,7 +15,7 @@ use super::restore::ServedAgents;
 use super::server::ToolRunner;
 use super::under_way::{serving, spawn_until_recorded};
 use crate::context::profile::{
-    ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,
+    within_profile, ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,
 };
 use crate::use_cases::portfolio::profile_in_use::ProfileInUseUseCase;
 
@@ -38,14 +38,18 @@ async fn waiting(connections: &AgentConnections) -> AgentConnectionRequest {
     panic!("no connection request arrived");
 }
 
+/// How many transactions the default profile's account holds, whatever the profile in use.
 async fn transactions(bench: &Workbench) -> usize {
-    let accounts = bench.accounts.get_all().await.expect("accounts");
-    bench
-        .accounts
-        .get_all_transactions_for_account(&accounts[0].id)
-        .await
-        .expect("transactions")
-        .len()
+    within_profile(DEFAULT_PROFILE_ID.to_string(), async {
+        let accounts = bench.accounts.get_all().await.expect("accounts");
+        bench
+            .accounts
+            .get_all_transactions_for_account(&accounts[0].id)
+            .await
+            .expect("transactions")
+            .len()
+    })
+    .await
 }
 
 // AGT-S15 — another profile chosen, the agent's session and the request of another one end;

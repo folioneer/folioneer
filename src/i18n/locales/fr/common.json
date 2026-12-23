@@ -1537,7 +1537,6 @@
     "ProfileHoldsArchivedAccounts": "Ce profil contient encore des comptes clôturés.",
     "DefaultProfileKept": "Le profil par défaut ne peut pas être supprimé.",
     "TransferAcrossProfiles": "Un transfert relie ce compte à un compte d'un autre profil : annulez d'abord le transfert.",
-    "AccountOutsideProfileInUse": "Ce compte appartient à un autre profil.",
     "FractionBeforeItsOperation": "Un rompu est versé le jour de son opération ou après.",
     "FractionGroupAndOperation": "Un rompu nomme un groupe ou son opération, pas les deux.",
     "FractionOperationNotFound": "Cette opération n'existe plus.",

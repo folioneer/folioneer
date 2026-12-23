@@ -2430,10 +2430,6 @@ export type AccountError =
  */
 { code: "TransferAcrossProfiles" } | 
 /**
- * PFL-051A — an import goes into an account of the profile in use only.
- */
-{ code: "AccountOutsideProfileInUse"; account_id: string } | 
-/**
  * Application-layer translation of any infrastructure failure from an
  * account-side repository call. No `hint` payload on the wire; the full
  * diagnostic chain is preserved server-side via `tracing::error!` at the

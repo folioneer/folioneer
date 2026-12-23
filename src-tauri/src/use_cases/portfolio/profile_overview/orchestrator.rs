@@ -8,7 +8,7 @@ use super::error::ProfileOverviewError;
 use crate::context::account::AccountServiceContract;
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
-use crate::context::profile::{Profile, ProfileService};
+use crate::context::profile::{within_profile, Profile, ProfileService};
 use crate::use_cases::portfolio::shared::account_summaries::SummaryReader;
 use crate::use_cases::shared::global_performance::PerformanceAggregator;
 
@@ -81,22 +81,25 @@ impl ProfileOverviewUseCase {
         for summary in list.profiles {
             let id = summary.profile.id.clone();
             let accounts = self.account_service.accounts_in_profile(&id).await?;
-            let totals = self.summaries.summaries_of(accounts.clone()).await?.total;
+            let summaries = self.summaries.summaries_of(accounts.clone());
+            let totals = within_profile(id.clone(), summaries).await?.total;
             currency = totals.currency;
             let ytd_performance_pct = if accounts.is_empty() {
                 None
             } else {
                 // PRF-034 / GPF-031 — the current month row's year-to-date percentage, as an
                 // account's (ACC-024): present in a profile's first year too.
-                self.performance
-                    .aggregate_across_accounts(accounts, None)
-                    .await?
-                    .monthly
-                    .into_iter()
-                    .filter(|period| period.year == year)
-                    .max_by_key(|period| period.month)
-                    .and_then(|period| period.year_to_date)
-                    .and_then(|metric| metric.pct)
+                within_profile(
+                    id,
+                    self.performance.aggregate_across_accounts(accounts, None),
+                )
+                .await?
+                .monthly
+                .into_iter()
+                .filter(|period| period.year == year)
+                .max_by_key(|period| period.month)
+                .and_then(|period| period.year_to_date)
+                .and_then(|metric| metric.pct)
             };
             rows.push(ProfileOverviewRow {
                 profile: summary.profile,

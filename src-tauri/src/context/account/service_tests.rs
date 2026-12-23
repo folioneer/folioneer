@@ -904,11 +904,15 @@ async fn test_buy_holding_returns_error_when_save_fails() {
     );
 }
 
-/// An account repository that knows no account: the method read is the weighted
-/// average (CBM-012).
-fn unknown_account_repo() -> MockAccountRepository {
+/// An account repository that knows every account, each under the weighted average
+/// (CBM-012).
+fn known_account_repo() -> MockAccountRepository {
     let mut repo = MockAccountRepository::new();
-    repo.expect_get_by_id().returning(|_| Ok(None));
+    repo.expect_get_by_id().returning(|_| {
+        Account::new("Test".to_string(), String::new(), "EUR".to_string(), false)
+            .map(Some)
+            .map_err(Into::into)
+    });
     repo
 }
 
@@ -921,7 +925,7 @@ async fn holding_snapshot_as_of_returns_empty_for_an_account_with_no_transaction
         .once()
         .returning(|_, _| Ok(vec![]));
     let svc = AccountService::new(
-        Box::new(unknown_account_repo()),
+        Box::new(known_account_repo()),
         Box::new(MockHoldingRepository::new()),
         Box::new(mock_tr),
     );
@@ -966,7 +970,7 @@ async fn holding_snapshot_as_of_reads_the_cash_line_over_the_whole_account() {
         .once()
         .returning(move |_| Ok(vec![deposit.clone(), purchase.clone()]));
     let svc = AccountService::new(
-        Box::new(unknown_account_repo()),
+        Box::new(known_account_repo()),
         Box::new(MockHoldingRepository::new()),
         Box::new(mock_tr),
     );
@@ -989,7 +993,7 @@ async fn holding_snapshot_as_of_surfaces_repository_failure_as_database_error() 
         .once()
         .returning(|_, _| Err(anyhow::anyhow!("db down")));
     let svc = AccountService::new(
-        Box::new(MockAccountRepository::new()),
+        Box::new(known_account_repo()),
         Box::new(MockHoldingRepository::new()),
         Box::new(mock_tr),
     );
@@ -1050,7 +1054,7 @@ async fn test_open_holding_returns_database_error_when_save_fails() {
 // open_holding propagates repo load failure as Application(DatabaseError).
 // Distinct from test_open_holding_returns_account_not_found (which exercises
 // Ok(None) → Application(AccountNotFound)). This covers the Err branch of
-// load_account_for_open_holding.
+// loaded_to_write.
 #[tokio::test]
 async fn test_open_holding_returns_database_error_when_load_fails() {
     let mut mock_ar = MockAccountRepository::new();
@@ -1788,7 +1792,7 @@ async fn get_holdings_for_account_translates_repo_failure_to_database_error() {
         .once()
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = AccountService::new(
-        Box::new(MockAccountRepository::new()),
+        Box::new(known_account_repo()),
         Box::new(mock_hr),
         Box::new(MockTransactionRepository::new()),
     );

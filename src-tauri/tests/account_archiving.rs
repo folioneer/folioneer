@@ -1164,6 +1164,7 @@ async fn pfl_s1_a_profile_with_only_archived_accounts() {
         .move_account(&old, &parents)
         .await
         .expect("moved");
+    ctx.profiles.choose(&parents).await.expect("chosen");
     ctx.archive(&old).await;
     let listed = ctx.profiles.list().await.expect("profiles");
     let summary = listed

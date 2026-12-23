@@ -2,6 +2,7 @@ use super::error::FeeGenerationError;
 use crate::context::account::{
     generated_deduction_id, AccountError, AccountServiceContract, FeeSchedule,
 };
+use crate::context::profile::across_profiles;
 use crate::core::logger::BACKEND;
 use jiff::civil::Date;
 use std::collections::HashMap;
@@ -24,6 +25,11 @@ impl FeeGenerationOrchestrator {
     /// `AccountService::record_generated_management_fee`, which gives the sequential
     /// per-period reduction and the oversell guard.
     pub async fn apply_due_fee_deductions(&self) -> Result<(), FeeGenerationError> {
+        // PFL-051C — every profile's schedules.
+        across_profiles(self.apply_due_within_reach()).await
+    }
+
+    async fn apply_due_within_reach(&self) -> Result<(), FeeGenerationError> {
         let today = crate::shared::domain::iso_date::today();
         let schedules = self.account_service.list_active_fee_schedules().await?;
         // FEE-078 / ACC-062 — schedules of archived accounts, and of accounts with

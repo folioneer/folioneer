@@ -1537,7 +1537,6 @@
     "ProfileHoldsArchivedAccounts": "Dieses Profil enthält noch archivierte Konten.",
     "DefaultProfileKept": "Das Standardprofil kann nicht gelöscht werden.",
     "TransferAcrossProfiles": "Eine Übertragung verbindet dieses Konto mit einem Konto eines anderen Profils: Stornieren Sie zuerst die Übertragung.",
-    "AccountOutsideProfileInUse": "Dieses Konto gehört zu einem anderen Profil.",
     "FractionBeforeItsOperation": "Eine Spitze wird am Tag ihres Vorgangs oder danach gezahlt.",
     "FractionGroupAndOperation": "Eine Spitze nennt eine Gruppe oder ihren Vorgang, nicht beides.",
     "FractionOperationNotFound": "Diesen Vorgang gibt es nicht mehr.",

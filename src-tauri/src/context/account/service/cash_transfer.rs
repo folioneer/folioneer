@@ -198,8 +198,9 @@ impl AccountService {
         figures: CashTransferFigures,
         received: i64,
     ) -> Result<(StagedTransfer, Vec<Transaction>), AccountError> {
-        let (mut sending, mut receiving) =
-            load_transfer_ends(&*self.account_repo, from_account_id, to_account_id).await?;
+        let (mut sending, mut receiving) = self
+            .loaded_transfer_ends(from_account_id, to_account_id)
+            .await?;
         if from_account_id == to_account_id {
             return Err(AccountError::TransferToSameAccount);
         }
@@ -246,8 +247,9 @@ impl AccountService {
         to_account_id: &str,
         figures: CashTransferFigures,
     ) -> Result<StagedTransfer, AccountError> {
-        let (sending, receiving) =
-            load_transfer_ends(&*self.account_repo, from_account_id, to_account_id).await?;
+        let (sending, receiving) = self
+            .loaded_transfer_ends(from_account_id, to_account_id)
+            .await?;
         if from_account_id == to_account_id {
             return Err(AccountError::TransferToSameAccount);
         }
@@ -277,9 +279,12 @@ fn stage_cash_received(
     figures: CashTransferFigures,
     received_amount: i64,
 ) -> Result<StagedTransfer, AccountError> {
-    // PFL-033 — a transfer links two accounts of one profile.
+    // PFL-033 / PFL-051B — a transfer links two accounts of one profile: should another be
+    // chosen between the two reads, the receiving account is an unknown one.
     if sending.profile_id != receiving.profile_id {
-        return Err(AccountError::TransferAcrossProfiles);
+        return Err(AccountError::AccountNotFound {
+            account_id: receiving.id,
+        });
     }
     let CashTransferFigures {
         date,

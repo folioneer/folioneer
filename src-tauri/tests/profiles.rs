@@ -22,7 +22,8 @@ use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
 use folioneer_lib::context::profile::{
-    ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,
+    across_profiles, within_profile, ProfileError, ProfileService, SqliteProfileRepository,
+    DEFAULT_PROFILE_ID,
 };
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -123,9 +124,9 @@ async fn account(ctx: &Ctx, name: &str) -> String {
         .id
 }
 
+/// The profile the account is in, whichever is in use.
 async fn profile_of(ctx: &Ctx, account_id: &str) -> String {
-    ctx.accounts
-        .get_by_id(account_id)
+    across_profiles(ctx.accounts.get_by_id(account_id))
         .await
         .expect("read")
         .expect("account")
@@ -213,16 +214,15 @@ async fn pfl_031_an_account_moves_and_names_are_per_profile() {
         .await
         .expect("moved");
     assert_eq!(profile_of(&ctx, &mine).await, parent);
-    assert_eq!(
-        ctx.accounts
-            .get_all_transactions_for_account(&mine)
-            .await
-            .expect("history")
-            .len(),
-        1
-    );
-    ctx.moving
-        .move_account(&mine, &parent)
+    // PFL-051B — read and moved again from the profile it is in now.
+    let history = within_profile(
+        parent.clone(),
+        ctx.accounts.get_all_transactions_for_account(&mine),
+    )
+    .await
+    .expect("history");
+    assert_eq!(history.len(), 1);
+    within_profile(parent.clone(), ctx.moving.move_account(&mine, &parent))
         .await
         .expect("in place");
     // PFL-022 — the default profile can now hold its own "PEA".
@@ -250,8 +250,8 @@ async fn pfl_031_an_account_moves_and_names_are_per_profile() {
     ));
 }
 
-// PFL-033 — a transfer links two accounts of one profile: recording one across profiles is
-// rejected, and so is moving an account a transfer links to another profile's.
+// PFL-033 / PFL-051B — a transfer links two accounts of one profile: an account of another
+// profile is an unknown one, and moving an account a transfer links is rejected.
 #[tokio::test]
 async fn pfl_033_no_transfer_across_profiles() {
     let ctx = ctx().await;
@@ -311,12 +311,12 @@ async fn pfl_033_no_transfer_across_profiles() {
         ctx.transfer
             .record_transfer(&from, &elsewhere, acme, figures())
             .await,
-        Err(TransferError::Account(AccountError::TransferAcrossProfiles))
+        Err(TransferError::Account(AccountError::AccountNotFound { account_id })) if account_id == elsewhere
     ));
 }
 
 // TRF-071 / PFL-033 — a cash transfer links two accounts of one profile as any transfer:
-// recording one across profiles is rejected, and so is moving an account it links.
+// an account of another profile is an unknown one, and moving an account it links is rejected.
 #[tokio::test]
 async fn trf_071_no_cash_transfer_across_profiles() {
     let ctx = ctx().await;
@@ -352,7 +352,7 @@ async fn trf_071_no_cash_transfer_across_profiles() {
         ctx.transfer
             .record_cash_transfer(&from, &elsewhere, entry())
             .await,
-        Err(TransferError::Account(AccountError::TransferAcrossProfiles))
+        Err(TransferError::Account(AccountError::AccountNotFound { account_id })) if account_id == elsewhere
     ));
 }
 
@@ -372,10 +372,12 @@ async fn pfl_040_only_an_empty_profile_is_removed() {
         ctx.profiles.remove(DEFAULT_PROFILE_ID).await,
         Err(ProfileError::DefaultProfileKept)
     ));
-    ctx.moving
-        .move_account(&id, DEFAULT_PROFILE_ID)
-        .await
-        .expect("moved back");
+    within_profile(
+        parent.clone(),
+        ctx.moving.move_account(&id, DEFAULT_PROFILE_ID),
+    )
+    .await
+    .expect("moved back");
     ctx.profiles.remove(&parent).await.expect("removed");
     assert!(matches!(
         ctx.profiles.remove(&parent).await,
@@ -446,7 +448,8 @@ async fn pfl_021_a_new_account_goes_into_the_profile_in_use() {
         create("Other", Some("nope".into())).await,
         Err(AccountError::ProfileNotFound { .. })
     ));
-    assert_eq!(ctx.accounts.get_all().await.expect("read").len(), 2);
+    let every = across_profiles(ctx.accounts.get_all()).await.expect("read");
+    assert_eq!(every.len(), 2);
 }
 
 /// Two accounts named "PEA", the default profile's holding 1 000 and Parent's 300, with
@@ -535,10 +538,8 @@ async fn pfl_051_lists_and_lookups_read_the_profile_in_use() {
         .await
         .expect("found in the profile in use");
     assert_eq!(found.id, theirs);
-    assert_eq!(
-        ctx.accounts.get_all().await.expect("every account").len(),
-        2
-    );
+    let every = across_profiles(ctx.accounts.get_all()).await.expect("read");
+    assert_eq!(every.len(), 2);
 }
 
 async fn stock(ctx: &Ctx, name: &str) -> String {
@@ -577,16 +578,15 @@ async fn pfl_050_the_newest_price_date_reads_the_profile_in_use() {
         (&theirs, "Bolt", "2025-03-01"),
     ] {
         let asset = stock(&ctx, name).await;
-        ctx.recording
-            .open_holding(
-                account_id,
-                asset.clone(),
-                day("2024-01-02"),
-                from_surface(micro(1)),
-                micro(10),
-            )
-            .await
-            .expect("opening balance");
+        across_profiles(ctx.recording.open_holding(
+            account_id,
+            asset.clone(),
+            day("2024-01-02"),
+            from_surface(micro(1)),
+            micro(10),
+        ))
+        .await
+        .expect("opening balance");
         ctx.assets
             .record_asset_price_in_micros(&asset, date, micro(12))
             .await
@@ -621,6 +621,10 @@ async fn pfl_034_profile_changes_are_signalled() {
     assert_eq!(rx.drain(), [Event::ProfileUpdated]);
     ctx.profiles.choose(&parent).await.expect("chosen again");
     assert_eq!(rx.drain(), []);
+    ctx.profiles
+        .choose(DEFAULT_PROFILE_ID)
+        .await
+        .expect("chosen");
     let id = account(&ctx, "PEA").await;
     rx.drain();
     ctx.moving.move_account(&id, &parent).await.expect("moved");

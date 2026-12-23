@@ -21,7 +21,7 @@ use std::sync::Arc;
 use tracing::info;
 use uuid::Uuid;
 
-use account_archiving::{end_of, load_account_to_write, load_transfer_ends};
+use account_archiving::end_of;
 use recorded_match::already_held;
 use transfer::{follow_transfers, StagedTransfer};
 
@@ -392,67 +392,12 @@ impl AccountService {
     // Account CRUD
     // -------------------------------------------------------------------------
 
-    /// Retrieves all non-deleted accounts.
-    pub async fn get_all(&self) -> StdResult<Vec<Account>, AccountError> {
-        self.account_repo.get_all().await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "get_all: repository failure");
-            AccountError::DatabaseError
-        })
-    }
-
-    /// PFL-050 / PFL-051 — the accounts of the profile in use; an account whose profile is
-    /// gone reads as the default profile's, as does the profile in use
-    /// when it is gone (PFL-014).
-    pub async fn accounts_in_use(&self) -> StdResult<Vec<Account>, AccountError> {
-        let in_use = self.profile_in_use().await?;
-        self.accounts_in_profile(&in_use).await
-    }
-
-    /// PFL-050 / PFL-055 — the accounts of one profile; an account whose profile is gone
-    /// reads as the default profile's.
-    pub async fn accounts_in_profile(
-        &self,
-        profile_id: &str,
-    ) -> StdResult<Vec<Account>, AccountError> {
-        let mut accounts = self.get_all().await?;
-        accounts.retain(|account| account.profile_id == profile_id);
-        Ok(accounts)
-    }
-
-    /// PFL-051A — the account with this id, refused when unknown (`AccountNotFound`) or not
-    /// in the profile in use (`AccountOutsideProfileInUse`).
-    pub async fn account_in_profile_in_use(
-        &self,
-        account_id: &str,
-    ) -> StdResult<Account, AccountError> {
-        let account =
-            self.get_by_id(account_id)
-                .await?
-                .ok_or_else(|| AccountError::AccountNotFound {
-                    account_id: account_id.to_string(),
-                })?;
-        if account.profile_id != self.profile_in_use().await? {
-            return Err(AccountError::AccountOutsideProfileInUse {
-                account_id: account_id.to_string(),
-            });
-        }
-        Ok(account)
-    }
-
     /// CLI-018 / PFL-051 — the accounts of the profile in use, ordered by name with case
     /// ignored.
     pub async fn get_all_by_name(&self) -> StdResult<Vec<Account>, AccountError> {
         let mut accounts = self.accounts_in_use().await?;
         accounts.sort_by_cached_key(|account| account.name.to_lowercase());
         Ok(accounts)
-    }
-
-    /// Retrieves an account by ID.
-    pub async fn get_by_id(&self, id: &str) -> StdResult<Option<Account>, AccountError> {
-        self.account_repo.get_by_id(id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, account_id = %id, err = ?e, "get_by_id: repository failure");
-            AccountError::DatabaseError
-        })
     }
 
     /// Creates a new account. Only tests call this and `create_classified`, to set up the
@@ -600,7 +545,7 @@ impl AccountService {
         account_id: &str,
         profile_id: &str,
     ) -> Result<Account, AccountError> {
-        let account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let account = self.loaded_to_write(account_id).await?;
         if account.profile_id == profile_id {
             return Ok(account);
         }
@@ -624,7 +569,9 @@ impl AccountService {
                     AccountError::DatabaseError
                 })?;
             for holder in holders.iter().filter(|holder| **holder != account.id) {
-                let other = self.get_by_id(holder).await?;
+                // Read where it is stored: it holds the move back even once another profile is
+                // chosen.
+                let other = self.stored_account(holder).await?;
                 if other.is_some_and(|other| other.profile_id != profile_id) {
                     return Err(AccountError::TransferAcrossProfiles);
                 }
@@ -656,7 +603,7 @@ impl AccountService {
         account_id: &str,
         asset_id: &str,
     ) -> Result<HoldingLots, AccountError> {
-        let account = load_account(&*self.account_repo, account_id).await?;
+        let account = self.loaded(account_id).await?;
         Ok(HoldingLots {
             method: account.cost_basis_method,
             lots: account.lots_of(asset_id),
@@ -671,7 +618,7 @@ impl AccountService {
         account_id: &str,
         method: CostBasisMethod,
     ) -> Result<Account, AccountError> {
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         if account.cost_basis_method == method {
             return Ok(account);
         }
@@ -722,14 +669,15 @@ impl AccountService {
     /// ACC-003 — stores a valid account under its id, refusing a rename into another
     /// account's name and a change of its currency (ACC-002A).
     async fn update_account(&self, account: Account) -> Result<Account, AccountError> {
-        let current = self.get_by_id(&account.id).await?;
-        if let Some(current) = &current {
-            current.ensure_not_archived()?;
-            account.keeps_currency_of(current)?;
-        }
+        let current = self.get_by_id(&account.id).await?.ok_or_else(|| {
+            let account_id = account.id.clone();
+            AccountError::AccountNotFound { account_id }
+        })?;
+        current.ensure_not_archived()?;
+        account.keeps_currency_of(&current)?;
         // ACC-003 — a rename into another account's name is rejected. No rule: a stored name
         // that already clashes is accepted unchanged, so its account stays editable.
-        let name_changes = current.is_none_or(|current| !same_name(&current.name, &account.name));
+        let name_changes = !same_name(&current.name, &account.name);
         if name_changes {
             if let Some(existing) =
                 find_account_by_name(&*self.account_repo, &account.name, &account.profile_id)
@@ -797,6 +745,9 @@ impl AccountService {
         &self,
         account_id: &str,
     ) -> StdResult<Vec<Holding>, AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(Vec::new());
+        }
         self.holding_repo.get_by_account(account_id).await.map_err(|e| {
             tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "get_holdings_for_account: repository failure");
             AccountError::DatabaseError
@@ -809,6 +760,9 @@ impl AccountService {
         account_id: &str,
         asset_id: &str,
     ) -> StdResult<Option<Holding>, AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(None);
+        }
         self.holding_repo
             .get_by_account_asset(account_id, asset_id)
             .await
@@ -822,23 +776,15 @@ impl AccountService {
     // Transaction reads
     // -------------------------------------------------------------------------
 
-    /// Retrieves a transaction by ID.
-    pub async fn get_transaction_by_id(
-        &self,
-        id: &str,
-    ) -> StdResult<Option<Transaction>, AccountError> {
-        self.transaction_repo.get_by_id(id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, transaction_id = %id, err = ?e, "get_transaction_by_id: repository failure");
-            AccountError::DatabaseError
-        })
-    }
-
     /// Retrieves all transactions for an account/asset pair in chronological order (TRX-036).
     pub async fn get_transactions(
         &self,
         account_id: &str,
         asset_id: &str,
     ) -> StdResult<Vec<Transaction>, AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(Vec::new());
+        }
         self.transaction_repo
             .get_by_account_asset(account_id, asset_id)
             .await
@@ -860,16 +806,10 @@ impl AccountService {
         // The cash line is moved by every asset's purchases, sales and dividends: its
         // balance needs the whole account, a holding only its own pair.
         let transactions = if crate::core::cash::is_cash_asset(asset_id) {
-            self.transaction_repo.get_all_for_account(account_id).await
+            self.get_all_transactions_for_account(account_id).await?
         } else {
-            self.transaction_repo
-                .get_by_account_asset(account_id, asset_id)
-                .await
-        }
-        .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, err = ?e, "holding_snapshot_as_of: repository failure");
-                AccountError::DatabaseError
-            })?;
+            self.get_transactions(account_id, asset_id).await?
+        };
         // CBM-032 — the figures follow the account's method.
         let method = self.cost_basis_method(account_id).await?;
         Ok(Account::holding_snapshot_as_of(
@@ -888,6 +828,9 @@ impl AccountService {
         asset_id: &str,
         date: Date,
     ) -> StdResult<bool, AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(false);
+        }
         let transactions = self
             .transaction_repo
             .get_by_account_asset(account_id, asset_id)
@@ -905,13 +848,8 @@ impl AccountService {
         &self,
         account_id: &str,
     ) -> StdResult<CostBasisMethod, AccountError> {
-        match self.account_repo.get_by_id(account_id).await {
-            Ok(account) => Ok(account.map(|a| a.cost_basis_method).unwrap_or_default()),
-            Err(e) => {
-                tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "cost_basis_method: repository failure");
-                Err(AccountError::DatabaseError)
-            }
-        }
+        let account = self.get_by_id(account_id).await?;
+        Ok(account.map(|a| a.cost_basis_method).unwrap_or_default())
     }
 
     /// SPL-062 — what a split of `factor` on `date` would make of the (account, asset)
@@ -924,7 +862,7 @@ impl AccountService {
         date: Date,
         factor: i64,
     ) -> StdResult<StockSplitPosition, AccountError> {
-        load_account(&*self.account_repo, account_id)
+        self.loaded(account_id)
             .await?
             .preview_split(asset_id, date, factor)
             .map_err(to_holding_tx_error)
@@ -937,6 +875,9 @@ impl AccountService {
         &self,
         account_id: &str,
     ) -> StdResult<Vec<Transaction>, AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(Vec::new());
+        }
         self.transaction_repo
             .get_all_for_account(account_id)
             .await
@@ -1004,6 +945,9 @@ impl AccountService {
         &self,
         transaction_id: &str,
     ) -> StdResult<Option<AgentRecording>, AccountError> {
+        if self.get_transaction_by_id(transaction_id).await?.is_none() {
+            return Ok(None);
+        }
         self.transaction_repo
             .agent_recording_of(transaction_id)
             .await
@@ -1050,6 +994,9 @@ impl AccountService {
         &self,
         account_id: &str,
     ) -> StdResult<Vec<String>, AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(Vec::new());
+        }
         self.transaction_repo
             .get_asset_ids_for_account(account_id)
             .await
@@ -1083,7 +1030,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "buy_holding");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::Buy(TradeOp {
@@ -1119,7 +1066,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "sell_holding");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::Sell(TradeOp {
@@ -1147,7 +1094,7 @@ impl AccountService {
         entry: FractionEntry,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %entry.asset_id, "record_fraction");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = self.place_fraction(&mut account, entry).await?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
@@ -1161,7 +1108,7 @@ impl AccountService {
         account_id: &str,
         asset_id: &str,
     ) -> Result<Vec<Transaction>, AccountError> {
-        let account = load_account(&*self.account_repo, account_id).await?;
+        let account = self.loaded(account_id).await?;
         Ok(account
             .fraction_operations(asset_id)
             .into_iter()
@@ -1183,14 +1130,7 @@ impl AccountService {
             .cloned();
         match (placed, named) {
             (Err(AccountError::FractionOperationNotFound), Some(operation_id)) => {
-                let elsewhere = self
-                    .transaction_repo
-                    .get_by_id(&operation_id)
-                    .await
-                    .map_err(|e| {
-                        tracing::error!(target: BACKEND, operation_id = %operation_id, err = ?e, "place_fraction: repository failure");
-                        AccountError::DatabaseError
-                    })?;
+                let elsewhere = self.get_transaction_by_id(&operation_id).await?;
                 Err(match elsewhere {
                     Some(_) => AccountError::FractionOperationOfAnotherAccount,
                     None => AccountError::FractionOperationNotFound,
@@ -1209,7 +1149,7 @@ impl AccountService {
         mark: &AgentRecording,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, "record_fraction_by_agent");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let sold = self.place_fraction(&mut account, entry).await?;
         let ids = [sold.id.clone()];
         save_accounts_marked(&*self.account_repo, &mut [&mut account], Some((&ids, mark))).await?;
@@ -1224,7 +1164,7 @@ impl AccountService {
         account_id: &str,
         entry: FractionEntry,
     ) -> Result<FractionView, AccountError> {
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let sold = self.place_fraction(&mut account, entry).await?;
         Ok(account.fraction_view(&sold))
     }
@@ -1236,7 +1176,7 @@ impl AccountService {
         operation_group_id: &str,
     ) -> Result<(), AccountError> {
         info!(target: BACKEND, account_id = %account_id, operation_group_id = %operation_group_id, "remove_operation_group");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         account
             .remove_operation_group(operation_group_id)
             .map_err(to_holding_tx_error)?;
@@ -1292,7 +1232,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, tx_id = %tx_id, reason = %reason, "correct_write_off");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = account
             .correct_write_off(tx_id, date, quantity, reason, note)
             .map_err(to_holding_tx_error)?;
@@ -1353,7 +1293,7 @@ impl AccountService {
         total_amount: Option<i64>,
         note: Option<String>,
     ) -> Result<(Vec<Transaction>, Account, Transaction), AccountError> {
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let before = account.transactions.clone();
         let tx = account
             .correct_transaction(
@@ -1378,7 +1318,7 @@ impl AccountService {
         account_id: &str,
         op: RecordingOp,
     ) -> Result<RecordingPreview, AccountError> {
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded(account_id).await?;
         let before = account.transactions.clone();
         let transaction = apply(&mut account, op)?;
         Ok(RecordingPreview {
@@ -1398,7 +1338,7 @@ impl AccountService {
         account_id: &str,
         steps: Vec<RecordingStep>,
     ) -> Result<Vec<RecordingJudgment>, AccountError> {
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         Ok(judge_all(&mut account, steps, true))
     }
 
@@ -1413,7 +1353,7 @@ impl AccountService {
         add_deposits: bool,
     ) -> Result<PreparedRecordings, AccountError> {
         info!(target: BACKEND, account_id = %account_id, steps = steps.len(), "prepare_recordings");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let judgments = judge_all(&mut account, steps, add_deposits);
         let followers = follow_transfers(&*self.account_repo, &mut [&mut account]).await?;
         Ok(PreparedRecordings {
@@ -1454,7 +1394,7 @@ impl AccountService {
         quantity: i64,
         total_cost: i64,
     ) -> Result<RecordingPreview, OpenHoldingError> {
-        let mut account = load_account_for_open_holding(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let before = account.transactions.clone();
         let transaction = apply_opening(&mut account, asset_id, date, quantity, total_cost)?;
         Ok(RecordingPreview {
@@ -1473,7 +1413,7 @@ impl AccountService {
         tx_id: &str,
     ) -> Result<(), AccountError> {
         info!(target: BACKEND, account_id = %account_id, tx_id = %tx_id, "cancel_transaction");
-        let mut account = load_account(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded(account_id).await?;
         // TRF-040 — a part of a transfer is removed with the whole transfer.
         if let Some(transfer_id) = account
             .transactions
@@ -1519,7 +1459,7 @@ impl AccountService {
         total_cost: i64,
     ) -> Result<Transaction, OpenHoldingError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "open_holding");
-        let mut account = load_account_for_open_holding(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply_opening(&mut account, asset_id, date, quantity, total_cost)?;
         save_account_for_open_holding(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
@@ -1569,6 +1509,9 @@ impl AccountService {
         &self,
         account_id: &str,
     ) -> StdResult<(u32, u32), AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok((0, 0));
+        }
         tokio::try_join!(
             self.holding_repo.count_active_for_account(account_id),
             self.transaction_repo.count_by_account(account_id),
@@ -1595,7 +1538,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %paying_asset_id, amount = amount_micros, "record_dividend");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::Dividend {
@@ -1628,7 +1571,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, quantity = quantity, "record_free_shares");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::FreeShares {
@@ -1655,7 +1598,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, quantity = quantity, reason = %reason, "record_write_off");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::WriteOff {
@@ -1781,7 +1724,7 @@ impl AccountService {
         operation: FractionOperation,
         fraction: FractionPart,
     ) -> Result<(Account, (Vec<Transaction>, Transaction)), AccountError> {
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let (op, asset_id) = match operation {
             FractionOperation::Split {
                 asset_id,
@@ -1827,7 +1770,7 @@ impl AccountService {
         mut entry: ShareExchangeEntry,
     ) -> Result<(Account, Vec<Transaction>, Vec<Transaction>), AccountError> {
         let share_exchange_id = Uuid::new_v4().to_string();
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         account.ensure_share_exchange_rates(&entry)?;
         let before = account.transactions.clone();
         let fraction = entry.fraction.take();
@@ -1943,7 +1886,10 @@ impl AccountService {
                 AccountError::DatabaseError
             })?
             .ok_or(AccountError::ShareExchangeNotFound)?;
-        load_account(&*self.account_repo, &account_id).await
+        self.loaded(&account_id).await.map_err(|error| match error {
+            AccountError::AccountNotFound { .. } => AccountError::ShareExchangeNotFound,
+            error => error,
+        })
     }
 }
 
@@ -1963,7 +1909,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, factor = factor, "record_split");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply(
             &mut account,
             RecordingOp::Split {
@@ -2079,7 +2025,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, resulting_quantity = resulting_quantity, "record_management_fee_by_resulting_quantity");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         // FEE-077 — the % fee mechanism must be enabled on the account.
         account.ensure_management_fees_enabled()?;
         let removal = account.management_fee_removal(&asset_id, date, resulting_quantity)?;
@@ -2107,7 +2053,7 @@ impl AccountService {
         date: Date,
         resulting_quantity: i64,
     ) -> Result<ManagementFeeRemoval, AccountError> {
-        let account = load_account(&*self.account_repo, account_id).await?;
+        let account = self.loaded(account_id).await?;
         account.ensure_management_fees_enabled()?;
         account.management_fee_removal(asset_id, date, resulting_quantity)
     }
@@ -2132,7 +2078,7 @@ impl AccountService {
         if percent_micros > 100_000_000 {
             return Err(AccountError::PercentageAboveHundred);
         }
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         // FEE-077 — the % fee mechanism must be enabled on the account.
         account.ensure_management_fees_enabled()?;
         // FEE-022a / FEE-041 — removed qty = floor(holding_qty_as_of(date) × percent /
@@ -2222,7 +2168,7 @@ impl AccountService {
             }
             _ => return Err(AccountError::InterestAmountInvalid),
         }
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let credited = match (percent_micros, quantity_micros) {
             // INT-022 — credited qty = floor(holding_qty_as_of(date) × percent / 100%).
             // The cash line's balance moves with Purchase/Sell/Dividend transactions
@@ -2321,13 +2267,9 @@ impl AccountService {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "update_fee_schedule");
         self.ensure_not_archived(account_id).await?;
         let repo = self.fee_schedule_repo()?;
-        let existing = repo
-            .get_by_account_asset(account_id, asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "update_fee_schedule: lookup failed");
-                AccountError::DatabaseError
-            })?
+        let existing = self
+            .get_fee_schedule(account_id, asset_id)
+            .await?
             .ok_or(AccountError::ScheduleNotFound)?;
         let reactivated = !existing.active && active;
         let mut schedule = existing.update_from(annual_rate_percent_micros, end_date, active)?;
@@ -2357,6 +2299,9 @@ impl AccountService {
         account_id: &str,
         asset_id: &str,
     ) -> Result<(), AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(());
+        }
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "delete_fee_schedule");
         self.ensure_not_archived(account_id).await?;
         let repo = self.fee_schedule_repo()?;
@@ -2376,6 +2321,9 @@ impl AccountService {
         account_id: &str,
         asset_id: &str,
     ) -> Result<Option<FeeSchedule>, AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(None);
+        }
         let repo = self.fee_schedule_repo()?;
         repo.get_by_account_asset(account_id, asset_id)
             .await
@@ -2421,6 +2369,9 @@ impl AccountService {
         &self,
         account_id: &str,
     ) -> Result<Vec<FeeSchedule>, AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(Vec::new());
+        }
         let repo = self.fee_schedule_repo()?;
         repo.get_active_by_account(account_id).await.map_err(|e| {
             tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "list_active_fee_schedules_for_account: query failed");
@@ -2508,6 +2459,9 @@ impl AccountService {
         account_id: &str,
         asset_id: &str,
     ) -> Result<(), AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(());
+        }
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "delete_holding_note");
         self.ensure_not_archived(account_id).await?;
         self.holding_note_repo()?
@@ -2526,6 +2480,9 @@ impl AccountService {
         &self,
         account_id: &str,
     ) -> Result<Vec<HoldingNote>, AccountError> {
+        if !self.reaches(account_id).await? {
+            return Ok(Vec::new());
+        }
         self.holding_note_repo()?
             .get_for_account(account_id)
             .await
@@ -2695,9 +2652,6 @@ pub trait AccountServiceContract: Send + Sync {
     /// PFL-012 / AGT-100 — the identifier of the profile in use, or the one the current work
     /// is scoped to.
     async fn profile_in_use(&self) -> StdResult<String, AccountError>;
-    /// PFL-051A — the account, refused when unknown or outside the profile in use.
-    async fn account_in_profile_in_use(&self, account_id: &str)
-        -> StdResult<Account, AccountError>;
     /// PFL-021 — the profile a new account goes into: `given`, or the profile in use.
     async fn profile_for_new_account(
         &self,
@@ -3342,13 +3296,6 @@ impl AccountServiceContract for AccountService {
 
     async fn profile_in_use(&self) -> StdResult<String, AccountError> {
         AccountService::profile_in_use(self).await
-    }
-
-    async fn account_in_profile_in_use(
-        &self,
-        account_id: &str,
-    ) -> StdResult<Account, AccountError> {
-        AccountService::account_in_profile_in_use(self, account_id).await
     }
 
     async fn profile_for_new_account(
@@ -4294,27 +4241,6 @@ async fn find_account_by_name(
         tracing::error!(target: BACKEND, name = %name, err = ?e, "find_by_name: repository failure");
         AccountError::DatabaseError
     })
-}
-
-/// Open-holding parallel to `load_account`. Same shape; targets `OpenHoldingError`.
-async fn load_account_for_open_holding(
-    repo: &dyn AccountRepository,
-    account_id: &str,
-) -> Result<Account, OpenHoldingError> {
-    match repo.get_with_holdings_and_transactions(account_id).await {
-        Ok(Some(acc)) => {
-            acc.ensure_not_archived()?;
-            Ok(acc)
-        }
-        Ok(None) => Err(AccountError::AccountNotFound {
-            account_id: account_id.to_string(),
-        }
-        .into()),
-        Err(e) => {
-            tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "load_account_for_open_holding: repository failure");
-            Err(AccountError::DatabaseError.into())
-        }
-    }
 }
 
 /// Open-holding parallel to `save_account`. Same shape; targets `OpenHoldingError`.

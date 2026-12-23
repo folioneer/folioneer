@@ -1,6 +1,7 @@
 use crate::context::asset::{
     Asset, AssetPrice, AssetPriceRepository, AssetPriceSource, PriceProvider,
 };
+use crate::context::profile::across_profiles;
 use crate::core::event_bus::{Event, UnpricedAsset};
 use crate::core::logger::BACKEND;
 use crate::core::SideEffectEventBus;
@@ -122,7 +123,9 @@ impl Dispatcher {
                 Some(capture) => {
                     let scope_asset_ids: HashSet<String> =
                         scope.iter().map(|(asset, _)| asset.id.clone()).collect();
-                    capture.capture(&scope_asset_ids, today).await
+                    // PFL-051C — the accounts listed first, those of the profile in use, stay
+                    // readable when another is chosen meanwhile.
+                    across_profiles(capture.capture(&scope_asset_ids, today)).await
                 }
                 None => None,
             };

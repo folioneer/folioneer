@@ -6,6 +6,7 @@
 use crate::context::account::AccountServiceContract;
 use crate::context::asset::{AssetServiceContract, PriceProvider};
 use crate::context::currency::CurrencyService;
+use crate::context::profile::across_profiles;
 use crate::shared::infrastructure::scheduler::DailyFetchScheduler;
 use crate::use_cases::market_data::shared::price_fetch_failures::{
     PriceFetchFailureReason, PriceFetchFailureRepository,
@@ -246,7 +247,7 @@ impl ScheduledFetchOrchestrator {
         // SPF-040 — scope: active holdings across all accounts, minus cash /
         // locked / non-derivable assets. A hard failure building the scope is
         // still a recorded run (SPF-050).
-        let (scope, fx_pairs) = match self.gather_scope().await {
+        let (scope, fx_pairs) = match across_profiles(self.gather_scope()).await {
             Ok(scope_and_pairs) => scope_and_pairs,
             Err(()) => {
                 // SPF-039 — the rates are refreshed whatever the price portion did: the pairs

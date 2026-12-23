@@ -215,13 +215,16 @@ impl CsvImportUseCase {
         })
     }
 
-    /// The account's currency, refused when the account is unknown or archived (IMP-010), or
-    /// not in the profile in use (PFL-051A).
+    /// The account's currency, refused when the account is archived or unknown (IMP-010), as
+    /// one of another profile is (PFL-051A).
     async fn account_currency(&self, account_id: &str) -> Result<String, AccountError> {
         let account = self
             .account_service
-            .account_in_profile_in_use(account_id)
-            .await?;
+            .get_by_id(account_id)
+            .await?
+            .ok_or_else(|| AccountError::AccountNotFound {
+                account_id: account_id.to_string(),
+            })?;
         account.ensure_not_archived()?;
         Ok(account.currency)
     }

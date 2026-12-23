@@ -20,7 +20,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, amount = amount, "record_deposit");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply(&mut account, RecordingOp::Deposit { date, amount, note })?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
@@ -41,7 +41,7 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, amount = amount, "record_withdrawal");
-        let mut account = load_account_to_write(&*self.account_repo, account_id).await?;
+        let mut account = self.loaded_to_write(account_id).await?;
         let tx = apply(&mut account, RecordingOp::Withdrawal { date, amount, note })?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();

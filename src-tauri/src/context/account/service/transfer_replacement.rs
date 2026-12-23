@@ -18,8 +18,9 @@ impl AccountService {
         to_account_id: &str,
         figures: TransferFigures,
     ) -> Result<(StagedTransfer, Vec<Transaction>), AccountError> {
-        let (mut sending, mut receiving) =
-            load_transfer_ends(&*self.account_repo, from_account_id, to_account_id).await?;
+        let (mut sending, mut receiving) = self
+            .loaded_transfer_ends(from_account_id, to_account_id)
+            .await?;
         if from_account_id == to_account_id {
             return Err(AccountError::TransferToSameAccount);
         }

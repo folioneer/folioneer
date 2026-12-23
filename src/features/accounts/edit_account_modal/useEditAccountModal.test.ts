@@ -253,8 +253,8 @@ describe("useEditAccountModal — country and wrapper (ACC-043, ACC-044)", () =>
     expect(result.current.error).not.toBeNull();
   });
 
-  // PFL-031 (#767, the validated mock) — another profile warns, then moves the account
-  // before its other changes are saved; a refused move saves nothing and keeps the modal open.
+  // PFL-031 (#767, the validated mock) — another profile warns, then moves the account; a
+  // refused move keeps the modal open.
   it("moves the account to the profile chosen, and keeps the modal open on a refusal", async () => {
     mockUpdateAccount.mockResolvedValue({ data: mockAccount, error: null });
     mockMove.mockResolvedValue({
@@ -274,7 +274,6 @@ describe("useEditAccountModal — country and wrapper (ACC-043, ACC-044)", () =>
       await result.current.handleSubmit(fakeSubmit);
     });
     expect(mockMove).toHaveBeenCalledWith("account-1", "p-parent");
-    expect(mockUpdateAccount).not.toHaveBeenCalled();
     expect(result.current.error).toEqual({ key: "error.TransferAcrossProfiles" });
     expect(onClose).not.toHaveBeenCalled();
 
@@ -332,35 +331,48 @@ describe("useEditAccountModal — country and wrapper (ACC-043, ACC-044)", () =>
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  // ACC-014 — a save refused halfway left its first part written: a value put back is compared
-  // with what was written, so it is saved too.
-  it("PFL-031: moves the account back after a save refused once it had moved", async () => {
-    const moved = { ...mockAccount, profile_id: "p-parent" };
-    mockMove.mockReset();
-    mockMove.mockResolvedValueOnce({ status: "ok", data: moved });
-    mockMove.mockResolvedValueOnce({ status: "ok", data: mockAccount });
-    mockUpdateAccount.mockResolvedValueOnce({ data: null, error: { key: "error.DatabaseError" } });
-    mockUpdateAccount.mockResolvedValueOnce({ data: mockAccount, error: null });
+  // PFL-051B — once moved, the account is out of reach: every other change is written before.
+  it("PFL-031: moves the account after its other changes, never when one is refused", async () => {
+    const calls: string[] = [];
+    const answers = (name: string) => async () => {
+      calls.push(name);
+      return { status: "ok", data: mockAccount };
+    };
+    mockSetHolder.mockReset().mockImplementation(answers("holder"));
+    mockMove.mockReset().mockImplementation(answers("move"));
+    mockSetMethod
+      .mockReset()
+      .mockResolvedValueOnce({ status: "error", error: { code: "DatabaseError" } })
+      .mockImplementation(answers("method"));
+    mockUpdateAccount.mockReset().mockImplementation(async () => {
+      calls.push("fields");
+      return { data: mockAccount, error: null };
+    });
     const onClose = vi.fn();
     const { result } = renderHook(() => useEditAccountModal({ account: mockAccount, onClose }));
-    const choose = (value: string) =>
+    const type = (name: string, value: string) =>
       act(() =>
         result.current.handleChange({
-          target: { name: "profile_id", value },
-        } as React.ChangeEvent<HTMLSelectElement>),
+          target: { name, value },
+        } as React.ChangeEvent<HTMLInputElement>),
       );
     const save = () => act(async () => result.current.handleSubmit(fakeSubmit));
 
-    choose("p-parent");
+    type("profile_id", "p-parent");
+    type("holder", "Claire");
+    type("cost_basis_method", "Fifo");
     await save();
+    expect(calls).toEqual(["fields", "holder"]);
     expect(onClose).not.toHaveBeenCalled();
-    choose("default-profile");
-    await save();
 
-    expect(mockMove).toHaveBeenLastCalledWith("account-1", "default-profile");
+    calls.length = 0;
+    await save();
+    expect(calls).toEqual(["fields", "holder", "method", "move"]);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // ACC-014 — a save refused halfway left its first part written: a value put back is compared
+  // with what was written, so it is saved too.
   it("ACC-050: clears a holder written by a save refused after it", async () => {
     const named = { ...mockAccount, holder: "Claire" };
     mockSetHolder.mockReset();
