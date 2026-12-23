@@ -9,6 +9,7 @@ use crate::context::asset::{
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use crate::use_cases::transaction::holding_transaction::{DividendError, DividendTask};
+use crate::use_cases::transaction::holding_transaction::{OpenHoldingError, OpenHoldingTask};
 use sqlx::sqlite::SqlitePoolOptions;
 
 /// Seeds an account's cash through the services the use case holds.
