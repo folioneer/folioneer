@@ -108,6 +108,7 @@ async fn application_with_accounts(
             Arc::clone(&container.currency_service),
             Arc::clone(&container.transactions),
             Arc::clone(&container.fee_schedules),
+            Arc::clone(&container.holding_notes),
             connections,
         )),
     ));
@@ -152,6 +153,7 @@ async fn owner_on_bus(data_dir: &Path) -> OnBus {
             Arc::clone(&container.currency_service),
             Arc::clone(&container.transactions),
             Arc::clone(&container.fee_schedules),
+            Arc::clone(&container.holding_notes),
             connections,
         )),
     ));
@@ -891,7 +893,7 @@ pub(super) struct Workbench {
     /// The units of work of the window's account creation (ADR-006).
     transactions: Arc<dyn crate::shared::infrastructure::uow::TransactionManager>,
     fee_schedules: Arc<crate::context::fee_schedule::FeeScheduleService>,
-    holding_notes: Arc<crate::context::account::HoldingNoteService>,
+    pub(super) holding_notes: Arc<crate::context::account::HoldingNoteService>,
     /// The window's currency rates, which the owner types (FXR-025).
     currencies: Arc<crate::context::currency::CurrencyService>,
 }
@@ -915,6 +917,7 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
             Arc::clone(&container.currency_service),
             Arc::clone(&container.transactions),
             Arc::clone(&container.fee_schedules),
+            Arc::clone(&container.holding_notes),
             Arc::clone(&connections),
         ),
         connections,
@@ -9813,6 +9816,7 @@ async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
         Arc::clone(&bench.currencies),
         Arc::clone(&bench.transactions),
         Arc::clone(&bench.fee_schedules),
+        Arc::clone(&bench.holding_notes),
         Arc::clone(&bench.connections),
     )
     .with_demo_switch(Arc::clone(&switch));

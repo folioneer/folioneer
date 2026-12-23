@@ -71,3 +71,7 @@ pub struct FractionEntry {
     /// Optional note.
     pub note: Option<String>,
 }
+
+#[cfg(test)]
+#[path = "fraction_tests.rs"]
+mod tests;

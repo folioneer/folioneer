@@ -16,8 +16,8 @@ pub struct HoldingNoteService {
     event_bus: Option<Arc<SideEffectEventBus>>,
 }
 
-fn database(what: &str, e: anyhow::Error) -> AccountError {
-    tracing::error!(target: BACKEND, operation = what, err = ?e, "holding notes: repository failure");
+fn database(what: &str, account_id: &str, e: anyhow::Error) -> AccountError {
+    tracing::error!(target: BACKEND, operation = what, account_id = %account_id, err = ?e, "holding notes: repository failure");
     AccountError::DatabaseError
 }
 
@@ -78,7 +78,7 @@ impl HoldingNoteService {
         self.notes
             .upsert(&note)
             .await
-            .map_err(|e| database("upsert_holding_note", e))?;
+            .map_err(|e| database("upsert_holding_note", account_id, e))?;
         self.announce();
         Ok(note)
     }
@@ -99,7 +99,7 @@ impl HoldingNoteService {
         self.notes
             .delete(account_id, asset_id)
             .await
-            .map_err(|e| database("delete_holding_note", e))?;
+            .map_err(|e| database("delete_holding_note", account_id, e))?;
         self.announce();
         Ok(())
     }
@@ -115,7 +115,7 @@ impl HoldingNoteService {
         self.notes
             .get_for_account(account_id)
             .await
-            .map_err(|e| database("get_holding_notes", e))
+            .map_err(|e| database("get_holding_notes", account_id, e))
     }
 
     /// ACC-006A — deletes every note of the account inside `unit`.
@@ -127,7 +127,7 @@ impl HoldingNoteService {
         self.notes
             .delete_all_of_account_in(unit, account_id)
             .await
-            .map_err(|e| database("delete_all_of_account_in", e))
+            .map_err(|e| database("delete_all_of_account_in", account_id, e))
     }
 
     fn announce(&self) {

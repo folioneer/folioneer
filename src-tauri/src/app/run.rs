@@ -438,9 +438,9 @@ pub fn run() {
                         Arc::clone(&currency_service),
                         Arc::clone(&transactions),
                         fee_schedules,
+                        Arc::clone(&holding_notes),
                         agent_connections,
                     )
-                    .with_holding_notes(Arc::clone(&holding_notes))
                     .with_split_marks(split_marks)
                     .with_demo_switch(Arc::clone(&portfolio_switch))),
                 ));
