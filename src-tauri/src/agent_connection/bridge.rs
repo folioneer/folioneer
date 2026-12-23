@@ -351,6 +351,7 @@ mod tests {
                 "record_sale",
                 "record_deposit",
                 "record_withdrawal",
+                "record_account_fee",
                 "record_dividend",
                 "record_split",
                 "record_free_shares",

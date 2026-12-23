@@ -63,6 +63,12 @@ AGT-060. Input: `account`, its name, and `amount`, in the account's currency; `d
 `note`, each optional; no asset. The refusals are the recording's, among them
 `AmountNotPositive`, and `InsufficientCash` for a withdrawal (CSH-031, CSH-080). Answer: as a recording's (AGT-044), its asset `null`.
 
+## record_account_fee
+
+AGT-060, AFE-010, AFE-020. Title: "Record an account fee". Input: as `record_deposit`'s, `note`
+saying which fee it is; no asset. The refusals are a withdrawal's. Answer: as a recording's
+(AGT-044), its asset `null`.
+
 ## record_cash_transfer
 
 AGT-065E to AGT-065H. Title: "Record a cash transfer". Input: `from` and `to`, the sending and

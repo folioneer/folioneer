@@ -1,6 +1,8 @@
 //! The tools an agent is told of (AGT-046): fixed text, which the bridge lists on its own.
 //! Running a tool is the running application's (`tools.rs`); nothing here reaches it.
 
+/// The cash an account receives, gives back or is charged.
+mod cash;
 /// The Fraction recorded on its own.
 mod fractions;
 /// The transfers of an asset and of cash.
@@ -242,16 +244,9 @@ pub fn definitions() -> Vec<ToolDefinition> {
             "Record a sale",
             "Record a sale of an asset held in an account. Give either the unit price, in the asset's currency, or the broker's all-in total, in the account's currency. The recording follows the application's rules and is marked as recorded by this agent.",
         ),
-        cash_definition(
-            "record_deposit",
-            "Record a deposit",
-            "Record cash paid into an account from outside. The recording follows the application's rules and is marked as recorded by this agent.",
-        ),
-        cash_definition(
-            "record_withdrawal",
-            "Record a withdrawal",
-            "Record cash taken out of an account. The account must hold that cash on the date. The recording follows the application's rules and is marked as recorded by this agent.",
-        ),
+        cash::record_deposit(),
+        cash::record_withdrawal(),
+        cash::record_account_fee(),
         ToolDefinition {
             name: "record_dividend",
             title: "Record a dividend",
@@ -487,7 +482,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "correct_recording",
             title: "Correct a recording",
             only_reads: false,
-            description: "Correct a transaction an agent recorded, in this session or an earlier one, of any type, as the window corrects it: give its id, as the recording returned it or list_transactions gives it, and only what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity and total (its total cost); a deposit or a withdrawal amount; a cash transfer, named by either side, amount (in the sending account's currency) and rate, both sides corrected; a dividend amount (in the asset's currency) and rate; a split new and old, its ratio; a Fraction quantity, price or total (not both; its cash), a new quantity alone leaving its cash as recorded; free shares, interest or a management fee quantity; a write-off quantity and reason. A transaction the owner typed is refused.",
+            description: "Correct a transaction an agent recorded, in this session or an earlier one, of any type, as the window corrects it: give its id, as the recording returned it or list_transactions gives it, and only what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity and total (its total cost); a deposit, a withdrawal or an account fee amount; a cash transfer, named by either side, amount (in the sending account's currency) and rate, both sides corrected; a dividend amount (in the asset's currency) and rate; a split new and old, its ratio; a Fraction quantity, price or total (not both; its cash), a new quantity alone leaving its cash as recorded; free shares, interest or a management fee quantity; a write-off quantity and reason. A transaction the owner typed is refused.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -497,7 +492,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     "total": { "type": ["string", "number"], "description": "The right all-in amount, in the account's currency; for an opening balance, its total cost. Not with price." },
                     "fees": { "type": ["string", "number"], "description": "The right fees, in the account's currency." },
                     "rate": { "type": ["string", "number"], "description": "The right exchange rate from the asset's currency to the account's; for a cash transfer, from the sending account's currency to the receiving one's." },
-                    "amount": { "type": ["string", "number"], "description": "The right amount of a deposit, a withdrawal, a cash transfer or a dividend." },
+                    "amount": { "type": ["string", "number"], "description": "The right amount of a deposit, a withdrawal, an account fee, a cash transfer or a dividend." },
                     "new": { "type": ["string", "integer"], "description": "A split's shares after, for old shares before." },
                     "old": { "type": ["string", "integer"], "description": "A split's shares before." },
                     "reason": { "type": "string", "enum": ["NetworkFee", "Dust", "Lost", "Other"], "description": "A write-off's right reason." },
@@ -526,7 +521,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "preview_recording",
             title: "Preview a recording",
             only_reads: true,
-            description: "Preview what a recording, a correction or a price would do, writing nothing: give tool, one of record_purchase, record_sale, record_opening_balance, record_split, record_deposit, record_withdrawal, record_dividend, record_free_shares, record_write_off, record_transfer, record_cash_transfer, record_share_exchange, record_price, record_fraction, correct_recording, and arguments, the object that tool takes. A Fraction — record_fraction, or record_split or record_free_shares given a fraction — is answered with the Fraction as it would be recorded: its fraction, date, cash, cost, realized result, what is held after it and what its operation brings in. Otherwise answered with the refusal the real call would give, or with the transaction as it would be recorded and the account on the evening of its date without it (before) and with it (after): each asset held, by reference and name, with its quantity and average price, and the cash. A transfer, of an asset or of cash, is answered with its parts and both accounts, from and to, each before and after. A share exchange is answered with its parts and its account before and after. A price is answered with the price it would replace at that date, or null. Read the account today with list_holdings once it is recorded.",
+            description: "Preview what a recording, a correction or a price would do, writing nothing: give tool, one of record_purchase, record_sale, record_opening_balance, record_split, record_deposit, record_withdrawal, record_account_fee, record_dividend, record_free_shares, record_write_off, record_transfer, record_cash_transfer, record_share_exchange, record_price, record_fraction, correct_recording, and arguments, the object that tool takes. A Fraction — record_fraction, or record_split or record_free_shares given a fraction — is answered with the Fraction as it would be recorded: its fraction, date, cash, cost, realized result, what is held after it and what its operation brings in. Otherwise answered with the refusal the real call would give, or with the transaction as it would be recorded and the account on the evening of its date without it (before) and with it (after): each asset held, by reference and name, with its quantity and average price, and the cash. A transfer, of an asset or of cash, is answered with its parts and both accounts, from and to, each before and after. A share exchange is answered with its parts and its account before and after. A price is answered with the price it would replace at that date, or null. Read the account today with list_holdings once it is recorded.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -606,31 +601,6 @@ pub fn definitions() -> Vec<ToolDefinition> {
             }),
         },
     ]
-}
-
-/// A deposit or a withdrawal as an agent is told of it.
-fn cash_definition(
-    name: &'static str,
-    title: &'static str,
-    description: &'static str,
-) -> ToolDefinition {
-    ToolDefinition {
-        name,
-        title,
-        only_reads: false,
-        description,
-        input_schema: json!({
-            "type": "object",
-            "properties": {
-                "account": { "type": "string", "description": "The account's name, as list_accounts gives it." },
-                "amount": { "type": ["string", "number"], "description": "The amount, in the account's currency." },
-                "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
-                "note": { "type": "string", "description": "A note kept with the transaction." }
-            },
-            "required": ["account", "amount"],
-            "additionalProperties": false
-        }),
-    }
 }
 
 /// A purchase or a sale as an agent is told of it.

@@ -19,17 +19,17 @@ use crate::context::asset::{
 };
 use crate::context::currency::{CurrencyError, CurrencyRate, CurrencyService};
 use crate::core::BACKEND;
-use crate::shared::domain::quantity::{stored_non_cash_quantity, FigureTextError};
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::portfolio::account_creation::{AccountAskedByAgent, AccountCreationUseCase};
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable};
+use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
-    decimal_to_micro, figures_as_text, Change, Correction, DividendAmount, FreeShares,
-    HoldingTransactionUseCase, InterestCredit, PriceAt, RecordedBy, Recording, StockSplit, Target,
-    Trade, TradeAmount, TransactionsAsked, TypedTransaction, WriteOff,
+    figures_as_text, Change, Correction, DividendAmount, FreeShares, HoldingTransactionUseCase,
+    InterestCredit, PriceAt, RecordedBy, Recording, StockSplit, Target, Trade, TradeAmount,
+    TransactionsAsked, TypedTransaction, WriteOff,
 };
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
@@ -42,6 +42,8 @@ use super::connections::{
 };
 use super::{definitions, under_way::spawn_until_recorded, wire};
 
+/// AGT-060 — the Account Fee an agent records.
+mod account_fee;
 /// AGT-060 — the deposit and the withdrawal an agent records.
 mod cash;
 /// AGT-065E — the cash transfer tool.
@@ -50,6 +52,8 @@ mod cash_transfer;
 mod correction;
 /// TRX-020, AGT-043 — the dates an agent types, and today.
 mod dates;
+/// AGT-048 — the figures an agent sends.
+mod figures;
 /// AGT-063A / AGT-065D — a fraction sold for cash an agent records.
 mod fraction;
 /// AGT-066 — a management fee an agent records.
@@ -70,6 +74,7 @@ mod wiring;
 use crate::shared::domain::iso_date::parse_iso_date;
 pub(super) use dates::today;
 use dates::{not_a_date, optional_date};
+use figures::{amount, figure, quantity, quantity_as_written, required_quantity};
 pub(super) use transfer::refusal_from_transfer;
 
 /// Why a tool call is refused: a stable code and a reason for the agent to read.
@@ -170,6 +175,8 @@ pub struct AgentTools {
     by_name: Arc<ByName>,
     /// AGT-060 — the deposit and the withdrawal.
     cash: Arc<CashUseCase>,
+    /// AGT-060 — the Account Fee.
+    account_fee: Arc<AccountFeeUseCase>,
     /// AGT-066 — a one-off management fee.
     management_fee: Arc<ManagementFeeUseCase>,
     transfer: Arc<TransferUseCase>,
@@ -238,6 +245,7 @@ impl AgentTools {
             "preview_recording" => self.preview(arguments).await,
             "record_deposit" => self.record_cash(granted, Cash::PaidIn, arguments).await,
             "record_withdrawal" => self.record_cash(granted, Cash::TakenOut, arguments).await,
+            "record_account_fee" => self.record_account_fee(granted, arguments).await,
             "record_opening_balance"
             | "record_purchase"
             | "record_sale"
@@ -1025,6 +1033,8 @@ impl AgentTools {
             (previewed, true)
         } else if let Some(way) = cash::way_of(tool) {
             (self.preview_cash(inner, way).await?, false)
+        } else if tool == "record_account_fee" {
+            (self.preview_account_fee(inner).await?, false)
         } else {
             let recording = previewable(tool, inner).ok_or_else(not_previewed)??;
             let previewed = self
@@ -1122,110 +1132,6 @@ fn session_limit_reached() -> Refusal {
     }
 }
 
-/// AGT-048 — what an agent sent as `name`: as it was typed, and as a plain decimal.
-fn written(arguments: &Value, name: &str) -> Option<(String, String)> {
-    match arguments.get(name) {
-        None | Some(Value::Null) => None,
-        Some(Value::String(text)) => Some((text.clone(), text.clone())),
-        Some(Value::Number(number)) => {
-            let typed = number.to_string();
-            let plain = without_exponent(&typed);
-            Some((typed, plain))
-        }
-        Some(_) => Some((String::new(), String::new())),
-    }
-}
-
-fn not_a_figure(name: &str, typed: &str, most: &str) -> Refusal {
-    Refusal {
-        code: "InvalidFigure".to_string(),
-        message: format!(
-            "{name} is not a decimal with a dot and at most {most} decimals: \"{}\"",
-            typed.chars().take(40).collect::<String>().escape_debug()
-        ),
-    }
-}
-
-/// AGT-048 — a figure as an agent sends it: a decimal with a dot and at most six decimals,
-/// as text or as a JSON number.
-fn figure(arguments: &Value, name: &str) -> Result<Option<i64>, Refusal> {
-    let Some((typed, plain)) = written(arguments, name) else {
-        return Ok(None);
-    };
-    decimal_to_micro(&plain)
-        .map(Some)
-        .ok_or_else(|| not_a_figure(name, &typed, "six"))
-}
-
-/// AGT-048 — a quantity of a non-cash asset, up to eight decimals, as stored. One past what
-/// storage holds reaches the core at its limit, which refuses it (TRX-024C).
-pub(super) fn quantity(arguments: &Value, name: &str) -> Result<Option<i64>, Refusal> {
-    let Some((typed, plain)) = written(arguments, name) else {
-        return Ok(None);
-    };
-    match stored_non_cash_quantity(&plain) {
-        Ok(read) => Ok(Some(read)),
-        Err(FigureTextError::TooLarge) => Ok(Some(i64::MAX)),
-        Err(FigureTextError::NotAFigure) => Err(not_a_figure(name, &typed, "eight")),
-    }
-}
-
-/// `quantity`, required.
-pub(super) fn required_quantity(arguments: &Value, name: &str) -> Result<i64, Refusal> {
-    quantity(arguments, name)?.ok_or_else(|| Refusal {
-        code: "MissingArgument".to_string(),
-        message: format!("{name} is missing"),
-    })
-}
-
-/// AGT-048 — a quantity whose scale depends on what it is applied to, which is read later:
-/// a plain decimal text of at most eight decimals.
-fn quantity_as_written(arguments: &Value, name: &str) -> Result<Option<String>, Refusal> {
-    quantity(arguments, name)?;
-    Ok(written(arguments, name).map(|(_, plain)| plain))
-}
-
-/// AGT-048 — a JSON number as its plain decimal: below 0.00001 or very large, it is written
-/// in exponent form (`2e-6`, `1.5e-5`, `1e21`), which is moved into the digits by moving the
-/// dot. Anything else is returned as it came, for `decimal_to_micro` to judge.
-fn without_exponent(number: &str) -> String {
-    let Some((mantissa, exponent)) = number.split_once(['e', 'E']) else {
-        return number.to_string();
-    };
-    let Ok(exponent) = exponent.parse::<i32>() else {
-        return number.to_string();
-    };
-    let (sign, mantissa) = match mantissa.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", mantissa),
-    };
-    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-    let digits = format!("{whole}{fraction}");
-    // Where the dot falls in `digits` once the exponent has moved it.
-    let dot = whole.len() as i32 + exponent;
-    // A position past the figures `decimal_to_micro` can hold is refused there, without
-    // writing out thousands of zeros.
-    if !(-20..=40).contains(&dot) {
-        return number.to_string();
-    }
-    let plain = if dot <= 0 {
-        format!("0.{}{digits}", "0".repeat(dot.unsigned_abs() as usize))
-    } else if dot as usize >= digits.len() {
-        format!("{digits}{}", "0".repeat(dot as usize - digits.len()))
-    } else {
-        let (before, after) = digits.split_at(dot as usize);
-        format!("{before}.{after}")
-    };
-    format!("{sign}{plain}")
-}
-
-pub(super) fn amount(arguments: &Value, name: &str) -> Result<i64, Refusal> {
-    figure(arguments, name)?.ok_or_else(|| Refusal {
-        code: "MissingArgument".to_string(),
-        message: format!("{name} is missing"),
-    })
-}
-
 /// AGT-050 / AGT-087 — what a correction or a change request gives, as the window's
 /// correction of each type takes it; what a type does not take is refused by the recorder.
 fn change_of(arguments: &Value) -> Result<Change, Refusal> {
@@ -1293,13 +1199,14 @@ fn with_fraction(tool: &str, arguments: &Value) -> Result<Option<FractionPart>, 
 }
 
 /// AGT-072 — the calls `preview_recording` previews.
-const PREVIEWED: [&str; 15] = [
+const PREVIEWED: [&str; 16] = [
     "record_purchase",
     "record_sale",
     "record_opening_balance",
     "record_split",
     "record_deposit",
     "record_withdrawal",
+    "record_account_fee",
     "record_dividend",
     "record_free_shares",
     "record_write_off",
