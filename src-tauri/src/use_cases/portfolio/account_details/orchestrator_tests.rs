@@ -1,8 +1,7 @@
 use super::*;
 use crate::context::account::{
     AccountService, Holding, HoldingRepository, SqliteAccountRepository,
-    SqliteFeeScheduleRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
-    SqliteTransactionRepository,
+    SqliteHoldingNoteRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use crate::context::asset::AssetService;
 use crate::context::asset::{
@@ -21,7 +20,6 @@ async fn setup(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<Ass
             Box::new(SqliteHoldingRepository::new(pool.clone())),
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
-        .with_fee_schedule_repo(Box::new(SqliteFeeScheduleRepository::new(pool.clone())))
         .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone()))),
     );
     let asset_svc = Arc::new(AssetService::new(
@@ -32,6 +30,22 @@ async fn setup(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<Ass
         )),
     ));
     (account_svc, asset_svc)
+}
+
+/// The fee schedules of `pool`, written through their use case.
+fn schedules(
+    pool: &sqlx::Pool<sqlx::Sqlite>,
+    account_svc: &Arc<AccountService>,
+) -> crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase {
+    crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase::new(
+        account_svc.clone(),
+        fee_schedules(pool),
+    )
+}
+
+fn fee_schedules(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<FeeScheduleService> {
+    crate::shared::infrastructure::container::AppContainer::build(pool.clone(), None, None, None)
+        .fee_schedules
 }
 
 async fn enable_management_fees(svc: &AccountService, account: &Account) -> Account {
@@ -1539,12 +1553,12 @@ async fn fee_074_holding_detail_carries_active_schedule_rate() {
             .unwrap();
         asset_ids.push(asset.id);
     }
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             asset_ids[0].clone(),
             1_500_000, // 1.5% annual
-            crate::context::account::FeeFrequency::Annually,
+            crate::context::fee_schedule::FeeFrequency::Annually,
             day("2026-01-01"),
             None,
         )
@@ -1552,7 +1566,8 @@ async fn fee_074_holding_detail_carries_active_schedule_rate() {
         .unwrap();
 
     let uc =
-        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
+        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate())
+            .with_fee_schedules(fee_schedules(&pool));
     let resp = uc.get_account_details(&account.id, None).await.unwrap();
     let scheduled = resp
         .holdings
@@ -3233,12 +3248,12 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
         .await
         .unwrap();
     // Active schedule on the same asset — must NOT surface in the as-of view.
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock.clone(),
             1_500_000,
-            crate::context::account::FeeFrequency::Annually,
+            crate::context::fee_schedule::FeeFrequency::Annually,
             day("2026-01-01"),
             None,
         )
@@ -3246,7 +3261,8 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
         .unwrap();
 
     let uc =
-        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
+        AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate())
+            .with_fee_schedules(fee_schedules(&pool));
     let resp = uc
         .get_account_details(&account.id, Some(day("2024-06-01")))
         .await

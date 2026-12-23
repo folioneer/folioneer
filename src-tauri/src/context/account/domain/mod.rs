@@ -6,12 +6,10 @@ mod classified_tests;
 mod cost_basis;
 /// What differs by country, one file per country (ADR-025).
 pub mod country;
-mod fee_schedule;
 mod fraction;
 mod holding;
 mod holding_note;
 mod journal;
-mod period_fee_rate;
 mod period_window;
 mod profile_source;
 mod replay_order;
@@ -28,12 +26,10 @@ pub use account::AccountChange;
 pub use account::*;
 pub use cost_basis::CarriedLot;
 pub use country::{rules_of, CostBasisMethod, CountryRules, COUNTRY_RULES};
-pub use fee_schedule::*;
 pub use fraction::*;
 pub use holding::*;
 pub use holding_note::*;
 pub use journal::*;
-pub use period_fee_rate::*;
 pub use period_window::*;
 #[cfg(test)]
 pub use profile_source::MockProfileSource;

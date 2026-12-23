@@ -1,6 +1,6 @@
 use crate::{
     agent_connection,
-    context::{account, account_import, asset, currency, profile},
+    context::{account, account_import, asset, currency, fee_schedule, profile},
     core::{logger, Event},
     demo,
     use_cases::{
@@ -18,8 +18,8 @@ use crate::{
         },
         problem_report,
         transaction::{
-            account_fee, cash, fee_generation, holding_transaction, management_fee, share_exchange,
-            transfer,
+            self, account_fee, cash, fee_generation, holding_transaction, management_fee,
+            share_exchange, transfer,
         },
         update_checker,
     },
@@ -93,10 +93,12 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<profile::ProfileError>()
         .typ::<account::TransactionView>()
         .typ::<account::TransactionType>()
-        .typ::<account::FeeSchedule>()
-        .typ::<account::FeeFrequency>()
-        .typ::<account::CreateFeeScheduleDTO>()
-        .typ::<account::UpdateFeeScheduleDTO>()
+        .typ::<fee_schedule::FeeSchedule>()
+        .typ::<fee_schedule::FeeFrequency>()
+        .typ::<fee_schedule::FeeScheduleError>()
+        .typ::<transaction::fee_schedule::CreateFeeScheduleDTO>()
+        .typ::<transaction::fee_schedule::UpdateFeeScheduleDTO>()
+        .typ::<transaction::fee_schedule::FeeScheduleCommandError>()
         .typ::<account::HoldingNote>()
         .typ::<account::ThresholdDirection>()
         .typ::<account::UpsertHoldingNoteDTO>()
@@ -232,11 +234,11 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             account::get_transactions,
             account::get_account_journal,
             account::get_holding_snapshot_as_of,
-            account::create_fee_schedule,
-            account::update_fee_schedule,
-            account::delete_fee_schedule,
-            account::get_fee_schedule,
-            account::get_period_fee_rate,
+            transaction::fee_schedule::create_fee_schedule,
+            transaction::fee_schedule::update_fee_schedule,
+            transaction::fee_schedule::delete_fee_schedule,
+            transaction::fee_schedule::get_fee_schedule,
+            fee_schedule::get_period_fee_rate,
             account::upsert_holding_note,
             account::delete_holding_note,
             // ----- currency BC (FXR) -----

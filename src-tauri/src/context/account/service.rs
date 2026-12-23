@@ -1,10 +1,9 @@
 use super::domain::{
-    generated_deduction_id, implied_cost_basis, Account, AccountJournal, AccountRepository,
-    AgentRecording, CashEffect, CashRuling, CostBasisMethod, DayDebit, FeeCatchUpPosition,
-    FeeCatchUpRepository, FeeSchedule, FeeScheduleRepository, FractionEntry, FractionPart,
-    FractionView, Holding, HoldingLot, HoldingNote, HoldingNoteRepository, HoldingRepository,
-    HoldingSnapshot, ImpliedCostBasis, JournalFilter, ManagementFeeRemoval, PortfolioCountrySource,
-    ProfileSource, SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
+    implied_cost_basis, Account, AccountJournal, AccountRepository, AgentRecording, CashEffect,
+    CashRuling, CostBasisMethod, DayDebit, FractionEntry, FractionPart, FractionView, Holding,
+    HoldingLot, HoldingNote, HoldingNoteRepository, HoldingRepository, HoldingSnapshot,
+    ImpliedCostBasis, JournalFilter, ManagementFeeRemoval, PortfolioCountrySource, ProfileSource,
+    SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
     ThresholdDirection, Transaction, TransactionRepository, TransactionType, TransferView,
     WriteOffReason,
 };
@@ -53,8 +52,6 @@ pub struct AccountService {
     holding_repo: Box<dyn HoldingRepository>,
     transaction_repo: Box<dyn TransactionRepository>,
     event_bus: Option<Arc<SideEffectEventBus>>,
-    fee_schedule_repo: Option<Box<dyn FeeScheduleRepository>>,
-    fee_catch_up_repo: Option<Box<dyn FeeCatchUpRepository>>,
     holding_note_repo: Option<Box<dyn HoldingNoteRepository>>,
     portfolio_country: Option<Arc<dyn PortfolioCountrySource>>,
     profiles: Option<Arc<dyn ProfileSource>>,
@@ -168,6 +165,12 @@ pub enum RecordingJudgment {
     NotHeld,
 }
 
+/// FEE-040 — the accounts a generated deduction changes, judged and not written yet: the
+/// account charged and the accounts of the transfers it re-costs (TRF-025).
+pub struct PreparedDeduction {
+    accounts: Vec<Account>,
+}
+
 /// IMP-050 — the accounts a confirmed import changes, judged and not written yet: the
 /// account recorded on and the accounts of the transfers it re-costs (TRF-025).
 pub struct PreparedRecordings {
@@ -188,8 +191,6 @@ impl AccountService {
             holding_repo,
             transaction_repo,
             event_bus: None,
-            fee_schedule_repo: None,
-            fee_catch_up_repo: None,
             holding_note_repo: None,
             portfolio_country: None,
             profiles: None,
@@ -217,38 +218,6 @@ impl AccountService {
     pub fn with_event_bus(mut self, bus: Arc<SideEffectEventBus>) -> Self {
         self.event_bus = Some(bus);
         self
-    }
-
-    /// Attaches the fee-schedule repository (FEE-030) — required for the
-    /// `*_fee_schedule` methods; absent in constructions that never touch them.
-    pub fn with_fee_schedule_repo(mut self, repo: Box<dyn FeeScheduleRepository>) -> Self {
-        self.fee_schedule_repo = Some(repo);
-        self
-    }
-
-    /// Returns the wired fee-schedule repository or a `DatabaseError` if absent
-    /// (a wiring bug — the repo must be attached via `with_fee_schedule_repo`).
-    fn fee_schedule_repo(&self) -> StdResult<&dyn FeeScheduleRepository, AccountError> {
-        self.fee_schedule_repo.as_deref().ok_or_else(|| {
-            tracing::error!(target: BACKEND, "fee_schedule_repo not wired on AccountService");
-            AccountError::DatabaseError
-        })
-    }
-
-    /// Attaches the fee catch-up position repository (FEE-043) — required
-    /// by `advance_fee_schedule_cursor`; absent in constructions that never touch it.
-    pub fn with_fee_catch_up_repo(mut self, repo: Box<dyn FeeCatchUpRepository>) -> Self {
-        self.fee_catch_up_repo = Some(repo);
-        self
-    }
-
-    /// Returns the wired fee catch-up repository or a `DatabaseError` if absent
-    /// (a wiring bug — the repo must be attached via `with_fee_catch_up_repo`).
-    fn fee_catch_up_repo(&self) -> StdResult<&dyn FeeCatchUpRepository, AccountError> {
-        self.fee_catch_up_repo.as_deref().ok_or_else(|| {
-            tracing::error!(target: BACKEND, "fee_catch_up_repo not wired on AccountService");
-            AccountError::DatabaseError
-        })
     }
 
     /// Attaches the holding-note repository (HNO-010) — required for the
@@ -578,9 +547,9 @@ impl AccountService {
 
     /// Permanently deletes an account and cascades to its holdings (R5).
     ///
-    /// ACC-006A — every child (transactions, holding notes, fee schedules, catch-up
-    /// positions) is removed through its own repository first. All of it is written inside
-    /// `unit` (ADR-006): the caller commits, then notifies.
+    /// ACC-006A — every child of this context (transactions, holding notes) is removed
+    /// through its own repository first. All of it is written inside `unit` (ADR-006): the
+    /// caller, which deletes the other contexts' part in it, commits, then notifies.
     pub async fn delete_in(&self, unit: &mut UnitOfWork, id: &str) -> StdResult<(), AccountError> {
         info!(target: BACKEND, account_id = %id, "deleting account");
         self.remove_children_in(unit, id).await.map_err(|e| {
@@ -604,12 +573,6 @@ impl AccountService {
             .delete_all_of_account_in(unit, account_id)
             .await?;
         if let Some(repo) = self.holding_note_repo.as_deref() {
-            repo.delete_all_of_account_in(unit, account_id).await?;
-        }
-        if let Some(repo) = self.fee_schedule_repo.as_deref() {
-            repo.delete_all_of_account_in(unit, account_id).await?;
-        }
-        if let Some(repo) = self.fee_catch_up_repo.as_deref() {
             repo.delete_all_of_account_in(unit, account_id).await?;
         }
         Ok(())
@@ -1248,14 +1211,25 @@ impl AccountService {
         unit: &mut UnitOfWork,
         prepared: &mut PreparedRecordings,
     ) -> Result<(), AccountError> {
-        let mut written: Vec<&mut Account> = prepared.accounts.iter_mut().collect();
+        self.write_in(unit, &mut prepared.accounts, "record_recordings_in")
+            .await
+    }
+
+    /// Writes `accounts` inside `unit`, their figures within the limit.
+    async fn write_in(
+        &self,
+        unit: &mut UnitOfWork,
+        accounts: &mut [Account],
+        operation: &'static str,
+    ) -> Result<(), AccountError> {
+        let mut written: Vec<&mut Account> = accounts.iter_mut().collect();
         for account in &written {
             account.written_figures_within_limit()?;
         }
         self.account_repo
             .save_all_in(unit, &mut written)
             .await
-            .map_err(|e| save_error("record_recordings_in", e))
+            .map_err(|e| save_error(operation, e))
     }
 
     /// Publishes `TransactionUpdated` for writes a unit of work committed (ADR-006).
@@ -1823,24 +1797,24 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, percent_micros = percent_micros, "record_management_fee");
-        self.apply_management_fee_deduction(
-            account_id,
-            asset_id,
-            date,
-            percent_micros,
-            1,
-            note,
-            None,
-        )
-        .await
+        let (mut account, removed) = self
+            .loaded_with_share_removed(account_id, &asset_id, date, percent_micros, 1)
+            .await?;
+        let tx = Transaction::management_fee(account.id.clone(), asset_id, date, removed, note)?;
+        let tx = account
+            .apply_management_fee(tx)
+            .map_err(to_holding_tx_error)?;
+        save_account(&*self.account_repo, &mut account).await?;
+        self.emit_transaction_updated();
+        Ok(tx)
     }
 
-    /// Records a generated management fee deduction (FEE-040) under the deterministic
-    /// identity FEE-048 assigns it (`deduction_id`). It removes one period's share of the
-    /// annual rate, `floor(held × annual_rate ÷ periods_per_year)`, floored once (FEE-041);
-    /// otherwise identical to a one-off deduction without a note. The schedule's cursor moves
-    /// to `date`, the period's end, in the same write (FEE-043).
-    pub async fn record_generated_management_fee(
+    /// A generated management fee deduction (FEE-040) judged under the deterministic identity
+    /// FEE-048 gives it (`deduction_id`), nothing written: `record_deduction_in` writes it. It
+    /// removes one period's share of the annual rate, `floor(held × annual_rate ÷
+    /// periods_per_year)`, floored once (FEE-041); otherwise identical to a one-off deduction
+    /// without a note.
+    pub async fn prepare_generated_management_fee(
         &self,
         account_id: &str,
         asset_id: String,
@@ -1848,18 +1822,43 @@ impl AccountService {
         annual_rate_percent_micros: i64,
         periods_per_year: i64,
         deduction_id: String,
-    ) -> Result<Transaction, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, annual_rate_percent_micros = annual_rate_percent_micros, periods_per_year = periods_per_year, deduction_id = %deduction_id, "record_generated_management_fee");
-        self.apply_management_fee_deduction(
-            account_id,
+    ) -> Result<PreparedDeduction, AccountError> {
+        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, annual_rate_percent_micros = annual_rate_percent_micros, periods_per_year = periods_per_year, deduction_id = %deduction_id, "prepare_generated_management_fee");
+        let (mut account, removed) = self
+            .loaded_with_share_removed(
+                account_id,
+                &asset_id,
+                date,
+                annual_rate_percent_micros,
+                periods_per_year,
+            )
+            .await?;
+        let tx = Transaction::generated_management_fee(
+            deduction_id,
+            account.id.clone(),
             asset_id,
             date,
-            annual_rate_percent_micros,
-            periods_per_year,
-            None,
-            Some(deduction_id),
-        )
-        .await
+            removed,
+        )?;
+        account
+            .apply_generated_management_fee(tx)
+            .map_err(to_holding_tx_error)?;
+        let followers = follow_transfers(&*self.account_repo, &mut [&mut account]).await?;
+        Ok(PreparedDeduction {
+            accounts: std::iter::once(account).chain(followers).collect(),
+        })
+    }
+
+    /// FEE-043 — writes `prepared` inside `unit`, committed with the cursor that passes its
+    /// period. Nothing is published — the caller commits, then calls
+    /// `notify_transaction_updated`.
+    pub async fn record_deduction_in(
+        &self,
+        unit: &mut UnitOfWork,
+        prepared: &mut PreparedDeduction,
+    ) -> Result<(), AccountError> {
+        self.write_in(unit, &mut prepared.accounts, "record_deduction_in")
+            .await
     }
 
     /// Records a one-off management fee entered either as a percentage of the holding or
@@ -1937,19 +1936,16 @@ impl AccountService {
         account.management_fee_removal(asset_id, date, resulting_quantity)
     }
 
-    // One recording for the one-off fee and the generated one: what differs between them
-    // is passed in, not branched on by the callers.
-    #[allow(clippy::too_many_arguments)]
-    async fn apply_management_fee_deduction(
+    /// The account loaded to write in it, and the units a fee of `percent_micros` over
+    /// `periods` removes from its holding on `date` (FEE-021, FEE-022, FEE-041, FEE-077).
+    async fn loaded_with_share_removed(
         &self,
         account_id: &str,
-        asset_id: String,
+        asset_id: &str,
         date: Date,
         percent_micros: i64,
         periods: i64,
-        note: Option<String>,
-        deduction_id: Option<String>,
-    ) -> Result<Transaction, AccountError> {
+    ) -> Result<(Account, i64), AccountError> {
         // FEE-021 — percentage is micro-percent: strictly positive, at most 100%.
         if percent_micros <= 0 {
             return Err(AccountError::PercentageNotPositive);
@@ -1957,52 +1953,15 @@ impl AccountService {
         if percent_micros > 100_000_000 {
             return Err(AccountError::PercentageAboveHundred);
         }
-        let mut account = self.loaded_to_write(account_id).await?;
+        let account = self.loaded_to_write(account_id).await?;
         // FEE-077 — the % fee mechanism must be enabled on the account.
         account.ensure_management_fees_enabled()?;
         // FEE-022a / FEE-041 — removed qty = floor(holding_qty_as_of(date) × percent /
         // 100% ÷ periods): one division, so one flooring. A one-off fee is one period.
-        let quantity_as_of = account.holding_quantity_as_of(&asset_id, date);
+        let quantity_as_of = account.holding_quantity_as_of(asset_id, date);
         let removed = (quantity_as_of as i128 * percent_micros as i128
             / (100_000_000 * periods.max(1) as i128)) as i64;
-        let tx = match deduction_id {
-            Some(id) => {
-                // FEE-043 — the cursor that passes the period, saved with its deduction.
-                let position = FeeCatchUpPosition {
-                    account_id: account.id.clone(),
-                    asset_id: asset_id.clone(),
-                    last_applied_period: date,
-                };
-                let tx = Transaction::generated_management_fee(
-                    id,
-                    account.id.clone(),
-                    asset_id,
-                    date,
-                    removed,
-                )?;
-                let tx = account
-                    .apply_generated_management_fee(tx)
-                    .map_err(to_holding_tx_error)?;
-                save_accounts_with(
-                    &*self.account_repo,
-                    &mut [&mut account],
-                    SavedWith::Cursor(&position),
-                )
-                .await?;
-                tx
-            }
-            None => {
-                let tx =
-                    Transaction::management_fee(account.id.clone(), asset_id, date, removed, note)?;
-                let tx = account
-                    .apply_management_fee(tx)
-                    .map_err(to_holding_tx_error)?;
-                save_account(&*self.account_repo, &mut account).await?;
-                tx
-            }
-        };
-        self.emit_transaction_updated();
-        Ok(tx)
+        Ok((account, removed))
     }
 
     // -------------------------------------------------------------------------
@@ -2073,214 +2032,6 @@ impl AccountService {
     }
 
     // -------------------------------------------------------------------------
-    // FEE-030/031/032/033/034/060/061/062 — fee schedule CRUD
-    // -------------------------------------------------------------------------
-
-    /// Creates a new fee schedule for the (account, asset) pair (FEE-030).
-    ///
-    /// FEE-031 — rejects if a schedule already exists for the pair.
-    /// FEE-032 — validates rate > 0 (`RateNotPositive`), rate < 100 % (`RateAboveHundred`),
-    /// end_date > start_date (`EndBeforeStart`).
-    pub async fn create_fee_schedule(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        annual_rate_percent_micros: i64,
-        frequency: super::domain::FeeFrequency,
-        start_date: Date,
-        end_date: Option<Date>,
-    ) -> Result<FeeSchedule, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "create_fee_schedule");
-        self.ensure_not_archived(account_id).await?;
-        // FEE-077 — the % fee mechanism must be enabled on the account.
-        self.get_by_id(account_id)
-            .await?
-            .ok_or_else(|| AccountError::AccountNotFound {
-                account_id: account_id.to_string(),
-            })?
-            .ensure_management_fees_enabled()?;
-        let repo = self.fee_schedule_repo()?;
-        // FEE-031 — at most one schedule per (account, asset).
-        let existing = repo
-            .get_by_account_asset(account_id, &asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "create_fee_schedule: lookup failed");
-                AccountError::DatabaseError
-            })?;
-        if existing.is_some() {
-            return Err(AccountError::ScheduleAlreadyExists);
-        }
-        // FEE-032 — validates rate (> 0, < 100 %) and end_date > start_date.
-        let schedule = FeeSchedule::new(
-            account_id.to_string(),
-            asset_id,
-            annual_rate_percent_micros,
-            frequency,
-            start_date,
-            end_date,
-        )?;
-        repo.insert(&schedule).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "create_fee_schedule: insert failed");
-            AccountError::DatabaseError
-        })?;
-        self.emit_fee_schedule_updated();
-        Ok(schedule)
-    }
-
-    /// Updates an existing fee schedule (FEE-060/061).
-    ///
-    /// FEE-060 — rejects with `ScheduleNotFound` if no schedule exists.
-    /// Editable fields: `annual_rate_percent_micros`, `end_date`, `active`.
-    /// `frequency` and `start_date` are immutable after creation. `today` is the day a
-    /// reactivation resumes from (FEE-061).
-    pub async fn update_fee_schedule(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        annual_rate_percent_micros: i64,
-        end_date: Option<Date>,
-        active: bool,
-        today: Date,
-    ) -> Result<FeeSchedule, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "update_fee_schedule");
-        self.ensure_not_archived(account_id).await?;
-        let repo = self.fee_schedule_repo()?;
-        let existing = self
-            .get_fee_schedule(account_id, asset_id)
-            .await?
-            .ok_or(AccountError::ScheduleNotFound)?;
-        let reactivated = !existing.active && active;
-        let mut schedule = existing.update_from(annual_rate_percent_micros, end_date, active)?;
-        if reactivated {
-            // FEE-061 — the cursor moves before the schedule is saved as active: a failure
-            // between the two writes leaves a paused schedule, never an active one that
-            // would charge the pause.
-            if let Some(boundary) = schedule.cursor_resuming_on(today) {
-                self.advance_fee_schedule_cursor(account_id, asset_id, boundary)
-                    .await?;
-                schedule.last_applied_period = Some(boundary);
-            }
-        }
-        repo.update(&schedule).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "update_fee_schedule: persist failed");
-            AccountError::DatabaseError
-        })?;
-        self.emit_fee_schedule_updated();
-        Ok(schedule)
-    }
-
-    /// Deletes the fee schedule for the (account, asset) pair (FEE-062).
-    ///
-    /// Silent no-op if no schedule exists (mirrors `delete_account` precedent).
-    pub async fn delete_fee_schedule(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-    ) -> Result<(), AccountError> {
-        if !self.reaches(account_id).await? {
-            return Ok(());
-        }
-        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "delete_fee_schedule");
-        self.ensure_not_archived(account_id).await?;
-        let repo = self.fee_schedule_repo()?;
-        repo.delete_by_account_asset(account_id, asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "delete_fee_schedule: delete failed");
-                AccountError::DatabaseError
-            })?;
-        self.emit_fee_schedule_updated();
-        Ok(())
-    }
-
-    /// Returns the fee schedule for the (account, asset) pair, or None (FEE-030).
-    pub async fn get_fee_schedule(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-    ) -> Result<Option<FeeSchedule>, AccountError> {
-        if !self.reaches(account_id).await? {
-            return Ok(None);
-        }
-        let repo = self.fee_schedule_repo()?;
-        repo.get_by_account_asset(account_id, asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "get_fee_schedule: lookup failed");
-                AccountError::DatabaseError
-            })
-    }
-
-    /// AGT-066 — whether the holding's fee schedule has generated the deduction of the
-    /// period `date` falls in (FEE-042, FEE-048). False without a schedule.
-    pub async fn has_generated_fee_for_period(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        date: Date,
-    ) -> Result<bool, AccountError> {
-        let Some(schedule) = self.get_fee_schedule(account_id, asset_id).await? else {
-            return Ok(false);
-        };
-        let Some(boundary) = schedule.frequency.period_end_containing(date) else {
-            return Ok(false);
-        };
-        let id = generated_deduction_id(account_id, asset_id, boundary);
-        let generated = self.transaction_repo.get_by_id(&id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "has_generated_fee_for_period: lookup failed");
-            AccountError::DatabaseError
-        })?;
-        Ok(generated.is_some_and(|tx| tx.account_id == account_id))
-    }
-
-    /// Returns every active fee schedule across all accounts (FEE-040 catch-up).
-    pub async fn list_active_fee_schedules(&self) -> Result<Vec<FeeSchedule>, AccountError> {
-        let repo = self.fee_schedule_repo()?;
-        repo.get_all_active().await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "list_active_fee_schedules: query failed");
-            AccountError::DatabaseError
-        })
-    }
-
-    /// Returns the active fee schedules of one account (FEE-074).
-    pub async fn list_active_fee_schedules_for_account(
-        &self,
-        account_id: &str,
-    ) -> Result<Vec<FeeSchedule>, AccountError> {
-        if !self.reaches(account_id).await? {
-            return Ok(Vec::new());
-        }
-        let repo = self.fee_schedule_repo()?;
-        repo.get_active_by_account(account_id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "list_active_fee_schedules_for_account: query failed");
-            AccountError::DatabaseError
-        })
-    }
-
-    /// Advances a schedule's catch-up cursor to `last_applied_period` (FEE-043),
-    /// never backwards.
-    pub async fn advance_fee_schedule_cursor(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        last_applied_period: Date,
-    ) -> Result<(), AccountError> {
-        let repo = self.fee_catch_up_repo()?;
-        repo.upsert(FeeCatchUpPosition {
-            account_id: account_id.to_string(),
-            asset_id: asset_id.to_string(),
-            last_applied_period,
-        })
-        .await
-        .map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "advance_fee_schedule_cursor: persist failed");
-            AccountError::DatabaseError
-        })?;
-        Ok(())
-    }
-
-    // -------------------------------------------------------------------------
     // HNO-010/011/020/021/040 — holding note CRUD
     // -------------------------------------------------------------------------
 
@@ -2332,7 +2083,7 @@ impl AccountService {
 
     /// Deletes the note for the (account, asset) pair (HNO-021).
     ///
-    /// Silent no-op if no note exists (mirrors `delete_fee_schedule`).
+    /// Silent no-op if no note exists.
     pub async fn delete_holding_note(
         &self,
         account_id: &str,
@@ -2411,12 +2162,6 @@ impl AccountService {
     fn emit_transaction_updated(&self) {
         if let Some(bus) = &self.event_bus {
             bus.publish(Event::TransactionUpdated);
-        }
-    }
-
-    fn emit_fee_schedule_updated(&self) {
-        if let Some(bus) = &self.event_bus {
-            bus.publish(Event::FeeScheduleUpdated);
         }
     }
 
@@ -2982,8 +2727,8 @@ pub trait AccountServiceContract: Send + Sync {
         date: Date,
         resulting_quantity: i64,
     ) -> StdResult<ManagementFeeRemoval, AccountError>;
-    /// Records a generated management fee deduction under its FEE-048 identity (FEE-040).
-    async fn record_generated_management_fee(
+    /// A generated management fee deduction judged, nothing written (FEE-040, FEE-041).
+    async fn prepare_generated_management_fee(
         &self,
         account_id: &str,
         asset_id: String,
@@ -2991,7 +2736,13 @@ pub trait AccountServiceContract: Send + Sync {
         annual_rate_percent_micros: i64,
         periods_per_year: i64,
         deduction_id: String,
-    ) -> StdResult<Transaction, AccountError>;
+    ) -> StdResult<PreparedDeduction, AccountError>;
+    /// Writes a judged deduction inside `unit` (FEE-043).
+    async fn record_deduction_in(
+        &self,
+        unit: &mut UnitOfWork,
+        prepared: &mut PreparedDeduction,
+    ) -> StdResult<(), AccountError>;
     /// Records an Interest credit on a held asset or the account's cash line
     /// (INT-021/022/023/024).
     async fn record_interest(
@@ -3009,27 +2760,6 @@ pub trait AccountServiceContract: Send + Sync {
     async fn has_holding_entries_for_asset(&self, asset_id: &str) -> StdResult<bool, AccountError>;
     /// Returns the count of active holdings and total transactions for an account (ACC-020).
     async fn get_deletion_summary(&self, account_id: &str) -> StdResult<(u32, u32), AccountError>;
-    /// AGT-066 — whether the holding's schedule generated the fee of `date`'s period.
-    async fn has_generated_fee_for_period(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        date: Date,
-    ) -> StdResult<bool, AccountError>;
-    /// Returns every active fee schedule across all accounts (FEE-040 catch-up).
-    async fn list_active_fee_schedules(&self) -> StdResult<Vec<FeeSchedule>, AccountError>;
-    /// Returns the active fee schedules of one account (FEE-074).
-    async fn list_active_fee_schedules_for_account(
-        &self,
-        account_id: &str,
-    ) -> StdResult<Vec<FeeSchedule>, AccountError>;
-    /// Advances a schedule's catch-up cursor to `last_applied_period` (FEE-043).
-    async fn advance_fee_schedule_cursor(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        last_applied_period: Date,
-    ) -> StdResult<(), AccountError>;
     /// Returns all holding notes of one account (HNO-040).
     async fn get_holding_notes(
         &self,
@@ -3900,7 +3630,7 @@ impl AccountServiceContract for AccountService {
             .await
     }
 
-    async fn record_generated_management_fee(
+    async fn prepare_generated_management_fee(
         &self,
         account_id: &str,
         asset_id: String,
@@ -3908,8 +3638,8 @@ impl AccountServiceContract for AccountService {
         annual_rate_percent_micros: i64,
         periods_per_year: i64,
         deduction_id: String,
-    ) -> StdResult<Transaction, AccountError> {
-        AccountService::record_generated_management_fee(
+    ) -> StdResult<PreparedDeduction, AccountError> {
+        AccountService::prepare_generated_management_fee(
             self,
             account_id,
             asset_id,
@@ -3919,6 +3649,14 @@ impl AccountServiceContract for AccountService {
             deduction_id,
         )
         .await
+    }
+
+    async fn record_deduction_in(
+        &self,
+        unit: &mut UnitOfWork,
+        prepared: &mut PreparedDeduction,
+    ) -> StdResult<(), AccountError> {
+        AccountService::record_deduction_in(self, unit, prepared).await
     }
 
     async fn record_interest(
@@ -3952,36 +3690,6 @@ impl AccountServiceContract for AccountService {
 
     async fn get_deletion_summary(&self, account_id: &str) -> StdResult<(u32, u32), AccountError> {
         AccountService::get_deletion_summary(self, account_id).await
-    }
-
-    async fn has_generated_fee_for_period(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        date: Date,
-    ) -> StdResult<bool, AccountError> {
-        AccountService::has_generated_fee_for_period(self, account_id, asset_id, date).await
-    }
-
-    async fn list_active_fee_schedules(&self) -> StdResult<Vec<FeeSchedule>, AccountError> {
-        AccountService::list_active_fee_schedules(self).await
-    }
-
-    async fn list_active_fee_schedules_for_account(
-        &self,
-        account_id: &str,
-    ) -> StdResult<Vec<FeeSchedule>, AccountError> {
-        AccountService::list_active_fee_schedules_for_account(self, account_id).await
-    }
-
-    async fn advance_fee_schedule_cursor(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        last_applied_period: Date,
-    ) -> StdResult<(), AccountError> {
-        AccountService::advance_fee_schedule_cursor(self, account_id, asset_id, last_applied_period)
-            .await
     }
 
     async fn get_holding_notes(
@@ -4027,7 +3735,7 @@ async fn save_accounts(
     repo: &dyn AccountRepository,
     accounts: &mut [&mut Account],
 ) -> Result<(), AccountError> {
-    save_accounts_with(repo, accounts, SavedWith::Nothing).await
+    save_accounts_marked(repo, accounts, None).await
 }
 
 /// `save_accounts`, the transactions of `marked` marked with its agent's session in the
@@ -4036,29 +3744,6 @@ async fn save_accounts_marked(
     repo: &dyn AccountRepository,
     accounts: &mut [&mut Account],
     marked: Option<(&[String], &AgentRecording)>,
-) -> Result<(), AccountError> {
-    let with = marked.map_or(SavedWith::Nothing, |(ids, mark)| {
-        SavedWith::Marks(ids, mark)
-    });
-    save_accounts_with(repo, accounts, with).await
-}
-
-/// What is written with the accounts, in the same write.
-enum SavedWith<'a> {
-    /// The accounts alone.
-    Nothing,
-    /// The marks of the transactions an agent recorded (AGT-045, AGT-049).
-    Marks(&'a [String], &'a AgentRecording),
-    /// The cursor that passes the period of a generated deduction (FEE-043).
-    Cursor(&'a FeeCatchUpPosition),
-}
-
-/// Writes `accounts`, with the transfers in their re-costed transfers out reach (TRF-025),
-/// and what goes `with` them.
-async fn save_accounts_with(
-    repo: &dyn AccountRepository,
-    accounts: &mut [&mut Account],
-    with: SavedWith<'_>,
 ) -> Result<(), AccountError> {
     let mut followers = follow_transfers(repo, accounts).await?;
     let mut written: Vec<&mut Account> = accounts
@@ -4069,10 +3754,9 @@ async fn save_accounts_with(
     for account in &written {
         account.written_figures_within_limit()?;
     }
-    let saved = match with {
-        SavedWith::Marks(ids, mark) => repo.save_all_marked(&mut written, ids, mark).await,
-        SavedWith::Cursor(position) => repo.save_all_with_cursor(&mut written, position).await,
-        SavedWith::Nothing => repo.save_all(&mut written).await,
+    let saved = match marked {
+        Some((ids, mark)) => repo.save_all_marked(&mut written, ids, mark).await,
+        None => repo.save_all(&mut written).await,
     };
     saved.map_err(|e| save_error("save_accounts", e))
 }

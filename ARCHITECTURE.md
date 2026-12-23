@@ -17,13 +17,14 @@ This file is a **map** — where code lives and what each place holds. Rules liv
 
 ```
 context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, repository/, service.rs)
-                     currency/, account_import/, profile/ (gold layout: application/, domain/, infrastructure/) — each with
+                     currency/, account_import/, profile/, fee_schedule/ (the recurring fee of a holding, its periods and
+                     the cursor of those already charged) (gold layout: application/, domain/, infrastructure/) — each with
                      api.rs (its Tauri commands), error.rs, mod.rs (its public surface)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
 use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds cash/ (deposit and withdrawal),
-                     management_fee/ (a one-off fee taken in units), fee_generation/ (the fees a schedule
-                     owes), account_fee/, transfer/, share_exchange/,
+                     management_fee/ (a one-off fee taken in units), fee_schedule/ (a holding's schedule, once
+                     its account allows it), fee_generation/ (the fees a schedule owes), account_fee/, transfer/, share_exchange/,
                      holding_transaction/ (the other families) and shared/ (the refusals,
                      the preview's account as of a date, the agent's mark, the fraction sent with an operation);
                      market_data/ holds the price and rate fetches, backfills and readings, and shared/

@@ -1,16 +1,18 @@
 use super::*;
-use crate::context::account::FeeFrequency;
 use crate::context::account::{
-    Account, AccountService, SqliteAccountRepository, SqliteFeeCatchUpRepository,
-    SqliteFeeScheduleRepository, SqliteHoldingRepository, SqliteTransactionRepository,
-    TransactionType,
+    Account, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
+    SqliteTransactionRepository, TransactionType,
 };
 use crate::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
+use crate::context::fee_schedule::{FeeFrequency, FeeScheduleError};
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
+use crate::shared::infrastructure::container::AppContainer;
+use crate::shared::infrastructure::uow::SqliteTransactionManager;
+use crate::use_cases::transaction::fee_schedule::{FeeScheduleCommandError, FeeScheduleUseCase};
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn setup_pool() -> sqlx::Pool<sqlx::Sqlite> {
@@ -27,14 +29,34 @@ async fn setup_pool() -> sqlx::Pool<sqlx::Sqlite> {
 }
 
 fn make_account_service(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<AccountService> {
-    Arc::new(
-        AccountService::new(
-            Box::new(SqliteAccountRepository::new(pool.clone())),
-            Box::new(SqliteHoldingRepository::new(pool.clone())),
-            Box::new(SqliteTransactionRepository::new(pool.clone())),
-        )
-        .with_fee_schedule_repo(Box::new(SqliteFeeScheduleRepository::new(pool.clone())))
-        .with_fee_catch_up_repo(Box::new(SqliteFeeCatchUpRepository::new(pool.clone()))),
+    Arc::new(AccountService::new(
+        Box::new(SqliteAccountRepository::new(pool.clone())),
+        Box::new(SqliteHoldingRepository::new(pool.clone())),
+        Box::new(SqliteTransactionRepository::new(pool.clone())),
+    ))
+}
+
+/// The fee schedules of `pool`, written through their use case.
+fn schedules(
+    pool: &sqlx::Pool<sqlx::Sqlite>,
+    account_svc: &Arc<AccountService>,
+) -> FeeScheduleUseCase {
+    FeeScheduleUseCase::new(account_svc.clone(), fee_schedules(pool))
+}
+
+fn fee_schedules(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<FeeScheduleService> {
+    AppContainer::build(pool.clone(), None, None, None).fee_schedules
+}
+
+/// The generation over the database of `pool`.
+fn generation(
+    pool: &sqlx::Pool<sqlx::Sqlite>,
+    account_svc: &Arc<AccountService>,
+) -> FeeGenerationOrchestrator {
+    FeeGenerationOrchestrator::new(
+        account_svc.clone(),
+        fee_schedules(pool),
+        Arc::new(SqliteTransactionManager::new(pool.clone())),
     )
 }
 
@@ -120,7 +142,7 @@ async fn fee_040_no_schedules_no_transactions_created() {
         .await
         .unwrap();
 
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     let result = uc.apply_due_fee_deductions().await;
     assert!(
         result.is_ok(),
@@ -174,7 +196,7 @@ async fn fee_040_completed_periods_are_generated_at_launch() {
 
     // Create a monthly schedule starting 2024-01-01.
     // As of 2024-04-01 (3 complete months have passed: Jan, Feb, Mar).
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -186,7 +208,7 @@ async fn fee_040_completed_periods_are_generated_at_launch() {
         .await
         .unwrap();
 
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     uc.apply_due_fee_deductions().await.unwrap();
 
     let txs = account_svc
@@ -236,7 +258,7 @@ async fn monthly_removals_from_a_thousand_shares(annual_rate: i64) -> Vec<i64> {
         )
         .await
         .unwrap();
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -247,13 +269,13 @@ async fn monthly_removals_from_a_thousand_shares(annual_rate: i64) -> Vec<i64> {
         )
         .await
         .unwrap();
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .expect("schedule must exist");
     let today = jiff::civil::date(2024, 2, 15);
-    FeeGenerationOrchestrator::new(account_svc.clone())
+    generation(&pool, &account_svc)
         .apply_schedule(&schedule, today)
         .await
         .unwrap();
@@ -298,7 +320,7 @@ async fn fee_043_cursor_advances_for_skipped_periods() {
     let account = enable_management_fees(&account_svc, &account).await;
 
     // Create a schedule for a stock that is NOT held (so all periods skip).
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -310,11 +332,11 @@ async fn fee_043_cursor_advances_for_skipped_periods() {
         .await
         .unwrap();
 
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     uc.apply_due_fee_deductions().await.unwrap();
 
     // Cursor must have advanced past start_date even though all periods were skipped.
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -344,7 +366,7 @@ async fn fee_070_a_period_with_nothing_held_is_skipped() {
     let account = enable_management_fees(&account_svc, &account).await;
 
     // Schedule exists but the asset is never purchased → qty_as_of = 0 for all periods.
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -356,7 +378,7 @@ async fn fee_070_a_period_with_nothing_held_is_skipped() {
         .await
         .unwrap();
 
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     // Must succeed (not an error) even though all periods are skipped.
     uc.apply_due_fee_deductions().await.unwrap();
 
@@ -407,7 +429,7 @@ async fn fee_043_a_second_run_generates_nothing_more() {
         )
         .await
         .unwrap();
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -419,7 +441,7 @@ async fn fee_043_a_second_run_generates_nothing_more() {
         .await
         .unwrap();
 
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     uc.apply_due_fee_deductions().await.unwrap();
 
     let txs_after_first = account_svc
@@ -484,7 +506,7 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
         .await
         .unwrap();
     // 12% annual, monthly cadence → 1% per period (FEE-041).
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -496,12 +518,12 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
         .await
         .unwrap();
 
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .expect("schedule must exist");
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     // Deterministic "today" mid-April 2024 → Jan, Feb, Mar are the only completed periods.
     let today = jiff::civil::date(2024, 4, 15);
     uc.apply_schedule(&schedule, today).await.unwrap();
@@ -541,7 +563,7 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
     );
 
     // FEE-043 — cursor lands on the last completed period boundary.
-    let after = account_svc
+    let after = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -586,7 +608,7 @@ async fn fee_045_no_deductions_past_end_date() {
         .await
         .unwrap();
     // end_date 2024-02-15 → only the Jan-31 boundary is on/before it; Feb-29 is after.
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -598,12 +620,12 @@ async fn fee_045_no_deductions_past_end_date() {
         .await
         .unwrap();
 
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .expect("schedule must exist");
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     let today = jiff::civil::date(2024, 6, 15);
     uc.apply_schedule(&schedule, today).await.unwrap();
 
@@ -628,7 +650,7 @@ async fn fee_045_no_deductions_past_end_date() {
         "2024-01-31",
         "the single deduction must be the Jan-31 period"
     );
-    let after = account_svc
+    let after = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -672,7 +694,7 @@ async fn fee_045_inactive_schedule_generates_nothing() {
         )
         .await
         .unwrap();
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -684,7 +706,7 @@ async fn fee_045_inactive_schedule_generates_nothing() {
         .await
         .unwrap();
     // FEE-061 — deactivate the schedule.
-    account_svc
+    schedules(&pool, &account_svc)
         .update_fee_schedule(
             &account.id,
             &stock_id,
@@ -696,7 +718,7 @@ async fn fee_045_inactive_schedule_generates_nothing() {
         .await
         .unwrap();
 
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     uc.apply_due_fee_deductions().await.unwrap();
 
     let txs = account_svc
@@ -713,7 +735,7 @@ async fn fee_045_inactive_schedule_generates_nothing() {
         "inactive schedule must generate no deductions (FEE-045/061)"
     );
     // The cursor never advanced (the schedule was not processed at all).
-    let after = account_svc
+    let after = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -788,7 +810,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         )
         .await
         .unwrap();
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -800,12 +822,12 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .await
         .unwrap();
 
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .expect("schedule must exist");
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     let today = jiff::civil::date(2024, 6, 15);
     // FEE-047 — must not block / error even though Jan & Feb would oversell the Mar-15 sell.
     uc.apply_schedule(&schedule, today).await.unwrap();
@@ -837,7 +859,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         "surviving deductions follow sequential per-period reduction (FEE-041)"
     );
     // FEE-043 — the cursor still advances past every period, skipped or not.
-    let after = account_svc
+    let after = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -897,7 +919,7 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
         )
         .await
         .unwrap();
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -908,12 +930,12 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
         )
         .await
         .unwrap();
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .expect("schedule must exist");
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     let today = jiff::civil::date(2025, 6, 15);
 
     uc.apply_schedule(&schedule, today)
@@ -930,7 +952,7 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
         .map(|t| (t.date.to_string(), t.quantity))
         .collect();
     assert_eq!(fees, vec![("2024-12-31".to_string(), 100 * micro(12))]);
-    let after = account_svc
+    let after = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -943,6 +965,7 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
 #[tokio::test]
 async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
     use crate::context::account::MockAccountServiceContract;
+    use crate::context::fee_schedule::{MockFeeCatchUpRepository, MockFeeScheduleRepository};
     let schedule = |asset: &str| {
         FeeSchedule::new(
             "account-1".to_string(),
@@ -956,8 +979,9 @@ async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
     };
     let schedules = vec![schedule("asset-failing"), schedule("asset-next")];
     let mut account_service = MockAccountServiceContract::new();
-    account_service
-        .expect_list_active_fee_schedules()
+    let mut stored = MockFeeScheduleRepository::new();
+    stored
+        .expect_get_all_active()
         .returning(move || Ok(schedules.clone()));
     account_service.expect_get_by_id().returning(|_| {
         let mut account =
@@ -966,7 +990,7 @@ async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
         Ok(Some(account))
     });
     account_service
-        .expect_record_generated_management_fee()
+        .expect_prepare_generated_management_fee()
         .returning(|_, asset_id, date, _, _, _| {
             // The failing schedule gets through its first period, then cannot be saved.
             if asset_id == "asset-failing" && date != day("2020-12-31") {
@@ -976,17 +1000,24 @@ async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
             }
         });
     // The cursor of the failing schedule stops at the period before the failure.
-    account_service
-        .expect_advance_fee_schedule_cursor()
-        .withf(|_, asset_id, period| asset_id == "asset-failing" && *period == day("2020-12-31"))
+    let mut cursors = MockFeeCatchUpRepository::new();
+    cursors
+        .expect_upsert()
+        .withf(|moved| {
+            moved.asset_id == "asset-failing" && moved.last_applied_period == day("2020-12-31")
+        })
         .times(1)
-        .returning(|_, _, _| Ok(()));
-    account_service
-        .expect_advance_fee_schedule_cursor()
-        .withf(|_, asset_id, _| asset_id == "asset-next")
+        .returning(Ok);
+    cursors
+        .expect_upsert()
+        .withf(|moved| moved.asset_id == "asset-next")
         .times(1)
-        .returning(|_, _, _| Ok(()));
-    let uc = FeeGenerationOrchestrator::new(Arc::new(account_service));
+        .returning(Ok);
+    let uc = FeeGenerationOrchestrator::new(
+        Arc::new(account_service),
+        Arc::new(FeeScheduleService::new(Box::new(stored), Box::new(cursors))),
+        Arc::new(SqliteTransactionManager::new(setup_pool().await)),
+    );
 
     let answered = uc.apply_due_fee_deductions().await;
 
@@ -1033,7 +1064,7 @@ async fn fee_061_reactivating_a_schedule_generates_nothing_for_the_pause() {
         )
         .await
         .unwrap();
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -1044,7 +1075,7 @@ async fn fee_061_reactivating_a_schedule_generates_nothing_for_the_pause() {
         )
         .await
         .unwrap();
-    account_svc
+    schedules(&pool, &account_svc)
         .update_fee_schedule(
             &account.id,
             &stock_id,
@@ -1057,7 +1088,7 @@ async fn fee_061_reactivating_a_schedule_generates_nothing_for_the_pause() {
         .unwrap();
     let on = |y, m, d| jiff::civil::date(y, m, d);
 
-    let reactivated = account_svc
+    let reactivated = schedules(&pool, &account_svc)
         .update_fee_schedule(
             &account.id,
             &stock_id,
@@ -1070,12 +1101,12 @@ async fn fee_061_reactivating_a_schedule_generates_nothing_for_the_pause() {
         .unwrap();
 
     assert_eq!(reactivated.last_applied_period, Some(day("2024-05-31")));
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .expect("schedule");
-    FeeGenerationOrchestrator::new(account_svc.clone())
+    generation(&pool, &account_svc)
         .apply_schedule(&schedule, on(2024, 8, 10))
         .await
         .unwrap();
@@ -1125,7 +1156,7 @@ async fn scheduled_account(
         )
         .await
         .unwrap();
-    account_svc
+    schedules(pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -1141,18 +1172,19 @@ async fn scheduled_account(
 
 /// Generates the schedule's due periods as of `today`.
 async fn generate(
+    pool: &sqlx::Pool<sqlx::Sqlite>,
     account_svc: &Arc<AccountService>,
     account: &Account,
     stock_id: &str,
     today: (i16, i8, i8),
 ) {
-    let schedule = account_svc
+    let schedule = schedules(pool, account_svc)
         .get_fee_schedule(&account.id, stock_id)
         .await
         .unwrap()
         .expect("schedule");
     let today = jiff::civil::date(today.0, today.1, today.2);
-    FeeGenerationOrchestrator::new(account_svc.clone())
+    generation(pool, account_svc)
         .apply_schedule(&schedule, today)
         .await
         .unwrap();
@@ -1190,7 +1222,7 @@ async fn fee_043_a_generated_deduction_is_saved_with_its_cursor_or_not_at_all() 
     .await
     .unwrap();
     let schedule = || async {
-        account_svc
+        schedules(&pool, &account_svc)
             .get_fee_schedule(&account.id, &stock_id)
             .await
             .unwrap()
@@ -1204,7 +1236,7 @@ async fn fee_043_a_generated_deduction_is_saved_with_its_cursor_or_not_at_all() 
             .collect::<Vec<_>>()
     };
     let today = jiff::civil::date(2024, 3, 15);
-    let orchestrator = FeeGenerationOrchestrator::new(account_svc.clone());
+    let orchestrator = generation(&pool, &account_svc);
 
     let refused = orchestrator.apply_schedule(&schedule().await, today).await;
     assert!(refused.is_err());
@@ -1241,16 +1273,16 @@ async fn fee_043_a_generated_deduction_is_saved_with_its_cursor_or_not_at_all() 
 async fn fee_048a_a_period_already_deducted_is_settled() {
     let pool = setup_pool().await;
     let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-048A").await;
-    generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
+    generate(&pool, &account_svc, &account, &stock_id, (2024, 3, 15)).await;
     sqlx::query("DELETE FROM fee_catch_up_positions")
         .execute(&pool)
         .await
         .unwrap();
 
-    generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
+    generate(&pool, &account_svc, &account, &stock_id, (2024, 3, 15)).await;
 
     assert_eq!(deductions(&account_svc, &account).await.len(), 2);
-    let after = account_svc
+    let after = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -1264,7 +1296,7 @@ async fn fee_048a_a_period_already_deducted_is_settled() {
 async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again() {
     let pool = setup_pool().await;
     let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-043-deleted").await;
-    generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
+    generate(&pool, &account_svc, &account, &stock_id, (2024, 3, 15)).await;
     let generated = deductions(&account_svc, &account).await;
     assert_eq!(
         generated
@@ -1292,7 +1324,7 @@ async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again(
         )
         .await
         .unwrap();
-    generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
+    generate(&pool, &account_svc, &account, &stock_id, (2024, 3, 15)).await;
 
     assert_eq!(
         deductions(&account_svc, &account)
@@ -1303,7 +1335,7 @@ async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again(
         vec!["2024-02-28"],
         "nothing is generated again"
     );
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -1316,24 +1348,21 @@ async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again(
 async fn fee_062_generated_deductions_remain_after_the_schedule_is_deleted() {
     let pool = setup_pool().await;
     let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-062").await;
-    generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
+    generate(&pool, &account_svc, &account, &stock_id, (2024, 3, 15)).await;
 
-    account_svc
+    schedules(&pool, &account_svc)
         .delete_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap();
 
     assert_eq!(deductions(&account_svc, &account).await.len(), 2);
-    assert!(account_svc
+    assert!(schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .is_none());
-    assert!(account_svc
-        .list_active_fee_schedules()
-        .await
-        .unwrap()
-        .is_empty());
+    let active = fee_schedules(&pool).active().await.unwrap();
+    assert!(active.is_empty());
 }
 
 // FEE-070 — while nothing is held the schedule charges nothing and stays active; it
@@ -1356,9 +1385,9 @@ async fn fee_070_the_schedule_stays_active_and_resumes_when_the_asset_is_held_ag
         )
         .await
         .unwrap();
-    generate(&account_svc, &account, &stock_id, (2024, 3, 15)).await;
+    generate(&pool, &account_svc, &account, &stock_id, (2024, 3, 15)).await;
     assert!(deductions(&account_svc, &account).await.is_empty());
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -1379,7 +1408,7 @@ async fn fee_070_the_schedule_stays_active_and_resumes_when_the_asset_is_held_ag
         )
         .await
         .unwrap();
-    generate(&account_svc, &account, &stock_id, (2024, 4, 15)).await;
+    generate(&pool, &account_svc, &account, &stock_id, (2024, 4, 15)).await;
 
     assert_eq!(
         deductions(&account_svc, &account)
@@ -1408,7 +1437,7 @@ async fn fee_077_a_schedule_stays_editable_and_deletable_with_the_parameter_off(
         .await
         .unwrap();
 
-    let edited = account_svc
+    let edited = schedules(&pool, &account_svc)
         .update_fee_schedule(
             &account.id,
             &stock_id,
@@ -1420,16 +1449,16 @@ async fn fee_077_a_schedule_stays_editable_and_deletable_with_the_parameter_off(
         .await
         .expect("editable");
     assert_eq!(edited.annual_rate_percent_micros, 6_000_000);
-    assert!(account_svc
+    assert!(schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
         .is_some());
-    account_svc
+    schedules(&pool, &account_svc)
         .delete_fee_schedule(&account.id, &stock_id)
         .await
         .expect("deletable");
-    let refused = account_svc
+    let refused = schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -1441,7 +1470,10 @@ async fn fee_077_a_schedule_stays_editable_and_deletable_with_the_parameter_off(
         .await
         .expect_err("creating is refused");
     assert!(
-        matches!(refused, AccountError::ManagementFeesDisabled),
+        matches!(
+            refused,
+            FeeScheduleCommandError::Account(AccountError::ManagementFeesDisabled)
+        ),
         "{refused:?}"
     );
 }
@@ -1454,7 +1486,7 @@ async fn fee_032_what_a_schedule_refuses_on_edit_and_on_creation() {
     let pool = setup_pool().await;
     let (account_svc, account, stock_id) = scheduled_account(&pool, "FEE-032").await;
 
-    let rate = account_svc
+    let rate = schedules(&pool, &account_svc)
         .update_fee_schedule(
             &account.id,
             &stock_id,
@@ -1465,7 +1497,7 @@ async fn fee_032_what_a_schedule_refuses_on_edit_and_on_creation() {
         )
         .await
         .expect_err("a rate of zero");
-    let end = account_svc
+    let end = schedules(&pool, &account_svc)
         .update_fee_schedule(
             &account.id,
             &stock_id,
@@ -1476,7 +1508,7 @@ async fn fee_032_what_a_schedule_refuses_on_edit_and_on_creation() {
         )
         .await
         .expect_err("an end date on the start date");
-    let unknown_account = account_svc
+    let unknown_account = schedules(&pool, &account_svc)
         .create_fee_schedule(
             "no-such-account",
             stock_id.clone(),
@@ -1487,7 +1519,7 @@ async fn fee_032_what_a_schedule_refuses_on_edit_and_on_creation() {
         )
         .await
         .expect_err("an unknown account");
-    let any_asset = account_svc
+    let any_asset = schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             "system-cash-eur".to_string(),
@@ -1498,10 +1530,25 @@ async fn fee_032_what_a_schedule_refuses_on_edit_and_on_creation() {
         )
         .await;
 
-    assert!(matches!(rate, AccountError::RateNotPositive), "{rate:?}");
-    assert!(matches!(end, AccountError::EndBeforeStart), "{end:?}");
     assert!(
-        matches!(unknown_account, AccountError::AccountNotFound { .. }),
+        matches!(
+            rate,
+            FeeScheduleCommandError::FeeSchedule(FeeScheduleError::RateNotPositive)
+        ),
+        "{rate:?}"
+    );
+    assert!(
+        matches!(
+            end,
+            FeeScheduleCommandError::FeeSchedule(FeeScheduleError::EndBeforeStart)
+        ),
+        "{end:?}"
+    );
+    assert!(
+        matches!(
+            unknown_account,
+            FeeScheduleCommandError::Account(AccountError::AccountNotFound { .. })
+        ),
         "{unknown_account:?}"
     );
     assert!(any_asset.is_ok(), "{any_asset:?}");
@@ -1515,14 +1562,8 @@ async fn fee_064_every_change_of_a_schedule_is_announced() {
     let pool = setup_pool().await;
     let (_, account, stock_id) = scheduled_account(&pool, "FEE-064").await;
     let bus = Arc::new(SideEffectEventBus::new());
-    let account_svc = AccountService::new(
-        Box::new(SqliteAccountRepository::new(pool.clone())),
-        Box::new(SqliteHoldingRepository::new(pool.clone())),
-        Box::new(SqliteTransactionRepository::new(pool.clone())),
-    )
-    .with_fee_schedule_repo(Box::new(SqliteFeeScheduleRepository::new(pool.clone())))
-    .with_fee_catch_up_repo(Box::new(SqliteFeeCatchUpRepository::new(pool.clone())))
-    .with_event_bus(Arc::clone(&bus));
+    let container = AppContainer::build(pool, None, None, Some(Arc::clone(&bus)));
+    let schedules = FeeScheduleUseCase::new(container.account_service, container.fee_schedules);
     let mut announced = bus.subscribe();
     let mut heard = |what: &'static str| {
         assert_eq!(
@@ -1532,7 +1573,7 @@ async fn fee_064_every_change_of_a_schedule_is_announced() {
         );
     };
 
-    account_svc
+    schedules
         .update_fee_schedule(
             &account.id,
             &stock_id,
@@ -1544,7 +1585,7 @@ async fn fee_064_every_change_of_a_schedule_is_announced() {
         .await
         .unwrap();
     heard("an edit");
-    account_svc
+    schedules
         .update_fee_schedule(
             &account.id,
             &stock_id,
@@ -1556,7 +1597,7 @@ async fn fee_064_every_change_of_a_schedule_is_announced() {
         .await
         .unwrap();
     heard("a pause");
-    account_svc
+    schedules
         .update_fee_schedule(
             &account.id,
             &stock_id,
@@ -1568,12 +1609,12 @@ async fn fee_064_every_change_of_a_schedule_is_announced() {
         .await
         .unwrap();
     heard("a reactivation");
-    account_svc
+    schedules
         .delete_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap();
     heard("a deletion");
-    account_svc
+    schedules
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -1593,7 +1634,7 @@ async fn fee_064_every_change_of_a_schedule_is_announced() {
 async fn fee_079_a_schedule_on_the_cash_line_charges_nothing() {
     let pool = setup_pool().await;
     let (account_svc, account, _) = scheduled_account(&pool, "FEE-079-cash").await;
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             "system-cash-eur".to_string(),
@@ -1605,10 +1646,17 @@ async fn fee_079_a_schedule_on_the_cash_line_charges_nothing() {
         .await
         .expect("accepted");
 
-    generate(&account_svc, &account, "system-cash-eur", (2024, 3, 15)).await;
+    generate(
+        &pool,
+        &account_svc,
+        &account,
+        "system-cash-eur",
+        (2024, 3, 15),
+    )
+    .await;
 
     assert!(deductions(&account_svc, &account).await.is_empty());
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, "system-cash-eur")
         .await
         .unwrap()
@@ -1622,7 +1670,7 @@ async fn fee_079_a_schedule_for_an_asset_that_does_not_exist_is_not_kept() {
     let pool = setup_pool().await;
     let (account_svc, account, _) = scheduled_account(&pool, "FEE-079-unknown").await;
 
-    let refused = account_svc
+    let refused = schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             "no-such-asset".to_string(),
@@ -1635,10 +1683,13 @@ async fn fee_079_a_schedule_for_an_asset_that_does_not_exist_is_not_kept() {
         .expect_err("not kept");
 
     assert!(
-        matches!(refused, AccountError::DatabaseError),
+        matches!(
+            refused,
+            FeeScheduleCommandError::FeeSchedule(FeeScheduleError::DatabaseError)
+        ),
         "{refused:?}"
     );
-    assert!(account_svc
+    assert!(schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, "no-such-asset")
         .await
         .unwrap()
@@ -1678,7 +1729,7 @@ async fn fee_078_disabled_account_pauses_generation_and_reenabling_backfills() {
         )
         .await
         .unwrap();
-    account_svc
+    schedules(&pool, &account_svc)
         .create_fee_schedule(
             &account.id,
             stock_id.clone(),
@@ -1701,7 +1752,7 @@ async fn fee_078_disabled_account_pauses_generation_and_reenabling_backfills() {
         )
         .await
         .unwrap();
-    let uc = FeeGenerationOrchestrator::new(account_svc.clone());
+    let uc = generation(&pool, &account_svc);
     uc.apply_due_fee_deductions().await.unwrap();
     let txs = account_svc
         .get_all_transactions_for_account(&account.id)
@@ -1712,7 +1763,7 @@ async fn fee_078_disabled_account_pauses_generation_and_reenabling_backfills() {
             .all(|t| t.transaction_type != TransactionType::ManagementFee),
         "paused account must generate nothing"
     );
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()
@@ -1734,7 +1785,7 @@ async fn fee_078_disabled_account_pauses_generation_and_reenabling_backfills() {
         .filter(|t| t.transaction_type == TransactionType::ManagementFee)
         .count();
     assert!(fee_count > 0, "re-enabling must backfill paused periods");
-    let schedule = account_svc
+    let schedule = schedules(&pool, &account_svc)
         .get_fee_schedule(&account.id, &stock_id)
         .await
         .unwrap()

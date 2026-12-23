@@ -1,8 +1,9 @@
 import type {
-  AccountError,
   CreateFeeScheduleDTO,
   FeeFrequency,
   FeeSchedule,
+  FeeScheduleCommandError,
+  FeeScheduleError,
   PeriodFeeRate,
   Result,
   UpdateFeeScheduleDTO,
@@ -12,17 +13,24 @@ import { commands } from "@/bindings";
 /** The fee schedule's commands, each returned as the backend answers it. */
 export const feeScheduleGateway = {
   // FEE-030 — create the recurring fee schedule for an (account, asset) pair.
-  async createFeeSchedule(dto: CreateFeeScheduleDTO): Promise<Result<FeeSchedule, AccountError>> {
+  async createFeeSchedule(
+    dto: CreateFeeScheduleDTO,
+  ): Promise<Result<FeeSchedule, FeeScheduleCommandError>> {
     return commands.createFeeSchedule(dto);
   },
 
   // FEE-060/061 — edit the rate / end date / active flag of an existing schedule.
-  async updateFeeSchedule(dto: UpdateFeeScheduleDTO): Promise<Result<FeeSchedule, AccountError>> {
+  async updateFeeSchedule(
+    dto: UpdateFeeScheduleDTO,
+  ): Promise<Result<FeeSchedule, FeeScheduleCommandError>> {
     return commands.updateFeeSchedule(dto);
   },
 
   // FEE-062 — remove the schedule for an (account, asset) pair.
-  async deleteFeeSchedule(accountId: string, assetId: string): Promise<Result<null, AccountError>> {
+  async deleteFeeSchedule(
+    accountId: string,
+    assetId: string,
+  ): Promise<Result<null, FeeScheduleCommandError>> {
     return commands.deleteFeeSchedule(accountId, assetId);
   },
 
@@ -30,7 +38,7 @@ export const feeScheduleGateway = {
   async getFeeSchedule(
     accountId: string,
     assetId: string,
-  ): Promise<Result<FeeSchedule | null, AccountError>> {
+  ): Promise<Result<FeeSchedule | null, FeeScheduleCommandError>> {
     return commands.getFeeSchedule(accountId, assetId);
   },
 
@@ -38,7 +46,7 @@ export const feeScheduleGateway = {
   async getPeriodFeeRate(
     annualRatePercentMicros: number,
     frequency: FeeFrequency,
-  ): Promise<Result<PeriodFeeRate, AccountError>> {
+  ): Promise<Result<PeriodFeeRate, FeeScheduleError>> {
     return commands.getPeriodFeeRate(annualRatePercentMicros, frequency);
   },
 };

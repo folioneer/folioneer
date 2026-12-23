@@ -2,13 +2,11 @@ use anyhow::{Context, Result};
 use sqlx::{Pool, Sqlite, SqliteConnection};
 
 use super::date_in_row;
-use super::fee_catch_up::upsert_position;
 use super::transaction::{
     insert_agent_recording, insert_transaction, transactions_of, update_transaction,
 };
 use crate::context::account::domain::{
-    Account, AccountChange, AccountRepository, AgentRecording, CostBasisMethod, FeeCatchUpPosition,
-    Holding,
+    Account, AccountChange, AccountRepository, AgentRecording, CostBasisMethod, Holding,
 };
 use crate::shared::domain::name::same_name;
 use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
@@ -512,24 +510,6 @@ impl AccountRepository for SqliteAccountRepository {
         mark: &AgentRecording,
     ) -> Result<()> {
         self.write_all(accounts, Some((marked, mark))).await
-    }
-
-    async fn save_all_with_cursor<'a>(
-        &self,
-        accounts: &mut [&'a mut Account],
-        position: &FeeCatchUpPosition,
-    ) -> Result<()> {
-        let mut db_tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin DB transaction for a generated deduction")?;
-        for account in accounts.iter_mut() {
-            self.persist_pending(&mut db_tx, account).await?;
-        }
-        upsert_position(&mut *db_tx, position).await?;
-        db_tx
-            .commit()
-            .await
-            .context("Failed to commit a generated deduction and its cursor")
     }
 
     async fn share_exchange_account(&self, share_exchange_id: &str) -> Result<Option<String>> {

@@ -10,6 +10,7 @@ use crate::context::account::{
     AccountError, AccountServiceContract, ManagementFeeRemoval, Transaction,
 };
 use crate::context::asset::{AssetClass, AssetServiceContract};
+use crate::context::fee_schedule::FeeScheduleService;
 use crate::core::BACKEND;
 use crate::use_cases::transaction::shared::holds;
 
@@ -17,6 +18,7 @@ use crate::use_cases::transaction::shared::holds;
 pub struct ManagementFeeUseCase {
     pub(super) account_service: Arc<dyn AccountServiceContract>,
     pub(super) asset_service: Arc<dyn AssetServiceContract>,
+    pub(super) fee_schedules: Arc<FeeScheduleService>,
 }
 
 impl ManagementFeeUseCase {
@@ -24,10 +26,12 @@ impl ManagementFeeUseCase {
     pub fn new(
         account_service: Arc<dyn AccountServiceContract>,
         asset_service: Arc<dyn AssetServiceContract>,
+        fee_schedules: Arc<FeeScheduleService>,
     ) -> Self {
         Self {
             account_service,
             asset_service,
+            fee_schedules,
         }
     }
 

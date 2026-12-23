@@ -7,6 +7,8 @@ pub mod account_fee;
 pub mod cash;
 /// Fee generation: lazy catch-up management fee deduction across all active schedules (FEE-040+).
 pub mod fee_generation;
+/// Fee schedule: the recurring fee schedule of a holding, once its account allows it (FEE-030).
+pub mod fee_schedule;
 /// Holding transaction: unified cross-BC orchestrators for buy/sell/correct/cancel/open (TRX, SEL, CSH).
 pub mod holding_transaction;
 /// Management fee: a one-off fee taken in units (FEE-020).

@@ -18,6 +18,7 @@ use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
+use crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
@@ -33,6 +34,7 @@ pub struct DemoServices {
     pub account_details: AccountDetailsUseCase,
     pub account_performance: AccountPerformanceUseCase,
     pub account_summary: AccountSummaryUseCase,
+    pub fee_schedule: FeeScheduleUseCase,
     pub global_performance: GlobalPerformanceUseCase,
     pub price_freshness: Arc<PriceFreshnessUseCase>,
     pub price_fetch_failures: Arc<PriceFetchFailuresUseCase>,
@@ -77,6 +79,7 @@ impl DemoServices {
             profile_service: profiles,
             asset_service,
             currency_service,
+            fee_schedules,
             ..
         } = container(&db);
         let fetch_log = Arc::new(SqlitePriceFetchLogRepository::new(db.pool.clone()));
@@ -92,7 +95,8 @@ impl DemoServices {
                 account_service.clone(),
                 asset_service.clone(),
                 Arc::clone(&currency_service),
-            ),
+            )
+            .with_fee_schedules(Arc::clone(&fee_schedules)),
             account_performance: AccountPerformanceUseCase::new(
                 account_service.clone(),
                 asset_service.clone(),
@@ -103,6 +107,7 @@ impl DemoServices {
                 asset_service.clone(),
                 Arc::clone(&currency_service),
             ),
+            fee_schedule: FeeScheduleUseCase::new(account_service.clone(), fee_schedules),
             global_performance: GlobalPerformanceUseCase::new(
                 account_service.clone(),
                 asset_service.clone(),

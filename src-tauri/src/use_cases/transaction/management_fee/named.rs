@@ -1,7 +1,7 @@
 //! AGT-066 — a management fee named by what an agent typed: the account and the asset found
 //! by their names, the fee recorded through the rules of the window.
 
-use crate::context::account::AgentRecording;
+use crate::context::account::{AccountError, AgentRecording};
 use crate::use_cases::shared::name_lookup::find_by_name;
 use crate::use_cases::transaction::shared::{
     code_of, marked_by_agent, refusal_from_account, refusal_from_lookup, Recorded, Refusal,
@@ -43,10 +43,8 @@ impl ManagementFeeUseCase {
         .map_err(|error| refusal_from_lookup(&error))?;
         let date = fee.date.unwrap_or(today);
         let generated = self
-            .account_service
-            .has_generated_fee_for_period(&found.account_id, &found.asset_id, date)
-            .await
-            .map_err(|error| refusal_from_account(&error))?;
+            .generated_on(&found.account_id, &found.asset_id, date)
+            .await?;
         if generated {
             return Err(Refusal {
                 code: "GeneratedFeeExists".to_string(),
@@ -70,6 +68,30 @@ impl ManagementFeeUseCase {
             zero_cost: false,
         })
         .map_err(|error| refusal_from_management_fee(&error))
+    }
+
+    /// AGT-066 — whether the holding's schedule generated the fee of `date`'s period, and the
+    /// account still holds it.
+    async fn generated_on(
+        &self,
+        account_id: &str,
+        asset_id: &str,
+        date: Date,
+    ) -> Result<bool, Refusal> {
+        let deduction = self
+            .fee_schedules
+            .deduction_id_on(account_id, asset_id, date)
+            .await
+            // Its only failure here is the database's, already logged.
+            .map_err(|_| refusal_from_account(&AccountError::DatabaseError))?;
+        let Some(id) = deduction else {
+            return Ok(false);
+        };
+        self.account_service
+            .get_transaction_by_id(&id)
+            .await
+            .map(|held| held.is_some())
+            .map_err(|error| refusal_from_account(&error))
     }
 
     /// AGT-049 — `recorded`, a fee an agent named, marked with the agent and its session;

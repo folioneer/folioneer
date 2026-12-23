@@ -87,7 +87,17 @@ async fn build_ctx() -> Ctx {
     );
 
     let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
-    let fees = ManagementFeeUseCase::new(account_service.clone(), asset_service.clone());
+    let fees = ManagementFeeUseCase::new(
+        account_service.clone(),
+        asset_service.clone(),
+        folioneer_lib::shared::infrastructure::container::AppContainer::build(
+            pool.clone(),
+            None,
+            None,
+            None,
+        )
+        .fee_schedules,
+    );
 
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 
@@ -217,7 +227,17 @@ async fn record_management_fee_performance_neutrality() {
     );
     let uc = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
-    let fees = ManagementFeeUseCase::new(account_service.clone(), asset_service.clone());
+    let fees = ManagementFeeUseCase::new(
+        account_service.clone(),
+        asset_service.clone(),
+        folioneer_lib::shared::infrastructure::container::AppContainer::build(
+            pool.clone(),
+            None,
+            None,
+            None,
+        )
+        .fee_schedules,
+    );
 
     let asset = asset_service
         .create_asset(stocks_asset_dto("AAPL", "AAPL", "USD"))

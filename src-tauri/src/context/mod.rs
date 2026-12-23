@@ -6,5 +6,7 @@ pub mod account_import;
 pub mod asset;
 /// Currency-pair and rate management (FXR).
 pub mod currency;
+/// Fee schedule: the recurring management fee of a holding (FEE).
+pub mod fee_schedule;
 /// The profiles, sets of accounts followed apart from one another (PFL).
 pub mod profile;

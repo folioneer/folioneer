@@ -1,5 +1,6 @@
 import type {
   AccountError,
+  FeeScheduleCommandError,
   FreeSharesError,
   ManagementFeeError,
   SplitError,
@@ -56,10 +57,12 @@ export function transactionDraftErrorToI18n(err: TransactionDraftError): I18nMes
  * F27 — Maps the management-fee error surfaces to an i18n key (FEE-021/011/027).
  * Covers the one-off record path (`ManagementFeeError`, which folds the cross-BC
  * `AssetNotFound` / `AssetNotHeld` / `ManagementFeeOnCashAsset` checks together
- * with account-BC rejections) and the schedule-CRUD path (`AccountError`). Every
- * reachable code resolves to `error.{code}`.
+ * with account-BC rejections) and the schedule-CRUD path (`FeeScheduleCommandError`).
+ * Every reachable code resolves to `error.{code}`.
  */
-export function managementFeeErrorToI18n(err: ManagementFeeError | AccountError): I18nMessage {
+export function managementFeeErrorToI18n(
+  err: ManagementFeeError | FeeScheduleCommandError,
+): I18nMessage {
   // FEE-028 — the rejection carries the quantity held as of the fee's date.
   if (err.code === "ResultingQuantityNotBelowHeld") {
     return {

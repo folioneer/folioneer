@@ -5,6 +5,7 @@ use crate::context::account::{
 };
 use crate::context::asset::{is_price_outdated, AssetPriceSource, AssetServiceContract};
 use crate::context::currency::CurrencyService;
+use crate::context::fee_schedule::FeeScheduleService;
 use crate::core::cash::{is_cash_asset, system_cash_asset_id};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::iso_date::{from_chrono, iso_text, stored_date, to_chrono};
@@ -21,6 +22,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::result::Result as StdResult;
 use std::sync::Arc;
 
+/// FEE-074 — the annual rate of each holding's active fee schedule.
+mod fee_rate;
 /// MKT-235 to MKT-238 — the split marks of an account's reported splits.
 mod split_mark;
 
@@ -238,6 +241,8 @@ pub struct AccountDetailsUseCase {
     /// are: a use case built without them (the demo, a test of another rule) reads no split
     /// as marked and refuses to mark one.
     split_marks: Option<Arc<SplitMarkService>>,
+    /// The fee schedules (FEE-074); without them, no holding shows a rate.
+    fee_schedules: Option<Arc<FeeScheduleService>>,
 }
 
 impl AccountDetailsUseCase {
@@ -253,6 +258,7 @@ impl AccountDetailsUseCase {
             asset_service,
             currency_service,
             split_marks: None,
+            fee_schedules: None,
         }
     }
 
@@ -360,13 +366,7 @@ impl AccountDetailsUseCase {
             .await?;
 
         // FEE-074 — annual rate of the active fee schedule per asset for this account.
-        let fee_rate_by_asset: HashMap<String, i64> = self
-            .account_service
-            .list_active_fee_schedules_for_account(account_id)
-            .await?
-            .into_iter()
-            .map(|schedule| (schedule.asset_id, schedule.annual_rate_percent_micros))
-            .collect();
+        let fee_rate_by_asset = self.fee_rates_of(account_id).await?;
 
         // MKT-235 — the account's split marks (live view only).
         let split_marks = self.marks_of(account_id).await?;

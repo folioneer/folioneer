@@ -93,6 +93,13 @@ async fn build_ctx() -> Ctx {
         deletion: AccountDeletionUseCase::new(
             account_service.clone(),
             Arc::new(SqliteTransactionManager::new(pool.clone())),
+            folioneer_lib::shared::infrastructure::container::AppContainer::build(
+                pool.clone(),
+                None,
+                None,
+                None,
+            )
+            .fee_schedules,
         ),
         account_service,
         asset_service,

@@ -12,18 +12,23 @@ use std::sync::Arc;
 
 use day::day;
 use folioneer_lib::context::account::{
-    AccountError, FeeFrequency, FractionEntry, JournalFilter, TransactionType,
+    AccountError, FractionEntry, JournalFilter, TransactionType,
 };
 use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
+use folioneer_lib::context::fee_schedule::{FeeFrequency, FeeScheduleError};
 use folioneer_lib::context::profile::{across_profiles, DEFAULT_PROFILE_ID};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
 use folioneer_lib::use_cases::files::data_export::{DataExportUseCase, ExportFormat};
 use folioneer_lib::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use folioneer_lib::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
+use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
+use folioneer_lib::use_cases::transaction::fee_schedule::{
+    FeeScheduleCommandError, FeeScheduleUseCase,
+};
 use folioneer_lib::use_cases::transaction::holding_transaction::OpenHoldingError;
 use folioneer_lib::use_cases::transaction::transfer::{CashTransferEntry, TransferUseCase};
 
@@ -143,6 +148,13 @@ impl Ctx {
             .id
     }
 
+    fn schedules(&self) -> FeeScheduleUseCase {
+        FeeScheduleUseCase::new(
+            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.fee_schedules),
+        )
+    }
+
     fn cash(&self) -> CashUseCase {
         CashUseCase::new(
             Arc::clone(&self.services.account_service) as _,
@@ -153,6 +165,7 @@ impl Ctx {
     /// Everything the account holds, whatever the profile in use.
     async fn written(&self, account_id: &str) -> String {
         let accounts = &self.services.account_service;
+        let schedules = self.schedules();
         across_profiles(async {
             let account = accounts.get_by_id(account_id).await.expect("read");
             let holdings = accounts
@@ -164,7 +177,7 @@ impl Ctx {
                 .await
                 .expect("transactions");
             let notes = accounts.get_holding_notes(account_id).await.expect("notes");
-            let schedule = accounts
+            let schedule = schedules
                 .get_fee_schedule(account_id, &self.fund)
                 .await
                 .expect("schedule");
@@ -197,13 +210,14 @@ fn not_found<T>(answer: Result<T, AccountError>) -> bool {
 async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
     let ctx = Ctx::new().await;
     let accounts = Arc::clone(&ctx.services.account_service);
+    let schedules = ctx.schedules();
     let broker = ctx.broker("Broker").await;
     let fund = ctx.fund.as_str();
     accounts
         .upsert_holding_note(&broker, fund.into(), "Keep".into(), None, None)
         .await
         .expect("note");
-    accounts
+    schedules
         .create_fee_schedule(
             &broker,
             fund.into(),
@@ -277,16 +291,21 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
     assert_eq!(snapshot.quantity, 0);
     let notes = accounts.get_holding_notes(&broker).await.expect("read");
     assert!(notes.is_empty());
-    let schedule = accounts
+    let schedule = schedules
         .get_fee_schedule(&broker, fund)
         .await
         .expect("read");
     assert!(schedule.is_none());
-    let schedules = accounts
-        .list_active_fee_schedules_for_account(&broker)
-        .await
-        .expect("read");
-    assert!(schedules.is_empty());
+    // The rates of its active schedules are read with its details.
+    let details = AccountDetailsUseCase::new(
+        Arc::clone(&accounts) as _,
+        Arc::clone(&ctx.services.asset_service) as _,
+        Arc::clone(&ctx.services.currency_service),
+    )
+    .with_fee_schedules(Arc::clone(&ctx.services.fee_schedules))
+    .get_account_details(&broker, None)
+    .await;
+    assert!(not_found(details));
 
     // Written.
     let deposit = ctx
@@ -331,22 +350,28 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
         .upsert_holding_note(&broker, fund.into(), "Sell".into(), None, None)
         .await;
     assert!(not_found(noted));
-    let scheduled = accounts
+    let scheduled = schedules
         .update_fee_schedule(&broker, fund, 2_000_000, None, true, day("2024-06-01"))
         .await;
-    assert!(matches!(scheduled, Err(AccountError::ScheduleNotFound)));
+    assert!(matches!(
+        scheduled,
+        Err(FeeScheduleCommandError::FeeSchedule(
+            FeeScheduleError::ScheduleNotFound
+        ))
+    ));
     // What succeeds on nothing removes nothing.
     accounts
         .delete_holding_note(&broker, fund)
         .await
         .expect("no such note");
-    accounts
+    schedules
         .delete_fee_schedule(&broker, fund)
         .await
         .expect("no such schedule");
     AccountDeletionUseCase::new(
         Arc::clone(&accounts) as _,
         Arc::clone(&ctx.services.transactions),
+        Arc::clone(&ctx.services.fee_schedules),
     )
     .with_split_marks(Arc::clone(&ctx.services.split_marks))
     .delete_account(&broker)
@@ -447,7 +472,7 @@ async fn pfl_s4_what_serves_every_profile_still_does() {
     let accounts = &ctx.services.account_service;
     ctx.choose(&ctx.parents).await;
     let theirs = ctx.broker("Broker").await;
-    accounts
+    ctx.schedules()
         .create_fee_schedule(
             &theirs,
             ctx.fund.clone(),
@@ -460,10 +485,14 @@ async fn pfl_s4_what_serves_every_profile_still_does() {
         .expect("schedule");
     ctx.choose(DEFAULT_PROFILE_ID).await;
 
-    FeeGenerationOrchestrator::new(Arc::clone(accounts) as _)
-        .apply_due_fee_deductions()
-        .await
-        .expect("fees");
+    FeeGenerationOrchestrator::new(
+        Arc::clone(accounts) as _,
+        Arc::clone(&ctx.services.fee_schedules),
+        Arc::clone(&ctx.services.transactions),
+    )
+    .apply_due_fee_deductions()
+    .await
+    .expect("fees");
     let today = chrono::Local::now().date_naive().to_string();
     ctx.services
         .asset_service

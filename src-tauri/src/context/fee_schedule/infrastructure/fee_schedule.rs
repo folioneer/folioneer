@@ -3,8 +3,8 @@ use async_trait::async_trait;
 use sqlx::{Pool, Sqlite};
 use std::str::FromStr;
 
-use super::date_in_row;
-use crate::context::account::domain::{FeeFrequency, FeeSchedule, FeeScheduleRepository};
+use super::StoredDate;
+use crate::context::fee_schedule::domain::{FeeFrequency, FeeSchedule, FeeScheduleRepository};
 use crate::shared::domain::iso_date::iso_text;
 use crate::shared::infrastructure::uow::UnitOfWork;
 
@@ -15,10 +15,10 @@ struct FeeScheduleRow {
     asset_id: String,
     annual_rate_micros: i64,
     frequency: String,
-    start_date: String,
-    end_date: Option<String>,
+    start_date: StoredDate,
+    end_date: Option<StoredDate>,
     active: i64,
-    last_applied_period: Option<String>,
+    last_applied_period: Option<StoredDate>,
 }
 
 impl TryFrom<FeeScheduleRow> for FeeSchedule {
@@ -33,12 +33,12 @@ impl TryFrom<FeeScheduleRow> for FeeSchedule {
             row.asset_id,
             row.annual_rate_micros,
             frequency,
-            date_in_row(&row.start_date)?,
-            row.end_date.as_deref().map(date_in_row).transpose()?,
+            row.start_date.day()?,
+            row.end_date.as_ref().map(StoredDate::day).transpose()?,
             row.active != 0,
             row.last_applied_period
-                .as_deref()
-                .map(date_in_row)
+                .as_ref()
+                .map(StoredDate::day)
                 .transpose()?,
         ))
     }
@@ -67,8 +67,9 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
     ) -> Result<Option<FeeSchedule>> {
         let row = sqlx::query_as!(
             FeeScheduleRow,
-            r#"SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency, s.start_date, s.end_date, s.active,
-                      p.last_applied_period AS "last_applied_period?: String"
+            r#"SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency,
+                      s.start_date AS "start_date: StoredDate", s.end_date AS "end_date: StoredDate", s.active,
+                      p.last_applied_period AS "last_applied_period?: StoredDate"
                FROM fee_schedules s
                LEFT JOIN fee_catch_up_positions p ON p.account_id = s.account_id AND p.asset_id = s.asset_id
                WHERE s.account_id = ? AND s.asset_id = ?"#,
@@ -84,8 +85,9 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
     async fn get_all_active(&self) -> Result<Vec<FeeSchedule>> {
         let rows = sqlx::query_as!(
             FeeScheduleRow,
-            r#"SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency, s.start_date, s.end_date, s.active,
-                      p.last_applied_period AS "last_applied_period?: String"
+            r#"SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency,
+                      s.start_date AS "start_date: StoredDate", s.end_date AS "end_date: StoredDate", s.active,
+                      p.last_applied_period AS "last_applied_period?: StoredDate"
                FROM fee_schedules s
                LEFT JOIN fee_catch_up_positions p ON p.account_id = s.account_id AND p.asset_id = s.asset_id
                WHERE s.active = 1"#
@@ -99,8 +101,9 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
     async fn get_active_by_account(&self, account_id: &str) -> Result<Vec<FeeSchedule>> {
         let rows = sqlx::query_as!(
             FeeScheduleRow,
-            r#"SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency, s.start_date, s.end_date, s.active,
-                      p.last_applied_period AS "last_applied_period?: String"
+            r#"SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency,
+                      s.start_date AS "start_date: StoredDate", s.end_date AS "end_date: StoredDate", s.active,
+                      p.last_applied_period AS "last_applied_period?: StoredDate"
                FROM fee_schedules s
                LEFT JOIN fee_catch_up_positions p ON p.account_id = s.account_id AND p.asset_id = s.asset_id
                WHERE s.active = 1 AND s.account_id = ?"#,
@@ -115,8 +118,9 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
     async fn get_by_account(&self, account_id: &str) -> Result<Vec<FeeSchedule>> {
         let rows = sqlx::query_as!(
             FeeScheduleRow,
-            r#"SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency, s.start_date, s.end_date, s.active,
-                      p.last_applied_period AS "last_applied_period?: String"
+            r#"SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency,
+                      s.start_date AS "start_date: StoredDate", s.end_date AS "end_date: StoredDate", s.active,
+                      p.last_applied_period AS "last_applied_period?: StoredDate"
                FROM fee_schedules s
                LEFT JOIN fee_catch_up_positions p ON p.account_id = s.account_id AND p.asset_id = s.asset_id
                WHERE s.account_id = ?"#,

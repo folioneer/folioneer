@@ -66,7 +66,17 @@ async fn fee_012_record_management_fee_rejects_cash_asset() {
         .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
         .await
         .unwrap();
-    let uc = ManagementFeeUseCase::new(account_svc, asset_svc);
+    let uc = ManagementFeeUseCase::new(
+        account_svc,
+        asset_svc,
+        crate::shared::infrastructure::container::AppContainer::build(
+            pool.clone(),
+            None,
+            None,
+            None,
+        )
+        .fee_schedules,
+    );
 
     let err = uc
         .record_management_fee_entry(
@@ -99,7 +109,17 @@ async fn fee_012_record_management_fee_rejects_asset_not_held() {
         .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
         .await
         .unwrap();
-    let uc = ManagementFeeUseCase::new(account_svc, asset_svc);
+    let uc = ManagementFeeUseCase::new(
+        account_svc,
+        asset_svc,
+        crate::shared::infrastructure::container::AppContainer::build(
+            pool.clone(),
+            None,
+            None,
+            None,
+        )
+        .fee_schedules,
+    );
 
     // Asset was never bought → no active holding.
     let err = uc

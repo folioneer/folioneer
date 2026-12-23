@@ -112,6 +112,13 @@ async fn test_delete_account_removes_it_from_get_all() {
     AccountDeletionUseCase::new(
         Arc::clone(&svc) as _,
         Arc::new(SqliteTransactionManager::new(pool.clone())),
+        folioneer_lib::shared::infrastructure::container::AppContainer::build(
+            pool.clone(),
+            None,
+            None,
+            None,
+        )
+        .fee_schedules,
     )
     .delete_account(&account.id)
     .await

@@ -9,12 +9,13 @@ mod day;
 
 use day::day;
 use folioneer_lib::context::account::{
-    Account, AccountError, AccountServiceContract, CostBasisMethod, EnteredAmount, FeeFrequency,
-    FractionEntry, FractionPart, TradeOp, TransactionType, TransferEnd, WriteOffReason,
+    Account, AccountError, AccountServiceContract, CostBasisMethod, EnteredAmount, FractionEntry,
+    FractionPart, TradeOp, TransactionType, TransferEnd, WriteOffReason,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetServiceContract, CreateAssetDTO, SYSTEM_CATEGORY_ID,
 };
+use folioneer_lib::context::fee_schedule::FeeFrequency;
 use folioneer_lib::context::profile::{
     ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,
 };
@@ -32,6 +33,7 @@ use folioneer_lib::use_cases::shared::performance::{
 };
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
+use folioneer_lib::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::{
     DraftKind, HoldingTransactionUseCase, TransactionDraft,
 };
@@ -100,7 +102,11 @@ async fn ctx() -> Ctx {
         .id;
     Ctx {
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
-        fees: ManagementFeeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        fees: ManagementFeeUseCase::new(
+            Arc::clone(&accounts),
+            Arc::clone(&assets),
+            Arc::clone(&services.fee_schedules),
+        ),
         cash: CashUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         transfer: TransferUseCase::new(
             Arc::clone(&accounts),
@@ -119,6 +125,13 @@ async fn ctx() -> Ctx {
 }
 
 impl Ctx {
+    fn schedules(&self) -> FeeScheduleUseCase {
+        FeeScheduleUseCase::new(
+            Arc::clone(&self.accounts),
+            Arc::clone(&self.services.fee_schedules),
+        )
+    }
+
     async fn create(&self, name: &str) -> Result<Account, AccountError> {
         AccountCreationUseCase::new(
             Arc::clone(&self.accounts),
@@ -623,7 +636,9 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
     let deletion = AccountDeletionUseCase::new(
         Arc::clone(&ctx.accounts),
         Arc::clone(&ctx.services.transactions),
+        Arc::clone(&ctx.services.fee_schedules),
     );
+    let schedules = ctx.schedules();
     let split_day = jiff::civil::date(2019, 1, 10);
     // What each write answers, as text: the errors are of several types.
     macro_rules! said {
@@ -725,7 +740,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "fee schedule",
-            said!(service.create_fee_schedule(
+            said!(schedules.create_fee_schedule(
                 &old,
                 nowhere(),
                 0,
@@ -736,11 +751,11 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "fee schedule change",
-            said!(service.update_fee_schedule(&old, NOWHERE, 0, None, true, day("2026-01-31"))),
+            said!(schedules.update_fee_schedule(&old, NOWHERE, 0, None, true, day("2026-01-31"))),
         ),
         (
             "fee schedule removal",
-            said!(service.delete_fee_schedule(&old, NOWHERE)),
+            said!(schedules.delete_fee_schedule(&old, NOWHERE)),
         ),
         (
             "holding note",
@@ -838,6 +853,7 @@ async fn acc_061a_an_account_linked_to_an_archived_one_is_deleted() {
     AccountDeletionUseCase::new(
         Arc::clone(&ctx.accounts),
         Arc::clone(&ctx.services.transactions),
+        Arc::clone(&ctx.services.fee_schedules),
     )
     .delete_account(&bank)
     .await
@@ -1064,8 +1080,8 @@ async fn acc_062_the_fee_schedules_of_an_archived_account_wait() {
     let old = ctx.account("Old Broker").await;
     ctx.deposit(&old, "2024-01-01", micro(5_000)).await;
     ctx.buy(&old, "2024-01-01", 100, 50).await;
-    let service = &ctx.services.account_service;
-    service
+    let schedules = ctx.schedules();
+    schedules
         .create_fee_schedule(
             &old,
             ctx.share.clone(),
@@ -1079,9 +1095,13 @@ async fn acc_062_the_fee_schedules_of_an_archived_account_wait() {
     ctx.sell(&old, "2024-06-15", 100, 50).await;
     ctx.withdraw(&old, "2024-06-16", micro(5_000)).await;
     ctx.archive(&old).await;
-    let fees = FeeGenerationOrchestrator::new(Arc::clone(&ctx.accounts));
+    let fees = FeeGenerationOrchestrator::new(
+        Arc::clone(&ctx.accounts),
+        Arc::clone(&ctx.services.fee_schedules),
+        Arc::clone(&ctx.services.transactions),
+    );
     let cursor = || async {
-        service
+        schedules
             .get_fee_schedule(&old, &ctx.share)
             .await
             .expect("read")
