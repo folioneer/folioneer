@@ -5,6 +5,8 @@ examine_globs = [
   "src/context/*/domain/**",
   "src/context/*/application/**",
   "src/context/*/service.rs",
+  "src/context/*/service/**",
+  "src/context/*/*_service.rs",
   "src/use_cases/**",
   "src/shared/domain/**",
 ]
