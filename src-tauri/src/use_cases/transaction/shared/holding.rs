@@ -1,11 +1,11 @@
 //! Whether an account holds an asset today, as every family checks before it records.
 
-use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::account::{AccountError, AccountService};
 
 /// Whether the account holds the asset today: a quantity above zero. A closed position
 /// keeps its holding at zero, and is not held.
 pub async fn holds(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     account_id: &str,
     asset_id: &str,
 ) -> Result<bool, AccountError> {

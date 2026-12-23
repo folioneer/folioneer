@@ -9,7 +9,7 @@ use crate::use_cases::shared::by_name::PortfolioNames;
 impl AgentTools {
     /// Wires the tools over the application's services.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
         transactions: Arc<dyn TransactionManager>,

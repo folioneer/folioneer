@@ -2,7 +2,7 @@
 //! computation the global performance and the profiles overview (PFL-055) share (B18).
 
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, CostBasisMethod, Transaction, TransactionType,
+    Account, AccountError, AccountService, CostBasisMethod, Transaction, TransactionType,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
@@ -35,7 +35,7 @@ const IDENTITY_RATE_MICROS: i64 = 1_000_000;
 /// GPF-012–041 — aggregates the performance of a set of accounts over the account, asset and
 /// currency services; held by each use case that needs it.
 pub(crate) struct PerformanceAggregator {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     currency_service: Arc<CurrencyService>,
 }
@@ -43,7 +43,7 @@ pub(crate) struct PerformanceAggregator {
 impl PerformanceAggregator {
     /// The aggregator over the three services.
     pub(crate) fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
     ) -> Self {

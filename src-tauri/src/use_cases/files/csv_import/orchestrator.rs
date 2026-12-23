@@ -4,7 +4,7 @@ use super::preview::{
     PreviewRow, RowReason, RowStatus, SAME_CURRENCY,
 };
 use crate::context::account::{
-    AccountError, AccountServiceContract, RecordingJudgment, RecordingOp, RecordingStep, TradeOp,
+    AccountError, AccountService, RecordingJudgment, RecordingOp, RecordingStep, TradeOp,
 };
 use crate::context::account_import::{
     folded, read_file, read_rows, AccountImportError, AccountImportService, AssetMatch, AssetRead,
@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// Reads a broker's export for an account and previews it (IMP-010 to IMP-038).
 pub struct CsvImportUseCase {
     account_import_service: Arc<AccountImportService>,
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     transactions: Arc<dyn TransactionManager>,
     /// IMP-010 — the file the user last picked in the system dialog, the only one read.
@@ -44,7 +44,7 @@ impl CsvImportUseCase {
     /// Creates a new CsvImportUseCase.
     pub fn new(
         account_import_service: Arc<AccountImportService>,
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         transactions: Arc<dyn TransactionManager>,
     ) -> Self {

@@ -14,9 +14,7 @@ use tables::tables;
 
 use super::error::DataExportError;
 use super::format::{account_file_names, csv, format_file, import_mapper_file, json, Cell, Table};
-use crate::context::account::{
-    Account, AccountServiceContract, RemovalLot, Transaction, TransactionType,
-};
+use crate::context::account::{Account, AccountService, RemovalLot, Transaction, TransactionType};
 use crate::context::asset::{Asset, AssetPrice, AssetServiceContract};
 use crate::context::currency::{CurrencyRate, CurrencyService};
 use crate::context::profile::across_profiles;
@@ -148,7 +146,7 @@ struct Snapshot {
 
 /// EXP — reads every account, asset, transaction, price and currency rate, and writes them.
 pub struct DataExportUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     currency_service: Arc<CurrencyService>,
 }
@@ -156,7 +154,7 @@ pub struct DataExportUseCase {
 impl DataExportUseCase {
     /// The use case over the account, asset and currency services.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
     ) -> Self {

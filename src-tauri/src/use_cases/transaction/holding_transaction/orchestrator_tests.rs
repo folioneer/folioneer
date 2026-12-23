@@ -23,7 +23,7 @@ impl CashSeed<'_> {
         note: Option<String>,
     ) -> Result<crate::context::account::Transaction, AccountError> {
         let uc = self.0;
-        ensure_cash_for(&*uc.account_service, &*uc.asset_service, account_id, "test").await?;
+        ensure_cash_for(&uc.account_service, &*uc.asset_service, account_id, "test").await?;
         uc.account_service
             .record_deposit(account_id, date, amount, note)
             .await

@@ -166,7 +166,7 @@ impl AgentTools {
         archive: bool,
     ) -> Result<Value, Refusal> {
         let typed = text(arguments, "account")?;
-        let account = find_account_by_name(&*self.account_service, typed)
+        let account = find_account_by_name(&self.account_service, typed)
             .await
             .map_err(|error| Refusal::from(refusal_from_lookup(&error)))?;
         let (account_id, name) = (account.id.clone(), account.name.clone());

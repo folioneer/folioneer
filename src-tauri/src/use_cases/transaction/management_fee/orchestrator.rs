@@ -6,9 +6,7 @@ use jiff::civil::Date;
 use std::sync::Arc;
 
 use super::error::{ManagementFeeError, ManagementFeeTask};
-use crate::context::account::{
-    AccountError, AccountServiceContract, ManagementFeeRemoval, Transaction,
-};
+use crate::context::account::{AccountError, AccountService, ManagementFeeRemoval, Transaction};
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::fee_schedule::FeeScheduleService;
 use crate::core::BACKEND;
@@ -16,7 +14,7 @@ use crate::use_cases::transaction::shared::holds;
 
 /// FEE-020 — records and previews a one-off management fee on a held asset.
 pub struct ManagementFeeUseCase {
-    pub(super) account_service: Arc<dyn AccountServiceContract>,
+    pub(super) account_service: Arc<AccountService>,
     pub(super) asset_service: Arc<dyn AssetServiceContract>,
     pub(super) fee_schedules: Arc<FeeScheduleService>,
 }
@@ -24,7 +22,7 @@ pub struct ManagementFeeUseCase {
 impl ManagementFeeUseCase {
     /// Creates a new ManagementFeeUseCase.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         fee_schedules: Arc<FeeScheduleService>,
     ) -> Self {
@@ -111,7 +109,7 @@ impl ManagementFeeUseCase {
             Some(_) => {}
         }
 
-        if holds(&*self.account_service, account_id, asset_id).await? {
+        if holds(&self.account_service, account_id, asset_id).await? {
             Ok(())
         } else {
             Err(ManagementFeeTask::AssetNotHeld.into())

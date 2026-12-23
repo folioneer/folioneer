@@ -5,7 +5,7 @@
 //! services as the application builds them → real in-memory SQLite. Invented data.
 
 use folioneer_lib::context::account::{
-    AccountError, AccountServiceContract, JournalFilter, Transaction, TransactionType,
+    AccountError, AccountService, JournalFilter, Transaction, TransactionType,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetServiceContract, CreateAssetDTO, SYSTEM_CATEGORY_ID,
@@ -35,7 +35,7 @@ fn day(text: &str) -> Date {
 
 struct Ctx {
     services: AppContainer,
-    accounts: Arc<dyn AccountServiceContract>,
+    accounts: Arc<AccountService>,
     recording: HoldingTransactionUseCase,
     cash: CashUseCase,
     fees: AccountFeeUseCase,
@@ -61,7 +61,7 @@ async fn broker_in(currency: &str, cash: i64) -> Ctx {
         .expect("migrations");
     let bus = Arc::new(SideEffectEventBus::new());
     let services = AppContainer::build(pool, None, None, Some(Arc::clone(&bus)));
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&services.account_service) as _;
+    let accounts = Arc::clone(&services.account_service);
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&services.asset_service) as _;
     let account = services
         .account_service

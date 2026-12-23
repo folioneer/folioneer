@@ -9,7 +9,6 @@ use chrono::NaiveDateTime;
 pub type FetchMomentClock = std::sync::Arc<dyn Fn() -> NaiveDateTime + Send + Sync>;
 
 /// Remembers when this installation last completed a price fetch (MKT-201).
-#[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait PriceFetchLogRepository: Send + Sync {
     /// Records `completed_at`, a local wall-clock moment, as the moment a fetch completed.

@@ -1,5 +1,5 @@
 use crate::context::account::{
-    AccountError, AccountServiceContract, RecordingOp, RecordingPreview, Transaction,
+    AccountError, AccountService, RecordingOp, RecordingPreview, Transaction,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
@@ -10,14 +10,14 @@ use std::sync::Arc;
 /// Records an Account Fee: the Cash Asset kept in the asset context, the transaction placed in
 /// the account context.
 pub struct AccountFeeUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
 }
 
 impl AccountFeeUseCase {
     /// Creates a new AccountFeeUseCase.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
     ) -> Self {
         Self {
@@ -64,7 +64,7 @@ impl AccountFeeUseCase {
         amount: i64,
         note: Option<String>,
     ) -> Result<RecordingPreview, AccountError> {
-        ensure_account(&*self.account_service, account_id).await?;
+        ensure_account(&self.account_service, account_id).await?;
         self.account_service
             .preview_recording(account_id, RecordingOp::AccountFee { date, amount, note })
             .await
@@ -80,7 +80,7 @@ impl AccountFeeUseCase {
         date: Date,
     ) -> Previewed {
         told(
-            &*self.account_service,
+            &self.account_service,
             &*self.asset_service,
             previewed,
             account_name,

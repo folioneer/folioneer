@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::task::JoinHandle;
 
-use crate::context::account::AccountServiceContract;
+use crate::context::account::AccountService;
 use crate::core::BACKEND;
 use crate::use_cases::transaction::holding_transaction::{AsShown, HoldingTransactionUseCase};
 use crate::use_cases::transaction::shared::{refusal_from_account, Refusal};
@@ -188,7 +188,7 @@ pub async fn answer_replacement(
 /// now, or refusing. The agent that asked is told what became of it.
 pub async fn answer_archiving(
     connections: &AgentConnections,
-    accounts: &dyn AccountServiceContract,
+    accounts: &AccountService,
     request_id: u32,
     accept: bool,
 ) -> Result<(), AnswerRefused> {

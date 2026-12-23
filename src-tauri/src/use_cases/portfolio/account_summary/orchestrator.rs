@@ -1,4 +1,4 @@
-use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::account::{AccountError, AccountService};
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::use_cases::portfolio::shared::account_summaries::SummaryReader;
@@ -11,7 +11,7 @@ use std::sync::Arc;
 /// Orchestrates a cross-context read of account + asset data to build the
 /// Accounts-list view (ACC-021, B18).
 pub struct AccountSummaryUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     reader: SummaryReader,
 }
 
@@ -19,7 +19,7 @@ impl AccountSummaryUseCase {
     /// Creates a new use case instance. The currency service is the valuation
     /// read port for foreign-currency holdings (FXR-041/035).
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
     ) -> Self {

@@ -125,8 +125,8 @@ impl AgentTools {
             "received": received.asset_reference,
             "date": date,
             "fraction": fraction,
-            "before": account_as_of(&*self.account_service, &*self.asset_service, &given.account_id, &previewed.before, date).await,
-            "after": account_as_of(&*self.account_service, &*self.asset_service, &given.account_id, &previewed.after, date).await,
+            "before": account_as_of(&self.account_service, &*self.asset_service, &given.account_id, &previewed.before, date).await,
+            "after": account_as_of(&self.account_service, &*self.asset_service, &given.account_id, &previewed.after, date).await,
         }))
     }
 

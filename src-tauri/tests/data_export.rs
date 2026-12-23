@@ -49,6 +49,7 @@ struct Portfolio {
     import: CsvImportUseCase,
     export: DataExportUseCase,
     currencies: Arc<CurrencyService>,
+    pool: sqlx::SqlitePool,
     _mappers: tempfile::TempDir,
 }
 
@@ -101,6 +102,7 @@ async fn portfolio() -> Portfolio {
         currencies,
         accounts,
         assets,
+        pool,
         _mappers: mappers_dir,
     }
 }
@@ -383,6 +385,22 @@ async fn exp_015_a_failed_export_leaves_nothing() {
         assert!(matches!(refused, Err(DataExportError::WriteFailed)));
         assert_eq!(std::fs::read_dir(out.path()).expect("listed").count(), 0);
     }
+}
+
+// EXP-015 — an account that cannot be read refuses the export with the database error, and
+// nothing is written.
+#[tokio::test]
+async fn exp_015_an_unreadable_portfolio_is_refused_and_nothing_written() {
+    let (original, _, _, _) = source().await;
+    sqlx::query("ALTER TABLE accounts RENAME TO accounts_gone")
+        .execute(&original.pool)
+        .await
+        .expect("the accounts are unreadable");
+    let out = tempfile::tempdir().expect("folder");
+    let refused = original.export.export(ExportFormat::Json, out.path()).await;
+    assert!(matches!(refused, Err(DataExportError::DatabaseError)));
+    let written = std::fs::read_dir(out.path()).expect("listed").count();
+    assert_eq!(written, 0);
 }
 
 // EXP-013 / EXP-020 / EXP-031 — each type fills its own figures as written in the file; a

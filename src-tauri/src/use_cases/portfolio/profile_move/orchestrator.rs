@@ -1,18 +1,18 @@
 use std::sync::Arc;
 
 use super::error::ProfileMoveError;
-use crate::context::account::{Account, AccountServiceContract};
+use crate::context::account::{Account, AccountService};
 use crate::context::profile::ProfileService;
 
 /// PFL-031 — moves an account into an existing profile with its whole history.
 pub struct ProfileMoveUseCase {
     profiles: Arc<ProfileService>,
-    accounts: Arc<dyn AccountServiceContract>,
+    accounts: Arc<AccountService>,
 }
 
 impl ProfileMoveUseCase {
     /// The use case over the profiles and the accounts.
-    pub fn new(profiles: Arc<ProfileService>, accounts: Arc<dyn AccountServiceContract>) -> Self {
+    pub fn new(profiles: Arc<ProfileService>, accounts: Arc<AccountService>) -> Self {
         Self { profiles, accounts }
     }
 

@@ -2,13 +2,13 @@
 //! (CSH-010).
 
 use super::ensure_cash_asset;
-use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::account::{AccountError, AccountService};
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
 
 /// The account exists and is not archived, as `ensure_cash_for` requires it before seeding the cash line.
 pub async fn ensure_account(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     account_id: &str,
 ) -> Result<(), AccountError> {
     account_service
@@ -32,7 +32,7 @@ pub async fn ensure_account(
 ///   surfaced as `DatabaseError` after `tracing::error!` preserves the
 ///   asset-side diagnostic chain server-side.
 pub async fn ensure_cash_for(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account_id: &str,
     op: &str,
@@ -43,7 +43,7 @@ pub async fn ensure_cash_for(
 
 /// `ensure_cash_for`, an archived account included.
 pub async fn seed_cash_for(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account_id: &str,
     op: &str,

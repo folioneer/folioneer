@@ -132,7 +132,7 @@ async fn setup_service() -> AccountService {
 /// The portfolio's country as a test sets it: a country, or a read that fails.
 struct CountryRead(Option<&'static str>);
 
-#[async_trait]
+#[async_trait::async_trait]
 impl PortfolioCountrySource for CountryRead {
     async fn portfolio_country(&self) -> anyhow::Result<String> {
         self.0

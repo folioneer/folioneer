@@ -211,7 +211,7 @@ async fn held(
 async fn pfl_051c_a_price_refresh_serves_every_profile() {
     let ctx = Ctx::new().await;
     let refresh = AssetPriceFetchUseCase::new(
-        Arc::clone(&ctx.services.account_service) as _,
+        Arc::clone(&ctx.services.account_service),
         Arc::clone(&ctx.services.asset_service) as _,
         Arc::new(FetchGuard::new()),
         Arc::new(Dispatcher::new(
@@ -260,7 +260,7 @@ async fn pfl_051c_the_scheduled_download_serves_every_profile() {
         .and_hms_opt(23, 0, 0)
         .expect("time");
     let run = ScheduledFetchOrchestrator::new(
-        Arc::clone(&ctx.services.account_service) as _,
+        Arc::clone(&ctx.services.account_service),
         Arc::clone(&ctx.services.asset_service) as _,
         Arc::new(Prices),
         Arc::clone(&ctx.services.currency_service),
@@ -280,7 +280,7 @@ async fn pfl_051c_the_scheduled_download_serves_every_profile() {
 async fn pfl_051c_a_rate_refresh_serves_every_profile() {
     let ctx = Ctx::new().await;
     RateRefreshUseCase::new(
-        Arc::clone(&ctx.services.account_service) as _,
+        Arc::clone(&ctx.services.account_service),
         Arc::clone(&ctx.services.asset_service) as _,
         Arc::clone(&ctx.services.currency_service),
     )
@@ -295,7 +295,7 @@ async fn pfl_051c_a_rate_refresh_serves_every_profile() {
 async fn pfl_051c_the_rate_history_serves_every_profile() {
     let ctx = Ctx::new().await;
     RateHistoryBackfillUseCase::new(
-        Arc::clone(&ctx.services.account_service) as _,
+        Arc::clone(&ctx.services.account_service),
         Arc::clone(&ctx.services.asset_service) as _,
         Arc::clone(&ctx.services.currency_service),
     )

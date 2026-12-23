@@ -1,7 +1,7 @@
 //! The account and the asset a person named by what they typed (CLI-011): each recording by
 //! name finds them so.
 
-use crate::context::account::{Account, AccountServiceContract};
+use crate::context::account::{Account, AccountService};
 use crate::context::asset::{Asset, AssetServiceContract};
 use crate::core::logger::BACKEND;
 
@@ -116,7 +116,7 @@ fn match_asset<'a>(assets: &'a [Asset], typed: &str) -> Result<&'a Asset, NameLo
 /// reference, case ignored for every letter; a Cash Asset is never matched (CSH-018,
 /// TRX-064). Nothing is written.
 pub async fn find_by_name(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account: &str,
     asset: &str,
@@ -154,7 +154,7 @@ pub async fn find_asset_by_name(
 
 /// CLI-011 — the one account with this name, for a recording that names no asset.
 pub async fn find_account_by_name(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     typed: &str,
 ) -> Result<Account, NameLookupError> {
     let accounts = account_service.accounts_in_use().await.map_err(|error| {

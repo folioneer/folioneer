@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use chrono::{Duration, NaiveDate};
 
-use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::account::{AccountError, AccountService};
 use crate::context::asset::{
     derive_yahoo_symbol_with_exchange, AssetError, AssetServiceContract, DatedClose,
     PriceHistoryBackfillOutcome, PriceProvider,
@@ -26,7 +26,7 @@ pub type Today = Arc<dyn Fn() -> NaiveDate + Send + Sync>;
 
 /// Orchestrates the price history backfill behind the holding-row action.
 pub struct PriceHistoryBackfillUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     price_provider: Arc<dyn PriceProvider>,
     today: Today,
@@ -35,7 +35,7 @@ pub struct PriceHistoryBackfillUseCase {
 impl PriceHistoryBackfillUseCase {
     /// Creates a new use case.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         price_provider: Arc<dyn PriceProvider>,
         today: Today,

@@ -1,5 +1,5 @@
 use super::error::FeeGenerationError;
-use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::account::{AccountError, AccountService};
 use crate::context::fee_schedule::{generated_deduction_id, FeeSchedule, FeeScheduleService};
 use crate::context::profile::across_profiles;
 use crate::core::logger::BACKEND;
@@ -11,7 +11,7 @@ use std::sync::Arc;
 /// Orchestrates periodic management fee deduction across all active fee schedules
 /// (FEE-040 — lazy catch-up generation).
 pub struct FeeGenerationOrchestrator {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     fee_schedules: Arc<FeeScheduleService>,
     transactions: Arc<dyn TransactionManager>,
 }
@@ -19,7 +19,7 @@ pub struct FeeGenerationOrchestrator {
 impl FeeGenerationOrchestrator {
     /// Creates a new orchestrator.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         fee_schedules: Arc<FeeScheduleService>,
         transactions: Arc<dyn TransactionManager>,
     ) -> Self {

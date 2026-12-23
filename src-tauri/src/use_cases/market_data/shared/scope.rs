@@ -4,7 +4,7 @@
 //! symbol (`build_fetch_scope`, MKT-114); the scheduled run leaves them out
 //! (`build_scope`).
 
-use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::account::{AccountError, AccountService};
 use crate::context::asset::{
     derive_yahoo_symbol_with_exchange, Asset, AssetError, AssetServiceContract,
 };
@@ -164,7 +164,7 @@ pub enum HoldingPairsError {
 /// Derives the pair of every active (`quantity > 0`), non-cash foreign holding across
 /// all accounts (FXR-071/013) — the pairs a rate refresh ensures before it fetches.
 pub async fn holding_fx_pairs(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     reference_currency: &str,
 ) -> Result<Vec<CurrencyPair>, HoldingPairsError> {

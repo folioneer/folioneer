@@ -294,7 +294,7 @@ pub async fn answer_archiving_request(
 ) -> Result<(), AgentConnectionError> {
     answer_archiving(
         gate.connections(),
-        &*state.account_service,
+        &state.account_service,
         request_id,
         accept,
     )

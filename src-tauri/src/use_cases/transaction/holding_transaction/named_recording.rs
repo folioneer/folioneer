@@ -532,7 +532,7 @@ impl HoldingTransactionUseCase {
             previewed.transaction.write_off_reason = reason;
         }
         Ok(told(
-            &*self.account_service,
+            &self.account_service,
             &*self.asset_service,
             previewed,
             account.name,
@@ -851,7 +851,7 @@ impl HoldingTransactionUseCase {
         let (account_name, currency) = (found.account_name.clone(), found.currency.clone());
         let previewed = preview(found, date).await?;
         Ok(told(
-            &*self.account_service,
+            &self.account_service,
             &*self.asset_service,
             previewed,
             account_name,
@@ -1199,7 +1199,7 @@ impl HoldingTransactionUseCase {
         mark: &AgentRecording,
     ) -> Result<Recorded, Refusal> {
         let recorded = self.record_named(command, today).await?;
-        marked_by_agent(&*self.account_service, &*self.asset_service, recorded, mark).await
+        marked_by_agent(&self.account_service, &*self.asset_service, recorded, mark).await
     }
 }
 

@@ -139,7 +139,7 @@ async fn shown(bench: &Workbench) -> ArchivingRequest {
 }
 
 async fn answers(bench: &Workbench, request: u32, accept: bool) -> Result<(), AnswerRefused> {
-    answer_archiving(&bench.connections, &*bench.accounts, request, accept).await
+    answer_archiving(&bench.connections, &bench.accounts, request, accept).await
 }
 
 async fn archived(bench: &Workbench, account: &str) -> bool {

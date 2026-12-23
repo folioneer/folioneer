@@ -188,7 +188,7 @@ pub(super) async fn previewed_on_both(
     }
     let as_of = |account_id, transactions| {
         account_as_of(
-            &*tools.account_service,
+            &tools.account_service,
             &*tools.asset_service,
             account_id,
             transactions,

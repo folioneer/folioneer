@@ -44,7 +44,7 @@ impl AgentTools {
         let assets = Arc::clone(&self.asset_service);
         self.record_marked(granted, move |today, mark| async move {
             let recorded = cash::record_cash(&by_name, &uc, asked, way, today).await?;
-            marked_by_agent(&*accounts, &*assets, recorded, &mark).await
+            marked_by_agent(&accounts, &*assets, recorded, &mark).await
         })
         .await
     }

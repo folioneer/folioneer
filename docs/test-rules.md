@@ -5,9 +5,9 @@
 | Tier                    | What                                | Location                                                             | Mocks?                        |
 | ----------------------- | ----------------------------------- | -------------------------------------------------------------------- | ----------------------------- |
 | Frontend                | Component and hook behavior         | colocated `*.test.ts(x)` next to the file                            | Gateway mocked                |
-| BE Tier 1 — Unit        | Service / orchestrator logic        | sibling `<file>_tests.rs`                                            | All deps mocked (mockall)     |
+| BE Tier 1 — Unit        | Domain and service logic            | sibling `<file>_tests.rs`                                            | At the boundaries only        |
 | BE Tier 2 — Repository  | SQL queries and persistence         | sibling `<file>_tests.rs`                                            | None — real in-memory SQLite  |
-| BE Tier 3 — Integration | Spec-driven end-to-end flows        | `src-tauri/tests/` (separate binary)                                 | None — real services + SQLite |
+| BE Tier 3 — Integration | Use cases, spec-driven flows        | `src-tauri/tests/` (separate binary)                                 | The outside only              |
 | BE Golden               | Pinned figures of a fixed portfolio | `src-tauri/tests/golden_portfolio.rs` + `tests/golden/expected.json` | None — real services + SQLite |
 | Tier 4 — E2E            | WebDriver UI flows                  | `e2e-rules.md` (ephemeral DB, B36)                                   | None                          |
 
@@ -186,13 +186,21 @@ one (the `Common rules` check).
 
 ---
 
-### Tier 1 — Unit tests (mock dependencies)
+### Tier 1 — Unit tests (domain and services)
 
-**Location:** the sibling `<file>_tests.rs` of the service or the orchestrator.
+**Location:** the sibling `<file>_tests.rs` of the domain module or the service.
 
-**Purpose:** Test business logic in isolation. Every external dependency is mocked.
+**Purpose:** Test the domain's rules, and a service over a mocked repository.
 
-**Use mockall** (`#[cfg_attr(test, mockall::automock)]` on the trait):
+A mock stands only at a boundary (TE-3): the database (a repository trait), the network (a
+provider), the clock, the file system and, except TE-3, the operating system's scheduler. A
+service is never mocked, so a use case's tests are Tier 3's, except TE-9 for a failure that
+carries a rule (FEE-049): it may be tested beside its code, over the real services and a
+database that refuses the write. What a use case only computes (a private or pure function) is
+tested beside it too. The use-case tests already beside their code stay; a new one goes to
+Tier 3. `AssetServiceContract` is still mocked in places; no test adds a mock of it.
+
+**Use mockall** (`#[cfg_attr(test, mockall::automock)]` on the repository's trait):
 
 ```rust
 #[tokio::test]
@@ -215,7 +223,6 @@ async fn an_item_is_created_with_its_value() {
 - Service logic: correct values returned, correct state transitions
 - Error propagation: repository failures bubble up correctly
 - Domain factory methods: validation rules enforced (`new()`, `with_id()`)
-- Orchestrator flows: correct sequence of service calls, correct field values set
 
 ---
 
@@ -262,30 +269,30 @@ async fn a_created_item_is_read_back() {
 
 **Location:** `src-tauri/tests/` directory (separate Rust test binary — only public API visible).
 
-**Purpose:** Validate spec-driven orchestrator flows end-to-end across multiple services and repositories. No mocking — real services backed by real in-memory SQLite.
+**Purpose:** Test the use cases, spec-driven, across the services and repositories they join: the real services over a real in-memory SQLite, the data recorded through those services. Except TE-1, the outside is mocked, by a type written in the test: the network (a provider), the clock, the file system, the scheduler.
+
+`tests/common/portfolio.rs` builds the services as the application does and records the usual data; it can also damage a table or refuse a write, for what a use case does when the database fails:
 
 ```rust
-struct Ctx {
-    orchestrator: MyOrchestrator,
-    item_service: Arc<ItemService>,  // held separately for post-action assertions
-}
+#[path = "common/portfolio.rs"]
+mod portfolio;
 
-async fn build_ctx() -> Ctx {
-    let pool = make_pool().await;
-    let item_repo = Arc::new(SqliteItemRepository::new(pool.clone()));
-    let item_service = Arc::new(ItemService::new(item_repo.clone()));
-    let orchestrator = MyOrchestrator::new(item_service.clone());
-    Ctx { orchestrator, item_service }
+#[tokio::test]
+async fn an_asset_still_held_is_not_archived() {
+    let p = Portfolio::new().await;
+    let account = p.account("Broker", "EUR").await;
+    let stock = p.stock("ACM", "EUR").await;
+    p.opened(&account, &stock, "2024-01-02", 10, 50).await;
+    // … the use case over `p.services`, then what the portfolio became
 }
 ```
 
 **What to test:**
 
-- Multi-service flows: orchestrated operations across multiple BCs
+- Every use case, whether it joins several contexts or not
 - Spec business rules: invariants enforced across the full stack
-- Cross-context interactions that can't be exercised by a single unit test
 
-**Key constraint:** `tests/` can only access public API. Keep a separate `Arc<Service>` in the `Ctx` struct when you need to assert post-action state — do not access private fields.
+**Key constraint:** `tests/` can only access public API. Assert the state left through `p.services` — do not access private fields.
 
 ---
 

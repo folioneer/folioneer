@@ -125,7 +125,7 @@ impl TransferUseCase {
                 &steps.deposit.account_id,
                 figures_of(steps, asked.exchange_rate),
                 steps.deposit.total_amount,
-                mark.cloned(),
+                mark,
             )
             .await?)
     }

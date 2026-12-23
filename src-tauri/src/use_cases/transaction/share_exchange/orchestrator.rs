@@ -1,6 +1,6 @@
 use super::error::{ShareExchangeError, ShareExchangeTask};
 use crate::context::account::{
-    AccountError, AccountServiceContract, AgentRecording, FractionPart, ShareExchangeEntry,
+    AccountError, AccountService, AgentRecording, FractionPart, ShareExchangeEntry,
     ShareExchangePreview, ShareExchangeView, Transaction, RATE_OF_ONE,
 };
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
@@ -83,7 +83,7 @@ pub enum AgentShareExchangeError {
 
 /// Cross-BC orchestrator of the share exchange (SHX).
 pub struct ShareExchangeUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     currency_service: Arc<CurrencyService>,
 }
@@ -91,7 +91,7 @@ pub struct ShareExchangeUseCase {
 impl ShareExchangeUseCase {
     /// Creates a new ShareExchangeUseCase.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
     ) -> Self {

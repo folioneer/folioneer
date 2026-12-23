@@ -4,7 +4,7 @@
 use jiff::civil::Date;
 use serde::Serialize;
 
-use crate::context::account::{Account, AccountServiceContract, RecordingPreview, Transaction};
+use crate::context::account::{Account, AccountService, RecordingPreview, Transaction};
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::non_cash_quantity_text;
@@ -51,7 +51,7 @@ pub struct Previewed {
 /// AGT-072 — the account `transactions` make on the evening of `date`: each asset held,
 /// by reference, and the cash.
 pub async fn account_as_of(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account_id: &str,
     transactions: &[Transaction],
@@ -103,7 +103,7 @@ pub async fn account_as_of(
 /// AGT-072 — a preview as the agent is told it: the account without the recording and
 /// with it, on the evening of `date`.
 pub async fn told(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     previewed: RecordingPreview,
     account_name: String,

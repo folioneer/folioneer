@@ -1,4 +1,4 @@
-use crate::context::account::{AccountError, AccountServiceContract, SplitMarkService};
+use crate::context::account::{AccountError, AccountService, SplitMarkService};
 use crate::context::fee_schedule::FeeScheduleService;
 use crate::core::logger::BACKEND;
 use crate::shared::infrastructure::uow::TransactionManager;
@@ -19,7 +19,7 @@ pub struct AccountDeletionSummary {
 /// An account's deletion: its summary (ACC-020) and the deletion itself, the account and
 /// everything it holds in one unit of work (ACC-005, ADR-006).
 pub struct AccountDeletionUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     transactions: Arc<dyn TransactionManager>,
     fee_schedules: Arc<FeeScheduleService>,
     /// The accounts' split marks (MKT-238). Optional as the account service's own children
@@ -30,7 +30,7 @@ pub struct AccountDeletionUseCase {
 impl AccountDeletionUseCase {
     /// Creates a new AccountDeletionUseCase.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         transactions: Arc<dyn TransactionManager>,
         fee_schedules: Arc<FeeScheduleService>,
     ) -> Self {
