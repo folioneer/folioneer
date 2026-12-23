@@ -8,7 +8,7 @@ use tokio::sync::oneshot;
 
 use super::{AgentConnections, Granted, RequestWithdrawal, State, TransactionShown, Waiting};
 use crate::context::account::TransferView;
-use crate::use_cases::transfer::AskedReplacement;
+use crate::use_cases::transaction::transfer::AskedReplacement;
 
 /// An agent asking the owner to replace four transactions the owner typed with the transfer
 /// they stand for (AGT-090).

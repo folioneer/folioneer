@@ -905,7 +905,9 @@ async fn exp_026_the_lots_each_sale_took_are_exported() {
 // later sale of the asset received takes lots dated as the shares given up were bought.
 #[tokio::test]
 async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
-    use folioneer_lib::use_cases::share_exchange::{ShareExchangeRequest, ShareExchangeUseCase};
+    use folioneer_lib::use_cases::transaction::share_exchange::{
+        ShareExchangeRequest, ShareExchangeUseCase,
+    };
     let p = portfolio().await;
     let old = asset(&p, "Old Co", "OLD", "FR0000120073").await;
     let new = p
@@ -1090,7 +1092,9 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
 // on no other part.
 #[tokio::test]
 async fn exp_031_a_spin_off_is_exported_with_its_percentage() {
-    use folioneer_lib::use_cases::share_exchange::{ShareExchangeRequest, ShareExchangeUseCase};
+    use folioneer_lib::use_cases::transaction::share_exchange::{
+        ShareExchangeRequest, ShareExchangeUseCase,
+    };
     let p = portfolio().await;
     let old = asset(&p, "Old Co", "OLD", "FR0000120073").await;
     let new = asset(&p, "New Co", "NEW", "US0378331005").await;

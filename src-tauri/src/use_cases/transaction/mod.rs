@@ -1,11 +1,19 @@
 //! The transaction theme: the use cases that record, correct and preview an operation on an
 //! account, one per transaction family, and what they share.
 
+/// Account Fee: a charge the bank takes from an account's cash (AFE).
+pub mod account_fee;
 /// Cash: the deposit and the withdrawal (CSH-022, CSH-032).
 pub mod cash;
+/// Fee generation: lazy catch-up management fee deduction across all active schedules (FEE-040+).
+pub mod fee_generation;
 /// Holding transaction: unified cross-BC orchestrators for buy/sell/correct/cancel/open (TRX, SEL, CSH).
 pub mod holding_transaction;
 /// Management fee: a one-off fee taken in units (FEE-020).
 pub mod management_fee;
+/// Share exchange: one asset given for another within an account, its cost moved (SHX spec).
+pub mod share_exchange;
 /// What the theme's use cases share.
 pub mod shared;
+/// Transfer: a holding moved from one account to another at its cost (TRF spec).
+pub mod transfer;

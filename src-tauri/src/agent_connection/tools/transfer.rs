@@ -11,7 +11,7 @@ use crate::core::BACKEND;
 use crate::use_cases::transaction::shared::{
     account_as_of, code_of, refusal_from_account, NamedTarget,
 };
-use crate::use_cases::transfer::{
+use crate::use_cases::transaction::transfer::{
     AgentTransferError, TransferError, TransferFigures, TransferTask,
 };
 

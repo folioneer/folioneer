@@ -38,7 +38,7 @@ use folioneer_lib::use_cases::portfolio::profile_move::{ProfileMoveError, Profil
 use folioneer_lib::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
-use folioneer_lib::use_cases::transfer::{
+use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, TransferError, TransferFigures, TransferUseCase,
 };
 use std::sync::Arc;

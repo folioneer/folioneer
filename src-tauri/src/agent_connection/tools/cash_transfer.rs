@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use crate::context::account::{Account, Transaction, TransactionView, WriteOffReason};
 use crate::core::BACKEND;
 use crate::use_cases::transaction::holding_transaction::{ensure_taken, Change};
-use crate::use_cases::transfer::CashTransferEntry;
+use crate::use_cases::transaction::transfer::CashTransferEntry;
 
 use super::transfer::{marked_by, previewed_on_both, refusal_from_agent_transfer, Side};
 use super::{

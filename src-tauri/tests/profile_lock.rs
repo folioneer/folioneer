@@ -18,14 +18,14 @@ use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_
 use folioneer_lib::context::profile::{across_profiles, DEFAULT_PROFILE_ID};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
-use folioneer_lib::use_cases::fee_generation::FeeGenerationOrchestrator;
 use folioneer_lib::use_cases::files::data_export::{DataExportUseCase, ExportFormat};
 use folioneer_lib::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use folioneer_lib::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use folioneer_lib::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
 use folioneer_lib::use_cases::transaction::holding_transaction::OpenHoldingError;
-use folioneer_lib::use_cases::transfer::{CashTransferEntry, TransferUseCase};
+use folioneer_lib::use_cases::transaction::transfer::{CashTransferEntry, TransferUseCase};
 
 fn micro(v: i64) -> i64 {
     v * 1_000_000

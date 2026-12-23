@@ -7,7 +7,7 @@ use crate::context::account::date_entered;
 use crate::context::account::{AccountError, ShareExchangeView, TransactionView};
 use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
-use crate::use_cases::shared::fraction_part::FractionPartDTO;
+use crate::use_cases::transaction::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;
@@ -213,7 +213,7 @@ mod tests {
     use crate::context::currency::{
         CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
     };
-    use crate::use_cases::share_exchange::ShareExchangeTask;
+    use crate::use_cases::transaction::share_exchange::ShareExchangeTask;
     use std::sync::Arc;
 
     /// The use case over an empty portfolio in memory.

@@ -877,7 +877,7 @@ pub(super) struct Workbench {
     pub(super) recorder:
         crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase,
     /// The window's transfer, which the owner's answer to a replacement records through.
-    pub(super) transfers: crate::use_cases::transfer::TransferUseCase,
+    pub(super) transfers: crate::use_cases::transaction::transfer::TransferUseCase,
     /// The portfolio's database, for a test that makes it unreadable.
     pub(super) pool: sqlx::SqlitePool,
     /// The units of work of the window's account creation (ADR-006).
@@ -909,7 +909,7 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
         connections,
         accounts: container.account_service,
         assets: container.asset_service,
-        transfers: crate::use_cases::transfer::TransferUseCase::new(
+        transfers: crate::use_cases::transaction::transfer::TransferUseCase::new(
             Arc::clone(&accounts),
             Arc::clone(&assets),
             Arc::clone(&container.currency_service),
@@ -4189,7 +4189,9 @@ async fn ready_to_exchange(bench: &Workbench, granted: &super::connections::Gran
 // refused at once: its deletion removes the whole exchange.
 #[tokio::test]
 async fn agt_065b_a_part_the_owner_typed_is_not_asked_about() {
-    use crate::use_cases::share_exchange::{ShareExchangeRequest, ShareExchangeUseCase};
+    use crate::use_cases::transaction::share_exchange::{
+        ShareExchangeRequest, ShareExchangeUseCase,
+    };
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
     let granted = session(&bench.connections).await;
@@ -8271,7 +8273,7 @@ async fn agt_091_less_received_than_sent_is_replaced_with_its_fee_in_kind() {
 async fn replaced_stands_as_recorded(received: i64) {
     use super::gate::answer_replacement;
     use crate::context::account::TransactionType;
-    use crate::use_cases::transfer::TransferFigures;
+    use crate::use_cases::transaction::transfer::TransferFigures;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
@@ -8770,7 +8772,7 @@ async fn agt_091_a_refusal_or_a_change_since_replaces_nothing() {
 // window's deletion would remove the whole transfer, more than the dialog shows (TRF-040).
 #[tokio::test]
 async fn agt_080_a_part_of_a_transfer_is_refused_before_asking() {
-    use crate::use_cases::transfer::TransferFigures;
+    use crate::use_cases::transaction::transfer::TransferFigures;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);

@@ -12,7 +12,7 @@ use crate::context::account::{
 };
 use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
-pub use crate::use_cases::shared::fraction_part::FractionPartDTO;
+pub use crate::use_cases::transaction::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;

@@ -24,7 +24,6 @@ use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::portfolio::account_creation::{AccountAskedByAgent, AccountCreationUseCase};
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
-use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::shared::performance::LifetimeUnavailable;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
@@ -33,8 +32,9 @@ use crate::use_cases::transaction::holding_transaction::{
     Trade, TradeAmount, TransactionsAsked, TypedTransaction, WriteOff,
 };
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
+use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::shared::code_of;
-use crate::use_cases::transfer::TransferUseCase;
+use crate::use_cases::transaction::transfer::TransferUseCase;
 
 use super::connections::{
     AgentConnections, ChangeAnswer, Granted, LastRecording, RemovalAnswer, TransactionShown,

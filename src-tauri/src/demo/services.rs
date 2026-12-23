@@ -17,10 +17,10 @@ use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
-use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
-use crate::use_cases::transfer::TransferUseCase;
+use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
+use crate::use_cases::transaction::transfer::TransferUseCase;
 use crate::AppState;
 
 use super::dataset::{Demo, Recorders};
