@@ -1,3 +1,4 @@
+use super::super::tests::SimulatedSaveError;
 use super::*;
 use crate::context::account::domain::{
     MockAccountRepository, MockHoldingRepository, MockProfileSource, MockTransactionRepository,
@@ -41,4 +42,21 @@ async fn without_profiles_only_the_default_one_exists() {
         other,
         Err(AccountError::ProfileNotFound { profile_id }) if profile_id == "p-1"
     ));
+}
+
+// get_by_id translates raw repo failure to AccountError::DatabaseError.
+#[tokio::test]
+async fn get_by_id_translates_repo_failure_to_database_error() {
+    let mut mock_ar = MockAccountRepository::new();
+    mock_ar
+        .expect_get_by_id()
+        .once()
+        .returning(|_| Err(SimulatedSaveError.into()));
+    let svc = AccountService::new(
+        Box::new(mock_ar),
+        Box::new(MockHoldingRepository::new()),
+        Box::new(MockTransactionRepository::new()),
+    );
+    let err = svc.get_by_id("any-id").await.unwrap_err();
+    assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
 }
