@@ -2,9 +2,9 @@
 //! by their names, the fee recorded through the rules of the window.
 
 use crate::context::account::AgentRecording;
+use crate::use_cases::shared::name_lookup::find_by_name;
 use crate::use_cases::transaction::shared::{
-    code_of, find_by_name, marked_by_agent, refusal_from_account, refusal_from_lookup, Recorded,
-    Refusal,
+    code_of, marked_by_agent, refusal_from_account, refusal_from_lookup, Recorded, Refusal,
 };
 use jiff::civil::Date;
 

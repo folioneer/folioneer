@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::context::account::SplitMarkService;
+use crate::use_cases::shared::by_name::PortfolioNames;
 
 impl AgentTools {
     /// Wires the tools over the application's services.
@@ -23,6 +24,9 @@ impl AgentTools {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),
+            by_name: Arc::new(ByName::new(Arc::new(PortfolioNames(Arc::clone(
+                &account_service,
+            ))))),
             cash: Arc::new(CashUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

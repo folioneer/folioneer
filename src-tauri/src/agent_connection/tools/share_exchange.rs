@@ -8,13 +8,12 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, FractionPart, FractionView, TransactionView};
 use crate::core::BACKEND;
+use crate::use_cases::shared::name_lookup::NamedTarget;
 use crate::use_cases::transaction::holding_transaction::decimal;
 use crate::use_cases::transaction::share_exchange::{
     AgentShareExchangeError, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
 };
-use crate::use_cases::transaction::shared::{
-    account_as_of, code_of, refusal_from_account, NamedTarget,
-};
+use crate::use_cases::transaction::shared::{account_as_of, code_of, refusal_from_account};
 
 use super::{
     amount, as_json, figure, note, optional_date, portfolio_unreadable, required_quantity,

@@ -4,12 +4,12 @@
 /// Tauri command handlers (`record_deposit`, `record_withdrawal`).
 #[cfg(feature = "app")]
 mod api;
-/// A deposit or a withdrawal named by what a person typed (CLI-027, AGT-044).
-mod named;
 /// The cash moved in and out, from the window.
 mod orchestrator;
+/// The free functions the agent and the command line call (CLI-027, AGT-044).
+mod text_api;
 
 #[cfg(feature = "app")]
 pub use api::*;
-pub use named::{Cash, CashAmount};
 pub use orchestrator::CashUseCase;
+pub use text_api::{preview_cash, record_cash, Cash, CashAmount};

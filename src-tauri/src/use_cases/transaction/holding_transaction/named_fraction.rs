@@ -11,7 +11,7 @@ use super::error::{FreeSharesError, SplitError};
 use super::named_recording::{not_recorded, refusal_from_free_shares, refusal_from_split};
 use super::named_request::Recording;
 use super::orchestrator::{HoldingTransactionUseCase, SplitSize};
-use crate::use_cases::transaction::shared::NamedTarget;
+use crate::use_cases::shared::name_lookup::NamedTarget;
 use crate::use_cases::transaction::shared::{
     refusal_from_account, refusal_from_lookup, Recorded, Refusal,
 };

@@ -15,6 +15,8 @@ use crate::core::event_bus::{Event, EventReceiver, SideEffectEventBus};
 use crate::core::Database;
 use crate::shared::infrastructure::container::AppContainer;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
+use crate::use_cases::shared::by_name::{ByName, PortfolioNames};
+use crate::use_cases::transaction::cash::record_cash;
 
 use super::bridge::{self, Channel, Connector, NOT_ALLOWED, NOT_OPEN};
 use super::channel;
@@ -8123,12 +8125,14 @@ pub(super) async fn typed(
                 .await
         }
         owner::Typed::Cash(cash, way) => {
-            crate::use_cases::transaction::cash::CashUseCase::new(
+            let uc = crate::use_cases::transaction::cash::CashUseCase::new(
                 bench.accounts.clone(),
                 bench.assets.clone(),
-            )
-            .record_named(cash, way, day("2026-10-24"))
-            .await
+            );
+            let by_name = ByName::new(Arc::new(PortfolioNames(bench.accounts.clone())));
+            record_cash(&by_name, &uc, cash, way, day("2026-10-24"))
+                .await
+                .map_err(Into::into)
         }
     };
     *recorded.expect("recorded").transaction

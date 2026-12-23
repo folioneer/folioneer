@@ -3,9 +3,10 @@
 
 use serde::Serialize;
 
-use super::NameLookupError;
 use crate::context::account::{AccountError, TransferEnd};
 use crate::shared::domain::quantity::non_cash_quantity_text;
+use crate::use_cases::shared::by_name;
+use crate::use_cases::shared::name_lookup::NameLookupError;
 
 /// A refusal: a stable code a script can test and a sentence for a person (CLI-021).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +15,15 @@ pub struct Refusal {
     pub code: String,
     /// The reason in plain English, naming only what the user typed.
     pub message: String,
+}
+
+impl From<by_name::Refusal> for Refusal {
+    fn from(refusal: by_name::Refusal) -> Self {
+        match refusal {
+            by_name::Refusal::Name(error) => refusal_from_lookup(&error),
+            by_name::Refusal::Rule(error) => refusal_from_account(&error),
+        }
+    }
 }
 
 /// CLI-011 — a name the use case could not resolve, naming only what was typed, with any

@@ -1,9 +1,9 @@
 use super::*;
 use crate::context::asset::AssetError;
+use crate::use_cases::shared::name_lookup::NameLookupError;
 use crate::use_cases::transaction::holding_transaction::error::{
     DividendError, DividendTask, OpenHoldingError, OpenHoldingTask,
 };
-use crate::use_cases::transaction::shared::NameLookupError;
 
 // CLI-021 — a recording rejection keeps its code; the sentence names the reason.
 #[test]
