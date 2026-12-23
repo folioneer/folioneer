@@ -15,8 +15,8 @@ use folioneer_lib::context::account::AccountError;
 use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
-use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
-use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
+use folioneer_lib::use_cases::performance::account_performance::AccountPerformanceUseCase;
+use folioneer_lib::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::portfolio::account_details::{
     AccountDetailsUseCase, HoldingPeriodPerformance,
 };

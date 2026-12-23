@@ -19,7 +19,7 @@ use folioneer_lib::context::asset::{
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
-use folioneer_lib::use_cases::account_performance::{
+use folioneer_lib::use_cases::performance::account_performance::{
     AccountPerformanceResponse, AccountPerformanceUseCase,
 };
 use sqlx::sqlite::SqlitePoolOptions;

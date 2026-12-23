@@ -943,7 +943,7 @@ async fn ytd_performance_pct_matches_account_performance_ytd() {
     use crate::context::currency::domain::{
         MockCurrencyPairRepository, MockCurrencyRateRepository,
     };
-    use crate::use_cases::account_performance::AccountPerformanceUseCase;
+    use crate::use_cases::performance::account_performance::AccountPerformanceUseCase;
 
     let pool = make_pool().await;
     let (account_svc, asset_svc) = setup(&pool).await;

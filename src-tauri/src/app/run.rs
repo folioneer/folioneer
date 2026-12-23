@@ -18,11 +18,9 @@ use crate::refused_start;
 use crate::shared::infrastructure::container::AppContainer;
 use crate::shared::infrastructure::picked_path::PickedPaths;
 use crate::shared::infrastructure::window_lock::WindowLock;
-use crate::use_cases::account_performance::AccountPerformanceUseCase;
 use crate::use_cases::files::backup::BackupUseCase;
 use crate::use_cases::files::csv_import::CsvImportUseCase;
 use crate::use_cases::files::data_export::DataExportUseCase;
-use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::market_data::asset_web_lookup::AssetWebLookupUseCase;
 use crate::use_cases::market_data::capabilities::Capabilities;
 use crate::use_cases::market_data::price_fetch_failures::PriceFetchFailuresUseCase;
@@ -38,6 +36,8 @@ use crate::use_cases::market_data::shared::price_fetch_failures::{
 use crate::use_cases::market_data::shared::price_fetch_log::{
     PriceFetchLogRepository, SqlitePriceFetchLogRepository,
 };
+use crate::use_cases::performance::account_performance::AccountPerformanceUseCase;
+use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;

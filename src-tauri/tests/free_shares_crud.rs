@@ -20,7 +20,7 @@ use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
 use folioneer_lib::core::SideEffectEventBus;
-use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
+use folioneer_lib::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::{
     FreeSharesError, FreeSharesTask, HoldingTransactionUseCase,

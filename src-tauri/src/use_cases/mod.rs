@@ -3,15 +3,13 @@
 //! Cross-cutting application use cases that orchestrate multiple bounded
 //! contexts or platform capabilities.
 
-/// Account Performance: recompute-on-read per-period values and Simple Dietz metrics (PRF spec, ADR-013).
-pub mod account_performance;
 /// The files theme: the portfolio brought in or out through a file (#1266).
 pub mod files;
-/// Global Performance: portfolio-wide performance aggregated in the reference currency (GPF spec).
-pub mod global_performance;
 /// Market data: the prices and the currency rates fetched from the providers, what they cover
 /// and how fresh they are (MKT, FXR, SPF).
 pub mod market_data;
+/// The performance theme: what an account, or the whole portfolio, gained over each period (#1264).
+pub mod performance;
 /// The portfolio theme: the accounts, the assets and the profiles created, read, archived and
 /// deleted, and the first steps (#1263).
 pub mod portfolio;

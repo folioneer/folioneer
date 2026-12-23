@@ -4,14 +4,13 @@ use crate::{
     core::{logger, Event},
     demo,
     use_cases::{
-        account_performance,
         files::{backup, csv_import, data_export},
-        global_performance,
         market_data::{
             asset_price_fetch, asset_web_lookup, capabilities, price_fetch_failures,
             price_freshness, price_history_backfill, price_provider_choice, rate_history_backfill,
             rate_refresh, scheduled_fetch,
         },
+        performance::{account_performance, global_performance},
         portfolio::{
             account_creation, account_deletion, account_details, account_summary, archive_asset,
             delete_asset, first_steps, profile_in_use,
