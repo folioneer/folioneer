@@ -38,7 +38,8 @@
     "src-tauri/src/use_cases/portfolio/account_details/unrecorded_split.rs": 1,
     "src-tauri/src/use_cases/shared/performance.rs": 1,
     "src-tauri/src/use_cases/transaction/holding_transaction/named_listing.rs": 1,
-    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 3,
+    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 2,
+    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator/opening_balance.rs": 1,
     "src-tauri/src/use_cases/transaction/shared/fraction_part.rs": 1
   },
   "argument_allowances": {
