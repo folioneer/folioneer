@@ -1583,8 +1583,16 @@
       "remove": "{{name}} löschen",
       "remove_confirm_title": "Dieses Profil löschen?",
       "remove_confirm_message": "„{{name}}“ enthält kein Konto.",
+      "remove_confirm_connected_one": "„{{name}}“ enthält kein Konto. {{clients}} ist damit verbunden: Das Löschen trennt die Verbindung, der Zugriff muss dann erneut bei Ihnen angefragt werden.",
+      "remove_confirm_connected_other": "„{{name}}“ enthält kein Konto. {{clients}} sind damit verbunden: Das Löschen trennt die Verbindungen, der Zugriff muss dann erneut bei Ihnen angefragt werden.",
       "remove_hint": "Ein Profil lässt sich löschen, sobald es kein Konto mehr enthält, auch kein archiviertes.",
       "add": "Profil hinzufügen"
+    },
+    "change": {
+      "title": "Zum Profil {{name}} wechseln?",
+      "message_one": "{{clients}} ist mit dem Profil {{current}} verbunden. Der Profilwechsel trennt die Verbindung: Der Zugriff muss dann erneut bei Ihnen angefragt werden.",
+      "message_other": "{{clients}} sind mit dem Profil {{current}} verbunden. Der Profilwechsel trennt die Verbindungen: Der Zugriff muss dann erneut bei Ihnen angefragt werden.",
+      "confirm": "Profil wechseln"
     },
     "name_dialog": {
       "add_title": "Profil hinzufügen",

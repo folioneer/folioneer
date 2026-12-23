@@ -1,7 +1,7 @@
 # Contract — Profile
 
 > Domain: `profile`
-> Last updated by: `profile` spec (PFL-011 to PFL-055)
+> Last updated by: `profile` spec (PFL-011 to PFL-055), `agent-connection` spec (AGT-100B, AGT-100D)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName", ...payload }` object. The FE matches on `code`.
 
@@ -11,14 +11,14 @@ An account's move to another profile is the account's (`account` contract).
 
 ## Commands
 
-| Command                | Args                               | Return            | Errors                                                                                                                                                                                                |
-| ---------------------- | ---------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_profiles`        | —                                  | `ProfileList`     | `DatabaseError`                                                                                                                                                                                       |
-| `create_profile`       | `name: String`                     | `Profile`         | `ProfileNameEmpty` (PFL-020), `ProfileNameAlreadyExists` (PFL-020), `DatabaseError`                                                                                                                   |
-| `rename_profile`       | `profile_id: String, name: String` | `Profile`         | `ProfileNotFound { profile_id }` (PFL-030), `ProfileNameEmpty`, `ProfileNameAlreadyExists` (PFL-020, PFL-030 — binds the name being set), `DatabaseError`                                             |
-| `remove_profile`       | `profile_id: String`               | `()`              | `ProfileNotFound { profile_id }`, `ProfileNotEmpty` (PFL-040), `ProfileHoldsArchivedAccounts` (PFL-040 — its accounts are all archived), `DefaultProfileKept` (PFL-040), `DatabaseError`              |
-| `set_profile_in_use`   | `profile_id: String`               | `()`              | `ProfileNotFound { profile_id }` (PFL-032), `DatabaseError` _(the profile in use chosen again: nothing changes)_                                                                                      |
-| `get_profile_overview` | —                                  | `ProfileOverview` | `DatabaseError` _(PFL-055 — implemented in `use_cases/portfolio/profile_overview/`: reads the account summaries and the global performance per profile, none added across profiles; mutates nothing)_ |
+| Command                | Args                               | Return            | Errors                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------- | ---------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_profiles`        | —                                  | `ProfileList`     | `DatabaseError`                                                                                                                                                                                                                                                                                                                           |
+| `create_profile`       | `name: String`                     | `Profile`         | `ProfileNameEmpty` (PFL-020), `ProfileNameAlreadyExists` (PFL-020), `DatabaseError`                                                                                                                                                                                                                                                       |
+| `rename_profile`       | `profile_id: String, name: String` | `Profile`         | `ProfileNotFound { profile_id }` (PFL-030), `ProfileNameEmpty`, `ProfileNameAlreadyExists` (PFL-020, PFL-030 — binds the name being set), `DatabaseError`                                                                                                                                                                                 |
+| `remove_profile`       | `profile_id: String`               | `()`              | `ProfileNotFound { profile_id }`, `ProfileNotEmpty` (PFL-040), `ProfileHoldsArchivedAccounts` (PFL-040 — its accounts are all archived), `DefaultProfileKept` (PFL-040), `DatabaseError` _(implemented in `use_cases/portfolio/profile_in_use/`; the profile in use removed ends every AI agent's session and waiting request, AGT-100B)_ |
+| `set_profile_in_use`   | `profile_id: String`               | `()`              | `ProfileNotFound { profile_id }` (PFL-032), `DatabaseError` _(implemented in `use_cases/portfolio/profile_in_use/`; the profile in use chosen again: nothing changes; another one ends every AI agent's session and waiting request, AGT-100D)_                                                                                           |
+| `get_profile_overview` | —                                  | `ProfileOverview` | `DatabaseError` _(PFL-055 — implemented in `use_cases/portfolio/profile_overview/`: reads the account summaries and the global performance per profile, none added across profiles; mutates nothing)_                                                                                                                                     |
 
 ---
 
@@ -83,4 +83,5 @@ struct ProfileOverviewRow {
 
 ## Changelog
 
+- 2026-12-23 — #1308 (AGT-100B, AGT-100D): `set_profile_in_use` and `remove_profile` end every AI agent's session and waiting request once another profile is in use. No signature changed.
 - 2026-12-22 — #1318: created from the `account` contract, which held the profiles until they had a context of their own. No code changed for a command.

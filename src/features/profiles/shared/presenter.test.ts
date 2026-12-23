@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   accountCountMessage,
+  agentNames,
   overviewValueText,
   overviewYtdText,
   overviewYtdTone,
@@ -30,6 +31,12 @@ describe("profiles presenter", () => {
       key: "error.ProfileNameAlreadyExists",
     });
     expect(profileErrorToI18n({ code: "NameEmpty" })).toEqual({ key: "error.Unknown" });
+  });
+
+  // AGT-100D — several AI agents read as one list, in the window's language.
+  it("joins the AI agents' names", () => {
+    expect(agentNames(["Claude"], "fr")).toBe("Claude");
+    expect(agentNames(["Claude", "Codex"], "fr")).toBe("Claude et Codex");
   });
 
   // PFL-055 — a value to 2 decimals; a performance signed, or "—" without one.

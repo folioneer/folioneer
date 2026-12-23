@@ -21,16 +21,6 @@ pub async fn list_profiles(
     })
 }
 
-/// PFL-032 — makes an existing profile the profile in use.
-#[tauri::command]
-#[specta::specta]
-pub async fn set_profile_in_use(
-    profiles: State<'_, Arc<ProfileService>>,
-    profile_id: String,
-) -> Result<(), ProfileError> {
-    profiles.choose(&profile_id).await
-}
-
 /// PFL-020 — creates a profile.
 #[tauri::command]
 #[specta::specta]
@@ -50,14 +40,4 @@ pub async fn rename_profile(
     name: String,
 ) -> Result<Profile, ProfileError> {
     profiles.rename(&profile_id, &name).await
-}
-
-/// PFL-040 — removes a profile holding no account.
-#[tauri::command]
-#[specta::specta]
-pub async fn remove_profile(
-    profiles: State<'_, Arc<ProfileService>>,
-    profile_id: String,
-) -> Result<(), ProfileError> {
-    profiles.remove(&profile_id).await
 }

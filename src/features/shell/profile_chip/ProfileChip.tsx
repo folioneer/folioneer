@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Pencil, Plus, User } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ManageProfilesDialog, ProfileNameDialog } from "@/features/profiles";
+import { ManageProfilesDialog, ProfileChangeDialog, ProfileNameDialog } from "@/features/profiles";
 import { logger } from "@/lib/logger";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { chipProfileName, menuItemForKey } from "./presenter";
@@ -23,6 +23,9 @@ export function ProfileChip() {
     toggleMenu,
     closeMenu,
     choose,
+    change,
+    cancelChange,
+    confirmChange,
     dialog,
     openDialog,
     closeDialog,
@@ -102,6 +105,7 @@ export function ProfileChip() {
         <>
           <button
             type="button"
+            id="profile-chip-backdrop"
             aria-hidden="true"
             tabIndex={-1}
             className="fixed inset-0 cursor-default bg-transparent border-none"
@@ -167,6 +171,7 @@ export function ProfileChip() {
       )}
 
       <ProfileNameDialog isOpen={dialog === "add"} profile={null} onClose={closeDialog} />
+      <ProfileChangeDialog change={change} onCancel={cancelChange} onConfirm={confirmChange} />
       <ManageProfilesDialog isOpen={dialog === "manage"} onClose={closeDialog} />
     </div>
   );

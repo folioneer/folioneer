@@ -1583,8 +1583,16 @@
       "remove": "Delete {{name}}",
       "remove_confirm_title": "Delete this profile?",
       "remove_confirm_message": "“{{name}}” holds no account.",
+      "remove_confirm_connected_one": "“{{name}}” holds no account. {{clients}} is connected to it: deleting it disconnects the AI agent, which will have to ask you for access again.",
+      "remove_confirm_connected_other": "“{{name}}” holds no account. {{clients}} are connected to it: deleting it disconnects them, and they will have to ask you for access again.",
       "remove_hint": "A profile is deleted once it holds no account, archived ones included.",
       "add": "Add a profile"
+    },
+    "change": {
+      "title": "Switch to the profile {{name}}?",
+      "message_one": "{{clients}} is connected to the profile {{current}}. Switching profile disconnects it: it will have to ask you for access again.",
+      "message_other": "{{clients}} are connected to the profile {{current}}. Switching profile disconnects them: they will have to ask you for access again.",
+      "confirm": "Switch profile"
     },
     "name_dialog": {
       "add_title": "Add a profile",

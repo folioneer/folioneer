@@ -26,7 +26,7 @@ const M: i64 = 1_000_000;
 
 /// The application running over a portfolio: the account "PEA" with 5,000 EUR of cash and
 /// 10 shares of "Amundi MSCI World" (CW8) bought for 4,000 EUR.
-async fn application(data_dir: &Path) -> Arc<AgentGate> {
+pub(super) async fn application(data_dir: &Path) -> Arc<AgentGate> {
     application_with_accounts(data_dir).await.0
 }
 
@@ -171,7 +171,7 @@ fn reaching(data_dir: &Path) -> Connector {
     })
 }
 
-fn call(id: u32, tool: &str, arguments: Value) -> String {
+pub(super) fn call(id: u32, tool: &str, arguments: Value) -> String {
     json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call",
         "params": { "name": tool, "arguments": arguments } })
     .to_string()
@@ -202,7 +202,7 @@ async fn answers(data_dir: &Path, lines: &[String]) -> Vec<Value> {
 }
 
 /// The owner answers the next connection request.
-fn owner_answers(gate: &Arc<AgentGate>, allow: bool) -> tokio::task::JoinHandle<String> {
+pub(super) fn owner_answers(gate: &Arc<AgentGate>, allow: bool) -> tokio::task::JoinHandle<String> {
     let gate = Arc::clone(gate);
     tokio::spawn(async move {
         for _ in 0..400 {
@@ -216,7 +216,7 @@ fn owner_answers(gate: &Arc<AgentGate>, allow: bool) -> tokio::task::JoinHandle<
     })
 }
 
-fn text(answer: &Value) -> &str {
+pub(super) fn text(answer: &Value) -> &str {
     answer["result"]["content"][0]["text"]
         .as_str()
         .expect("text")
@@ -6021,14 +6021,14 @@ async fn agt_084_the_session_counts_every_transaction_it_recorded() {
 
 /// An agent client speaking to the bridge as it goes: what it writes reaches the bridge at
 /// once, and what the bridge answers is read line by line.
-struct LiveClient {
+pub(super) struct LiveClient {
     writing: tokio::io::DuplexStream,
     reading: tokio::io::BufReader<tokio::io::DuplexStream>,
     served: tokio::task::JoinHandle<std::io::Result<()>>,
 }
 
 impl LiveClient {
-    fn start(data_dir: &Path) -> Self {
+    pub(super) fn start(data_dir: &Path) -> Self {
         let (writing, input) = tokio::io::duplex(64 * 1024);
         let (output, reading) = tokio::io::duplex(64 * 1024);
         let connector = reaching(data_dir);
@@ -6040,14 +6040,14 @@ impl LiveClient {
         }
     }
 
-    async fn say(&mut self, message: Value) {
+    pub(super) async fn say(&mut self, message: Value) {
         use tokio::io::AsyncWriteExt;
         let mut line = message.to_string();
         line.push('\n');
         self.writing.write_all(line.as_bytes()).await.expect("said");
     }
 
-    async fn heard(&mut self) -> Value {
+    pub(super) async fn heard(&mut self) -> Value {
         use tokio::io::AsyncBufReadExt;
         let mut line = String::new();
         tokio::time::timeout(Duration::from_secs(5), self.reading.read_line(&mut line))

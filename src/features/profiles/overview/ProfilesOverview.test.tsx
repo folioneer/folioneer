@@ -8,6 +8,7 @@ vi.mock("../gateway", () => ({
   profileGateway: {
     getProfileOverview: () => mockOverview(),
     setProfileInUse: (...args: unknown[]) => mockSetInUse(...args),
+    connectedAgents: () => Promise.resolve([]),
     subscribeToEvents: () => Promise.resolve(() => {}),
   },
 }));

@@ -16,6 +16,6 @@ pub use api::*;
 pub use at_start::{OfferedCopy, RestoreAtStartUseCase};
 pub use error::BackupError;
 pub use orchestrator::{
-    AgentsConnected, AgentsKeptOut, BackupReport, BackupSummary, BackupUseCase, KeptCopy,
-    KeptCopyOrigin, RestoreComparison, RestoreReport, RestoreSource,
+    BackupReport, BackupSummary, BackupUseCase, KeptCopy, KeptCopyOrigin, RestoreComparison,
+    RestoreReport, RestoreSource,
 };

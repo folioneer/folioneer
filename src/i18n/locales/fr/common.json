@@ -1583,8 +1583,16 @@
       "remove": "Supprimer {{name}}",
       "remove_confirm_title": "Supprimer ce profil ?",
       "remove_confirm_message": "« {{name}} » ne contient aucun compte.",
+      "remove_confirm_connected_one": "« {{name}} » ne contient aucun compte. {{clients}} y est connecté : la suppression le déconnecte, il devra vous redemander l'accès.",
+      "remove_confirm_connected_other": "« {{name}} » ne contient aucun compte. {{clients}} y sont connectés : la suppression les déconnecte, ils devront vous redemander l'accès.",
       "remove_hint": "Un profil se supprime une fois qu'il ne contient plus aucun compte, clôturé compris.",
       "add": "Ajouter un profil"
+    },
+    "change": {
+      "title": "Passer au profil {{name}} ?",
+      "message_one": "{{clients}} est connecté au profil {{current}}. Changer de profil le déconnecte : il devra vous redemander l'accès.",
+      "message_other": "{{clients}} sont connectés au profil {{current}}. Changer de profil les déconnecte : ils devront vous redemander l'accès.",
+      "confirm": "Changer de profil"
     },
     "name_dialog": {
       "add_title": "Ajouter un profil",

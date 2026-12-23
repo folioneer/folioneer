@@ -18,6 +18,9 @@ export function useManageProfiles(isOpen: boolean) {
   const [nameDialog, setNameDialog] = useState<NameDialog>({ open: false });
   // The profile awaiting the owner's confirmation before it is removed.
   const [pendingRemoval, setPendingRemoval] = useState<Profile | null>(null);
+  // AGT-100B — the AI agents its removal disconnects: those of the profile in use.
+  const [removalAgents, setRemovalAgents] = useState<string[]>([]);
+  const [inUse, setInUse] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const result = await profileGateway.listProfiles();
@@ -29,6 +32,7 @@ export function useManageProfiles(isOpen: boolean) {
       return;
     }
     setProfiles(result.data.profiles);
+    setInUse(result.data.in_use);
     setError(null);
   }, []);
 
@@ -49,6 +53,16 @@ export function useManageProfiles(isOpen: boolean) {
     };
   }, [isOpen, load]);
 
+  const requestRemoval = async (profile: Profile) => {
+    try {
+      setRemovalAgents(profile.id === inUse ? await profileGateway.connectedAgents() : []);
+      setPendingRemoval(profile);
+    } catch (e) {
+      logger.error("[useManageProfiles] the AI agents could not be read", { error: e });
+      setError({ key: "error.Unknown" });
+    }
+  };
+
   // PFL-040 — removed once confirmed; the core refuses a profile that holds an account, or
   // the default one.
   const confirmRemoval = async () => {
@@ -68,7 +82,8 @@ export function useManageProfiles(isOpen: boolean) {
     profiles,
     error,
     pendingRemoval,
-    requestRemoval: (profile: Profile) => setPendingRemoval(profile),
+    removalAgents,
+    requestRemoval,
     cancelRemoval: () => setPendingRemoval(null),
     confirmRemoval,
     nameDialog,

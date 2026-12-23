@@ -47,6 +47,7 @@ use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::portfolio::archive_asset::ArchiveAssetUseCase;
 use crate::use_cases::portfolio::delete_asset::DeleteAssetUseCase;
 use crate::use_cases::portfolio::first_steps::FirstStepsUseCase;
+use crate::use_cases::portfolio::profile_in_use::ProfileInUseUseCase;
 use crate::use_cases::problem_report;
 use crate::use_cases::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
@@ -398,10 +399,16 @@ pub fn run() {
                     agent_events.publish(Event::AgentConnectionChanged);
                 }));
                 // BAK-027 — a restore disconnects the agents first.
+                let served_agents = Arc::new(ServedAgents::new(Arc::clone(&agent_connections)));
                 app_handle.manage(Arc::new(BackupUseCase::new(
                     portfolio_store,
-                    Arc::new(ServedAgents::new(Arc::clone(&agent_connections))),
+                    Arc::clone(&served_agents) as _,
                     Arc::clone(&event_bus),
+                )));
+                // AGT-100D — so does another profile, once chosen.
+                app_handle.manage(Arc::new(ProfileInUseUseCase::new(
+                    profile_service,
+                    served_agents,
                 )));
                 let agent_gate = Arc::new(AgentGate::new(
                     agent_data_dir,

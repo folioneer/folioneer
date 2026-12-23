@@ -16,6 +16,8 @@ pub mod archive_asset;
 pub mod delete_asset;
 /// First steps: which of a new portfolio's steps are done, read as it stands (FST).
 pub mod first_steps;
+/// The profile in use chosen or removed, the AI agents then disconnected (PFL-032, AGT-100D).
+pub mod profile_in_use;
 /// An account moved into another profile, checked against the profiles (PFL-031).
 pub mod profile_move;
 /// Every profile with its own figures, never added across profiles (PFL-055).

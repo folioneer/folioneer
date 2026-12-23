@@ -5,6 +5,8 @@
 //! `account_summary` and `global_performance` compose, so no use case has to
 //! import from another (B18).
 
+/// The AI agents a restore or another profile disconnects (BAK-027, AGT-100D).
+pub mod agents_connected;
 /// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
 /// `holding_transaction` and `share_exchange`.
 pub mod fraction_part;

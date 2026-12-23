@@ -15,12 +15,12 @@ use std::sync::Arc;
 use folioneer_lib::core::{Database, PortfolioStore, SideEffectEventBus, StartFailure, WayBack};
 use folioneer_lib::shared::infrastructure::container::AppContainer;
 use folioneer_lib::use_cases::files::backup::{
-    AgentsConnected, AgentsKeptOut, BackupError, BackupUseCase, KeptCopyOrigin, OfferedCopy,
-    RestoreAtStartUseCase, RestoreSource,
+    BackupError, BackupUseCase, KeptCopyOrigin, OfferedCopy, RestoreAtStartUseCase, RestoreSource,
 };
 use folioneer_lib::use_cases::market_data::scheduled_fetch::{
     ScheduledFetchRepository, SqliteScheduledFetchRepository,
 };
+use folioneer_lib::use_cases::shared::agents_connected::{AgentsConnected, AgentsKeptOut};
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{ConnectOptions, Connection, SqliteConnection, SqlitePool};
 
@@ -39,6 +39,8 @@ impl AgentsConnected for NoAgent {
     fn names(&self) -> Vec<String> {
         Vec::new()
     }
+    async fn end_sessions(&self) {}
+
     async fn disconnect(&self) -> Box<dyn AgentsKeptOut> {
         Box::new(Nobody)
     }

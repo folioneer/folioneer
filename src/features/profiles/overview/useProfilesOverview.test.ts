@@ -4,11 +4,13 @@ import { useProfilesOverview } from "./useProfilesOverview";
 
 const mockOverview = vi.fn();
 const mockSetInUse = vi.fn();
+const mockAgents = vi.fn();
 let emit: (type: string) => void = () => {};
 vi.mock("../gateway", () => ({
   profileGateway: {
     getProfileOverview: () => mockOverview(),
     setProfileInUse: (...args: unknown[]) => mockSetInUse(...args),
+    connectedAgents: () => mockAgents(),
     subscribeToEvents: (callback: (type: string) => void) => {
       emit = callback;
       return Promise.resolve(() => {});
@@ -44,6 +46,7 @@ describe("useProfilesOverview", () => {
     mockOverview.mockReset();
     mockSetInUse.mockReset();
     mockNavigate.mockReset();
+    mockAgents.mockResolvedValue([]);
     mockOverview.mockResolvedValue({ status: "ok", data: overview });
   });
 
@@ -70,6 +73,48 @@ describe("useProfilesOverview", () => {
     });
     expect(mockSetInUse).toHaveBeenCalledWith("p-1");
     expect(mockNavigate).toHaveBeenCalledTimes(2);
+  });
+
+  // AGT-100D / AGT-S16 — while an AI agent is connected another profile is asked first: given
+  // up, nothing changes; confirmed, it is chosen.
+  it("asks before another profile disconnects an AI agent", async () => {
+    mockSetInUse.mockResolvedValue({ status: "ok", data: null });
+    mockAgents.mockResolvedValue(["Claude"]);
+    const { result } = renderHook(() => useProfilesOverview());
+    await waitFor(() => expect(result.current.overview).not.toBeNull());
+    await act(async () => {
+      await result.current.open("p-1");
+    });
+    expect(result.current.change).toEqual({
+      from: { id: "default-profile", name: null },
+      to: { id: "p-1", name: "Parent" },
+      agents: ["Claude"],
+    });
+    act(() => result.current.cancelChange());
+    expect(result.current.change).toBeNull();
+    expect(mockSetInUse).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.open("p-1");
+    });
+    await act(async () => {
+      await result.current.confirmChange();
+    });
+    expect(result.current.change).toBeNull();
+    expect(mockSetInUse).toHaveBeenCalledWith("p-1");
+    expect(mockNavigate).toHaveBeenCalledWith({ to: "/accounts" });
+  });
+
+  // FE-11 — the AI agents unread: the error shows, and nothing changes.
+  it("changes nothing when the AI agents cannot be read", async () => {
+    mockAgents.mockRejectedValue(new Error("unreachable"));
+    const { result } = renderHook(() => useProfilesOverview());
+    await waitFor(() => expect(result.current.overview).not.toBeNull());
+    await act(async () => {
+      await result.current.open("p-1");
+    });
+    expect(result.current.error).toEqual({ key: "error.Unknown" });
+    expect(mockSetInUse).not.toHaveBeenCalled();
   });
 
   // F27 — a refused read is kept as the error to show.

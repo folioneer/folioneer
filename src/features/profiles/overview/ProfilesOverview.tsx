@@ -2,6 +2,7 @@ import { User } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
+import { ProfileChangeDialog } from "../profile_change/ProfileChangeDialog";
 import {
   overviewValueText,
   overviewYtdText,
@@ -24,7 +25,8 @@ import { useProfilesOverview } from "./useProfilesOverview";
  */
 export function ProfilesOverview() {
   const { t } = useTranslation();
-  const { overview, error, open, readOnly } = useProfilesOverview();
+  const { overview, error, open, readOnly, change, cancelChange, confirmChange } =
+    useProfilesOverview();
 
   useEffect(() => {
     logger.info("[ProfilesOverview] mounted");
@@ -118,6 +120,7 @@ export function ProfilesOverview() {
           </table>
         </>
       )}
+      <ProfileChangeDialog change={change} onCancel={cancelChange} onConfirm={confirmChange} />
     </div>
   );
 }

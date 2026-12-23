@@ -35,6 +35,11 @@ export function profileErrorToI18n(err: ProfileError | ProfileOverviewError): I1
   }
 }
 
+/** AGT-100D — the AI agents' names as one text, in the window's language. */
+export function agentNames(agents: string[], locale: string): string {
+  return new Intl.ListFormat(locale, { type: "conjunction" }).format(agents);
+}
+
 /** PFL-055 — a profile's value (reference-currency micros) to 2 decimals. */
 export function overviewValueText(micros: number): string {
   return microToFormatted(micros, 2);

@@ -326,7 +326,7 @@ async fn agt_036_a_request_arriving_answered_or_withdrawn_tells_the_window() {
 async fn bak_027_a_restore_waits_for_the_recording_under_way() {
     use crate::agent_connection::restore::ServedAgents;
     use crate::agent_connection::under_way::{serving, spawn_until_recorded};
-    use crate::use_cases::files::backup::AgentsConnected;
+    use crate::use_cases::shared::agents_connected::AgentsConnected;
 
     let (connections, _) = counted();
     let asking = Arc::clone(&connections);

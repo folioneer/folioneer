@@ -1,11 +1,11 @@
-//! What a restore asks of the agent connection (BAK-027).
+//! What a restore and a change of profile ask of the agent connection (BAK-027, AGT-100D).
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 
 use super::connections::AgentConnections;
-use crate::use_cases::files::backup::{AgentsConnected, AgentsKeptOut};
+use crate::use_cases::shared::agents_connected::{AgentsConnected, AgentsKeptOut};
 
 /// Lets agents ask to connect again once dropped, when they could before.
 struct KeptOut {
@@ -41,6 +41,18 @@ impl AgentsConnected for ServedAgents {
             .into_iter()
             .map(|session| session.client)
             .collect()
+    }
+
+    // One by one, without `end_all`: whether agents may connect stays the setting's and a
+    // restore's alone.
+    async fn end_sessions(&self) {
+        for request in self.0.requests() {
+            self.0.answer(request.id, false);
+        }
+        for session in self.0.sessions() {
+            self.0.end(session.id);
+        }
+        self.0.calls_ended().await;
     }
 
     async fn disconnect(&self) -> Box<dyn AgentsKeptOut> {

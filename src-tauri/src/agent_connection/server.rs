@@ -29,6 +29,20 @@ pub trait ToolRunner: Send + Sync {
 
     /// AGT-100 — the profile a session allowed now works in; none when it cannot be read.
     async fn profile_in_use(&self) -> Option<String>;
+
+    /// AGT-100D — the session just opened, unless another profile was chosen while it opened:
+    /// it is ended, and the agent asks again.
+    async fn in_profile_in_use(
+        &self,
+        granted: Granted,
+        connections: &AgentConnections,
+    ) -> Option<Granted> {
+        if self.profile_in_use().await.as_ref() == Some(&granted.profile_id) {
+            return Some(granted);
+        }
+        connections.end(granted.session_id);
+        None
+    }
 }
 
 #[async_trait::async_trait]
@@ -104,6 +118,10 @@ pub async fn serve_connection<S>(
                         granted = connections.ask_in_profile(&client, tools.profile_in_use()) => granted,
                         // The bridge left, or spoke out of turn, while the owner was asked.
                         _ = reading.fill_buf() => break,
+                    };
+                    let granted = match granted {
+                        Some(granted) => tools.in_profile_in_use(granted, &connections).await,
+                        None => None,
                     };
                     match granted {
                         Some(granted) => {
