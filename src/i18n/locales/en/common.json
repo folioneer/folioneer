@@ -1537,7 +1537,6 @@
     "ProfileHoldsArchivedAccounts": "This profile still holds archived accounts.",
     "DefaultProfileKept": "The default profile cannot be deleted.",
     "TransferAcrossProfiles": "A transfer links this account to an account of another profile: cancel the transfer first.",
-    "AccountOutsideProfileInUse": "This account belongs to another profile.",
     "FractionBeforeItsOperation": "A fraction is paid on or after its operation's date.",
     "FractionGroupAndOperation": "A fraction names a group or its operation, not both.",
     "FractionOperationNotFound": "This operation no longer exists.",

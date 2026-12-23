@@ -49,6 +49,10 @@ impl AccountDeletionUseCase {
     pub async fn delete_account(&self, account_id: &str) -> StdResult<(), AccountError> {
         // ACC-061 — asked before the unit of work, which holds the only connection that writes.
         self.account_service.ensure_not_archived(account_id).await?;
+        // An account that does not exist, or another profile's (PFL-051B): nothing to delete.
+        if self.account_service.get_by_id(account_id).await?.is_none() {
+            return Ok(());
+        }
         let mut unit = self.transactions.begin().await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "delete_account: unit of work not begun");
             AccountError::DatabaseError
@@ -364,9 +368,15 @@ mod tests {
     #[tokio::test]
     async fn get_summary_translates_repo_failure_to_database_error() {
         use crate::context::account::{
-            MockAccountRepository, MockHoldingRepository, MockTransactionRepository,
+            Account, MockAccountRepository, MockHoldingRepository, MockTransactionRepository,
         };
 
+        let mut mock_ar = MockAccountRepository::new();
+        mock_ar.expect_get_by_id().returning(|_| {
+            Account::new("Test".into(), String::new(), "EUR".into(), false)
+                .map(Some)
+                .map_err(Into::into)
+        });
         let mut mock_hr = MockHoldingRepository::new();
         mock_hr
             .expect_count_active_for_account()
@@ -376,7 +386,7 @@ mod tests {
             .expect_count_by_account()
             .returning(|_| Err(anyhow::anyhow!("simulated transaction-repo failure")));
         let svc = Arc::new(AccountService::new(
-            Box::new(MockAccountRepository::new()),
+            Box::new(mock_ar),
             Box::new(mock_hr),
             Box::new(mock_tr),
         ));

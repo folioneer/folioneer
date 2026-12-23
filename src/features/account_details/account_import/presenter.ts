@@ -239,9 +239,6 @@ export function accountImportErrorToI18n(error: CsvImportError | AccountImportEr
       return { key: "error.AccountNotFound" };
     case "ArchivedAccount":
       return archivedAccountToI18n(error);
-    // PFL-051A — the account is not in the profile in use.
-    case "AccountOutsideProfileInUse":
-      return { key: "error.AccountOutsideProfileInUse" };
     case "DatabaseError":
       return { key: "error.DatabaseError" };
     default:

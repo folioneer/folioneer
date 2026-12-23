@@ -385,12 +385,6 @@ pub enum AccountError {
     /// PFL-033 — a transfer links two accounts of one profile.
     #[error("A transfer cannot link two profiles")]
     TransferAcrossProfiles,
-    /// PFL-051A — an import goes into an account of the profile in use only.
-    #[error("Account {account_id} is not in the profile in use")]
-    AccountOutsideProfileInUse {
-        /// The account the import named.
-        account_id: String,
-    },
     /// Application-layer translation of any infrastructure failure from an
     /// account-side repository call. No `hint` payload on the wire; the full
     /// diagnostic chain is preserved server-side via `tracing::error!` at the

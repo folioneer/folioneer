@@ -14,7 +14,8 @@ mod infrastructure;
 
 #[cfg(feature = "app")]
 pub use api::*;
-pub use application::{spawn_within_profile, within_profile, ProfileService};
+pub(crate) use application::reaches_every_profile;
+pub use application::{across_profiles, spawn_within_profile, within_profile, ProfileService};
 #[cfg(test)]
 pub use domain::MockProfileRepository;
 pub use domain::{Profile, ProfileList, ProfileRepository, ProfileSummary, DEFAULT_PROFILE_ID};

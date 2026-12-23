@@ -19,6 +19,7 @@ use crate::context::account::{
 };
 use crate::context::asset::{Asset, AssetPrice, AssetServiceContract};
 use crate::context::currency::{CurrencyRate, CurrencyService};
+use crate::context::profile::across_profiles;
 use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
 use crate::shared::infrastructure::chosen_folder::{write_file, write_folder};
@@ -178,7 +179,7 @@ impl DataExportUseCase {
         {
             return Err(DataExportError::FolderUnavailable);
         }
-        let snapshot = self.read().await?;
+        let snapshot = across_profiles(self.read()).await?;
         let today = chrono::Local::now()
             .date_naive()
             .format("%Y-%m-%d")

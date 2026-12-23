@@ -122,13 +122,6 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
 
     setError(null);
 
-    // PFL-031 — a move is its own action, made first: the account and its whole history go to the
-    // profile, and a refused move leaves every other field unsaved.
-    if (profileChanged) {
-      const move = () => accountGateway.moveAccountToProfile(account.id, formData.profile_id);
-      if (!(await run("the move", move, told))) return;
-    }
-
     setIsSubmitting(true);
 
     const result = await updateAccount({
@@ -163,6 +156,13 @@ export function useEditAccountModal({ account, onClose }: UseEditAccountModalPro
       const change = () => accountGateway.setAccountCostBasisMethod(account.id, method);
       const failed = () => ({ key: "account.form_cost_basis_change_failed" });
       if (!(await run("the change of method", change, failed))) return;
+    }
+
+    // PFL-031 — a move is its own action, made last: once in another profile, the account is out
+    // of reach (PFL-051B). A refused move leaves the other changes saved.
+    if (profileChanged) {
+      const move = () => accountGateway.moveAccountToProfile(account.id, formData.profile_id);
+      if (!(await run("the move", move, told))) return;
     }
 
     onClose();

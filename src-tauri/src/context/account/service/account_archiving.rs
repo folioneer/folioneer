@@ -8,7 +8,7 @@ impl AccountService {
     /// ACC-060 / ACC-063A — archives an account holding no asset and no cash; one already
     /// archived changes nothing and signals nothing.
     pub async fn archive(&self, account_id: &str) -> Result<Account, AccountError> {
-        let account = load_account(&*self.account_repo, account_id).await?;
+        let account = self.loaded(account_id).await?;
         if account.archived {
             return Ok(account);
         }
@@ -29,7 +29,7 @@ impl AccountService {
     /// ACC-063 / ACC-063A — unarchives an account; one not archived changes nothing and
     /// signals nothing.
     pub async fn unarchive(&self, account_id: &str) -> Result<Account, AccountError> {
-        let account = load_account(&*self.account_repo, account_id).await?;
+        let account = self.loaded(account_id).await?;
         if !account.archived {
             return Ok(account);
         }
@@ -68,30 +68,6 @@ impl AccountService {
         }
         Ok(())
     }
-}
-
-/// ACC-061 — `load_account` to write in it: an archived account is refused.
-pub(super) async fn load_account_to_write(
-    repo: &dyn AccountRepository,
-    account_id: &str,
-) -> Result<Account, AccountError> {
-    let account = load_account(repo, account_id).await?;
-    account.ensure_not_archived()?;
-    Ok(account)
-}
-
-/// ACC-061A — both accounts of a transfer, loaded to write in them: the sending one is named
-/// when both are archived.
-pub(super) async fn load_transfer_ends(
-    repo: &dyn AccountRepository,
-    from_account_id: &str,
-    to_account_id: &str,
-) -> Result<(Account, Account), AccountError> {
-    let sending = load_account(repo, from_account_id).await?;
-    sending.ensure_not_archived_at(TransferEnd::Sending)?;
-    let receiving = load_account(repo, to_account_id).await?;
-    receiving.ensure_not_archived_at(TransferEnd::Receiving)?;
-    Ok((sending, receiving))
 }
 
 /// ACC-061A — the end of the transfer `transfer_id` the account is at.

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use crate::context::account::AccountServiceContract;
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::{CurrencyError, CurrencyService};
+use crate::context::profile::across_profiles;
 use crate::core::logger::BACKEND;
 use crate::use_cases::market_data::shared::scope::holding_fx_pairs;
 
@@ -36,11 +37,15 @@ impl RateHistoryBackfillUseCase {
     }
 
     /// Follows the pairs of active foreign holdings, then backfills dated daily rates
-    /// for every persisted pair from the earliest transaction date across all
-    /// accounts through today (FXR-111/112).
+    /// for every persisted pair from the earliest transaction date across every
+    /// profile's accounts (PFL-051C) through today (FXR-111/112).
     /// Returns the number of rate rows written; zero when there is nothing to
     /// anchor the range on (FXR-111).
     pub async fn backfill(&self) -> Result<u32, RateHistoryBackfillError> {
+        across_profiles(self.backfill_within_reach()).await
+    }
+
+    async fn backfill_within_reach(&self) -> Result<u32, RateHistoryBackfillError> {
         let accounts = self.account_service.get_all().await.map_err(|error| {
             tracing::error!(target: BACKEND, err = ?error, "rate backfill: account listing failed");
             RateHistoryBackfillError::DatabaseError

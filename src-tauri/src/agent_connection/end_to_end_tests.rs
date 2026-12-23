@@ -350,13 +350,13 @@ async fn agt_100_a_session_works_in_the_profile_in_use_when_allowed() {
         .await
         .expect("account");
     accounts
-        .move_to_profile(&mum.id, &parent)
-        .await
-        .expect("moved");
-    accounts
         .set_holder(&mum.id, Some("Mum".to_string()))
         .await
         .expect("holder");
+    accounts
+        .move_to_profile(&mum.id, &parent)
+        .await
+        .expect("moved");
     profiles.choose(&parent).await.expect("chosen");
     gate.allow(true).expect("allowed");
     let owner = owner_answers(&gate, true);

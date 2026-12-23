@@ -2322,7 +2322,7 @@ async fn pfl_051a_an_import_outside_the_profile_in_use_is_refused() {
         .read_import_file(&account_id, path(&file), &ReadingChoices::default())
         .await;
     assert!(
-        matches!(refused, Err(CsvImportError::Account(AccountError::AccountOutsideProfileInUse { account_id: refused_id })) if refused_id == account_id)
+        matches!(refused, Err(CsvImportError::Account(AccountError::AccountNotFound { account_id: refused_id })) if refused_id == account_id)
     );
 }
 

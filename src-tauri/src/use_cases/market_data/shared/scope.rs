@@ -168,6 +168,7 @@ pub async fn holding_fx_pairs(
     asset_service: &dyn AssetServiceContract,
     reference_currency: &str,
 ) -> Result<Vec<CurrencyPair>, HoldingPairsError> {
+    // The caller's reach: every profile's (PFL-051C).
     let accounts = account_service.get_all().await?;
     let mut asset_ids: HashSet<String> = HashSet::new();
     let mut inputs: Vec<(String, String)> = Vec::new();

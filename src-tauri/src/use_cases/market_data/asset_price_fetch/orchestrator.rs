@@ -1,6 +1,7 @@
 use crate::context::account::{AccountError, AccountServiceContract};
 use crate::context::asset::{AssetError, AssetServiceContract};
 use crate::context::currency::CurrencyService;
+use crate::context::profile::across_profiles;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -43,7 +44,7 @@ impl AssetPriceFetchUseCase {
 
     /// Runs the all-accounts fetch task:
     /// (a) acquire guard or return `FetchAlreadyRunning`;
-    /// (b) load all active holdings across all accounts;
+    /// (b) load the active holdings of every profile's accounts (PFL-051C);
     /// (c) filter system cash assets (MKT-116);
     /// (d) derive Yahoo symbols, keeping apart the assets with none (MKT-114);
     /// (e) if empty scope → `NoFetchableHoldings` (MKT-111);
@@ -60,21 +61,7 @@ impl AssetPriceFetchUseCase {
             .try_acquire()
             .ok_or(FetchPriceTask::FetchAlreadyRunning)?;
 
-        let accounts = self.account_service.get_all().await?;
-
-        let mut asset_ids: HashSet<String> = HashSet::new();
-        for account in &accounts {
-            let holdings = self
-                .account_service
-                .get_holdings_for_account(&account.id)
-                .await?;
-            for holding in holdings {
-                if holding.is_active() {
-                    asset_ids.insert(holding.asset_id);
-                }
-            }
-        }
-
+        let asset_ids = across_profiles(self.held_assets()).await?;
         let scope = self.build_scope(asset_ids).await?;
         if scope.is_empty() {
             return Err(FetchPriceTask::NoFetchableHoldings.into());
@@ -99,6 +86,25 @@ impl AssetPriceFetchUseCase {
             movement_capture,
         );
         Ok(())
+    }
+
+    /// The assets held within reach.
+    async fn held_assets(&self) -> Result<HashSet<String>, AccountError> {
+        let accounts = self.account_service.get_all().await?;
+
+        let mut asset_ids: HashSet<String> = HashSet::new();
+        for account in &accounts {
+            let holdings = self
+                .account_service
+                .get_holdings_for_account(&account.id)
+                .await?;
+            for holding in holdings {
+                if holding.is_active() {
+                    asset_ids.insert(holding.asset_id);
+                }
+            }
+        }
+        Ok(asset_ids)
     }
 
     /// Runs the per-account fetch task:
