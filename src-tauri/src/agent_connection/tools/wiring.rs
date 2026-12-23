@@ -14,6 +14,7 @@ impl AgentTools {
         currency_service: Arc<CurrencyService>,
         transactions: Arc<dyn TransactionManager>,
         fee_schedules: Arc<FeeScheduleService>,
+        holding_notes: Arc<HoldingNoteService>,
         connections: Arc<AgentConnections>,
     ) -> Self {
         Self {
@@ -62,7 +63,9 @@ impl AgentTools {
                 Arc::clone(&asset_service),
                 Arc::clone(&currency_service),
             )
-            .with_fee_schedules(fee_schedules),
+            .with_fee_schedules(fee_schedules)
+            // HNO-040 — the holdings an AI agent reads carry their notes, as the window's do.
+            .with_holding_notes(holding_notes),
             performance: GlobalPerformanceUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
@@ -74,12 +77,6 @@ impl AgentTools {
             connections,
             demo: None,
         }
-    }
-
-    /// HNO-040 — the holdings an AI agent reads carry their notes, as the window's do.
-    pub fn with_holding_notes(mut self, holding_notes: Arc<HoldingNoteService>) -> Self {
-        self.details = self.details.with_holding_notes(holding_notes);
-        self
     }
 
     /// MKT-235 — the holdings an AI agent reads set the splits that carry a split mark aside,

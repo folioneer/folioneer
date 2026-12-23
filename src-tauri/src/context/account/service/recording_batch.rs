@@ -56,14 +56,15 @@ impl AccountService {
     /// IMP-050 — `steps` judged on `account` as `Account::preview_recordings` judges them,
     /// every one taken applied to it, nothing written: `record_recordings_in` writes them.
     /// Without `add_deposits`, a purchase the cash cannot fund is refused as manual entry
-    /// refuses it (CSH-041).
+    /// refuses it (CSH-041). An archived account is refused (ACC-061).
     pub async fn prepare_recordings(
         &self,
         mut account: Account,
         steps: &[RecordingStep],
         add_deposits: bool,
     ) -> Result<PreparedRecordings, AccountError> {
-        info!(target: BACKEND, account_id = %account.id, steps = steps.len(), "prepare_recordings");
+        info!(target: BACKEND, account_id = %account.id, to_record = steps.len(), "prepare_recordings");
+        account.ensure_not_archived()?;
         let judgments = account.record_in_turn(steps, add_deposits);
         let followers = follow_transfers(&*self.account_repo, &mut [&mut account]).await?;
         Ok(PreparedRecordings {

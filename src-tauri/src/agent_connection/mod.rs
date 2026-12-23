@@ -35,4 +35,6 @@ mod cash_transfer_tests;
 #[cfg(all(test, any(unix, windows)))]
 mod end_to_end_tests;
 #[cfg(all(test, any(unix, windows)))]
+mod holding_note_tests;
+#[cfg(all(test, any(unix, windows)))]
 mod session_end_tests;

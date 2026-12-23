@@ -648,6 +648,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             format!("{:?}", $write.await.err())
         };
     }
+    let read_before = service.get_by_id(&old).await.unwrap().unwrap();
     let writes = [
         (
             "deposit",
@@ -776,6 +777,10 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             said!(details.remove_split_mark(&old, NOWHERE, split_day)),
         ),
         ("import", said!(service.account_to_record_in(&old))),
+        (
+            "import on an account read before",
+            said!(service.prepare_recordings(read_before, &[], false)),
+        ),
         (
             "edit",
             said!(service.update_classified(
