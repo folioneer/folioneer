@@ -1,7 +1,38 @@
 //! A cash transfer between two accounts: recorded, corrected and previewed as one (TRF-070 to
 //! TRF-075), by the window or by an agent.
 
-use super::*;
+use super::transfer::StagedTransfer;
+use super::transfer::TransferPreview;
+use super::{save_accounts_marked, AccountService};
+use crate::context::account::domain::{
+    converted_cost, Account, AgentRecording, Transaction, TransactionType,
+};
+use crate::context::account::error::{to_holding_tx_error, AccountError};
+use crate::core::logger::BACKEND;
+use jiff::civil::Date;
+use tracing::info;
+use uuid::Uuid;
+
+/// What a cash transfer is placed from (TRF-071), its rate resolved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CashTransferFigures {
+    /// The day of the transfer.
+    pub date: Date,
+    /// The amount sent, in the sending account's currency (micro-units).
+    pub amount: i64,
+    /// The rate from the sending account's currency to the receiving one's (micro-units);
+    /// one between accounts of one currency.
+    pub exchange_rate: i64,
+    /// The note both sides carry.
+    pub note: Option<String>,
+}
+
+impl CashTransferFigures {
+    /// TRF-072 — what the receiving account gets: the amount at the rate, rounded down.
+    pub fn received(&self) -> i64 {
+        converted_cost(self.amount, self.exchange_rate)
+    }
+}
 
 impl AccountService {
     /// TRF-070 to TRF-072A — records a cash transfer from one account to another: the

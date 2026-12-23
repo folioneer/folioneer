@@ -1,9 +1,16 @@
 //! Transactions of two accounts replaced with the transfer they were, in one write (AGT-090 to
 //! AGT-093).
 
+use super::transfer::StagedTransfer;
+use super::transfer::TransferPreview;
 use super::transfer::{stage_on, TransferFigures};
-use super::*;
+use super::{save_accounts_marked, AccountService};
+use crate::context::account::domain::{AgentRecording, Transaction, TransactionType};
+use crate::context::account::error::{to_holding_tx_error, AccountError};
+use crate::core::logger::BACKEND;
 use jiff::civil::Date;
+use tracing::info;
+use uuid::Uuid;
 
 impl AccountService {
     /// AGT-091 — both accounts with the transactions `replaced` taken out and a new transfer
@@ -167,3 +174,7 @@ impl AccountService {
         Ok(Some(staged.parts))
     }
 }
+
+#[cfg(test)]
+#[path = "transfer_replacement_tests.rs"]
+mod tests;

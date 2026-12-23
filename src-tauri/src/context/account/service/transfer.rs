@@ -1,9 +1,18 @@
 //! A transfer of an asset between two accounts: recorded, corrected, previewed and removed as
 //! one, and the costs that follow it (TRF-010 to TRF-062).
 
-use super::*;
-use crate::context::account::domain::{self, TransferEnd};
+use super::account_archiving::end_of;
+use super::{load_account, save_accounts, save_accounts_marked, AccountService};
+use crate::context::account::domain;
+use crate::context::account::domain::{
+    Account, AccountRepository, AgentRecording, Transaction, TransactionType, TransferEnd,
+    TransferView, WriteOffReason,
+};
+use crate::context::account::error::{to_holding_tx_error, AccountError};
+use crate::core::logger::BACKEND;
 use jiff::civil::Date;
+use tracing::info;
+use uuid::Uuid;
 
 /// What a transfer would make of its two accounts, nothing written (AGT-065A, AGT-072).
 #[derive(Debug, Clone)]

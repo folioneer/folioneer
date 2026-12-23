@@ -1,7 +1,11 @@
 //! A deposit into an account's cash and a withdrawal from it (CSH-022, CSH-032).
 
-use super::*;
+use super::{save_account, AccountService};
+use crate::context::account::domain::{RecordingOp, Transaction};
+use crate::context::account::error::AccountError;
+use crate::core::logger::BACKEND;
 use jiff::civil::Date;
+use tracing::info;
 
 impl AccountService {
     /// Records a Deposit (CSH-022) — cash inflow into the account.
@@ -48,3 +52,7 @@ impl AccountService {
         Ok(tx)
     }
 }
+
+#[cfg(test)]
+#[path = "cash_recording_tests.rs"]
+mod tests;

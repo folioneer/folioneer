@@ -20,6 +20,12 @@ context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, 
                      currency/, account_import/, profile/, fee_schedule/ (the recurring fee of a holding, its periods and
                      the cursor of those already charged) (gold layout: application/, domain/, infrastructure/) — each with
                      api.rs (its Tauri commands), error.rs, mod.rs (its public surface)
+context/account/     service.rs (what the service is built from, its saves and its events) and service/, one file
+                     for each part it serves: account_life, queries, trade, income, split, write_off, fraction,
+                     share_exchange, management_fee, account_fee, cash_recording, transfer, cash_transfer,
+                     transfer_replacement, correction, recording_batch, agent_marks, account_archiving,
+                     profile_access; beside it, holding_note_service.rs and split_mark_service.rs;
+                     domain/recording/ (one recording, and several tried in order on an account in memory)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
 use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds cash/ (deposit and withdrawal),
@@ -31,7 +37,7 @@ use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds 
                      (price movement, fetch scope, the chosen External provider, the fetch log and failures);
                      portfolio/ holds the accounts, assets and profiles created, chosen, read, archived and
                      deleted, the first steps, and shared/ (the account summaries);
-                     files/ holds the account import, the data export, the backup and its restore
+                     files/ holds the account import (which finds the rows the account already holds), the data export, the backup and its restore
 use_cases/shared/    what use cases share (Global Value, the cross-account performance, the entry by name and its lookup)
 core/                legacy shared bucket: db.rs, portfolio_copy.rs (the copy at each change of version),
                      portfolio_store.rs (the portfolio saved and replaced whole), portfolio_candidate.rs (what may

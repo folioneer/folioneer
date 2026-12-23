@@ -134,7 +134,7 @@ Read this when:
 
 **Pattern**: Aggregate methods raise typed domain errors that the application service consumes directly.
 
-**Practice**: Several aggregate methods (buy/sell/correct/cancel/open_holding) return `anyhow::Result` and box `AccountError` values. Service-layer bridges (`to_holding_tx_error`, `to_open_holding_error` in `context/account/service.rs`) downcast the `AccountError` out and translate the rest to `DatabaseError`.
+**Practice**: Several aggregate methods (buy/sell/correct/cancel/open_holding) return `anyhow::Result` and box `AccountError` values. Service-layer bridges (`to_holding_tx_error` in `context/account/error.rs`, `to_open_holding_error` in `context/account/service/trade.rs`) downcast the `AccountError` out and translate the rest to `DatabaseError`.
 
 **Trade**: Splitting these aggregate methods into typed factory + apply pairs (so they return `Result<_, AccountError>` directly) is a real refactor across the account BC. The error-enum collapse into a single flat `AccountError` is in place; this aggregate-method retrofit is the remaining step. The bridges are intentional until it happens.
 
