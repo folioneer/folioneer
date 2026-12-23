@@ -107,6 +107,7 @@ async fn application_with_accounts(
             assets,
             Arc::clone(&container.currency_service),
             Arc::clone(&container.transactions),
+            Arc::clone(&container.fee_schedules),
             connections,
         )),
     ));
@@ -150,6 +151,7 @@ async fn owner_on_bus(data_dir: &Path) -> OnBus {
             Arc::clone(&container.asset_service) as _,
             Arc::clone(&container.currency_service),
             Arc::clone(&container.transactions),
+            Arc::clone(&container.fee_schedules),
             connections,
         )),
     ));
@@ -888,6 +890,7 @@ pub(super) struct Workbench {
     pub(super) pool: sqlx::SqlitePool,
     /// The units of work of the window's account creation (ADR-006).
     transactions: Arc<dyn crate::shared::infrastructure::uow::TransactionManager>,
+    fee_schedules: Arc<crate::context::fee_schedule::FeeScheduleService>,
     /// The window's currency rates, which the owner types (FXR-025).
     currencies: Arc<crate::context::currency::CurrencyService>,
 }
@@ -910,6 +913,7 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
             Arc::clone(&assets),
             Arc::clone(&container.currency_service),
             Arc::clone(&container.transactions),
+            Arc::clone(&container.fee_schedules),
             Arc::clone(&connections),
         ),
         connections,
@@ -926,6 +930,7 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
             ),
         pool,
         transactions: container.transactions,
+        fee_schedules: container.fee_schedules,
         currencies: container.currency_service,
     }
 }
@@ -2129,7 +2134,8 @@ async fn agt_065_a_session_records_a_write_off() {
 // previewed.
 #[tokio::test]
 async fn agt_066_a_session_records_interest_and_a_management_fee() {
-    use crate::context::account::{generated_deduction_id, FeeFrequency, TransactionType};
+    use crate::context::account::TransactionType;
+    use crate::context::fee_schedule::{generated_deduction_id, FeeFrequency};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -2334,8 +2340,8 @@ async fn agt_066_a_session_records_interest_and_a_management_fee() {
     // one-off fee of March refused nothing, and once the generated fee is deleted, nothing
     // refuses April's.
     bench
-        .accounts
-        .create_fee_schedule(
+        .fee_schedules
+        .create(
             &account.id,
             fund.id.clone(),
             1_200_000,
@@ -2345,18 +2351,26 @@ async fn agt_066_a_session_records_interest_and_a_management_fee() {
         )
         .await
         .expect("schedule");
-    let generated = bench
+    let generated = generated_deduction_id(&account.id, &fund.id, day("2026-04-30"));
+    let mut deduction = bench
         .accounts
-        .record_generated_management_fee(
+        .prepare_generated_management_fee(
             &account.id,
             fund.id.clone(),
             day("2026-04-30"),
             1_200_000,
             12,
-            generated_deduction_id(&account.id, &fund.id, day("2026-04-30")),
+            generated.clone(),
         )
         .await
+        .expect("judged");
+    let mut unit = bench.transactions.begin().await.expect("unit");
+    bench
+        .accounts
+        .record_deduction_in(&mut unit, &mut deduction)
+        .await
         .expect("generated");
+    unit.commit().await.expect("committed");
     let refusal = call("record_management_fee", fee("2026-04-10"))
         .await
         .expect_err("refused");
@@ -2382,7 +2396,7 @@ async fn agt_066_a_session_records_interest_and_a_management_fee() {
         .expect("another one-off of March");
     bench
         .accounts
-        .cancel_transaction(&account.id, &generated.id)
+        .cancel_transaction(&account.id, &generated)
         .await
         .expect("deleted");
     call("record_management_fee", fee("2026-04-10"))
@@ -3288,6 +3302,7 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
     crate::use_cases::portfolio::account_deletion::AccountDeletionUseCase::new(
         Arc::clone(&bench.accounts) as _,
         Arc::clone(&bench.transactions),
+        Arc::clone(&bench.fee_schedules),
     )
     .delete_account(&account.id)
     .await
@@ -9794,6 +9809,7 @@ async fn dem_032_e1_a_call_is_refused_while_the_demo_is_open() {
         Arc::clone(&bench.assets) as _,
         Arc::clone(&bench.currencies),
         Arc::clone(&bench.transactions),
+        Arc::clone(&bench.fee_schedules),
         Arc::clone(&bench.connections),
     )
     .with_demo_switch(Arc::clone(&switch));

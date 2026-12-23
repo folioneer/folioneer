@@ -26,8 +26,7 @@ use day::day;
 use std::sync::Arc;
 
 use folioneer_lib::context::account::{
-    AccountService, FeeFrequency, SqliteAccountRepository, SqliteFeeCatchUpRepository,
-    SqliteFeeScheduleRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
+    AccountService, SqliteAccountRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
@@ -37,6 +36,7 @@ use folioneer_lib::context::asset::{
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
+use folioneer_lib::context::fee_schedule::FeeFrequency;
 use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::{Database, PortfolioStore, SideEffectEventBus};
 use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
@@ -50,6 +50,7 @@ use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use folioneer_lib::use_cases::shared::agents_connected::{AgentsConnected, AgentsKeptOut};
 use folioneer_lib::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
+use folioneer_lib::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
 use serde_json::{Map, Value};
 
 const EXPECTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/expected.json");
@@ -136,8 +137,6 @@ fn open_portfolio(pool: sqlx::SqlitePool, main_eur: String, growth_usd: String) 
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus))
-        .with_fee_schedule_repo(Box::new(SqliteFeeScheduleRepository::new(pool.clone())))
-        .with_fee_catch_up_repo(Box::new(SqliteFeeCatchUpRepository::new(pool.clone())))
         .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone()))),
     );
     let asset_service = Arc::new(AssetService::new(
@@ -161,7 +160,7 @@ fn open_portfolio(pool: sqlx::SqlitePool, main_eur: String, growth_usd: String) 
 }
 
 async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
-    let opened = open_portfolio(pool, String::new(), String::new());
+    let opened = open_portfolio(pool.clone(), String::new(), String::new());
     let (account_service, asset_service, currency_service) = (
         &opened.account_service,
         &opened.asset_service,
@@ -360,7 +359,13 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         )
         .await
         .expect("buy beta");
-    account_service
+    let services = folioneer_lib::shared::infrastructure::container::AppContainer::build(
+        pool.clone(),
+        None,
+        None,
+        None,
+    );
+    FeeScheduleUseCase::new(account_service.clone(), Arc::clone(&services.fee_schedules))
         .create_fee_schedule(
             &growth_usd,
             beta.clone(),
@@ -371,10 +376,14 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         )
         .await
         .expect("fee schedule");
-    FeeGenerationOrchestrator::new(account_service.clone())
-        .apply_due_fee_deductions()
-        .await
-        .expect("fee catch-up");
+    FeeGenerationOrchestrator::new(
+        account_service.clone(),
+        services.fee_schedules,
+        services.transactions,
+    )
+    .apply_due_fee_deductions()
+    .await
+    .expect("fee catch-up");
     account_service
         .sell_holding(
             &growth_usd,

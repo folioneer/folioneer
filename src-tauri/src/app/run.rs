@@ -50,6 +50,7 @@ use crate::use_cases::problem_report;
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
+use crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
@@ -183,6 +184,7 @@ pub fn run() {
                     currency_service,
                     transactions,
                     split_marks,
+                    fee_schedules,
                 } = AppContainer::build(
                     db.pool.clone(),
                     Some(providers.rate),
@@ -204,7 +206,8 @@ pub fn run() {
                     asset_service.clone(),
                     Arc::clone(&currency_service),
                 )
-                .with_split_marks(Arc::clone(&split_marks));
+                .with_split_marks(Arc::clone(&split_marks))
+                .with_fee_schedules(Arc::clone(&fee_schedules));
 
                 let account_summary_uc = AccountSummaryUseCase::new(
                     account_service.clone(),
@@ -237,6 +240,7 @@ pub fn run() {
                 let account_deletion_uc = AccountDeletionUseCase::new(
                     account_service.clone(),
                     Arc::clone(&transactions),
+                    Arc::clone(&fee_schedules),
                 )
                 .with_split_marks(Arc::clone(&split_marks));
 
@@ -253,8 +257,16 @@ pub fn run() {
                 // CSH-022 / CSH-032 — the deposit and the withdrawal.
                 let cash_uc = CashUseCase::new(account_service.clone(), asset_service.clone());
                 // FEE-020 — a one-off management fee.
-                let management_fee_uc =
-                    ManagementFeeUseCase::new(account_service.clone(), asset_service.clone());
+                let management_fee_uc = ManagementFeeUseCase::new(
+                    account_service.clone(),
+                    asset_service.clone(),
+                    Arc::clone(&fee_schedules),
+                );
+                // FEE-030 — the recurring schedule of a holding.
+                app_handle.manage(FeeScheduleUseCase::new(
+                    account_service.clone(),
+                    Arc::clone(&fee_schedules),
+                ));
 
                 // IMP-020 — the mappers are files of the user data.
                 let account_import_service = Arc::new(AccountImportService::new(
@@ -285,7 +297,11 @@ pub fn run() {
 
                 // FEE-040 — lazy catch-up generation across all active fee schedules,
                 // invoked by the frontend on app startup.
-                let fee_generation_uc = FeeGenerationOrchestrator::new(account_service.clone());
+                let fee_generation_uc = FeeGenerationOrchestrator::new(
+                    account_service.clone(),
+                    Arc::clone(&fee_schedules),
+                    Arc::clone(&transactions),
+                );
 
                 app_handle.manage(account_details_uc);
                 // PFL-055 — every profile's own figures.
@@ -418,6 +434,7 @@ pub fn run() {
                         asset_service.clone(),
                         Arc::clone(&currency_service),
                         Arc::clone(&transactions),
+                        fee_schedules,
                         agent_connections,
                     )
                     .with_split_marks(split_marks)

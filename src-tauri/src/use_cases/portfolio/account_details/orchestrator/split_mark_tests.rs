@@ -1,8 +1,7 @@
 use super::*;
 use crate::context::account::{
-    AccountService, SqliteAccountRepository, SqliteFeeScheduleRepository,
-    SqliteHoldingNoteRepository, SqliteHoldingRepository, SqliteSplitMarkRepository,
-    SqliteTransactionRepository,
+    AccountService, SqliteAccountRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
+    SqliteSplitMarkRepository, SqliteTransactionRepository,
 };
 use crate::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, DatedSplitFactor, SqliteAssetCategoryRepository,
@@ -52,7 +51,6 @@ async fn fixture() -> Fixture {
             Box::new(SqliteHoldingRepository::new(pool.clone())),
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
-        .with_fee_schedule_repo(Box::new(SqliteFeeScheduleRepository::new(pool.clone())))
         .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone()))),
     );
     let split_marks = Arc::new(SplitMarkService::new(Box::new(
@@ -381,6 +379,13 @@ async fn mkt_238_deleting_the_account_deletes_its_split_marks() {
     let deletion = AccountDeletionUseCase::new(
         f.accounts.clone(),
         Arc::new(SqliteTransactionManager::new(f.pool.clone())),
+        crate::shared::infrastructure::container::AppContainer::build(
+            f.pool.clone(),
+            None,
+            None,
+            None,
+        )
+        .fee_schedules,
     )
     .with_split_marks(Arc::clone(&f.split_marks));
 

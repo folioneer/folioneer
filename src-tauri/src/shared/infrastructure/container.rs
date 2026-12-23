@@ -9,9 +9,8 @@ use sqlx::{Pool, Sqlite};
 
 use crate::context::account::{
     AccountService, PortfolioCountrySource, ProfileSource, SplitMarkService,
-    SqliteAccountRepository, SqliteFeeCatchUpRepository, SqliteFeeScheduleRepository,
-    SqliteHoldingNoteRepository, SqliteHoldingRepository, SqliteSplitMarkRepository,
-    SqliteTransactionRepository,
+    SqliteAccountRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
+    SqliteSplitMarkRepository, SqliteTransactionRepository,
 };
 use crate::context::asset::{
     AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
@@ -19,6 +18,9 @@ use crate::context::asset::{
 use crate::context::currency::{
     CurrencyService, RateHistoryProvider, RateProvider, SqliteCurrencyPairRepository,
     SqliteCurrencyRateRepository, SqlitePortfolioSettingRepository,
+};
+use crate::context::fee_schedule::{
+    FeeScheduleService, SqliteFeeCatchUpRepository, SqliteFeeScheduleRepository,
 };
 use crate::context::profile::{ProfileError, ProfileService, SqliteProfileRepository};
 use crate::core::SideEffectEventBus;
@@ -32,8 +34,7 @@ use crate::core::SideEffectEventBus;
 /// rate-history provider. Use-case construction stays at the call sites,
 /// consuming these fields.
 pub struct AppContainer {
-    /// Account management service (accounts, holdings, transactions, fee
-    /// schedules, holding notes).
+    /// Account management service (accounts, holdings, transactions, holding notes).
     pub account_service: Arc<AccountService>,
     /// The profiles and the one in use (PFL).
     pub profile_service: Arc<ProfileService>,
@@ -45,6 +46,8 @@ pub struct AppContainer {
     pub transactions: Arc<dyn TransactionManager>,
     /// The split marks of the accounts' reported splits (MKT-235).
     pub split_marks: Arc<SplitMarkService>,
+    /// The recurring fee schedules of the holdings (FEE-030).
+    pub fee_schedules: Arc<FeeScheduleService>,
 }
 
 impl AppContainer {
@@ -71,13 +74,16 @@ impl AppContainer {
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         );
 
+        let mut fee_schedules = FeeScheduleService::new(
+            Box::new(SqliteFeeScheduleRepository::new(pool.clone())),
+            Box::new(SqliteFeeCatchUpRepository::new(pool.clone())),
+        );
+
         let mut account_service = AccountService::new(
             Box::new(SqliteAccountRepository::new(pool.clone())),
             Box::new(SqliteHoldingRepository::new(pool.clone())),
             Box::new(SqliteTransactionRepository::new(pool.clone())),
         )
-        .with_fee_schedule_repo(Box::new(SqliteFeeScheduleRepository::new(pool.clone())))
-        .with_fee_catch_up_repo(Box::new(SqliteFeeCatchUpRepository::new(pool.clone())))
         .with_holding_note_repo(Box::new(SqliteHoldingNoteRepository::new(pool.clone())));
 
         let mut currency_service = CurrencyService::new(
@@ -95,6 +101,7 @@ impl AppContainer {
             profile_service = profile_service.with_event_bus(Arc::clone(event_bus));
             asset_service = asset_service.with_event_bus(Arc::clone(event_bus));
             account_service = account_service.with_event_bus(Arc::clone(event_bus));
+            fee_schedules = fee_schedules.with_event_bus(Arc::clone(event_bus));
             currency_service = currency_service.with_event_bus(Arc::clone(event_bus));
         }
         if let Some(rate_provider) = rate_provider {
@@ -121,6 +128,7 @@ impl AppContainer {
             currency_service,
             transactions,
             split_marks,
+            fee_schedules: Arc::new(fee_schedules),
         }
     }
 
@@ -205,7 +213,7 @@ mod tests {
         assert!(accounts.is_empty());
     }
 
-    // App shape: the event bus must be cloned into each of the four services.
+    // App shape: the event bus must be cloned into each of the five services.
     #[tokio::test]
     async fn build_attaches_event_bus_to_every_service() {
         let pool = make_pool().await;
@@ -218,7 +226,7 @@ mod tests {
             Some(Arc::clone(&event_bus)),
         );
 
-        // One clone per service (asset, account, currency, profile) plus this handle.
-        assert_eq!(Arc::strong_count(&event_bus), 5);
+        // One clone per service (asset, account, currency, profile, fee schedule) plus this handle.
+        assert_eq!(Arc::strong_count(&event_bus), 6);
     }
 }

@@ -4,7 +4,7 @@
 use super::domain::date_entered;
 use super::domain::{
     all_wrappers, countries_by_code, country_offers, generic_wrapper_ids, Account, CostBasisMethod,
-    FeeFrequency, FeeSchedule, HoldingNote, PeriodFeeRate, ThresholdDirection, Wrapper,
+    HoldingNote, ThresholdDirection, Wrapper,
 };
 use crate::context::account::{
     AccountError, AccountJournal, HoldingLots, HoldingSnapshotView, ImpliedCostBasis,
@@ -247,125 +247,6 @@ pub async fn get_account_journal(
             .get_account_journal(&account_id, &filter)
             .await
     })
-}
-
-// =============================================================================
-// Management Fee Schedule — DTOs + commands (FEE-030/060/062)
-// =============================================================================
-
-/// Parameters for creating a recurring fee schedule (FEE-030).
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
-pub struct CreateFeeScheduleDTO {
-    /// Account the schedule applies to.
-    pub account_id: String,
-    /// The charged asset.
-    pub asset_id: String,
-    /// Annual fee rate in micro-percent (1% = 1_000_000), strictly positive and < 100% (FEE-032).
-    pub annual_rate_percent_micros: i64,
-    /// Deduction cadence (FEE-034).
-    pub frequency: FeeFrequency,
-    /// First business date deductions are generated from (YYYY-MM-DD, FEE-032).
-    pub start_date: String,
-    /// Optional date after which no further deductions are generated (FEE-045).
-    pub end_date: Option<String>,
-}
-
-/// Parameters for editing a fee schedule (FEE-060/061). `frequency` and
-/// `start_date` are intentionally absent — they are immutable after creation.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
-pub struct UpdateFeeScheduleDTO {
-    /// Account the schedule applies to.
-    pub account_id: String,
-    /// The charged asset (identifies the schedule together with `account_id`).
-    pub asset_id: String,
-    /// New annual fee rate in micro-percent (FEE-032).
-    pub annual_rate_percent_micros: i64,
-    /// New optional end date (FEE-045).
-    pub end_date: Option<String>,
-    /// Whether the schedule is active; `false` pauses generation (FEE-061).
-    pub active: bool,
-}
-
-/// Creates a recurring management fee schedule for an (account, asset) pair (FEE-030).
-#[tauri::command]
-#[specta::specta]
-pub async fn create_fee_schedule(
-    state: State<'_, AppState>,
-    dto: CreateFeeScheduleDTO,
-) -> Result<FeeSchedule, AccountError> {
-    state
-        .account_service
-        .create_fee_schedule(
-            &dto.account_id,
-            dto.asset_id,
-            dto.annual_rate_percent_micros,
-            dto.frequency,
-            date_entered(&dto.start_date)?,
-            dto.end_date.as_deref().map(date_entered).transpose()?,
-        )
-        .await
-}
-
-/// Edits an existing fee schedule's rate, end date, and active flag (FEE-060/061).
-#[tauri::command]
-#[specta::specta]
-pub async fn update_fee_schedule(
-    state: State<'_, AppState>,
-    dto: UpdateFeeScheduleDTO,
-) -> Result<FeeSchedule, AccountError> {
-    state
-        .account_service
-        .update_fee_schedule(
-            &dto.account_id,
-            &dto.asset_id,
-            dto.annual_rate_percent_micros,
-            dto.end_date.as_deref().map(date_entered).transpose()?,
-            dto.active,
-            crate::shared::domain::iso_date::today(),
-        )
-        .await
-}
-
-/// Deletes the fee schedule for an (account, asset) pair (FEE-062, silent if absent).
-#[tauri::command]
-#[specta::specta]
-pub async fn delete_fee_schedule(
-    state: State<'_, AppState>,
-    account_id: String,
-    asset_id: String,
-) -> Result<(), AccountError> {
-    state
-        .account_service
-        .delete_fee_schedule(&account_id, &asset_id)
-        .await
-}
-
-/// Returns the fee schedule for an (account, asset) pair, or `None` (FEE-030).
-#[tauri::command]
-#[specta::specta]
-pub async fn get_fee_schedule(
-    state: State<'_, AppState>,
-    switch: State<'_, Arc<PortfolioSwitch>>,
-    account_id: String,
-    asset_id: String,
-) -> Result<Option<FeeSchedule>, AccountError> {
-    crate::in_portfolio!(switch, state, app_state, |state| {
-        state
-            .account_service
-            .get_fee_schedule(&account_id, &asset_id)
-            .await
-    })
-}
-
-/// Reads what an annual rate takes each period at a frequency, and whether it is unusually
-/// low for an annual rate (FEE-035, FEE-036). Writes nothing and reads no portfolio.
-#[tauri::command]
-#[specta::specta]
-pub fn get_period_fee_rate(
-    annual_rate_percent_micros: i64,
-    frequency: FeeFrequency,
-) -> Result<PeriodFeeRate, AccountError> {
-    PeriodFeeRate::of(annual_rate_percent_micros, frequency)
 }
 
 // =============================================================================

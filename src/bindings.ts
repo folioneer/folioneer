@@ -466,7 +466,7 @@ async getHoldingSnapshotAsOf(accountId: string, assetId: string, date: string) :
 /**
  * Creates a recurring management fee schedule for an (account, asset) pair (FEE-030).
  */
-async createFeeSchedule(dto: CreateFeeScheduleDTO) : Promise<Result<FeeSchedule, AccountError>> {
+async createFeeSchedule(dto: CreateFeeScheduleDTO) : Promise<Result<FeeSchedule, FeeScheduleCommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("create_fee_schedule", { dto }) };
 } catch (e) {
@@ -477,7 +477,7 @@ async createFeeSchedule(dto: CreateFeeScheduleDTO) : Promise<Result<FeeSchedule,
 /**
  * Edits an existing fee schedule's rate, end date, and active flag (FEE-060/061).
  */
-async updateFeeSchedule(dto: UpdateFeeScheduleDTO) : Promise<Result<FeeSchedule, AccountError>> {
+async updateFeeSchedule(dto: UpdateFeeScheduleDTO) : Promise<Result<FeeSchedule, FeeScheduleCommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_fee_schedule", { dto }) };
 } catch (e) {
@@ -488,7 +488,7 @@ async updateFeeSchedule(dto: UpdateFeeScheduleDTO) : Promise<Result<FeeSchedule,
 /**
  * Deletes the fee schedule for an (account, asset) pair (FEE-062, silent if absent).
  */
-async deleteFeeSchedule(accountId: string, assetId: string) : Promise<Result<null, AccountError>> {
+async deleteFeeSchedule(accountId: string, assetId: string) : Promise<Result<null, FeeScheduleCommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_fee_schedule", { accountId, assetId }) };
 } catch (e) {
@@ -499,7 +499,7 @@ async deleteFeeSchedule(accountId: string, assetId: string) : Promise<Result<nul
 /**
  * Returns the fee schedule for an (account, asset) pair, or `None` (FEE-030).
  */
-async getFeeSchedule(accountId: string, assetId: string) : Promise<Result<FeeSchedule | null, AccountError>> {
+async getFeeSchedule(accountId: string, assetId: string) : Promise<Result<FeeSchedule | null, FeeScheduleCommandError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_fee_schedule", { accountId, assetId }) };
 } catch (e) {
@@ -511,7 +511,7 @@ async getFeeSchedule(accountId: string, assetId: string) : Promise<Result<FeeSch
  * Reads what an annual rate takes each period at a frequency, and whether it is unusually
  * low for an annual rate (FEE-035, FEE-036). Writes nothing and reads no portfolio.
  */
-async getPeriodFeeRate(annualRatePercentMicros: number, frequency: FeeFrequency) : Promise<Result<PeriodFeeRate, AccountError>> {
+async getPeriodFeeRate(annualRatePercentMicros: number, frequency: FeeFrequency) : Promise<Result<PeriodFeeRate, FeeScheduleError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_period_fee_rate", { annualRatePercentMicros, frequency }) };
 } catch (e) {
@@ -2353,26 +2353,6 @@ export type AccountError =
  * Exactly one of percent / quantity must be provided when recording interest (INT-021).
  */
 { code: "InterestAmountInvalid" } | 
-/**
- * The annual rate is zero or negative (FEE-032).
- */
-{ code: "RateNotPositive" } | 
-/**
- * The annual rate is at or above 100% (FEE-032).
- */
-{ code: "RateAboveHundred" } | 
-/**
- * The schedule end_date is not strictly after start_date (FEE-032).
- */
-{ code: "EndBeforeStart" } | 
-/**
- * A fee schedule for this (account, asset) pair already exists (FEE-031).
- */
-{ code: "ScheduleAlreadyExists" } | 
-/**
- * No fee schedule found for the given (account, asset) pair (FEE-060).
- */
-{ code: "ScheduleNotFound" } | 
 /**
  * The % management-fee mechanism is disabled on this account (FEE-077).
  */
@@ -4644,14 +4624,18 @@ export type FeeFrequency =
 /**
  * Use-case composite for the **apply_due_fee_deductions** failure surface (FEE-040+).
  * 
- * Wraps account-BC failures that may surface during batch fee deduction
- * (e.g. `DatabaseError` when loading schedules or saving transactions).
+ * Wraps the failures of the account and of the fee schedules that may surface during batch
+ * fee deduction (e.g. `DatabaseError` when loading schedules or saving transactions).
  */
 export type FeeGenerationError = 
 /**
  * Account-BC rejection (lookup, infra, transaction validation).
  */
-AccountError
+AccountError | 
+/**
+ * The schedules could not be read, or a cursor not saved.
+ */
+FeeScheduleError
 /**
  * A recurring management fee schedule for an (account, asset) pair (FEE-030).
  * 
@@ -4697,6 +4681,47 @@ active: boolean;
  * `FeeCatchUpPosition`; never written through the schedule itself.
  */
 last_applied_period: string | null }
+/**
+ * Use-case composite for the fee schedule's commands: what the account refuses, then what the
+ * schedule does.
+ */
+export type FeeScheduleCommandError = 
+/**
+ * The account's rejection: unknown, archived, its management fees disabled, a date.
+ */
+AccountError | 
+/**
+ * The schedule's rejection: its rate, its dates, one that exists or that is missing.
+ */
+FeeScheduleError
+/**
+ * The fee schedule context's errors; each serializes as `{ "code": "VariantName" }`.
+ */
+export type FeeScheduleError = 
+/**
+ * The annual rate is zero or negative (FEE-032).
+ */
+{ code: "RateNotPositive" } | 
+/**
+ * The annual rate is at or above 100% (FEE-032).
+ */
+{ code: "RateAboveHundred" } | 
+/**
+ * The schedule end_date is not strictly after start_date (FEE-032).
+ */
+{ code: "EndBeforeStart" } | 
+/**
+ * A fee schedule for this (account, asset) pair already exists (FEE-031).
+ */
+{ code: "ScheduleAlreadyExists" } | 
+/**
+ * No fee schedule found for the given (account, asset) pair (FEE-060).
+ */
+{ code: "ScheduleNotFound" } | 
+/**
+ * A repository failure; the cause is logged, never sent.
+ */
+{ code: "DatabaseError" }
 /**
  * Wire-facing error composite for `fetch_account_asset_prices` (MKT-113, MKT-111, MKT-132).
  * 

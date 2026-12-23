@@ -263,11 +263,6 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         | AccountError::NegativeQuantity
         | AccountError::NegativeAveragePrice
         | AccountError::TransactionNotFound
-        | AccountError::RateNotPositive
-        | AccountError::RateAboveHundred
-        | AccountError::EndBeforeStart
-        | AccountError::ScheduleAlreadyExists
-        | AccountError::ScheduleNotFound
         | AccountError::NoteTextEmpty
         | AccountError::NoteTextTooLong
         | AccountError::ThresholdNotPositive

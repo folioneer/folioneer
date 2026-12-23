@@ -2,8 +2,8 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::{Pool, Sqlite};
 
-use super::date_in_row;
-use crate::context::account::domain::{FeeCatchUpPosition, FeeCatchUpRepository};
+use super::StoredDate;
+use crate::context::fee_schedule::domain::{FeeCatchUpPosition, FeeCatchUpRepository};
 use crate::shared::domain::iso_date::iso_text;
 use crate::shared::infrastructure::uow::{begin_write, UnitOfWork};
 
@@ -21,7 +21,7 @@ impl TryFrom<FeeCatchUpPositionRow> for FeeCatchUpPosition {
         Ok(FeeCatchUpPosition {
             account_id: row.account_id,
             asset_id: row.asset_id,
-            last_applied_period: date_in_row(&row.last_applied_period)?,
+            last_applied_period: StoredDate(row.last_applied_period).day()?,
         })
     }
 }
@@ -40,7 +40,7 @@ impl SqliteFeeCatchUpRepository {
 }
 
 /// Moves the stored cursor to `incoming` on `executor`, never backwards (FEE-043).
-pub(super) async fn upsert_position<'e>(
+async fn upsert_position<'e>(
     executor: impl sqlx::Executor<'e, Database = Sqlite>,
     incoming: &FeeCatchUpPosition,
 ) -> Result<FeeCatchUpPosition> {
@@ -106,6 +106,11 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
             .await
             .context("commit upsert fee catch-up position")?;
         Ok(stored)
+    }
+
+    async fn upsert_in(&self, unit: &mut UnitOfWork, incoming: FeeCatchUpPosition) -> Result<()> {
+        upsert_position(unit.connection(), &incoming).await?;
+        Ok(())
     }
 
     async fn delete_by_account_asset(&self, account_id: &str, asset_id: &str) -> Result<()> {

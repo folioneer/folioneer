@@ -1,9 +1,9 @@
 use super::error::FeeGenerationError;
-use crate::context::account::{
-    generated_deduction_id, AccountError, AccountServiceContract, FeeSchedule,
-};
+use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::fee_schedule::{generated_deduction_id, FeeSchedule, FeeScheduleService};
 use crate::context::profile::across_profiles;
 use crate::core::logger::BACKEND;
+use crate::shared::infrastructure::uow::TransactionManager;
 use jiff::civil::Date;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,18 +12,27 @@ use std::sync::Arc;
 /// (FEE-040 — lazy catch-up generation).
 pub struct FeeGenerationOrchestrator {
     account_service: Arc<dyn AccountServiceContract>,
+    fee_schedules: Arc<FeeScheduleService>,
+    transactions: Arc<dyn TransactionManager>,
 }
 
 impl FeeGenerationOrchestrator {
     /// Creates a new orchestrator.
-    pub fn new(account_service: Arc<dyn AccountServiceContract>) -> Self {
-        Self { account_service }
+    pub fn new(
+        account_service: Arc<dyn AccountServiceContract>,
+        fee_schedules: Arc<FeeScheduleService>,
+        transactions: Arc<dyn TransactionManager>,
+    ) -> Self {
+        Self {
+            account_service,
+            fee_schedules,
+            transactions,
+        }
     }
 
     /// Applies all due management fee deductions across every active fee schedule
-    /// (FEE-040/041/042/043/044/045/047). Each due period is recorded through
-    /// `AccountService::record_generated_management_fee`, which gives the sequential
-    /// per-period reduction and the oversell guard.
+    /// (FEE-040/041/042/043/044/045/047). The account judges each due period in turn, which
+    /// gives the sequential per-period reduction and the oversell guard.
     pub async fn apply_due_fee_deductions(&self) -> Result<(), FeeGenerationError> {
         // PFL-051C — every profile's schedules.
         across_profiles(self.apply_due_within_reach()).await
@@ -31,7 +40,7 @@ impl FeeGenerationOrchestrator {
 
     async fn apply_due_within_reach(&self) -> Result<(), FeeGenerationError> {
         let today = crate::shared::domain::iso_date::today();
-        let schedules = self.account_service.list_active_fee_schedules().await?;
+        let schedules = self.fee_schedules.active().await?;
         // FEE-078 / ACC-062 — schedules of archived accounts, and of accounts with
         // management fees disabled, are paused: skipped without advancing the cursor, so re-enabling
         // backfills the paused periods on the next run. Each account is loaded
@@ -83,7 +92,7 @@ impl FeeGenerationOrchestrator {
         };
         // The last period skipped since the last deduction, which carried the cursor.
         let mut last_skipped: Option<Date> = None;
-        let mut failure: Option<AccountError> = None;
+        let mut failure: Option<FeeGenerationError> = None;
         // FEE-040 — only completed periods (boundary ≤ today, never future-dated).
         while boundary <= today {
             // FEE-045 — stop once the period boundary passes end_date.
@@ -96,24 +105,12 @@ impl FeeGenerationOrchestrator {
                 .last_applied_period
                 .is_none_or(|cursor| boundary > cursor);
             if boundary >= start && after_cursor {
-                let deduction_id =
-                    generated_deduction_id(&schedule.account_id, &schedule.asset_id, boundary);
-                let result = self
-                    .account_service
-                    .record_generated_management_fee(
-                        &schedule.account_id,
-                        schedule.asset_id.clone(),
-                        boundary,
-                        schedule.annual_rate_percent_micros,
-                        schedule.frequency.periods_per_year(),
-                        deduction_id,
-                    )
-                    .await;
+                let result = self.generate(schedule, boundary).await;
                 let generated = result.is_ok();
                 match result {
-                    Ok(_) => {}
+                    Ok(()) => {}
                     // FEE-070 — nothing is held, or the removal rounds to nothing: skip.
-                    Err(AccountError::QuantityNotPositive) => {
+                    Err(FeeGenerationError::Account(AccountError::QuantityNotPositive)) => {
                         tracing::info!(
                             target: BACKEND,
                             account_id = %schedule.account_id,
@@ -123,7 +120,7 @@ impl FeeGenerationOrchestrator {
                         );
                     }
                     // FEE-044/047 — a backfilled deduction that would oversell: skip.
-                    Err(AccountError::CascadingOversell) => {
+                    Err(FeeGenerationError::Account(AccountError::CascadingOversell)) => {
                         tracing::info!(
                             target: BACKEND,
                             account_id = %schedule.account_id,
@@ -134,8 +131,11 @@ impl FeeGenerationOrchestrator {
                     }
                     // FEE-049 — the deduction could not be saved: the schedule stops
                     // here, and this period is generated at the next run.
-                    Err(AccountError::DatabaseError) => {
-                        failure = Some(AccountError::DatabaseError);
+                    Err(
+                        unsaved @ (FeeGenerationError::Account(AccountError::DatabaseError)
+                        | FeeGenerationError::FeeSchedule(_)),
+                    ) => {
+                        failure = Some(unsaved);
                         break;
                     }
                     // FEE-047 — any other refusal of the rules (a date they do not
@@ -163,12 +163,54 @@ impl FeeGenerationOrchestrator {
         }
 
         if let Some(last) = last_skipped {
-            self.account_service
-                .advance_fee_schedule_cursor(&schedule.account_id, &schedule.asset_id, last)
+            self.fee_schedules
+                .advance_cursor(&schedule.account_id, &schedule.asset_id, last)
                 .await?;
         }
         // FEE-049 — the cursor stands at the last period generated before the failure.
-        failure.map_or(Ok(()), |error| Err(error.into()))
+        failure.map_or(Ok(()), Err)
+    }
+
+    /// FEE-043 — the deduction of the period ending on `boundary` and the cursor that passes
+    /// it, written together or not at all.
+    async fn generate(
+        &self,
+        schedule: &FeeSchedule,
+        boundary: Date,
+    ) -> Result<(), FeeGenerationError> {
+        let (account_id, asset_id) = (&schedule.account_id, &schedule.asset_id);
+        let unit_failed = |step: &'static str| {
+            move |e: anyhow::Error| {
+                tracing::error!(target: BACKEND, step = %step, err = ?e, "fee generation: unit of work");
+                AccountError::DatabaseError
+            }
+        };
+        // Judged before the unit of work, which holds the only connection that writes.
+        let mut deduction = self
+            .account_service
+            .prepare_generated_management_fee(
+                account_id,
+                asset_id.clone(),
+                boundary,
+                schedule.annual_rate_percent_micros,
+                schedule.frequency.periods_per_year(),
+                generated_deduction_id(account_id, asset_id, boundary),
+            )
+            .await?;
+        let mut unit = self
+            .transactions
+            .begin()
+            .await
+            .map_err(unit_failed("begin"))?;
+        self.account_service
+            .record_deduction_in(&mut unit, &mut deduction)
+            .await?;
+        self.fee_schedules
+            .advance_cursor_in(&mut unit, account_id, asset_id, boundary)
+            .await?;
+        unit.commit().await.map_err(unit_failed("commit"))?;
+        self.account_service.notify_transaction_updated();
+        Ok(())
     }
 }
 

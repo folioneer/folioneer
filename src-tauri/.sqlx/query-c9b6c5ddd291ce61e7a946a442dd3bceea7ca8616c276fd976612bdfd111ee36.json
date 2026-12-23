@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency, s.start_date, s.end_date, s.active,\n                      p.last_applied_period AS \"last_applied_period?: String\"\n               FROM fee_schedules s\n               LEFT JOIN fee_catch_up_positions p ON p.account_id = s.account_id AND p.asset_id = s.asset_id\n               WHERE s.account_id = ? AND s.asset_id = ?",
+  "query": "SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency,\n                      s.start_date AS \"start_date: StoredDate\", s.end_date AS \"end_date: StoredDate\", s.active,\n                      p.last_applied_period AS \"last_applied_period?: StoredDate\"\n               FROM fee_schedules s\n               LEFT JOIN fee_catch_up_positions p ON p.account_id = s.account_id AND p.asset_id = s.asset_id\n               WHERE s.active = 1",
   "describe": {
     "columns": [
       {
@@ -59,7 +59,7 @@
         }
       },
       {
-        "name": "start_date",
+        "name": "start_date: StoredDate",
         "ordinal": 5,
         "type_info": "Text",
         "origin": {
@@ -70,7 +70,7 @@
         }
       },
       {
-        "name": "end_date",
+        "name": "end_date: StoredDate",
         "ordinal": 6,
         "type_info": "Text",
         "origin": {
@@ -92,7 +92,7 @@
         }
       },
       {
-        "name": "last_applied_period?: String",
+        "name": "last_applied_period?: StoredDate",
         "ordinal": 8,
         "type_info": "Text",
         "origin": {
@@ -104,7 +104,7 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 0
     },
     "nullable": [
       false,
@@ -118,5 +118,5 @@
       true
     ]
   },
-  "hash": "7a8b08623d92f3ca63a9ab30334bd6198af297097495ef5ed998c3f79fc31568"
+  "hash": "c9b6c5ddd291ce61e7a946a442dd3bceea7ca8616c276fd976612bdfd111ee36"
 }

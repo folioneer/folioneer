@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::context::account::SplitMarkService;
+use crate::context::fee_schedule::FeeScheduleService;
 use crate::use_cases::shared::by_name::PortfolioNames;
 
 impl AgentTools {
@@ -12,6 +13,7 @@ impl AgentTools {
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
         transactions: Arc<dyn TransactionManager>,
+        fee_schedules: Arc<FeeScheduleService>,
         connections: Arc<AgentConnections>,
     ) -> Self {
         Self {
@@ -38,6 +40,7 @@ impl AgentTools {
             management_fee: Arc::new(ManagementFeeUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
+                Arc::clone(&fee_schedules),
             )),
             transfer: Arc::new(TransferUseCase::new(
                 Arc::clone(&account_service),
@@ -58,7 +61,8 @@ impl AgentTools {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
                 Arc::clone(&currency_service),
-            ),
+            )
+            .with_fee_schedules(fee_schedules),
             performance: GlobalPerformanceUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

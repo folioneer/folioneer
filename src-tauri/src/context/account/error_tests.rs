@@ -192,26 +192,6 @@ fn each_variant_emits_a_code() {
         json!({ "code": "InterestAmountInvalid" })
     );
     assert_eq!(
-        to_value(AccountError::RateNotPositive).unwrap(),
-        json!({ "code": "RateNotPositive" })
-    );
-    assert_eq!(
-        to_value(AccountError::RateAboveHundred).unwrap(),
-        json!({ "code": "RateAboveHundred" })
-    );
-    assert_eq!(
-        to_value(AccountError::EndBeforeStart).unwrap(),
-        json!({ "code": "EndBeforeStart" })
-    );
-    assert_eq!(
-        to_value(AccountError::ScheduleAlreadyExists).unwrap(),
-        json!({ "code": "ScheduleAlreadyExists" })
-    );
-    assert_eq!(
-        to_value(AccountError::ScheduleNotFound).unwrap(),
-        json!({ "code": "ScheduleNotFound" })
-    );
-    assert_eq!(
         to_value(AccountError::ManagementFeesDisabled).unwrap(),
         json!({ "code": "ManagementFeesDisabled" })
     );

@@ -298,22 +298,6 @@ pub enum AccountError {
     #[error("Provide exactly one of percentage or quantity")]
     InterestAmountInvalid,
 
-    // --- FeeSchedule validation (FEE-032) ---
-    /// The annual rate is zero or negative (FEE-032).
-    #[error("Annual rate must be strictly positive")]
-    RateNotPositive,
-    /// The annual rate is at or above 100% (FEE-032).
-    #[error("Annual rate must be below 100%")]
-    RateAboveHundred,
-    /// The schedule end_date is not strictly after start_date (FEE-032).
-    #[error("End date must be after start date")]
-    EndBeforeStart,
-    /// A fee schedule for this (account, asset) pair already exists (FEE-031).
-    #[error("A fee schedule for this account and asset already exists")]
-    ScheduleAlreadyExists,
-    /// No fee schedule found for the given (account, asset) pair (FEE-060).
-    #[error("Fee schedule not found")]
-    ScheduleNotFound,
     /// The % management-fee mechanism is disabled on this account (FEE-077).
     #[error("Management fees are disabled on this account")]
     ManagementFeesDisabled,

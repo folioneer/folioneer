@@ -2,7 +2,7 @@
 //! rate (FEE-035, FEE-036).
 
 use super::fee_schedule::{check_annual_rate, FeeFrequency};
-use crate::context::account::error::AccountError;
+use crate::context::fee_schedule::error::FeeScheduleError;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -30,7 +30,7 @@ impl PeriodFeeRate {
     pub fn of(
         annual_rate_percent_micros: i64,
         frequency: FeeFrequency,
-    ) -> Result<Self, AccountError> {
+    ) -> Result<Self, FeeScheduleError> {
         check_annual_rate(annual_rate_percent_micros)?;
         let periods = frequency.periods_per_year();
         let unusually_low = annual_rate_percent_micros < UNUSUALLY_LOW_BELOW_PERCENT_MICROS;

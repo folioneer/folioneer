@@ -16,7 +16,7 @@
 ### Account CRUD
 
 > ACC-061, ACC-061A, ACC-061B: every command below that writes in an account — its transactions,
-> transfers, notes, fee schedules, split marks, edition, move to another profile or deletion —
+> transfers, notes, split marks, edition, move to another profile or deletion —
 > also answers `ArchivedAccount { account_id, account_name, transfer_end }` when the account, or
 > one a transfer would reach, is archived, before any other refusal the core's rules make. So do
 > the `preview_*` commands, as the recording would (the previews of a free-shares grant and of a
@@ -258,12 +258,8 @@
 > without writing, FEE-029), the cost basis
 > is unchanged (average cost concentrates — FEE-022/023), and **no cash moves**. Because it removes
 > shares, it can leave a later sell oversold on replay (`CascadingOversell`, FEE-027) — the
-> quantity-reducing inverse of the FSD/Sell guards. `create_fee_schedule` / `update_fee_schedule` /
-> `delete_fee_schedule` / `get_fee_schedule` manage one recurring per-`(account, asset)` schedule;
-> `update_fee_schedule`'s DTO omits `frequency` and `start_date`, making them structurally immutable
-> (cadence change = delete + recreate, FEE-060). `get_period_fee_rate` reads what an annual rate
-> takes each period and whether it is unusually low, writing nothing and refusing only a rate a
-> schedule refuses (FEE-035/036). `apply_due_fee_deductions` is invoked by the
+> quantity-reducing inverse of the FSD/Sell guards. The recurring schedule has its own contract,
+> [`fee-schedule-contract.md`](fee-schedule-contract.md). `apply_due_fee_deductions` is invoked by the
 > frontend on app startup to materialize every due **completed** period since each schedule's cursor
 > (FEE-040/044), skipping any period the rules refuse (FEE-047). Edit / delete of an individual
 > fee deduction reuse `correct_transaction` / `cancel_transaction` (FEE-063): a correction that
@@ -275,11 +271,6 @@
 | -------------------------- | -------------------------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `record_management_fee`    | `ManagementFeeDTO`                                                               | `Transaction`          | `AccountNotFound { account_id }` (FEE-012), `AssetNotFound` (FEE-012), `AssetNotHeld` (FEE-012), `ManagementFeeOnCashAsset` (FEE-012), `QuantityOutOfRange` (TRX-024C), `ManagementFeeAmountInvalid` (FEE-021 — both or neither of percent / resulting quantity), `PercentageNotPositive` (FEE-021), `PercentageAboveHundred` (FEE-021), `ResultingQuantityNegative` (FEE-021), `ResultingQuantityNotBelowHeld { held_quantity }` (FEE-028), `QuantityNotPositive` (TRX-024G, FEE-022 — a percentage that floors to a zero removal), `ManagementFeesDisabled` (FEE-077), `InvalidDate` (FEE-021), `DateInFuture` (FEE-021), `DateTooOld` (FEE-021), `CascadingOversell` (FEE-027), `ClosedPosition` (SPL-012 — the fee empties the position before a later split), `SplitCollapsesPosition` (SPL-021 — the fee leaves a later reverse split a position it floors to nothing), `DatabaseError` |
 | `preview_management_fee`   | `account_id: String, asset_id: String, date: String, resulting_quantity: String` | `ManagementFeeRemoval` | `QuantityNotPositive` (TRX-024G), `QuantityOutOfRange` (TRX-024C), `AccountNotFound { account_id }` (FEE-012), `AssetNotFound` (FEE-012), `AssetNotHeld` (FEE-012), `ManagementFeeOnCashAsset` (FEE-012), `ManagementFeesDisabled` (FEE-077), `InvalidDate` / `DateInFuture` / `DateTooOld` (FEE-021), `ResultingQuantityNegative` (FEE-021), `ResultingQuantityNotBelowHeld { held_quantity }` (FEE-028), `DatabaseError` (FEE-029 — no `CascadingOversell`: the replay-integrity guard stays with the recording)                                                                                                                                                                                                                                                                                                                                                                            |
-| `create_fee_schedule`      | `CreateFeeScheduleDTO`                                                           | `FeeSchedule`          | `AccountNotFound { account_id }` (FEE-032), `ManagementFeesDisabled` (FEE-077), `InvalidDate` (FEE-032), `RateNotPositive` (FEE-032), `RateAboveHundred` (FEE-032 — at or above 100 %), `EndBeforeStart` (FEE-032), `ScheduleAlreadyExists` (FEE-031), `DatabaseError` (also FEE-079 — an asset that does not exist is not kept)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `update_fee_schedule`      | `UpdateFeeScheduleDTO`                                                           | `FeeSchedule`          | `ScheduleNotFound` (FEE-060), `InvalidDate` (FEE-032), `RateNotPositive` (FEE-032), `RateAboveHundred` (FEE-032 — at or above 100 %), `EndBeforeStart` (FEE-032), `DatabaseError`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `delete_fee_schedule`      | `account_id: String, asset_id: String`                                           | `()`                   | `DatabaseError` (FEE-062 — silent on missing schedule, mirrors `delete_account`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `get_fee_schedule`         | `account_id: String, asset_id: String`                                           | `Option<FeeSchedule>`  | `DatabaseError` (FEE-030 — returns `None` when no schedule exists for the pair)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `get_period_fee_rate`      | `annual_rate_percent_micros: i64, frequency: FeeFrequency`                       | `PeriodFeeRate`        | `RateNotPositive` (FEE-035 — a rate FEE-032 refuses gives no figure), `RateAboveHundred` (FEE-035 — at or above 100 %)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `apply_due_fee_deductions` | —                                                                                | `()`                   | `DatabaseError` (FEE-040/044/047 — frontend-triggered on app startup; a schedule whose account has management fees disabled or is archived (ACC-062) is skipped without moving its cursor, FEE-078; generates due completed periods for every active schedule, skipping and logging any period the rules refuse — an oversell or another refusal; a schedule whose deduction or cursor cannot be saved keeps the periods already generated, stops there for the next run, the other schedules are still applied, and the command then answers `DatabaseError`, FEE-049)                                                                                                                                                                                                                                                                                                                       |
 
 ---
@@ -900,13 +891,6 @@ enum LifetimeUnavailable {
 ```
 
 ```rust
-// Recurring-fee cadence (FEE-034). periods_per_year: Monthly 12, Quarterly 4, Annually 1.
-enum FeeFrequency {
-    Monthly,
-    Quarterly,
-    Annually,
-}
-
 // One-off management fee (FEE-020/022). `asset_id` is the CHARGED asset (active, non-cash holding).
 // Exactly one of `percent_micros` / `resulting_quantity` (FEE-021): the backend removes
 // floor(holding_as_of(date) × percent), or exactly holding_as_of(date) − resulting quantity (FEE-028).
@@ -924,29 +908,6 @@ struct ManagementFeeRemoval {
     held_quantity: String,
     removed_quantity: String,
     percent_micros: i64,
-}
-
-// Recurring per-(account, asset) fee schedule (FEE-030). `annual_rate_percent_micros` scaled to
-// `frequency` per period (FEE-041). `last_applied_period` is the boundary date of the most recent
-// generated deduction — the catch-up cursor (FEE-043); None until the first deduction is generated.
-struct FeeSchedule {
-    id: String,
-    account_id: String,
-    asset_id: String,
-    annual_rate_percent_micros: i64,     // micro-percent per year (0.20% = 200_000); strictly positive and strictly below 100_000_000 (FEE-032)
-    frequency: FeeFrequency,
-    start_date: String,                  // a calendar date YYYY-MM-DD, checked (FEE-032); immutable after creation (FEE-060)
-    end_date: Option<String>,            // a calendar date YYYY-MM-DD, checked (FEE-032); None = open-ended (FEE-045)
-    active: bool,                        // false while paused — no deductions generated (FEE-061)
-    last_applied_period: Option<String>, // ISO date of last generated period boundary; None initially (FEE-043). A record of its own, exposed here as a derived read field
-}
-
-// What an annual rate takes each period at a frequency, and whether it is unusually low
-// (FEE-035/036). Informative: what a period removes stays FEE-041's.
-struct PeriodFeeRate {
-    rate_percent_micros: i64,                     // the annual rate ÷ the periods of a year, floored at a micro-percent (FEE-035)
-    unusually_low: bool,                          // the annual rate is below 100_000 (0.1 %), whatever the frequency (FEE-036)
-    annual_rate_if_period_percent_micros: Option<i64>, // the annual rate × the periods of a year, when unusually low and the frequency is not `Annually` (FEE-036)
 }
 
 // Interest credited at zero cost (INT-020). `asset_id` is a held non-cash asset that bears interest,
@@ -987,28 +948,6 @@ struct UpsertHoldingNoteDTO {
 struct DeleteHoldingNoteDTO {
     account_id: String,
     asset_id: String,
-}
-
-// Create a fee schedule (FEE-030). At most one per (account, asset) — ScheduleAlreadyExists otherwise.
-// The asset is taken as sent (FEE-032); FEE-079 says what becomes of a schedule on the cash line or
-// for an asset that does not exist. A date not written YYYY-MM-DD is refused InvalidDate (FEE-032).
-struct CreateFeeScheduleDTO {
-    account_id: String,
-    asset_id: String,
-    annual_rate_percent_micros: i64,
-    frequency: FeeFrequency,
-    start_date: String,
-    end_date: Option<String>,
-}
-
-// Edit a fee schedule (FEE-060/061). `frequency` and `start_date` intentionally absent — structurally
-// immutable; cadence change = delete + recreate. Identified by (account_id, asset_id).
-struct UpdateFeeScheduleDTO {
-    account_id: String,
-    asset_id: String,
-    annual_rate_percent_micros: i64,
-    end_date: Option<String>,
-    active: bool,
 }
 ```
 
@@ -1095,7 +1034,6 @@ struct AccountJournal {
 | -------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `AccountUpdated`     | —       | ACC-022, CBM-030, PFL-034, ACC-050                                                                                     |
 | `TransactionUpdated` | —       | TRX-037, DIV-026, FSD-026, FEE-026, AGT-044, AGT-045, TRF-029, TRF-072A, IMP-050A, CBM-030, SHX-029, SHX-029A, FRA-023 |
-| `FeeScheduleUpdated` | —       | FEE-064                                                                                                                |
 | `HoldingNoteUpdated` | —       | HNO-020, HNO-021                                                                                                       |
 
 ### Subscribed (frontend re-fetch triggers)
@@ -1108,7 +1046,7 @@ struct AccountJournal {
 | `AssetUpdated`        | —       | ACD-040                                                                              |
 | `AssetPriceUpdated`   | —       | MKT-036, PRF-060                                                                     |
 | `CurrencyRateUpdated` | —       | FXR-037, ACC-033                                                                     |
-| `FeeScheduleUpdated`  | —       | FEE-064 (Account Details re-fetch)                                                   |
+| `FeeScheduleUpdated`  | —       | FEE-064 (`fee_schedule`'s; Account Details re-fetch)                                 |
 | `HoldingNoteUpdated`  | —       | HNO-043 (Account Details re-fetch)                                                   |
 | `CurrencyPairUpdated` | —       | FXR-056 (Account Details re-fetch — a removed pair takes its rates with it), ACC-033 |
 
@@ -1116,6 +1054,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-23 — #1351: the recurring fee schedule's commands and types have their own contract, [`fee-schedule-contract.md`](fee-schedule-contract.md); `AccountError` loses the five codes only they return. The due deductions stay here. No code changed for a command.
 - 2026-12-23 — #1033 (CBM-014): `get_implied_cost_basis` names the rule its fallback to France follows. No signature changed.
 - 2026-12-23 — #1301 (PRF-083A to PRF-083E): a position's percentage, in `HoldingDetail.period_performance` and in an asset-scoped performance read, is its gain over what was invested in it on average, the days it was dust left out. No signature changed.
 - 2026-12-23 — #1315 (PFL-051B): every command naming an account, or anything of it, answers another profile's as an unknown one. `update_account` answers an unknown account with `AccountNotFound`, and a transfer with an account of another profile too (TRF-010, TRF-071): only `move_account_to_profile` returns `TransferAcrossProfiles`. No signature changed. `AccountError` loses `AccountOutsideProfileInUse`.

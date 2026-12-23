@@ -1,6 +1,5 @@
 use super::cost_basis::{CarriedLot, CostBasis, LotTake, MICRO};
 use super::country::CostBasisMethod;
-use super::fee_schedule::FeeCatchUpPosition;
 use super::fraction::{FractionEntry, FractionPart, FractionView};
 use super::holding::{Holding, HoldingAsOfReconstruction, HoldingSnapshot, StockSplitPosition};
 use super::transaction::{
@@ -3073,13 +3072,6 @@ pub trait AccountRepository: Send + Sync {
         accounts: &mut [&'a mut Account],
         marked: &[String],
         mark: &AgentRecording,
-    ) -> Result<()>;
-    /// `save_all`, the fee catch-up cursor moved to `position` in the same write (FEE-043): a
-    /// generated deduction and the cursor that passes it exist together or not at all.
-    async fn save_all_with_cursor<'a>(
-        &self,
-        accounts: &mut [&'a mut Account],
-        position: &FeeCatchUpPosition,
     ) -> Result<()>;
     /// The accounts holding a part of the transfer `transfer_id`, sending side first.
     async fn transfer_accounts(&self, transfer_id: &str) -> Result<Vec<String>>;

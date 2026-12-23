@@ -1,5 +1,5 @@
 use super::*;
-use crate::context::account::domain::FeeSchedule;
+use crate::context::fee_schedule::domain::FeeSchedule;
 use crate::shared::domain::iso_date::day;
 
 fn reading(annual_rate_percent_micros: i64, frequency: FeeFrequency) -> PeriodFeeRate {
@@ -78,15 +78,15 @@ fn fee_035_a_rate_a_schedule_refuses_is_refused() {
     ] {
         assert!(matches!(
             PeriodFeeRate::of(0, frequency),
-            Err(AccountError::RateNotPositive)
+            Err(FeeScheduleError::RateNotPositive)
         ));
         assert!(matches!(
             PeriodFeeRate::of(-1, frequency),
-            Err(AccountError::RateNotPositive)
+            Err(FeeScheduleError::RateNotPositive)
         ));
         assert!(matches!(
             PeriodFeeRate::of(100_000_000, frequency),
-            Err(AccountError::RateAboveHundred)
+            Err(FeeScheduleError::RateAboveHundred)
         ));
     }
 }
