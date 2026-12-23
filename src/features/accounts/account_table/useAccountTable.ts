@@ -101,6 +101,8 @@ export function useAccountTable(
 
   const handleRowKeyDown = useCallback(
     (e: KeyboardEvent, accountId: string) => {
+      // The key pressed on a button of the row is the button's.
+      if (e.target !== e.currentTarget) return;
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         onAccountClick(accountId);
