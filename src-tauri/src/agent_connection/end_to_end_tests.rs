@@ -9657,7 +9657,7 @@ async fn agt_105_an_agent_lists_a_pairs_rates_over_a_period() {
 // the window's own read, figures as text, never a second computation.
 #[tokio::test]
 async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
-    use crate::use_cases::global_performance::GlobalPerformanceUseCase;
+    use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
     use crate::use_cases::transaction::holding_transaction::figures_as_text;
 
     let data_dir = tempfile::tempdir().expect("tempdir");

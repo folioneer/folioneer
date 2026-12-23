@@ -14,7 +14,7 @@ use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
 use folioneer_lib::use_cases::files::data_export::{DataExportUseCase, ExportFormat};
-use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
+use folioneer_lib::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::portfolio::account_details::{
     AccountDetailsResponse, AccountDetailsUseCase,
 };

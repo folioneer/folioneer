@@ -38,13 +38,13 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::context::fee_schedule::FeeFrequency;
 use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::{Database, PortfolioStore, SideEffectEventBus};
-use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
 use folioneer_lib::use_cases::files::backup::{BackupUseCase, RestoreSource};
-use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::{
     AssetPriceFetchUseCase, FetchGuard, FetchTrigger,
 };
+use folioneer_lib::use_cases::performance::account_performance::AccountPerformanceUseCase;
+use folioneer_lib::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use folioneer_lib::use_cases::shared::agents_connected::{AgentsConnected, AgentsKeptOut};

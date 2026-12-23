@@ -19,7 +19,7 @@ use crate::context::asset::{
 };
 use crate::context::currency::{CurrencyError, CurrencyRate, CurrencyService};
 use crate::core::BACKEND;
-use crate::use_cases::global_performance::GlobalPerformanceUseCase;
+use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;

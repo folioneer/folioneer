@@ -12,7 +12,7 @@ use crate::context::currency::domain::{
 };
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
-use crate::use_cases::account_performance::AccountPerformanceUseCase;
+use crate::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use crate::use_cases::shared::global_performance::reference_rate_dates;
 use crate::use_cases::shared::performance::PerformancePeriod;
 use crate::use_cases::shared::valuation::parse_date;

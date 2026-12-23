@@ -70,7 +70,7 @@
 
 ### Account Performance
 
-> `get_account_performance` is implemented in `use_cases/account_performance/` — it reads from
+> `get_account_performance` is implemented in `use_cases/performance/account_performance/` — it reads from
 > both the account BC (transaction replay → as-of-date holdings + cash) and the asset BC (price
 > history) but mutates neither; owned here as the account aggregate is the primary subject. Period
 > values and metrics are recomputed on read per ADR-013; nothing is persisted. An archived account's
@@ -82,7 +82,7 @@
 
 ### Global Performance
 
-> `get_global_performance` is implemented in `use_cases/global_performance/`. With an `account_id` it is the
+> `get_global_performance` is implemented in `use_cases/performance/global_performance/`. With an `account_id` it is the
 > single-account series of `get_account_performance`; without one, every account of the profile in use (PFL-050) — or every position of the
 > scoped asset — is aggregated in the reference currency (GPF-011–041). Nothing is persisted.
 
@@ -1054,6 +1054,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-24 — #1264: the performance use cases sit under `use_cases/performance/`; the paths of their notes follow. No signature changed.
 - 2026-12-23 — #1351: the recurring fee schedule's commands and types have their own contract, [`fee-schedule-contract.md`](fee-schedule-contract.md); `AccountError` loses the five codes only they return. The due deductions stay here. No code changed for a command.
 - 2026-12-23 — #1033 (CBM-014): `get_implied_cost_basis` names the rule its fallback to France follows. No signature changed.
 - 2026-12-23 — #1301 (PRF-083A to PRF-083E): a position's percentage, in `HoldingDetail.period_performance` and in an asset-scoped performance read, is its gain over what was invested in it on average, the days it was dust left out. No signature changed.
