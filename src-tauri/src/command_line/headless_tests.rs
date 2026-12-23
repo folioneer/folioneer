@@ -5,29 +5,14 @@ use crate::context::asset::{AssetClass, CreateAssetDTO};
 use crate::shared::domain::iso_date::day;
 use crate::shared::infrastructure::window_lock::WindowLock;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
-use std::path::PathBuf;
 use std::sync::Arc;
+use tempfile::TempDir;
 
 const M: i64 = 1_000_000;
 
-/// An empty folder of its own for one test. The tests run side by side in one process:
-/// a name taken twice would have one test empty the folder under the other, so it is
-/// refused here, every time, rather than failing one run in many.
-fn fresh_dir(name: &str) -> PathBuf {
-    static TAKEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-    let mut taken = TAKEN
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    assert!(
-        !taken.iter().any(|seen| seen == name),
-        "two tests share the folder \"{name}\": give each its own name"
-    );
-    taken.push(name.to_string());
-    drop(taken);
-    let dir = std::env::temp_dir().join(format!("folioneer-cli-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("temp dir");
-    dir
+/// An empty folder of its own for one test, removed when the test ends.
+fn fresh_dir() -> TempDir {
+    tempfile::tempdir().expect("temp dir")
 }
 
 fn command(line: &str) -> (Command, bool) {
@@ -38,9 +23,9 @@ fn command(line: &str) -> (Command, bool) {
     }
 }
 
-async fn run_line(dir: &Path, line: &str) -> Printed {
+async fn run_line(dir: &TempDir, line: &str) -> Printed {
     let (command, json) = command(line);
-    run_in(dir, command, json).await
+    run_in(dir.path(), command, json).await
 }
 
 async fn asset(container: &AppContainer, name: &str, reference: &str) {
@@ -64,9 +49,11 @@ async fn asset(container: &AppContainer, name: &str, reference: &str) {
 
 /// A portfolio with the account "PEA" holding 5,000 EUR of cash, and two assets:
 /// "Amundi MSCI World" (CW8) and "Amundi Euro Stoxx" (C50).
-async fn portfolio(name: &str) -> PathBuf {
-    let dir = fresh_dir(name);
-    let database = Database::new(dir.clone()).await.expect("database");
+async fn portfolio() -> TempDir {
+    let dir = fresh_dir();
+    let database = Database::new(dir.path().to_path_buf())
+        .await
+        .expect("database");
     let container = AppContainer::for_headless(database.pool);
     let accounts: Arc<dyn crate::context::account::AccountServiceContract> =
         Arc::clone(&container.account_service) as _;
@@ -100,7 +87,7 @@ async fn portfolio(name: &str) -> PathBuf {
 // TRX-024B — eight decimals on a quantity.
 #[tokio::test]
 async fn trx_024b_a_satoshi_is_recorded_and_read_back_by_the_command_line() {
-    let dir = portfolio("satoshi").await;
+    let dir = portfolio().await;
     let bought = run_line(
         &dir,
         "holding open --account PEA --asset CW8 --quantity 0.00000001 --total-cost 1 --date 2026-02-01 --json",
@@ -116,7 +103,7 @@ async fn trx_024b_a_satoshi_is_recorded_and_read_back_by_the_command_line() {
 // dialog refuses it, and nothing is written.
 #[tokio::test]
 async fn cli_021_a_quantity_and_a_dividends_amount_read_as_decimal_text() {
-    let dir = portfolio("decimal-text").await;
+    let dir = portfolio().await;
 
     let bought = run_line(
         &dir,
@@ -140,7 +127,7 @@ async fn cli_021_a_quantity_and_a_dividends_amount_read_as_decimal_text() {
 
 #[tokio::test]
 async fn cli_012_records_through_the_window_rules() {
-    let dir = portfolio("records").await;
+    let dir = portfolio().await;
 
     let opened = run_line(
         &dir,
@@ -189,7 +176,7 @@ async fn cli_012_records_through_the_window_rules() {
 async fn cli_029_records_a_price_as_the_owners_own() {
     use crate::context::asset::AssetPriceSource;
 
-    let dir = portfolio("price").await;
+    let dir = portfolio().await;
     let first = run_line(
         &dir,
         "asset price --asset cw8 --price 500 --date 2025-12-31",
@@ -229,7 +216,9 @@ async fn cli_029_records_a_price_as_the_owners_own() {
         assert_eq!(value["code"], code, "{line}");
     }
 
-    let database = Database::new(dir.clone()).await.expect("database");
+    let database = Database::new(dir.path().to_path_buf())
+        .await
+        .expect("database");
     let container = AppContainer::for_headless(database.pool);
     let asset = container
         .asset_service
@@ -256,9 +245,11 @@ async fn cli_029_records_a_price_as_the_owners_own() {
 // unit price with the decimals it has.
 #[tokio::test]
 async fn cli_029_an_archived_asset_is_found_and_refused_and_a_price_is_printed_as_typed() {
-    let dir = portfolio("price-archived").await;
+    let dir = portfolio().await;
     {
-        let database = Database::new(dir.clone()).await.expect("database");
+        let database = Database::new(dir.path().to_path_buf())
+            .await
+            .expect("database");
         let container = AppContainer::for_headless(database.pool);
         let asset = container
             .asset_service
@@ -302,7 +293,9 @@ async fn cli_029_an_archived_asset_is_found_and_refused_and_a_price_is_printed_a
         serde_json::from_str(json.stdout.as_deref().expect("json")).expect("valid json");
     assert_eq!(value["price"]["date"], "2025-12-30");
     assert_eq!(value["price"]["price"], "0.0045");
-    let database = Database::new(dir.clone()).await.expect("database");
+    let database = Database::new(dir.path().to_path_buf())
+        .await
+        .expect("database");
     let container = AppContainer::for_headless(database.pool);
     let cw8 = container
         .asset_service
@@ -320,7 +313,7 @@ async fn cli_029_an_archived_asset_is_found_and_refused_and_a_price_is_printed_a
 // before the purchase, it is refused.
 #[tokio::test]
 async fn cli_028_a_dividend_counts_what_was_held_on_its_date_or_before() {
-    let dir = portfolio("dividend-closed").await;
+    let dir = portfolio().await;
     for line in [
         "holding buy --account PEA --asset CW8 --quantity 2 --price 100 --date 2026-02-01",
         "holding sell --account PEA --asset CW8 --quantity 2 --price 110 --date 2026-03-01",
@@ -345,7 +338,7 @@ async fn cli_028_a_dividend_counts_what_was_held_on_its_date_or_before() {
 // CLI-014, its date — a command without `--date` records today, on the computer running it.
 #[tokio::test]
 async fn cli_014_a_command_without_a_date_records_today() {
-    let dir = portfolio("date-default").await;
+    let dir = portfolio().await;
     let before = chrono::Local::now().date_naive();
     let recorded = run_line(&dir, "account deposit --account PEA --amount 10 --json").await;
     let after = chrono::Local::now().date_naive();
@@ -365,7 +358,7 @@ async fn cli_014_a_command_without_a_date_records_today() {
 // are refused with the window's codes, and nothing is written.
 #[tokio::test]
 async fn cli_027_records_cash_and_a_dividend_through_the_window_rules() {
-    let dir = portfolio("cash-and-dividend").await;
+    let dir = portfolio().await;
 
     let deposited = run_line(
         &dir,
@@ -434,7 +427,9 @@ async fn cli_027_records_cash_and_a_dividend_through_the_window_rules() {
     assert_eq!(refusal["message"], "the amount must be above zero");
 
     // The refused ones wrote nothing.
-    let database = Database::new(dir.clone()).await.expect("database");
+    let database = Database::new(dir.path().to_path_buf())
+        .await
+        .expect("database");
     let container = AppContainer::for_headless(database.pool);
     let account = container
         .account_service
@@ -459,7 +454,7 @@ async fn cli_027_records_cash_and_a_dividend_through_the_window_rules() {
 // naming only what was typed.
 #[tokio::test]
 async fn cli_011_refuses_what_it_cannot_find_naming_only_what_was_typed() {
-    let dir = portfolio("names").await;
+    let dir = portfolio().await;
 
     let no_account = run_line(
         &dir,
@@ -486,7 +481,9 @@ async fn cli_011_refuses_what_it_cannot_find_naming_only_what_was_typed() {
     );
     assert_eq!(value.as_object().map(|object| object.len()), Some(3));
 
-    let database = Database::new(dir.clone()).await.expect("database");
+    let database = Database::new(dir.path().to_path_buf())
+        .await
+        .expect("database");
     let container = AppContainer::for_headless(database.pool);
     asset(&container, "Twin", "TW1").await;
     asset(&container, "Twin", "TW2").await;
@@ -510,8 +507,8 @@ async fn cli_011_refuses_what_it_cannot_find_naming_only_what_was_typed() {
 // CLI-030 — while a window holds the lock, a command refuses and writes nothing.
 #[tokio::test]
 async fn cli_030_refuses_while_the_window_is_open() {
-    let dir = portfolio("window").await;
-    let window = WindowLock::acquire(&dir)
+    let dir = portfolio().await;
+    let window = WindowLock::acquire(dir.path())
         .expect("acquire")
         .expect("free lock");
 
@@ -537,7 +534,7 @@ async fn cli_030_refuses_while_the_window_is_open() {
 // CLI-032 — a command never creates a portfolio: with none yet, it refuses.
 #[tokio::test]
 async fn cli_032_refuses_where_there_is_no_portfolio() {
-    let dir = fresh_dir("empty");
+    let dir = fresh_dir();
     let refused = run_line(
         &dir,
         "holding open --account PEA --asset CW8 --quantity 1 --total-cost 1 --json",
@@ -547,13 +544,13 @@ async fn cli_032_refuses_where_there_is_no_portfolio() {
     let value: serde_json::Value =
         serde_json::from_str(refused.stdout.as_deref().expect("json")).expect("valid json");
     assert_eq!(value["code"], "NoPortfolio");
-    assert!(!Database::exists_in(&dir));
+    assert!(!Database::exists_in(dir.path()));
 }
 
 // CLI-011 — the account's cash is never an asset a command buys or sells.
 #[tokio::test]
 async fn cli_011_never_matches_the_cash_asset() {
-    let dir = portfolio("cash").await;
+    let dir = portfolio().await;
     let refused = run_line(
         &dir,
         "holding buy --account PEA --asset EUR --quantity 1 --price 1",
@@ -570,8 +567,8 @@ async fn cli_011_never_matches_the_cash_asset() {
 // a header; as JSON with `--json`. A list answers while the window is open (CLI-030).
 #[tokio::test]
 async fn cli_018_lists_the_accounts_even_while_the_window_is_open() {
-    let dir = portfolio("list-accounts").await;
-    let _window = WindowLock::acquire(&dir)
+    let dir = portfolio().await;
+    let _window = WindowLock::acquire(dir.path())
         .expect("acquire")
         .expect("free lock");
 
@@ -596,9 +593,11 @@ async fn cli_018_lists_the_accounts_even_while_the_window_is_open() {
 // JSON.
 #[tokio::test]
 async fn cli_019_lists_the_assets_a_command_can_name() {
-    let dir = portfolio("list-assets").await;
+    let dir = portfolio().await;
     {
-        let database = Database::new(dir.clone()).await.expect("database");
+        let database = Database::new(dir.path().to_path_buf())
+            .await
+            .expect("database");
         let container = AppContainer::for_headless(database.pool);
         let assets = container
             .asset_service
@@ -653,14 +652,14 @@ async fn cli_019_lists_the_assets_a_command_can_name() {
 // file byte for byte as it found it.
 #[tokio::test]
 async fn cli_018_a_list_never_changes_the_portfolio_file() {
-    let dir = portfolio("list-closed").await;
-    Database::new(dir.clone())
+    let dir = portfolio().await;
+    Database::new(dir.path().to_path_buf())
         .await
         .expect("database")
         .pool
         .close()
         .await;
-    let portfolio_file = dir.join("portfolio");
+    let portfolio_file = dir.path().join("portfolio");
     let before = std::fs::read(&portfolio_file).expect("portfolio file");
 
     let listed = run_line(&dir, "account list").await;
@@ -679,7 +678,7 @@ async fn cli_018_a_list_never_changes_the_portfolio_file() {
 // window's form warns; one with a cost is recorded without a word more.
 #[tokio::test]
 async fn trx_065_a_zero_cost_opening_balance_is_recorded_with_a_warning() {
-    let dir = portfolio("zero-cost").await;
+    let dir = portfolio().await;
 
     let free = run_line(
         &dir,
@@ -718,10 +717,10 @@ async fn trx_065_a_zero_cost_opening_balance_is_recorded_with_a_warning() {
 // refused while the window is open.
 #[tokio::test]
 async fn cli_026_adds_an_asset_with_the_core_defaults() {
-    let dir = portfolio("asset-add").await;
+    let dir = portfolio().await;
     let line = "asset add --name ASML --reference asml --class stocks --currency EUR";
     {
-        let _window = WindowLock::acquire(&dir)
+        let _window = WindowLock::acquire(dir.path())
             .expect("acquire")
             .expect("free lock");
         let refused = run_line(&dir, line).await;
@@ -738,7 +737,9 @@ async fn cli_026_adds_an_asset_with_the_core_defaults() {
         Some("Recorded: added ASML (ASML) — Stocks, EUR")
     );
 
-    let database = Database::new(dir.clone()).await.expect("database");
+    let database = Database::new(dir.path().to_path_buf())
+        .await
+        .expect("database");
     let container = AppContainer::for_headless(database.pool);
     let assets = container
         .asset_service
@@ -765,9 +766,11 @@ async fn cli_026_adds_an_asset_with_the_core_defaults() {
 // exchange by its code, both with case ignored; the result as JSON.
 #[tokio::test]
 async fn cli_026_takes_the_optional_figures_as_typed() {
-    let dir = portfolio("asset-add-options").await;
+    let dir = portfolio().await;
     {
-        let database = Database::new(dir.clone()).await.expect("database");
+        let database = Database::new(dir.path().to_path_buf())
+            .await
+            .expect("database");
         let container = AppContainer::for_headless(database.pool);
         container
             .asset_service
@@ -801,7 +804,9 @@ async fn cli_026_takes_the_optional_figures_as_typed() {
             }
         })
     );
-    let database = Database::new(dir.clone()).await.expect("database");
+    let database = Database::new(dir.path().to_path_buf())
+        .await
+        .expect("database");
     let container = AppContainer::for_headless(database.pool);
     let assets = container
         .asset_service
@@ -828,7 +833,7 @@ async fn cli_026_takes_the_optional_figures_as_typed() {
 // matches two assets is refused without listing them.
 #[tokio::test]
 async fn cli_026_each_kind_is_added_and_named_by_isin_or_reference_at_exchange() {
-    let dir = portfolio("asset-add-kinds").await;
+    let dir = portfolio().await;
     let json = |printed: Printed| -> serde_json::Value {
         serde_json::from_str(printed.stdout.as_deref().expect("json")).expect("valid json")
     };
@@ -926,7 +931,7 @@ async fn cli_026_each_kind_is_added_and_named_by_isin_or_reference_at_exchange()
 // markets. A command then names that asset by its name.
 #[tokio::test]
 async fn cli_041_a_shared_reference_is_recorded_with_a_warning() {
-    let dir = portfolio("asset-add-shared").await;
+    let dir = portfolio().await;
 
     let added = run_line(
         &dir,
@@ -972,7 +977,7 @@ async fn cli_041_a_shared_reference_is_recorded_with_a_warning() {
 // not exist, or that the window's rules reject, is refused with its code and not added.
 #[tokio::test]
 async fn cli_026_refuses_what_the_core_refuses() {
-    let dir = portfolio("asset-add-refused").await;
+    let dir = portfolio().await;
     let code = |printed: Printed| -> String {
         assert_eq!(printed.exit_code, REFUSED);
         let value: serde_json::Value =
@@ -1020,7 +1025,7 @@ async fn cli_026_refuses_what_the_core_refuses() {
 // CLI-032 — a list refuses where no portfolio exists, and creates none.
 #[tokio::test]
 async fn cli_032_a_list_refuses_where_there_is_no_portfolio() {
-    let dir = fresh_dir("list-nothing");
+    let dir = fresh_dir();
 
     let refused = run_line(&dir, "asset list").await;
 
@@ -1029,7 +1034,7 @@ async fn cli_032_a_list_refuses_where_there_is_no_portfolio() {
         refused.stderr.as_deref(),
         Some("Refused: no portfolio for this user on this computer")
     );
-    assert!(!Database::exists_in(&dir));
+    assert!(!Database::exists_in(dir.path()));
 }
 
 // CLI-016 / CLI-024 / CLI-022 — help prints its page on standard output and exits 0; a
@@ -1067,8 +1072,10 @@ async fn cli_024_help_and_wrong_usage() {
 // ACC-S8 — the command line records nothing in an archived account, and says why.
 #[tokio::test]
 async fn acc_s8_the_command_line_records_in_an_archived_account() {
-    let dir = portfolio("archived-account").await;
-    let database = Database::new(dir.clone()).await.expect("database");
+    let dir = portfolio().await;
+    let database = Database::new(dir.path().to_path_buf())
+        .await
+        .expect("database");
     let accounts = AppContainer::for_headless(database.pool).account_service;
     let pea = accounts.get_all().await.expect("accounts").remove(0).id;
     accounts
