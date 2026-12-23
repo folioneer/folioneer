@@ -35,32 +35,46 @@ pub(super) fn aggregated_flows(accounts: &[ConvertedAccount]) -> AggregatedFlows
 /// The position of an asset-scoped read: what the included accounts hold together (GPF-031).
 pub(super) struct ScopedPosition<'a> {
     asset_id: &'a str,
-    transactions: &'a [Transaction],
+    /// Replayed one by one: a split rescales what its own account holds.
+    accounts: &'a [ConvertedAccount],
     days: PositionDays<'a>,
 }
 
 impl<'a> ScopedPosition<'a> {
-    /// The position the `transactions` of every included account make of `asset_id`.
-    pub(super) fn new(
-        asset_id: &'a str,
-        transactions: &'a [Transaction],
-        accounts: &'a [ConvertedAccount],
-    ) -> Self {
+    /// The position the `accounts`, their transactions those of `asset_id`, make of it.
+    pub(super) fn new(asset_id: &'a str, accounts: &'a [ConvertedAccount]) -> Self {
         let priced = accounts
             .iter()
             .find_map(|account| account.priced_assets.get(asset_id));
-        let all: Vec<&Transaction> = transactions.iter().collect();
+        let all: Vec<&Transaction> = accounts
+            .iter()
+            .flat_map(|account| &account.transactions)
+            .collect();
         Self {
             asset_id,
-            transactions,
+            accounts,
             days: PositionDays::read(&all, priced, Transfers::StayInside),
         }
     }
 
-    /// PRF-085 — the end of the cumulative metrics: the date the position closed across every
-    /// included account, or `period_end` while it is held.
+    /// ACD-057, PRF-083 — whether an included account holds the asset at the end of `as_of`.
+    fn held_as_of(&self, as_of: NaiveDate) -> bool {
+        self.accounts
+            .iter()
+            .any(|account| position_held_as_of(&account.transactions, self.asset_id, as_of))
+    }
+
+    /// PRF-085 — the end of the cumulative metrics: the date the last included account closed
+    /// its position, or `period_end` while one of them holds the asset.
     pub(super) fn cumulative_end(&self, period_end: NaiveDate) -> NaiveDate {
-        holding_close_date_as_of(self.transactions, period_end).unwrap_or(period_end)
+        if self.held_as_of(period_end) {
+            return period_end;
+        }
+        self.accounts
+            .iter()
+            .filter_map(|account| holding_close_date_as_of(&account.transactions, period_end))
+            .max()
+            .unwrap_or(period_end)
     }
 }
 
@@ -108,7 +122,7 @@ pub(super) fn windowed_aggregated_metric(
 ) -> Option<PerformanceMetric> {
     if let Some(position) = scope {
         let baseline = period_start.pred_opt()?;
-        if !position_held_as_of(position.transactions, position.asset_id, baseline) {
+        if !position.held_as_of(baseline) {
             return None;
         }
     }
