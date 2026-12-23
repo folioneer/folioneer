@@ -150,14 +150,14 @@ impl Ctx {
 
     fn schedules(&self) -> FeeScheduleUseCase {
         FeeScheduleUseCase::new(
-            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.account_service),
             Arc::clone(&self.services.fee_schedules),
         )
     }
 
     fn cash(&self) -> CashUseCase {
         CashUseCase::new(
-            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.account_service),
             Arc::clone(&self.services.asset_service) as _,
         )
     }

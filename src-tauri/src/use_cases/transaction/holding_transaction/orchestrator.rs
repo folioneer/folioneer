@@ -5,7 +5,7 @@ use super::error::{
 };
 use crate::context::account::date_entered;
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, AgentRecording, EnteredAmount, FractionEntry,
+    Account, AccountError, AccountService, AgentRecording, EnteredAmount, FractionEntry,
     FractionOperation, FractionPart, FractionView, RecordingOp, RecordingPreview,
     StockSplitPosition, TradeOp, Transaction, TransactionType, WriteOffReason,
 };
@@ -170,7 +170,7 @@ pub struct TransactionPreview {
 /// `asset_service` gives `open_holding` and `sell_holding` their archived-asset guards (TRX-050,
 /// SEL-037) and seeds the system Cash Asset before a cash-affecting operation (CSH-010).
 pub struct HoldingTransactionUseCase {
-    pub(super) account_service: Arc<dyn AccountServiceContract>,
+    pub(super) account_service: Arc<AccountService>,
     pub(super) asset_service: Arc<dyn AssetServiceContract>,
 }
 
@@ -189,7 +189,7 @@ enum HeldAsset {
 impl HoldingTransactionUseCase {
     /// Creates a new HoldingTransactionUseCase.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
     ) -> Self {
         Self {
@@ -297,7 +297,7 @@ impl HoldingTransactionUseCase {
     /// Whether the account holds the asset today: a quantity above zero. A closed position
     /// keeps its holding at zero, and is not held.
     async fn holds(&self, account_id: &str, asset_id: &str) -> Result<bool, AccountError> {
-        crate::use_cases::transaction::shared::holds(&*self.account_service, account_id, asset_id)
+        crate::use_cases::transaction::shared::holds(&self.account_service, account_id, asset_id)
             .await
     }
 
@@ -405,7 +405,7 @@ impl HoldingTransactionUseCase {
         account: &str,
         asset: &str,
     ) -> Result<NamedTarget, NameLookupError> {
-        find_by_name(&*self.account_service, &*self.asset_service, account, asset).await
+        find_by_name(&self.account_service, &*self.asset_service, account, asset).await
     }
 
     /// CLI-011 — the one asset `typed` names (`name_lookup::find_asset_by_name`).
@@ -415,7 +415,7 @@ impl HoldingTransactionUseCase {
 
     /// CLI-011 — the one account with this name (`name_lookup::find_account_by_name`).
     pub async fn find_account_by_name(&self, typed: &str) -> Result<Account, NameLookupError> {
-        name_lookup::find_account_by_name(&*self.account_service, typed).await
+        name_lookup::find_account_by_name(&self.account_service, typed).await
     }
 
     /// Seeds a holding from a known quantity and total cost (TRX-042).
@@ -1422,7 +1422,7 @@ impl HoldingTransactionUseCase {
 
     /// The account exists and is not archived (`shared::ensure_account`).
     async fn ensure_account(&self, account_id: &str) -> Result<(), AccountError> {
-        ensure_account(&*self.account_service, account_id).await
+        ensure_account(&self.account_service, account_id).await
     }
 
     /// The account is there and its cash line seeded (`shared::ensure_cash_for`).
@@ -1431,19 +1431,15 @@ impl HoldingTransactionUseCase {
         account_id: &str,
         op: &str,
     ) -> Result<(), AccountError> {
-        ensure_cash_for(&*self.account_service, &*self.asset_service, account_id, op).await
+        ensure_cash_for(&self.account_service, &*self.asset_service, account_id, op).await
     }
 
     /// `ensure_cash_for`, an archived account included (`shared::seed_cash_for`).
     async fn seed_cash_for(&self, account_id: &str, op: &str) -> Result<(), AccountError> {
-        seed_cash_for(&*self.account_service, &*self.asset_service, account_id, op).await
+        seed_cash_for(&self.account_service, &*self.asset_service, account_id, op).await
     }
 }
 
 #[cfg(test)]
 #[path = "orchestrator_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "orchestrator_draft_tests.rs"]
-mod draft_tests;

@@ -1,7 +1,7 @@
 //! ACC-021 / ACC-027 — the account summaries and their portfolio total over a set of accounts:
 //! the computation the account summaries and the profiles overview (PFL-055) share (B18).
 
-use crate::context::account::{Account, AccountError, AccountServiceContract, AgentRecording};
+use crate::context::account::{Account, AccountError, AccountService, AgentRecording};
 use crate::context::asset::{is_price_outdated, AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
@@ -98,7 +98,7 @@ pub struct AccountSummaries {
 /// ACC-021 / ACC-027 — reads the summaries of a set of accounts over the account, asset and
 /// currency services; held by each use case that needs them.
 pub(crate) struct SummaryReader {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     currency_service: Arc<CurrencyService>,
 }
@@ -107,7 +107,7 @@ impl SummaryReader {
     /// The reader over the three services. The currency service is the valuation read port
     /// for foreign-currency holdings (FXR-041/035).
     pub(crate) fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
     ) -> Self {

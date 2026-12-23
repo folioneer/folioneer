@@ -100,7 +100,7 @@ impl Ctx {
     /// Ardent's performance across every account.
     async fn whole_portfolio(&self) -> AccountPerformanceResponse {
         GlobalPerformanceUseCase::new(
-            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.account_service),
             Arc::clone(&self.services.asset_service) as _,
             Arc::clone(&self.services.currency_service),
         )
@@ -120,7 +120,7 @@ impl Ctx {
 
     fn cash(&self) -> CashUseCase {
         CashUseCase::new(
-            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.account_service),
             Arc::clone(&self.services.asset_service) as _,
         )
     }
@@ -171,7 +171,7 @@ impl Ctx {
     /// Ardent's windows in the account's details.
     async fn line(&self, account: &str) -> HoldingPeriodPerformance {
         AccountDetailsUseCase::new(
-            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.account_service),
             Arc::clone(&self.services.asset_service) as _,
             Arc::clone(&self.services.currency_service),
         )
@@ -187,7 +187,7 @@ impl Ctx {
 
     async fn performance(&self, account: &str, asset: Option<&str>) -> AccountPerformanceResponse {
         AccountPerformanceUseCase::new(
-            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.account_service),
             Arc::clone(&self.services.asset_service) as _,
             Arc::clone(&self.services.currency_service),
         )

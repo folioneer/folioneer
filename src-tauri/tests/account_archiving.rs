@@ -9,7 +9,7 @@ mod day;
 
 use day::day;
 use folioneer_lib::context::account::{
-    Account, AccountError, AccountServiceContract, CostBasisMethod, EnteredAmount, FractionEntry,
+    Account, AccountError, AccountService, CostBasisMethod, EnteredAmount, FractionEntry,
     FractionPart, TradeOp, TransactionType, TransferEnd, WriteOffReason,
 };
 use folioneer_lib::context::asset::{
@@ -58,7 +58,7 @@ fn units(v: i64) -> i64 {
 
 struct Ctx {
     services: AppContainer,
-    accounts: Arc<dyn AccountServiceContract>,
+    accounts: Arc<AccountService>,
     recording: HoldingTransactionUseCase,
     fees: ManagementFeeUseCase,
     cash: CashUseCase,
@@ -81,7 +81,7 @@ async fn ctx() -> Ctx {
         .expect("migrations");
     let bus = Arc::new(SideEffectEventBus::new());
     let services = AppContainer::build(pool.clone(), None, None, Some(Arc::clone(&bus)));
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&services.account_service) as _;
+    let accounts = Arc::clone(&services.account_service);
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&services.asset_service) as _;
     let share = services
         .asset_service

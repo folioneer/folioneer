@@ -3,7 +3,7 @@
 //! actual sweep (`run_scheduled_fetch`) — invisibly, once per day, with
 //! catch-up and backfill.
 
-use crate::context::account::AccountServiceContract;
+use crate::context::account::AccountService;
 use crate::context::asset::{AssetServiceContract, PriceProvider};
 use crate::context::currency::CurrencyService;
 use crate::context::profile::across_profiles;
@@ -36,7 +36,7 @@ pub const MAX_RETRY_ATTEMPTS: u32 = 3;
 
 /// Orchestrates the scheduled-fetch configuration and run pipeline.
 pub struct ScheduledFetchOrchestrator {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     price_provider: Arc<dyn PriceProvider>,
     currency_service: Arc<CurrencyService>,
@@ -51,7 +51,7 @@ impl ScheduledFetchOrchestrator {
     /// Creates a new orchestrator.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         price_provider: Arc<dyn PriceProvider>,
         currency_service: Arc<CurrencyService>,

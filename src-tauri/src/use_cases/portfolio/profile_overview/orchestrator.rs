@@ -5,7 +5,7 @@ use serde::Serialize;
 use specta::Type;
 
 use super::error::ProfileOverviewError;
-use crate::context::account::AccountServiceContract;
+use crate::context::account::AccountService;
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::context::profile::{within_profile, Profile, ProfileService};
@@ -42,7 +42,7 @@ pub struct ProfileOverview {
 /// PFL-055 — reads each profile's total value and performance within that profile alone.
 pub struct ProfileOverviewUseCase {
     profiles: Arc<ProfileService>,
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     summaries: SummaryReader,
     performance: PerformanceAggregator,
 }
@@ -52,7 +52,7 @@ impl ProfileOverviewUseCase {
     /// summaries and the performance are the shared computations (B18).
     pub fn new(
         profiles: Arc<ProfileService>,
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
     ) -> Self {

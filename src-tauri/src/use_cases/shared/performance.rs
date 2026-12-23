@@ -4,7 +4,7 @@
 //! cases, so neither imports from the other (B18).
 
 use crate::context::account::{
-    AccountError, AccountServiceContract, CostBasisMethod, Transaction, TransactionType,
+    AccountError, AccountService, CostBasisMethod, Transaction, TransactionType,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
@@ -108,7 +108,7 @@ pub struct AccountPerformanceResponse {
 /// Orchestrates a cross-context read of account transactions and asset price
 /// history (B18, ADR-013).
 pub(crate) async fn account_performance_series(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     currency_service: &CurrencyService,
     account_id: &str,

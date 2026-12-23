@@ -1127,7 +1127,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
         .unwrap();
 
     let uc = AccountDetailsUseCase::new(
-        Arc::clone(&account_svc) as Arc<dyn AccountServiceContract>,
+        Arc::clone(&account_svc) as Arc<AccountService>,
         Arc::clone(&asset_svc) as Arc<dyn AssetServiceContract>,
         make_currency_service_with_no_rate(),
     );

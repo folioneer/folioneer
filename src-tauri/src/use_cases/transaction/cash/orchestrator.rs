@@ -5,21 +5,21 @@ use jiff::civil::Date;
 use std::sync::Arc;
 
 use crate::context::account::{
-    AccountError, AccountServiceContract, RecordingOp, RecordingPreview, Transaction,
+    AccountError, AccountService, RecordingOp, RecordingPreview, Transaction,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::use_cases::transaction::shared::{ensure_account, ensure_cash_for, told, Previewed};
 
 /// CSH-022 / CSH-032 — records and previews the cash an account receives or gives.
 pub struct CashUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
 }
 
 impl CashUseCase {
     /// Creates a new CashUseCase.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
     ) -> Self {
         Self {
@@ -41,7 +41,7 @@ impl CashUseCase {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         ensure_cash_for(
-            &*self.account_service,
+            &self.account_service,
             &*self.asset_service,
             account_id,
             "record_deposit",
@@ -63,7 +63,7 @@ impl CashUseCase {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         ensure_cash_for(
-            &*self.account_service,
+            &self.account_service,
             &*self.asset_service,
             account_id,
             "record_withdrawal",
@@ -81,7 +81,7 @@ impl CashUseCase {
         account_id: &str,
         op: RecordingOp,
     ) -> Result<RecordingPreview, AccountError> {
-        ensure_account(&*self.account_service, account_id).await?;
+        ensure_account(&self.account_service, account_id).await?;
         self.account_service.preview_recording(account_id, op).await
     }
 
@@ -95,7 +95,7 @@ impl CashUseCase {
         date: Date,
     ) -> Previewed {
         told(
-            &*self.account_service,
+            &self.account_service,
             &*self.asset_service,
             previewed,
             account_name,

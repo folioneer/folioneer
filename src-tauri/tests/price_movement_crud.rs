@@ -8,6 +8,8 @@
 
 #[path = "common/day.rs"]
 mod day;
+#[path = "common/portfolio.rs"]
+mod portfolio;
 
 use day::day;
 use folioneer_lib::context::account::{
@@ -22,11 +24,14 @@ use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
 };
 use folioneer_lib::core::event_bus::Event;
+use folioneer_lib::core::event_bus::PriceMovementReport;
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::{
-    AssetPriceFetchUseCase, FetchGuard, FetchTrigger,
+    movement_capture::PriceMovementCapture, AssetPriceFetchUseCase, FetchGuard, FetchTrigger,
 };
+use portfolio::Portfolio;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
@@ -372,4 +377,92 @@ async fn a_price_written_by_another_writer_during_the_refresh_is_excluded() {
         report.observed_to, None,
         "nor may a foreign write raise the observed-to date this refresh reports"
     );
+}
+
+/// Every held asset refreshed by hand, each quoted at 120.00: the report, if there is one.
+async fn refreshed(p: &Portfolio, bus: &Arc<SideEffectEventBus>) -> Option<PriceMovementReport> {
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 9, 11).expect("date");
+    AssetPriceFetchUseCase::new(
+        Arc::clone(&p.services.account_service),
+        Arc::clone(&p.services.asset_service) as _,
+        Arc::new(FetchGuard::new()),
+        Arc::new(Dispatcher::new(
+            Arc::new(OkProvider),
+            Arc::new(SqliteAssetPriceRepository::new(p.pool.clone())),
+            Arc::clone(bus),
+            Arc::new(move || today),
+        )),
+        Arc::clone(&p.services.currency_service),
+    )
+    .fetch_all(FetchTrigger::Manual)
+    .await
+    .expect("dispatch");
+    match await_completion(bus).await {
+        Event::AssetPriceFetchCompleted { movement, .. } => movement,
+        other => panic!("expected AssetPriceFetchCompleted, got {other:?}"),
+    }
+}
+
+/// PMV-050 — the date the portfolio carried before the refresh is the most recent observation
+/// among the holdings the fetch attempts: neither the oldest, nor the first met, nor the date
+/// of a holding left out of the fetch.
+#[tokio::test]
+async fn pmv_050_the_earlier_date_is_the_most_recent_among_the_holdings_in_scope() {
+    let p = Portfolio::new().await;
+    let account = p.account("Broker", "EUR").await;
+    for (reference, last_price) in [
+        ("AAA", "2026-09-08"),
+        ("BBB", "2026-09-10"),
+        ("CCC", "2026-09-09"),
+        ("LOCKED", "2026-09-11"),
+    ] {
+        let stock = p.stock(reference, "EUR").await;
+        p.opened(&account, &stock, "2024-01-02", 1, 100).await;
+        p.priced(&stock, last_price, 100.0).await;
+        if reference == "LOCKED" {
+            let assets = &p.services.asset_service;
+            assets.block_price_refresh(&stock).await.expect("locked");
+        }
+    }
+    let report = refreshed(&p, &Arc::new(SideEffectEventBus::new())).await;
+    let report = report.expect("a report");
+    assert_eq!(report.observed_from.as_deref(), Some("2026-09-10"));
+}
+
+/// PMV-014 — a rate that cannot be read, of an account to the reference currency or of a holding
+/// to its account's, gives no report; the refresh still records its prices.
+#[tokio::test]
+async fn pmv_014_a_failed_rate_reading_gives_no_report_and_the_prices_are_kept() {
+    for (account_currency, asset_currency) in [("USD", "USD"), ("EUR", "USD")] {
+        let p = Portfolio::new().await;
+        let account = p.account("Broker", account_currency).await;
+        let stock = p.stock("AAPL", asset_currency).await;
+        p.opened(&account, &stock, "2024-01-02", 1, 100).await;
+        p.damaged("currency_rates").await;
+        let report = refreshed(&p, &Arc::new(SideEffectEventBus::new())).await;
+        assert!(report.is_none(), "{account_currency}/{asset_currency}");
+        assert_eq!(p.price_days(&stock).await, ["2026-09-11"]);
+    }
+}
+
+/// PMV-014 — a portfolio that stops being readable once the refresh has started gives no report
+/// rather than one of a part of it: its accounts, their holdings, the assets held.
+#[tokio::test]
+async fn pmv_014_an_unreadable_portfolio_gives_no_report() {
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 9, 11).expect("date");
+    for table in ["accounts", "holdings", "assets"] {
+        let p = Portfolio::new().await;
+        let account = p.account("Broker", "EUR").await;
+        let stock = p.stock("ACM", "EUR").await;
+        p.opened(&account, &stock, "2024-01-02", 1, 100).await;
+        let capture = PriceMovementCapture::new(
+            Arc::clone(&p.services.account_service),
+            Arc::clone(&p.services.asset_service) as _,
+            Arc::clone(&p.services.currency_service),
+        );
+        let scope = HashSet::from([stock]);
+        assert!(capture.capture(&scope, today).await.is_some());
+        p.damaged(table).await;
+        assert!(capture.capture(&scope, today).await.is_none(), "{table}");
+    }
 }

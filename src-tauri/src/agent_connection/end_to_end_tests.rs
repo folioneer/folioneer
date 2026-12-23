@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::context::account::AccountServiceContract;
+use crate::context::account::AccountService;
 use crate::context::asset::{AssetClass, AssetServiceContract, CreateAssetDTO};
 use crate::core::event_bus::{Event, EventReceiver, SideEffectEventBus};
 use crate::core::Database;
@@ -55,7 +55,7 @@ async fn application_with_accounts(
         .await
         .expect("database");
     let container = AppContainer::for_headless(database.pool);
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&container.account_service) as _;
+    let accounts = Arc::clone(&container.account_service);
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&container.asset_service) as _;
     if accounts.get_all().await.expect("accounts").is_empty() {
         let account = AccountCreationUseCase::new(
@@ -147,7 +147,7 @@ async fn owner_on_bus(data_dir: &Path) -> OnBus {
         data_dir.to_path_buf(),
         Arc::clone(&connections),
         Arc::new(AgentTools::new(
-            Arc::clone(&container.account_service) as _,
+            Arc::clone(&container.account_service),
             Arc::clone(&container.asset_service) as _,
             Arc::clone(&container.currency_service),
             Arc::clone(&container.transactions),
@@ -160,7 +160,7 @@ async fn owner_on_bus(data_dir: &Path) -> OnBus {
         window,
         recorder:
             crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase::new(
-                Arc::clone(&container.account_service) as _,
+                Arc::clone(&container.account_service),
                 Arc::clone(&container.asset_service) as _,
             ),
         pool,
@@ -903,7 +903,7 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
         .expect("database");
     let pool = database.pool.clone();
     let container = AppContainer::for_headless(database.pool);
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&container.account_service) as _;
+    let accounts = Arc::clone(&container.account_service);
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&container.asset_service) as _;
     let connections = Arc::new(AgentConnections::new(|| {}));
     connections.admit();
@@ -3250,7 +3250,7 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
 
     let container = AppContainer::for_headless(bench.pool.clone());
     let rows = crate::use_cases::portfolio::account_summary::AccountSummaryUseCase::new(
-        Arc::clone(&container.account_service) as _,
+        Arc::clone(&container.account_service),
         Arc::clone(&container.asset_service) as _,
         Arc::clone(&container.currency_service),
     )
@@ -5947,7 +5947,7 @@ async fn agt_063_a_split_that_cannot_be_marked_is_undone() {
     let (gate, _, pool) = application_with_database(data_dir.path()).await;
     let container = AppContainer::for_headless(pool.clone());
     HoldingTransactionUseCase::new(
-        Arc::clone(&container.account_service) as _,
+        Arc::clone(&container.account_service),
         Arc::clone(&container.asset_service) as _,
     )
     .record_named(
@@ -7283,7 +7283,7 @@ async fn agt_072_the_cash_of_an_account_built_from_opening_balances_is_previewed
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
+    let accounts = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
@@ -7731,7 +7731,7 @@ async fn agt_065a_a_session_records_a_transfer() {
         let (tools, granted) = (&bench.tools, &granted);
         async move { tools.call(granted, tool, &arguments).await }
     };
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
+    let accounts = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
@@ -7918,7 +7918,7 @@ async fn agt_065a_a_session_records_a_transfer() {
     assert_eq!((removal.removed, removal.kept), (4, 0));
 
     // TRF-022 — between currencies a rate is needed: none stored refuses the transfer.
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
+    let accounts = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
@@ -7978,7 +7978,7 @@ async fn agt_065a_a_transfer_fits_within_the_limit() {
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
     let granted = session(&bench.connections).await;
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
+    let accounts = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
@@ -8037,7 +8037,7 @@ async fn agt_065a_a_transfer_that_cannot_be_marked_is_not_recorded() {
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
     let granted = session(&bench.connections).await;
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
+    let accounts = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
@@ -8112,7 +8112,7 @@ async fn euro_account(bench: &Workbench, name: &str) -> String {
 
 /// An account of `name` in `currency`, created as the window creates it.
 pub(super) async fn account_in(bench: &Workbench, name: &str, currency: &str) -> String {
-    let accounts: Arc<dyn AccountServiceContract> = Arc::clone(&bench.accounts) as _;
+    let accounts = Arc::clone(&bench.accounts) as _;
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
@@ -9662,7 +9662,7 @@ async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
         async move { tools.call(granted, tool, &arguments).await }
     };
     let window = GlobalPerformanceUseCase::new(
-        Arc::clone(&bench.accounts) as Arc<dyn AccountServiceContract>,
+        Arc::clone(&bench.accounts) as Arc<AccountService>,
         Arc::clone(&bench.assets) as Arc<dyn AssetServiceContract>,
         Arc::clone(&bench.currencies),
     );

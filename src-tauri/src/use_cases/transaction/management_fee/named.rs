@@ -34,7 +34,7 @@ impl ManagementFeeUseCase {
     /// generated the fee of its period (AGT-067).
     pub async fn record_named(&self, fee: ManagementFee, today: Date) -> Result<Recorded, Refusal> {
         let found = find_by_name(
-            &*self.account_service,
+            &self.account_service,
             &*self.asset_service,
             &fee.account,
             &fee.asset,
@@ -101,7 +101,7 @@ impl ManagementFeeUseCase {
         recorded: Recorded,
         mark: &AgentRecording,
     ) -> Result<Recorded, Refusal> {
-        marked_by_agent(&*self.account_service, &*self.asset_service, recorded, mark).await
+        marked_by_agent(&self.account_service, &*self.asset_service, recorded, mark).await
     }
 }
 

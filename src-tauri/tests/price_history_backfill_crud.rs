@@ -4,54 +4,52 @@
 /// → AccountService / AssetService → real in-memory SQLite. The external provider
 /// is a scripted adapter serving a fixed daily-close series, the network being the
 /// one boundary a Tier 3 test cannot cross.
-#[path = "common/day.rs"]
-mod day;
+#[path = "common/portfolio.rs"]
+mod portfolio;
 
-use day::day;
 use std::sync::{Arc, Mutex};
 
 use chrono::NaiveDate;
-use folioneer_lib::context::account::{
-    AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
-};
 use folioneer_lib::context::asset::{
-    AssetClass, AssetPriceSource, AssetService, CreateAssetDTO, DatedClose, PriceProvider, Quote,
-    SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
-    SYSTEM_CATEGORY_ID,
+    AssetPriceSource, AssetService, DatedClose, DatedSplitFactor, PriceHistoryBackfillOutcome,
+    PriceProvider, Quote,
 };
-use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::market_data::price_history_backfill::{
     PriceHistoryBackfillError, PriceHistoryBackfillTask, PriceHistoryBackfillUseCase,
 };
-
-async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
-    let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect("sqlite::memory:")
-        .await
-        .expect("test pool");
-    sqlx::migrate!("./migrations")
-        .run(&pool)
-        .await
-        .expect("migrations");
-    pool
-}
+use portfolio::Portfolio;
 
 /// Serves a fixed daily-close series. Every request whose window starts on or after
 /// `unreachable_from` fails the way a network error does.
+#[derive(Default)]
 struct ScriptedProvider {
     closes: Vec<DatedClose>,
     unreachable_from: Option<&'static str>,
+    /// The provider does not know the symbol.
+    unknown_symbol: bool,
+    /// The whole series is served whatever the window asked.
+    window_ignored: bool,
+    splits: Vec<DatedSplitFactor>,
+    /// The split request fails, the close requests do not.
+    splits_unreachable: bool,
     requested_windows: Mutex<Vec<(String, String)>>,
+    split_requests: Mutex<Vec<String>>,
 }
 
 impl ScriptedProvider {
     fn serving(closes: Vec<DatedClose>) -> Self {
         Self {
             closes,
-            unreachable_from: None,
-            requested_windows: Mutex::new(Vec::new()),
+            ..Self::default()
         }
+    }
+
+    fn windows(&self) -> Vec<(String, String)> {
+        self.requested_windows.lock().expect("windows lock").clone()
+    }
+
+    fn split_requests(&self) -> Vec<String> {
+        self.split_requests.lock().expect("splits lock").clone()
     }
 }
 
@@ -63,10 +61,11 @@ impl PriceProvider for ScriptedProvider {
 
     async fn fetch_daily_closes(
         &self,
-        _symbol: &str,
+        symbol: &str,
         from: &str,
         to: &str,
     ) -> anyhow::Result<Option<Vec<DatedClose>>> {
+        assert_eq!(symbol, "AI");
         self.requested_windows
             .lock()
             .expect("windows lock")
@@ -74,13 +73,27 @@ impl PriceProvider for ScriptedProvider {
         if self.unreachable_from.is_some_and(|start| from >= start) {
             anyhow::bail!("provider unreachable");
         }
-        Ok(Some(
-            self.closes
-                .iter()
-                .filter(|close| close.date.as_str() >= from && close.date.as_str() <= to)
-                .cloned()
-                .collect(),
-        ))
+        if self.unknown_symbol {
+            return Ok(None);
+        }
+        let asked = |close: &&DatedClose| {
+            self.window_ignored || (close.date.as_str() >= from && close.date.as_str() <= to)
+        };
+        Ok(Some(self.closes.iter().filter(asked).cloned().collect()))
+    }
+
+    async fn fetch_splits(
+        &self,
+        symbol: &str,
+        from: &str,
+    ) -> anyhow::Result<Vec<DatedSplitFactor>> {
+        assert_eq!(symbol, "AI");
+        let mut requests = self.split_requests.lock().expect("splits lock");
+        requests.push(from.to_string());
+        if self.splits_unreachable {
+            anyhow::bail!("split request failed");
+        }
+        Ok(self.splits.clone())
     }
 }
 
@@ -91,11 +104,20 @@ fn close(date: &str, price: i64) -> DatedClose {
     }
 }
 
+fn two_for_one(date: &str) -> DatedSplitFactor {
+    DatedSplitFactor {
+        date: date.to_string(),
+        new: 2,
+        old: 1,
+    }
+}
+
 fn date(iso: &str) -> NaiveDate {
     NaiveDate::parse_from_str(iso, "%Y-%m-%d").expect("valid ISO date")
 }
 
 struct Ctx {
+    portfolio: Portfolio,
     use_case: PriceHistoryBackfillUseCase,
     asset_service: Arc<AssetService>,
     provider: Arc<ScriptedProvider>,
@@ -106,76 +128,61 @@ struct Ctx {
 /// One account holding one asset (reference "AI", no exchange) since `opened_on`,
 /// with the use case's today fixed to `today`.
 async fn build_ctx(opened_on: &str, today: &str, provider: ScriptedProvider) -> Ctx {
-    let pool = make_pool().await;
-    let bus = Arc::new(SideEffectEventBus::new());
-    let account_service = Arc::new(
-        AccountService::new(
-            Box::new(SqliteAccountRepository::new(pool.clone())),
-            Box::new(SqliteHoldingRepository::new(pool.clone())),
-            Box::new(SqliteTransactionRepository::new(pool.clone())),
-        )
-        .with_event_bus(Arc::clone(&bus)),
-    );
-    let asset_service = Arc::new(
-        AssetService::new(
-            Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
-            Box::new(SqliteAssetPriceRepository::new(pool.clone())),
-        )
-        .with_event_bus(Arc::clone(&bus)),
-    );
-
-    let asset = asset_service
-        .create_asset(CreateAssetDTO {
-            kind: None,
-            name: "Air Liquide".to_string(),
-            reference: "AI".to_string(),
-            isin: None,
-            class: AssetClass::Stocks,
-            currency: "EUR".to_string(),
-            risk_level: 4,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: None,
-            interest_bearing: false,
-        })
-        .await
-        .expect("seed asset");
-    let account = account_service
-        .create(
-            "Backfill".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-        )
-        .await
-        .expect("seed account");
-    account_service
-        .open_holding(
-            &account.id,
-            asset.id.clone(),
-            day(opened_on),
-            folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
-            100_000_000,
-        )
-        .await
-        .expect("seed holding");
+    let portfolio = Portfolio::new().await;
+    let asset_id = portfolio.stock("AI", "EUR").await;
+    let account_id = portfolio.account("Backfill", "EUR").await;
+    portfolio
+        .opened(&account_id, &asset_id, opened_on, 1, 100)
+        .await;
 
     let provider = Arc::new(provider);
     let today = date(today);
     let use_case = PriceHistoryBackfillUseCase::new(
-        account_service,
-        asset_service.clone(),
+        Arc::clone(&portfolio.services.account_service),
+        Arc::clone(&portfolio.services.asset_service) as _,
         provider.clone(),
         Arc::new(move || today),
     );
 
     Ctx {
         use_case,
-        asset_service,
+        asset_service: Arc::clone(&portfolio.services.asset_service),
         provider,
-        account_id: account.id,
-        asset_id: asset.id,
+        account_id,
+        asset_id,
+        portfolio,
     }
+}
+
+impl Ctx {
+    async fn backfill(&self) -> Result<PriceHistoryBackfillOutcome, PriceHistoryBackfillError> {
+        self.use_case
+            .backfill(&self.account_id, &self.asset_id)
+            .await
+    }
+
+    /// The code the backfill of `asset` in `account` is refused with.
+    async fn refusal(&self, account: &str, asset: &str) -> String {
+        let refused = self.use_case.backfill(account, asset).await;
+        let error = refused.expect_err("a refusal");
+        let wire = serde_json::to_value(&error).expect("serialized");
+        wire["code"].as_str().expect("a code").to_string()
+    }
+
+    async fn price_days(&self) -> Vec<String> {
+        self.portfolio.price_days(&self.asset_id).await
+    }
+
+    /// The days of the reported splits kept.
+    async fn split_days(&self) -> Vec<String> {
+        let splits = self.asset_service.reported_splits(&self.asset_id).await;
+        let splits = splits.expect("splits").into_iter();
+        splits.map(|split| split.date).collect()
+    }
+}
+
+fn window(from: &str, to: &str) -> (String, String) {
+    (from.to_string(), to.to_string())
 }
 
 /// MKT-191/192/194 — over a held period where one day was already priced by hand,
@@ -393,4 +400,163 @@ async fn backfill_writes_nothing_when_a_window_cannot_be_fetched() {
         .await
         .expect("prices");
     assert!(prices.is_empty(), "nothing may be recorded, got {prices:?}");
+}
+
+/// MKT-196 — the refusals that ask the provider nothing: an unknown account, the system Cash
+/// Asset, an unknown asset, an asset the account never held (another it holds does not count),
+/// a reference no provider symbol derives from (MKT-110), a locked asset (MKT-151), an
+/// archived one (AST-006); an account that cannot be read.
+#[tokio::test]
+async fn mkt_196_a_backfill_is_refused_before_any_request() {
+    let ctx = build_ctx("2024-01-10", "2024-06-30", ScriptedProvider::default()).await;
+    let p = &ctx.portfolio;
+    let (account, asset) = (ctx.account_id.as_str(), ctx.asset_id.as_str());
+
+    assert_eq!(ctx.refusal("nobody", asset).await, "AccountNotFound");
+    let cash = folioneer_lib::core::cash::system_cash_asset_id("EUR");
+    assert_eq!(ctx.refusal(account, &cash).await, "CashAssetNotEditable");
+    assert_eq!(ctx.refusal(account, "nothing").await, "AssetNotFound");
+    let never_held = p.stock("BLT", "EUR").await;
+    assert_eq!(ctx.refusal(account, &never_held).await, "AssetNeverHeld");
+    let no_symbol = p.stock("ZZ NOPE", "EUR").await;
+    p.opened(account, &no_symbol, "2024-01-10", 1, 100).await;
+    assert_eq!(ctx.refusal(account, &no_symbol).await, "TickerNotResolved");
+
+    let assets = &ctx.asset_service;
+    assets.block_price_refresh(asset).await.expect("locked");
+    assert_eq!(ctx.refusal(account, asset).await, "PriceRefreshBlocked");
+    assets.unblock_price_refresh(asset).await.expect("unlocked");
+    assets.archive_asset(asset).await.expect("archived");
+    assert_eq!(ctx.refusal(account, asset).await, "Archived");
+    p.damaged("accounts").await;
+    assert_eq!(ctx.refusal(account, asset).await, "DatabaseError");
+
+    assert_eq!(ctx.provider.windows(), []);
+    assert!(ctx.provider.split_requests().is_empty());
+}
+
+/// MKT-196 — a symbol the provider does not know, and a known one served no close over a held
+/// period of a week or more, are refused as unresolvable: nothing is recorded, no split read.
+#[tokio::test]
+async fn mkt_196_a_symbol_without_history_is_refused() {
+    let unknown = ScriptedProvider {
+        unknown_symbol: true,
+        ..ScriptedProvider::default()
+    };
+    for (opened_on, provider) in [
+        ("2024-06-28", unknown),
+        ("2024-06-23", ScriptedProvider::default()),
+    ] {
+        let ctx = build_ctx(opened_on, "2024-06-30", provider).await;
+        let refusal = ctx.refusal(&ctx.account_id, &ctx.asset_id).await;
+        assert_eq!(refusal, "TickerNotResolved", "{opened_on}");
+        assert_eq!(ctx.provider.windows(), [window(opened_on, "2024-06-29")]);
+        assert!(ctx.price_days().await.is_empty());
+        assert!(ctx.provider.split_requests().is_empty());
+    }
+}
+
+/// MKT-191 — a holding still held is filled from its earliest transaction through yesterday;
+/// one sold out through its latest transaction, never past yesterday; one opened today has no
+/// day to fill (MKT-194).
+#[tokio::test]
+async fn mkt_191_the_held_period_runs_from_the_first_transaction() {
+    let served = || ScriptedProvider::serving(vec![close("2024-06-11", 10_000_000)]);
+
+    let held = build_ctx("2024-02-01", "2024-06-30", served()).await;
+    held.portfolio
+        .opened(&held.account_id, &held.asset_id, "2024-05-01", 1, 100)
+        .await;
+    let outcome = held.backfill().await.expect("filled");
+    assert_eq!(outcome.written, 1);
+    assert_eq!(
+        held.provider.windows(),
+        [window("2024-02-01", "2024-06-29")]
+    );
+
+    for (sold_on, end) in [("2024-06-12", "2024-06-12"), ("2024-06-30", "2024-06-29")] {
+        let closed = build_ctx("2024-06-10", "2024-06-30", served()).await;
+        closed
+            .portfolio
+            .sold(&closed.account_id, &closed.asset_id, sold_on, 1, 100)
+            .await;
+        let outcome = closed.backfill().await.expect("filled");
+        assert_eq!(outcome.written, 1);
+        assert_eq!(closed.provider.windows(), [window("2024-06-10", end)]);
+    }
+
+    let opened_today = build_ctx("2024-06-30", "2024-06-30", served()).await;
+    let outcome = opened_today.backfill().await.expect("nothing to fill");
+    assert_eq!((outcome.written, outcome.already_priced), (0, 0));
+    assert_eq!(opened_today.provider.windows(), []);
+    assert!(opened_today.provider.split_requests().is_empty());
+}
+
+/// MKT-192/193 — of what the provider serves, only the closes inside the held period are
+/// recorded, one per date.
+#[tokio::test]
+async fn mkt_192_only_the_closes_of_the_held_period_are_recorded() {
+    let provider = ScriptedProvider {
+        window_ignored: true,
+        ..ScriptedProvider::serving(vec![
+            close("2024-06-01", 10_000_000),
+            close("2024-04-30", 10_000_000),
+            close("2024-05-02", 10_000_000),
+            close("2024-05-02", 10_000_000),
+        ])
+    };
+    let ctx = build_ctx("2024-05-01", "2024-06-30", provider).await;
+    let outcome = ctx.backfill().await.expect("filled");
+    assert_eq!((outcome.written, outcome.already_priced), (2, 0));
+    assert_eq!(ctx.price_days().await, ["2024-05-02", "2024-06-01"]);
+}
+
+/// MKT-230 (#529, #609) — the splits the provider reports from the held period's start are
+/// kept beside the closes, a period without a close included.
+#[tokio::test]
+async fn mkt_230_a_backfill_keeps_the_splits_reported_since_the_held_period_starts() {
+    for (opened_on, split_on) in [("2024-02-01", "2024-04-02"), ("2024-06-29", "2024-06-29")] {
+        let provider = ScriptedProvider {
+            splits: vec![two_for_one(split_on)],
+            ..ScriptedProvider::serving(vec![close("2024-02-02", 10_000_000)])
+        };
+        let ctx = build_ctx(opened_on, "2024-06-30", provider).await;
+        ctx.backfill().await.expect("filled");
+        assert_eq!(ctx.provider.split_requests(), [opened_on]);
+        assert_eq!(ctx.split_days().await, [split_on]);
+    }
+}
+
+/// MKT-230 / MKT-193B (#529, #609) — a failed split request rejects the backfill as a failed
+/// close request does, whether the period has a close or not, and nothing is kept.
+#[tokio::test]
+async fn mkt_230_a_failed_split_reading_rejects_the_backfill_and_keeps_nothing() {
+    for opened_on in ["2024-02-01", "2024-06-29"] {
+        let provider = ScriptedProvider {
+            splits_unreachable: true,
+            ..ScriptedProvider::serving(vec![close("2024-02-02", 10_000_000)])
+        };
+        let ctx = build_ctx(opened_on, "2024-06-30", provider).await;
+        let refusal = ctx.refusal(&ctx.account_id, &ctx.asset_id).await;
+        assert_eq!(refusal, "ProviderUnreachable", "{opened_on}");
+        assert!(ctx.price_days().await.is_empty());
+        assert!(ctx.split_days().await.is_empty());
+    }
+}
+
+/// MKT-195, MKT-232 (#529) — closes or splits that cannot be saved reject the backfill; splits
+/// that cannot be kept leave no close behind.
+#[tokio::test]
+async fn mkt_195_what_cannot_be_saved_rejects_the_backfill() {
+    for table in ["asset_prices", "reported_splits"] {
+        let provider = ScriptedProvider {
+            splits: vec![two_for_one("2024-04-02")],
+            ..ScriptedProvider::serving(vec![close("2024-02-02", 10_000_000)])
+        };
+        let ctx = build_ctx("2024-02-01", "2024-06-30", provider).await;
+        ctx.portfolio.unwritable(table, &ctx.asset_id).await;
+        let refusal = ctx.refusal(&ctx.account_id, &ctx.asset_id).await;
+        assert_eq!(refusal, "DatabaseError", "{table}");
+        assert!(ctx.price_days().await.is_empty(), "{table}");
+    }
 }

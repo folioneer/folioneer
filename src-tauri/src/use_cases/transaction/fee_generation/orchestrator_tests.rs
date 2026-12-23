@@ -85,11 +85,15 @@ async fn enable_management_fees(svc: &AccountService, account: &Account) -> Acco
 }
 
 async fn seed_stock(asset_svc: &AssetService) -> String {
+    seed_stock_as(asset_svc, "FEES").await
+}
+
+async fn seed_stock_as(asset_svc: &AssetService, reference: &str) -> String {
     asset_svc
         .create_asset(CreateAssetDTO {
             kind: None,
-            name: "Fee Stock".to_string(),
-            reference: "FEES".to_string(),
+            name: format!("Fee Stock {reference}"),
+            reference: reference.to_string(),
             isin: None,
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
@@ -960,66 +964,62 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
     assert_eq!(after.last_applied_period, Some(day("2024-12-31")));
 }
 
-// FEE-049 — a schedule whose deduction cannot be saved does not stop the others: the
-// next schedule is applied, and the failure is what the run answers.
+// FEE-049 — a schedule whose deduction cannot be saved stops there and is said, its cursor at
+// the last period saved; the next schedule is applied to its end.
 #[tokio::test]
 async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
-    use crate::context::account::MockAccountServiceContract;
-    use crate::context::fee_schedule::{MockFeeCatchUpRepository, MockFeeScheduleRepository};
-    let schedule = |asset: &str| {
-        FeeSchedule::new(
-            "account-1".to_string(),
-            asset.to_string(),
-            12_000_000,
-            FeeFrequency::Annually,
-            day("2020-01-01"),
-            None,
-        )
-        .expect("schedule")
-    };
-    let schedules = vec![schedule("asset-failing"), schedule("asset-next")];
-    let mut account_service = MockAccountServiceContract::new();
-    let mut stored = MockFeeScheduleRepository::new();
-    stored
-        .expect_get_all_active()
-        .returning(move || Ok(schedules.clone()));
-    account_service.expect_get_by_id().returning(|_| {
-        let mut account =
-            Account::new("A".to_string(), String::new(), "EUR".to_string(), true).expect("account");
-        account.id = "account-1".to_string();
-        Ok(Some(account))
-    });
-    account_service
-        .expect_prepare_generated_management_fee()
-        .returning(|_, asset_id, date, _, _, _| {
-            // The failing schedule gets through its first period, then cannot be saved.
-            if asset_id == "asset-failing" && date != day("2020-12-31") {
-                Err(AccountError::DatabaseError)
-            } else {
-                Err(AccountError::QuantityNotPositive)
-            }
-        });
-    // The cursor of the failing schedule stops at the period before the failure.
-    let mut cursors = MockFeeCatchUpRepository::new();
-    cursors
-        .expect_upsert()
-        .withf(|moved| {
-            moved.asset_id == "asset-failing" && moved.last_applied_period == day("2020-12-31")
-        })
-        .times(1)
-        .returning(Ok);
-    cursors
-        .expect_upsert()
-        .withf(|moved| moved.asset_id == "asset-next")
-        .times(1)
-        .returning(Ok);
-    let uc = FeeGenerationOrchestrator::new(
-        Arc::new(account_service),
-        Arc::new(FeeScheduleService::new(Box::new(stored), Box::new(cursors))),
-        Arc::new(SqliteTransactionManager::new(setup_pool().await)),
-    );
+    let pool = setup_pool().await;
+    let account_svc = make_account_service(&pool);
+    let asset_svc = make_asset_service(&pool);
+    let fee_schedules = fee_schedules(&pool);
+    let account = account_svc
+        .create("Fees".to_string(), String::new(), "EUR".to_string(), true)
+        .await
+        .expect("account");
+    for reference in ["ACM", "BLT"] {
+        let stock = seed_stock_as(&asset_svc, reference).await;
+        account_svc
+            .open_holding(
+                &account.id,
+                stock.clone(),
+                day("2020-01-01"),
+                from_surface(micro(100)),
+                micro(5_000),
+            )
+            .await
+            .expect("opening balance");
+        schedules(&pool, &account_svc)
+            .create_fee_schedule(
+                &account.id,
+                stock,
+                12_000_000,
+                FeeFrequency::Annually,
+                day("2020-01-01"),
+                None,
+            )
+            .await
+            .expect("schedule");
+    }
+    // The first schedule applied: its first period is saved, the storage refuses the next ones.
+    let applied = fee_schedules.active().await.expect("schedules");
+    let (failing, next) = (&applied[0].asset_id, &applied[1].asset_id);
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TRIGGER disk_full BEFORE INSERT ON transactions \
+         WHEN NEW.asset_id = '{failing}' AND NEW.date > '2020-12-31' \
+         BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+    )))
+    .execute(&pool)
+    .await
+    .expect("the storage refuses");
 
-    let answered = uc.apply_due_fee_deductions().await;
+    let last_year_end = || {
+        let year = jiff::ZonedDateTime::now().date().year();
+        jiff::civil::date(year - 1, 12, 31)
+    };
+    let before = last_year_end();
+    let answered = generation(&pool, &account_svc)
+        .apply_due_fee_deductions()
+        .await;
 
     assert!(
         matches!(
@@ -1027,6 +1027,24 @@ async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
             Err(FeeGenerationError::Account(AccountError::DatabaseError))
         ),
         "{answered:?}"
+    );
+    let last_applied = |asset: String| {
+        let schedules = schedules(&pool, &account_svc);
+        let account = account.id.clone();
+        async move {
+            let schedule = schedules.get_fee_schedule(&account, &asset).await;
+            schedule
+                .expect("read")
+                .expect("schedule")
+                .last_applied_period
+        }
+    };
+    assert_eq!(last_applied(failing.clone()).await, Some(day("2020-12-31")));
+    let applied_to = last_applied(next.clone()).await.expect("a cursor");
+    // The year may change while the test runs.
+    assert!(
+        [before, last_year_end()].contains(&applied_to),
+        "{applied_to}"
     );
 }
 

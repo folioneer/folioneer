@@ -261,11 +261,8 @@ What `app:reviewer-security` checks for this project, beside its own checks:
 - A getter returns what was just passed in
 - A test helper disguised as a test
 
-**B34** — Unit tests & mock
+**B34** — Unit tests & mocks: a service is never mocked, and a use case is tested in integration (TE-3, TE-10; `test-rules.md`, Tier 1, which names the exceptions). A repository is tested on a real in-memory database (Tier 2).
 
-- Tests for services and orchestrators (in src/, in the file `test-rules.md` gives them) SHOULD mock external dependencies using mockall-generated mocks.
-- Exception: tests for concrete repository implementations MUST use a real database (in-memory or isolated test instance) instead of mocks.
-
-**B35** — Integration tests (tests/ folder) MUST use real database repos. They test cross-layer behavior end-to-end and MUST NOT use mocks.
+**B35** — Integration tests (tests/ folder) MUST use real database repos. Only the outside is mocked (`test-rules.md`, Tier 3).
 
 **B36** — e2e tests MUST use an ephemeral database.

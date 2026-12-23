@@ -55,8 +55,7 @@ async fn portfolio() -> TempDir {
         .await
         .expect("database");
     let container = AppContainer::for_headless(database.pool);
-    let accounts: Arc<dyn crate::context::account::AccountServiceContract> =
-        Arc::clone(&container.account_service) as _;
+    let accounts = Arc::clone(&container.account_service);
     let assets: Arc<dyn crate::context::asset::AssetServiceContract> =
         Arc::clone(&container.asset_service) as _;
     let account =

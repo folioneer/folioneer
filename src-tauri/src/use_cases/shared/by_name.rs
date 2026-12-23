@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use jiff::civil::Date;
 
 use super::name_lookup::{find_account_by_name, NameLookupError};
-use crate::context::account::{Account, AccountError, AccountServiceContract};
+use crate::context::account::{Account, AccountError, AccountService};
 
 /// Why what was asked by name was not done. The words are the surface's.
 #[derive(Debug, Clone, thiserror::Error)]
@@ -29,12 +29,12 @@ pub trait NameLookup: Send + Sync {
 }
 
 /// The lookup over the accounts of the portfolio.
-pub struct PortfolioNames(pub Arc<dyn AccountServiceContract>);
+pub struct PortfolioNames(pub Arc<AccountService>);
 
 #[async_trait]
 impl NameLookup for PortfolioNames {
     async fn account_named(&self, typed: &str) -> Result<Account, NameLookupError> {
-        find_account_by_name(&*self.0, typed).await
+        find_account_by_name(&self.0, typed).await
     }
 }
 

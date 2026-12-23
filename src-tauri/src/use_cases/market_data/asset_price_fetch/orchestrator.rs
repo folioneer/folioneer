@@ -1,4 +1,4 @@
-use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::account::{AccountError, AccountService};
 use crate::context::asset::{AssetError, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::context::profile::across_profiles;
@@ -16,7 +16,7 @@ use crate::use_cases::market_data::shared::scope::FetchScope;
 /// `fetch_for_account` (MKT-132 / MKT-131). Both methods share the same in-flight
 /// guard, dispatcher, and scope-building logic.
 pub struct AssetPriceFetchUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     fetch_guard: Arc<FetchGuard>,
     dispatcher: Arc<Dispatcher>,
@@ -27,7 +27,7 @@ pub struct AssetPriceFetchUseCase {
 impl AssetPriceFetchUseCase {
     /// Creates a new use case instance.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         fetch_guard: Arc<FetchGuard>,
         dispatcher: Arc<Dispatcher>,

@@ -1,5 +1,5 @@
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, AgentRecording, CostBasisMethod,
+    Account, AccountError, AccountService, AgentRecording, CostBasisMethod,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
@@ -28,7 +28,7 @@ pub struct AccountAskedByAgent {
 /// (ACC-025). Injects `AccountService` + `AssetService` per B18 / B24 —
 /// no `account` → `asset` import is introduced.
 pub struct AccountCreationUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     transactions: Arc<dyn TransactionManager>,
 }
@@ -36,7 +36,7 @@ pub struct AccountCreationUseCase {
 impl AccountCreationUseCase {
     /// Creates a new `AccountCreationUseCase`.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         transactions: Arc<dyn TransactionManager>,
     ) -> Self {

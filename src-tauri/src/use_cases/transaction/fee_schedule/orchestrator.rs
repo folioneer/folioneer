@@ -3,21 +3,21 @@ use std::sync::Arc;
 use jiff::civil::Date;
 
 use super::error::FeeScheduleCommandError;
-use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::account::{AccountError, AccountService};
 use crate::context::fee_schedule::{
     FeeFrequency, FeeSchedule, FeeScheduleError, FeeScheduleService,
 };
 
 /// The fee schedule of a holding, written once its account allows it.
 pub struct FeeScheduleUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     fee_schedules: Arc<FeeScheduleService>,
 }
 
 impl FeeScheduleUseCase {
     /// Creates a new FeeScheduleUseCase.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         fee_schedules: Arc<FeeScheduleService>,
     ) -> Self {
         Self {

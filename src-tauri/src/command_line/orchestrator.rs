@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::context::account::{AccountServiceContract, Transaction, TransactionType};
+use crate::context::account::{AccountService, Transaction, TransactionType};
 use crate::context::asset::AssetPrice;
 use crate::context::asset::{
     Asset, AssetClass, AssetError, AssetKind, AssetServiceContract, NamedAsset,
@@ -98,14 +98,14 @@ pub struct CommandRunner {
     by_name: ByName,
     /// CLI-027 — the deposit and the withdrawal.
     cash: CashUseCase,
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
 }
 
 impl CommandRunner {
     /// Wires the runner over the account and asset services.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
     ) -> Self {
         Self {

@@ -10,8 +10,8 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::context::account::{
-    AccountError, AccountServiceContract, FractionPart, Transaction, TransactionType,
-    TransactionView, WriteOffReason,
+    AccountError, AccountService, FractionPart, Transaction, TransactionType, TransactionView,
+    WriteOffReason,
 };
 use crate::context::asset::{
     Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
@@ -151,7 +151,7 @@ pub struct AgentTools {
     /// AGT-065B — the window's share exchange.
     share_exchange: Arc<ShareExchangeUseCase>,
     creation: Arc<AccountCreationUseCase>,
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     summaries: AccountSummaryUseCase,
     details: AccountDetailsUseCase,

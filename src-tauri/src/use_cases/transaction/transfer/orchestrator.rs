@@ -1,6 +1,6 @@
 use super::error::{TransferError, TransferTask};
 use crate::context::account::{
-    AccountError, AccountServiceContract, AgentRecording, CashTransferFigures, Transaction,
+    AccountError, AccountService, AgentRecording, CashTransferFigures, Transaction,
     TransferPreview, TransferView,
 };
 use crate::context::asset::{AssetClass, AssetServiceContract};
@@ -61,7 +61,7 @@ pub enum AgentTransferError {
 
 /// Cross-BC orchestrator of the transfer (TRF).
 pub struct TransferUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     currency_service: Arc<CurrencyService>,
 }
@@ -69,7 +69,7 @@ pub struct TransferUseCase {
 impl TransferUseCase {
     /// Creates a new TransferUseCase.
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
     ) -> Self {
@@ -81,8 +81,8 @@ impl TransferUseCase {
     }
 
     /// The account context the transfer is placed in.
-    pub(super) fn account_service(&self) -> &dyn AccountServiceContract {
-        &*self.account_service
+    pub(super) fn account_service(&self) -> &AccountService {
+        &self.account_service
     }
 
     /// Records a transfer of `asset_id` from one account to another (TRF-010 to TRF-022):

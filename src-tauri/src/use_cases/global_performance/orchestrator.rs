@@ -1,4 +1,4 @@
-use crate::context::account::{AccountError, AccountServiceContract};
+use crate::context::account::{AccountError, AccountService};
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::use_cases::shared::global_performance::PerformanceAggregator;
@@ -13,7 +13,7 @@ use std::sync::Arc;
 /// currency, with the single-account scopes served by the shared performance
 /// series engine (B18, ADR-013).
 pub struct GlobalPerformanceUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     currency_service: Arc<CurrencyService>,
     aggregator: PerformanceAggregator,
@@ -24,7 +24,7 @@ impl GlobalPerformanceUseCase {
     /// per-holding valuation rates (FXR-042/035) and the account-currency →
     /// reference-currency conversion (GPF-020/030).
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
     ) -> Self {

@@ -1,7 +1,7 @@
 use super::unrecorded_split::{unrecorded_splits, UnrecordedSplit};
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, HoldingNote, PeriodWindowStarts,
-    SplitMarkService, ThresholdDirection, Transaction, TransactionType, WriteOffReason,
+    Account, AccountError, AccountService, HoldingNote, PeriodWindowStarts, SplitMarkService,
+    ThresholdDirection, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{is_price_outdated, AssetPriceSource, AssetServiceContract};
 use crate::context::currency::CurrencyService;
@@ -234,7 +234,7 @@ fn holding_order(name_a: &str, id_a: &str, name_b: &str, id_b: &str) -> std::cmp
 
 /// Orchestrates a cross-context read of account + asset data (B18, B24).
 pub struct AccountDetailsUseCase {
-    account_service: Arc<dyn AccountServiceContract>,
+    account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
     currency_service: Arc<CurrencyService>,
     /// The accounts' split marks (MKT-235). Optional as the account service's own children
@@ -249,7 +249,7 @@ impl AccountDetailsUseCase {
     /// Creates a new use case instance. The currency service is the valuation
     /// read port for foreign-currency holdings (FXR-030/035).
     pub fn new(
-        account_service: Arc<dyn AccountServiceContract>,
+        account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
     ) -> Self {

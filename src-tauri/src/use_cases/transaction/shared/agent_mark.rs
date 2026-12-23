@@ -1,7 +1,7 @@
 //! AGT-044 / AGT-049 — a recording an agent named, marked with the agent and its session;
 //! undone when the mark cannot be written, and the refusal says so.
 
-use crate::context::account::{AccountServiceContract, AgentRecording};
+use crate::context::account::{AccountService, AgentRecording};
 use crate::context::asset::AssetServiceContract;
 use crate::core::BACKEND;
 
@@ -10,7 +10,7 @@ use super::{seed_cash_for, Recorded, Refusal};
 /// AGT-049 — `recorded` marked as the agent's; when the mark cannot be written the
 /// recording is cancelled (TRX-034), and the refusal says whether that worked.
 pub async fn marked_by_agent(
-    account_service: &dyn AccountServiceContract,
+    account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     recorded: Recorded,
     mark: &AgentRecording,

@@ -3,6 +3,8 @@
 
 #[path = "common/day.rs"]
 mod day;
+#[path = "common/portfolio.rs"]
+mod portfolio;
 
 use day::day;
 use folioneer_lib::context::account::{
@@ -22,11 +24,12 @@ use folioneer_lib::use_cases::market_data::asset_price_fetch::{
     AssetPriceFetchUseCase, FetchGuard,
 };
 use folioneer_lib::use_cases::market_data::price_freshness::{
-    PriceFreshness, PriceFreshnessUseCase,
+    PriceFreshness, PriceFreshnessError, PriceFreshnessUseCase,
 };
 use folioneer_lib::use_cases::market_data::shared::price_fetch_log::{
     PriceFetchLogRepository, SqlitePriceFetchLogRepository,
 };
+use portfolio::Portfolio;
 use std::sync::Arc;
 
 async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
@@ -195,4 +198,58 @@ async fn mkt_201_a_fetch_task_that_priced_nothing_records_no_moment() {
             last_fetch_at: None,
         }
     );
+}
+
+fn freshness(p: &Portfolio) -> PriceFreshnessUseCase {
+    PriceFreshnessUseCase::new(
+        Arc::clone(&p.services.account_service),
+        Arc::clone(&p.services.asset_service) as _,
+        Arc::new(SqlitePriceFetchLogRepository::new(p.pool.clone())),
+    )
+}
+
+async fn newest_price_date(p: &Portfolio) -> Option<String> {
+    freshness(p).read().await.expect("read").newest_price_date
+}
+
+/// MKT-200 — the newest date among the held assets' latest prices; none while nothing held is
+/// priced; a position that is no longer held does not count, however fresh its price.
+#[tokio::test]
+async fn mkt_200_reports_the_newest_price_date_among_held_assets() {
+    let p = Portfolio::new().await;
+    let account = p.account("Broker", "EUR").await;
+    let closed = p.stock("CLO", "EUR").await;
+    p.priced(&closed, "2026-09-18", 10.0).await;
+    assert_eq!(newest_price_date(&p).await, None, "nothing held");
+
+    p.opened(&account, &closed, "2024-01-02", 5, 10).await;
+    p.sold(&account, &closed, "2024-02-01", 5, 10).await;
+    let (older, newer) = (p.stock("OLD", "EUR").await, p.stock("NEW", "EUR").await);
+    p.opened(&account, &older, "2024-01-02", 1, 100).await;
+    let other = p.account("Savings", "EUR").await;
+    p.opened(&other, &newer, "2024-01-02", 2, 100).await;
+    assert_eq!(newest_price_date(&p).await, None, "nothing held is priced");
+
+    p.priced(&older, "2026-08-28", 100.0).await;
+    assert_eq!(newest_price_date(&p).await.as_deref(), Some("2026-08-28"));
+    p.priced(&newer, "2026-09-15", 100.0).await;
+    assert_eq!(newest_price_date(&p).await.as_deref(), Some("2026-09-15"));
+}
+
+/// Every read that fails reaches the window as the one code it can show.
+#[tokio::test]
+async fn a_failed_read_is_a_database_error() {
+    for table in ["accounts", "holdings", "asset_prices", "price_fetch_log"] {
+        let p = Portfolio::new().await;
+        let account = p.account("Broker", "EUR").await;
+        let stock = p.stock("ACM", "EUR").await;
+        p.opened(&account, &stock, "2024-01-02", 1, 100).await;
+        freshness(&p).read().await.expect("read before the damage");
+        p.damaged(table).await;
+        assert_eq!(
+            freshness(&p).read().await,
+            Err(PriceFreshnessError::DatabaseError),
+            "{table}"
+        );
+    }
 }

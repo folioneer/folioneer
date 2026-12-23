@@ -410,7 +410,7 @@ async fn dem_031_a_launch_fetch_goes_on_for_the_users_portfolio() {
     });
     let bus = Arc::new(SideEffectEventBus::new());
     let fetch = AssetPriceFetchUseCase::new(
-        Arc::clone(&user.app_state.account_service) as _,
+        Arc::clone(&user.app_state.account_service),
         Arc::clone(&user.app_state.asset_service) as _,
         Arc::new(FetchGuard::new()),
         Arc::new(Dispatcher::new(

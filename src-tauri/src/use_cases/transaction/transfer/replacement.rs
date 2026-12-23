@@ -186,7 +186,7 @@ impl TransferUseCase {
                 figures.quantity_received,
                 asked.exchange_rate,
                 asked.cost(),
-                mark.cloned(),
+                mark,
             )
             .await?)
     }
