@@ -97,6 +97,27 @@ impl Ctx {
         id
     }
 
+    /// Ardent's performance across every account.
+    async fn whole_portfolio(&self) -> AccountPerformanceResponse {
+        GlobalPerformanceUseCase::new(
+            Arc::clone(&self.services.account_service) as _,
+            Arc::clone(&self.services.asset_service) as _,
+            Arc::clone(&self.services.currency_service),
+        )
+        .get_global_performance(None, Some(&self.ardent))
+        .await
+        .expect("performance")
+    }
+
+    /// `factor` new units for one old, in micros.
+    async fn split(&self, account: &str, date: &str, factor: i64) {
+        self.services
+            .account_service
+            .record_split(account, self.ardent.clone(), day(date), factor, None)
+            .await
+            .expect("split");
+    }
+
     fn cash(&self) -> CashUseCase {
         CashUseCase::new(
             Arc::clone(&self.services.account_service) as _,
@@ -291,18 +312,86 @@ async fn prf_s6_one_asset_in_two_accounts() {
     ctx.sell(&broker, "2025-03-10", 3_000 * EURO, 2_930 * EURO)
         .await;
 
-    let whole = GlobalPerformanceUseCase::new(
-        Arc::clone(&ctx.services.account_service) as _,
-        Arc::clone(&ctx.services.asset_service) as _,
-        Arc::clone(&ctx.services.currency_service),
-    )
-    .get_global_performance(None, Some(&ctx.ardent))
-    .await
-    .expect("performance");
+    let whole = ctx.whole_portfolio().await;
     let (_, whole) = shown(&year(&whole, 2025).period_over_period);
     assert_eq!(whole, Some(-628));
 
     let broker = ctx.performance(&broker, Some(&ctx.ardent)).await;
     let (_, broker) = shown(&year(&broker, 2025).since_inception);
     assert_eq!(broker, Some(-233));
+}
+
+// GPF-031 / PRF-085 — each account records its own split: a 1-for-10 in both, then one sells
+// out. The other still holds its share, so the figures of the whole portfolio go on.
+#[tokio::test]
+async fn gpf_031_a_reverse_split_in_two_accounts_leaves_the_position_open() {
+    let ctx = Ctx::new().await;
+    let bank = ctx.account("Bank", "2023-01-02", 10).await;
+    let broker = ctx.account("Broker", "2023-01-02", 10).await;
+    for account in [&bank, &broker] {
+        ctx.buy(account, "2023-01-02", 10 * EURO, 10 * EURO).await;
+        ctx.split(account, "2023-06-01", EURO / 10).await;
+    }
+    ctx.priced("2023-06-01", 10 * EURO).await;
+    ctx.sell(&bank, "2023-07-03", EURO, 10 * EURO).await;
+    ctx.priced("2024-12-31", 12 * EURO).await;
+    ctx.priced("2025-12-31", 15 * EURO).await;
+
+    let whole = ctx.whole_portfolio().await;
+    let whole = year(&whole, 2025);
+    // From 12 to 15 on the share still held: +25 %.
+    assert_eq!(shown(&whole.period_over_period), (300, Some(2_500)));
+    // 20 invested for 182 days, then 10 for 912: +5 on 11.66.
+    let (gain, percent) = shown(&whole.since_inception);
+    assert_eq!(gain, 500);
+    assert_eq!(percent, Some(4_287));
+    assert!(whole.annualized_yield.is_some());
+}
+
+// GPF-031 / PRF-085 — a 2-for-1 recorded in two accounts, everything sold: the position closes
+// at the last sale, and its figures stay as they were then.
+#[tokio::test]
+async fn gpf_031_a_split_in_two_accounts_closes_with_the_last_sale() {
+    let ctx = Ctx::new().await;
+    let bank = ctx.account("Bank", "2023-01-02", 10).await;
+    let broker = ctx.account("Broker", "2023-01-02", 10).await;
+    for account in [&bank, &broker] {
+        ctx.buy(account, "2023-01-02", 10 * EURO, 10 * EURO).await;
+        ctx.split(account, "2023-06-01", 2 * EURO).await;
+    }
+    ctx.sell(&bank, "2023-07-03", 20 * EURO, 11 * EURO).await;
+    ctx.sell(&broker, "2023-12-29", 20 * EURO, 12 * EURO).await;
+
+    let whole = ctx.whole_portfolio().await;
+    let (closed, later) = (year(&whole, 2023), year(&whole, 2025));
+    assert_eq!(shown(&closed.since_inception).0, 300);
+    assert_eq!(
+        shown(&later.since_inception),
+        shown(&closed.since_inception)
+    );
+    assert_eq!(
+        shown(&later.annualized_yield),
+        shown(&closed.annualized_yield)
+    );
+    assert!(later.period_over_period.is_none());
+}
+
+// GPF-031 — an asset one account holds, split: the whole portfolio reads what the account does.
+#[tokio::test]
+async fn gpf_031_a_split_in_one_account_reads_as_the_account_does() {
+    let ctx = Ctx::new().await;
+    let bank = ctx.account("Bank", "2023-01-02", 10).await;
+    ctx.buy(&bank, "2023-01-02", 10 * EURO, 10 * EURO).await;
+    ctx.split(&bank, "2023-06-01", 2 * EURO).await;
+    ctx.sell(&bank, "2023-07-03", 5 * EURO, 6 * EURO).await;
+
+    let whole = ctx.whole_portfolio().await;
+    let alone = ctx.performance(&bank, Some(&ctx.ardent)).await;
+    // 10 invested for 182 days, then 4: for 181 days at the end of 2023, 912 two years later.
+    for (read, percent) in [(2023, 15_696), (2025, 22_008)] {
+        let (whole, alone) = (year(&whole, read), year(&alone, read));
+        assert_eq!(whole.end_value, 15 * EURO);
+        assert_eq!(shown(&whole.since_inception), (1_100, Some(percent)));
+        assert_eq!(shown(&whole.since_inception), shown(&alone.since_inception));
+    }
 }

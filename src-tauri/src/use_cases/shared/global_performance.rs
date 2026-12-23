@@ -126,19 +126,8 @@ impl PerformanceAggregator {
 
         let flows = aggregated_flows(&converted_accounts);
 
-        // PRF-085 — the union of the scoped transactions across accounts feeds
-        // the aggregation-wide close-date probe (empty when unscoped).
-        let scoped_transactions: Vec<Transaction> = match asset_scope {
-            None => Vec::new(),
-            Some(_) => converted_accounts
-                .iter()
-                .flat_map(|account| account.transactions.iter().cloned())
-                .collect(),
-        };
-
-        let position = asset_scope.map(|asset_id| {
-            ScopedPosition::new(asset_id, &scoped_transactions, &converted_accounts)
-        });
+        let position =
+            asset_scope.map(|asset_id| ScopedPosition::new(asset_id, &converted_accounts));
 
         let yearly = build_yearly_aggregated(
             &converted_accounts,
