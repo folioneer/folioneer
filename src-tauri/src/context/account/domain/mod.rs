@@ -12,6 +12,7 @@ mod holding_note;
 mod journal;
 mod period_window;
 mod profile_source;
+mod recording;
 mod replay_order;
 mod share_exchange;
 mod split_mark;
@@ -34,6 +35,7 @@ pub use period_window::*;
 #[cfg(test)]
 pub use profile_source::MockProfileSource;
 pub use profile_source::ProfileSource;
+pub use recording::*;
 pub use share_exchange::*;
 pub use split_mark::*;
 pub use transaction::*;

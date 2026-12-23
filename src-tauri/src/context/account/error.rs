@@ -388,6 +388,21 @@ impl From<crate::shared::domain::quantity::FigureTextError> for AccountError {
     }
 }
 
+/// Converts the `anyhow::Error` returned by the buy/sell/correct/cancel
+/// aggregate methods into the typed `AccountError` it boxes. Errors that don't
+/// downcast to `AccountError` are logged and surfaced as
+/// `AccountError::DatabaseError` — the same translation target as the
+/// load/save helpers above.
+pub(super) fn to_holding_tx_error(e: anyhow::Error) -> AccountError {
+    match e.downcast::<AccountError>() {
+        Ok(err) => err,
+        Err(e) => {
+            tracing::error!(target: crate::core::logger::BACKEND, err = ?e, "unexpected error in holding-tx service method");
+            AccountError::DatabaseError
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "error_tests.rs"]
 mod tests;

@@ -21,7 +21,7 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, amount = amount, "record_deposit");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = apply(&mut account, RecordingOp::Deposit { date, amount, note })?;
+        let tx = RecordingOp::Deposit { date, amount, note }.apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
@@ -42,7 +42,7 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, amount = amount, "record_withdrawal");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = apply(&mut account, RecordingOp::Withdrawal { date, amount, note })?;
+        let tx = RecordingOp::Withdrawal { date, amount, note }.apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)

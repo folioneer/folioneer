@@ -1,13 +1,13 @@
 use super::domain::{
-    implied_cost_basis, Account, AccountJournal, AccountRepository, AgentRecording, CashEffect,
-    CashRuling, CostBasisMethod, DayDebit, FractionEntry, FractionPart, FractionView, Holding,
-    HoldingLot, HoldingNote, HoldingNoteRepository, HoldingRepository, HoldingSnapshot,
-    ImpliedCostBasis, JournalFilter, ManagementFeeRemoval, PortfolioCountrySource, ProfileSource,
-    SessionRecording, ShareExchangeEntry, ShareExchangeView, StockSplitPosition,
-    ThresholdDirection, Transaction, TransactionRepository, TransactionType, TransferView,
-    WriteOffReason,
+    implied_cost_basis, Account, AccountJournal, AccountRepository, AgentRecording,
+    CostBasisMethod, FractionEntry, FractionPart, FractionView, Holding, HoldingLot, HoldingNote,
+    HoldingNoteRepository, HoldingRepository, HoldingSnapshot, ImpliedCostBasis, InterestAmount,
+    JournalFilter, ManagementFeeRemoval, Percentage, PortfolioCountrySource, ProfileSource,
+    RecordingJudgment, RecordingOp, RecordingStep, SessionRecording, ShareExchangeEntry,
+    ShareExchangeView, StockSplitPosition, ThresholdDirection, TradeOp, Transaction,
+    TransactionRepository, TransactionType, TransferView, WriteOffReason,
 };
-use super::error::AccountError;
+use super::error::{to_holding_tx_error, AccountError};
 use crate::core::{logger::BACKEND, Event, SideEffectEventBus};
 use crate::shared::domain::name::same_name;
 use crate::shared::domain::profile_id::default_profile_id;
@@ -20,9 +20,7 @@ use tracing::info;
 use uuid::Uuid;
 
 use account_archiving::end_of;
-use recorded_match::already_held;
-use recording_op::apply;
-pub use recording_op::{RecordingOp, TradeOp};
+pub use recorded_match::{ImportStep, KnownRows, RowJudgment};
 pub use transfer::TransferPreview;
 use transfer::{follow_transfers, StagedTransfer};
 
@@ -38,8 +36,6 @@ mod cash_transfer;
 mod profile_access;
 /// IMP-036 — the rows of an imported file the account already holds.
 mod recorded_match;
-/// One recording, and its application to an account.
-mod recording_op;
 /// TRF-010 to TRF-062 — a transfer of an asset between two accounts.
 mod transfer;
 /// AGT-090 to AGT-093 — transactions replaced with the transfer they were.
@@ -130,38 +126,6 @@ pub struct RecordingPreview {
     pub before: Vec<Transaction>,
     /// The account's transactions with it.
     pub after: Vec<Transaction>,
-}
-
-/// One recording to judge in turn, nothing written (IMP-035).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecordingStep {
-    /// The recording to judge.
-    pub op: RecordingOp,
-    /// DIV-011 — a dividend's asset must be held, the rows before it included.
-    pub needs_held: bool,
-    /// SEL-037 — a sale of an archived asset, refused unless already recorded (IMP-036).
-    pub archived_sale: bool,
-}
-
-/// What the account makes of one recording step (IMP-035, IMP-036, IMP-038).
-#[derive(Debug, Clone)]
-pub enum RecordingJudgment {
-    /// Manual entry takes it; `funding` is the deposit a purchase the cash cannot fund
-    /// needs (IMP-038).
-    Ready {
-        /// The deposit added before the purchase, in the account's currency (micro-units).
-        funding: Option<i64>,
-    },
-    /// The account holds a transaction it matches (IMP-036).
-    AlreadyRecorded {
-        /// The date of the cash transfer it is a side of, when it is not the step's
-        /// (IMP-036B).
-        transfer_date: Option<Date>,
-    },
-    /// Manual entry refuses it, with its reason.
-    Refused(AccountError),
-    /// DIV-011 — the dividend's asset is not held.
-    NotHeld,
 }
 
 /// FEE-040 — the accounts a generated deduction changes, judged and not written yet: the
@@ -872,19 +836,17 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "buy_holding");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = apply(
-            &mut account,
-            RecordingOp::Buy(TradeOp {
-                asset_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            }),
-        )?;
+        let tx = RecordingOp::Buy(TradeOp {
+            asset_id,
+            date,
+            quantity,
+            unit_price,
+            exchange_rate,
+            fees,
+            total_amount,
+            note,
+        })
+        .apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
@@ -908,19 +870,17 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "sell_holding");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = apply(
-            &mut account,
-            RecordingOp::Sell(TradeOp {
-                asset_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            }),
-        )?;
+        let tx = RecordingOp::Sell(TradeOp {
+            asset_id,
+            date,
+            quantity,
+            unit_price,
+            exchange_rate,
+            fees,
+            total_amount,
+            note,
+        })
+        .apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
@@ -1161,7 +1121,7 @@ impl AccountService {
     ) -> Result<RecordingPreview, AccountError> {
         let mut account = self.loaded(account_id).await?;
         let before = account.transactions.clone();
-        let transaction = apply(&mut account, op)?;
+        let transaction = op.apply_to(&mut account)?;
         Ok(RecordingPreview {
             transaction,
             before,
@@ -1169,33 +1129,24 @@ impl AccountService {
         })
     }
 
-    /// IMP-035 — recording steps judged in order, as manual entry would judge each
-    /// typed after the ones accepted before it, the cash of the steps of one date judged
-    /// together (IMP-035A), nothing written: one matching a transaction the account holds is
-    /// already recorded (IMP-036), a purchase the cash cannot fund is ready with the deposit
-    /// it needs (IMP-038).
-    pub async fn judge_recordings(
-        &self,
-        account_id: &str,
-        steps: Vec<RecordingStep>,
-    ) -> Result<Vec<RecordingJudgment>, AccountError> {
-        let mut account = self.loaded_to_write(account_id).await?;
-        Ok(judge_all(&mut account, steps, true))
+    /// ACC-061 / PFL-051B — the account, its holdings and its transactions, to record in it; an
+    /// archived one is refused.
+    pub async fn account_to_record_in(&self, account_id: &str) -> Result<Account, AccountError> {
+        self.loaded_to_write(account_id).await
     }
 
-    /// IMP-050 — recording steps judged as `judge_recordings` judges them, every one taken
-    /// applied to the account, nothing written: `record_recordings_in` writes them. With
-    /// `add_deposits`, a purchase the cash cannot fund is taken after the deposit it needs,
-    /// marked as added (IMP-051); without, it is refused as manual entry refuses it (CSH-041).
+    /// IMP-050 — `steps` judged on `account` as `Account::preview_recordings` judges them,
+    /// every one taken applied to it, nothing written: `record_recordings_in` writes them.
+    /// Without `add_deposits`, a purchase the cash cannot fund is refused as manual entry
+    /// refuses it (CSH-041).
     pub async fn prepare_recordings(
         &self,
-        account_id: &str,
-        steps: Vec<RecordingStep>,
+        mut account: Account,
+        steps: &[RecordingStep],
         add_deposits: bool,
     ) -> Result<PreparedRecordings, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, steps = steps.len(), "prepare_recordings");
-        let mut account = self.loaded_to_write(account_id).await?;
-        let judgments = judge_all(&mut account, steps, add_deposits);
+        info!(target: BACKEND, account_id = %account.id, steps = steps.len(), "prepare_recordings");
+        let judgments = account.record_in_turn(steps, add_deposits);
         let followers = follow_transfers(&*self.account_repo, &mut [&mut account]).await?;
         Ok(PreparedRecordings {
             judgments,
@@ -1391,16 +1342,14 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %paying_asset_id, amount = amount_micros, "record_dividend");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = apply(
-            &mut account,
-            RecordingOp::Dividend {
-                asset_id: paying_asset_id,
-                date,
-                amount: amount_micros,
-                exchange_rate,
-                note,
-            },
-        )?;
+        let tx = RecordingOp::Dividend {
+            asset_id: paying_asset_id,
+            date,
+            amount: amount_micros,
+            exchange_rate,
+            note,
+        }
+        .apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
@@ -1424,15 +1373,13 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, quantity = quantity, "record_free_shares");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = apply(
-            &mut account,
-            RecordingOp::FreeShares {
-                asset_id,
-                date,
-                quantity,
-                note,
-            },
-        )?;
+        let tx = RecordingOp::FreeShares {
+            asset_id,
+            date,
+            quantity,
+            note,
+        }
+        .apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
@@ -1451,16 +1398,14 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, quantity = quantity, reason = %reason, "record_write_off");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = apply(
-            &mut account,
-            RecordingOp::WriteOff {
-                asset_id,
-                date,
-                quantity,
-                reason,
-                note,
-            },
-        )?;
+        let tx = RecordingOp::WriteOff {
+            asset_id,
+            date,
+            quantity,
+            reason,
+            note,
+        }
+        .apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
@@ -1602,13 +1547,13 @@ impl AccountService {
                     asset_id: asset_id.clone(),
                     date,
                     // FRA-024A — the whole entitlement: what was delivered and the fraction.
-                    quantity: entitlement(delivered, &fraction)?,
+                    quantity: fraction.entitlement(delivered)?,
                     note,
                 },
                 asset_id,
             ),
         };
-        let line = apply(&mut account, op)?;
+        let line = op.apply_to(&mut account)?;
         let lines = join_with_fraction(&mut account, vec![line.id], asset_id, line.date, fraction)?;
         Ok((account, lines))
     }
@@ -1628,7 +1573,7 @@ impl AccountService {
         let fraction = entry.fraction.take();
         if let Some(fraction) = &fraction {
             // FRA-024A — the shares received: what was delivered and the fraction.
-            entry.quantity_received = entitlement(entry.quantity_received, fraction)?;
+            entry.quantity_received = fraction.entitlement(entry.quantity_received)?;
         }
         let (asset_received_id, date) = (entry.asset_received_id.clone(), entry.date);
         let parts = Transaction::share_exchange_parts(&share_exchange_id, account_id, entry)?;
@@ -1762,15 +1707,13 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, factor = factor, "record_split");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = apply(
-            &mut account,
-            RecordingOp::Split {
-                asset_id,
-                date,
-                factor,
-                note,
-            },
-        )?;
+        let tx = RecordingOp::Split {
+            asset_id,
+            date,
+            factor,
+            note,
+        }
+        .apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
@@ -1945,21 +1888,11 @@ impl AccountService {
         percent_micros: i64,
         periods: i64,
     ) -> Result<(Account, i64), AccountError> {
-        // FEE-021 — percentage is micro-percent: strictly positive, at most 100%.
-        if percent_micros <= 0 {
-            return Err(AccountError::PercentageNotPositive);
-        }
-        if percent_micros > 100_000_000 {
-            return Err(AccountError::PercentageAboveHundred);
-        }
+        let percentage = Percentage::new(percent_micros)?;
         let account = self.loaded_to_write(account_id).await?;
         // FEE-077 — the % fee mechanism must be enabled on the account.
         account.ensure_management_fees_enabled()?;
-        // FEE-022a / FEE-041 — removed qty = floor(holding_qty_as_of(date) × percent /
-        // 100% ÷ periods): one division, so one flooring. A one-off fee is one period.
-        let quantity_as_of = account.holding_quantity_as_of(asset_id, date);
-        let removed = (quantity_as_of as i128 * percent_micros as i128
-            / (100_000_000 * periods.max(1) as i128)) as i64;
+        let removed = account.management_fee_share(asset_id, date, percentage, periods);
         Ok((account, removed))
     }
 
@@ -1988,41 +1921,9 @@ impl AccountService {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, percent_micros = percent_micros, quantity_micros = quantity_micros, "record_interest");
-        // INT-021 — exactly one of percent / quantity; bounds per mode.
-        match (percent_micros, quantity_micros) {
-            (Some(percent_micros), None) => {
-                if percent_micros <= 0 {
-                    return Err(AccountError::PercentageNotPositive);
-                }
-                if percent_micros > 100_000_000 {
-                    return Err(AccountError::PercentageAboveHundred);
-                }
-            }
-            (None, Some(quantity_micros)) => {
-                if quantity_micros <= 0 {
-                    return Err(AccountError::QuantityNotPositive);
-                }
-            }
-            _ => return Err(AccountError::InterestAmountInvalid),
-        }
+        let amount = InterestAmount::entered(percent_micros, quantity_micros)?;
         let mut account = self.loaded_to_write(account_id).await?;
-        let credited = match (percent_micros, quantity_micros) {
-            // INT-022 — credited qty = floor(holding_qty_as_of(date) × percent / 100%).
-            // The cash line's balance moves with Purchase/Sell/Dividend transactions
-            // whose asset_id is NOT the cash asset, so its percent base comes from the
-            // dedicated cash replay, not the per-asset holding replay (INT-023).
-            (Some(percent_micros), None) => {
-                let quantity_as_of = if crate::core::cash::is_cash_asset(&asset_id) {
-                    Account::cash_balance_as_of(&account.transactions, date)
-                } else {
-                    account.holding_quantity_as_of(&asset_id, date)
-                };
-                (quantity_as_of as i128 * percent_micros as i128 / 100_000_000) as i64
-            }
-            (None, Some(quantity_micros)) => quantity_micros,
-            // Unreachable — both/neither already rejected above (INT-021).
-            _ => return Err(AccountError::InterestAmountInvalid),
-        };
+        let credited = account.interest_credited(&asset_id, date, amount);
         let tx = Transaction::interest(account.id.clone(), asset_id, date, credited, note)?;
         let tx = account.apply_interest(tx).map_err(to_holding_tx_error)?;
         save_account(&*self.account_repo, &mut account).await?;
@@ -2292,222 +2193,6 @@ async fn save_account_for_open_holding(
     save_account(repo, account).await.map_err(Into::into)
 }
 
-/// DIV-011 — the account held the step's asset on its date or before it, the steps taken
-/// before it included.
-fn holds(account: &Account, op: &RecordingOp) -> bool {
-    let RecordingOp::Dividend { asset_id, date, .. } = op else {
-        return true;
-    };
-    Account::held_on_or_before(&account.transactions, asset_id, *date)
-}
-
-/// IMP-035 / IMP-036 — each step judged in order on `account`, every one taken applied to
-/// it: already recorded when it matches a transaction the account held, each matched once.
-/// The steps of one date are judged together (`judge_day`). `fund`: a purchase the cash
-/// cannot fund is taken after the deposit it needs (IMP-038).
-fn judge_all(
-    account: &mut Account,
-    steps: Vec<RecordingStep>,
-    fund: bool,
-) -> Vec<RecordingJudgment> {
-    let held = already_held(account, &steps);
-    let steps: Vec<DayStep> = steps
-        .into_iter()
-        .zip(held)
-        .map(|(step, held)| {
-            let settled = if let Some(held) = held {
-                Some(RecordingJudgment::AlreadyRecorded {
-                    transfer_date: held.transfer_date,
-                })
-            } else if step.archived_sale {
-                Some(RecordingJudgment::Refused(AccountError::ArchivedAssetSell))
-            } else {
-                None
-            };
-            DayStep { step, settled }
-        })
-        .collect();
-    steps
-        .chunk_by(|a, b| a.step.op.date() == b.step.op.date())
-        .flat_map(|day| judge_day(account, day, fund))
-        .collect()
-}
-
-/// A step with what no day's judgment changes of it: already recorded, or a sale of an
-/// archived asset.
-struct DayStep {
-    step: RecordingStep,
-    settled: Option<RecordingJudgment>,
-}
-
-/// IMP-035A — the steps of one date judged together, every one taken applied to `account`:
-/// the day is tried with the cash guard set aside, then its cash judged apart; each ruling
-/// the cash gives has the day tried again from where it began, until it gives none. A step
-/// is ruled once, so the tries end.
-fn judge_day(account: &mut Account, day: &[DayStep], fund: bool) -> Vec<RecordingJudgment> {
-    let mut rulings: Vec<Option<CashRuling>> = vec![None; day.len()];
-    loop {
-        let tried = account.attempt_cash_aside(|account| try_day(account, day, &rulings, fund));
-        match tried {
-            Ok(judgments) => return judgments,
-            Err(ruled) => {
-                for (step, ruling) in ruled {
-                    if let Some(slot) = rulings.get_mut(step) {
-                        *slot = Some(ruling);
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// A transaction a step of the day recorded that moves cash.
-struct CashMove {
-    /// The step's place in its day.
-    step: usize,
-    /// The transaction.
-    id: String,
-    /// The cash it moves.
-    effect: CashEffect,
-    /// IMP-038 — whether a deposit may be added for it: a purchase the cash has not ruled on.
-    fundable: bool,
-}
-
-/// One try of a day's steps on `account`, the cash guard set aside, then the day's cash
-/// (IMP-035A, CSH-082): the judgments when the cash covers every debit taken, else the
-/// rulings of those it does not cover, by their step's place.
-fn try_day(
-    account: &mut Account,
-    day: &[DayStep],
-    rulings: &[Option<CashRuling>],
-    fund: bool,
-) -> StdResult<Vec<RecordingJudgment>, Vec<(usize, CashRuling)>> {
-    let (judgments, moves) = try_steps(account, day, rulings, fund);
-    let debits: Vec<(usize, DayDebit)> = moves
-        .iter()
-        .filter_map(|moved| match moved.effect {
-            CashEffect::Out(amount) => Some((
-                moved.step,
-                DayDebit {
-                    id: moved.id.clone(),
-                    amount,
-                    fundable: moved.fundable,
-                },
-            )),
-            _ => None,
-        })
-        .collect();
-    let (places, debits): (Vec<usize>, Vec<DayDebit>) = debits.into_iter().unzip();
-    let debit_ids: Vec<String> = debits.iter().map(|debit| debit.id.clone()).collect();
-    // The ledger short without the day's debits: no row of the day cures it, and
-    // each that moves cash is refused as manual entry refuses it.
-    if let Some(refusal) = account.cash_shortfall(&debit_ids) {
-        if moves.is_empty() {
-            return Ok(judgments);
-        }
-        return Err(moves
-            .iter()
-            .map(|moved| (moved.step, CashRuling::Refused(refusal.clone())))
-            .collect());
-    }
-    let Some(date) = day.first().map(|first| first.step.op.date()) else {
-        return Ok(judgments);
-    };
-    let ruled: Vec<(usize, CashRuling)> = places
-        .into_iter()
-        .zip(account.rule_day_debits(date, &debits))
-        .filter_map(|(place, ruling)| ruling.map(|ruling| (place, ruling)))
-        .collect();
-    if ruled.is_empty() {
-        Ok(judgments)
-    } else {
-        Err(ruled)
-    }
-}
-
-/// A day's steps applied in their order to `account`, the cash guard set aside: the
-/// holdings judge each as manual entry would (IMP-035), `rulings` holding what the cash
-/// made of the tries before. Returns the judgments and the cash each step taken moves.
-fn try_steps(
-    account: &mut Account,
-    day: &[DayStep],
-    rulings: &[Option<CashRuling>],
-    fund: bool,
-) -> (Vec<RecordingJudgment>, Vec<CashMove>) {
-    let mut judgments = Vec::with_capacity(day.len());
-    let mut moves: Vec<CashMove> = Vec::new();
-    for (index, (DayStep { step, settled }, ruling)) in day.iter().zip(rulings).enumerate() {
-        let judgment = match (settled, ruling) {
-            (Some(judgment), _) => judgment.clone(),
-            // Before the cash's refusal: a purchase refused by an earlier try may leave a
-            // dividend's asset not held.
-            (None, _) if step.needs_held && !holds(account, &step.op) => RecordingJudgment::NotHeld,
-            (None, Some(CashRuling::Refused(refusal))) => {
-                RecordingJudgment::Refused(refusal.clone())
-            }
-            (None, ruling) => {
-                let funding = match ruling {
-                    Some(CashRuling::Funded(funding)) => Some(*funding),
-                    _ => None,
-                };
-                let taken = account.attempt(|account| {
-                    if let Some(funding) = funding {
-                        add_deposit(account, step.op.date(), funding)?;
-                    }
-                    apply(account, step.op.clone())
-                });
-                match taken {
-                    Ok(taken) => {
-                        let effect = Account::cash_effect(&taken);
-                        if effect != CashEffect::None {
-                            moves.push(CashMove {
-                                step: index,
-                                id: taken.id,
-                                effect,
-                                fundable: fund
-                                    && ruling.is_none()
-                                    && matches!(step.op, RecordingOp::Buy(_)),
-                            });
-                        }
-                        RecordingJudgment::Ready { funding }
-                    }
-                    Err(refusal) => RecordingJudgment::Refused(refusal),
-                }
-            }
-        };
-        judgments.push(judgment);
-    }
-    (judgments, moves)
-}
-
-/// IMP-051 — the deposit a purchase needs, on its date and marked as added.
-fn add_deposit(
-    account: &mut Account,
-    date: Date,
-    amount: i64,
-) -> StdResult<Transaction, AccountError> {
-    let deposit = Transaction::new_deposit(
-        account.id.clone(),
-        account.cash_asset_id(),
-        date,
-        amount,
-        None,
-    )?
-    .with_added_deposit(true);
-    account.apply_deposit(deposit)
-}
-
-/// FRA-024A — the whole entitlement: what was delivered — none at all, or more — and the
-/// fraction; a negative quantity delivered is refused.
-fn entitlement(delivered: i64, fraction: &FractionPart) -> Result<i64, AccountError> {
-    if delivered < 0 {
-        return Err(AccountError::QuantityNotPositive);
-    }
-    delivered
-        .checked_add(fraction.quantity)
-        .ok_or(AccountError::QuantityOutOfRange)
-}
-
 /// FRA-024 / FRA-024B — records `fraction` of `asset_id` after the operation's lines `ids`,
 /// on its own date or the operation's `date`, and puts them all in one new operation group;
 /// returns the operation's lines and the Fraction, as held.
@@ -2543,21 +2228,6 @@ fn apply_opening(
         .open_holding(asset_id, date, quantity, total_cost)
         .map_err(to_open_holding_error)
         .cloned()
-}
-
-/// Converts the `anyhow::Error` returned by the buy/sell/correct/cancel
-/// aggregate methods into the typed `AccountError` it boxes. Errors that don't
-/// downcast to `AccountError` are logged and surfaced as
-/// `AccountError::DatabaseError` — the same translation target as the
-/// load/save helpers above.
-fn to_holding_tx_error(e: anyhow::Error) -> AccountError {
-    match e.downcast::<AccountError>() {
-        Ok(err) => err,
-        Err(e) => {
-            tracing::error!(target: BACKEND, err = ?e, "unexpected error in holding-tx service method");
-            AccountError::DatabaseError
-        }
-    }
 }
 
 /// Bridge for the open_holding aggregate method, which still returns

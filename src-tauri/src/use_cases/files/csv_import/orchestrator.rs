@@ -4,7 +4,8 @@ use super::preview::{
     PreviewRow, RowReason, RowStatus, SAME_CURRENCY,
 };
 use crate::context::account::{
-    AccountError, AccountService, RecordingJudgment, RecordingOp, RecordingStep, TradeOp,
+    Account, AccountError, AccountService, ImportStep, KnownRows, RecordingJudgment, RecordingOp,
+    RecordingStep, RowJudgment, TradeOp,
 };
 use crate::context::account_import::{
     folded, read_file, read_rows, AccountImportError, AccountImportService, AssetMatch, AssetRead,
@@ -36,7 +37,7 @@ enum Pending {
     Judged {
         operation: OperationRead,
         asset_id: Option<String>,
-        step: RecordingStep,
+        step: ImportStep,
     },
 }
 
@@ -233,9 +234,9 @@ impl CsvImportUseCase {
     /// and the rows recorded, in one unit of work (ADR-006): all of them or none.
     async fn record(
         &self,
-        account_id: &str,
+        account: Account,
         currency: &str,
-        steps: Vec<RecordingStep>,
+        steps: &[RecordingStep],
         add_deposits: bool,
     ) -> Result<Vec<RecordingJudgment>, CsvImportError> {
         let unit_failed = |step: &'static str| {
@@ -246,7 +247,7 @@ impl CsvImportUseCase {
         };
         let mut prepared = self
             .account_service
-            .prepare_recordings(account_id, steps, add_deposits)
+            .prepare_recordings(account, steps, add_deposits)
             .await?;
         let recorded = prepared
             .judgments
@@ -308,28 +309,27 @@ impl CsvImportUseCase {
             _ => (String::new(), false),
         };
         order.sort_by_key(place);
-        let steps: Vec<RecordingStep> = order
+        let steps: Vec<ImportStep> = order
             .iter()
             .filter_map(|index| match pending.get(*index) {
                 Some((_, Pending::Judged { step, .. })) => Some(step.clone()),
                 _ => None,
             })
             .collect();
+        // IMP-036 — matched and recorded on this one reading of the account.
+        let account = self
+            .account_service
+            .account_to_record_in(account_id)
+            .await?;
+        let (known, steps) = KnownRows::of(&account, steps);
         let judgments = match record {
-            None => {
-                self.account_service
-                    .judge_recordings(account_id, steps)
-                    .await?
-            }
-            Some(add_deposits) => {
-                self.record(account_id, currency, steps, add_deposits)
-                    .await?
-            }
+            None => account.preview_recordings(&steps),
+            Some(add_deposits) => self.record(account, currency, &steps, add_deposits).await?,
         };
-        let mut judged: Vec<Option<RecordingJudgment>> = vec![None; pending.len()];
-        for (index, judgment) in order.into_iter().zip(judgments) {
+        let mut judged: Vec<Option<RowJudgment>> = vec![None; pending.len()];
+        for (index, judgment) in order.into_iter().zip(known.with(judgments)) {
             if let Some(slot) = judged.get_mut(index) {
-                *slot = Some(judgment);
+                *slot = judgment;
             }
         }
         pending
@@ -539,7 +539,7 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
     Pending::Judged {
         operation,
         asset_id,
-        step: RecordingStep {
+        step: ImportStep {
             op,
             needs_held,
             archived_sale,
