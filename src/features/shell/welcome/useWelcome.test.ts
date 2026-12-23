@@ -13,9 +13,8 @@ const mockNavigate = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mockNavigate }));
 const mockSnackbar = vi.hoisted(() => vi.fn());
 vi.mock("@/ui/components/snackbar/snackbarStore", () => ({ useSnackbar: () => mockSnackbar }));
-const language = vi.hoisted(() => ({ system: "fr", choice: "auto", applied: vi.fn() }));
+const language = vi.hoisted(() => ({ choice: "auto", applied: vi.fn() }));
 vi.mock("@/i18n/config", () => ({
-  resolveBrowserLang: () => language.system,
   currentLanguageChoice: () => language.choice,
   applyLanguageChoice: language.applied,
 }));
@@ -50,7 +49,6 @@ async function atEssentials() {
 describe("useWelcome", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    language.system = "fr";
     language.choice = "auto";
     useAppStore.setState({ demo: { available: true, open: false } });
     vi.mocked(gateway.getWrapperLists).mockResolvedValue({ status: "ok", data: LISTS });
@@ -63,15 +61,16 @@ describe("useWelcome", () => {
     vi.mocked(gateway.backfillCurrencyRateHistory).mockResolvedValue({ status: "ok", data: 0 });
   });
 
-  // Owner, 2026-12-06 — the demo is offered only in French, and only where one exists (DEM-011).
-  it("offers the demo when the system speaks French and a demo exists", () => {
-    const offered = () => renderHook(() => useWelcome(onAnswered, onDemo)).result.current;
-    expect(offered().demoOffered).toBe(true);
-    language.system = "en";
-    expect(offered().demoOffered).toBe(false);
-    language.system = "fr";
-    useAppStore.setState({ demo: { available: false, open: false } });
-    expect(offered().demoOffered).toBe(false);
+  // DEM-011A, DEM-S5 — the core says whether the welcome offers a demo; the country's own
+  // answer is Settings'.
+  it.each([
+    { available: true, welcome_available: true, offered: true },
+    { available: true, welcome_available: false, offered: false },
+    { available: true, welcome_available: undefined, offered: false },
+  ])("offers the demo the core offers the welcome: $welcome_available", ({ offered, ...demo }) => {
+    useAppStore.setState({ demo: { ...demo, open: false } });
+    const { result } = renderHook(() => useWelcome(onAnswered, onDemo));
+    expect(result.current.demoOffered).toBe(offered);
   });
 
   // DEM-011-E1 — exploring opens the demo on its accounts; the welcome stays unanswered.
@@ -130,13 +129,14 @@ describe("useWelcome", () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: "/first-steps" });
   });
 
-  // #505 — nothing set unconfirmed: what is left as it was is not written again.
-  it("writes nothing that was left as it was", async () => {
+  // ACC-041H — the country kept as it stands is chosen; what else is left as it was is not
+  // written again (#505).
+  it("chooses the country kept, and writes nothing else left as it was", async () => {
     const { result } = await atEssentials();
     await act(async () => {
       await result.current.continueToFirstSteps();
     });
-    expect(gateway.setPortfolioCountry).not.toHaveBeenCalled();
+    expect(gateway.setPortfolioCountry).toHaveBeenCalledWith("FR");
     expect(gateway.setReferenceCurrency).not.toHaveBeenCalled();
     expect(language.applied).not.toHaveBeenCalled();
     expect(onAnswered).toHaveBeenCalledTimes(1);

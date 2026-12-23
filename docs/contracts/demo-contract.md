@@ -9,16 +9,16 @@
 
 ## Commands
 
-| Command          | Args | Return      | Errors                                                                                                                        |
-| ---------------- | ---- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `get_demo_state` | —    | `DemoState` | _(infallible — reads the portfolio's country and the switch; a country that cannot be read offers no demo: DEM-011 — logged)_ |
-| `open_demo`      | —    | `()`        | `NotAvailable` (DEM-011; also when the portfolio's country cannot be read), `AlreadyOpen` (DEM-019), `Unreadable` (DEM-019A)  |
-| `leave_demo`     | —    | `()`        | `NotOpen` (DEM-019)                                                                                                           |
+| Command          | Args                               | Return      | Errors                                                                                                                   |
+| ---------------- | ---------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `get_demo_state` | `language: String`                 | `DemoState` | _(infallible — reads the country chosen and the switch; a country that cannot be read offers no demo: DEM-011 — logged)_ |
+| `open_demo`      | `welcome_language: Option<String>` | `()`        | `NotAvailable` (DEM-011, DEM-011A), `AlreadyOpen` (DEM-019), `Unreadable` (DEM-019A)                                     |
+| `leave_demo`     | —                                  | `()`        | `NotOpen` (DEM-019)                                                                                                      |
 
 Traceability:
 
-- `get_demo_state` ← DEM-011 (a demo exists for the portfolio's country: France's alone), DEM-018 (available, open, its date).
-- `open_demo` ← DEM-010 (the demo is made by this version, without any network), DEM-012 and DEM-014 (the user's portfolio, empty or not, is not touched), DEM-016 (every read answers from it), DEM-017 (read as of its date). Publishes `DemoOpened`.
+- `get_demo_state` ← DEM-011 (a demo exists for the portfolio's country: France's, Germany's, the United Kingdom's), DEM-011A (`language`, this computer's as a BCP 47 tag, gives the welcome's while no country was chosen), DEM-018 (available, open, its date).
+- `open_demo` ← DEM-010 (the demo is made by this version, without any network), DEM-010A (its own country and currency), DEM-011 (the country's demo), DEM-011A (`welcome_language`: this computer's when the welcome asks, none from Settings), DEM-012 and DEM-014 (the user's portfolio, empty or not, is not touched), DEM-016 (every read answers from it), DEM-017 (read as of its date). Publishes `DemoOpened`.
 - `leave_demo` ← DEM-013 (back to the user's portfolio, in the profile in use). Publishes `DemoLeft`. A launch never starts in the demo (DEM-015).
 
 **While the demo is open**, every command is refused before it runs with `DemoRefusal`:
@@ -48,13 +48,14 @@ starts for the user's portfolio (MKT-218), the first steps, read from the user's
 ```rust
 struct DemoState {
     available: bool,   // a demo exists for the portfolio's country (DEM-011)
+    welcome_available: bool, // the welcome offers one: the country's or, none chosen, the language's (DEM-011A)
     open: bool,        // the demo is open
     date: String,      // the demo's date, YYYY-MM-DD (DEM-017)
 }
 
 // Serialized as `{ code: "VariantName" }`.
 enum DemoError {
-    NotAvailable,   // DEM-011 — no demo for the portfolio's country
+    NotAvailable,   // DEM-011, DEM-011A — no demo for the portfolio's country, or the computer's language
     AlreadyOpen,    // DEM-019
     NotOpen,        // DEM-019
     Unreadable,     // DEM-019A — the user's portfolio stays open
@@ -89,6 +90,7 @@ enum DemoRefusal {
 
 ## Changelog
 
+- 2026-12-23 — #1033 (DEM-010A, DEM-011, DEM-011A): a German and a British demo. `get_demo_state` takes the computer's `language`, `DemoState` gains `welcome_available`, and `open_demo` takes `welcome_language`.
 - 2026-12-22 — #1059 (DEM-011, DEM-013, DEM-016, DEM-018, DEM-019): the demo's own commands and this build's are named among those still answered; the events say who publishes and who reads them. No signature changed.
 - 2026-12-14 — #1032: `open_guide` is answered while the demo is open.
 - 2026-12-14 — #656 (DEM-022): `pick_export_folder` and `pick_backup_file` are refused while the demo is open.

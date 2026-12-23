@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { applyLanguageChoice, currentLanguageChoice, resolveBrowserLang } from "@/i18n/config";
+import { applyLanguageChoice, currentLanguageChoice } from "@/i18n/config";
 import type { LanguageChoice } from "@/i18n/languageChoices";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
@@ -21,8 +21,8 @@ export type WelcomeStep = "choose" | "essentials";
 
 export interface UseWelcomeResult {
   step: WelcomeStep;
-  /** Owner, 2026-12-06 — the demo is offered when the system's language is French and a
-   * demo exists for the portfolio's country (DEM-011). */
+  /** DEM-011, DEM-011A — the core offers a demo: the country's or, none chosen, the one of this
+   * computer's language. */
   demoOffered: boolean;
   /** The three settings, null until read. */
   language: LanguageChoice;
@@ -53,7 +53,7 @@ export function useWelcome(onAnswered: () => void, onDemo: () => void): UseWelco
   const navigate = useNavigate();
   const { t } = useTranslation();
   const showSnackbar = useSnackbar();
-  const demoAvailable = useAppStore((state) => state.demo.available);
+  const demoOffered = useAppStore((state) => state.demo.welcome_available ?? false);
   const [step, setStep] = useState<WelcomeStep>("choose");
   const [language, setLanguage] = useState<LanguageChoice>(currentLanguageChoice);
   const [read, setRead] = useState<{ country: string; currency: string } | null>(null);
@@ -115,13 +115,12 @@ export function useWelcome(onAnswered: () => void, onDemo: () => void): UseWelco
     if (!read || country === null || currency === null) return;
     setBusy(true);
     setErrorKey(null);
-    if (country !== read.country) {
-      const set = await setPortfolioCountry(country);
-      if (set.status === "error") {
-        setBusy(false);
-        setErrorKey(welcomeErrorKey(set.error));
-        return;
-      }
+    // ACC-041H — the country kept as it stands is chosen too.
+    const chosen = await setPortfolioCountry(country);
+    if (chosen.status === "error") {
+      setBusy(false);
+      setErrorKey(welcomeErrorKey(chosen.error));
+      return;
     }
     if (currency !== read.currency) {
       const set = await setReferenceCurrency(currency);
@@ -145,7 +144,7 @@ export function useWelcome(onAnswered: () => void, onDemo: () => void): UseWelco
 
   return {
     step,
-    demoOffered: demoAvailable && resolveBrowserLang() === "fr",
+    demoOffered,
     language,
     country,
     countries,

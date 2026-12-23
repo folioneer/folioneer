@@ -7,7 +7,8 @@ use specta::Type;
 #[derive(Debug, thiserror::Error, Serialize, Type, Clone, PartialEq)]
 #[serde(tag = "code")]
 pub enum DemoError {
-    /// DEM-011 — no demo exists for the portfolio's country.
+    /// DEM-011, DEM-011A — no demo exists for the portfolio's country or, from the welcome with
+    /// none chosen, for this computer's language.
     #[error("No demo is available for the portfolio's country")]
     NotAvailable,
     /// DEM-019 — the demo is already open.

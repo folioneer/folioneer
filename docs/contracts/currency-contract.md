@@ -1,7 +1,7 @@
 # Contract — Currency
 
 > Domain: `currency`
-> Last updated by: `fx-rate` spec, `global-performance` spec, `account` spec (ACC-041A to ACC-041G)
+> Last updated by: `fx-rate` spec, `global-performance` spec, `account` spec (ACC-041A to ACC-041H)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName", ...payload }` object. The FE matches on `code`. Per-command reachable codes are listed in the "Errors" column. Infrastructure failures surface as `{ code: "DatabaseError" }` (no payload; diagnostic chain preserved server-side via `tracing::error!`), consistent with the `account` and `asset` contracts.
 >
@@ -43,9 +43,9 @@
 > (ACC-041E); the setting stays the `currency` context's, beside the reference currency (FXR-120). Set from the window only
 > (ACC-041G).
 
-| Command                 | Args              | Return | Errors                                                                                                                                                                                        |
-| ----------------------- | ----------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `set_portfolio_country` | `country: String` | `()`   | `InvalidCountry { country }` (ACC-041C), `DatabaseError` _(ACC-041A — replaces the value; ACC-041D — the same country again changes nothing; ACC-041B — publishes `PortfolioCountryUpdated`)_ |
+| Command                 | Args              | Return | Errors                                                                                                                                                                                                                                      |
+| ----------------------- | ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set_portfolio_country` | `country: String` | `()`   | `InvalidCountry { country }` (ACC-041C), `DatabaseError` _(ACC-041A — replaces the value; ACC-041D — the country already chosen changes nothing; ACC-041H — France chosen first is stored; ACC-041B — publishes `PortfolioCountryUpdated`)_ |
 
 ### Currency Rates
 
@@ -146,6 +146,7 @@ struct CurrencyPairSummary {
 
 ## Changelog
 
+- 2026-12-23 — #1033 (ACC-041H): `set_portfolio_country` stores and announces a first choice of France. No signature changed.
 - 2026-12-22 — #1263: the account, asset and profile use cases sit under `use_cases/portfolio/`; the paths of their notes follow. No signature changed.
 - 2026-12-21 — #1265: the price and rate use cases sit under `use_cases/market_data/`; the paths of their notes follow. No signature changed.
 - 2026-12-13 — #1044 (ACC-041B): the accounts list and the account forms read again on `PortfolioCountryUpdated`. No signature changed.

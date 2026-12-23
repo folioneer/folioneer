@@ -630,6 +630,15 @@ fn cbm_014_the_implied_method_names_its_country() {
         read(Some("US"), None),
         (CostBasisMethod::WeightedAverage, "US".to_string())
     );
+    // A wrapper the lists do not hold is read as none; a malformed country is named as given.
+    assert_eq!(
+        read(Some("DE"), Some("unknown")),
+        (CostBasisMethod::Fifo, "DE".to_string())
+    );
+    assert_eq!(
+        read(Some("d1"), None),
+        (CostBasisMethod::WeightedAverage, "d1".to_string())
+    );
     // ACC-041A — an account without a country of its own takes the portfolio's.
     assert_eq!(
         implied_cost_basis(None, None, "DE").method,

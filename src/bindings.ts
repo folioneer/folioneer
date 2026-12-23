@@ -1695,18 +1695,19 @@ async openGuide(inFrench: boolean) : Promise<Result<null, ProblemReportError>> {
 }
 },
 /**
- * DEM-018 — whether a demo is available for the portfolio's country, whether it is open,
- * and its date.
+ * DEM-018 — whether a demo is available, for the portfolio's country and for the welcome on a
+ * computer in `language` (DEM-011A), whether it is open, and its date.
  */
-async getDemoState() : Promise<DemoState> {
-    return await TAURI_INVOKE("get_demo_state");
+async getDemoState(language: string) : Promise<DemoState> {
+    return await TAURI_INVOKE("get_demo_state", { language });
 },
 /**
- * DEM-010 to DEM-016 — opens the demo, read-only, in place of the user's portfolio.
+ * DEM-010 to DEM-016 — opens the demo, read-only, in place of the user's portfolio;
+ * `welcome_language` is this computer's language when the welcome asks (DEM-011A).
  */
-async openDemo() : Promise<Result<null, DemoError>> {
+async openDemo(welcomeLanguage: string | null) : Promise<Result<null, DemoError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("open_demo") };
+    return { status: "ok", data: await TAURI_INVOKE("open_demo", { welcomeLanguage }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -4182,7 +4183,8 @@ asset_id: string }
  */
 export type DemoError = 
 /**
- * DEM-011 — no demo exists for the portfolio's country.
+ * DEM-011, DEM-011A — no demo exists for the portfolio's country or, from the welcome with
+ * none chosen, for this computer's language.
  */
 { code: "NotAvailable" } | 
 /**
@@ -4214,6 +4216,11 @@ export type DemoState = {
  * Whether a demo exists for the portfolio's country (DEM-011).
  */
 available: boolean; 
+/**
+ * Whether the welcome offers one: the country's or, while none was chosen, the one of
+ * this computer's language (DEM-011A).
+ */
+welcome_available: boolean; 
 /**
  * Whether the demo is open.
  */

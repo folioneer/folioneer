@@ -372,3 +372,23 @@ export async function seedCashTransfer(
   assert.ok(out, `seedCashTransfer returned no transfer out: ${JSON.stringify(result)}`);
   return out.id;
 }
+
+/** What the command `name` answers; its refusal fails the test. */
+export async function invokeCommand<T>(
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<T> {
+  const answer = await browser.execute(
+    async (command: string, given: Record<string, unknown>) => {
+      // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
+      return window.__TAURI_INTERNALS__
+        .invoke(command, given)
+        .then((data: unknown) => ({ data }))
+        .catch((err: unknown) => ({ __error: JSON.stringify(err) }));
+    },
+    name,
+    args,
+  );
+  assert.ok(!("__error" in answer), `${name} failed: ${JSON.stringify(answer)}`);
+  return answer.data as T;
+}

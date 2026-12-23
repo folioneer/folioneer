@@ -186,3 +186,15 @@ async fn fxr_127_the_reference_currency_comes_with_every_code_to_choose_from() {
     sorted.sort();
     assert_eq!(choice.choices, sorted);
 }
+
+// ACC-041H — France chosen first is stored and announced: the country counts as chosen.
+#[tokio::test]
+async fn acc_041h_a_first_choice_of_france_is_stored_and_announced() {
+    let bus = Arc::new(SideEffectEventBus::new());
+    let mut rx = bus.subscribe();
+    let svc = with_country(None, 1).with_event_bus(Arc::clone(&bus));
+    assert_eq!(svc.chosen_portfolio_country().await.ok(), Some(None));
+    let set = svc.set_portfolio_country("FR").await;
+    assert!(set.is_ok(), "{set:?}");
+    assert_eq!(rx.drain(), vec![Event::PortfolioCountryUpdated]);
+}

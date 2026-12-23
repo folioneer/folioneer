@@ -192,3 +192,12 @@ describe("price provider commands (MKT-214, MKT-215)", () => {
     expect(invoke).toHaveBeenCalledWith("fetch_all_asset_prices", { trigger: "Launch" });
   });
 });
+
+// DEM-011 — Settings opens the demo of the portfolio's country, whatever the computer's language.
+describe("openDemo", () => {
+  it("asks for the country's demo", async () => {
+    vi.mocked(invoke).mockResolvedValue(null);
+    await providerGateway.openDemo();
+    expect(invoke).toHaveBeenCalledWith("open_demo", { welcomeLanguage: null });
+  });
+});

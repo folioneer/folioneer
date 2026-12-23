@@ -430,15 +430,12 @@ pub fn run() {
                 app_handle.manage(account_import_service);
 
                 // DEM — the demo, made in the system's temporary folder, offered for the
-                // portfolio's country (DEM-011).
+                // portfolio's country (DEM-011) or, none chosen, this computer's language
+                // (DEM-011A).
                 let demo = DemoPortfolio::new(
                     Arc::clone(&portfolio_switch),
                     std::env::temp_dir(),
-                    Arc::new(
-                        crate::shared::infrastructure::container::PortfolioCountryFromSettings(
-                            Arc::clone(&currency_service),
-                        ),
-                    ),
+                    Arc::clone(&currency_service),
                 )
                 .with_event_bus(Arc::clone(&event_bus));
                 // DEM-015 — a demo a previous run left open is gone before the window shows.
