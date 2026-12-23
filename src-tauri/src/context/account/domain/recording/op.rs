@@ -1,7 +1,10 @@
 //! What recording takes, and how it applies to an account: one operation, entered in the window,
 //! by name or from a file, or previewed (AGT-072).
 
-use super::*;
+use jiff::civil::Date;
+
+use crate::context::account::domain::{Account, Transaction, WriteOffReason};
+use crate::context::account::error::{to_holding_tx_error, AccountError};
 
 /// A purchase or a sale as recording takes it (TRX-027, SEL-012).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,113 +125,120 @@ impl RecordingOp {
             | Self::WriteOff { date, .. } => *date,
         }
     }
-}
 
-/// A recording applied to `account` in memory — what recording saves and
-/// a preview drops (AGT-072).
-pub(super) fn apply(account: &mut Account, op: RecordingOp) -> Result<Transaction, AccountError> {
-    match op {
-        RecordingOp::Buy(trade) => account
-            .buy_holding(
-                trade.asset_id,
-                trade.date,
-                trade.quantity,
-                trade.unit_price,
-                trade.exchange_rate,
-                trade.fees,
-                trade.total_amount,
-                trade.note,
-            )
-            .map_err(to_holding_tx_error)
-            .cloned(),
-        RecordingOp::Sell(trade) => account
-            .sell_holding(
-                trade.asset_id,
-                trade.date,
-                trade.quantity,
-                trade.unit_price,
-                trade.exchange_rate,
-                trade.fees,
-                trade.total_amount,
-                trade.note,
-            )
-            .map_err(to_holding_tx_error)
-            .cloned(),
-        RecordingOp::Deposit { date, amount, note } => {
-            let tx = Transaction::new_deposit(
-                account.id.clone(),
-                account.cash_asset_id(),
-                date,
-                amount,
-                note,
-            )?;
-            Ok(account.apply_deposit(tx)?)
-        }
-        RecordingOp::Withdrawal { date, amount, note } => {
-            let tx = Transaction::new_withdrawal(
-                account.id.clone(),
-                account.cash_asset_id(),
-                date,
-                amount,
-                note,
-            )?;
-            Ok(account.apply_cash_debit(tx)?)
-        }
-        RecordingOp::AccountFee { date, amount, note } => {
-            let tx = Transaction::new_account_fee(
-                account.id.clone(),
-                account.cash_asset_id(),
-                date,
-                amount,
-                note,
-            )?;
-            Ok(account.apply_cash_debit(tx)?)
-        }
-        RecordingOp::Dividend {
-            asset_id,
-            date,
-            amount,
-            exchange_rate,
-            note,
-        } => {
-            let tx = Transaction::new_dividend(
-                account.id.clone(),
+    /// A recording applied to `account` in memory — what recording saves and
+    /// a preview drops (AGT-072).
+    pub(crate) fn apply_to(self, account: &mut Account) -> Result<Transaction, AccountError> {
+        match self {
+            Self::Buy(trade) => account
+                .buy_holding(
+                    trade.asset_id,
+                    trade.date,
+                    trade.quantity,
+                    trade.unit_price,
+                    trade.exchange_rate,
+                    trade.fees,
+                    trade.total_amount,
+                    trade.note,
+                )
+                .map_err(to_holding_tx_error)
+                .cloned(),
+            Self::Sell(trade) => account
+                .sell_holding(
+                    trade.asset_id,
+                    trade.date,
+                    trade.quantity,
+                    trade.unit_price,
+                    trade.exchange_rate,
+                    trade.fees,
+                    trade.total_amount,
+                    trade.note,
+                )
+                .map_err(to_holding_tx_error)
+                .cloned(),
+            Self::Deposit { date, amount, note } => {
+                let tx = Transaction::new_deposit(
+                    account.id.clone(),
+                    account.cash_asset_id(),
+                    date,
+                    amount,
+                    note,
+                )?;
+                Ok(account.apply_deposit(tx)?)
+            }
+            Self::Withdrawal { date, amount, note } => {
+                let tx = Transaction::new_withdrawal(
+                    account.id.clone(),
+                    account.cash_asset_id(),
+                    date,
+                    amount,
+                    note,
+                )?;
+                Ok(account.apply_cash_debit(tx)?)
+            }
+            Self::AccountFee { date, amount, note } => {
+                let tx = Transaction::new_account_fee(
+                    account.id.clone(),
+                    account.cash_asset_id(),
+                    date,
+                    amount,
+                    note,
+                )?;
+                Ok(account.apply_cash_debit(tx)?)
+            }
+            Self::Dividend {
                 asset_id,
                 date,
                 amount,
                 exchange_rate,
                 note,
-            )?;
-            Ok(account.apply_dividend(tx)?)
-        }
-        RecordingOp::FreeShares {
-            asset_id,
-            date,
-            quantity,
-            note,
-        } => {
-            let tx = Transaction::free_shares(account.id.clone(), asset_id, date, quantity, note)?;
-            account.apply_free_shares(tx).map_err(to_holding_tx_error)
-        }
-        RecordingOp::Split {
-            asset_id,
-            date,
-            factor,
-            note,
-        } => {
-            let tx = Transaction::split(account.id.clone(), asset_id, date, factor, note)?;
-            account.apply_split(tx).map_err(to_holding_tx_error)
-        }
-        RecordingOp::WriteOff {
-            asset_id,
-            date,
-            quantity,
-            reason,
-            note,
-        } => {
-            let tx =
-                Transaction::write_off(account.id.clone(), asset_id, date, quantity, reason, note)?;
-            account.apply_write_off(tx).map_err(to_holding_tx_error)
+            } => {
+                let tx = Transaction::new_dividend(
+                    account.id.clone(),
+                    asset_id,
+                    date,
+                    amount,
+                    exchange_rate,
+                    note,
+                )?;
+                Ok(account.apply_dividend(tx)?)
+            }
+            Self::FreeShares {
+                asset_id,
+                date,
+                quantity,
+                note,
+            } => {
+                let tx =
+                    Transaction::free_shares(account.id.clone(), asset_id, date, quantity, note)?;
+                account.apply_free_shares(tx).map_err(to_holding_tx_error)
+            }
+            Self::Split {
+                asset_id,
+                date,
+                factor,
+                note,
+            } => {
+                let tx = Transaction::split(account.id.clone(), asset_id, date, factor, note)?;
+                account.apply_split(tx).map_err(to_holding_tx_error)
+            }
+            Self::WriteOff {
+                asset_id,
+                date,
+                quantity,
+                reason,
+                note,
+            } => {
+                let tx = Transaction::write_off(
+                    account.id.clone(),
+                    asset_id,
+                    date,
+                    quantity,
+                    reason,
+                    note,
+                )?;
+                account.apply_write_off(tx).map_err(to_holding_tx_error)
+            }
         }
     }
 }

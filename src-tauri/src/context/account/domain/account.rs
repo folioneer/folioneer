@@ -25,11 +25,14 @@ use uuid::Uuid;
 mod archiving;
 /// The account's cash line and what moves it (CSH).
 mod cash;
+/// What a management fee takes from a holding, and what an interest adds to it (FEE, INT).
+mod percentage;
 /// The sides of transfers: placed, removed and re-costed (TRF).
 mod transfers;
 
 pub use archiving::TransferEnd;
 pub use cash::{CashRuling, DayDebit};
+pub use percentage::{InterestAmount, ManagementFeeRemoval, Percentage};
 
 /// What the user should know about an opening balance that can be recorded (TRX-066).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,23 +86,6 @@ enum Invariants {
     Enforced,
     /// Keep every transaction; the holding shows the break.
     Tolerated,
-}
-
-/// What a one-off management fee entered by its resulting quantity removes (FEE-028/029).
-/// Quantities read as decimal text (TRX-024B); the percentage is in micro-percent
-/// (1% = 1_000_000), floored.
-#[derive(Debug, Serialize, Clone, PartialEq, Eq, Type)]
-pub struct ManagementFeeRemoval {
-    /// Quantity held as of the fee's date.
-    #[serde(serialize_with = "crate::shared::domain::quantity::as_text")]
-    #[specta(type = String)]
-    pub held_quantity: i64,
-    /// Quantity the fee removes: held minus resulting, exactly.
-    #[serde(serialize_with = "crate::shared::domain::quantity::as_text")]
-    #[specta(type = String)]
-    pub removed_quantity: i64,
-    /// Share of the holding the removal represents.
-    pub percent_micros: i64,
 }
 
 /// Where an account stood before new transactions were tried on it (`Account::attempt`).
@@ -2416,35 +2402,6 @@ impl Account {
     /// this account's transactions (read-only replay; mirrors `holding_snapshot_as_of`).
     pub fn holding_quantity_as_of(&self, asset_id: &str, date: Date) -> i64 {
         Self::quantity_held_as_of(&self.transactions, asset_id, date)
-    }
-
-    /// FEE-028 — what a one-off management fee removes when it is entered as the quantity
-    /// `asset_id` should hold after it, as of `date`: the held quantity minus the resulting
-    /// one, exactly. Rejects a date outside the transaction bounds (TRX-020) before
-    /// replaying, then a resulting quantity below zero or not strictly below the held
-    /// quantity.
-    pub fn management_fee_removal(
-        &self,
-        asset_id: &str,
-        date: Date,
-        resulting_quantity: i64,
-    ) -> StdResult<ManagementFeeRemoval, AccountError> {
-        Transaction::validate_date(date)?;
-        if resulting_quantity < 0 {
-            return Err(AccountError::ResultingQuantityNegative);
-        }
-        let held_quantity = self.holding_quantity_as_of(asset_id, date);
-        if resulting_quantity >= held_quantity {
-            return Err(AccountError::ResultingQuantityNotBelowHeld { held_quantity });
-        }
-        let removed_quantity = held_quantity - resulting_quantity;
-        let percent_micros =
-            (removed_quantity as i128 * 100_000_000 / held_quantity as i128) as i64;
-        Ok(ManagementFeeRemoval {
-            held_quantity,
-            removed_quantity,
-            percent_micros,
-        })
     }
 
     /// TDI-010 — Reconstructs an asset holding's quantity and VWAP average cost

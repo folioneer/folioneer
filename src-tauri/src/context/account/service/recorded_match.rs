@@ -6,14 +6,83 @@ use std::collections::HashMap;
 use iso_currency::Currency;
 use jiff::civil::Date;
 
-use super::{RecordingOp, RecordingStep, TradeOp};
-use crate::context::account::domain::{Account, EnteredAmount, TransactionType};
+use crate::context::account::{
+    Account, AccountError, EnteredAmount, RecordingJudgment, RecordingOp, RecordingStep, TradeOp,
+    TransactionType,
+};
 
 /// IMP-036B — how many days apart a row and the cash transfer it is a side of may be.
 const TRANSFER_DAYS: i32 = 5;
 
 /// One unit of a currency, in micro-units.
 const MICRO_UNITS: u64 = 1_000_000;
+
+/// A row of the file to record, with what only an import asks of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportStep {
+    /// The recording it stands for.
+    pub op: RecordingOp,
+    /// DIV-011 — a dividend's asset must be held, the rows before it included.
+    pub needs_held: bool,
+    /// SEL-037 — a sale of an archived asset, refused unless already recorded (IMP-036).
+    pub archived_sale: bool,
+}
+
+/// What an import makes of a row (IMP-035, IMP-036).
+#[derive(Debug, Clone)]
+pub enum RowJudgment {
+    /// The account holds a transaction it matches (IMP-036).
+    AlreadyRecorded {
+        /// The date of the cash transfer it is a side of, when it is not the row's
+        /// (IMP-036B).
+        transfer_date: Option<Date>,
+    },
+    /// The account judged it.
+    Judged(RecordingJudgment),
+}
+
+/// The rows known before any is recorded: those the account already holds (IMP-036), and the
+/// sales of an archived asset, refused (SEL-037).
+pub struct KnownRows(Vec<Option<RowJudgment>>);
+
+impl KnownRows {
+    /// The rows of `steps` known on `account`, and the others, left to record in order.
+    pub fn of(account: &Account, steps: Vec<ImportStep>) -> (Self, Vec<RecordingStep>) {
+        let held = already_held(account, &steps);
+        let mut left = Vec::new();
+        let known = steps
+            .into_iter()
+            .zip(held)
+            .map(|(step, held)| {
+                if let Some(held) = held {
+                    return Some(RowJudgment::AlreadyRecorded {
+                        transfer_date: held.transfer_date,
+                    });
+                }
+                if step.archived_sale {
+                    return Some(RowJudgment::Judged(RecordingJudgment::Refused(
+                        AccountError::ArchivedAssetSell,
+                    )));
+                }
+                left.push(RecordingStep {
+                    op: step.op,
+                    needs_held: step.needs_held,
+                });
+                None
+            })
+            .collect();
+        (Self(known), left)
+    }
+
+    /// Every row's judgment in the order of the steps: `judged` holds those of the rows left.
+    pub fn with(self, judged: Vec<RecordingJudgment>) -> Vec<Option<RowJudgment>> {
+        let mut judged = judged.into_iter();
+        self.0
+            .into_iter()
+            .map(|known| known.or_else(|| judged.next().map(RowJudgment::Judged)))
+            .collect()
+    }
+}
 
 /// The transaction the account already holds for a step.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,7 +95,7 @@ pub(super) struct AlreadyHeld {
 /// matched once: the same transactions first, whatever the step's place, then a fee the
 /// withdrawal it is, or a withdrawal the fee, then the sides of the cash transfers for the
 /// deposits and withdrawals left.
-pub(super) fn already_held(account: &Account, steps: &[RecordingStep]) -> Vec<Option<AlreadyHeld>> {
+pub(super) fn already_held(account: &Account, steps: &[ImportStep]) -> Vec<Option<AlreadyHeld>> {
     let cash_asset_id = account.cash_asset_id();
     let mut recorded = RecordedTransactions::of(account);
     let mut held: Vec<Option<AlreadyHeld>> = steps
@@ -47,7 +116,7 @@ pub(super) fn already_held(account: &Account, steps: &[RecordingStep]) -> Vec<Op
 /// IMP-036D — gives the steps left in `held` the withdrawal a fee was recorded as, or the fee
 /// a withdrawal was.
 fn match_fees_and_withdrawals(
-    steps: &[RecordingStep],
+    steps: &[ImportStep],
     cash_asset_id: &str,
     recorded: &mut RecordedTransactions,
     held: &mut [Option<AlreadyHeld>],
@@ -82,11 +151,7 @@ struct SideMatch {
 }
 
 /// IMP-036B / IMP-036C — gives the steps left in `held` the cash transfers' sides they are.
-fn match_transfer_sides(
-    account: &Account,
-    steps: &[RecordingStep],
-    held: &mut [Option<AlreadyHeld>],
-) {
+fn match_transfer_sides(account: &Account, steps: &[ImportStep], held: &mut [Option<AlreadyHeld>]) {
     let smallest = smallest_amount(&account.currency);
     let sides: Vec<_> = account
         .transactions

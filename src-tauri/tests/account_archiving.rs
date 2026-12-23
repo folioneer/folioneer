@@ -773,10 +773,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             "split mark removal",
             said!(details.remove_split_mark(&old, NOWHERE, split_day)),
         ),
-        (
-            "import",
-            said!(service.prepare_recordings(&old, Vec::new(), true)),
-        ),
+        ("import", said!(service.account_to_record_in(&old))),
         (
             "edit",
             said!(service.update_classified(

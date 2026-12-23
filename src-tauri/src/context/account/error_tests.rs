@@ -221,3 +221,36 @@ fn each_variant_emits_a_code() {
         json!({ "code": "NoteOnUnheldAsset" })
     );
 }
+
+// to_holding_tx_error is the anyhow→typed bridge for the four
+// holding-tx aggregate methods (buy/sell/correct/cancel) that still return
+// `anyhow::Result`. One global test covers the three branches: known
+// domain leaves route to their typed variant; everything else translates
+// to Application(DatabaseError).
+#[test]
+fn to_holding_tx_error_maps_every_branch() {
+    // AccountError leaf → Operation
+    let op_err = AccountError::Oversell {
+        available: 10,
+        requested: 99,
+    };
+    assert!(matches!(
+        to_holding_tx_error(anyhow::Error::new(op_err)),
+        AccountError::Oversell {
+            available: 10,
+            requested: 99
+        }
+    ));
+
+    // AccountError leaf → Validation
+    assert!(matches!(
+        to_holding_tx_error(anyhow::Error::new(AccountError::DateInFuture)),
+        AccountError::DateInFuture
+    ));
+
+    // Anything else → Application(DatabaseError) (the catch-all path)
+    assert!(matches!(
+        to_holding_tx_error(anyhow::anyhow!("synthetic infra failure")),
+        AccountError::DatabaseError
+    ));
+}

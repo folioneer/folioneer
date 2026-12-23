@@ -4,6 +4,8 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::context::account::error::AccountError;
+
 /// FRA-024 — the fraction given with a split, free shares or a share exchange.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FractionPart {
@@ -13,6 +15,19 @@ pub struct FractionPart {
     pub cash: i64,
     /// The day it was paid; the operation's date when none.
     pub date: Option<Date>,
+}
+
+impl FractionPart {
+    /// FRA-024A — the whole entitlement: what was delivered — none at all, or more — and the
+    /// fraction; a negative quantity delivered is refused.
+    pub(crate) fn entitlement(&self, delivered: i64) -> Result<i64, AccountError> {
+        if delivered < 0 {
+            return Err(AccountError::QuantityNotPositive);
+        }
+        delivered
+            .checked_add(self.quantity)
+            .ok_or(AccountError::QuantityOutOfRange)
+    }
 }
 
 /// FRA-025 / FRA-025A — a Fraction as recording it, with its operation or alone, would make it.

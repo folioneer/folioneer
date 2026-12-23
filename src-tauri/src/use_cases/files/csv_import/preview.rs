@@ -1,6 +1,6 @@
 //! What the preview of an import shows: each row's status, what they count and need (IMP-030).
 
-use crate::context::account::{Account, AccountError, RecordingJudgment};
+use crate::context::account::{Account, AccountError, RecordingJudgment, RowJudgment};
 use crate::context::account_import::{
     folded, AssetRead, FileRead, OperationRead, RowFigures, RowRejection,
 };
@@ -173,18 +173,23 @@ pub struct ImportPreview {
 pub(super) fn status_of(
     operation: OperationRead,
     asset_id: Option<String>,
-    judgment: RecordingJudgment,
+    judgment: RowJudgment,
 ) -> RowStatus {
-    match judgment {
+    let judged = match judgment {
+        RowJudgment::AlreadyRecorded { transfer_date } => {
+            return RowStatus::AlreadyRecorded {
+                operation,
+                asset_id,
+                transfer_date,
+            }
+        }
+        RowJudgment::Judged(judged) => judged,
+    };
+    match judged {
         RecordingJudgment::Ready { funding } => RowStatus::Ready {
             operation,
             asset_id,
             funding,
-        },
-        RecordingJudgment::AlreadyRecorded { transfer_date } => RowStatus::AlreadyRecorded {
-            operation,
-            asset_id,
-            transfer_date,
         },
         RecordingJudgment::NotHeld => RowStatus::Rejected {
             reason: RowReason::AssetNotHeld,

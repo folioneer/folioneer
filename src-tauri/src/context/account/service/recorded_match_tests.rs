@@ -34,15 +34,15 @@ fn holding(currency: &str, sides: &[(TransactionType, &str, i64)]) -> Account {
     account
 }
 
-fn step(op: RecordingOp) -> RecordingStep {
-    RecordingStep {
+fn step(op: RecordingOp) -> ImportStep {
+    ImportStep {
         op,
         needs_held: false,
         archived_sale: false,
     }
 }
 
-fn deposit(date: &str, amount: i64) -> RecordingStep {
+fn deposit(date: &str, amount: i64) -> ImportStep {
     step(RecordingOp::Deposit {
         date: day(date),
         amount,
@@ -50,7 +50,7 @@ fn deposit(date: &str, amount: i64) -> RecordingStep {
     })
 }
 
-fn withdrawal(date: &str, amount: i64) -> RecordingStep {
+fn withdrawal(date: &str, amount: i64) -> ImportStep {
     step(RecordingOp::Withdrawal {
         date: day(date),
         amount,
