@@ -1,14 +1,10 @@
 use crate::context::currency::domain::cross_rate::cross_rate_micros;
-use crate::context::currency::domain::currency_codes;
-use crate::context::currency::domain::currency_pair::validate_iso4217;
 use crate::context::currency::domain::rate_provider::{
     EurSnapshot, RateHistoryProvider, RateProvider,
 };
 use crate::context::currency::domain::{
-    country_well_formed, CurrencyPair, CurrencyPairRepository, CurrencyPairSummary, CurrencyRate,
-    CurrencyRateRepository, CurrencyRateSource, PortfolioSetting, PortfolioSettingRepository,
-    ReferenceCurrency, DEFAULT_PORTFOLIO_COUNTRY, DEFAULT_REFERENCE_CURRENCY,
-    PORTFOLIO_COUNTRY_SETTING, REFERENCE_CURRENCY_SETTING,
+    CurrencyPair, CurrencyPairRepository, CurrencyPairSummary, CurrencyRate,
+    CurrencyRateRepository, CurrencyRateSource, PortfolioSettingRepository,
 };
 use crate::context::currency::error::CurrencyError;
 use crate::core::{Event, SideEffectEventBus, BACKEND};
@@ -34,10 +30,10 @@ pub struct ResolvedRate {
 pub struct CurrencyService {
     pair_repo: Box<dyn CurrencyPairRepository>,
     rate_repo: Box<dyn CurrencyRateRepository>,
-    event_bus: Option<Arc<SideEffectEventBus>>,
+    pub(super) event_bus: Option<Arc<SideEffectEventBus>>,
     rate_provider: Option<Arc<dyn RateProvider>>,
     rate_history_provider: Option<Arc<dyn RateHistoryProvider>>,
-    setting_repo: Option<Box<dyn PortfolioSettingRepository>>,
+    pub(super) setting_repo: Option<Box<dyn PortfolioSettingRepository>>,
 }
 
 impl CurrencyService {
@@ -54,115 +50,6 @@ impl CurrencyService {
             rate_history_provider: None,
             setting_repo: None,
         }
-    }
-
-    /// Attaches the portfolio settings (GPF-011); the application always does. Without
-    /// them — a test's service only — the reference currency is the default, and storing a
-    /// setting fails.
-    pub fn with_setting_repo(mut self, setting_repo: Box<dyn PortfolioSettingRepository>) -> Self {
-        self.setting_repo = Some(setting_repo);
-        self
-    }
-
-    /// GPF-011 — the currency the portfolio is reported in: the one chosen, else EUR — also
-    /// when the value stored is not an ISO 4217 code, so no total breaks on it.
-    pub async fn reference_currency(&self) -> StdResult<String, CurrencyError> {
-        let Some(repo) = &self.setting_repo else {
-            return Ok(DEFAULT_REFERENCE_CURRENCY.to_string());
-        };
-        let chosen = repo.get(REFERENCE_CURRENCY_SETTING).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "reference_currency: repository failure");
-            CurrencyError::DatabaseError
-        })?;
-        Ok(match chosen {
-            Some(chosen) if validate_iso4217(&chosen).is_ok() => chosen,
-            Some(chosen) => {
-                tracing::warn!(target: BACKEND, value = %chosen, "reference_currency: stored value is not ISO 4217; the default applies");
-                DEFAULT_REFERENCE_CURRENCY.to_string()
-            }
-            None => DEFAULT_REFERENCE_CURRENCY.to_string(),
-        })
-    }
-
-    /// GPF-011 — chooses the currency the portfolio is reported in, an ISO 4217 code.
-    pub async fn set_reference_currency(&self, currency: &str) -> StdResult<(), CurrencyError> {
-        validate_iso4217(currency)?;
-        let Some(repo) = &self.setting_repo else {
-            tracing::error!(target: BACKEND, "set_reference_currency: no settings attached");
-            return Err(CurrencyError::DatabaseError);
-        };
-        repo.set(&PortfolioSetting {
-            name: REFERENCE_CURRENCY_SETTING.to_string(),
-            value: currency.to_string(),
-        })
-        .await
-        .map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "set_reference_currency: repository failure");
-            CurrencyError::DatabaseError
-        })?;
-        // FXR-126 — every total re-reads in the currency chosen.
-        if let Some(bus) = &self.event_bus {
-            bus.publish(Event::ReferenceCurrencyUpdated);
-        }
-        Ok(())
-    }
-
-    /// ACC-041A — the portfolio's country: the one set, else France — also when the value
-    /// stored is not two upper-case letters, so no account's country breaks on it.
-    pub async fn portfolio_country(&self) -> StdResult<String, CurrencyError> {
-        let Some(repo) = &self.setting_repo else {
-            return Ok(DEFAULT_PORTFOLIO_COUNTRY.to_string());
-        };
-        let set = repo.get(PORTFOLIO_COUNTRY_SETTING).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "portfolio_country: repository failure");
-            CurrencyError::DatabaseError
-        })?;
-        Ok(match set {
-            Some(set) if country_well_formed(&set) => set,
-            Some(set) => {
-                tracing::warn!(target: BACKEND, value = %set.chars().take(8).collect::<String>(), "portfolio_country: stored value is not a country code; France applies");
-                DEFAULT_PORTFOLIO_COUNTRY.to_string()
-            }
-            None => DEFAULT_PORTFOLIO_COUNTRY.to_string(),
-        })
-    }
-
-    /// ACC-041A to ACC-041D — sets the portfolio's country, two upper-case letters; the same
-    /// country again changes nothing.
-    pub async fn set_portfolio_country(&self, country: &str) -> StdResult<(), CurrencyError> {
-        if !country_well_formed(country) {
-            return Err(CurrencyError::InvalidCountry {
-                country: country.to_string(),
-            });
-        }
-        if self.portfolio_country().await? == country {
-            return Ok(());
-        }
-        let Some(repo) = &self.setting_repo else {
-            tracing::error!(target: BACKEND, "set_portfolio_country: no settings attached");
-            return Err(CurrencyError::DatabaseError);
-        };
-        repo.set(&PortfolioSetting {
-            name: PORTFOLIO_COUNTRY_SETTING.to_string(),
-            value: country.to_string(),
-        })
-        .await
-        .map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "set_portfolio_country: repository failure");
-            CurrencyError::DatabaseError
-        })?;
-        if let Some(bus) = &self.event_bus {
-            bus.publish(Event::PortfolioCountryUpdated);
-        }
-        Ok(())
-    }
-
-    /// FXR-127 — the reference currency, with every code it may be set to.
-    pub async fn reference_currency_choice(&self) -> StdResult<ReferenceCurrency, CurrencyError> {
-        Ok(ReferenceCurrency {
-            currency: self.reference_currency().await?,
-            choices: currency_codes(),
-        })
     }
 
     /// Attaches an event bus for side-effect notifications.
@@ -732,63 +619,6 @@ mod tests {
         rate_repo: MockCurrencyRateRepository,
     ) -> CurrencyService {
         CurrencyService::new(Box::new(pair_repo), Box::new(rate_repo))
-    }
-
-    // GPF-011 / FXR-122–123 — a portfolio that never chose is reported in EUR; a chosen code is
-    // read back; a code that is not ISO 4217 is refused and nothing is stored; a stored value
-    // that is not one reads as the default.
-    #[tokio::test]
-    async fn gpf_011_the_reference_currency_defaults_to_eur_and_refuses_a_bad_code() {
-        let bare = make_service(
-            MockCurrencyPairRepository::new(),
-            MockCurrencyRateRepository::new(),
-        );
-        assert_eq!(
-            bare.reference_currency()
-                .await
-                .expect("the reference currency reads"),
-            "EUR"
-        );
-
-        let mut settings = crate::context::currency::domain::MockPortfolioSettingRepository::new();
-        settings
-            .expect_get()
-            .returning(|_| Ok(Some("CHF".to_string())));
-        settings.expect_set().times(0);
-        let chosen = make_service(
-            MockCurrencyPairRepository::new(),
-            MockCurrencyRateRepository::new(),
-        )
-        .with_setting_repo(Box::new(settings));
-        assert_eq!(
-            chosen
-                .reference_currency()
-                .await
-                .expect("the reference currency reads"),
-            "CHF"
-        );
-        assert!(matches!(
-            chosen.set_reference_currency("XYZ").await,
-            Err(CurrencyError::InvalidCurrency { .. })
-        ));
-
-        let mut unreadable =
-            crate::context::currency::domain::MockPortfolioSettingRepository::new();
-        unreadable
-            .expect_get()
-            .returning(|_| Ok(Some("not-a-code".to_string())));
-        let malformed = make_service(
-            MockCurrencyPairRepository::new(),
-            MockCurrencyRateRepository::new(),
-        )
-        .with_setting_repo(Box::new(unreadable));
-        assert_eq!(
-            malformed
-                .reference_currency()
-                .await
-                .expect("the reference currency reads"),
-            "EUR"
-        );
     }
 
     fn make_rate(
@@ -2599,124 +2429,6 @@ mod tests {
             .pop()
             .expect("CurrencyPairUpdated not received within 200ms");
         assert_eq!(event, Event::CurrencyPairUpdated);
-    }
-
-    /// A service over portfolio settings that hold `stored` as the portfolio's country, each
-    /// write expected `writes` times.
-    fn with_country(stored: Option<&'static str>, writes: usize) -> CurrencyService {
-        let mut settings = crate::context::currency::domain::MockPortfolioSettingRepository::new();
-        settings
-            .expect_get()
-            .returning(move |_| Ok(stored.map(str::to_string)));
-        settings.expect_set().times(writes).returning(|_| Ok(()));
-        make_service(
-            MockCurrencyPairRepository::new(),
-            MockCurrencyRateRepository::new(),
-        )
-        .with_setting_repo(Box::new(settings))
-    }
-
-    // ACC-041A — France until one is set; a malformed stored country reads as France.
-    #[tokio::test]
-    async fn acc_041a_the_portfolio_country_reads_france_until_one_is_set() {
-        let read = |svc: CurrencyService| async move { svc.portfolio_country().await.ok() };
-        assert_eq!(read(with_country(None, 0)).await, Some("FR".to_string()));
-        assert_eq!(
-            read(with_country(Some("DE"), 0)).await,
-            Some("DE".to_string())
-        );
-        assert_eq!(
-            read(with_country(Some("fr"), 0)).await,
-            Some("FR".to_string())
-        );
-    }
-
-    // ACC-041B — a new country is stored and announced.
-    #[tokio::test]
-    async fn acc_041b_a_new_portfolio_country_is_stored_and_announced() {
-        let bus = Arc::new(SideEffectEventBus::new());
-        let mut rx = bus.subscribe();
-        let svc = with_country(Some("FR"), 1).with_event_bus(Arc::clone(&bus));
-        let set = svc.set_portfolio_country("DE").await;
-        assert!(set.is_ok(), "{set:?}");
-        assert_eq!(rx.drain(), vec![Event::PortfolioCountryUpdated]);
-    }
-
-    // ACC-041D — the same country again stores and announces nothing.
-    #[tokio::test]
-    async fn acc_041d_the_same_portfolio_country_again_changes_nothing() {
-        let bus = Arc::new(SideEffectEventBus::new());
-        let mut rx = bus.subscribe();
-        let svc = with_country(Some("DE"), 0).with_event_bus(Arc::clone(&bus));
-        let set = svc.set_portfolio_country("DE").await;
-        assert!(set.is_ok(), "{set:?}");
-        assert!(rx.drain().is_empty());
-    }
-
-    // ACC-041C — anything but two upper-case letters is refused, and nothing is announced.
-    #[tokio::test]
-    async fn acc_041c_a_malformed_portfolio_country_is_refused() {
-        let bus = Arc::new(SideEffectEventBus::new());
-        let mut rx = bus.subscribe();
-        let refused = with_country(None, 0).with_event_bus(Arc::clone(&bus));
-        for bad in ["de", "DEU", "", "D1", " DE"] {
-            let refusal = refused.set_portfolio_country(bad).await;
-            assert!(
-                matches!(&refusal, Err(CurrencyError::InvalidCountry { country }) if country == bad),
-                "{bad}: {refusal:?}"
-            );
-        }
-        assert!(rx.drain().is_empty());
-    }
-
-    // FXR-126 — choosing the reference currency announces it, so every total re-reads.
-    #[tokio::test]
-    async fn fxr_126_setting_the_reference_currency_publishes_reference_currency_updated() {
-        let mut settings = crate::context::currency::domain::MockPortfolioSettingRepository::new();
-        settings.expect_set().times(1).returning(|_| Ok(()));
-        let bus = Arc::new(SideEffectEventBus::new());
-        let mut rx = bus.subscribe();
-        let svc = make_service(
-            MockCurrencyPairRepository::new(),
-            MockCurrencyRateRepository::new(),
-        )
-        .with_setting_repo(Box::new(settings))
-        .with_event_bus(Arc::clone(&bus));
-
-        svc.set_reference_currency("CHF")
-            .await
-            .expect("a valid code is stored");
-
-        let event = rx
-            .drain()
-            .pop()
-            .expect("ReferenceCurrencyUpdated published");
-        assert_eq!(event, Event::ReferenceCurrencyUpdated);
-    }
-
-    // FXR-127 — the read gives the reference currency and every ISO 4217 code to choose from,
-    // in code order.
-    #[tokio::test]
-    async fn fxr_127_the_reference_currency_comes_with_every_code_to_choose_from() {
-        let mut settings = crate::context::currency::domain::MockPortfolioSettingRepository::new();
-        settings
-            .expect_get()
-            .returning(|_| Ok(Some("CHF".to_string())));
-        let svc = make_service(
-            MockCurrencyPairRepository::new(),
-            MockCurrencyRateRepository::new(),
-        )
-        .with_setting_repo(Box::new(settings));
-
-        let choice = svc.reference_currency_choice().await.expect("read");
-        assert_eq!(choice.currency, "CHF");
-        assert!(choice.choices.len() > 150, "every ISO 4217 code is offered");
-        assert!(["CHF", "EUR", "GBP", "USD"]
-            .iter()
-            .all(|code| choice.choices.iter().any(|choice| choice == code)));
-        let mut sorted = choice.choices.clone();
-        sorted.sort();
-        assert_eq!(choice.choices, sorted);
     }
 
     // FXR-054 — a rejected pair announces nothing: the bus never fires.
