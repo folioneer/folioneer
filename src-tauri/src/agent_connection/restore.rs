@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::connections::AgentConnections;
+use super::sessions::AgentConnections;
 use crate::use_cases::shared::agents_connected::{AgentsConnected, AgentsKeptOut};
 
 /// Lets agents ask to connect again once dropped, when they could before.

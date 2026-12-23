@@ -1,9 +1,9 @@
 //! The assembly of the window: the composition root that wires services, use cases
 //! and dispatchers into the window, the command registry and the updater.
 
-use crate::agent_connection::connections::AgentConnections;
 use crate::agent_connection::gate::AgentGate;
 use crate::agent_connection::restore::ServedAgents;
+use crate::agent_connection::sessions::AgentConnections;
 use crate::agent_connection::tools::AgentTools;
 use crate::app_folders::create_app_dirs;
 use crate::context::account_import::{

@@ -25,6 +25,7 @@ use account_archiving::end_of;
 use recorded_match::already_held;
 use recording_op::apply;
 pub use recording_op::{RecordingOp, TradeOp};
+pub use transfer::TransferPreview;
 use transfer::{follow_transfers, StagedTransfer};
 
 /// ACC-060 to ACC-065 — an emptied account archived, and refused every write.
@@ -82,21 +83,6 @@ impl CashTransferFigures {
     pub fn received(&self) -> i64 {
         super::domain::converted_cost(self.amount, self.exchange_rate)
     }
-}
-
-/// What a transfer would make of its two accounts, nothing written (AGT-065A, AGT-072).
-#[derive(Debug, Clone)]
-pub struct TransferPreview {
-    /// The parts as they would be recorded, the fee in kind first when there is one.
-    pub parts: Vec<Transaction>,
-    /// The sending account's transactions without the transfer.
-    pub sending_before: Vec<Transaction>,
-    /// The sending account's transactions with it.
-    pub sending_after: Vec<Transaction>,
-    /// The receiving account's transactions without the transfer.
-    pub receiving_before: Vec<Transaction>,
-    /// The receiving account's transactions with it.
-    pub receiving_after: Vec<Transaction>,
 }
 
 /// FRA-024 — an operation recorded with its Fraction.
@@ -2486,6 +2472,8 @@ pub trait AccountServiceContract: Send + Sync {
     async fn get_by_id(&self, id: &str) -> StdResult<Option<Account>, AccountError>;
     /// ACC-060 — archives an account holding no asset and no cash.
     async fn archive(&self, account_id: &str) -> StdResult<Account, AccountError>;
+    /// ACC-060 — refuses an account archiving would refuse, and writes nothing.
+    async fn ensure_archivable(&self, account_id: &str) -> StdResult<(), AccountError>;
     /// ACC-063 — unarchives an account.
     async fn unarchive(&self, account_id: &str) -> StdResult<Account, AccountError>;
     /// ACC-061 — refuses a write in an archived account, before any other rule is read.
@@ -3053,6 +3041,10 @@ pub trait AccountServiceContract: Send + Sync {
 impl AccountServiceContract for AccountService {
     async fn archive(&self, account_id: &str) -> StdResult<Account, AccountError> {
         AccountService::archive(self, account_id).await
+    }
+
+    async fn ensure_archivable(&self, account_id: &str) -> StdResult<(), AccountError> {
+        AccountService::ensure_archivable(self, account_id).await
     }
 
     async fn unarchive(&self, account_id: &str) -> StdResult<Account, AccountError> {

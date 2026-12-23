@@ -1,6 +1,12 @@
 use super::*;
+use crate::agent_connection::requests::{
+    AccountShown, AgentConnectionRequest, ArchivingAnswer, ChangeAnswer, RemovalAnswer,
+    TransactionShown, MAX_REQUESTS,
+};
 use crate::shared::domain::iso_date::day;
+use crate::use_cases::transaction::holding_transaction::CorrectionFields;
 use std::time::Duration;
+use tokio::sync::oneshot;
 
 fn counted() -> (Arc<AgentConnections>, Arc<AtomicU32>) {
     let changes = Arc::new(AtomicU32::new(0));
@@ -317,6 +323,45 @@ async fn agt_036_a_request_arriving_answered_or_withdrawn_tells_the_window() {
     let _ = other_change.await;
     assert!(connections.changes().is_empty());
     assert_eq!(told(), before + 8);
+}
+
+// AGT-036 / AGT-111 — an archiving request arriving, answered or withdrawn tells the window.
+#[tokio::test]
+async fn agt_036_an_archiving_request_arriving_answered_or_withdrawn_tells_the_window() {
+    let (connections, changes) = counted();
+    let session = granted(&connections, "claude-code").await;
+    let told = || changes.load(Ordering::SeqCst);
+    let ask = || {
+        let (asking, session) = (Arc::clone(&connections), session.clone());
+        let account = AccountShown {
+            name: "Old Broker".to_string(),
+            bank: None,
+            latest_transaction: None,
+        };
+        tokio::spawn(async move {
+            asking
+                .ask_archiving(&session, "account-1".to_string(), account, true)
+                .await
+        })
+    };
+
+    let before = told();
+    let asked = ask();
+    until(|| connections.archivings().len() == 1).await;
+    assert_eq!(told(), before + 1);
+    let request = connections.archivings().remove(0);
+    let answered = connections.take_archiving(request.id).expect("waiting");
+    assert_eq!(told(), before + 2);
+    answered.tell(ArchivingAnswer::Done);
+    let answer = asked.await.expect("asked");
+    assert_eq!(answer, ArchivingAnswer::Done);
+
+    let given_up = ask();
+    until(|| connections.archivings().len() == 1).await;
+    given_up.abort();
+    given_up.await.expect_err("given up");
+    assert!(connections.archivings().is_empty());
+    assert_eq!(told(), before + 4);
 }
 
 // BAK-027 — a restore ends every session and waiting request, then waits for what an agent

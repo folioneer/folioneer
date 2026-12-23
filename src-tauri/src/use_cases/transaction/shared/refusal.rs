@@ -251,6 +251,10 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         AccountError::DatabaseError => {
             "the portfolio could not be read or written".to_string()
         }
+        AccountError::AccountNotEmpty => {
+            "the account still holds assets or cash: it must be emptied before it is archived"
+                .to_string()
+        }
         // Rejections of other operations, which no recording by name meets.
         AccountError::NameEmpty
         | AccountError::InvalidCurrency { .. }
@@ -275,7 +279,6 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         | AccountError::SplitNotMarked
         | AccountError::NameAlreadyExists
         | AccountError::NameOfArchivedAccount
-        | AccountError::AccountNotEmpty
         | AccountError::CurrencyNotChangeable
         | AccountError::ProfileNotFound { .. }
         | AccountError::TransferAcrossProfiles => {

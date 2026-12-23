@@ -370,6 +370,8 @@ mod tests {
                 "preview_recording",
                 "request_removal",
                 "request_change",
+                "request_archive_account",
+                "request_unarchive_account",
                 "request_transfer_replacement",
                 "replace_with_transfer",
             ]

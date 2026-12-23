@@ -5,6 +5,21 @@ use super::*;
 use crate::context::account::domain::{self, TransferEnd};
 use jiff::civil::Date;
 
+/// What a transfer would make of its two accounts, nothing written (AGT-065A, AGT-072).
+#[derive(Debug, Clone)]
+pub struct TransferPreview {
+    /// The parts as they would be recorded, the fee in kind first when there is one.
+    pub parts: Vec<Transaction>,
+    /// The sending account's transactions without the transfer.
+    pub sending_before: Vec<Transaction>,
+    /// The sending account's transactions with it.
+    pub sending_after: Vec<Transaction>,
+    /// The receiving account's transactions without the transfer.
+    pub receiving_before: Vec<Transaction>,
+    /// The receiving account's transactions with it.
+    pub receiving_after: Vec<Transaction>,
+}
+
 impl AccountService {
     /// TRF-020/021/022 — records a transfer of `asset_id` from one account to another, its
     /// fee in kind included when less is received than sent, at the rate the caller

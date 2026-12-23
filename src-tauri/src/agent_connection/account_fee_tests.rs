@@ -4,9 +4,9 @@ use crate::shared::domain::iso_date::day;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
-use super::connections::Granted;
 use super::end_to_end_tests::{account_in, change_waiting, session, workbench, Workbench};
 use super::gate::answer_change;
+use super::sessions::Granted;
 
 const M: i64 = 1_000_000;
 

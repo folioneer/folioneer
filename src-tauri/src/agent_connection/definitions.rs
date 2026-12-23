@@ -1,6 +1,8 @@
 //! The tools an agent is told of (AGT-046): fixed text, which the bridge lists on its own.
 //! Running a tool is the running application's (`tools.rs`); nothing here reaches it.
 
+/// The accounts: listed, created, and asked to be archived.
+mod accounts;
 /// The cash an account receives, gives back or is charged.
 mod cash;
 /// The Fraction recorded on its own.
@@ -37,13 +39,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             description: "The value of the portfolio: each account with its total value, its unrealized gain, its performance this year and how many of its holdings have an outdated price (outdated_price_count), and the total over the accounts.",
             input_schema: nothing(),
         },
-        ToolDefinition {
-            name: "list_accounts",
-            title: "List accounts",
-            only_reads: true,
-            description: "The accounts, by name, each with its currency, its country (two letters), the identifier of its tax wrapper, or null, its holder, or null, its cost basis method, and management_fees: whether record_management_fee is taken on it. An account is named by its name in the other tools.",
-            input_schema: nothing(),
-        },
+        accounts::list_accounts(),
         ToolDefinition {
             name: "list_assets",
             title: "List assets",
@@ -459,25 +455,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
                 "additionalProperties": false
             }),
         },
-        ToolDefinition {
-            name: "add_account",
-            title: "Create an account",
-            only_reads: false,
-            description: "Create an account the portfolio does not have yet — a brokerage account, a savings plan, a crypto wallet — so that it can be recorded in, as the window creates one: its cash line is created with it, and its management fees are off unless management_fees is true. Look for it with list_accounts first: a name another account has is refused, case ignored. It is usable at once by its name and takes one place of the session's limit.",
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "name": { "type": "string", "description": "The account's name, as the owner will see it. At most 100 characters." },
-                    "currency": { "type": "string", "description": "The ISO code of its currency: EUR, USD." },
-                    "bank": { "type": "string", "description": "The bank or broker that holds it. Optional; at most 100 characters." },
-                    "country": { "type": "string", "description": "Its country, two upper-case letters (FR, DE), when it is not the portfolio's. Optional." },
-                    "wrapper": { "type": "string", "description": "The identifier of its tax wrapper (fr_pea, brokerage), as list_accounts gives them. Optional." },
-                    "management_fees": { "type": "boolean", "description": "true when the account charges management fees as a share of what it holds — a life insurance account — so that record_management_fee is taken. Default: false." }
-                },
-                "required": ["name", "currency"],
-                "additionalProperties": false
-            }),
-        },
+        accounts::add_account(),
         ToolDefinition {
             name: "correct_recording",
             title: "Correct a recording",
@@ -570,6 +548,8 @@ pub fn definitions() -> Vec<ToolDefinition> {
                 "additionalProperties": false
             }),
         },
+        accounts::request_archive_account(),
+        accounts::request_unarchive_account(),
         ToolDefinition {
             name: "request_transfer_replacement",
             title: "Ask to replace transactions you typed with a transfer",

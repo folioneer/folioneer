@@ -102,6 +102,8 @@ fn agt_010_the_program_started_with_mcp_lists_its_tools() {
             "preview_recording",
             "request_removal",
             "request_change",
+            "request_archive_account",
+            "request_unarchive_account",
             "request_transfer_replacement",
             "replace_with_transfer",
         ]
@@ -148,6 +150,8 @@ fn agt_013_every_tool_listed_says_whether_it_only_reads() {
             || name == "cancel_recording"
             || name == "request_removal"
             || name == "request_change"
+            || name == "request_archive_account"
+            || name == "request_unarchive_account"
             || name == "request_transfer_replacement"
             || name == "replace_with_transfer"
             || name == "add_asset"

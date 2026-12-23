@@ -22,7 +22,7 @@ use super::{
     as_json, figure, portfolio_unreadable, session_limit_reached, shown, AgentTools, Granted,
     Refusal,
 };
-use crate::agent_connection::connections::{
+use crate::agent_connection::requests::{
     CashTransferShown, ReplacedShown, ReplacedWith, ReplacementAnswer, TransferShown,
 };
 

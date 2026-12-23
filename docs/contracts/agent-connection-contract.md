@@ -1,11 +1,11 @@
 # Contract — AI Agent Connection
 
 > Domain: `agent-connection`
-> Last updated by: agent-connection (AGT-022–036, AGT-039, AGT-045, AGT-052–054, AGT-064, AGT-081, AGT-082, AGT-084, AGT-088, AGT-091, AGT-096, AGT-103–106) — `financial-asset-transaction` (TRX-024B), `fx-rate` (FXR-103), `backup` (BAK-027)
+> Last updated by: agent-connection (AGT-022–036, AGT-039, AGT-045, AGT-052–054, AGT-064, AGT-081, AGT-082, AGT-084, AGT-088, AGT-091, AGT-096, AGT-103–106, AGT-111) — `financial-asset-transaction` (TRX-024B), `fx-rate` (FXR-103), `backup` (BAK-027)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName" }` object; a variant with fields carries them beside `code`, as `TransactionNotRemoved { reason }` does. The FE matches on `code`.
 >
-> This contract covers the commands between the window and the core. The bridge, the channel and the tools (AGT-010–021, AGT-037, AGT-038, AGT-040–044, AGT-046–051, AGT-060–063, AGT-063A, AGT-065A, AGT-065B, AGT-065C, AGT-065D, AGT-065E to AGT-065H, AGT-070, AGT-071, AGT-075, AGT-076, AGT-077, AGT-080, AGT-087, AGT-090, AGT-093, AGT-097, AGT-100–106) and the tools of AGT-064 and AGT-068 are not Tauri commands — what the window shows of an added asset is `AgentSession.assets_added` and `last_asset` here, of a created account `accounts_added` and `last_account`; what an AI agent, the bridge and the application exchange — the tools' refusal codes included — is described by the spec.
+> This contract covers the commands between the window and the core. The bridge, the channel and the tools (AGT-010–021, AGT-037, AGT-038, AGT-040–044, AGT-046–051, AGT-060–063, AGT-063A, AGT-065A, AGT-065B, AGT-065C, AGT-065D, AGT-065E to AGT-065H, AGT-070, AGT-071, AGT-075, AGT-076, AGT-077, AGT-080, AGT-087, AGT-090, AGT-093, AGT-097, AGT-100–106, AGT-110) and the tools of AGT-064 and AGT-068 are not Tauri commands — what the window shows of an added asset is `AgentSession.assets_added` and `last_asset` here, of a created account `accounts_added` and `last_account`; what an AI agent, the bridge and the application exchange — the tools' refusal codes included — is described by the spec.
 
 ---
 
@@ -20,6 +20,7 @@
 | `answer_removal_request`     | `request_id: u32`, `remove: bool`  | `()`                   | `RemovalRequestGone` (AGT-081), `TransactionNotRemoved { reason }` (AGT-081), `DatabaseError` (AGT-081)       |
 | `answer_change_request`      | `request_id: u32`, `change: bool`  | `()`                   | `ChangeRequestGone` (AGT-088), `TransactionNotChanged { reason }` (AGT-088), `DatabaseError` (AGT-088)        |
 | `answer_replacement_request` | `request_id: u32`, `replace: bool` | `()`                   | `ReplacementRequestGone` (AGT-091), `TransactionsNotReplaced { reason }` (AGT-091), `DatabaseError` (AGT-091) |
+| `answer_archiving_request`   | `request_id: u32`, `accept: bool`  | `()`                   | `ArchivingRequestGone` (AGT-111), `ArchivingNotDone { reason }` (AGT-111), `DatabaseError` (AGT-111)          |
 | `disconnect_agent`           | `session_id: u32`                  | `()`                   | `SessionAlreadyEnded`                                                                                         |
 | `remove_agent_recordings`    | `session_id: u32`                  | `SessionRemoval`       | `SessionAlreadyEnded`, `DatabaseError`                                                                        |
 
@@ -30,6 +31,7 @@
 - `answer_removal_request` — AGT-081. Removes the transaction through the deletion of the window (TRX-034) when `remove`, or refuses; either way the AI agent that asked is told (AGT-080) and the request is gone. `RemovalRequestGone`: the request was already answered, or its session ended (AGT-082). `TransactionNotRemoved`: a yes removed nothing, and the transaction stays — `reason` is the code the AI agent is given: `TransactionChanged` (it no longer stands as the owner was shown it), `TransactionNotFound` (deleted meanwhile), or the deletion's own code (a later transaction depends on it). `DatabaseError`: the portfolio could not be read or written; the request is gone all the same.
 - `answer_change_request` — AGT-088. Changes the transaction through the correction of the window (TRX-031), with what the AI agent asked, when `change`, or refuses; either way the AI agent that asked is told (AGT-087) and the request is gone. `ChangeRequestGone`: the request was already answered, or its session ended (AGT-082). `TransactionNotChanged`: a yes changed nothing, and the transaction stays as it was — `reason` is the code the AI agent is given: `TransactionChanged` (it no longer stands as the owner was shown it), `TransactionNotFound` (deleted meanwhile), or the correction's own code. `DatabaseError`: the portfolio could not be read or written; the request is gone all the same.
 - `answer_replacement_request` — AGT-091. Removes the four transactions and records the transfer, or the withdrawal and the deposit and records the cash transfer (AGT-096), in one write when `replace`, or refuses; either way the AI agent that asked is told (AGT-090) and the request is gone. `ReplacementRequestGone`: the request was already answered, or its session ended (AGT-082). `TransactionsNotReplaced`: a yes replaced nothing, and the four or the two stay as they were — `reason` is the code the AI agent is given: `TransactionChanged` (one of them no longer stands as the owner was shown it), `TransactionNotFound` (one deleted meanwhile), or the transfer's own code — for a cash transfer, TRF-071 to TRF-073's (AGT-095). `DatabaseError`: the portfolio could not be read or written; nothing was replaced, and the request is gone all the same.
+- `answer_archiving_request` — AGT-111. Archives the account through the window's rules (ACC-060), or unarchives it (ACC-063), on the account as it is then, when `accept`, or refuses; either way the AI agent that asked is told (AGT-110) and the request is gone. An account already so is no refusal (ACC-063A). `ArchivingRequestGone`: the request was already answered, or its session ended (AGT-082). `ArchivingNotDone`: a yes left the account as it was; `reason` is the code the AI agent is given, `AccountNotEmpty` or `AccountNotFound`. `DatabaseError`: the portfolio could not be read or written. An account archived or unarchived publishes `AccountUpdated`; one already so publishes nothing (ACC-063A).
 - `disconnect_agent` — AGT-034. `SessionAlreadyEnded`: the AI agent already left or was disconnected.
 - `remove_agent_recordings` — AGT-053. Removes every transaction the session recorded and that still exists, and nothing else. `SessionAlreadyEnded`: the session is no longer connected, and nothing was removed. `DatabaseError`: what it recorded could not be read, or a removal could not be saved; what was removed before the failure stays removed, and the state says what is left.
 
@@ -46,6 +48,7 @@ struct AgentConnectionState {
     removals: Vec<RemovalRequest>,         // removal requests waiting for the owner's answer, oldest first (AGT-081)
     changes: Vec<ChangeRequest>,           // change requests waiting, oldest first; one order with `removals`, by `id` (AGT-088)
     replacements: Vec<ReplacementRequest>, // replacement requests waiting, oldest first; one order with `removals` and `changes`, by `id` (AGT-091)
+    archivings: Vec<ArchivingRequest>,     // archiving requests waiting, oldest first; one order with the other requests, by `id` (AGT-111)
 }
 
 // AGT-030 — an agent client waiting for the owner's answer.
@@ -113,6 +116,23 @@ struct ReplacementRequest {
     asked_at: String,                    // RFC 3339, this computer's time
     transactions: Vec<ReplacedShown>, // as they stood when the agent asked: the sale, the withdrawal, the deposit, the purchase; or the withdrawal, the deposit (AGT-096)
     transfer: ReplacedWith,           // what is recorded in their place
+}
+
+// AGT-110 / AGT-111 — an agent asking the owner to archive or to unarchive an account.
+struct ArchivingRequest {
+    id: u32,               // shares one rising order with the other requests' ids
+    session: u32,          // the `AgentSession.id` that asks
+    client: String,        // the agent's name, cleaned (AGT-037)
+    asked_at: String,      // RFC 3339, this computer's time
+    archive: bool,         // true to archive, false to unarchive
+    account: AccountShown, // the account as it stood when the agent asked
+}
+
+// AGT-111 — an account as the owner is shown it.
+struct AccountShown {
+    name: String,
+    bank: Option<String>,               // None when the account has none
+    latest_transaction: Option<String>, // YYYY-MM-DD; None when it has no transaction
 }
 
 // AGT-091 / AGT-096 — what a replacement records; serialized with its `kind`.
@@ -188,7 +208,7 @@ struct TransactionShown {
 // AGT-053 — what removing everything a session recorded did.
 struct SessionRemoval {
     removed: u32, // transactions removed
-    kept: u32,    // recordings a later transaction depends on, left in place
+    kept: u32,    // recordings left in place: a later transaction depends on them, or their account is archived
 }
 
 // Serialized as `{ code: "VariantName" }`.
@@ -203,6 +223,8 @@ enum AgentConnectionError {
     TransactionNotChanged { reason: String }, // AGT-088 — the correction's code
     ReplacementRequestGone,                   // AGT-091
     TransactionsNotReplaced { reason: String }, // AGT-091 — the code the agent is given
+    ArchivingRequestGone,                     // AGT-111
+    ArchivingNotDone { reason: String },      // AGT-111 — the code the agent is given
     ProgramPathUnknown,                       // _(no rule)_ — #865
     DatabaseError,
 }
@@ -210,14 +232,15 @@ enum AgentConnectionError {
 
 ## Events
 
-| Event                    | Payload | Published when                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AgentConnectionChanged` | —       | the setting is switched; a request arrives, is answered or is withdrawn; a session opens, calls a tool or ends (AGT-036); the owner removes what a session recorded (AGT-053); a removal, change or replacement request arrives, is answered or is withdrawn (AGT-081, AGT-088, AGT-091); a restore, or another profile in use, ends every session and request (BAK-027, AGT-100B, AGT-100D) |
+| Event                    | Payload | Published when                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AgentConnectionChanged` | —       | the setting is switched; a request arrives, is answered or is withdrawn; a session opens, calls a tool or ends (AGT-036); the owner removes what a session recorded (AGT-053); a removal, change, replacement or archiving request arrives, is answered or is withdrawn (AGT-081, AGT-088, AGT-091, AGT-111); a restore, or another profile in use, ends every session and request (BAK-027, AGT-100B, AGT-100D) |
 
 The mark of a transaction an AI agent recorded (AGT-045) reaches the window in the account journal: `JournalRow.recorded_by` in `account-contract.md`.
 
 ## Changelog
 
+- 2026-12-23 — #1225 (AGT-040, AGT-110, AGT-111): `answer_archiving_request`; `AgentConnectionState` gains `archivings`, with `ArchivingRequest` and `AccountShown`; `AgentConnectionError` gains `ArchivingRequestGone` and `ArchivingNotDone { reason }`. The tools `request_archive_account` and `request_unarchive_account` are no Tauri command, and `list_accounts` says which accounts are archived.
 - 2026-12-23 — #1308 (AGT-100B, AGT-100D): another profile in use ends every session and request, and publishes `AgentConnectionChanged`. No command, type or error changes.
 - 2026-12-22 — #865: new command `get_agent_program_path` and its error `ProgramPathUnknown`.
 - 2026-12-18 — #1072 (AGT-094–097): `ReplacementRequest.transfer` is a `ReplacedWith`, the four's `TransferShown` or a withdrawal's and a deposit's `CashTransferShown`; `answer_replacement_request` replaces either. The tools `request_transfer_replacement` and `replace_with_transfer` take two or four ids; they are no Tauri command.

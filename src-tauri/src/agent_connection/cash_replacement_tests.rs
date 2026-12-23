@@ -5,11 +5,12 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use super::connections::{Granted, ReplacedWith, MAX_RECORDINGS};
 use super::end_to_end_tests::{
     account_in, owner, replacement_waiting, session, typed, workbench, Workbench,
 };
 use super::gate::answer_replacement;
+use super::requests::ReplacedWith;
+use super::sessions::{Granted, MAX_RECORDINGS};
 use super::tools::Refusal;
 
 const M: i64 = 1_000_000;

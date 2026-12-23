@@ -26,6 +26,12 @@ impl AccountService {
         Ok(account.with_archived(true))
     }
 
+    /// ACC-060 — whether `archive` would take the account as it is now: refused as it refuses,
+    /// and nothing is written.
+    pub async fn ensure_archivable(&self, account_id: &str) -> Result<(), AccountError> {
+        self.loaded(account_id).await?.ensure_empty()
+    }
+
     /// ACC-063 / ACC-063A — unarchives an account; one not archived changes nothing and
     /// signals nothing.
     pub async fn unarchive(&self, account_id: &str) -> Result<Account, AccountError> {

@@ -6,25 +6,26 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::task::JoinHandle;
 
+use crate::context::account::AccountServiceContract;
 use crate::core::BACKEND;
 use crate::use_cases::transaction::holding_transaction::{AsShown, HoldingTransactionUseCase};
-use crate::use_cases::transaction::shared::Refusal;
+use crate::use_cases::transaction::shared::{refusal_from_account, Refusal};
 use crate::use_cases::transaction::transfer::TransferUseCase;
 
 use super::channel;
-use super::connections::{
-    AgentConnections, ChangeAnswer, RemovalAnswer, ReplacementAnswer, TransactionShown,
+use super::requests::{
+    ArchivingAnswer, ChangeAnswer, RemovalAnswer, ReplacementAnswer, TransactionShown,
 };
 use super::server::ToolRunner;
+use super::sessions::AgentConnections;
 use super::tools::refusal_from_transfer;
 
-/// Why the owner's answer to a removal, change or replacement request did nothing (AGT-081,
-/// AGT-088, AGT-091).
+/// Why the owner's answer to a request did nothing (AGT-081, AGT-088, AGT-091, AGT-111).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AnswerRefused {
     /// The request was already answered, or its session ended.
     Gone,
-    /// The owner said yes and the transaction stays as it was: `reason` is the code the
+    /// The owner said yes and what was asked was not done: `reason` is the code the
     /// agent is given.
     NotDone {
         /// The code.
@@ -180,6 +181,49 @@ pub async fn answer_replacement(
         message: refusal.message,
     });
     Err(error)
+}
+
+/// AGT-111 — the owner's answer to an archiving request, over the connections and the accounts:
+/// archiving or unarchiving the account through the window's rules, on the account as it is
+/// now, or refusing. The agent that asked is told what became of it.
+pub async fn answer_archiving(
+    connections: &AgentConnections,
+    accounts: &dyn AccountServiceContract,
+    request_id: u32,
+    accept: bool,
+) -> Result<(), AnswerRefused> {
+    let answered = connections
+        .take_archiving(request_id)
+        .ok_or(AnswerRefused::Gone)?;
+    let (session, archive) = (answered.request.session, answered.request.archive);
+    let account_id = answered.held.clone();
+    if !accept {
+        tracing::info!(target: BACKEND, session, account = %account_id, archive, "the owner refused an archiving request");
+        answered.tell(ArchivingAnswer::Refused);
+        return Ok(());
+    }
+    let done = if archive {
+        accounts.archive(&account_id).await
+    } else {
+        accounts.unarchive(&account_id).await
+    };
+    match done {
+        Ok(_) => {
+            tracing::info!(target: BACKEND, session, account = %account_id, archive, "the owner accepted an archiving request");
+            answered.tell(ArchivingAnswer::Done);
+            Ok(())
+        }
+        Err(error) => {
+            let refusal = refusal_from_account(&error);
+            tracing::warn!(target: BACKEND, session, account = %account_id, archive, code = %refusal.code, "answer_archiving_request: the account stays as it was");
+            let error = not_done(&refusal);
+            answered.tell(ArchivingAnswer::NotDone {
+                code: refusal.code,
+                message: refusal.message,
+            });
+            Err(error)
+        }
+    }
 }
 
 /// What the owner was shown of `shown`, as an answer checks it still stands.

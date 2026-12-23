@@ -9,7 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, BufReader};
 
 use crate::core::BACKEND;
 
-use super::connections::{AgentConnections, Granted};
+use super::sessions::{AgentConnections, Granted};
 use super::tools::{AgentTools, Refusal};
 use super::under_way::serving;
 use super::wire::{read_frame, shown_name, write_frame, Answer, Request};

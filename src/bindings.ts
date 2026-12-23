@@ -1840,6 +1840,18 @@ async answerReplacementRequest(requestId: number, replace: boolean) : Promise<Re
 }
 },
 /**
+ * AGT-111 — the owner's answer to an archiving request: archiving or unarchiving the account
+ * through the window's rules, or refusing. The agent that asked is told what became of it.
+ */
+async answerArchivingRequest(requestId: number, accept: boolean) : Promise<Result<null, AgentConnectionError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("answer_archiving_request", { requestId, accept }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * AGT-034 — the owner disconnects an agent client.
  */
 async disconnectAgent(sessionId: number) : Promise<Result<null, AgentConnectionError>> {
@@ -2583,6 +2595,22 @@ monthly: PerformancePeriod[];
  */
 lifetime_unavailable: LifetimeUnavailable | null }
 /**
+ * AGT-111 — an account as the owner is shown it before archiving or unarchiving it.
+ */
+export type AccountShown = { 
+/**
+ * Its name.
+ */
+name: string; 
+/**
+ * Its bank, when it has one.
+ */
+bank: string | null; 
+/**
+ * The date of its latest transaction, when it has one.
+ */
+latest_transaction: string | null }
+/**
  * Response of `get_account_summaries` (ACC-021, ACC-027): the rows and their
  * portfolio total, read together so the list and its total never disagree.
  */
@@ -2709,6 +2737,14 @@ export type AgentConnectionError =
  */
 { code: "TransactionsNotReplaced"; reason: string } | 
 /**
+ * The archiving request was already answered, or its session ended (AGT-111).
+ */
+{ code: "ArchivingRequestGone" } | 
+/**
+ * A yes left the account as it was (AGT-111): `reason` is the code the agent is given.
+ */
+{ code: "ArchivingNotDone"; reason: string } | 
+/**
  * The system does not say where this program is; the cause is in the log.
  */
 { code: "ProgramPathUnknown" } | 
@@ -2770,7 +2806,12 @@ changes: ChangeRequest[];
  * The replacement requests waiting for the owner's answer, oldest first (AGT-091); they
  * share one order with the removal and change requests.
  */
-replacements: ReplacementRequest[] }
+replacements: ReplacementRequest[]; 
+/**
+ * The archiving requests waiting for the owner's answer, oldest first (AGT-111); they
+ * share one order with the other requests.
+ */
+archivings: ArchivingRequest[] }
 /**
  * The mark of a transaction an agent recorded (AGT-045): which agent, in which session.
  */
@@ -2891,6 +2932,35 @@ export type ArchiveAssetTask =
  * Asset still has non-zero holdings in at least one account (OQ-6).
  */
 { code: "ActiveHoldings" }
+/**
+ * An agent asking the owner to archive or to unarchive an account (AGT-110).
+ */
+export type ArchivingRequest = { 
+/**
+ * Identifies the request in the owner's answer; every request a session makes shares
+ * one order (AGT-111).
+ */
+id: number; 
+/**
+ * The session that asks.
+ */
+session: number; 
+/**
+ * The name of the agent that asks.
+ */
+client: string; 
+/**
+ * When it asked, as an RFC 3339 timestamp in this computer's time.
+ */
+asked_at: string; 
+/**
+ * Whether it asks to archive the account, or to unarchive it.
+ */
+archive: boolean; 
+/**
+ * The account, as it stood when the agent asked.
+ */
+account: AccountShown }
 /**
  * A financial instrument or resource held by a user.
  */
@@ -7148,7 +7218,7 @@ export type SessionRemoval = {
  */
 removed: number; 
 /**
- * How many could not be: a transaction recorded since depends on each of them.
+ * How many could not be: a later transaction depends on it, or its account is archived.
  */
 kept: number }
 /**

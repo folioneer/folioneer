@@ -196,7 +196,7 @@ pub(super) fn not_recorded() -> Refusal {
 pub struct SessionRemoval {
     /// How many transactions were removed.
     pub removed: u32,
-    /// How many could not be: a transaction recorded since depends on each of them.
+    /// How many could not be: a later transaction depends on it, or its account is archived.
     pub kept: u32,
 }
 

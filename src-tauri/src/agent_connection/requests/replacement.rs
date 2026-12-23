@@ -6,7 +6,8 @@ use serde::Serialize;
 use specta::Type;
 use tokio::sync::oneshot;
 
-use super::{AgentConnections, Granted, RequestWithdrawal, State, TransactionShown, Waiting};
+use super::{RequestWithdrawal, TransactionShown, Waiting};
+use crate::agent_connection::sessions::{AgentConnections, Granted, State};
 use crate::context::account::TransferView;
 use crate::use_cases::transaction::transfer::AskedReplacement;
 
@@ -176,7 +177,7 @@ impl AgentConnections {
             });
             state.last_id
         };
-        (self.changed)();
+        self.notify();
         let _withdrawal = RequestWithdrawal {
             connections: self,
             request_id,
@@ -196,7 +197,7 @@ impl AgentConnections {
                 .position(|pending| pending.request.id == request_id);
             position.map(|position| state.replacements.remove(position))
         }?;
-        (self.changed)();
+        self.notify();
         Some(taken)
     }
 

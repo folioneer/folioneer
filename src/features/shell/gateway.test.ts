@@ -6,9 +6,13 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 const mockInvoke = vi.mocked(invoke);
 
 // Import after mock is registered so bindings.ts picks up the mock
-const { shellGateway, answerRemovalRequest, answerChangeRequest, openDemo } = await import(
-  "./gateway"
-);
+const {
+  shellGateway,
+  answerRemovalRequest,
+  answerArchivingRequest,
+  answerChangeRequest,
+  openDemo,
+} = await import("./gateway");
 
 describe("shellGateway — getPriceFreshness (MKT-202)", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -93,6 +97,22 @@ describe("shellGateway — the agent connection (AGT-032, AGT-034, AGT-036)", ()
     expect(await answerChangeRequest(8, true)).toEqual({
       status: "error",
       error: { code: "ChangeRequestGone" },
+    });
+  });
+
+  // AGT-111 — the owner's answer to an archiving request, and its refusal.
+  it("answerArchivingRequest sends the request and the answer, and passes its refusal through", async () => {
+    mockInvoke.mockResolvedValue(null);
+    expect(await answerArchivingRequest(9, false)).toEqual({ status: "ok", data: null });
+    expect(mockInvoke).toHaveBeenCalledWith("answer_archiving_request", {
+      requestId: 9,
+      accept: false,
+    });
+
+    mockInvoke.mockRejectedValue({ code: "ArchivingNotDone", reason: "AccountNotEmpty" });
+    expect(await answerArchivingRequest(9, true)).toEqual({
+      status: "error",
+      error: { code: "ArchivingNotDone", reason: "AccountNotEmpty" },
     });
   });
 
