@@ -164,12 +164,15 @@ ci-e2e:
     done
     exit "$status"
 
-# Create a git worktree beside this checkout on a new branch off main, sharing node_modules so its git hooks run (usage: just worktree <branch>)
+# Create a git worktree beside this checkout on a new branch off main, sharing node_modules so its git hooks run, with its own clone of the spec (usage: just worktree <branch>)
 worktree BRANCH: (_used "worktree")
     #!/usr/bin/env bash
     set -euo pipefail
     dir="../$(basename "$PWD")-$(echo "{{BRANCH}}" | tr '/' '-')"
     [ -d node_modules ] || { echo "❌ no node_modules here — run just install first"; exit 1; }
+    [ -e docs/spec/.git ] || { echo "❌ no spec at docs/spec — clone it first (docs/workflow.md § The spec)"; exit 1; }
     git worktree add -b "{{BRANCH}}" "$dir" main
     ln -s "$PWD/node_modules" "$dir/node_modules"
+    git clone -q docs/spec "$dir/docs/spec"
+    git -C "$dir/docs/spec" remote set-url origin "$(git -C docs/spec remote get-url origin)"
     echo "✅ $dir on {{BRANCH}} — remove with: git worktree remove $dir"
