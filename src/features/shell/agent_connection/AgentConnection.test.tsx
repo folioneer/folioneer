@@ -39,6 +39,7 @@ const answer = vi.fn();
 const answerRemoval = vi.fn();
 const answerChange = vi.fn();
 const answerReplacement = vi.fn();
+const answerArchiving = vi.fn();
 const disconnect = vi.fn();
 const removeRecordings = vi.fn();
 const state = (overrides = {}) => ({
@@ -47,11 +48,13 @@ const state = (overrides = {}) => ({
   removal: null,
   change: null,
   replacement: null,
+  archiving: null,
   user: "phil",
   answer,
   answerRemoval,
   answerChange,
   answerReplacement,
+  answerArchiving,
   disconnect,
   removeRecordings,
   ...overrides,
@@ -91,6 +94,16 @@ const removal = (overrides = {}) => ({
     exchange_rate: 1_000_000,
     note: null,
   },
+  ...overrides,
+});
+
+const archiving = (overrides = {}) => ({
+  id: 17,
+  session: 1,
+  client: "Claude Code",
+  asked_at: "2026-12-23T09:00:00",
+  archive: true,
+  account: { name: "Old Broker", bank: "Example Bank", latest_transaction: "2019-11-14" },
   ...overrides,
 });
 
@@ -312,6 +325,48 @@ describe("AgentConnectionMount", () => {
     act(() => vi.advanceTimersByTime(ALLOW_AFTER_MS));
     fireEvent.click(remove);
     expect(answerRemoval).toHaveBeenLastCalledWith(9, true);
+  });
+
+  // AGT-111 — an agent asks to archive an account: its name, its bank and its latest
+  // transaction, what would become of it; refusing is in focus, and archiving is inactive for
+  // a moment.
+  it("shows an archiving request, with refusing in focus", () => {
+    hook.mockReturnValue(state({ archiving: archiving() }));
+    render(<AgentConnectionMount />);
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("id", "agent-archiving-dialog");
+    expect(dialog).toHaveTextContent("agent.archiving_title_archive(Claude Code)");
+    expect(dialog).toHaveTextContent("Old Broker");
+    expect(dialog).toHaveTextContent("Example Bank");
+    expect(dialog).toHaveTextContent("14/11/2019");
+    expect(dialog).toHaveTextContent("agent.archiving_becomes_archived");
+    expect(dialog).toHaveTextContent("agent.archiving_covers");
+    expect(document.getElementById("agent-archiving-dialog-close")).toBeNull();
+    expect(document.getElementById("agent-archiving-refuse")).toHaveFocus();
+    const accept = document.getElementById("agent-archiving-accept") as HTMLButtonElement;
+    expect(accept).toBeDisabled();
+
+    fireEvent.click(screen.getByText("agent.archiving_refuse"));
+    expect(answerArchiving).toHaveBeenLastCalledWith(17, false);
+    act(() => vi.advanceTimersByTime(ALLOW_AFTER_MS));
+    fireEvent.click(accept);
+    expect(answerArchiving).toHaveBeenLastCalledWith(17, true);
+  });
+
+  // AGT-111 — a request to unarchive says so; an account with no bank and no transaction has
+  // neither row.
+  it("shows an unarchiving request, without the rows the account has nothing for", () => {
+    const account = { name: "Old Broker", bank: null, latest_transaction: null };
+    hook.mockReturnValue(state({ archiving: archiving({ archive: false, account }) }));
+    render(<AgentConnectionMount />);
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("agent.archiving_title_unarchive(Claude Code)");
+    expect(dialog).toHaveTextContent("agent.archiving_becomes_unarchived");
+    expect(dialog).toHaveTextContent("agent.archiving_unarchive");
+    expect(dialog).not.toHaveTextContent("agent.archiving_bank");
+    expect(dialog).not.toHaveTextContent("agent.archiving_latest_transaction");
   });
 
   // AGT-083 — a transaction on the account's cash has no asset and no quantity to show.
@@ -817,6 +872,21 @@ describe("AgentIndicator", () => {
     fireEvent.click(document.getElementById("agent-connected-1") as HTMLElement);
 
     hook.mockReturnValue(state({ sessions: [session()], replacement: replacement() }));
+    rerender(<AgentIndicator />);
+    expect(document.getElementById("agent-session-dialog")).toBeNull();
+
+    hook.mockReturnValue(state({ sessions: [session()] }));
+    rerender(<AgentIndicator />);
+    expect(document.getElementById("agent-session-dialog")).not.toBeNull();
+  });
+
+  // AGT-111 — the session dialog gives way to an archiving request as to the others.
+  it("gives way to an archiving request and comes back once it is answered", () => {
+    hook.mockReturnValue(state({ sessions: [session()] }));
+    const { rerender } = render(<AgentIndicator />);
+    fireEvent.click(document.getElementById("agent-connected-1") as HTMLElement);
+
+    hook.mockReturnValue(state({ sessions: [session()], archiving: archiving() }));
     rerender(<AgentIndicator />);
     expect(document.getElementById("agent-session-dialog")).toBeNull();
 

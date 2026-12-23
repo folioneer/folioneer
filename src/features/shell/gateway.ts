@@ -109,6 +109,14 @@ export function answerReplacementRequest(
   return commands.answerReplacementRequest(requestId, replace);
 }
 
+// AGT-111 — the owner's answer to an agent's request to archive or unarchive an account.
+export function answerArchivingRequest(
+  requestId: number,
+  accept: boolean,
+): Promise<Result<null, AgentConnectionError>> {
+  return commands.answerArchivingRequest(requestId, accept);
+}
+
 // AGT-034 — the owner disconnects an agent.
 export function disconnectAgent(sessionId: number): Promise<Result<null, AgentConnectionError>> {
   return commands.disconnectAgent(sessionId);

@@ -9,6 +9,7 @@ vi.mock("../gateway", () => ({
   answerRemovalRequest: vi.fn(),
   answerChangeRequest: vi.fn(),
   answerReplacementRequest: vi.fn(),
+  answerArchivingRequest: vi.fn(),
   disconnectAgent: vi.fn(),
   removeAgentRecordings: vi.fn(),
   onAgentConnectionChanged: vi.fn((callback: () => void) => {
@@ -41,6 +42,7 @@ const state = (overrides = {}) => ({
   removals: [],
   changes: [],
   replacements: [],
+  archivings: [],
   ...overrides,
 });
 
@@ -248,6 +250,47 @@ describe("useAgentConnections", () => {
     act(() => changed?.());
     await waitFor(() => expect(result.current.request).toEqual(request(1)));
     expect(result.current.replacement).toBeNull();
+  });
+
+  // AGT-111 — archiving requests join the one order too.
+  it("offers an archiving request once it is the oldest", async () => {
+    const asked = (id: number) => ({ id, session: 1, client: "agent-1" });
+    vi.mocked(gateway.getAgentConnectionState).mockResolvedValue(
+      state({ removals: [asked(8)], archivings: [asked(9)] }) as never,
+    );
+    const { result } = renderHook(() => useAgentConnections());
+    await waitFor(() => expect(result.current.removal).toEqual(asked(8)));
+    expect(result.current.archiving).toBeNull();
+
+    vi.mocked(gateway.getAgentConnectionState).mockResolvedValue(
+      state({ replacements: [asked(10)], archivings: [asked(9)] }) as never,
+    );
+    act(() => changed?.());
+    await waitFor(() => expect(result.current.archiving).toEqual(asked(9)));
+    expect(result.current.replacement).toBeNull();
+  });
+
+  // AGT-111 — the owner's answer to an archiving request is sent; one that did not happen
+  // says why.
+  it("sends the owner's answer and says why an account was not archived", async () => {
+    vi.mocked(gateway.getAgentConnectionState).mockResolvedValue(state());
+    const { result } = renderHook(() => useAgentConnections());
+    await waitFor(() => expect(gateway.getAgentConnectionState).toHaveBeenCalled());
+
+    for (const [error, sentence] of [
+      [{ code: "ArchivingNotDone", reason: "AccountNotEmpty" }, "error.AccountNotEmpty"],
+      [{ code: "ArchivingNotDone", reason: "AccountNotFound" }, "error.AccountNotFound"],
+      [{ code: "ArchivingNotDone", reason: "Unforeseen" }, "error.ArchivingNotDone"],
+      [{ code: "ArchivingRequestGone" }, "error.ArchivingRequestGone"],
+    ] as const) {
+      vi.mocked(gateway.answerArchivingRequest).mockResolvedValue({
+        status: "error",
+        error,
+      } as never);
+      act(() => result.current.answerArchiving(3, true));
+      await waitFor(() => expect(showSnackbar).toHaveBeenLastCalledWith(sentence, "error"));
+    }
+    expect(gateway.answerArchivingRequest).toHaveBeenLastCalledWith(3, true);
   });
 
   // AGT-092 — the owner's answer to a replacement is sent; one that did not happen says why.

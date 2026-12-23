@@ -7,12 +7,13 @@ use std::time::Duration;
 use serde_json::json;
 use tokio::sync::oneshot;
 
-use super::connections::{AgentConnectionRequest, AgentConnections};
 use super::end_to_end_tests::{
     application, call, owner_answers, session, text, workbench, LiveClient, Workbench,
 };
+use super::requests::AgentConnectionRequest;
 use super::restore::ServedAgents;
 use super::server::ToolRunner;
+use super::sessions::AgentConnections;
 use super::under_way::{serving, spawn_until_recorded};
 use crate::context::profile::{
     within_profile, ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,

@@ -20,8 +20,8 @@ use crate::use_cases::transaction::cash::record_cash;
 
 use super::bridge::{self, Channel, Connector, NOT_ALLOWED, NOT_OPEN};
 use super::channel;
-use super::connections::AgentConnections;
 use super::gate::{AgentGate, GateError};
+use super::sessions::AgentConnections;
 use super::tools::AgentTools;
 
 const M: i64 = 1_000_000;
@@ -300,7 +300,7 @@ async fn agt_040_the_read_tools_answer_from_the_running_application() {
     assert_eq!(owner.await.expect("owner"), "claude-code");
     assert_eq!(
         result(&answered[1]),
-        json!([{ "name": "PEA", "currency": "EUR", "country": "FR", "wrapper": null, "holder": null, "cost_basis_method": "WeightedAverage", "management_fees": false }])
+        json!([{ "name": "PEA", "currency": "EUR", "country": "FR", "wrapper": null, "holder": null, "cost_basis_method": "WeightedAverage", "management_fees": false, "archived": false }])
     );
     assert_eq!(
         result(&answered[2]),
@@ -384,7 +384,7 @@ async fn agt_100_a_session_works_in_the_profile_in_use_when_allowed() {
     owner.await.expect("owner");
     assert_eq!(
         result(&answered[1]),
-        json!([{ "name": "Livret A", "currency": "EUR", "country": "FR", "wrapper": null, "holder": "Mum", "cost_basis_method": "WeightedAverage", "management_fees": false }])
+        json!([{ "name": "Livret A", "currency": "EUR", "country": "FR", "wrapper": null, "holder": "Mum", "cost_basis_method": "WeightedAverage", "management_fees": false, "archived": false }])
     );
     // AGT-102 — the summaries give the holder too, of the session's profile only.
     let summary = result(&answered[4]);
@@ -843,6 +843,10 @@ fn adr_023_the_bridge_is_made_of_files_that_reach_no_data() {
     for (file, source) in [
         ("bridge.rs", bridge),
         ("definitions.rs", include_str!("definitions.rs")),
+        ("accounts.rs", include_str!("definitions/accounts.rs")),
+        ("cash.rs", include_str!("definitions/cash.rs")),
+        ("fractions.rs", include_str!("definitions/fractions.rs")),
+        ("transfers.rs", include_str!("definitions/transfers.rs")),
         ("mcp.rs", include_str!("mcp.rs")),
         ("wire.rs", include_str!("wire.rs")),
     ] {
@@ -927,7 +931,7 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
 }
 
 /// A session the owner allowed.
-pub(super) async fn session(connections: &Arc<AgentConnections>) -> super::connections::Granted {
+pub(super) async fn session(connections: &Arc<AgentConnections>) -> super::sessions::Granted {
     let asking = Arc::clone(connections);
     let asked = tokio::spawn(async move { asking.ask("claude-code").await });
     let request = loop {
@@ -1505,7 +1509,7 @@ async fn agt_062_a_session_records_a_price() {
     assert_eq!(bench.connections.sessions().remove(0).recordings, 0);
     // Its three prices took three places of the session's limit: 497 more and the next is
     // refused.
-    for _ in 3..super::connections::MAX_RECORDINGS {
+    for _ in 3..super::sessions::MAX_RECORDINGS {
         granted.count_recording();
     }
     let past_the_limit = call(
@@ -2726,7 +2730,7 @@ async fn agt_063_a_session_records_a_split_and_free_shares() {
     // The five recordings took five places of the session's limit, the split and the
     // free shares among them: with all but one of the others taken, one more is recorded
     // and the next is refused.
-    for _ in 5..super::connections::MAX_RECORDINGS - 1 {
+    for _ in 5..super::sessions::MAX_RECORDINGS - 1 {
         granted.count_recording();
     }
     call(
@@ -2877,7 +2881,7 @@ async fn agt_064_a_session_adds_an_asset_of_each_kind() {
     assert_eq!(told.recordings, 0);
 
     // Its three assets took three places of the session's limit.
-    for _ in 3..super::connections::MAX_RECORDINGS {
+    for _ in 3..super::sessions::MAX_RECORDINGS {
         granted.count_recording();
     }
     let past_the_limit = call(
@@ -3063,7 +3067,7 @@ async fn agt_068_a_session_creates_an_account() {
     assert_eq!(created["status"], "created");
     assert_eq!(
         created["account"],
-        json!({ "name": "Hardware wallet", "currency": "EUR", "country": "DE", "wrapper": "brokerage", "holder": null, "cost_basis_method": "Fifo", "management_fees": false })
+        json!({ "name": "Hardware wallet", "currency": "EUR", "country": "DE", "wrapper": "brokerage", "holder": null, "cost_basis_method": "Fifo", "management_fees": false, "archived": false })
     );
     let plain = call(
         "add_account",
@@ -3198,7 +3202,7 @@ async fn agt_068_a_session_creates_an_account() {
 
     // Its three accounts took three places of the session's limit and the refusals none:
     // the last place left is still free.
-    for _ in 3..super::connections::MAX_RECORDINGS - 1 {
+    for _ in 3..super::sessions::MAX_RECORDINGS - 1 {
         granted.count_recording();
     }
     call(
@@ -3577,7 +3581,7 @@ async fn agt_063a_a_session_records_a_fraction_with_its_operation_and_alone() {
     }
 
     // A group of two does not fit in one place.
-    for _ in 7..super::connections::MAX_RECORDINGS - 1 {
+    for _ in 7..super::sessions::MAX_RECORDINGS - 1 {
         granted.count_recording();
     }
     assert_eq!(
@@ -4164,7 +4168,7 @@ async fn agt_065b_a_session_records_a_share_exchange() {
 }
 
 /// A session's portfolio for an exchange: 10 CW8 bought in PEA, and the asset NEWCO.
-async fn ready_to_exchange(bench: &Workbench, granted: &super::connections::Granted) {
+async fn ready_to_exchange(bench: &Workbench, granted: &super::sessions::Granted) {
     for (tool, arguments) in [
         (
             "record_deposit",
@@ -4270,7 +4274,7 @@ async fn agt_065b_a_share_exchange_fits_within_the_limit() {
     let bench = workbench(data_dir.path()).await;
     let granted = session(&bench.connections).await;
     ready_to_exchange(&bench, &granted).await;
-    for _ in 3..super::connections::MAX_RECORDINGS - 2 {
+    for _ in 3..super::sessions::MAX_RECORDINGS - 2 {
         granted.count_recording();
     }
     let exchange = |extra: Value| {
@@ -4910,7 +4914,7 @@ async fn agt_071_a_session_reads_the_price_of_an_asset_at_a_date() {
     // Eight answers, eight reads; the one recorded price is the only place taken.
     let told = bench.connections.sessions().remove(0);
     assert_eq!(told.reads, 8);
-    for _ in 1..super::connections::MAX_RECORDINGS {
+    for _ in 1..super::sessions::MAX_RECORDINGS {
         granted.count_recording();
     }
     assert!(!granted.may_record_one_more());
@@ -5065,7 +5069,7 @@ async fn agt_075_an_agent_lists_an_assets_prices_over_a_period() {
     // Eight answers, eight reads; the one recorded price is the only place taken.
     let told = bench.connections.sessions().remove(0);
     assert_eq!(told.reads, 8);
-    for _ in 1..super::connections::MAX_RECORDINGS {
+    for _ in 1..super::sessions::MAX_RECORDINGS {
         granted.count_recording();
     }
     assert!(!granted.may_record_one_more());
@@ -5158,7 +5162,7 @@ fn paris_listing() -> Value {
 }
 
 /// The owner answers the next removal request of `connections`.
-async fn removal_waiting(connections: &AgentConnections) -> super::connections::RemovalRequest {
+async fn removal_waiting(connections: &AgentConnections) -> super::requests::RemovalRequest {
     for _ in 0..400 {
         if let Some(request) = connections.removals().into_iter().next() {
             return request;
@@ -5191,7 +5195,7 @@ async fn agt_080_an_agent_asks_and_the_owner_answers_each_removal() {
         .rows
         .remove(0)
         .transaction;
-    let ask = |granted: super::connections::Granted| {
+    let ask = |granted: super::sessions::Granted| {
         let bench = Arc::clone(&bench);
         let id = deposit.id.clone();
         tokio::spawn(async move {
@@ -5747,7 +5751,7 @@ async fn agt_064_the_edges_of_an_addition() {
         .any(|asset| asset.id == added.id));
 
     // A refused addition takes no place: with one place left, a refusal leaves it free.
-    for _ in 2..super::connections::MAX_RECORDINGS - 1 {
+    for _ in 2..super::sessions::MAX_RECORDINGS - 1 {
         granted.count_recording();
     }
     assert_eq!(
@@ -6230,7 +6234,7 @@ async fn agt_085_a_line_written_in_part_holds_nothing_back() {
 /// The owner answers the next change request of `connections`.
 pub(super) async fn change_waiting(
     connections: &AgentConnections,
-) -> super::connections::ChangeRequest {
+) -> super::requests::ChangeRequest {
     for _ in 0..400 {
         if let Some(request) = connections.changes().into_iter().next() {
             return request;
@@ -6269,14 +6273,14 @@ async fn typed_deposit(bench: &Workbench) -> crate::context::account::Transactio
 // correction.
 #[tokio::test]
 async fn agt_087_an_agent_asks_and_the_owner_answers_each_change() {
-    use super::connections::ShownValue;
     use super::gate::{answer_change, AnswerRefused};
+    use super::requests::ShownValue;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
     let granted = session(&bench.connections).await;
     let deposit = typed_deposit(&bench).await;
-    let ask = |granted: super::connections::Granted| {
+    let ask = |granted: super::sessions::Granted| {
         let bench = Arc::clone(&bench);
         let id = deposit.id.clone();
         tokio::spawn(async move {
@@ -6571,7 +6575,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
     let bench = Arc::new(workbench(data_dir.path()).await);
     let granted = session(&bench.connections).await;
     let deposit = typed_deposit(&bench).await;
-    let ask = |granted: super::connections::Granted| {
+    let ask = |granted: super::sessions::Granted| {
         let bench = Arc::clone(&bench);
         let id = deposit.id.clone();
         tokio::spawn(async move {
@@ -6750,8 +6754,8 @@ async fn agt_080_a_portfolio_that_cannot_be_read_is_a_database_error() {
 // other's yes finds it no more; a split's quantity is shown as its factor.
 #[tokio::test]
 async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
-    use super::connections::MAX_RECORDINGS;
     use super::gate::{answer_removal, AnswerRefused};
+    use super::sessions::MAX_RECORDINGS;
     use crate::use_cases::transaction::holding_transaction::{Recording, Target};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
@@ -6788,7 +6792,7 @@ async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
         )
         .await
         .expect("split");
-    let ask = |granted: super::connections::Granted| {
+    let ask = |granted: super::sessions::Granted| {
         let bench = Arc::clone(&bench);
         let id = split.id.clone();
         tokio::spawn(async move {
@@ -6968,7 +6972,7 @@ async fn agt_085_the_64th_waiting_line_is_still_read() {
 // refusal.
 #[tokio::test]
 async fn agt_085_a_cancel_while_a_removal_request_waits_changes_nothing() {
-    use super::connections::RemovalAnswer;
+    use super::requests::RemovalAnswer;
     use crate::context::account::JournalFilter;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
@@ -7413,7 +7417,7 @@ async fn agt_072_a_preview_gives_the_refusal_of_the_real_call() {
 // is not announced: a session at its limit still previews.
 #[tokio::test]
 async fn agt_072_a_preview_is_a_read_outside_the_limit() {
-    use super::connections::MAX_RECORDINGS;
+    use super::sessions::MAX_RECORDINGS;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -7989,7 +7993,7 @@ async fn agt_065a_a_transfer_fits_within_the_limit() {
         .call(&granted, "record_purchase", &json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 100, "date": "2019-03-01" }))
         .await
         .expect("bought");
-    for _ in 2..super::connections::MAX_RECORDINGS - 2 {
+    for _ in 2..super::sessions::MAX_RECORDINGS - 2 {
         granted.count_recording();
     }
     let transfer = |received: i64| json!({ "from": "PEA", "to": "Wallet", "asset": "CW8", "quantity": 4, "received": received, "date": "2019-06-01" });
@@ -8076,7 +8080,7 @@ async fn agt_065a_a_transfer_that_cannot_be_marked_is_not_recorded() {
 /// The first replacement request waiting.
 pub(super) async fn replacement_waiting(
     connections: &AgentConnections,
-) -> super::connections::ReplacementRequest {
+) -> super::requests::ReplacementRequest {
     for _ in 0..400 {
         if let Some(request) = connections.replacements().into_iter().next() {
             return request;
@@ -8372,7 +8376,7 @@ async fn replaced_stands_as_recorded(received: i64) {
         ],
         "shown in the order of the steps"
     );
-    let super::connections::ReplacedWith::Transfer(transfer) = &request.transfer else {
+    let super::requests::ReplacedWith::Transfer(transfer) = &request.transfer else {
         panic!("four transactions become a transfer of the asset");
     };
     assert_eq!(transfer.from_account, "A1");
@@ -8832,7 +8836,7 @@ async fn agt_080_a_part_of_a_transfer_is_refused_before_asking() {
 /// `recording`: the ids of the sale, the withdrawal, the deposit and the purchase.
 async fn four_steps_recorded_by_an_agent(
     bench: &Workbench,
-    recording: &super::connections::Granted,
+    recording: &super::sessions::Granted,
 ) -> (String, String, [String; 4]) {
     let (a1, a2) = (
         euro_account(bench, "A1").await,
@@ -9023,7 +9027,7 @@ async fn agt_093_what_no_agent_recorded_or_no_transfer_is_refused() {
 // is refused before anything is written.
 #[tokio::test]
 async fn agt_093_a_replacement_takes_places_of_the_limit() {
-    use super::connections::MAX_RECORDINGS;
+    use super::sessions::MAX_RECORDINGS;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -9516,7 +9520,7 @@ async fn agt_103_104_an_agent_reads_and_records_a_currency_rate() {
 
     // AGT-047 — the two rates took two places of the session's limit: the rest filled, the
     // next rate is refused.
-    for _ in 2..super::connections::MAX_RECORDINGS {
+    for _ in 2..super::sessions::MAX_RECORDINGS {
         granted.count_recording();
     }
     let past_the_limit = call(

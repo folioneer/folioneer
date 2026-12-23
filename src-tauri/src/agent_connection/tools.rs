@@ -10,8 +10,8 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, AgentRecording, CostBasisMethod, FractionPart,
-    Transaction, TransactionType, TransactionView, WriteOffReason,
+    AccountError, AccountServiceContract, FractionPart, Transaction, TransactionType,
+    TransactionView, WriteOffReason,
 };
 use crate::context::asset::{
     Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
@@ -20,7 +20,7 @@ use crate::context::asset::{
 use crate::context::currency::{CurrencyError, CurrencyRate, CurrencyService};
 use crate::core::BACKEND;
 use crate::use_cases::global_performance::GlobalPerformanceUseCase;
-use crate::use_cases::portfolio::account_creation::{AccountAskedByAgent, AccountCreationUseCase};
+use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable};
@@ -36,14 +36,14 @@ use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::shared::code_of;
 use crate::use_cases::transaction::transfer::TransferUseCase;
 
-use super::connections::{
-    AgentConnections, ChangeAnswer, Granted, LastRecording, RemovalAnswer, TransactionShown,
-    MAX_RECORDINGS,
-};
+use super::requests::{ChangeAnswer, RemovalAnswer, TransactionShown};
+use super::sessions::{AgentConnections, Granted, LastRecording, MAX_RECORDINGS};
 use super::{definitions, under_way::spawn_until_recorded, wire};
 
 /// AGT-060 — the Account Fee an agent records.
 mod account_fee;
+/// AGT-040, AGT-068, AGT-110 — the accounts an agent lists, creates, and asks to archive.
+mod accounts;
 /// AGT-060 — the deposit and the withdrawal an agent records.
 mod cash;
 /// AGT-065E — the cash transfer tool.
@@ -91,38 +91,6 @@ impl From<crate::use_cases::transaction::shared::Refusal> for Refusal {
         Self {
             code: refusal.code,
             message: refusal.message,
-        }
-    }
-}
-
-/// An account as a tool names it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-struct AccountRow {
-    name: String,
-    currency: String,
-    /// ACC-042 — the account's country: its own, or the portfolio's.
-    country: String,
-    /// ACC-042 — its wrapper's identifier, or none.
-    wrapper: Option<String>,
-    /// AGT-102 — whose name it is in, or none (ACC-050).
-    holder: Option<String>,
-    /// AGT-040 — its cost basis method (CBM-010).
-    cost_basis_method: CostBasisMethod,
-    /// AGT-040 — its management-fees parameter (FEE-075), under the name `add_account` takes.
-    management_fees: bool,
-}
-
-impl AccountRow {
-    /// The account as an AI agent reads it, its country its own or the portfolio's (ACC-041).
-    fn of(account: Account, portfolio_country: &str) -> Self {
-        Self {
-            country: account.effective_country(portfolio_country).to_string(),
-            name: account.name,
-            currency: account.currency,
-            wrapper: account.wrapper,
-            holder: account.holder,
-            cost_basis_method: account.cost_basis_method,
-            management_fees: account.management_fees_enabled,
         }
     }
 }
@@ -238,6 +206,8 @@ impl AgentTools {
             "cancel_recording" => self.cancel(granted, arguments).await,
             "request_removal" => self.request_removal(granted, arguments).await,
             "request_change" => self.request_change(granted, arguments).await,
+            "request_archive_account" => self.request_archiving(granted, arguments, true).await,
+            "request_unarchive_account" => self.request_archiving(granted, arguments, false).await,
             "replace_with_transfer" => self.replace_with_transfer(granted, arguments).await,
             "request_transfer_replacement" => {
                 self.request_transfer_replacement(granted, arguments).await
@@ -282,23 +252,7 @@ impl AgentTools {
                 .map_err(|error| unreadable("portfolio_summary", &error))
                 .and_then(|summaries| as_json(&summaries))
                 .map(without_creators),
-            "list_accounts" => {
-                let accounts = self
-                    .account_service
-                    .get_all_by_name()
-                    .await
-                    .map_err(|error| unreadable("list_accounts", &error))?;
-                let portfolio_country = self
-                    .account_service
-                    .portfolio_country()
-                    .await
-                    .map_err(|error| unreadable("list_accounts", &error))?;
-                let rows: Vec<AccountRow> = accounts
-                    .into_iter()
-                    .map(|account| AccountRow::of(account, &portfolio_country))
-                    .collect();
-                as_json(&rows)
-            }
+            "list_accounts" => self.list_accounts().await,
             "list_assets" => {
                 let archived = arguments
                     .get("archived")
@@ -788,84 +742,6 @@ impl AgentTools {
             "status": "added",
             "asset": AssetRow::from(added.asset),
             "reference_shared": added.reference_shared,
-        }))
-    }
-
-    /// AGT-068 / AGT-069 — creates an account through the rules of the window, marked with
-    /// the agent and its session. It takes a place of the session's limit (AGT-047) and the
-    /// window is told.
-    async fn add_account(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
-        let name = kept_text(arguments, "name", ACCOUNT_TEXT_LENGTH)?;
-        let currency = kept_text(arguments, "currency", ACCOUNT_TEXT_LENGTH)?;
-        let bank_name = optional_kept_text(arguments, "bank", ACCOUNT_TEXT_LENGTH)?;
-        let country = optional_kept_text(arguments, "country", ACCOUNT_TEXT_LENGTH)?;
-        let wrapper = optional_kept_text(arguments, "wrapper", ACCOUNT_TEXT_LENGTH)?;
-        let management_fees = optional_flag(arguments, "management_fees")?;
-        if !granted.may_record_one_more() {
-            return Err(session_limit_reached());
-        }
-        // ACC-041 — read before the creation, so a created account is never answered as refused.
-        let portfolio_country = self
-            .account_service
-            .portfolio_country()
-            .await
-            .map_err(|error| unreadable("add_account", &error))?;
-        let mark = AgentRecording {
-            agent: granted.client.clone(),
-            session: granted.key.clone(),
-            session_started_at: granted.started_at.clone(),
-        };
-        // As a recording (AGT-049, AGT-086): once started, the creation runs to its end.
-        let creation = Arc::clone(&self.creation);
-        let created = spawn_until_recorded(async move {
-            creation
-                .create_by_agent(
-                    AccountAskedByAgent {
-                        name,
-                        bank_name: bank_name.unwrap_or_default(),
-                        currency,
-                        country,
-                        wrapper,
-                        management_fees_enabled: management_fees,
-                    },
-                    mark,
-                )
-                .await
-        })
-        .await
-        .map_err(|error| {
-            tracing::error!(target: BACKEND, err = ?error, "agent creating an account: the task ended early");
-            portfolio_unreadable()
-        })?
-        .map_err(|error| {
-            let code = code_of(&error);
-            if matches!(error, AccountError::DatabaseError) {
-                tracing::error!(target: BACKEND, session = granted.session_id, "agent creating an account: the portfolio could not be read or written");
-            }
-            Refusal {
-                message: match error {
-                    AccountError::NameAlreadyExists => {
-                        "the portfolio already has an account of this name".to_string()
-                    }
-                    // ACC-064 — the name stays taken by an archived account.
-                    AccountError::NameOfArchivedAccount => {
-                        "the portfolio already has an account of this name, which is archived"
-                            .to_string()
-                    }
-                    AccountError::DatabaseError => {
-                        "the portfolio could not be read or written".to_string()
-                    }
-                    _ => format!("refused by the rules ({code})"),
-                },
-                code,
-            }
-        })?;
-        granted.count_recording();
-        granted.count_account(created.name.clone());
-        tracing::info!(target: BACKEND, session = granted.session_id, account = %created.id, "agent created an account");
-        as_json(&serde_json::json!({
-            "status": "created",
-            "account": AccountRow::of(created, &portfolio_country),
         }))
     }
 

@@ -12,13 +12,14 @@
 pub mod api;
 pub mod bridge;
 pub mod channel;
-pub mod connections;
 mod definitions;
 pub mod gate;
 mod mcp;
+pub mod requests;
 pub mod restore;
 mod rules;
 pub mod server;
+pub mod sessions;
 pub mod tools;
 mod under_way;
 mod wire;

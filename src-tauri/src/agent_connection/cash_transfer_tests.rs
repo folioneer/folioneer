@@ -5,8 +5,8 @@ use serde_json::{json, Value};
 
 use crate::context::account::TransactionType;
 
-use super::connections::{Granted, MAX_RECORDINGS};
 use super::end_to_end_tests::{account_in, session, workbench, Workbench};
+use super::sessions::{Granted, MAX_RECORDINGS};
 use super::tools::{today, Refusal};
 
 /// A portfolio with the accounts Bank (EUR, 5,000.00 of cash), Broker (EUR, empty) and

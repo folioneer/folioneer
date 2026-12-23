@@ -28,6 +28,7 @@ const state = (allowed: boolean, available = true) => ({
   removals: [],
   changes: [],
   replacements: [],
+  archivings: [],
 });
 
 describe("useAgentsAllowed", () => {

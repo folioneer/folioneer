@@ -2,8 +2,8 @@
 #![allow(clippy::unreachable)]
 
 //! The window's commands over the agent connection (AGT-022, AGT-032 to AGT-036, AGT-053):
-//! the owner's setting, the answer to a connection request or to a removal request (AGT-081),
-//! the disconnect, and the removal of what a session recorded.
+//! the owner's setting, the answer to a connection request or to a session's requests
+//! (AGT-081, AGT-088, AGT-091, AGT-111), the disconnect, and the removal of what a session recorded.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -13,18 +13,21 @@ use specta::Type;
 use tauri::State;
 
 use super::channel;
-use super::connections::{
-    AgentConnectionRequest, AgentSession, ChangeRequest, RemovalRequest, ReplacementRequest,
-};
 use super::gate::{
-    answer_change, answer_removal, answer_replacement, AgentGate, AnswerRefused, GateError,
+    answer_archiving, answer_change, answer_removal, answer_replacement, AgentGate, AnswerRefused,
+    GateError,
 };
+use super::requests::{
+    AgentConnectionRequest, ArchivingRequest, ChangeRequest, RemovalRequest, ReplacementRequest,
+};
+use super::sessions::AgentSession;
 use crate::core::BACKEND;
 use crate::shared::infrastructure::program_path::program_path;
 use crate::use_cases::transaction::holding_transaction::{
     HoldingTransactionUseCase, SessionRemoval,
 };
 use crate::use_cases::transaction::transfer::TransferUseCase;
+use crate::AppState;
 
 /// Failures of the agent connection commands.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, Type)]
@@ -69,6 +72,15 @@ pub enum AgentConnectionError {
         /// The code the agent is given.
         reason: String,
     },
+    /// The archiving request was already answered, or its session ended (AGT-111).
+    #[error("No such archiving request")]
+    ArchivingRequestGone,
+    /// A yes left the account as it was (AGT-111): `reason` is the code the agent is given.
+    #[error("The account could not be archived or unarchived")]
+    ArchivingNotDone {
+        /// The code the agent is given.
+        reason: String,
+    },
     /// The system does not say where this program is; the cause is in the log.
     #[error("The path of the program could not be read")]
     ProgramPathUnknown,
@@ -92,6 +104,15 @@ impl AgentConnectionError {
         match refused {
             AnswerRefused::Gone => Self::ReplacementRequestGone,
             AnswerRefused::NotDone { reason } => Self::TransactionsNotReplaced { reason },
+            AnswerRefused::Unreadable => Self::DatabaseError,
+        }
+    }
+
+    /// The owner's answer to an archiving request that did nothing (AGT-111).
+    fn of_archiving(refused: AnswerRefused) -> Self {
+        match refused {
+            AnswerRefused::Gone => Self::ArchivingRequestGone,
+            AnswerRefused::NotDone { reason } => Self::ArchivingNotDone { reason },
             AnswerRefused::Unreadable => Self::DatabaseError,
         }
     }
@@ -137,6 +158,9 @@ pub struct AgentConnectionState {
     /// The replacement requests waiting for the owner's answer, oldest first (AGT-091); they
     /// share one order with the removal and change requests.
     pub replacements: Vec<ReplacementRequest>,
+    /// The archiving requests waiting for the owner's answer, oldest first (AGT-111); they
+    /// share one order with the other requests.
+    pub archivings: Vec<ArchivingRequest>,
 }
 
 /// The state of `gate`, as the window reads it.
@@ -153,6 +177,7 @@ pub fn state_of(gate: &AgentGate) -> AgentConnectionState {
         removals: gate.connections().removals(),
         changes: gate.connections().changes(),
         replacements: gate.connections().replacements(),
+        archivings: gate.connections().archivings(),
     }
 }
 
@@ -255,6 +280,26 @@ pub async fn answer_replacement_request(
     answer_replacement(gate.connections(), &transfers, request_id, replace)
         .await
         .map_err(AgentConnectionError::of_replacement)
+}
+
+/// AGT-111 — the owner's answer to an archiving request: archiving or unarchiving the account
+/// through the window's rules, or refusing. The agent that asked is told what became of it.
+#[tauri::command]
+#[specta::specta]
+pub async fn answer_archiving_request(
+    gate: State<'_, Arc<AgentGate>>,
+    state: State<'_, AppState>,
+    request_id: u32,
+    accept: bool,
+) -> Result<(), AgentConnectionError> {
+    answer_archiving(
+        gate.connections(),
+        &*state.account_service,
+        request_id,
+        accept,
+    )
+    .await
+    .map_err(AgentConnectionError::of_archiving)
 }
 
 /// AGT-034 — the owner disconnects an agent client.

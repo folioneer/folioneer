@@ -10,7 +10,7 @@ that is not connected included: the owner is not asked (DEM-032).
 ## list_accounts
 
 AGT-040, AGT-102, AGT-076. Answer: one object per account, by name — `name`, `currency`, `country`
-(two letters: its own, or the portfolio's, ACC-042), `wrapper` (an identifier, or `null`), `holder` (or `null`), `cost_basis_method` (`WeightedAverage` or `Fifo`, CBM-010) and `management_fees` (`true` or `false`, FEE-075) — the name `add_account` takes.
+(two letters: its own, or the portfolio's, ACC-042), `wrapper` (an identifier, or `null`), `holder` (or `null`), `cost_basis_method` (`WeightedAverage` or `Fifo`, CBM-010) and `management_fees` (`true` or `false`, FEE-075) — the name `add_account` takes — and `archived` (`true` or `false`, ACC-065).
 
 ## list_assets
 
@@ -170,6 +170,18 @@ transfer as TRF-060 reads it. `TransactionChanged`: one of them changed, or the 
 would move another cost, between the check and the write; `TransactionNotFound`: one removed
 in that gap; `DatabaseError`: a write that fails, or, its reason saying the transfer was
 recorded, a transfer that could not be read back.
+
+## request_archive_account, request_unarchive_account
+
+AGT-110. Titles: "Ask to archive an account" and "Ask to unarchive an account". Input:
+`account`, its name, archived or not. `MissingArgument`: it is missing, empty or not text.
+`AccountNotFound`, `AccountAmbiguous`: as for a recording (AGT-043). Refused before asking:
+`AccountNotEmpty`, to archive an account that still holds an asset or cash (ACC-060), and
+`DatabaseError`. Answered before asking: `{"status": "already_archived", "account": <name>}`,
+or `not_archived` for the second tool (ACC-063A). Answer: `{"status": "archived", "account":
+<name>}`, or `unarchived`, on the owner's yes; `ArchivingRefused` when the owner refused or the
+session ended first; on a yes that could not be done, `AccountNotEmpty`, `AccountNotFound` or
+`DatabaseError`.
 
 ## get_rate
 

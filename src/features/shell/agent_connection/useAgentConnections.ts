@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type {
   AgentConnectionRequest,
   AgentSession,
+  ArchivingRequest,
   ChangeRequest,
   RemovalRequest,
   ReplacementRequest,
@@ -11,6 +12,7 @@ import { logger } from "@/lib/logger";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import {
   answerAgentConnection,
+  answerArchivingRequest,
   answerChangeRequest,
   answerRemovalRequest,
   answerReplacementRequest,
@@ -32,6 +34,8 @@ export interface UseAgentConnectionsResult {
   change: ChangeRequest | null;
   /** AGT-092 — the replacement request to answer, on the same terms. */
   replacement: ReplacementRequest | null;
+  /** AGT-111 — the archiving request to answer, on the same terms. */
+  archiving: ArchivingRequest | null;
   /** The agents connected, oldest first. */
   sessions: AgentSession[];
   /** The user whose programs can connect; null when the system does not say. */
@@ -40,6 +44,7 @@ export interface UseAgentConnectionsResult {
   answerRemoval: (requestId: number, remove: boolean) => void;
   answerChange: (requestId: number, change: boolean) => void;
   answerReplacement: (requestId: number, replace: boolean) => void;
+  answerArchiving: (requestId: number, accept: boolean) => void;
   disconnect: (sessionId: number) => void;
   /** AGT-053 — removes everything the session recorded, and says how much went. */
   removeRecordings: (sessionId: number) => void;
@@ -51,11 +56,17 @@ const ASK_OF: Record<string, string> = {
   TransactionsNotReplaced: "replacement",
 };
 
+/** AGT-111 — why an account was not archived or unarchived, said as the accounts table says it. */
+const ARCHIVING_REASONS = ["AccountNotEmpty", "AccountNotFound"];
+
 /**
- * AGT-081 / AGT-088 / AGT-092 — the sentence for a refused command; a removal, a change or a
- * replacement that did not happen says why.
+ * AGT-081 / AGT-088 / AGT-092 / AGT-111 — the sentence for a refused command; a removal, a
+ * change, a replacement or an archiving that did not happen says why.
  */
 function refusalKey(error: { code: string; reason?: string }): string {
+  if (error.code === "ArchivingNotDone" && ARCHIVING_REASONS.includes(error.reason ?? "")) {
+    return `error.${error.reason}`;
+  }
   const ask = ASK_OF[error.code] ?? "removal";
   if (error.reason === "TransactionChanged") return `agent.${ask}_changed`;
   if (error.reason === "TransactionNotFound") return `agent.${ask}_gone`;
@@ -74,6 +85,7 @@ export function useAgentConnections(): UseAgentConnectionsResult {
   const [removals, setRemovals] = useState<RemovalRequest[]>([]);
   const [changes, setChanges] = useState<ChangeRequest[]>([]);
   const [replacements, setReplacements] = useState<ReplacementRequest[]>([]);
+  const [archivings, setArchivings] = useState<ArchivingRequest[]>([]);
   const [user, setUser] = useState<string | null>(null);
 
   // Reads may answer out of order: only the latest one asked is shown.
@@ -90,6 +102,7 @@ export function useAgentConnections(): UseAgentConnectionsResult {
       setRemovals(state.removals);
       setChanges(state.changes);
       setReplacements(state.replacements);
+      setArchivings(state.archivings);
       setUser(state.user);
     } catch (e) {
       logger.error("[useAgentConnections] state not read", { error: e });
@@ -144,6 +157,10 @@ export function useAgentConnections(): UseAgentConnectionsResult {
     (requestId: number, replace: boolean) => settle(answerReplacementRequest(requestId, replace)),
     [settle],
   );
+  const answerArchiving = useCallback(
+    (requestId: number, accept: boolean) => settle(answerArchivingRequest(requestId, accept)),
+    [settle],
+  );
   const disconnect = useCallback(
     (sessionId: number) => settle(disconnectAgent(sessionId)),
     [settle],
@@ -174,9 +191,9 @@ export function useAgentConnections(): UseAgentConnectionsResult {
   );
 
   const request = requests[0] ?? null;
-  // AGT-088 / AGT-091 — the kinds share one order, the core's: the lower id asked first.
+  // AGT-088 / AGT-091 / AGT-111 — the kinds share one order, the core's: the lower id asked first.
   let first: { id: number } | null = null;
-  for (const asked of [removals[0], changes[0], replacements[0]]) {
+  for (const asked of [removals[0], changes[0], replacements[0], archivings[0]]) {
     if (asked !== undefined && (first === null || asked.id < first.id)) first = asked;
   }
   const shown = <T extends { id: number }>(asked: T | undefined): T | null =>
@@ -186,12 +203,14 @@ export function useAgentConnections(): UseAgentConnectionsResult {
     removal: shown(removals[0]),
     change: shown(changes[0]),
     replacement: shown(replacements[0]),
+    archiving: shown(archivings[0]),
     sessions,
     user,
     answer,
     answerRemoval,
     answerChange,
     answerReplacement,
+    answerArchiving,
     disconnect,
     removeRecordings,
   };

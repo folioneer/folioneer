@@ -1,9 +1,17 @@
-//! ACC-061 — an archived account and an agent, from end to end: the tools over a real portfolio.
+//! An archived account and an agent, from end to end, over a real portfolio: the writes refused
+//! (ACC-061), and the owner asked to archive or unarchive it (AGT-110, AGT-111).
+
+use std::sync::Arc;
+use std::time::Duration;
 
 use crate::shared::domain::iso_date::day;
-use serde_json::json;
+use serde_json::{json, Value};
 
-use super::end_to_end_tests::{account_in, session, workbench};
+use super::end_to_end_tests::{account_in, session, workbench, Workbench};
+use super::gate::{answer_archiving, AnswerRefused};
+use super::requests::ArchivingRequest;
+use super::sessions::Granted;
+use super::tools::Refusal;
 
 // ACC-S7 — an agent's deposit in an archived account is refused, and the agent told why; so is
 // its preview.
@@ -97,4 +105,422 @@ async fn agt_106_the_performance_of_an_archived_account_ends_with_it() {
     let later = read(json!({ "account": "Old Broker", "year": 2020 })).await;
     assert_eq!(later["yearly"], json!([]));
     assert_eq!(later["monthly"], json!([]));
+}
+
+const EURO: i64 = 1_000_000;
+
+/// The agent's call of `tool` on `account`, which may wait for the owner.
+fn asks(
+    bench: &Arc<Workbench>,
+    granted: &Granted,
+    tool: &'static str,
+    account: &str,
+) -> tokio::task::JoinHandle<Result<Value, Refusal>> {
+    let (bench, granted) = (Arc::clone(bench), granted.clone());
+    let arguments = json!({ "account": account });
+    tokio::spawn(async move {
+        let call = bench.tools.call(&granted, tool, &arguments);
+        // A call that waits for an answer no test gives fails, and does not hang.
+        tokio::time::timeout(Duration::from_secs(10), call)
+            .await
+            .expect("answered")
+    })
+}
+
+/// The request the owner is shown next.
+async fn shown(bench: &Workbench) -> ArchivingRequest {
+    for _ in 0..400 {
+        if let Some(request) = bench.connections.archivings().into_iter().next() {
+            return request;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    panic!("no archiving request arrived");
+}
+
+async fn answers(bench: &Workbench, request: u32, accept: bool) -> Result<(), AnswerRefused> {
+    answer_archiving(&bench.connections, &*bench.accounts, request, accept).await
+}
+
+async fn archived(bench: &Workbench, account: &str) -> bool {
+    bench
+        .accounts
+        .get_by_id(account)
+        .await
+        .expect("read")
+        .expect("account")
+        .archived
+}
+
+// AGT-S19 (AGT-110, AGT-111, ACC-060) — an old account tidied away: the owner is shown it with
+// its latest transaction, says yes, and its history stays.
+#[tokio::test]
+async fn agt_s19_an_old_account_tidied_away() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    let old = account_in(&bench, "Old Broker", "EUR").await;
+    let accounts = &bench.accounts;
+    accounts
+        .record_deposit(&old, day("2018-03-01"), 500 * EURO, None)
+        .await
+        .expect("deposit");
+    accounts
+        .record_withdrawal(&old, day("2019-11-14"), 500 * EURO, None)
+        .await
+        .expect("withdrawal");
+    let granted = session(&bench.connections).await;
+
+    let asked = asks(&bench, &granted, "request_archive_account", "old broker");
+    let request = shown(&bench).await;
+    assert!(request.archive);
+    assert_eq!(request.client, "claude-code");
+    assert_eq!(request.session, granted.session_id);
+    assert_eq!(request.account.name, "Old Broker");
+    assert_eq!(request.account.bank, None);
+    assert_eq!(request.account.latest_transaction, Some(day("2019-11-14")));
+    assert!(!asked.is_finished());
+    answers(&bench, request.id, true).await.expect("archived");
+
+    let told = asked.await.expect("asked").expect("archived");
+    assert_eq!(
+        told,
+        json!({ "status": "archived", "account": "Old Broker" })
+    );
+    assert!(archived(&bench, &old).await);
+    let history = accounts
+        .get_all_transactions_for_account(&old)
+        .await
+        .expect("read");
+    assert_eq!(history.len(), 2);
+    // AGT-047, AGT-052 — counted neither against the limit nor in the session's figures.
+    let told = bench.connections.sessions().remove(0);
+    assert_eq!(
+        (told.reads, told.recordings, told.accounts_added),
+        (0, 0, 0)
+    );
+    // The request is gone once answered.
+    assert_eq!(
+        answers(&bench, request.id, true).await,
+        Err(AnswerRefused::Gone)
+    );
+}
+
+// AGT-S20 (AGT-082, AGT-110) — the owner refuses, and is asked again the second time.
+#[tokio::test]
+async fn agt_s20_the_owner_refuses() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    let savings = account_in(&bench, "Savings", "EUR").await;
+    let granted = session(&bench.connections).await;
+
+    let asked = asks(&bench, &granted, "request_archive_account", "Savings");
+    let first = shown(&bench).await;
+    // An account that never had a transaction has no latest one.
+    assert_eq!(first.account.latest_transaction, None);
+    answers(&bench, first.id, false).await.expect("answered");
+    let refused = asked.await.expect("asked").expect_err("refused");
+    assert_eq!(refused.code, "ArchivingRefused");
+    assert!(!archived(&bench, &savings).await);
+
+    let again = asks(&bench, &granted, "request_archive_account", "Savings");
+    let second = shown(&bench).await;
+    assert!(second.id > first.id);
+    // AGT-082 — the session ending withdraws the request, and refuses its call.
+    assert!(bench.connections.end(granted.session_id));
+    let refused = again.await.expect("asked").expect_err("refused");
+    assert_eq!(refused.code, "ArchivingRefused");
+    assert!(bench.connections.archivings().is_empty());
+}
+
+// AGT-S21 (AGT-110, ACC-060) — an account that still holds something: the owner is asked
+// nothing. Nor for a name no account has.
+#[tokio::test]
+async fn agt_s21_an_account_that_still_holds_something() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    let granted = session(&bench.connections).await;
+    for (account, code) in [("PEA", "AccountNotEmpty"), ("Nowhere", "AccountNotFound")] {
+        let refused = asks(&bench, &granted, "request_archive_account", account)
+            .await
+            .expect("asked")
+            .expect_err("refused");
+        assert_eq!(refused.code, code);
+        if code == "AccountNotEmpty" {
+            assert!(refused.message.contains("emptied"), "{}", refused.message);
+        }
+    }
+    assert!(bench.connections.archivings().is_empty());
+}
+
+// AGT-S22 (AGT-110, AGT-111, ACC-061, ACC-063) — a forgotten dividend: the account is
+// unarchived on the owner's yes, and the agent records in it.
+#[tokio::test]
+async fn agt_s22_a_forgotten_dividend() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    let old = account_in(&bench, "Old Broker", "EUR").await;
+    let granted = session(&bench.connections).await;
+    let call = |tool: &'static str, arguments: Value| {
+        let (tools, granted) = (&bench.tools, &granted);
+        async move { tools.call(granted, tool, &arguments).await }
+    };
+    for (tool, price, date) in [
+        ("record_deposit", None, "2017-01-02"),
+        ("record_purchase", Some(100), "2017-01-03"),
+        ("record_sale", Some(100), "2017-09-01"),
+        ("record_withdrawal", None, "2017-09-02"),
+    ] {
+        let arguments = match price {
+            Some(price) => json!({ "account": "Old Broker", "asset": "CW8", "quantity": 1,
+                "price": price, "date": date }),
+            None => json!({ "account": "Old Broker", "amount": 100, "date": date }),
+        };
+        call(tool, arguments).await.expect("recorded");
+    }
+    bench.accounts.archive(&old).await.expect("archived");
+    let dividend = json!({ "account": "Old Broker", "asset": "CW8", "amount": 25,
+        "date": "2017-06-15" });
+    let refused = call("record_dividend", dividend.clone())
+        .await
+        .expect_err("archived");
+    assert_eq!(refused.code, "ArchivedAccount");
+
+    let asked = asks(&bench, &granted, "request_unarchive_account", "Old Broker");
+    let request = shown(&bench).await;
+    assert!(!request.archive);
+    answers(&bench, request.id, true).await.expect("unarchived");
+    let told = asked.await.expect("asked").expect("unarchived");
+    assert_eq!(
+        told,
+        json!({ "status": "unarchived", "account": "Old Broker" })
+    );
+    call("record_dividend", dividend).await.expect("recorded");
+    let journal = call(
+        "list_transactions",
+        json!({ "account": "Old Broker", "transaction_type": "Dividend" }),
+    )
+    .await
+    .expect("listed");
+    assert_eq!(journal["transactions"][0]["recorded_by"]["by"], "session");
+    assert!(!archived(&bench, &old).await);
+    let cash = bench
+        .accounts
+        .get_holdings_for_account(&old)
+        .await
+        .expect("read")
+        .iter()
+        .map(|holding| holding.quantity)
+        .sum::<i64>();
+    assert_eq!(cash, 25 * EURO);
+}
+
+// AGT-S23 (AGT-040, ACC-065) — the accounts listed say which are archived.
+#[tokio::test]
+async fn agt_s23_which_accounts_are_archived() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    for name in ["Bank", "Old Bank", "Old Broker", "Savings"] {
+        let account = account_in(&bench, name, "EUR").await;
+        if name.starts_with("Old") {
+            bench.accounts.archive(&account).await.expect("archived");
+        }
+    }
+    let granted = session(&bench.connections).await;
+    let listed = bench
+        .tools
+        .call(&granted, "list_accounts", &json!({}))
+        .await
+        .expect("listed");
+    let rows: Vec<_> = listed
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| (row["name"].as_str().expect("name"), row["archived"] == true))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("Bank", false),
+            ("Old Bank", true),
+            ("Old Broker", true),
+            ("PEA", false),
+            ("Savings", false)
+        ]
+    );
+}
+
+// AGT-S24 (AGT-110, ACC-063A) — an account already in the state asked for: the agent is told
+// so and the owner is asked nothing.
+#[tokio::test]
+async fn agt_s24_already_archived() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    let old = account_in(&bench, "Old Broker", "EUR").await;
+    bench.accounts.archive(&old).await.expect("archived");
+    let granted = session(&bench.connections).await;
+    for (tool, account, status) in [
+        ("request_archive_account", "Old Broker", "already_archived"),
+        ("request_unarchive_account", "PEA", "not_archived"),
+    ] {
+        let told = asks(&bench, &granted, tool, account)
+            .await
+            .expect("asked")
+            .expect("told");
+        assert_eq!(told, json!({ "status": status, "account": account }));
+    }
+    assert!(bench.connections.archivings().is_empty());
+}
+
+// AGT-S25 (AGT-053, ACC-061) — what a session recorded in an account archived since is kept
+// and counted, the rest removed.
+#[tokio::test]
+async fn agt_s25_what_a_session_recorded_in_an_account_archived_since() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let old = account_in(&bench, "Old Broker", "EUR").await;
+    let granted = session(&bench.connections).await;
+    for (tool, arguments) in [
+        (
+            "record_purchase",
+            json!({ "account": "PEA", "asset": "CW8", "quantity": 1, "price": 100,
+                "date": "2026-02-01" }),
+        ),
+        (
+            "record_deposit",
+            json!({ "account": "Old Broker", "amount": 50, "date": "2026-02-01" }),
+        ),
+        (
+            "record_withdrawal",
+            json!({ "account": "Old Broker", "amount": 50, "date": "2026-02-02" }),
+        ),
+    ] {
+        bench
+            .tools
+            .call(&granted, tool, &arguments)
+            .await
+            .expect("recorded");
+    }
+    bench.accounts.archive(&old).await.expect("archived");
+
+    let removal = bench
+        .recorder
+        .remove_recorded_in_session(&granted.key)
+        .await
+        .expect("removed");
+    assert_eq!((removal.removed, removal.kept), (1, 2));
+    let kept = bench
+        .accounts
+        .get_all_transactions_for_account(&old)
+        .await
+        .expect("read");
+    assert_eq!(kept.len(), 2);
+}
+
+// AGT-111 — a yes is judged on the account as it is then: one that received cash since stays
+// as it was, and both are told why; one archived meanwhile is no refusal (ACC-063A).
+#[tokio::test]
+async fn agt_111_a_yes_is_judged_on_the_account_as_it_is_then() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    let savings = account_in(&bench, "Savings", "EUR").await;
+    let granted = session(&bench.connections).await;
+
+    let asked = asks(&bench, &granted, "request_archive_account", "Savings");
+    let request = shown(&bench).await;
+    bench
+        .accounts
+        .record_deposit(&savings, day("2026-01-05"), 10 * EURO, None)
+        .await
+        .expect("deposit");
+    assert_eq!(
+        answers(&bench, request.id, true).await,
+        Err(AnswerRefused::NotDone {
+            reason: "AccountNotEmpty".to_string()
+        })
+    );
+    let refused = asked.await.expect("asked").expect_err("not archived");
+    assert_eq!(refused.code, "AccountNotEmpty");
+    assert!(!archived(&bench, &savings).await);
+
+    bench
+        .accounts
+        .record_withdrawal(&savings, day("2026-01-06"), 10 * EURO, None)
+        .await
+        .expect("withdrawal");
+    let asked = asks(&bench, &granted, "request_archive_account", "Savings");
+    let request = shown(&bench).await;
+    bench.accounts.archive(&savings).await.expect("archived");
+    answers(&bench, request.id, true).await.expect("no refusal");
+    let told = asked.await.expect("asked").expect("archived");
+    assert_eq!(told["status"], "archived");
+}
+
+// AGT-111, AGT-035 — switching the setting off refuses the request that waits.
+#[tokio::test]
+async fn agt_111_ending_every_session_refuses_the_request() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    account_in(&bench, "Savings", "EUR").await;
+    let granted = session(&bench.connections).await;
+    let asked = asks(&bench, &granted, "request_archive_account", "Savings");
+    let request = shown(&bench).await;
+    bench.connections.end_all();
+    let refused = asked.await.expect("asked").expect_err("refused");
+    assert_eq!(refused.code, "ArchivingRefused");
+    assert_eq!(
+        answers(&bench, request.id, true).await,
+        Err(AnswerRefused::Gone)
+    );
+}
+
+// AGT-086 — an agent that goes away while its request waits withdraws it.
+#[tokio::test]
+async fn agt_086_a_request_whose_agent_went_away_is_withdrawn() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    let savings = account_in(&bench, "Savings", "EUR").await;
+    let granted = session(&bench.connections).await;
+    let asked = asks(&bench, &granted, "request_archive_account", "Savings");
+    let request = shown(&bench).await;
+    asked.abort();
+    asked.await.expect_err("given up");
+    assert!(bench.connections.archivings().is_empty());
+    let late = answers(&bench, request.id, true).await;
+    assert_eq!(late, Err(AnswerRefused::Gone));
+    assert!(!archived(&bench, &savings).await);
+}
+
+// AGT-110, AGT-111 — a portfolio that cannot be read refuses the request before anything is
+// asked, and the yes given while it cannot be.
+#[tokio::test]
+async fn agt_110_an_unreadable_portfolio_refuses_the_request_and_the_yes() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    bench
+        .accounts
+        .create(
+            "Savings".to_string(),
+            "Example Bank".to_string(),
+            "EUR".to_string(),
+            false,
+        )
+        .await
+        .expect("account");
+    let granted = session(&bench.connections).await;
+    let asked = asks(&bench, &granted, "request_archive_account", "Savings");
+    let request = shown(&bench).await;
+    assert_eq!(request.account.bank.as_deref(), Some("Example Bank"));
+
+    bench.pool.close().await;
+    let answered = answers(&bench, request.id, true).await;
+    assert_eq!(answered, Err(AnswerRefused::Unreadable));
+    let refused = asked.await.expect("asked").expect_err("not archived");
+    assert_eq!(refused.code, "DatabaseError");
+
+    let refused = asks(&bench, &granted, "request_archive_account", "Savings")
+        .await
+        .expect("asked")
+        .expect_err("unreadable");
+    assert_eq!(refused.code, "DatabaseError");
+    assert!(bench.connections.archivings().is_empty());
 }

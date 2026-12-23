@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use super::{AgentTools, Refusal};
-use crate::agent_connection::connections::Granted;
+use crate::agent_connection::sessions::Granted;
 use crate::context::profile::within_profile;
 use crate::core::BACKEND;
 
