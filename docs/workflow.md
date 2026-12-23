@@ -52,7 +52,8 @@ the agent never edits (a deny line in `.claude/settings.json`). A change goes th
 `/app:spec-proposal` (`app`'s `README.md` § A spec in its own repository). No spec file is
 in this repository, so the review's `spec` lane never fires; a workflow that reads the spec
 checks it out (its step "Check the spec out at its folder"). A new computer clones it at
-`docs/spec` (`gh repo clone folioneer/folioneer-spec docs/spec`). A PR from a fork gets no
+`docs/spec` (`gh repo clone folioneer/folioneer-spec docs/spec`); `just worktree` gives a
+new worktree its own clone. A PR from a fork gets no
 spec, and its Quality fails: the tests that read the spec are never skipped.
 
 Where a rule's words may appear is the plugin's rule (`app`'s `README.md` § A spec in its
