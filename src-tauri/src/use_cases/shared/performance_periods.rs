@@ -2,9 +2,10 @@
 //! from the per-period terms of `performance`.
 
 use super::performance::{
-    annualized_yield_metric, bridge_for_scope, cumulative_metric_end, end_value_for_scope,
-    residual_pnl, since_inception_metric, windowed_metric_for_scope, PerformancePeriod,
+    annualized_yield_metric, cumulative_metric_end, end_value_for_scope, since_inception_metric,
+    windowed_metric_for_scope, PerformancePeriod,
 };
+use super::performance_bridge::{bridge_for_scope, residual_pnl};
 use super::valuation::{
     month_periods, year_periods, MonthPeriod, PricedAsset, RateMap, YearPeriod,
 };
