@@ -3,7 +3,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -15,23 +14,10 @@ use crate::core::{
     ReplaceRefused, SideEffectEventBus,
 };
 use crate::shared::infrastructure::chosen_folder::write_file;
+use crate::use_cases::shared::agents_connected::AgentsConnected;
 
 /// BAK-012 — the extension of a backup file.
 const EXTENSION: &str = "folioneer";
-
-/// BAK-027 — the AI agents connected to the application.
-#[async_trait]
-pub trait AgentsConnected: Send + Sync {
-    /// The name each connected agent gave.
-    fn names(&self) -> Vec<String>;
-
-    /// Ends every session and waiting request, then waits for what was being recorded. No
-    /// agent connects until what is returned is dropped.
-    async fn disconnect(&self) -> Box<dyn AgentsKeptOut>;
-}
-
-/// Keeps the AI agents out while it lives.
-pub trait AgentsKeptOut: Send {}
 
 /// BAK-013 — the file a save wrote.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]

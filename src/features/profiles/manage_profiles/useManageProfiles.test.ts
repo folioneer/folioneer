@@ -4,10 +4,12 @@ import { useManageProfiles } from "./useManageProfiles";
 
 const mockList = vi.fn();
 const mockRemove = vi.fn();
+const mockAgents = vi.fn();
 vi.mock("../gateway", () => ({
   profileGateway: {
     listProfiles: () => mockList(),
     removeProfile: (...args: unknown[]) => mockRemove(...args),
+    connectedAgents: () => mockAgents(),
     subscribeToEvents: () => Promise.resolve(() => {}),
   },
 }));
@@ -16,6 +18,8 @@ describe("useManageProfiles", () => {
   beforeEach(() => {
     mockList.mockReset();
     mockRemove.mockReset();
+    mockAgents.mockReset();
+    mockAgents.mockResolvedValue(["Claude"]);
     mockList.mockResolvedValue({
       status: "ok",
       data: {
@@ -43,13 +47,55 @@ describe("useManageProfiles", () => {
     mockRemove.mockResolvedValue({ status: "error", error: { code: "ProfileNotEmpty" } });
     const { result } = renderHook(() => useManageProfiles(true));
     await waitFor(() => expect(result.current.profiles).toHaveLength(2));
-    act(() => result.current.requestRemoval({ id: "p-1", name: "Parent" }));
+    await act(async () => {
+      await result.current.requestRemoval({ id: "p-1", name: "Parent" });
+    });
+    expect(result.current.removalAgents).toEqual([]);
     expect(mockRemove).not.toHaveBeenCalled();
     await act(async () => {
       await result.current.confirmRemoval();
     });
     expect(mockRemove).toHaveBeenCalledWith("p-1");
     expect(result.current.error).toEqual({ key: "error.ProfileNotEmpty" });
+  });
+
+  // AGT-100B / AGT-S17 — the profile in use removed disconnects the AI agents: they are named
+  // in its confirmation.
+  it("names the AI agents that removing the profile in use disconnects", async () => {
+    mockList.mockResolvedValue({
+      status: "ok",
+      data: {
+        profiles: [{ profile: { id: "p-1", name: "Test" }, account_count: 0, removable: true }],
+        in_use: "p-1",
+      },
+    });
+    const { result } = renderHook(() => useManageProfiles(true));
+    await waitFor(() => expect(result.current.profiles).toHaveLength(1));
+    await act(async () => {
+      await result.current.requestRemoval({ id: "p-1", name: "Test" });
+    });
+    expect(result.current.removalAgents).toEqual(["Claude"]);
+    expect(result.current.pendingRemoval?.id).toBe("p-1");
+    expect(mockRemove).not.toHaveBeenCalled();
+  });
+
+  // FE-11 — the AI agents unread: the error shows, and nothing changes.
+  it("asks for no removal when the AI agents cannot be read", async () => {
+    mockList.mockResolvedValue({
+      status: "ok",
+      data: {
+        profiles: [{ profile: { id: "p-1", name: "Test" }, account_count: 0, removable: true }],
+        in_use: "p-1",
+      },
+    });
+    mockAgents.mockRejectedValue(new Error("unreachable"));
+    const { result } = renderHook(() => useManageProfiles(true));
+    await waitFor(() => expect(result.current.profiles).toHaveLength(1));
+    await act(async () => {
+      await result.current.requestRemoval({ id: "p-1", name: "Test" });
+    });
+    expect(result.current.error).toEqual({ key: "error.Unknown" });
+    expect(result.current.pendingRemoval).toBeNull();
   });
 
   // PFL-020 / PFL-030 — the name dialog opens to add, or to rename a profile.

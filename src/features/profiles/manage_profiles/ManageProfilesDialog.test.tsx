@@ -10,6 +10,7 @@ const row = (id: string, accounts: number, archived: number) => ({
 });
 const removal = vi.hoisted(() => ({
   pending: null as { id: string; name: string } | null,
+  agents: [] as string[],
   confirm: () => {},
 }));
 vi.mock("./useManageProfiles", () => ({
@@ -17,6 +18,7 @@ vi.mock("./useManageProfiles", () => ({
     profiles: [row("Parent", 0, 1), row("Child", 0, 0)],
     error: null,
     pendingRemoval: removal.pending,
+    removalAgents: removal.agents,
     confirmRemoval: removal.confirm,
     cancelRemoval: () => {},
     nameDialog: { open: false },
@@ -51,4 +53,14 @@ it("sends one removal for a double click on its confirmation", () => {
   fireEvent.click(button);
 
   expect(confirm).toHaveBeenCalledTimes(1);
+});
+
+// AGT-100B (#1308, the validated mock) — the confirmation says which AI agents it disconnects.
+it("says that removing the profile in use disconnects its AI agents", () => {
+  removal.pending = { id: "Child", name: "Child" };
+  removal.agents = ["Claude"];
+  render(<ManageProfilesDialog isOpen onClose={() => {}} />);
+  expect(document.getElementById("manage-profiles-remove-confirm-dialog")).toHaveTextContent(
+    "profile.manage.remove_confirm_connected",
+  );
 });

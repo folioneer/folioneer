@@ -44,6 +44,12 @@ export const profileGateway = {
     return await commands.removeProfile(profileId);
   },
 
+  // AGT-100D — the AI agents another profile in use would disconnect, by name.
+  async connectedAgents(): Promise<string[]> {
+    const state = await commands.getAgentConnectionState();
+    return state.sessions.map((session) => session.client);
+  },
+
   async subscribeToEvents(callback: (type: Event["type"]) => void): Promise<() => void> {
     return events.event.listen((event) => {
       callback(event.payload.type);

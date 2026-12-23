@@ -5,6 +5,7 @@ import { ProfileChip } from "./ProfileChip";
 const mockList = vi.fn();
 const mockSetInUse = vi.fn();
 vi.mock("../gateway", () => ({
+  getAgentConnectionState: () => Promise.resolve({ sessions: [] }),
   listProfiles: () => mockList(),
   setProfileInUse: (...args: unknown[]) => mockSetInUse(...args),
   onProfilesChanged: () => Promise.resolve(() => {}),
@@ -15,6 +16,7 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mockNavigate }));
 vi.mock("@/features/profiles", () => ({
   ManageProfilesDialog: ({ isOpen }: { isOpen: boolean }) =>
     isOpen ? <div id="manage-open" /> : null,
+  ProfileChangeDialog: () => null,
   ProfileNameDialog: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div id="add-open" /> : null),
 }));
 

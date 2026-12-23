@@ -41,9 +41,7 @@ use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::{Database, PortfolioStore, SideEffectEventBus};
 use folioneer_lib::use_cases::account_performance::AccountPerformanceUseCase;
 use folioneer_lib::use_cases::fee_generation::FeeGenerationOrchestrator;
-use folioneer_lib::use_cases::files::backup::{
-    AgentsConnected, AgentsKeptOut, BackupUseCase, RestoreSource,
-};
+use folioneer_lib::use_cases::files::backup::{BackupUseCase, RestoreSource};
 use folioneer_lib::use_cases::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::{
@@ -51,6 +49,7 @@ use folioneer_lib::use_cases::market_data::asset_price_fetch::{
 };
 use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::portfolio::account_summary::AccountSummaryUseCase;
+use folioneer_lib::use_cases::shared::agents_connected::{AgentsConnected, AgentsKeptOut};
 use serde_json::{Map, Value};
 
 const EXPECTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/expected.json");
@@ -579,6 +578,8 @@ impl AgentsConnected for NoAgent {
     fn names(&self) -> Vec<String> {
         Vec::new()
     }
+    async fn end_sessions(&self) {}
+
     async fn disconnect(&self) -> Box<dyn AgentsKeptOut> {
         Box::new(NoAgent)
     }

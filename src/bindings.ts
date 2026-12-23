@@ -350,7 +350,8 @@ async listProfiles() : Promise<Result<ProfileList, ProfileError>> {
 }
 },
 /**
- * PFL-032 — makes an existing profile the profile in use.
+ * PFL-032 — makes an existing profile the profile in use; another one disconnects the AI
+ * agents (AGT-100D).
  */
 async setProfileInUse(profileId: string) : Promise<Result<null, ProfileError>> {
     try {
@@ -383,7 +384,8 @@ async renameProfile(profileId: string, name: string) : Promise<Result<Profile, P
 }
 },
 /**
- * PFL-040 — removes a profile holding no account.
+ * PFL-040 — removes a profile holding no account; the one in use disconnects the AI agents
+ * (AGT-100B).
  */
 async removeProfile(profileId: string) : Promise<Result<null, ProfileError>> {
     try {

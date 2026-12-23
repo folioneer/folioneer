@@ -210,14 +210,15 @@ enum AgentConnectionError {
 
 ## Events
 
-| Event                    | Payload | Published when                                                                                                                                                                                                                                                                                                                               |
-| ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AgentConnectionChanged` | —       | the setting is switched; a request arrives, is answered or is withdrawn; a session opens, calls a tool or ends (AGT-036); the owner removes what a session recorded (AGT-053); a removal, change or replacement request arrives, is answered or is withdrawn (AGT-081, AGT-088, AGT-091); a restore ends every session and request (BAK-027) |
+| Event                    | Payload | Published when                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AgentConnectionChanged` | —       | the setting is switched; a request arrives, is answered or is withdrawn; a session opens, calls a tool or ends (AGT-036); the owner removes what a session recorded (AGT-053); a removal, change or replacement request arrives, is answered or is withdrawn (AGT-081, AGT-088, AGT-091); a restore, or another profile in use, ends every session and request (BAK-027, AGT-100B, AGT-100D) |
 
 The mark of a transaction an AI agent recorded (AGT-045) reaches the window in the account journal: `JournalRow.recorded_by` in `account-contract.md`.
 
 ## Changelog
 
+- 2026-12-23 — #1308 (AGT-100B, AGT-100D): another profile in use ends every session and request, and publishes `AgentConnectionChanged`. No command, type or error changes.
 - 2026-12-22 — #865: new command `get_agent_program_path` and its error `ProgramPathUnknown`.
 - 2026-12-18 — #1072 (AGT-094–097): `ReplacementRequest.transfer` is a `ReplacedWith`, the four's `TransferShown` or a withdrawal's and a deposit's `CashTransferShown`; `answer_replacement_request` replaces either. The tools `request_transfer_replacement` and `replace_with_transfer` take two or four ids; they are no Tauri command.
 - 2026-12-18 — #1010: the tool `record_fraction` (AGT-065D) and its preview take `operation_id`, the operation a Fraction names by the id of its line (FRA-013A); the window's `FractionDTO.operation_id` already carried it. No command, type or error changed.

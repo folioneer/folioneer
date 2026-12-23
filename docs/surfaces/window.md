@@ -257,9 +257,13 @@ it says how to connect each client, with this computer's path to Folioneer.
 
 No E2E screenshot yet: the profile switcher in the header and the profiles overview.
 
-- Mocks: #768 `768/` (the overview), #767 `767/` (the switcher, managing profiles).
+- Mocks: #1308 `1308/` (another profile, or the one in use deleted, while an AI agent is
+  connected), #768 `768/` (the overview), #767 `767/` (the switcher, managing profiles).
 - A profile's archived accounts are counted beside its accounts where profiles are managed.
-- Rules: the core's PFL-032, PFL-040, PFL-055 (their window part is the mocks).
+- While an AI agent is connected, another profile is confirmed before it is chosen, from the
+  header or the overview, and so is the profile in use before it is deleted: the dialog names
+  the AI agents it disconnects. With none connected nothing is asked.
+- Rules: the core's PFL-032, PFL-040, PFL-055, AGT-100B, AGT-100D (their window part is the mocks).
 
 ## agent-session
 

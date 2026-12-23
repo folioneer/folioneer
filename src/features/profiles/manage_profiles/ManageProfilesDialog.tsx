@@ -5,7 +5,7 @@ import { logger } from "@/lib/logger";
 import { Button, IconButton } from "@/ui/components/button";
 import { ConfirmationDialog, Dialog } from "@/ui/components/modal/Dialog";
 import { ProfileNameDialog } from "../profile_name_dialog/ProfileNameDialog";
-import { accountCountMessage, profileDisplayName } from "../shared/presenter";
+import { accountCountMessage, agentNames, profileDisplayName } from "../shared/presenter";
 import { useManageProfiles } from "./useManageProfiles";
 
 interface ManageProfilesDialogProps {
@@ -18,11 +18,12 @@ interface ManageProfilesDialogProps {
  * (only one holding no account, never the default one), and a profile added.
  */
 export function ManageProfilesDialog({ isOpen, onClose }: ManageProfilesDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     profiles,
     error,
     pendingRemoval,
+    removalAgents,
     requestRemoval,
     cancelRemoval,
     confirmRemoval,
@@ -37,6 +38,7 @@ export function ManageProfilesDialog({ isOpen, onClose }: ManageProfilesDialogPr
   }, [isOpen]);
 
   const defaultName = t("profile.default_name");
+  const pendingName = pendingRemoval ? profileDisplayName(pendingRemoval, defaultName) : "";
 
   return (
     <>
@@ -80,7 +82,7 @@ export function ManageProfilesDialog({ isOpen, onClose }: ManageProfilesDialogPr
                   icon={<Trash2 size={18} />}
                   aria-label={t("profile.manage.remove", { name })}
                   disabled={!summary.removable}
-                  onClick={() => requestRemoval(summary.profile)}
+                  onClick={() => void requestRemoval(summary.profile)}
                 />
               </li>
             );
@@ -108,9 +110,15 @@ export function ManageProfilesDialog({ isOpen, onClose }: ManageProfilesDialogPr
         onCancel={cancelRemoval}
         onConfirm={confirmRemoval}
         title={t("profile.manage.remove_confirm_title")}
-        message={t("profile.manage.remove_confirm_message", {
-          name: pendingRemoval ? profileDisplayName(pendingRemoval, defaultName) : "",
-        })}
+        message={
+          removalAgents.length > 0
+            ? t("profile.manage.remove_confirm_connected", {
+                name: pendingName,
+                count: removalAgents.length,
+                clients: agentNames(removalAgents, i18n.language),
+              })
+            : t("profile.manage.remove_confirm_message", { name: pendingName })
+        }
         confirmLabel={t("action.delete")}
         cancelLabel={t("action.cancel")}
         variant="danger"
