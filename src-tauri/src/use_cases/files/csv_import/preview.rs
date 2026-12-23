@@ -1,6 +1,7 @@
 //! What the preview of an import shows: each row's status, what they count and need (IMP-030).
 
-use crate::context::account::{Account, AccountError, RecordingJudgment, RowJudgment};
+use super::already_recorded::RowJudgment;
+use crate::context::account::{Account, AccountError, RecordingJudgment};
 use crate::context::account_import::{
     folded, AssetRead, FileRead, OperationRead, RowFigures, RowRejection,
 };

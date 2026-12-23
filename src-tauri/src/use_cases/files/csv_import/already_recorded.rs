@@ -1,4 +1,5 @@
-//! Which rows of an imported file the account already holds (IMP-036 to IMP-036D).
+//! What only an import asks before recording a file: which rows the account already holds
+//! (IMP-036 to IMP-036D), and the sale of an archived asset, refused (SEL-037).
 
 use crate::shared::domain::iso_date::iso_text;
 use std::collections::HashMap;
@@ -19,18 +20,18 @@ const MICRO_UNITS: u64 = 1_000_000;
 
 /// A row of the file to record, with what only an import asks of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ImportStep {
+pub(super) struct ImportStep {
     /// The recording it stands for.
-    pub op: RecordingOp,
+    pub(super) op: RecordingOp,
     /// DIV-011 — a dividend's asset must be held, the rows before it included.
-    pub needs_held: bool,
+    pub(super) needs_held: bool,
     /// SEL-037 — a sale of an archived asset, refused unless already recorded (IMP-036).
-    pub archived_sale: bool,
+    pub(super) archived_sale: bool,
 }
 
 /// What an import makes of a row (IMP-035, IMP-036).
 #[derive(Debug, Clone)]
-pub enum RowJudgment {
+pub(super) enum RowJudgment {
     /// The account holds a transaction it matches (IMP-036).
     AlreadyRecorded {
         /// The date of the cash transfer it is a side of, when it is not the row's
@@ -43,11 +44,11 @@ pub enum RowJudgment {
 
 /// The rows known before any is recorded: those the account already holds (IMP-036), and the
 /// sales of an archived asset, refused (SEL-037).
-pub struct KnownRows(Vec<Option<RowJudgment>>);
+pub(super) struct KnownRows(Vec<Option<RowJudgment>>);
 
 impl KnownRows {
     /// The rows of `steps` known on `account`, and the others, left to record in order.
-    pub fn of(account: &Account, steps: Vec<ImportStep>) -> (Self, Vec<RecordingStep>) {
+    pub(super) fn of(account: &Account, steps: Vec<ImportStep>) -> (Self, Vec<RecordingStep>) {
         let held = already_held(account, &steps);
         let mut left = Vec::new();
         let known = steps
@@ -75,7 +76,7 @@ impl KnownRows {
     }
 
     /// Every row's judgment in the order of the steps: `judged` holds those of the rows left.
-    pub fn with(self, judged: Vec<RecordingJudgment>) -> Vec<Option<RowJudgment>> {
+    pub(super) fn with(self, judged: Vec<RecordingJudgment>) -> Vec<Option<RowJudgment>> {
         let mut judged = judged.into_iter();
         self.0
             .into_iter()
@@ -86,16 +87,16 @@ impl KnownRows {
 
 /// The transaction the account already holds for a step.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct AlreadyHeld {
+struct AlreadyHeld {
     /// IMP-036B — the date of the cash transfer it is, when it is not the step's.
-    pub(super) transfer_date: Option<Date>,
+    transfer_date: Option<Date>,
 }
 
 /// IMP-036C — what the account already holds for each of the file's steps, each transaction
 /// matched once: the same transactions first, whatever the step's place, then a fee the
 /// withdrawal it is, or a withdrawal the fee, then the sides of the cash transfers for the
 /// deposits and withdrawals left.
-pub(super) fn already_held(account: &Account, steps: &[ImportStep]) -> Vec<Option<AlreadyHeld>> {
+fn already_held(account: &Account, steps: &[ImportStep]) -> Vec<Option<AlreadyHeld>> {
     let cash_asset_id = account.cash_asset_id();
     let mut recorded = RecordedTransactions::of(account);
     let mut held: Vec<Option<AlreadyHeld>> = steps
@@ -347,5 +348,5 @@ impl RecordedTransactions {
 }
 
 #[cfg(test)]
-#[path = "recorded_match_tests.rs"]
+#[path = "already_recorded_tests.rs"]
 mod tests;

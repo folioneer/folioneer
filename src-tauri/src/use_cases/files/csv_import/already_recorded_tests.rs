@@ -1,5 +1,5 @@
 use super::*;
-use crate::context::account::domain::Transaction;
+use crate::context::account::Transaction;
 use crate::shared::domain::iso_date::day;
 
 const CENT: i64 = 10_000;
