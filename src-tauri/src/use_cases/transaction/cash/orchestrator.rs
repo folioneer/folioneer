@@ -8,12 +8,12 @@ use crate::context::account::{
     AccountError, AccountServiceContract, RecordingOp, RecordingPreview, Transaction,
 };
 use crate::context::asset::AssetServiceContract;
-use crate::use_cases::transaction::shared::{ensure_account, ensure_cash_for};
+use crate::use_cases::transaction::shared::{ensure_account, ensure_cash_for, told, Previewed};
 
 /// CSH-022 / CSH-032 — records and previews the cash an account receives or gives.
 pub struct CashUseCase {
-    pub(super) account_service: Arc<dyn AccountServiceContract>,
-    pub(super) asset_service: Arc<dyn AssetServiceContract>,
+    account_service: Arc<dyn AccountServiceContract>,
+    asset_service: Arc<dyn AssetServiceContract>,
 }
 
 impl CashUseCase {
@@ -83,6 +83,26 @@ impl CashUseCase {
     ) -> Result<RecordingPreview, AccountError> {
         ensure_account(&*self.account_service, account_id).await?;
         self.account_service.preview_recording(account_id, op).await
+    }
+
+    /// AGT-072 — `previewed` as it is told: the account on the evening of `date`, without the
+    /// recording and with it.
+    pub(super) async fn told(
+        &self,
+        previewed: RecordingPreview,
+        account_name: String,
+        currency: String,
+        date: Date,
+    ) -> Previewed {
+        told(
+            &*self.account_service,
+            &*self.asset_service,
+            previewed,
+            account_name,
+            currency,
+            date,
+        )
+        .await
     }
 }
 

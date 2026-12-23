@@ -10,8 +10,8 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::context::account::{
-    Account, AccountError, AccountServiceContract, AgentRecording, CostBasisMethod, Transaction,
-    TransactionType, TransactionView, WriteOffReason,
+    Account, AccountError, AccountServiceContract, AgentRecording, CostBasisMethod, FractionPart,
+    Transaction, TransactionType, TransactionView, WriteOffReason,
 };
 use crate::context::asset::{
     Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
@@ -24,7 +24,7 @@ use crate::use_cases::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::portfolio::account_creation::{AccountAskedByAgent, AccountCreationUseCase};
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
-use crate::use_cases::shared::performance::LifetimeUnavailable;
+use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable};
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
     decimal_to_micro, figures_as_text, Change, Correction, DividendAmount, FreeShares,
@@ -41,7 +41,6 @@ use super::connections::{
     MAX_RECORDINGS,
 };
 use super::{definitions, under_way::spawn_until_recorded, wire};
-use crate::context::account::FractionPart;
 
 /// AGT-060 — the deposit and the withdrawal an agent records.
 mod cash;
@@ -168,6 +167,7 @@ pub fn last_recording(
 /// Runs the tools in the running application, through the queries the window uses.
 pub struct AgentTools {
     recorder: Arc<HoldingTransactionUseCase>,
+    by_name: Arc<ByName>,
     /// AGT-060 — the deposit and the withdrawal.
     cash: Arc<CashUseCase>,
     /// AGT-066 — a one-off management fee.

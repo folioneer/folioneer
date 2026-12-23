@@ -8,9 +8,8 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, TransactionView, TransferPreview};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::shared::{
-    account_as_of, code_of, refusal_from_account, NamedTarget,
-};
+use crate::use_cases::shared::name_lookup::NamedTarget;
+use crate::use_cases::transaction::shared::{account_as_of, code_of, refusal_from_account};
 use crate::use_cases::transaction::transfer::{
     AgentTransferError, TransferError, TransferFigures, TransferTask,
 };

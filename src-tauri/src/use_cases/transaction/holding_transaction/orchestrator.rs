@@ -12,9 +12,9 @@ use crate::context::account::{
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
+use crate::use_cases::shared::name_lookup::{self, find_by_name, NameLookupError, NamedTarget};
 use crate::use_cases::transaction::shared::{
-    ensure_account, ensure_cash_asset, ensure_cash_for, find_account_by_name, find_asset_by_name,
-    find_by_name, seed_cash_for, NameLookupError, NamedTarget,
+    ensure_account, ensure_cash_asset, ensure_cash_for, seed_cash_for,
 };
 use jiff::civil::Date;
 use std::sync::Arc;
@@ -399,7 +399,7 @@ impl HoldingTransactionUseCase {
         })
     }
 
-    /// CLI-011 — the one account and the one asset named (`shared::find_by_name`).
+    /// CLI-011 — the one account and the one asset named (`name_lookup::find_by_name`).
     pub async fn find_by_name(
         &self,
         account: &str,
@@ -408,14 +408,14 @@ impl HoldingTransactionUseCase {
         find_by_name(&*self.account_service, &*self.asset_service, account, asset).await
     }
 
-    /// CLI-011 — the one asset `typed` names (`shared::find_asset_by_name`).
+    /// CLI-011 — the one asset `typed` names (`name_lookup::find_asset_by_name`).
     pub async fn find_asset_by_name(&self, typed: &str) -> Result<Asset, NameLookupError> {
-        find_asset_by_name(&*self.asset_service, typed).await
+        name_lookup::find_asset_by_name(&*self.asset_service, typed).await
     }
 
-    /// CLI-011 — the one account with this name (`shared::find_account_by_name`).
+    /// CLI-011 — the one account with this name (`name_lookup::find_account_by_name`).
     pub async fn find_account_by_name(&self, typed: &str) -> Result<Account, NameLookupError> {
-        find_account_by_name(&*self.account_service, typed).await
+        name_lookup::find_account_by_name(&*self.account_service, typed).await
     }
 
     /// Seeds a holding from a known quantity and total cost (TRX-042).

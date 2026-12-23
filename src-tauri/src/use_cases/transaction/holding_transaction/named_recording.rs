@@ -32,7 +32,7 @@ use super::named_request::{
     TradeAmount, WriteOff,
 };
 use super::orchestrator::{HoldingTransactionUseCase, OpeningBalanceDraft, SplitSize};
-use crate::use_cases::transaction::shared::NamedTarget;
+use crate::use_cases::shared::name_lookup::NamedTarget;
 
 const MICRO: i64 = 1_000_000;
 /// The longest id a transaction carries: a generated deduction's (`fee-` and 32 digits) and

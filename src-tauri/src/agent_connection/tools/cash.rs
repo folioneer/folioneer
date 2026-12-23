@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::use_cases::transaction::cash::{Cash, CashAmount};
-use crate::use_cases::transaction::shared::Previewed;
+use crate::use_cases::transaction::cash::{self, Cash, CashAmount};
+use crate::use_cases::transaction::shared::{marked_by_agent, Previewed, Refusal as Worded};
 
 use super::{amount, note, optional_date, text, today, AgentTools, Granted, Refusal};
 
@@ -39,10 +39,12 @@ impl AgentTools {
         arguments: &Value,
     ) -> Result<Value, Refusal> {
         let asked = cash_of(arguments)?;
-        let cash = Arc::clone(&self.cash);
+        let (by_name, uc) = (Arc::clone(&self.by_name), Arc::clone(&self.cash));
+        let accounts = Arc::clone(&self.account_service);
+        let assets = Arc::clone(&self.asset_service);
         self.record_marked(granted, move |today, mark| async move {
-            let recorded = cash.record_named(asked, way, today).await?;
-            cash.mark_by_agent(recorded, &mark).await
+            let recorded = cash::record_cash(&by_name, &uc, asked, way, today).await?;
+            marked_by_agent(&*accounts, &*assets, recorded, &mark).await
         })
         .await
     }
@@ -53,9 +55,8 @@ impl AgentTools {
         inner: &Value,
         way: Cash,
     ) -> Result<Previewed, Refusal> {
-        self.cash
-            .preview_named(cash_of(inner)?, way, today())
+        cash::preview_cash(&self.by_name, &self.cash, cash_of(inner)?, way, today())
             .await
-            .map_err(Refusal::from)
+            .map_err(|refusal| Refusal::from(Worded::from(refusal)))
     }
 }

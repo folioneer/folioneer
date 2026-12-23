@@ -7,12 +7,16 @@
 
 /// The AI agents a restore or another profile disconnects (BAK-027, AGT-100D).
 pub mod agents_connected;
+/// What a text surface asks by name, turned into what a use case takes (CLI-011).
+pub mod by_name;
 /// The cross-account performance aggregation in the reference currency (GPF-012–041), read by
 /// `global_performance` and `profile_overview`.
 pub mod global_performance;
 /// Global Value arithmetic (PMV-023) shared by `account_summary` and the Price
 /// Movement report so the two never diverge into separate valuation paths.
 pub mod global_value;
+/// The account and the asset named by what was typed (CLI-011).
+pub mod name_lookup;
 pub mod performance;
 /// The bridge from one period's value to the next.
 mod performance_bridge;

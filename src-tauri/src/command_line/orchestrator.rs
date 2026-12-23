@@ -13,7 +13,8 @@ use crate::context::asset::{
 };
 use crate::core::BACKEND;
 
-use crate::use_cases::transaction::cash::{Cash, CashAmount, CashUseCase};
+use crate::use_cases::shared::by_name::{ByName, PortfolioNames};
+use crate::use_cases::transaction::cash::{record_cash, Cash, CashAmount, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
     HoldingTransactionUseCase, PriceAt, Recording,
 };
@@ -94,6 +95,7 @@ pub struct AssetRow {
 /// the same use case the window calls. An interface adapter, like the Tauri commands.
 pub struct CommandRunner {
     holding: HoldingTransactionUseCase,
+    by_name: ByName,
     /// CLI-027 — the deposit and the withdrawal.
     cash: CashUseCase,
     account_service: Arc<dyn AccountServiceContract>,
@@ -111,6 +113,7 @@ impl CommandRunner {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             ),
+            by_name: ByName::new(Arc::new(PortfolioNames(Arc::clone(&account_service)))),
             cash: CashUseCase::new(Arc::clone(&account_service), Arc::clone(&asset_service)),
             account_service,
             asset_service,
@@ -194,7 +197,8 @@ impl CommandRunner {
 
     /// CLI-027 — moves cash into or out of the account named; `today` as `run` takes it.
     pub async fn run_cash(&self, cash: CashAmount, way: Cash, today: Date) -> Outcome {
-        recorded(self.cash.record_named(cash, way, today).await)
+        let outcome = record_cash(&self.by_name, &self.cash, cash, way, today).await;
+        recorded(outcome.map_err(Refusal::from))
     }
 }
 
