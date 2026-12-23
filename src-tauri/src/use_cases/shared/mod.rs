@@ -17,6 +17,8 @@ pub mod global_performance;
 /// Movement report so the two never diverge into separate valuation paths.
 pub mod global_value;
 pub mod performance;
+/// The bridge from one period's value to the next.
+mod performance_bridge;
 /// The yearly and the monthly rows of `performance`.
 mod performance_periods;
 pub mod valuation;
