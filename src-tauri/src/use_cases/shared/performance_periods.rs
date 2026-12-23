@@ -68,6 +68,7 @@ pub(super) fn build_yearly(
         let cumulative_end = cumulative_metric_end(transactions, period_end, asset_scope);
         let since_inception = Some(since_inception_metric(
             transactions,
+            priced_assets,
             end_value,
             earliest_date,
             cumulative_end,
@@ -192,6 +193,7 @@ pub(super) fn build_monthly(
 
         let since_inception = Some(since_inception_metric(
             transactions,
+            priced_assets,
             end_value,
             earliest_date,
             cumulative_end,

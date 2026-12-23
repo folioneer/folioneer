@@ -52,7 +52,6 @@
     "src-tauri/src/context/asset/domain/asset.rs": 4,
     "src-tauri/src/use_cases/market_data/scheduled_fetch/orchestrator.rs": 1,
     "src-tauri/src/use_cases/portfolio/account_creation/orchestrator.rs": 1,
-    "src-tauri/src/use_cases/shared/global_performance/metrics.rs": 1,
     "src-tauri/src/use_cases/shared/performance.rs": 1,
     "src-tauri/src/use_cases/shared/performance_bridge.rs": 1,
     "src-tauri/src/use_cases/shared/performance_periods.rs": 2,

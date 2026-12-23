@@ -13,11 +13,11 @@ use super::*;
 /// `gain = end_value − start_value − net_flow + dividends`.
 ///
 /// `asset_transactions` must be pre-filtered to the asset being measured.
-/// `pct` is `None` when the Dietz denominator
-/// (`start_value + Σ flow × days_remaining / days_in_period`) is not positive —
-/// which covers the not-held-and-no-flows case.
+/// `pct` is the gain over the average invested, the days it was dust left out
+/// (PRF-083A, PRF-083B); `None` when that average is not positive.
 pub(crate) fn holding_performance_for_span(
     asset_transactions: &[&Transaction],
+    priced_assets: &HashMap<String, PricedAsset>,
     start_value: i64,
     end_value: i64,
     period_start: NaiveDate,
@@ -25,6 +25,7 @@ pub(crate) fn holding_performance_for_span(
 ) -> PerformanceMetric {
     let flows = position_flows(asset_transactions);
     holding_performance_for_span_over_flows(
+        &days_of(asset_transactions, priced_assets),
         &flows.trades,
         &flows.dividends,
         start_value,
@@ -34,14 +35,27 @@ pub(crate) fn holding_performance_for_span(
     )
 }
 
+/// The position of one account's transactions of one asset, day by day.
+fn days_of<'a>(
+    asset_transactions: &[&Transaction],
+    priced_assets: &'a HashMap<String, PricedAsset>,
+) -> PositionDays<'a> {
+    let priced = asset_transactions
+        .first()
+        .and_then(|transaction| priced_assets.get(&transaction.asset_id));
+    PositionDays::read(asset_transactions, priced, Transfers::MoveUnits)
+}
+
 /// PRF-083 over pre-extracted position flows: the position Simple Dietz for a
 /// span whose trade flows and dividends are already signed dated amounts in the
 /// reporting currency (`position_flows`, or currency-converted flows in a
 /// cross-account aggregation, GPF-030). Flows dated outside
 /// `[period_start, period_end]` are ignored; dividends within the window are
 /// added to the gain: `gain = end_value − start_value − net_flow + dividends`.
-/// `pct` is `None` when the Dietz denominator is not positive.
+/// `position` tells which days count in the average invested (PRF-083A); `pct` is
+/// `None` when that average is not positive.
 pub(crate) fn holding_performance_for_span_over_flows(
+    position: &PositionDays,
     trades: &[DatedFlow],
     dividends: &[DatedFlow],
     start_value: i64,
@@ -49,7 +63,11 @@ pub(crate) fn holding_performance_for_span_over_flows(
     period_start: NaiveDate,
     period_end: NaiveDate,
 ) -> PerformanceMetric {
-    let (net_flow, weighted_flow) = net_and_weighted_flow(trades, period_start, period_end);
+    let net_flow: i128 = trades
+        .iter()
+        .filter(|flow| flow.date >= period_start && flow.date <= period_end)
+        .map(|flow| flow.amount as i128)
+        .sum();
     let dividends_in_window: i128 = dividends
         .iter()
         .filter(|flow| flow.date >= period_start && flow.date <= period_end)
@@ -61,12 +79,9 @@ pub(crate) fn holding_performance_for_span_over_flows(
         gain <= i64::MAX as i128 && gain >= i64::MIN as i128,
         "holding_performance_for_span_over_flows gain i64 overflow: {gain}"
     );
-    let denominator = start_value as i128 + weighted_flow;
-    let pct = if denominator <= 0 {
-        None
-    } else {
-        Some((gain * PERCENT_SCALE / denominator) as i64)
-    };
+    let pct = position
+        .invested(trades, start_value, period_start, period_end)
+        .map(|invested| (gain * PERCENT_SCALE * invested.days / invested.total) as i64);
     PerformanceMetric {
         gain: gain as i64,
         pct,
@@ -95,6 +110,7 @@ pub(crate) fn holding_performance_for_span_windowed(
         account_currency,
     );
     holding_performance_for_span_over_flows(
+        &days_of(asset_transactions, priced_assets),
         &flows.trades,
         &flows.dividends,
         start_value,
@@ -213,27 +229,11 @@ pub(crate) fn holding_close_date_as_of(
     let mut close_date: Option<NaiveDate> = None;
     for transaction in dated {
         let before = quantity;
-        match transaction.transaction_type {
-            TransactionType::Purchase
-            | TransactionType::OpeningBalance
-            | TransactionType::Deposit
-            | TransactionType::FreeShares
-            | TransactionType::Interest
-            | TransactionType::TransferIn
-            | TransactionType::ShareExchangeReceived => quantity += transaction.quantity as i128,
-            TransactionType::Sell
-            | TransactionType::Fraction
-            | TransactionType::Withdrawal
-            | TransactionType::AccountFee
-            | TransactionType::ManagementFee
-            | TransactionType::WriteOff
-            | TransactionType::TransferOut
-            | TransactionType::ShareExchangeGiven => quantity -= transaction.quantity as i128,
-            // SPL-020 — a split rescales the running quantity (factor in `split_factor`).
-            TransactionType::Split => {
-                quantity = quantity * transaction.factor() as i128 / 1_000_000
-            }
-            TransactionType::Dividend | TransactionType::ShareExchangeCash => {}
+        match transaction.transaction_type.unit_move() {
+            UnitMove::BroughtIn | UnitMove::Credited => quantity += transaction.quantity as i128,
+            UnitMove::TakenOut => quantity -= transaction.quantity as i128,
+            UnitMove::Rescaled => quantity = quantity * transaction.factor() as i128 / MICRO,
+            UnitMove::Unmoved => {}
         }
         if before > 0 && quantity <= 0 {
             close_date = parse_date(&iso_text(transaction.date));
