@@ -31,6 +31,10 @@ impl AgentTools {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),
+            account_fee: Arc::new(AccountFeeUseCase::new(
+                Arc::clone(&account_service),
+                Arc::clone(&asset_service),
+            )),
             management_fee: Arc::new(ManagementFeeUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

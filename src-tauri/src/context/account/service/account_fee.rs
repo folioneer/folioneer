@@ -14,14 +14,7 @@ impl AccountService {
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, "record_account_fee");
         let mut account = self.loaded_to_write(account_id).await?;
-        let fee = Transaction::new_account_fee(
-            account.id.clone(),
-            account.cash_asset_id(),
-            date,
-            amount,
-            note,
-        )?;
-        let fee = account.apply_cash_debit(fee)?;
+        let fee = apply(&mut account, RecordingOp::AccountFee { date, amount, note })?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(fee)

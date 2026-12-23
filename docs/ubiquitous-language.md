@@ -504,7 +504,7 @@ The cumulative cost of Management Fee Deductions attributed to a holding, in the
 
 > Status: confirmed
 
-A charge a bank or a broker takes from an account's cash for the account itself — custody, account keeping, a platform, an inactivity — tied to no asset and typed once, by hand. It is a cost: it lowers the result and is no cash taken out (AFE-050). Neither a trade's brokerage `fees` nor a Management Fee Deduction, taken in shares of a holding. In French: "Frais de compte"; in German: "Kontogebühren".
+A charge a bank or a broker takes from an account's cash for the account itself — custody, account keeping, a platform, an inactivity — tied to no asset and recorded once. It is a cost: it lowers the result and is no cash taken out (AFE-050). Neither a trade's brokerage `fees` nor a Management Fee Deduction, taken in shares of a holding. In French: "Frais de compte"; in German: "Kontogebühren".
 
 ---
 

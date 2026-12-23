@@ -1,6 +1,9 @@
-use crate::context::account::{AccountError, AccountServiceContract, Transaction};
+use crate::context::account::{
+    AccountError, AccountServiceContract, RecordingOp, RecordingPreview, Transaction,
+};
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
+use crate::use_cases::transaction::shared::{ensure_account, told, Previewed};
 use jiff::civil::Date;
 use std::sync::Arc;
 
@@ -51,5 +54,39 @@ impl AccountFeeUseCase {
         self.account_service
             .record_account_fee(account_id, date, amount, note)
             .await
+    }
+
+    /// AGT-072 — what recording an Account Fee would do, nothing written.
+    pub async fn preview_account_fee(
+        &self,
+        account_id: &str,
+        date: Date,
+        amount: i64,
+        note: Option<String>,
+    ) -> Result<RecordingPreview, AccountError> {
+        ensure_account(&*self.account_service, account_id).await?;
+        self.account_service
+            .preview_recording(account_id, RecordingOp::AccountFee { date, amount, note })
+            .await
+    }
+
+    /// AGT-072 — `previewed` as it is told: the account on the evening of `date`, without the
+    /// recording and with it.
+    pub(super) async fn told(
+        &self,
+        previewed: RecordingPreview,
+        account_name: String,
+        currency: String,
+        date: Date,
+    ) -> Previewed {
+        told(
+            &*self.account_service,
+            &*self.asset_service,
+            previewed,
+            account_name,
+            currency,
+            date,
+        )
+        .await
     }
 }

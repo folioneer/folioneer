@@ -23,6 +23,8 @@ use uuid::Uuid;
 
 use account_archiving::end_of;
 use recorded_match::already_held;
+use recording_op::apply;
+pub use recording_op::{RecordingOp, TradeOp};
 use transfer::{follow_transfers, StagedTransfer};
 
 /// ACC-060 to ACC-065 — an emptied account archived, and refused every write.
@@ -37,6 +39,8 @@ mod cash_transfer;
 mod profile_access;
 /// IMP-036 — the rows of an imported file the account already holds.
 mod recorded_match;
+/// One recording, and its application to an account.
+mod recording_op;
 /// TRF-010 to TRF-062 — a transfer of an asset between two accounts.
 mod transfer;
 /// AGT-090 to AGT-093 — transactions replaced with the transfer they were.
@@ -58,117 +62,6 @@ pub struct AccountService {
 /// ACC-041A — the portfolio's country of a service with no source attached (a test's): France,
 /// the country of a portfolio that never set one.
 const UNSET_PORTFOLIO_COUNTRY: &str = "FR";
-
-/// A purchase or a sale as recording takes it (TRX-027, SEL-012).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TradeOp {
-    /// The asset traded.
-    pub asset_id: String,
-    /// The date (YYYY-MM-DD).
-    pub date: Date,
-    /// The quantity (micro-units).
-    pub quantity: i64,
-    /// The unit price (micro-units).
-    pub unit_price: i64,
-    /// The exchange rate (micro-units).
-    pub exchange_rate: i64,
-    /// The fees (micro-units).
-    pub fees: i64,
-    /// A typed all-in total, which the unit price then follows.
-    pub total_amount: Option<i64>,
-    /// The note.
-    pub note: Option<String>,
-}
-
-/// A recording an agent previews (AGT-072): what the account's recording takes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RecordingOp {
-    /// A purchase.
-    Buy(TradeOp),
-    /// A sale.
-    Sell(TradeOp),
-    /// A deposit of `amount` into the account's cash (CSH-022).
-    Deposit {
-        /// The date.
-        date: Date,
-        /// The amount (micro-units).
-        amount: i64,
-        /// The note.
-        note: Option<String>,
-    },
-    /// A withdrawal of `amount` from the account's cash (CSH-032).
-    Withdrawal {
-        /// The date.
-        date: Date,
-        /// The amount (micro-units).
-        amount: i64,
-        /// The note.
-        note: Option<String>,
-    },
-    /// A dividend paid by `asset_id` (DIV-023).
-    Dividend {
-        /// The paying asset.
-        asset_id: String,
-        /// The date.
-        date: Date,
-        /// The amount in the asset's currency (micro-units).
-        amount: i64,
-        /// The exchange rate to the account's currency (micro-units).
-        exchange_rate: i64,
-        /// The note.
-        note: Option<String>,
-    },
-    /// Free shares of `asset_id` received (FSD-022).
-    FreeShares {
-        /// The distributing asset.
-        asset_id: String,
-        /// The date.
-        date: Date,
-        /// The quantity received (micro-units).
-        quantity: i64,
-        /// The note.
-        note: Option<String>,
-    },
-    /// A split of `factor` (micro-scaled).
-    Split {
-        /// The asset split.
-        asset_id: String,
-        /// The date.
-        date: Date,
-        /// The factor (micro-units).
-        factor: i64,
-        /// The note.
-        note: Option<String>,
-    },
-    /// A write-off of `quantity` of `asset_id` (WOF-020).
-    WriteOff {
-        /// The asset written off.
-        asset_id: String,
-        /// The date.
-        date: Date,
-        /// The quantity written off (micro-units).
-        quantity: i64,
-        /// Why it left.
-        reason: WriteOffReason,
-        /// The note.
-        note: Option<String>,
-    },
-}
-
-impl RecordingOp {
-    /// The date the recording is made on.
-    pub fn date(&self) -> Date {
-        match self {
-            Self::Buy(trade) | Self::Sell(trade) => trade.date,
-            Self::Deposit { date, .. }
-            | Self::Withdrawal { date, .. }
-            | Self::Dividend { date, .. }
-            | Self::FreeShares { date, .. }
-            | Self::Split { date, .. }
-            | Self::WriteOff { date, .. } => *date,
-        }
-    }
-}
 
 /// What a cash transfer is placed from (TRF-071), its rate resolved.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -4489,105 +4382,6 @@ fn join_with_fraction(
         .filter_map(|id| account.transactions.iter().find(|t| &t.id == id).cloned())
         .collect();
     Ok((lines, sold))
-}
-
-/// A recording applied to `account` in memory — what recording saves and
-/// a preview drops (AGT-072).
-fn apply(account: &mut Account, op: RecordingOp) -> Result<Transaction, AccountError> {
-    match op {
-        RecordingOp::Buy(trade) => account
-            .buy_holding(
-                trade.asset_id,
-                trade.date,
-                trade.quantity,
-                trade.unit_price,
-                trade.exchange_rate,
-                trade.fees,
-                trade.total_amount,
-                trade.note,
-            )
-            .map_err(to_holding_tx_error)
-            .cloned(),
-        RecordingOp::Sell(trade) => account
-            .sell_holding(
-                trade.asset_id,
-                trade.date,
-                trade.quantity,
-                trade.unit_price,
-                trade.exchange_rate,
-                trade.fees,
-                trade.total_amount,
-                trade.note,
-            )
-            .map_err(to_holding_tx_error)
-            .cloned(),
-        RecordingOp::Deposit { date, amount, note } => {
-            let tx = Transaction::new_deposit(
-                account.id.clone(),
-                account.cash_asset_id(),
-                date,
-                amount,
-                note,
-            )?;
-            Ok(account.apply_deposit(tx)?)
-        }
-        RecordingOp::Withdrawal { date, amount, note } => {
-            let tx = Transaction::new_withdrawal(
-                account.id.clone(),
-                account.cash_asset_id(),
-                date,
-                amount,
-                note,
-            )?;
-            Ok(account.apply_cash_debit(tx)?)
-        }
-        RecordingOp::Dividend {
-            asset_id,
-            date,
-            amount,
-            exchange_rate,
-            note,
-        } => {
-            let tx = Transaction::new_dividend(
-                account.id.clone(),
-                asset_id,
-                date,
-                amount,
-                exchange_rate,
-                note,
-            )?;
-            Ok(account.apply_dividend(tx)?)
-        }
-        RecordingOp::FreeShares {
-            asset_id,
-            date,
-            quantity,
-            note,
-        } => {
-            let tx = Transaction::free_shares(account.id.clone(), asset_id, date, quantity, note)?;
-            account.apply_free_shares(tx).map_err(to_holding_tx_error)
-        }
-        RecordingOp::Split {
-            asset_id,
-            date,
-            factor,
-            note,
-        } => {
-            let tx = Transaction::split(account.id.clone(), asset_id, date, factor, note)?;
-            account.apply_split(tx).map_err(to_holding_tx_error)
-        }
-        RecordingOp::WriteOff {
-            asset_id,
-            date,
-            quantity,
-            reason,
-            note,
-        } => {
-            let tx =
-                Transaction::write_off(account.id.clone(), asset_id, date, quantity, reason, note)?;
-            account.apply_write_off(tx).map_err(to_holding_tx_error)
-        }
-    }
 }
 
 /// An opening balance applied to `account` in memory (TRX-042, AGT-072).

@@ -83,6 +83,7 @@ fn agt_010_the_program_started_with_mcp_lists_its_tools() {
             "record_sale",
             "record_deposit",
             "record_withdrawal",
+            "record_account_fee",
             "record_dividend",
             "record_split",
             "record_free_shares",
