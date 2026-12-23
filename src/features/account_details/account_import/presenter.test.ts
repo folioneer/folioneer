@@ -124,6 +124,11 @@ describe("OPERATION_TYPE_LABELS", () => {
       "account_import.type_deposit_or_withdrawal",
     );
   });
+
+  // #1331 / IMP-022 — and the account fee, with its own.
+  it("labels the account fee", () => {
+    expect(OPERATION_TYPE_LABELS.AccountFee).toBe("account_import.type_account_fee");
+  });
 });
 
 // #548 / IMP-020F — a mapper's draft holds what its file holds: neither its identity nor the

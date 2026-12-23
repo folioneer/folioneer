@@ -42,6 +42,16 @@ impl TransactionType {
         matches!(self, Self::Purchase | Self::Sell)
     }
 
+    /// The type this one may have been recorded as: a fee the bank took was a withdrawal
+    /// before Account Fees, and the reverse (IMP-036D).
+    pub fn fee_or_withdrawal_alike(self) -> Option<Self> {
+        match self {
+            Self::Withdrawal => Some(Self::AccountFee),
+            Self::AccountFee => Some(Self::Withdrawal),
+            _ => None,
+        }
+    }
+
     /// Whether this is a transfer's side (TRF entity).
     pub fn is_transfer(self) -> bool {
         matches!(self, Self::TransferIn | Self::TransferOut)

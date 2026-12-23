@@ -58,6 +58,7 @@ export const OPERATION_TYPE_LABELS: Record<OperationType, string> = {
   Deposit: "account_import.type_deposit",
   Withdrawal: "account_import.type_withdrawal",
   DepositOrWithdrawal: "account_import.type_deposit_or_withdrawal",
+  AccountFee: "account_import.type_account_fee",
   TradeTax: "account_import.type_trade_tax",
   NotImported: "account_import.type_not_imported",
 };

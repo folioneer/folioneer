@@ -94,7 +94,7 @@ journals offering neither edit nor deletion. No form offers an archived account.
 ## account-import-preview
 
 - Mocks: #504 `504/` (the preview, the same file again).
-- Rules: IMP-036B, IMP-051B, IMP-065, IMP-066, IMP-068.
+- Rules: IMP-036B, IMP-036D, IMP-051B, IMP-065, IMP-066, IMP-068.
 
 ## account-import-create-asset
 

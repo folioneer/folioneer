@@ -1222,6 +1222,7 @@
     "type_deposit": "Dépôt",
     "type_withdrawal": "Retrait",
     "type_deposit_or_withdrawal": "Dépôt ou retrait, selon le signe du montant",
+    "type_account_fee": "Frais de compte",
     "type_trade_tax": "Taxe sur la transaction",
     "type_not_imported": "Non importé",
     "provider_label": "Fournisseur",

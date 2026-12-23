@@ -1,4 +1,4 @@
-//! Which rows of an imported file the account already holds (IMP-036 to IMP-036C).
+//! Which rows of an imported file the account already holds (IMP-036 to IMP-036D).
 
 use crate::shared::domain::iso_date::iso_text;
 use std::collections::HashMap;
@@ -23,8 +23,9 @@ pub(super) struct AlreadyHeld {
 }
 
 /// IMP-036C — what the account already holds for each of the file's steps, each transaction
-/// matched once: the same transactions first, whatever the step's place, then the sides of
-/// the cash transfers for the deposits and withdrawals left.
+/// matched once: the same transactions first, whatever the step's place, then a fee the
+/// withdrawal it is, or a withdrawal the fee, then the sides of the cash transfers for the
+/// deposits and withdrawals left.
 pub(super) fn already_held(account: &Account, steps: &[RecordingStep]) -> Vec<Option<AlreadyHeld>> {
     let cash_asset_id = account.cash_asset_id();
     let mut recorded = RecordedTransactions::of(account);
@@ -38,8 +39,36 @@ pub(super) fn already_held(account: &Account, steps: &[RecordingStep]) -> Vec<Op
                 })
         })
         .collect();
+    match_fees_and_withdrawals(steps, &cash_asset_id, &mut recorded, &mut held);
     match_transfer_sides(account, steps, &mut held);
     held
+}
+
+/// IMP-036D — gives the steps left in `held` the withdrawal a fee was recorded as, or the fee
+/// a withdrawal was.
+fn match_fees_and_withdrawals(
+    steps: &[RecordingStep],
+    cash_asset_id: &str,
+    recorded: &mut RecordedTransactions,
+    held: &mut [Option<AlreadyHeld>],
+) {
+    for (step, slot) in steps.iter().zip(held).filter(|(_, slot)| slot.is_none()) {
+        let taken = recorded_key(&step.op, cash_asset_id).is_some_and(|key| {
+            key.transaction_type
+                .fee_or_withdrawal_alike()
+                .is_some_and(|alike| {
+                    recorded.take(RecordedKey {
+                        transaction_type: alike,
+                        ..key
+                    })
+                })
+        });
+        if taken {
+            *slot = Some(AlreadyHeld {
+                transfer_date: None,
+            });
+        }
+    }
 }
 
 /// A step and a cash transfer's side that may be one, ordered as IMP-036C takes them: the
@@ -187,6 +216,9 @@ fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
         RecordingOp::Deposit { date, amount, .. } => cash(TransactionType::Deposit, *date, *amount),
         RecordingOp::Withdrawal { date, amount, .. } => {
             cash(TransactionType::Withdrawal, *date, *amount)
+        }
+        RecordingOp::AccountFee { date, amount, .. } => {
+            cash(TransactionType::AccountFee, *date, *amount)
         }
         RecordingOp::Dividend {
             asset_id,
