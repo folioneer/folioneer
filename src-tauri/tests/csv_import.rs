@@ -423,6 +423,7 @@ async fn acme_gone_to_an_archived_account(ctx: &Ctx) -> String {
             day("2024-01-02"),
             units,
             micro(500),
+            1_000_000,
         )
         .await
         .expect("opening balance");
@@ -550,6 +551,7 @@ async fn imp_035a_a_sale_is_not_rejected_for_the_purchase_it_funds() {
             day("2024-01-02"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(500),
+            1_000_000,
         )
         .await
         .expect("opening balance");

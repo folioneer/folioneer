@@ -338,7 +338,7 @@ async fn exp_032_the_json_file_holds_every_table() {
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
     assert_eq!(value["format"], "folioneer-export");
-    assert_eq!(value["version"], 8);
+    assert_eq!(value["version"], 9);
     assert_eq!(value["accounts"].as_array().map(Vec::len), Some(2));
     assert_eq!(value["transactions"].as_array().map(Vec::len), Some(8));
     let deposit = &value["transactions"][0];
@@ -456,6 +456,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
         day("2024-01-03"),
         from_surface(micro(10)),
         micro(1_000),
+        Some(1_000_000),
     )
     .await
     .expect("opening balance");
@@ -690,7 +691,7 @@ async fn exp_031_an_account_s_holder_is_exported_in_both_formats() {
         .expect("exported");
     let written = read(Path::new(&json.written_to));
     let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
-    assert_eq!(value["version"], 8);
+    assert_eq!(value["version"], 9);
     assert_eq!(value["accounts"][0]["name"], "Joint");
     assert_eq!(value["accounts"][0]["holder"], "Alice, Bob");
     assert_eq!(value["accounts"][1]["holder"], serde_json::Value::Null);
@@ -750,6 +751,71 @@ async fn exp_031_an_archived_account_says_so_in_both_formats() {
     assert_eq!(ends, [true, false]);
 }
 
+// EXP-031 / FXR-043 — an opening balance's rate is exported; one kept without a rate between
+// two currencies has none.
+#[tokio::test]
+async fn exp_031_an_opening_balance_is_exported_with_its_rate() {
+    let p = portfolio().await;
+    let broker = account(&p, "Broker").await;
+    let local = asset(&p, "Local", "LOC", "FR0000120073").await;
+    let ardent = p
+        .assets
+        .create_asset(CreateAssetDTO {
+            kind: None,
+            name: "Ardent".to_string(),
+            reference: "ARD".to_string(),
+            isin: None,
+            class: AssetClass::Stocks,
+            currency: "USD".to_string(),
+            risk_level: 3,
+            category_id: SYSTEM_CATEGORY_ID.to_string(),
+            exchange: None,
+            interest_bearing: false,
+        })
+        .await
+        .expect("asset")
+        .id;
+    for (held, date, rate) in [
+        (&ardent, "2024-01-01", 900_000),
+        (&ardent, "2024-01-02", micro(1)),
+        (&local, "2024-01-03", micro(1)),
+    ] {
+        p.accounts
+            .open_holding(
+                &broker,
+                held.clone(),
+                day(date),
+                from_surface(micro(10)),
+                micro(800),
+                rate,
+            )
+            .await
+            .expect("opened");
+    }
+    let out = tempfile::tempdir().expect("folder");
+    let report = p.export.export(ExportFormat::Json, out.path()).await;
+    let written = read(Path::new(&report.expect("exported").written_to));
+    let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
+    let mut rates: Vec<(&str, &serde_json::Value)> = value["transactions"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| (row["date"].as_str().expect("date"), &row["exchange_rate"]))
+        .collect();
+    rates.sort_by_key(|(date, _)| *date);
+    let rates: Vec<&serde_json::Value> = rates.into_iter().map(|(_, rate)| rate).collect();
+    assert_eq!(
+        rates,
+        ["0.9", "null", "1"]
+            .map(|rate| match rate {
+                "null" => serde_json::Value::Null,
+                given => given.into(),
+            })
+            .iter()
+            .collect::<Vec<_>>()
+    );
+}
+
 // EXP-027 / EXP-033 — every recorded exchange rate is in the export, by its currencies then
 // date, with its source.
 #[tokio::test]
@@ -773,7 +839,7 @@ async fn exp_027_the_exchange_rates_are_exported() {
         .expect("exported");
     let value: serde_json::Value =
         serde_json::from_str(&read(Path::new(&report.written_to))).expect("JSON");
-    assert_eq!(value["version"], 8);
+    assert_eq!(value["version"], 9);
     let rates: Vec<(String, String, String, String)> = value["rates"]
         .as_array()
         .expect("rates")

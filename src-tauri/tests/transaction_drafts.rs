@@ -48,7 +48,14 @@ async fn desk(entries: &[(&str, i64, i64)]) -> Desk {
         if units > 0 {
             let cost = units * price / M;
             checks
-                .open_holding(&account, asset.clone(), date, from_surface(units), cost)
+                .open_holding(
+                    &account,
+                    asset.clone(),
+                    date,
+                    from_surface(units),
+                    cost,
+                    Some(1_000_000),
+                )
                 .await
                 .expect("opening");
         } else {
@@ -397,6 +404,7 @@ fn opening_balance(total_cost: Option<i64>) -> OpeningBalanceDraft {
         date: "2024-06-01".into(),
         quantity: 1_000_000,
         total_cost,
+        exchange_rate: None,
     }
 }
 
@@ -416,12 +424,14 @@ fn opening_code(result: Result<OpeningBalancePreview, TransactionDraftError>) ->
 #[tokio::test]
 async fn trx_066_an_opening_balance_draft_flags_a_zero_cost() {
     let uc = desk(&[]).await.checks;
-    let check =
-        |draft: OpeningBalanceDraft| opening_code(uc.validate_opening_balance_draft(&draft));
+    let check = |draft: OpeningBalanceDraft| {
+        let uc = &uc;
+        async move { opening_code(uc.validate_opening_balance_draft(&draft).await) }
+    };
 
-    assert_eq!(check(opening_balance(Some(5_000_000))), "ok");
-    assert_eq!(check(opening_balance(Some(0))), "zero-cost");
-    assert_eq!(check(opening_balance(None)), "TotalCostMissing");
+    assert_eq!(check(opening_balance(Some(5_000_000))).await, "ok");
+    assert_eq!(check(opening_balance(Some(0))).await, "zero-cost");
+    assert_eq!(check(opening_balance(None)).await, "TotalCostMissing");
 }
 
 // TRX-066 — fields not filled come first, in form order; then the rejections recording
@@ -432,39 +442,49 @@ async fn trx_066_an_opening_balance_draft_reports_its_first_problem() {
     let check = |edit: &dyn Fn(&mut OpeningBalanceDraft)| {
         let mut draft = opening_balance(Some(5_000_000));
         edit(&mut draft);
-        opening_code(uc.validate_opening_balance_draft(&draft))
+        let uc = &uc;
+        async move { opening_code(uc.validate_opening_balance_draft(&draft).await) }
     };
 
-    assert_eq!(check(&|d| d.account_id.clear()), "AccountMissing");
-    assert_eq!(check(&|d| d.asset_id = " ".into()), "AssetMissing");
-    assert_eq!(check(&|d| d.date.clear()), "DateMissing");
+    assert_eq!(check(&|d| d.account_id.clear()).await, "AccountMissing");
+    assert_eq!(check(&|d| d.asset_id = " ".into()).await, "AssetMissing");
+    assert_eq!(check(&|d| d.date.clear()).await, "DateMissing");
     assert_eq!(
-        check(&|d| d.asset_id = system_cash_asset_id("EUR")),
+        check(&|d| d.asset_id = system_cash_asset_id("EUR")).await,
         "OpeningBalanceOnCashAsset"
     );
-    assert_eq!(check(&|d| d.quantity = 0), "QuantityNotPositive");
-    assert_eq!(check(&|d| d.total_cost = Some(-1)), "InvalidTotalCost");
-    assert_eq!(check(&|d| d.date = "2999-01-01".into()), "DateInFuture");
+    assert_eq!(check(&|d| d.quantity = 0).await, "QuantityNotPositive");
+    assert_eq!(
+        check(&|d| d.total_cost = Some(-1)).await,
+        "InvalidTotalCost"
+    );
+    assert_eq!(
+        check(&|d| d.date = "2999-01-01".into()).await,
+        "DateInFuture"
+    );
     assert_eq!(
         check(&|d| {
             d.quantity = 0;
             d.total_cost = Some(-1);
             d.date = "2999-01-01".into();
-        }),
+        })
+        .await,
         "QuantityNotPositive"
     );
     assert_eq!(
         check(&|d| {
             d.asset_id = system_cash_asset_id("EUR");
             d.quantity = 0;
-        }),
+        })
+        .await,
         "OpeningBalanceOnCashAsset"
     );
     assert_eq!(
         check(&|d| {
             d.total_cost = Some(-1);
             d.date = "2999-01-01".into();
-        }),
+        })
+        .await,
         "InvalidTotalCost"
     );
 }
@@ -485,7 +505,7 @@ async fn div_022a_a_dividend_draft_within_one_currency_takes_a_rate_of_one() {
     };
     assert_eq!(
         code(desk(&[]).await.check(dividend(1_085_000)).await),
-        "DividendRateNotOne"
+        "ExchangeRateNotOne"
     );
     assert_eq!(code(desk(&[]).await.check(dividend(M)).await), "ok");
 }

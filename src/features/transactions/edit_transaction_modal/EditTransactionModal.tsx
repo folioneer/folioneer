@@ -74,7 +74,6 @@ export function EditTransactionModal({
   const selectedAccount = accounts.find((a) => a.id === transaction.account_id);
   // FRA-030 — a Fraction's rate (one) and fees (none) are not typed.
   const showExchangeRate =
-    !isOpeningBalance &&
     !isFraction &&
     (selectedAsset && selectedAccount ? selectedAsset.currency !== selectedAccount.currency : true);
 
@@ -163,7 +162,7 @@ export function EditTransactionModal({
                 id={isOpeningBalance ? "edit-trx-total-cost" : "edit-trx-unit-price"}
                 label={
                   isOpeningBalance
-                    ? t("open_balance.form_total_cost_label")
+                    ? `${t("open_balance.form_total_cost_label")}${selectedAccount ? ` (${selectedAccount.currency})` : ""}`
                     : `${t("transaction.form_unit_price_label")}${selectedAsset ? ` (${selectedAsset.currency})` : ""}`
                 }
                 value={formData.unitPrice}
@@ -184,16 +183,31 @@ export function EditTransactionModal({
             />
           )}
 
-          {/* Exchange Rate — hidden for OpeningBalance (TRX-051) */}
+          {/* TRX-014 / TRX-051 — an opening balance's rate is required and never changes its cost */}
           {showExchangeRate && (
-            <CalcField
-              id="edit-trx-exchange-rate"
-              label={t("transaction.form_exchange_rate_label")}
-              value={formData.exchangeRate}
-              onValueChange={(v) => handleChange("exchangeRate", v)}
-              placeholder={t("transaction.form_exchange_rate_placeholder")}
-              error={messageText(t, fieldErrors.exchangeRate)}
-            />
+            <div className="flex flex-col gap-1">
+              <CalcField
+                id="edit-trx-exchange-rate"
+                label={
+                  isOpeningBalance
+                    ? t("open_balance.form_rate_label", {
+                        from: selectedAsset?.currency ?? "",
+                        to: selectedAccount?.currency ?? "",
+                      })
+                    : t("transaction.form_exchange_rate_label")
+                }
+                value={formData.exchangeRate}
+                onValueChange={(v) => handleChange("exchangeRate", v)}
+                placeholder={t("transaction.form_exchange_rate_placeholder")}
+                required={isOpeningBalance}
+                error={messageText(t, fieldErrors.exchangeRate)}
+              />
+              {isOpeningBalance && (
+                <span className="text-xs text-m3-on-surface-variant">
+                  {t("open_balance.form_rate_use")}
+                </span>
+              )}
+            </div>
           )}
 
           {/* Fees + Total Amount (fees hidden for OpeningBalance — TRX-051) */}
@@ -233,7 +247,7 @@ export function EditTransactionModal({
             </div>
           )}
 
-          {/* Note — not shown for OpeningBalance (TRX-043) */}
+          {/* Note — not shown for OpeningBalance (TRX-042) */}
           {!isOpeningBalance && (
             <TextareaField
               id="edit-trx-note"

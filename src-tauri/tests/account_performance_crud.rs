@@ -269,6 +269,7 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
             day("2019-01-02"),
             folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
             0,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -336,19 +337,17 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
         "annualized yield must be suppressed with the since-inception denominator"
     );
 
-    // Correct the opening balance to its entry-date market value. TRX-051: the
-    // edit form sends total_cost / quantity as the unit price; the domain
-    // recomputes the total from it and ignores a typed total on this type.
+    // Correct the opening balance to its entry-date market value (TRX-051).
     ctx.account_service
         .correct_transaction(
             &account.id,
             &opening.id,
             day("2019-01-02"),
             folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
-            100_000_000,
+            0,
             1_000_000,
             0,
-            None,
+            Some(1_000_000_000),
             None,
         )
         .await
@@ -424,6 +423,7 @@ async fn prf_022a_an_unpriced_holding_is_worth_its_cost() {
             day("2023-03-01"),
             one,
             13_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();

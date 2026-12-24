@@ -91,10 +91,18 @@ impl AccountService {
         date: Date,
         quantity: i64,
         total_cost: i64,
+        exchange_rate: i64,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "open_holding");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = apply_opening(&mut account, asset_id, date, quantity, total_cost)?;
+        let tx = apply_opening(
+            &mut account,
+            asset_id,
+            date,
+            quantity,
+            total_cost,
+            exchange_rate,
+        )?;
         // TRF-025 — a backdated opening balance re-costs the transfers out it precedes.
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
@@ -110,10 +118,18 @@ impl AccountService {
         date: Date,
         quantity: i64,
         total_cost: i64,
+        exchange_rate: i64,
     ) -> Result<RecordingPreview, AccountError> {
         let mut account = self.loaded_to_write(account_id).await?;
         let before = account.transactions.clone();
-        let transaction = apply_opening(&mut account, asset_id, date, quantity, total_cost)?;
+        let transaction = apply_opening(
+            &mut account,
+            asset_id,
+            date,
+            quantity,
+            total_cost,
+            exchange_rate,
+        )?;
         follow_and_check(&*self.account_repo, &mut [&mut account]).await?;
         Ok(RecordingPreview {
             transaction,
@@ -130,9 +146,10 @@ fn apply_opening(
     date: Date,
     quantity: i64,
     total_cost: i64,
+    exchange_rate: i64,
 ) -> Result<Transaction, AccountError> {
     account
-        .open_holding(asset_id, date, quantity, total_cost)
+        .open_holding(asset_id, date, quantity, total_cost, exchange_rate)
         .map_err(to_holding_tx_error)
         .cloned()
 }

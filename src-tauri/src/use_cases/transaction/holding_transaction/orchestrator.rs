@@ -9,8 +9,8 @@ use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
 use crate::use_cases::shared::name_lookup::{self, find_by_name, NameLookupError, NamedTarget};
 use crate::use_cases::transaction::shared::{
-    ensure_cash_for, ensure_corrected_dividend_rate, ensure_held_asset, ensure_sellable,
-    seed_cash_for, HeldAsset, TransactionDraftError, TransactionDraftTask,
+    corrected_exchange_rate, ensure_cash_for, ensure_held_asset, ensure_sellable, seed_cash_for,
+    HeldAsset, TransactionDraftError, TransactionDraftTask,
 };
 use jiff::civil::Date;
 use std::sync::Arc;
@@ -296,13 +296,13 @@ impl HoldingTransactionUseCase {
         date: Date,
         quantity: i64,
         unit_price: i64,
-        exchange_rate: i64,
+        exchange_rate: Option<i64>,
         fees: i64,
         total_amount: Option<i64>,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         self.account_service.ensure_not_archived(account_id).await?;
-        ensure_corrected_dividend_rate(
+        let exchange_rate = corrected_exchange_rate(
             &self.account_service,
             &*self.asset_service,
             transaction_id,

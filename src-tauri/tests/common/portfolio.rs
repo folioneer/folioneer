@@ -92,6 +92,7 @@ impl Portfolio {
                 date.parse().expect("a date written YYYY-MM-DD"),
                 from_surface(units * 1_000_000),
                 units * price * 1_000_000,
+                1_000_000,
             )
             .await
             .expect("opening balance");

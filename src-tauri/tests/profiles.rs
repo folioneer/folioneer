@@ -285,6 +285,7 @@ async fn pfl_033_no_transfer_across_profiles() {
             day("2024-01-02"),
             from_surface(micro(10)),
             micro(100),
+            Some(1_000_000),
         )
         .await
         .expect("opening balance");
@@ -587,6 +588,7 @@ async fn pfl_050_the_newest_price_date_reads_the_profile_in_use() {
             day("2024-01-02"),
             from_surface(micro(1)),
             micro(10),
+            Some(1_000_000),
         ))
         .await
         .expect("opening balance");

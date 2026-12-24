@@ -200,7 +200,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
     let refused = |result: Result<(), DividendError>| {
         matches!(
             result,
-            Err(DividendError::Account(AccountError::DividendRateNotOne))
+            Err(DividendError::Account(AccountError::ExchangeRateNotOne))
         )
     };
 

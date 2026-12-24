@@ -7,12 +7,13 @@ mod cost_basis;
 /// What differs by country, one file per country (ADR-025).
 pub mod country;
 mod fraction;
+/// The rate a transaction gives the holdings of its pair (FXR-038).
+mod given_rate;
 mod holding;
 mod holding_note;
 mod journal;
 mod period_window;
 mod profile_source;
-mod purchase_rate;
 mod recording;
 mod replay_order;
 mod share_exchange;

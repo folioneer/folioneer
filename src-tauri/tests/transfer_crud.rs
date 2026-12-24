@@ -719,7 +719,7 @@ async fn trf_031_a_part_is_not_corrected_alone() {
             out.date,
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -782,7 +782,7 @@ async fn trf_025_the_receiving_cost_follows_the_sending_cost() {
             purchase.date,
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(60),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -882,6 +882,7 @@ async fn trf_025_a_backdated_opening_balance_recosts_the_transfer() {
             day("2024-01-05"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(1_500),
+            Some(1_000_000),
         )
         .await
         .unwrap();
@@ -1770,7 +1771,7 @@ async fn trf_074_a_cash_transfer_is_corrected_by_its_own_correction() {
             out.date,
             micro(1),
             micro(1),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,

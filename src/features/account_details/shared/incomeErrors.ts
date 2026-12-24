@@ -38,7 +38,7 @@ export function dividendErrorToI18n(err: DividendError): I18nMessage {
     // DIV-022 / DIV-022A — an amount that converts to nothing in the account's currency, and
     // a rate other than one between the same currency.
     case "TotalAmountNotPositive":
-    case "DividendRateNotOne":
+    case "ExchangeRateNotOne":
       return { key: `error.${err.code}` };
     // DIV-021 / TRX-020 — a dividend's quantity is its amount: past a trillion, either code
     // says the figure is too large.

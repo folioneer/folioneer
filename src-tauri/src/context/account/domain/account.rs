@@ -25,6 +25,8 @@ use uuid::Uuid;
 mod archiving;
 /// The account's cash line and what moves it (CSH).
 mod cash;
+/// What an account already held, entered as an opening balance (TRX-042 to TRX-066).
+mod opening_balance;
 /// What a management fee takes from a holding, and what an interest adds to it (FEE, INT).
 mod percentage;
 /// The sides of transfers: placed, removed and re-costed (TRF).
@@ -32,15 +34,8 @@ mod transfers;
 
 pub use archiving::TransferEnd;
 pub use cash::{CashRuling, DayDebit};
+pub use opening_balance::OpeningBalanceNotice;
 pub use percentage::{InterestAmount, ManagementFeeRemoval, Percentage};
-
-/// What the user should know about an opening balance that can be recorded (TRX-066).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OpeningBalanceNotice {
-    /// TRX-065 — its total cost is 0: it declares no net invested amount, so the account's
-    /// lifetime performance may not be computed (PRF-087) or may be overstated.
-    pub zero_cost: bool,
-}
 
 /// A single change produced by an aggregate operation, applied atomically by the repository.
 #[derive(Debug, Clone)]
@@ -968,15 +963,12 @@ impl Account {
                     unit_price,
                     Self::compute_sell_total(quantity, unit_price, exchange_rate, fees),
                 ),
-                // TRX-051 — the typed total cost is stored verbatim and the unit
+                // TRX-051 — the total cost, typed or kept, is stored verbatim and the unit
                 // price derived by the TRX-047 rule, as at creation.
-                (TransactionType::OpeningBalance, Some(total)) => {
+                (TransactionType::OpeningBalance, total) => {
+                    let total = total.unwrap_or(existing.total_amount);
                     Self::derive_opening_balance_from_total(total, quantity)?
                 }
-                (TransactionType::OpeningBalance, None) => (
-                    unit_price,
-                    Self::compute_opening_balance_total(quantity, unit_price),
-                ),
                 // CSH-022 / CSH-032 / AFE-030: cash transactions carry total_amount == quantity (no fees, no FX).
                 (
                     TransactionType::Deposit
@@ -1232,61 +1224,6 @@ impl Account {
         self.replay_cash_holding()?;
 
         Ok(())
-    }
-
-    /// Seeds a holding directly from a quantity and total cost, without full transaction history
-    /// (TRX-042, TRX-047, TRX-048).
-    ///
-    /// `total_amount = total_cost` (direct). `unit_price = floor(total_cost * QUANTITY_UNIT / quantity)`.
-    /// `fees = 0`, `exchange_rate = 1_000_000`. TRX-026 formula does not apply.
-    /// OpeningBalance rows participate in VWAP identically to Purchase (TRX-048).
-    /// The cash line cannot be seeded via an opening balance (CSH-061); initial
-    /// cash is recorded via a Deposit instead.
-    pub fn open_holding(
-        &mut self,
-        asset_id: String,
-        date: Date,
-        quantity: i64,
-        total_cost: i64,
-    ) -> Result<&Transaction> {
-        Self::preview_opening_balance(&asset_id, date, quantity, total_cost)?;
-        let (unit_price, total_cost) =
-            Self::derive_opening_balance_from_total(total_cost, quantity)?;
-        let tx = Transaction::new(
-            self.id.clone(),
-            asset_id.clone(),
-            TransactionType::OpeningBalance,
-            date,
-            quantity,
-            unit_price,
-            1_000_000, // exchange_rate = 1.0 (TRX-047)
-            0,         // fees = 0 (TRX-047)
-            total_cost,
-            None, // no note (TRX-043)
-            None, // realized_pnl not applicable
-        )?;
-        self.transactions.push(tx);
-        let tx_ref = self
-            .transactions
-            .last()
-            .ok_or_else(|| anyhow!("BUG: tx list empty after push in account {}", self.id))?;
-
-        let pair_txs: Vec<&Transaction> = self
-            .transactions
-            .iter()
-            .filter(|t| t.asset_id == asset_id)
-            .collect();
-        let (holding, _) = self.recalculate_holding(&asset_id, &pair_txs)?;
-
-        self.pending_changes
-            .push(AccountChange::TransactionInserted(tx_ref.clone()));
-        self.pending_changes
-            .push(AccountChange::HoldingUpserted(holding.clone()));
-        self.upsert_holding_in_memory(holding);
-
-        self.transactions
-            .last()
-            .ok_or_else(|| anyhow!("BUG: tx list empty after push in account {}", self.id))
     }
 
     /// What `back_to` needs to undo the recording of new transactions, which leaves the
@@ -2626,46 +2563,26 @@ impl Account {
         Ok(())
     }
 
-    /// DIV-022A — a dividend of an asset in `asset_currency` takes a rate of one when the
-    /// account shares that currency: any other rate is refused, never replaced.
-    pub fn ensure_dividend_rate(
+    /// TRX-014 / TRX-015 / DIV-022A — the rate a transaction of an asset in `asset_currency`
+    /// is recorded at, from the one `given`: between two currencies, none is refused; in the
+    /// account's own, none is one, and any other is refused, never replaced.
+    pub fn exchange_rate_for(
         &self,
         asset_currency: &str,
-        exchange_rate: i64,
-    ) -> StdResult<(), AccountError> {
-        const RATE_OF_ONE: i64 = 1_000_000;
-        if self.currency == asset_currency && exchange_rate != RATE_OF_ONE {
-            return Err(AccountError::DividendRateNotOne);
+        given: Option<i64>,
+    ) -> StdResult<i64, AccountError> {
+        use super::share_exchange::RATE_OF_ONE;
+        match given {
+            Some(rate) if rate != RATE_OF_ONE && self.currency == asset_currency => {
+                Err(AccountError::ExchangeRateNotOne)
+            }
+            Some(rate) => Ok(rate),
+            None if self.currency == asset_currency => Ok(RATE_OF_ONE),
+            None => Err(AccountError::ExchangeRateMissing {
+                from_currency: asset_currency.to_string(),
+                to_currency: self.currency.clone(),
+            }),
         }
-        Ok(())
-    }
-
-    /// TRX-066 — an opening balance checked as recording it would be, nothing written
-    /// (CSH-061, TRX-044, TRX-045, TRX-046). Returns what the user should know about it.
-    pub fn preview_opening_balance(
-        asset_id: &str,
-        date: Date,
-        quantity: i64,
-        total_cost: i64,
-    ) -> StdResult<OpeningBalanceNotice, AccountError> {
-        // CSH-061 — the cash line is never seeded via an opening balance; a
-        // cash-line OpeningBalance would count as a typed-cost flow in the
-        // performance bridge while contributing nothing to end value.
-        if crate::core::cash::is_cash_asset(asset_id) {
-            return Err(AccountError::OpeningBalanceOnCashAsset);
-        }
-        Transaction::ensure_quantity(quantity)?;
-        // TRX-045 — a zero-cost position is valid (e.g. a mined / gifted /
-        // airdropped asset seeded as a starting position); only a negative
-        // total cost is rejected.
-        let (unit_price, _) = Self::derive_opening_balance_from_total(total_cost, quantity)?;
-        // TRX-020 — the draft refuses what recording would: a figure past the limit.
-        Transaction::ensure_amount(total_cost)?;
-        Transaction::ensure_amount(unit_price)?;
-        Transaction::validate_date(date)?;
-        Ok(OpeningBalanceNotice {
-            zero_cost: total_cost == 0,
-        })
     }
 
     /// DIV-040 — a dividend's total in account currency: its amount at the exchange rate,
@@ -2873,37 +2790,6 @@ impl Account {
             exchange_rate,
         )?;
         Ok((unit_price, total))
-    }
-
-    /// TRX-047 — an opening balance's unit price from its total cost:
-    /// `floor(total_cost × QUANTITY_UNIT / quantity)`; a negative total cost (TRX-045) and a
-    /// non-positive quantity (TRX-044) are rejected.
-    /// Returns `(unit_price, total_cost)`.
-    fn derive_opening_balance_from_total(
-        total_cost: i64,
-        quantity: i64,
-    ) -> StdResult<(i64, i64), AccountError> {
-        if quantity <= 0 {
-            return Err(AccountError::QuantityNotPositive);
-        }
-        if total_cost < 0 {
-            return Err(AccountError::InvalidTotalCost);
-        }
-        // Saturated, never wrapped: a unit price past the limit is refused (TRX-020).
-        Ok((
-            crate::shared::domain::amount::saturate(
-                total_cost as i128 * QUANTITY_UNIT / quantity as i128,
-            ),
-            total_cost,
-        ))
-    }
-
-    /// Computes total_amount for an OpeningBalance correction (TRX-051).
-    /// Formula: floor(qty × unit_price / QUANTITY_UNIT) — no exchange_rate factor.
-    fn compute_opening_balance_total(quantity: i64, unit_price: i64) -> i64 {
-        crate::shared::domain::amount::saturate(
-            quantity as i128 * unit_price as i128 / QUANTITY_UNIT,
-        )
     }
 
     /// SPL-062 — what a split of `factor` on `date` would make of an asset's position:

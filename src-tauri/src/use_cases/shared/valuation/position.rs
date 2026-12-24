@@ -157,13 +157,40 @@ pub(crate) fn position_held_as_of(
     Account::quantity_held_as_of(asset_transactions, asset_id, from_chrono(as_of)) > 0
 }
 
+/// PRF-022 / PRF-022A — what one unit of a holding is worth in the account's currency as
+/// of `date`: the asset's carry-forward recorded price, converted at `rate` when the asset
+/// is in another currency; where no price is recorded on or before `date`, or no usable rate
+/// converts it (FXR-034), the holding's average cost on that date, under the account's
+/// `method`. None when nothing is held then.
+pub(crate) fn unit_value_as_of(
+    priced: &PricedAsset,
+    transactions: &[Transaction],
+    asset_id: &str,
+    account_currency: &str,
+    method: CostBasisMethod,
+    rate: Option<i64>,
+    date: NaiveDate,
+) -> Option<i128> {
+    let price = priced.price_as_of(date).map(|price| price as i128);
+    let converted = if priced.currency == account_currency {
+        price
+    } else {
+        price.zip(rate).map(|(price, rate)| at_rate(price, rate))
+    };
+    if converted.is_some() {
+        return converted;
+    }
+    let held =
+        Account::reconstruct_holding_as_of(transactions, asset_id, from_chrono(date), method);
+    (held.quantity > 0).then_some(held.average_price as i128)
+}
+
 /// PRF-082 — market value of ONE asset's position as of `period_end`, in
 /// account-currency micros: the quantity reconstructed from the asset's
 /// transaction replay (PRF-021) valued at the carry-forward price (PRF-022) and
 /// the FX rate at `period_end` (FXR-042), or at its cost with no recorded price
-/// (PRF-022A). Contributes 0 when the position is not held, when a recorded price has
-/// no usable rate as of the date (FXR-034), or when the scoped asset is the Cash class —
-/// mirroring the priced-holding path of `end_value_as_of`, which never values the cash
+/// (PRF-022A) or no usable rate as of the date (FXR-034). Contributes 0 when the position
+/// is not held, or when the scoped asset is the Cash class — mirroring the priced-holding path of `end_value_as_of`, which never values the cash
 /// line as a holding.
 pub(crate) fn holding_end_value_as_of(
     asset_transactions: &[Transaction],

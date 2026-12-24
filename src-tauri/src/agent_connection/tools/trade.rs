@@ -27,6 +27,7 @@ fn opening(arguments: &Value) -> Result<TradeAsked, Refusal> {
     Ok(TradeAsked::Open {
         target: target(arguments)?,
         total_cost: amount(arguments, "total_cost")?,
+        rate: figure(arguments, "rate")?,
     })
 }
 

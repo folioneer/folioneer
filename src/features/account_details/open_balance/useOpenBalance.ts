@@ -25,6 +25,8 @@ export interface OpenBalanceFormData {
   date: string;
   quantity: string;
   totalCost: string;
+  /** Asked only when the asset is not in the account's currency (TRX-014). */
+  exchangeRate: string;
 }
 
 export function useOpenBalance({ accountId, assetId, onSubmitSuccess }: UseOpenBalanceProps) {
@@ -37,13 +39,14 @@ export function useOpenBalance({ accountId, assetId, onSubmitSuccess }: UseOpenB
     date: todayIso(),
     quantity: "",
     totalCost: "",
+    exchangeRate: "",
   }));
   const [error, setError] = useState<I18nMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // TRX-066 — the core checks the draft each time it changes: saving is enabled once the
   // latest draft checks clean, and the core says whether a zero cost calls for the warning
-  // (TRX-065). A total cost not typed yet is sent as none, never as 0.
+  // (TRX-065). A total cost or a rate not typed is sent as none, never as 0.
   const draft = useMemo<OpeningBalanceDraft>(
     () => ({
       account_id: formData.accountId,
@@ -51,6 +54,8 @@ export function useOpenBalance({ accountId, assetId, onSubmitSuccess }: UseOpenB
       date: formData.date,
       quantity: decimalToQuantity(formData.quantity),
       total_cost: formData.totalCost.trim() === "" ? null : decimalToMicro(formData.totalCost),
+      exchange_rate:
+        formData.exchangeRate.trim() === "" ? null : decimalToMicro(formData.exchangeRate),
     }),
     [formData],
   );
@@ -77,11 +82,17 @@ export function useOpenBalance({ accountId, assetId, onSubmitSuccess }: UseOpenB
 
   const handleChange = useCallback(
     (field: keyof OpenBalanceFormData, value: string) => {
-      setFormData((prev) => ({ ...prev, [field]: value }));
+      setFormData((prev) => ({
+        ...prev,
+        // TRX-015 — a rate belongs to the asset it was typed for.
+        ...(field === "assetId" ? { exchangeRate: "" } : {}),
+        [field]: value,
+      }));
       const typed: Partial<Record<keyof OpenBalanceFormData, DraftField>> = {
         date: "date",
         quantity: "quantity",
         totalCost: "totalCost",
+        exchangeRate: "exchangeRate",
       };
       const draftField = typed[field];
       if (draftField) touch(draftField);
@@ -101,6 +112,7 @@ export function useOpenBalance({ accountId, assetId, onSubmitSuccess }: UseOpenB
           date: formData.date,
           quantity: draft.quantity,
           total_cost: draft.total_cost ?? 0,
+          exchange_rate: draft.exchange_rate,
         });
         if (result.status === "ok") {
           showSnackbar(t("open_balance.success_created"), "success");

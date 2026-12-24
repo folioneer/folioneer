@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, Asset, Transaction } from "@/bindings";
 import { useAppStore } from "@/lib/store";
@@ -31,8 +31,8 @@ vi.mock("./useEditTransactionModal", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, vars?: { account?: string; currency?: string }) =>
-      vars?.account ? `${key} ${vars.account} ${vars.currency}` : key,
+    t: (key: string, vars?: Record<string, string>) =>
+      vars ? [key, ...Object.values(vars)].join(" ") : key,
     i18n: { language: "en" },
   }),
 }));
@@ -103,6 +103,26 @@ describe("EditTransactionModal", () => {
       expect(container.querySelector("select, [role=combobox], input#edit-trx-asset")).toBeNull();
     },
   );
+
+  // TRX-S7 / TRX-051 — an opening balance is corrected with its rate, named by both currencies,
+  // and its cost in the account's; in the account's currency no rate is asked.
+  it("asks for the rate of an opening balance in another currency only", () => {
+    const opening = { ...FAKE_TX, transaction_type: "OpeningBalance" as const };
+    const props = { isOpen: true, onClose: () => {}, transaction: opening };
+    const { unmount } = render(<EditTransactionModal {...props} />);
+    expect(
+      screen.getByLabelText(/open_balance\.form_total_cost_label \(EUR\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/open_balance\.form_rate_label USD EUR/)).toBeRequired();
+    expect(screen.getByText("open_balance.form_rate_use")).toBeInTheDocument();
+    unmount();
+
+    useAppStore.setState({
+      accounts: [{ id: "account-1", name: "My Account", currency: "USD" }] as Account[],
+    });
+    render(<EditTransactionModal {...props} />);
+    expect(document.getElementById("edit-trx-exchange-rate")).toBeNull();
+  });
 
   // FRA-030 — a Fraction's rate and fees are not typed: neither is asked, and its cash is the
   // total it was corrected by.

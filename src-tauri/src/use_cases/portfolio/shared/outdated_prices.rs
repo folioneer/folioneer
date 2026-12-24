@@ -31,9 +31,9 @@ pub struct OutdatedHoldingPrice {
     pub asset_name: String,
     /// The account's currency, `value`'s.
     pub currency: String,
-    /// The holding's value in the account's currency (micro-units); none when no usable rate
-    /// converts it (FXR-034).
-    pub value: Option<i64>,
+    /// The holding's value in the account's currency (micro-units); its cost when no usable
+    /// rate converts it (FXR-034).
+    pub value: i64,
     /// The observation date of the asset's latest price (`YYYY-MM-DD`).
     #[specta(type = String)]
     pub price_date: Date,
@@ -112,8 +112,12 @@ impl SummaryReader {
                 asset_name: asset.name,
                 currency: account.currency.clone(),
                 // PMV-023 — the price converted first, then the quantity: the account's value.
-                value: rate
-                    .map(|rate| worth(holding.quantity, convert_at_rate(latest.price, rate))),
+                value: worth(
+                    holding.quantity,
+                    rate.map_or(holding.average_price, |rate| {
+                        convert_at_rate(latest.price, rate)
+                    }),
+                ),
                 price_date,
             });
         }

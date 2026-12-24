@@ -16,6 +16,7 @@ pub(super) fn record_opening_balance() -> ToolDefinition {
                 "asset": { "type": "string", "description": "The asset's name, reference or ISIN, or REFERENCE@EXCHANGE when a reference is shared." },
                 "quantity": { "type": ["string", "number"], "description": "How many units were held." },
                 "total_cost": { "type": ["string", "number"], "description": "What they cost in all, in the account's currency." },
+                "rate": { "type": ["string", "number"], "description": "Exchange rate from the asset's currency to the account's, needed when they differ. It values the holding and never changes its cost." },
                 "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." }
             },
             "required": ["account", "asset", "quantity", "total_cost"],

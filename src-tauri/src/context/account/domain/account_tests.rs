@@ -556,6 +556,7 @@ fn the_opening_balance_draft_refuses_a_price_past_the_limit() {
         day("2024-01-01"),
         1,
         crate::shared::domain::amount::LARGEST_AMOUNT,
+        1_000_000,
     )
     .unwrap_err();
     assert!(matches!(err, AccountError::AmountOutOfRange), "{err:?}");
@@ -1515,7 +1516,13 @@ fn cancel_transaction_removes_holding_when_last() {
 fn open_holding_rejects_zero_quantity() {
     let mut acc = cash_seeded_account();
     let err = acc
-        .open_holding("asset-1".to_string(), day("2024-01-01"), 0, micro(100))
+        .open_holding(
+            "asset-1".to_string(),
+            day("2024-01-01"),
+            0,
+            micro(100),
+            1_000_000,
+        )
         .unwrap_err();
     // Check via error message — AccountError::QuantityNotPositive message:
     // "Quantity must be strictly positive"
@@ -1535,6 +1542,7 @@ fn open_holding_rejects_negative_quantity() {
             day("2024-01-01"),
             from_surface(-micro(1)),
             micro(100),
+            1_000_000,
         )
         .unwrap_err();
     assert!(
@@ -1554,6 +1562,7 @@ fn open_holding_allows_zero_total_cost() {
             day("2024-01-01"),
             from_surface(micro(1)),
             0,
+            1_000_000,
         )
         .expect("zero-cost opening balance is valid");
     assert_eq!(tx.total_amount, 0, "zero-cost position has total_amount 0");
@@ -1570,6 +1579,7 @@ fn open_holding_rejects_negative_total_cost() {
             day("2024-01-01"),
             from_surface(micro(1)),
             -micro(1),
+            1_000_000,
         )
         .unwrap_err();
     // AccountError is in scope via `use super::*` once implemented
@@ -1587,7 +1597,13 @@ fn open_holding_rejects_cash_line() {
     let mut acc = cash_seeded_account();
     let cash_asset_id = acc.cash_asset_id();
     let err = acc
-        .open_holding(cash_asset_id, day("2024-01-01"), micro(1), micro(100))
+        .open_holding(
+            cash_asset_id,
+            day("2024-01-01"),
+            micro(1),
+            micro(100),
+            1_000_000,
+        )
         .unwrap_err();
     assert!(
         err.downcast_ref::<AccountError>()
@@ -1607,6 +1623,7 @@ fn open_holding_rejects_future_date() {
             day("2099-12-31"),
             from_surface(micro(1)),
             micro(100),
+            1_000_000,
         )
         .unwrap_err();
     // AccountError::DateInFuture message: "Transaction date cannot be in the future"
@@ -1626,6 +1643,7 @@ fn open_holding_rejects_date_too_old() {
             day("1899-12-31"),
             from_surface(micro(1)),
             micro(100),
+            1_000_000,
         )
         .unwrap_err();
     // AccountError::DateTooOld message: "Transaction date cannot be before 1900-01-01"
@@ -1646,6 +1664,7 @@ fn open_holding_sets_total_amount_equal_to_total_cost() {
             day("2024-01-01"),
             from_surface(micro(2)),
             total_cost,
+            1_000_000,
         )
         .unwrap();
     assert_eq!(
@@ -1664,27 +1683,10 @@ fn open_holding_sets_fees_to_zero() {
             day("2024-01-01"),
             from_surface(micro(2)),
             micro(500),
+            1_000_000,
         )
         .unwrap();
     assert_eq!(tx.fees, 0, "fees must be 0 for OpeningBalance");
-}
-
-// TRX-047 — open_holding sets exchange_rate = 1_000_000
-#[test]
-fn open_holding_sets_exchange_rate_to_one() {
-    let mut acc = cash_seeded_account();
-    let tx = acc
-        .open_holding(
-            "asset-1".to_string(),
-            day("2024-01-01"),
-            from_surface(micro(2)),
-            micro(500),
-        )
-        .unwrap();
-    assert_eq!(
-        tx.exchange_rate, 1_000_000,
-        "exchange_rate must be 1.0 (1_000_000 micro)"
-    );
 }
 
 // TRX-047 — open_holding computes unit_price = floor(total_cost * MICRO / quantity)
@@ -1701,6 +1703,7 @@ fn open_holding_computes_unit_price_as_floor_of_cost_over_qty() {
             day("2024-01-01"),
             from_surface(quantity),
             total_cost,
+            1_000_000,
         )
         .unwrap();
     let expected_unit_price = (total_cost as i128 * 1_000_000 / quantity as i128) as i64;
@@ -1720,6 +1723,7 @@ fn open_holding_sets_transaction_type_to_opening_balance() {
             day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
+            1_000_000,
         )
         .unwrap();
     assert_eq!(tx.transaction_type, TransactionType::OpeningBalance);
@@ -1737,6 +1741,7 @@ fn open_holding_participates_in_vwap_identically_to_purchase() {
         day("2024-01-01"),
         from_surface(micro(2)),
         micro(200),
+        1_000_000,
     )
     .unwrap();
     // Purchase: 2 units @ 100 each → total = 200
@@ -1780,6 +1785,7 @@ fn open_holding_allows_multiple_for_same_pair() {
             day("2023-01-01"),
             from_surface(micro(1)),
             micro(100),
+            1_000_000,
         )
         .cloned();
     let r2 = acc
@@ -1788,6 +1794,7 @@ fn open_holding_allows_multiple_for_same_pair() {
             day("2023-06-01"),
             from_surface(micro(2)),
             micro(200),
+            1_000_000,
         )
         .cloned();
     assert!(r1.is_ok(), "first open_holding must succeed");
@@ -1804,8 +1811,6 @@ fn open_holding_allows_multiple_for_same_pair() {
     );
 }
 
-// TRX-051 (backend) — correct_transaction on an OpeningBalance row recomputes
-// total_amount = quantity * unit_price / QUANTITY_UNIT (not TRX-026 purchase formula)
 // TRX-051 / DEBT-033 — an opening balance corrected with its typed total cost stores
 // that total verbatim and derives the unit price by the TRX-047 rule.
 #[test]
@@ -1817,6 +1822,7 @@ fn trx_051_opening_balance_correction_keeps_the_typed_total_and_derives_the_unit
             day("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
+            1_000_000,
         )
         .unwrap()
         .clone();
@@ -1848,6 +1854,7 @@ fn trx_051_opening_balance_correction_rejects_a_negative_total() {
             day("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
+            1_000_000,
         )
         .unwrap()
         .clone();
@@ -1880,63 +1887,56 @@ fn trx_051_opening_balance_correction_rejects_a_negative_total() {
     );
 }
 
+// TRX-051 — a correction with no total cost keeps the recorded one, whatever unit price is
+// sent, and the rate given values the holding without changing it.
 #[test]
-fn correct_transaction_on_opening_balance_recomputes_total_from_qty_and_price() {
+fn trx_051_opening_balance_correction_keeps_the_cost_whatever_the_price_and_the_rate() {
     let mut acc = cash_seeded_account();
-    // Create an opening balance: 2 units, total_cost = 200 → unit_price = 100_000_000
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
             day("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
+            800_000,
         )
         .unwrap()
         .clone();
 
-    // Correct it: change quantity to 3, keep unit_price from original (100_000_000 micro = 100)
-    // For OpeningBalance correction: total_amount = floor(3_000_000 * 100_000_000 / 1_000_000)
-    //   = 300_000_000 (300.0)
-    // NOT the TRX-026 purchase formula with exchange_rate
     let corrected = acc
         .correct_transaction(
             &tx.id,
             day("2024-01-01"),
-            from_surface(micro(3)), // new quantity
-            tx.unit_price,          // keep same unit_price
-            1_000_000,              // exchange_rate (must be 1 for OpeningBalance)
-            0,                      // fees (must be 0 for OpeningBalance)
-            None,                   // total_amount (typed-total mode unused here)
+            from_surface(micro(4)),
+            micro(75),
+            900_000,
+            0,
+            None,
             None,
         )
         .unwrap();
 
-    // total_amount should be floor(qty * unit_price / QUANTITY_UNIT) — not using exchange_rate
-    let expected = (micro(3) as i128 * tx.unit_price as i128 / 1_000_000) as i64;
-    assert_eq!(
-        corrected.total_amount, expected,
-        "corrected OpeningBalance total_amount must use qty*unit_price/QUANTITY_UNIT formula"
-    );
+    assert_eq!(corrected.total_amount, micro(200));
+    assert_eq!(corrected.unit_price, micro(50));
+    assert_eq!(corrected.exchange_rate, 900_000);
 }
 
-// TRX-047 — open_holding does NOT apply TRX-026 formula (no exchange_rate factor)
+// TRX-047 — the rate given is kept, and TRX-026 does not apply: it never changes the cost.
 #[test]
-fn open_holding_total_amount_ignores_exchange_rate() {
+fn trx_047_the_rate_of_an_opening_balance_leaves_its_cost() {
     let mut acc = cash_seeded_account();
-    // total_cost = 1_000_000 (1.0 unit), quantity = 1_000_000 (1.0)
-    // TRX-026 would multiply by exchange_rate — but open_holding must not
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
             day("2024-01-01"),
-            from_surface(micro(1)),
-            micro(1),
+            from_surface(micro(2)),
+            micro(200),
+            900_000,
         )
         .unwrap();
-    // total_amount must be exactly total_cost — regardless of any implied exchange_rate
-    assert_eq!(tx.total_amount, micro(1));
-    // exchange_rate is always 1_000_000 (1.0) per TRX-047
-    assert_eq!(tx.exchange_rate, 1_000_000);
+    assert_eq!(tx.exchange_rate, 900_000);
+    assert_eq!(tx.total_amount, micro(200));
+    assert_eq!(tx.unit_price, micro(100));
 }
 
 // SEL-026 — cancel_transaction retains holding at qty=0 when other transactions remain
@@ -2518,6 +2518,7 @@ fn csh_050_sell_credits_cash_and_lazy_creates_holding() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     assert_eq!(acc.cash_holding_quantity(), 0, "no cash before the sell");
@@ -2610,6 +2611,7 @@ fn csh_082_a_days_sale_funds_a_purchase_entered_before_it() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     let deposit = acc
@@ -2750,6 +2752,7 @@ fn csh_051_sell_delete_replays_cash_holding() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     let sell_tx = acc
@@ -2868,6 +2871,7 @@ fn div_023_apply_dividend_credits_cash_and_lazy_creates_holding() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     assert_eq!(
@@ -2904,6 +2908,7 @@ fn div_024_apply_dividend_leaves_paying_asset_holding_unchanged() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     let holding_before = acc
@@ -2953,6 +2958,7 @@ fn div_023_apply_dividend_queues_correct_pending_changes() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     acc.pending_changes.clear(); // isolate from open_holding changes
@@ -3003,6 +3009,7 @@ fn div_023_replay_with_mixed_transactions_including_dividend() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     acc.record_deposit(day("2024-03-01"), micro(500), None)
@@ -3044,6 +3051,7 @@ fn div_041_cancel_dividend_rejects_when_replay_would_overdraw() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     // Deposit 100, dividend 50 → cash = 150; then withdraw 120.
@@ -3086,6 +3094,7 @@ fn div_040_a_dividend_already_before_any_holding_is_judged_on_its_new_date() {
             day("2024-03-01"),
             from_surface(micro(10)),
             micro(1_000),
+            1_000_000,
         )
         .unwrap()
         .id
@@ -3140,6 +3149,7 @@ fn div_040_correct_dividend_recomputes_total_and_cash() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     let div_tx = Transaction::new_dividend(
@@ -3195,6 +3205,7 @@ fn div_022_a_correction_to_an_amount_that_converts_to_nothing_is_refused() {
         day("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
+        1_000_000,
     )
     .unwrap();
     let div_tx = Transaction::new_dividend(
@@ -4432,4 +4443,42 @@ fn apply_cash_debit_rolls_back_when_replay_overdraws_backdated() {
         changes_before,
         "rolled-back pending_change must not be kept"
     );
+}
+
+// TRX-014 / TRX-015 — the rate a transaction is recorded at, by the asset's currency.
+#[test]
+fn trx_014_the_rate_is_needed_between_two_currencies_and_one_within() {
+    let acc = base_account();
+    assert!(matches!(
+        acc.exchange_rate_for("USD", None),
+        Err(AccountError::ExchangeRateMissing { from_currency, to_currency })
+            if from_currency == "USD" && to_currency == "EUR"
+    ));
+    for (currency, given, recorded) in [
+        ("USD", Some(900_000), 900_000),
+        ("EUR", None, 1_000_000),
+        ("EUR", Some(1_000_000), 1_000_000),
+    ] {
+        let rate = acc.exchange_rate_for(currency, given).unwrap();
+        assert_eq!(rate, recorded, "{currency} {given:?}");
+    }
+    assert!(matches!(
+        acc.exchange_rate_for("EUR", Some(900_000)),
+        Err(AccountError::ExchangeRateNotOne)
+    ));
+}
+
+// TRX-047 / TRX-020 — an opening balance's rate is positive and within the limit of an amount.
+#[test]
+fn trx_047_an_opening_rate_out_of_bounds_is_refused() {
+    let at =
+        |rate| Account::ensure_opening_figures("asset-1", from_surface(micro(2)), micro(200), rate);
+    assert!(at(900_000).is_ok());
+    for rate in [0, -1] {
+        assert!(matches!(
+            at(rate),
+            Err(AccountError::ExchangeRateNotPositive)
+        ));
+    }
+    assert!(matches!(at(i64::MAX), Err(AccountError::AmountOutOfRange)));
 }

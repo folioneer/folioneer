@@ -120,6 +120,7 @@ describe("useOpenBalance", () => {
       date: "2024-01-15",
       quantity: "5",
       total_cost: null,
+      exchange_rate: null,
     });
     expect(result.current.isFormValid).toBe(false);
     expect(result.current.zeroCostWarning).toBe(false);
@@ -175,13 +176,55 @@ describe("useOpenBalance", () => {
 
   // ── Validation ────────────────────────────────────────────────────────────
 
-  // TRX-043 — OpeningBalance form has no fees, no exchange_rate, no unit_price
-  // (verified by hook exposing only date, quantity, totalCost in formData)
-  it("formData does not contain fees, exchangeRate, or unitPrice fields (TRX-043)", () => {
+  // TRX-014 / TRX-066 — a rate not typed goes to the core as none: its answer holds saving and
+  // says what to enter; typed, the rate is recorded.
+  it("asks for the missing rate, then records the one typed (TRX-S4)", async () => {
+    mockValidateDraft.mockImplementation(async (draft: OpeningBalanceDraft) =>
+      draft.exchange_rate === null
+        ? {
+            status: "error",
+            error: { code: "ExchangeRateMissing", from_currency: "USD", to_currency: "EUR" },
+          }
+        : { status: "ok", data: { zero_cost: false } },
+    );
+    mockOpenHolding.mockResolvedValue({ status: "ok", data: makeTransaction() });
     const { result } = renderHook(() => useOpenBalance(BASE_PROPS));
-    expect(result.current.formData).not.toHaveProperty("fees");
-    expect(result.current.formData).not.toHaveProperty("exchangeRate");
-    expect(result.current.formData).not.toHaveProperty("unitPrice");
+    await act(async () => {
+      result.current.handleChange("quantity", "10");
+      result.current.handleChange("totalCost", "1000");
+    });
+    expect(result.current.isFormValid).toBe(false);
+    expect(result.current.problemHint).toEqual({ key: "transaction.hint_enter_exchange_rate" });
+
+    await act(async () => {
+      result.current.handleChange("exchangeRate", "0.9");
+    });
+    expect(result.current.isFormValid).toBe(true);
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+    expect(mockOpenHolding).toHaveBeenCalledWith(
+      expect.objectContaining({ total_cost: 1_000_000_000, exchange_rate: 900_000 }),
+    );
+
+    await act(async () => {
+      result.current.handleChange("exchangeRate", "");
+    });
+    expect(result.current.fieldErrors.exchangeRate).toEqual({
+      key: "error.ExchangeRateMissing",
+      vars: { from: "USD", to: "EUR" },
+    });
+  });
+
+  // TRX-015 — the rate typed belongs to the asset it was typed for.
+  it("forgets the rate when another asset is chosen", async () => {
+    const { result } = renderHook(() => useOpenBalance({ ...BASE_PROPS, assetId: "" }));
+    await act(async () => {
+      result.current.handleChange("assetId", "asset-usd");
+      result.current.handleChange("exchangeRate", "0.9");
+      result.current.handleChange("assetId", "asset-eur");
+    });
+    expect(result.current.formData.exchangeRate).toBe("");
   });
 
   // isFormValid true when date, quantity > 0, and totalCost > 0 are set

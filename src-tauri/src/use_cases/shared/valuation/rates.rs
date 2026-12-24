@@ -14,7 +14,7 @@ use crate::use_cases::shared::usable_rate::UsableRates;
 /// FX conversion rates pre-resolved per `(asset_currency, valuation_date)` in
 /// account-currency micros (FXR-038/042). Only foreign pairs with a usable rate
 /// on or before the date appear; a missing entry means "no usable rate" → the
-/// holding contributes 0 (FXR-034). Pre-resolved up front because the per-period
+/// holding contributes its cost (FXR-034). Pre-resolved up front because the per-period
 /// valuation runs in a synchronous loop.
 pub(crate) type RateMap = HashMap<(String, NaiveDate), i64>;
 

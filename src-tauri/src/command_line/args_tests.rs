@@ -38,6 +38,7 @@ fn cli_010_reads_an_opening_balance() {
                 quantity: 10 * crate::shared::domain::quantity::QUANTITY_UNIT as i64,
             },
             total_cost: 4_950_500_000,
+            rate: None,
         }
     );
 }

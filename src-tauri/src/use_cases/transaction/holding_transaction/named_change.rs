@@ -34,8 +34,8 @@ pub struct CorrectionFields {
     pub quantity: i64,
     /// The unit price (micro-units).
     pub unit_price: i64,
-    /// The exchange rate (micro-units).
-    pub exchange_rate: i64,
+    /// The exchange rate given (micro-units); `None` keeps the recorded one (TRX-051).
+    pub exchange_rate: Option<i64>,
     /// The fees (micro-units).
     pub fees: i64,
     /// A total kept as typed; `None` lets it follow the unit price.
@@ -65,7 +65,7 @@ fn changes_taken(kind: TransactionType) -> &'static [&'static str] {
         }
         // FRA-030 — a Fraction takes neither fees nor a rate.
         TransactionType::Fraction => &["quantity", "price", "total"],
-        TransactionType::OpeningBalance => &["quantity", "total"],
+        TransactionType::OpeningBalance => &["quantity", "total", "rate"],
         TransactionType::Deposit | TransactionType::Withdrawal | TransactionType::AccountFee => {
             &["amount"]
         }
@@ -170,7 +170,7 @@ pub(super) fn change_fields(
         date: c.date.unwrap_or(stored.date),
         quantity,
         unit_price,
-        exchange_rate: c.rate.unwrap_or(stored.exchange_rate),
+        exchange_rate: c.rate,
         fees: c.fees.unwrap_or(stored.fees),
         total,
         note: c.note.clone().or_else(|| stored.note.clone()),

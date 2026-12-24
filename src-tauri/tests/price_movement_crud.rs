@@ -153,6 +153,7 @@ where
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");

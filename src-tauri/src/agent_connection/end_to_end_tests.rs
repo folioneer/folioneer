@@ -1044,7 +1044,7 @@ pub(super) struct Workbench {
     pub(super) tools: AgentTools,
     pub(super) connections: Arc<AgentConnections>,
     pub(super) accounts: Arc<crate::context::account::AccountService>,
-    assets: Arc<crate::context::asset::AssetService>,
+    pub(super) assets: Arc<crate::context::asset::AssetService>,
     pub(super) recorder:
         crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase,
     /// The window's transfer, which the owner's answer to a replacement records through.
@@ -1390,7 +1390,7 @@ async fn agt_060_a_session_records_cash_and_a_dividend() {
     )
     .await
     .expect_err("one currency, a rate of 0.5");
-    assert_eq!(inconsistent.code, "DividendRateNotOne");
+    assert_eq!(inconsistent.code, "ExchangeRateNotOne");
     let dividend = call(
         "record_dividend",
         json!({ "account": "PEA", "asset": "cw8", "amount": "10", "date": "2019-06-01" }),
@@ -1496,7 +1496,7 @@ async fn agt_060_a_session_records_cash_and_a_dividend() {
     )
     .await
     .expect_err("one currency, a rate of 0.5");
-    assert_eq!(off_par.code, "DividendRateNotOne");
+    assert_eq!(off_par.code, "ExchangeRateNotOne");
     // AGT-073 — the preview of that correction is refused as the correction is.
     let previewed_off_par = call(
         "preview_recording",
@@ -1504,7 +1504,7 @@ async fn agt_060_a_session_records_cash_and_a_dividend() {
     )
     .await
     .expect_err("previewed as the correction would refuse it");
-    assert_eq!(previewed_off_par.code, "DividendRateNotOne");
+    assert_eq!(previewed_off_par.code, "ExchangeRateNotOne");
     let at_par = call(
         "correct_recording",
         json!({ "transaction": recorded_id(&dividend), "rate": 1 }),
@@ -5553,6 +5553,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
         TradeAsked::Open {
             target: target("2026-01-05", 10 * M),
             total_cost: 4_000 * M,
+            rate: None,
         },
         day("2026-10-14"),
     )
@@ -5641,7 +5642,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
             sold.date,
             7 * M,
             sold.unit_price,
-            sold.exchange_rate,
+            Some(sold.exchange_rate),
             sold.fees,
             None,
             None,
@@ -6567,6 +6568,7 @@ async fn agt_087_a_change_is_refused_before_asking() {
         TradeAsked::Open {
             target: target("2026-01-05", 10 * M),
             total_cost: 4_000 * M,
+            rate: None,
         },
         day("2026-10-17"),
     )
@@ -6763,7 +6765,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
             deposit.date,
             4_800 * M,
             deposit.unit_price,
-            deposit.exchange_rate,
+            Some(deposit.exchange_rate),
             deposit.fees,
             None,
             None,
@@ -6800,7 +6802,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
             deposit.date,
             4_800 * M,
             deposit.unit_price,
-            deposit.exchange_rate,
+            Some(deposit.exchange_rate),
             deposit.fees,
             None,
             Some("typed meanwhile".to_string()),
@@ -6938,6 +6940,7 @@ async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
                 quantity: 10 * 100 * M,
             },
             total_cost: 4_000 * M,
+            rate: None,
         },
         day("2026-10-17"),
     )
@@ -7415,6 +7418,7 @@ async fn agt_072_the_cash_of_an_account_built_from_opening_balances_is_previewed
                 quantity: 10 * 100 * M,
             },
             total_cost: 100 * M,
+            rate: None,
         },
         day("2026-10-17"),
     )
@@ -8776,7 +8780,7 @@ async fn agt_087_a_change_to_a_rate_other_than_one_within_one_currency_is_refuse
     .await
     .expect("refused before asking")
     .expect_err("one currency, a rate of 0.5");
-    assert_eq!(refused.code, "DividendRateNotOne");
+    assert_eq!(refused.code, "ExchangeRateNotOne");
 }
 
 // AGT-091 — a refusal replaces nothing; a yes on four that changed since the owner was shown

@@ -241,7 +241,7 @@ async fn afe_s3_a_wrong_amount() {
             fee.date,
             micro(48),
             fee.unit_price,
-            fee.exchange_rate,
+            Some(fee.exchange_rate),
             0,
             None,
             fee.note.clone(),
@@ -270,7 +270,7 @@ async fn afe_030_the_date_and_the_note_are_corrected_and_the_cash_judged() {
             day("2024-11-04"),
             amount,
             fee.unit_price,
-            fee.exchange_rate,
+            Some(fee.exchange_rate),
             0,
             None,
             Some("Account keeping".to_string()),
@@ -436,7 +436,7 @@ async fn afe_s7_the_fee_in_the_export() {
 
     let written = std::fs::read_to_string(report.written_to).expect("the file");
     let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
-    assert_eq!(value["version"], 8);
+    assert_eq!(value["version"], 9);
     let fee = &value["transactions"][1];
     assert_eq!(fee["type"], "AccountFee");
     assert_eq!(fee["total_amount"], "48");

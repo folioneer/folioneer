@@ -25,7 +25,8 @@ vi.mock("@/ui/components/field/ComboboxField", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, vars?: { from?: string; to?: string }) =>
+      vars?.from ? `${key} ${vars.from} ${vars.to}` : key,
     i18n: { language: "en" },
   }),
 }));
@@ -44,6 +45,7 @@ const makeHookReturn = (overrides: Record<string, unknown> = {}) => ({
     date: TODAY,
     quantity: "",
     totalCost: "",
+    exchangeRate: "",
   },
   error: null,
   isSubmitting: false,
@@ -80,6 +82,13 @@ describe("OpenBalanceModal", () => {
           currency: "USD",
         },
         {
+          id: "asset-local",
+          name: "Local",
+          class: "Stocks",
+          is_archived: false,
+          currency: "EUR",
+        },
+        {
           id: "system-cash-eur",
           name: "Cash EUR",
           class: "Cash",
@@ -102,44 +111,37 @@ describe("OpenBalanceModal", () => {
     expect(itemIds).not.toContain("system-cash-eur");
   });
 
-  // ── Form fields present (TRX-043: no fees, no exchange_rate, no unit_price) ─
-
-  // TRX-043 — date field is present
-  it("renders a date field (TRX-043)", () => {
+  // TRX-042 — the date, the quantity and the total cost, in the account's currency.
+  it("asks for the date, the quantity and the total cost in the account's currency", () => {
     render(<OpenBalanceModal {...BASE_PROPS} />);
-    // The date field should be present — either by label text or role
-    expect(
-      screen.getByLabelText(/transaction\.form_date_label/i) ||
-        screen.getByRole("textbox", { name: /date/i }) ||
-        screen.getByDisplayValue(TODAY),
-    ).toBeTruthy();
-  });
-
-  // TRX-043 — quantity field is present
-  it("renders a quantity field (TRX-043)", () => {
-    render(<OpenBalanceModal {...BASE_PROPS} />);
+    expect(screen.getByLabelText(/transaction\.form_date_label/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/transaction\.form_quantity_label/i)).toBeInTheDocument();
-  });
-
-  // TRX-043 — total_cost field is present (not unit_price)
-  it("renders a total_cost field and NOT a unit_price field (TRX-043)", () => {
-    render(<OpenBalanceModal {...BASE_PROPS} />);
-    // total_cost should exist
-    expect(screen.getByLabelText(/open_balance\.form_total_cost_label/i)).toBeInTheDocument();
-  });
-
-  // TRX-043 — no fees field
-  it("does NOT render a fees field (TRX-043)", () => {
-    render(<OpenBalanceModal {...BASE_PROPS} />);
+    expect(
+      screen.getByLabelText(/open_balance\.form_total_cost_label \(EUR\)/),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText(/transaction\.form_fees_label/i)).not.toBeInTheDocument();
   });
 
-  // TRX-043 — no exchange_rate field
-  it("does NOT render an exchange rate field (TRX-043)", () => {
+  const chosen = (assetId: string) =>
+    makeHookReturn({ formData: { ...makeHookReturn().formData, assetId } });
+
+  // TRX-S4 / TRX-014 — between two currencies the rate is asked, named by both.
+  it("asks for the exchange rate of an asset in another currency", async () => {
+    const handleChange = vi.fn();
+    mockUseOpenBalance.mockReturnValue({ ...chosen("asset-stock-1"), handleChange });
     render(<OpenBalanceModal {...BASE_PROPS} />);
-    expect(
-      screen.queryByLabelText(/transaction\.form_exchange_rate_label/i),
-    ).not.toBeInTheDocument();
+    const rate = screen.getByLabelText(/open_balance\.form_rate_label USD EUR/);
+    expect(rate).toBeRequired();
+    expect(screen.getByText("open_balance.form_rate_use")).toBeInTheDocument();
+    await userEvent.type(rate, "2");
+    expect(handleChange).toHaveBeenCalledWith("exchangeRate", "2");
+  });
+
+  // TRX-S5 / TRX-015 — in the account's currency, or before an asset is chosen, no rate is asked.
+  it.each(["asset-local", ""])("asks for no rate for the asset '%s'", (assetId) => {
+    mockUseOpenBalance.mockReturnValue(chosen(assetId));
+    render(<OpenBalanceModal {...BASE_PROPS} />);
+    expect(document.getElementById("ob-exchange-rate")).toBeNull();
   });
 
   // ── Account and asset names shown (read-only context) ────────────────────

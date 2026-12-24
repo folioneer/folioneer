@@ -970,6 +970,7 @@ async fn prf_022a_an_unpriced_holding_shows_its_cost_as_value_and_no_price() {
             day("2023-03-01"),
             crate::shared::domain::quantity::from_surface(2_000_000),
             26_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -980,7 +981,7 @@ async fn prf_022a_an_unpriced_holding_shows_its_cost_as_value_and_no_price() {
     for as_of in [None, Some(day("2024-06-30"))] {
         let resp = uc.get_account_details(&account.id, as_of).await.unwrap();
         let holding = &resp.holdings[0];
-        assert_eq!(holding.market_value, Some(26_000_000_000));
+        assert_eq!(holding.market_value, 26_000_000_000);
         assert_eq!(holding.current_value, Some(26_000_000_000));
         assert_eq!(resp.total_global_value, 26_000_000_000);
         assert_eq!(holding.current_price, None, "the price shown stays none");
@@ -1037,7 +1038,7 @@ async fn market_value_present_for_priced_same_currency_holding() {
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc.get_account_details(&account.id, None).await.unwrap();
     // 2 units × 110.00 = 220.00 in account currency
-    assert_eq!(resp.holdings[0].market_value, Some(220_000_000));
+    assert_eq!(resp.holdings[0].market_value, 220_000_000);
     assert_eq!(resp.total_global_value, 220_000_000);
 }
 
@@ -1102,6 +1103,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
             day("2024-01-02"),
             from_surface(10_000_000),
             1_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -1180,6 +1182,7 @@ async fn mkt_231_a_holding_lists_its_unrecorded_splits_in_the_live_view_only() {
             day("2020-01-02"),
             from_surface(10_000_000),
             1_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -1350,7 +1353,7 @@ async fn mkt_143_current_value_is_price_times_quantity_in_the_asset_currency() {
 
     let us = resp.holdings.iter().find(|h| h.asset_name == "US").unwrap();
     assert_eq!(us.current_value, Some(220_000_000));
-    assert_eq!(us.market_value, None, "no USD→EUR rate");
+    assert_eq!(us.market_value, 200_000_000, "its cost, no USD→EUR rate");
     // PRF-022A — no recorded price: its cost, the asset being in the account's currency.
     let unpriced = resp.holdings.iter().find(|h| h.asset_name == "NP").unwrap();
     assert_eq!(unpriced.current_value, Some(100_000_000));
@@ -1407,10 +1410,10 @@ async fn acd_052_weight_is_the_holding_share_of_the_global_value() {
     assert_eq!(weight("NP"), Some(20_000_000));
 }
 
-// ACD-052 / PRF-022A — market_value is its cost for a holding with no recorded price,
-// and None for a foreign holding with a price and no usable FX rate (FXR-034)
+// ACD-052 / PRF-022A / FXR-034 — market_value is its cost for a holding with no recorded
+// price, and for a foreign holding with a price and no usable FX rate
 #[tokio::test]
-async fn market_value_at_cost_when_unpriced_and_none_without_a_usable_rate() {
+async fn fxr_034_market_value_is_the_cost_without_a_price_or_a_usable_rate() {
     let pool = make_pool().await;
     let (account_svc, asset_svc) = setup(&pool).await;
     let account = account_svc
@@ -1473,14 +1476,13 @@ async fn market_value_at_cost_when_unpriced_and_none_without_a_usable_rate() {
         AccountDetailsUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let resp = uc.get_account_details(&account.id, None).await.unwrap();
     for holding in &resp.holdings {
-        let expected = (holding.asset_name == "NoPrice").then_some(100_000_000);
         assert_eq!(
-            holding.market_value, expected,
+            holding.market_value, 100_000_000,
             "asset {}",
             holding.asset_name
         );
     }
-    assert_eq!(resp.total_global_value, 100_000_000);
+    assert_eq!(resp.total_global_value, 200_000_000);
 }
 
 // ACD-052 — the Cash Holding's market_value is its balance (already account currency)
@@ -1506,7 +1508,7 @@ async fn market_value_of_cash_holding_is_its_balance() {
         .iter()
         .find(|h| crate::core::cash::is_cash_asset(&h.asset_id))
         .expect("cash holding present");
-    assert_eq!(cash.market_value, Some(100_000_000));
+    assert_eq!(cash.market_value, 100_000_000);
     assert_eq!(resp.total_global_value, 100_000_000);
 }
 
@@ -1788,6 +1790,7 @@ async fn acd_058_capital_brought_in_counts_opening_balances_at_their_cost() {
             day(&iso(today - chrono::Duration::days(30))),
             from_surface(100_000_000),
             50_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -1912,6 +1915,7 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
             day(&iso(today - chrono::Duration::days(30))),
             from_surface(10_000_000),
             1_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -2919,9 +2923,9 @@ async fn foreign_holding_with_rate_computes_converted_pnl_and_global_value() {
 }
 
 // FXR-034 — FOREIGN holding with NO resolvable rate: unrealized_pnl/performance_pct/
-// total_return_pct stay None; market value NOT added to total_global_value.
+// total_return_pct stay None; total_global_value counts its cost.
 #[tokio::test]
-async fn foreign_holding_without_rate_preserves_none_pnl_and_excludes_from_global_value() {
+async fn fxr_034_foreign_holding_without_rate_has_no_pnl_and_counts_at_cost() {
     let pool = make_pool().await;
     let (account_svc, asset_svc) = setup(&pool).await;
 
@@ -2992,8 +2996,8 @@ async fn foreign_holding_without_rate_preserves_none_pnl_and_excludes_from_globa
         holding.total_return_pct
     );
     assert_eq!(
-        resp.total_global_value, 0,
-        "total_global_value must be 0 when no rate for foreign holding"
+        resp.total_global_value, 200_000_000,
+        "total_global_value must count the cost when no rate for foreign holding"
     );
     assert!(
         resp.total_unrealized_pnl.is_none(),
@@ -3282,7 +3286,7 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
         .find(|h| h.asset_name == "Fund")
         .expect("Fund present");
     // Same-currency: market value = 120 × 2 = 240.
-    assert_eq!(fund.market_value, Some(240_000_000));
+    assert_eq!(fund.market_value, 240_000_000);
     assert_eq!(fund.fee_rate_percent_micros, None);
     let cash = resp
         .holdings
@@ -3290,7 +3294,7 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
         .find(|h| is_cash_asset(&h.asset_id))
         .expect("cash row present");
     // Cash market value is its balance: 1000 deposit − 200 buy = 800.
-    assert_eq!(cash.market_value, Some(800_000_000));
+    assert_eq!(cash.market_value, 800_000_000);
     assert_eq!(cash.fee_rate_percent_micros, None);
 }
 
@@ -3687,6 +3691,7 @@ async fn as_of_states_no_return_for_a_position_that_cost_nothing() {
             day("2024-01-01"),
             from_surface(1_000_000),
             0,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -4618,7 +4623,7 @@ async fn period_performance_none_when_no_price_at_window_start() {
         .iter()
         .find(|h| h.asset_id == stock)
         .expect("stock holding present");
-    assert_eq!(holding.market_value, Some(110_000_000));
+    assert_eq!(holding.market_value, 110_000_000);
     assert_eq!(holding.period_performance.one_year, None);
 }
 
@@ -4660,7 +4665,7 @@ async fn period_performance_none_when_no_fx_rate_at_window_start() {
         .iter()
         .find(|h| h.asset_id == stock)
         .expect("stock holding present");
-    assert_eq!(holding.market_value, Some(110_000_000));
+    assert_eq!(holding.market_value, 110_000_000);
     assert_eq!(holding.period_performance.one_year, None);
 }
 

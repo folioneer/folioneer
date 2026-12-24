@@ -59,6 +59,8 @@ pub enum TradeAsked {
         target: Target,
         /// What the position cost in all, in the account's currency (micro-units).
         total_cost: i64,
+        /// Exchange rate (micro-units), as given (TRX-014).
+        rate: Option<i64>,
     },
     /// A purchase.
     Buy(Trade),
@@ -92,25 +94,36 @@ pub async fn record_named_trade(
     let account = found.account;
     // TRX-065 — the core says whether an opening balance calls for the warning.
     let zero_cost = match &asked {
-        TradeAsked::Open { target, total_cost } => uc
+        TradeAsked::Open {
+            target,
+            total_cost,
+            rate,
+        } => uc
             .validate_opening_balance_draft(&OpeningBalanceDraft {
                 account_id: account.id.clone(),
                 asset_id: found.asset_id.clone(),
                 date: iso_text(account.date),
                 quantity: target.quantity,
                 total_cost: Some(*total_cost),
+                exchange_rate: *rate,
             })
+            .await
             .is_ok_and(|preview| preview.zero_cost),
         TradeAsked::Buy(_) | TradeAsked::Sell(_) => false,
     };
     let transaction = match asked {
-        TradeAsked::Open { target, total_cost } => uc
+        TradeAsked::Open {
+            target,
+            total_cost,
+            rate,
+        } => uc
             .open_holding(
                 &account.id,
                 found.asset_id,
                 account.date,
                 target.quantity,
                 total_cost,
+                rate,
             )
             .await
             .map_err(|error| refusal_from_open(&error))?,
@@ -170,13 +183,18 @@ pub async fn preview_named_trade(
         .await?;
     let account = found.account;
     let previewed = match asked {
-        TradeAsked::Open { target, total_cost } => uc
+        TradeAsked::Open {
+            target,
+            total_cost,
+            rate,
+        } => uc
             .preview_opening(
                 &account.id,
                 found.asset_id,
                 account.date,
                 target.quantity,
                 total_cost,
+                rate,
             )
             .await
             .map_err(|error| refusal_from_open(&error))?,

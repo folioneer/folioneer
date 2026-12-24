@@ -503,7 +503,7 @@ async fn acc_s6_a_purchase_whose_shares_went_to_an_archived_account() {
             day("2019-01-03"),
             units(10),
             micro(price),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             note,
@@ -551,7 +551,7 @@ async fn acc_061b_a_cost_that_follows_two_transfers_is_refused() {
             day("2019-01-03"),
             units(10),
             micro(55),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -684,7 +684,9 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ("sale preview", said!(ctx.trade.preview_sell(&old, trade()))),
         (
             "opening balance",
-            said!(ctx.trade.open_holding(&old, nowhere(), never(), 0, 0)),
+            said!(ctx
+                .trade
+                .open_holding(&old, nowhere(), never(), 0, 0, Some(1_000_000))),
         ),
         (
             "dividend",
@@ -752,7 +754,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "correction",
-            said!(uc.correct_transaction(&old, &bought, never(), 0, 0, 0, 0, None, None)),
+            said!(uc.correct_transaction(&old, &bought, never(), 0, 0, Some(0), 0, None, None)),
         ),
         ("removal", said!(uc.cancel_transaction(&old, "no-such-id"))),
         (

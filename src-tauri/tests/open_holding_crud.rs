@@ -73,6 +73,7 @@ async fn open_holding_end_to_end_persists_correct_fields() {
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
             micro(200),
+            1_000_000,
         )
         .await
         .unwrap();
@@ -115,6 +116,7 @@ async fn open_holding_account_not_found_propagates() {
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             micro(100),
+            1_000_000,
         )
         .await
         .unwrap_err();

@@ -130,6 +130,7 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
             "--asset",
             "--quantity",
             "--total-cost",
+            "--rate",
             "--date",
         ],
         "holding buy" | "holding sell" => &[
@@ -240,10 +241,7 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
             asset: options.text("--asset")?,
             date: options.date()?,
             amount: options.amount("--amount")?,
-            rate: options
-                .get("--rate")
-                .map(|_| options.amount("--rate"))
-                .transpose()?,
+            rate: options.rate()?,
             note: options.get("--note").map(str::to_string),
         })),
         _ => None,
@@ -264,6 +262,7 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
         "open" => TradeAsked::Open {
             target,
             total_cost: options.amount("--total-cost")?,
+            rate: options.rate()?,
         },
         _ => {
             let amount = match (options.get("--price"), options.get("--total")) {
@@ -368,6 +367,13 @@ impl Options {
             Some(_) => self.amount(name),
             None => Ok(default),
         }
+    }
+
+    /// TRX-014 — `--rate` as given: the core says when one is missing.
+    fn rate(&self) -> Result<Option<i64>, Reason> {
+        self.get("--rate")
+            .map(|_| self.amount("--rate"))
+            .transpose()
     }
 
     /// CLI-026 — `--kind` as one of the kinds the core lets a user add an asset of, case

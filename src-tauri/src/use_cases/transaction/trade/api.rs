@@ -17,6 +17,7 @@ use tauri::State;
 
 /// Parameters for recording an opening balance for an asset in an account (TRX-042).
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
 pub struct OpenHoldingDTO {
     /// Account where the opening balance is recorded.
     pub account_id: String,
@@ -26,8 +27,11 @@ pub struct OpenHoldingDTO {
     pub date: String,
     /// Quantity as decimal text; strictly positive (TRX-044).
     pub quantity: String,
-    /// Total cost paid in account currency (micro-units); strictly positive (TRX-045).
+    /// Total cost paid in account currency (micro-units); zero or more (TRX-045).
     pub total_cost: i64,
+    /// Exchange rate asset→account currency (micro-units); needed between two currencies
+    /// (TRX-014).
+    pub exchange_rate: Option<i64>,
 }
 
 /// Parameters for recording a purchase of an asset into an account.
@@ -99,6 +103,7 @@ pub async fn open_holding(
         date_entered(&dto.date)?,
         quantity,
         dto.total_cost,
+        dto.exchange_rate,
     )
     .await
     .map(|transaction| TransactionView::from(&transaction))
@@ -205,6 +210,9 @@ pub struct OpeningBalanceDraftDTO {
     pub quantity: String,
     /// Total cost in account currency, in micros; `None` until entered.
     pub total_cost: Option<i64>,
+    /// Exchange rate from the asset's currency to the account's, in micros; `None` until
+    /// entered between two currencies, and in the account's currency.
+    pub exchange_rate: Option<i64>,
 }
 
 /// Checks a transaction draft without writing anything (TRX-062): the unit price and total
@@ -233,5 +241,7 @@ pub async fn validate_opening_balance_draft(
         date: draft.date,
         quantity,
         total_cost: draft.total_cost,
+        exchange_rate: draft.exchange_rate,
     })
+    .await
 }

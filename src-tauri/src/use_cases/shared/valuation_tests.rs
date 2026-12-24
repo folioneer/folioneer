@@ -379,8 +379,8 @@ fn a_foreign_holding_end_value_converts_the_price_at_the_day_rate() {
             CostBasisMethod::default(),
             period_end
         ),
-        0,
-        "no rate that day: no value (FXR-034)"
+        3_000_000,
+        "no rate that day: its cost (FXR-034)"
     );
 }
 
@@ -508,7 +508,11 @@ fn prf_022a_one_unit_is_worth_its_recorded_price_then_its_average_cost() {
         value(&priced, Some(900_000), "2024-06-30"),
         Some(180_000_000)
     );
-    assert_eq!(value(&priced, None, "2024-06-30"), None, "FXR-034");
+    assert_eq!(
+        value(&priced, None, "2024-06-30"),
+        Some(150_000_000),
+        "FXR-034"
+    );
     assert_eq!(value(&priced, None, "2024-04-15"), Some(150_000_000));
 }
 

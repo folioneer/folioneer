@@ -985,6 +985,7 @@ async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
                 day("2020-01-01"),
                 from_surface(micro(100)),
                 micro(5_000),
+                1_000_000,
             )
             .await
             .expect("opening balance");

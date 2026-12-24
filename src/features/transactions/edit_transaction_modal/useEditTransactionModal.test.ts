@@ -93,12 +93,13 @@ const zeroUnitPriceTransaction: Transaction = {
   total_amount: 5 * MICRO,
 };
 
-// TRX-051: 2 units @ total_cost=100 → stored unit_price=50 (computed by backend, TRX-047)
+// TRX-051: 2 units @ total_cost=100, valued at 0.9 → stored unit_price=50 (computed by backend, TRX-047)
 const openingBalanceTransaction: Transaction = {
   ...baseTransaction,
   id: "tx-ob",
   transaction_type: "OpeningBalance",
   unit_price: 50 * MICRO,
+  exchange_rate: 900_000,
   total_amount: 100 * MICRO,
   fees: 0,
   note: null,
@@ -353,7 +354,7 @@ describe("useEditTransactionModal", () => {
   });
 
   // TRX-051 / DEBT-033: submit sends the typed total cost; the backend derives the unit price
-  it("TRX-051: submit sends the typed total cost, zero fees, unit exchange_rate, null note", async () => {
+  it("TRX-051: submit sends the typed total cost and rate, zero fees, null note", async () => {
     mockCorrectTransaction.mockResolvedValue({
       data: { id: "tx-ob" },
       error: null,
@@ -376,7 +377,7 @@ describe("useEditTransactionModal", () => {
       expect.objectContaining({
         total_amount: 100 * MICRO,
         unit_price: 0,
-        exchange_rate: 1 * MICRO,
+        exchange_rate: 900_000,
         fees: 0,
         note: null,
       }),
@@ -510,6 +511,7 @@ describe("useEditTransactionModal", () => {
         date: openingBalanceTransaction.date,
         quantity: openingBalanceTransaction.quantity,
         total_cost: 100 * MICRO,
+        exchange_rate: 900_000,
       });
 
       mockValidateOpening.mockResolvedValue({
@@ -530,6 +532,44 @@ describe("useEditTransactionModal", () => {
         await result.current.handleSubmit(fakeSubmit);
       });
       expect(mockCorrectTransaction).not.toHaveBeenCalled();
+    });
+
+    // TRX-S7 / TRX-051 / FXR-043 — a position kept without its rate opens with none, and says
+    // what to enter; the rate typed is the one saved.
+    it("TRX-S7: a position kept without its rate asks for it", async () => {
+      mockValidateOpening.mockImplementation(async (draft) =>
+        draft.exchange_rate === null
+          ? {
+              status: "error",
+              error: { code: "ExchangeRateMissing", from_currency: "USD", to_currency: "EUR" },
+            }
+          : { status: "ok", data: { zero_cost: false } },
+      );
+      mockCorrectTransaction.mockResolvedValue({ data: { id: "tx-ob" }, error: null });
+      const { result } = renderHook(() =>
+        useEditTransactionModal({
+          referenceOf,
+          transaction: { ...openingBalanceTransaction, exchange_rate: 1 * MICRO },
+        }),
+      );
+      expect(result.current.formData.exchangeRate).toBe("");
+      await waitFor(() =>
+        expect(result.current.problemHint).toEqual({
+          key: "transaction.hint_enter_exchange_rate",
+        }),
+      );
+      expect(result.current.isFormValid).toBe(false);
+
+      act(() => result.current.handleChange("exchangeRate", "0.92"));
+      await waitFor(() => expect(result.current.isFormValid).toBe(true));
+      await act(async () => {
+        await result.current.handleSubmit(fakeSubmit);
+      });
+      expect(mockCorrectTransaction).toHaveBeenCalledWith(
+        "tx-ob",
+        "account-1",
+        expect.objectContaining({ exchange_rate: 920_000, total_amount: 100 * MICRO }),
+      );
     });
 
     // TRX-067 — a problem on a field not typed in yet is a hint, and a check that could

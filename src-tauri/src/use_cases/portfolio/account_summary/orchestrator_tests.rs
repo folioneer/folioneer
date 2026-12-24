@@ -163,9 +163,9 @@ async fn aggregates_cash_and_priced_holdings_per_account() {
     assert_eq!(row_b.currency, "USD");
 }
 
-// FXR-034 — foreign-currency non-cash holding with no usable rate contributes 0
+// FXR-034 — foreign-currency non-cash holding with no usable rate contributes its cost
 #[tokio::test]
-async fn foreign_currency_holding_contributes_zero() {
+async fn fxr_034_foreign_currency_holding_without_rate_contributes_its_cost() {
     let pool = make_pool().await;
     let (account_svc, asset_svc) = setup(&pool).await;
     let account = account_svc
@@ -177,7 +177,7 @@ async fn foreign_currency_holding_contributes_zero() {
         )
         .await
         .unwrap();
-    // USD-denominated asset held in EUR account; no rate recorded → contributes 0
+    // USD-denominated asset held in EUR account; no rate recorded → contributes its cost
     let asset = asset_svc
         .create_asset(CreateAssetDTO {
             kind: None,
@@ -215,7 +215,7 @@ async fn foreign_currency_holding_contributes_zero() {
     let uc =
         AccountSummaryUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
     let summaries = uc.get_account_summaries().await.unwrap().summaries;
-    assert_eq!(summaries[0].total_global_value, 0);
+    assert_eq!(summaries[0].total_global_value, 50_000_000);
 }
 
 // CSH-094 / PRF-022A — a non-cash holding with no recorded price contributes its cost
@@ -546,9 +546,9 @@ async fn same_currency_holding_unchanged_in_summary() {
     assert_eq!(summaries[0].total_global_value, 220_000_000);
 }
 
-// FXR-034 — foreign holding with no rate contributes 0 to total_global_value.
+// FXR-034 — foreign holding with no rate contributes its cost to total_global_value.
 #[tokio::test]
-async fn foreign_holding_without_rate_contributes_zero_to_global_value() {
+async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_global_value() {
     let pool = make_pool().await;
     let (account_svc, asset_svc) = setup(&pool).await;
 
@@ -603,8 +603,8 @@ async fn foreign_holding_without_rate_contributes_zero_to_global_value() {
     let summaries = uc.get_account_summaries().await.unwrap().summaries;
 
     assert_eq!(
-        summaries[0].total_global_value, 0,
-        "foreign holding with no rate must contribute 0; got {}",
+        summaries[0].total_global_value, 100_000_000,
+        "foreign holding with no rate must contribute its cost; got {}",
         summaries[0].total_global_value
     );
 }

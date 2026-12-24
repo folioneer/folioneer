@@ -132,6 +132,7 @@ describe("transactionGateway", () => {
       date: "2026-01-02",
       quantity: "2",
       total_cost: null,
+      exchange_rate: null,
     };
     mockInvoke.mockResolvedValue({ zero_cost: false });
     expect(await transactionGateway.validateOpeningBalanceDraft(draft)).toEqual({
