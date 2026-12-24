@@ -94,6 +94,10 @@ describe("account import presenter", () => {
     expect(accountImportErrorToI18n({ code: "DatabaseError" })).toEqual({
       key: "error.DatabaseError",
     });
+    // TRX-020 — the ready rows take a figure past the limit.
+    for (const code of ["AmountOutOfRange", "UnitPriceOutOfRange"] as const) {
+      expect(accountImportErrorToI18n({ code })).toEqual({ key: `error.${code}` });
+    }
     expect(accountImportErrorToI18n({ code: "AccountNotFound", account_id: "a" })).toEqual({
       key: "error.AccountNotFound",
     });

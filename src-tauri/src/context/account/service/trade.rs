@@ -1,7 +1,7 @@
 //! A purchase, a sale and an opening balance (TRX, SEL).
 
 use super::recording_batch::RecordingPreview;
-use super::{save_account, AccountService};
+use super::{follow_and_check, save_account, AccountService};
 use crate::context::account::domain::{Account, RecordingOp, TradeOp, Transaction};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
@@ -114,6 +114,7 @@ impl AccountService {
         let mut account = self.loaded_to_write(account_id).await?;
         let before = account.transactions.clone();
         let transaction = apply_opening(&mut account, asset_id, date, quantity, total_cost)?;
+        follow_and_check(&*self.account_repo, &mut [&mut account]).await?;
         Ok(RecordingPreview {
             transaction,
             before,

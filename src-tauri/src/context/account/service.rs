@@ -167,6 +167,21 @@ async fn load_account(
     }
 }
 
+/// What every write checks before it writes, and a preview before it answers (AGT-072): the
+/// accounts the re-costed transfers of `accounts` reach follow (TRF-025), refused when one is
+/// archived (ACC-061B), and every figure stays within the limit (TRX-020). Answers those
+/// followers; writes nothing.
+async fn follow_and_check(
+    repo: &dyn AccountRepository,
+    accounts: &mut [&mut Account],
+) -> Result<Vec<Account>, AccountError> {
+    let followers = follow_transfers(repo, accounts).await?;
+    for account in accounts.iter().map(|account| &**account).chain(&followers) {
+        account.written_figures_within_limit()?;
+    }
+    Ok(followers)
+}
+
 /// Persists the pending changes of `accounts` and of the accounts their re-costed
 /// transfers reach (TRF-025), in one database transaction.
 async fn save_accounts(
@@ -183,15 +198,12 @@ async fn save_accounts_marked(
     accounts: &mut [&mut Account],
     marked: Option<(&[String], &AgentRecording)>,
 ) -> Result<(), AccountError> {
-    let mut followers = follow_transfers(repo, accounts).await?;
+    let mut followers = follow_and_check(repo, accounts).await?;
     let mut written: Vec<&mut Account> = accounts
         .iter_mut()
         .map(|account| &mut **account)
         .chain(followers.iter_mut())
         .collect();
-    for account in &written {
-        account.written_figures_within_limit()?;
-    }
     let saved = match marked {
         Some((ids, mark)) => repo.save_all_marked(&mut written, ids, mark).await,
         None => repo.save_all(&mut written).await,
@@ -207,11 +219,7 @@ async fn save_account(
     repo: &dyn AccountRepository,
     account: &mut Account,
 ) -> Result<(), AccountError> {
-    let mut followers = follow_transfers(repo, std::slice::from_mut(&mut &mut *account)).await?;
-    account.written_figures_within_limit()?;
-    for follower in &followers {
-        follower.written_figures_within_limit()?;
-    }
+    let mut followers = follow_and_check(repo, &mut [&mut *account]).await?;
     if !followers.is_empty() {
         let mut written: Vec<&mut Account> = std::iter::once(&mut *account)
             .chain(followers.iter_mut())

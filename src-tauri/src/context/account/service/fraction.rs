@@ -1,6 +1,6 @@
 //! A Fraction sold, alone or with the operation it comes from (FRA).
 
-use super::{save_account, save_accounts_marked, AccountService};
+use super::{follow_and_check, save_account, save_accounts_marked, AccountService};
 use crate::context::account::domain::{
     Account, AgentRecording, FractionEntry, FractionPart, FractionView, RecordingOp, Transaction,
 };
@@ -80,6 +80,7 @@ impl AccountService {
     ) -> Result<FractionView, AccountError> {
         let mut account = self.loaded_to_write(account_id).await?;
         let sold = self.place_fraction(&mut account, entry).await?;
+        follow_and_check(&*self.account_repo, &mut [&mut account]).await?;
         Ok(account.fraction_view(&sold))
     }
 
@@ -168,9 +169,10 @@ impl AccountService {
         operation: FractionOperation,
         fraction: FractionPart,
     ) -> Result<FractionView, AccountError> {
-        let (account, (_, sold)) = self
+        let (mut account, (_, sold)) = self
             .stage_with_fraction(account_id, operation, fraction)
             .await?;
+        follow_and_check(&*self.account_repo, &mut [&mut account]).await?;
         Ok(account.fraction_view(&sold))
     }
 

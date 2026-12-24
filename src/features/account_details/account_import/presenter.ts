@@ -240,8 +240,10 @@ export function accountImportErrorToI18n(error: CsvImportError | AccountImportEr
       return { key: "error.AccountNotFound" };
     case "ArchivedAccount":
       return archivedAccountToI18n(error);
+    case "AmountOutOfRange":
+    case "UnitPriceOutOfRange":
     case "DatabaseError":
-      return { key: "error.DatabaseError" };
+      return { key: `error.${error.code}` };
     default:
       return { key: "error.Unknown" };
   }

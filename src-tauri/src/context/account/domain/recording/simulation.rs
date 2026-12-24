@@ -32,12 +32,6 @@ pub enum RecordingJudgment {
 }
 
 impl Account {
-    /// IMP-035 — what recording `steps` in order would make of each: a purchase the cash cannot
-    /// fund is ready with the deposit it needs (IMP-038). The account tried on is dropped.
-    pub fn preview_recordings(mut self, steps: &[RecordingStep]) -> Vec<RecordingJudgment> {
-        self.record_in_turn(steps, true)
-    }
-
     /// IMP-035 — `steps` judged in order, every one taken applied to the account; the steps of
     /// one date are judged together (`judge_day`). With `add_deposits`, a purchase the cash
     /// cannot fund is taken after the deposit it needs, marked as added (IMP-038, IMP-051);

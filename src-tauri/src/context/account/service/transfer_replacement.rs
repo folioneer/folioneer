@@ -112,7 +112,7 @@ impl AccountService {
                 },
             )
             .await?;
-        Ok(staged.into_preview())
+        staged.into_preview(&*self.account_repo).await
     }
 
     /// AGT-091 / AGT-093 — replaces the transactions `shown` with a transfer in one write, as

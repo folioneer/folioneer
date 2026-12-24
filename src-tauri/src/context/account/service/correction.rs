@@ -1,7 +1,7 @@
 //! A recorded transaction corrected or removed (TRX-031, TRX-034).
 
 use super::recording_batch::RecordingPreview;
-use super::{save_account, AccountService};
+use super::{follow_and_check, save_account, AccountService};
 use crate::context::account::domain::{Account, Transaction};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
@@ -61,7 +61,7 @@ impl AccountService {
         total_amount: Option<i64>,
         note: Option<String>,
     ) -> Result<RecordingPreview, AccountError> {
-        let (before, account, transaction) = self
+        let (before, mut account, transaction) = self
             .corrected(
                 account_id,
                 tx_id,
@@ -74,6 +74,7 @@ impl AccountService {
                 note,
             )
             .await?;
+        follow_and_check(&*self.account_repo, &mut [&mut account]).await?;
         Ok(RecordingPreview {
             transaction,
             before,

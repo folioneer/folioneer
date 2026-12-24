@@ -253,7 +253,7 @@ impl HoldingTransactionUseCase {
             };
             let recorded = self
                 .account_service
-                .preview_recording(
+                .check_draft_recording(
                     &draft.account_id,
                     RecordingOp::Sell(TradeOp {
                         asset_id: draft.asset_id.clone(),
@@ -267,7 +267,7 @@ impl HoldingTransactionUseCase {
                     }),
                 )
                 .await?;
-            realized_pnl = recorded.transaction.realized_pnl;
+            realized_pnl = recorded.realized_pnl;
         }
         Ok(TransactionPreview {
             unit_price,

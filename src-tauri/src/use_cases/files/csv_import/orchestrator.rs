@@ -329,7 +329,11 @@ impl CsvImportUseCase {
             .await?;
         let (known, steps) = KnownRows::of(&account, steps);
         let judgments = match record {
-            None => account.preview_recordings(&steps),
+            None => {
+                self.account_service
+                    .preview_recordings(account, &steps)
+                    .await?
+            }
             Some(add_deposits) => self.record(account, currency, &steps, add_deposits).await?,
         };
         let mut judged: Vec<Option<RowJudgment>> = vec![None; pending.len()];
