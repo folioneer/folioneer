@@ -289,7 +289,7 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
 
 /// AGT-049 — what an agent is told when the portfolio could not be read or written while it
 /// recorded: a transaction and its mark are one write, so neither is there.
-pub fn not_recorded() -> Refusal {
+pub(crate) fn not_recorded() -> Refusal {
     tracing::error!(target: BACKEND, "agent recording: nothing recorded, the portfolio could not be read or written");
     Refusal {
         code: "NotRecorded".to_string(),

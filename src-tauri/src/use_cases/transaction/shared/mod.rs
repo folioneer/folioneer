@@ -21,5 +21,6 @@ pub use cash_line::{ensure_account, ensure_cash_for, seed_cash_for};
 pub use ensure_cash_asset::ensure_cash_asset;
 pub use holding::holds;
 pub use recorded::Recorded;
-pub use refusal::{code_of, not_recorded, refusal_from_account, refusal_from_lookup, Refusal};
+pub(crate) use refusal::not_recorded;
+pub use refusal::{code_of, refusal_from_account, refusal_from_lookup, Refusal};
 pub use told::{account_as_of, told, AccountAsOf, HeldAsOf, Previewed};

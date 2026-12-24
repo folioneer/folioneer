@@ -13,7 +13,7 @@ tokio::task_local! {
 }
 
 /// AGT-049 — runs `work`, every transaction it records marked with `mark` in the same write.
-pub async fn marked_by<F: Future>(mark: AgentRecording, work: F) -> F::Output {
+pub(crate) async fn marked_by<F: Future>(mark: AgentRecording, work: F) -> F::Output {
     MARK.scope(mark, work).await
 }
 
