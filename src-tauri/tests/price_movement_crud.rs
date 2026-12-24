@@ -26,10 +26,12 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::core::event_bus::Event;
 use folioneer_lib::core::event_bus::PriceMovementReport;
 use folioneer_lib::core::SideEffectEventBus;
+use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::dispatcher::Dispatcher;
 use folioneer_lib::use_cases::market_data::asset_price_fetch::{
     movement_capture::PriceMovementCapture, AssetPriceFetchUseCase, FetchGuard, FetchTrigger,
 };
+use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use portfolio::Portfolio;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -480,6 +482,49 @@ async fn pmv_s3_an_account_only_the_dollar_moved_is_not_listed() {
     // PMV-050 — the dates are read of its holdings too, though it has no entry.
     assert_eq!(report.observed_from.as_deref(), Some("2026-09-10"));
     assert_eq!(report.observed_to.as_deref(), Some("2026-09-11"));
+}
+
+/// FXR-S1 — FXR-038, PMV-021: a holding's first price is converted at its purchase's rate, and
+/// its cost is not shown as lost. FXR-039: that rate never brings the account in dollars into
+/// the total.
+#[tokio::test]
+async fn fxr_s1_a_first_price_is_converted_at_the_purchase_rate() {
+    let p = Portfolio::new().await;
+    let stock = p.stock("ARDENT", "USD").await;
+    let dollars = p.account("In dollars", "USD").await;
+    p.opened(&dollars, &stock, "2024-01-02", 1, 100).await;
+    let broker = p.account("Broker", "EUR").await;
+    CashUseCase::new(
+        Arc::clone(&p.services.account_service),
+        Arc::clone(&p.services.asset_service) as _,
+    )
+    .record_deposit(&broker, day("2026-09-01"), 900_000_000, None)
+    .await
+    .expect("deposit");
+    p.recording()
+        .buy_holding(
+            &broker,
+            stock.clone(),
+            day("2026-09-01"),
+            from_surface(10_000_000),
+            100_000_000,
+            900_000,
+            0,
+            None,
+            None,
+        )
+        .await
+        .expect("purchase");
+
+    let report = refreshed(&p, &Arc::new(SideEffectEventBus::new())).await;
+    let report = report.expect("a report");
+
+    let row = report.rows.iter().find(|row| row.name == "Broker");
+    let row = row.expect("Broker's row");
+    assert_eq!((row.before, row.after), (900_000_000, 1_080_000_000));
+    assert!(!row.incomplete);
+    assert_eq!(report.total_after, 1_080_000_000);
+    assert!(report.incomplete, "the account in dollars has no rate");
 }
 
 /// PMV-032 — an account that cannot be converted, or that holds what cannot be, is listed as

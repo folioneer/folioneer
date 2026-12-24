@@ -6,11 +6,11 @@ use crate::context::account::{
     Account, AccountError, CostBasisMethod, Transaction, TransactionType, UnitMove,
 };
 use crate::context::asset::{AssetClass, AssetPrice, AssetServiceContract};
-use crate::context::currency::CurrencyService;
 use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::iso_date::{from_chrono, iso_text, to_chrono};
 use crate::shared::domain::quantity::QUANTITY_UNIT;
+use crate::use_cases::shared::usable_rate::UsableRates;
 use chrono::{Datelike, NaiveDate};
 use serde::Serialize;
 use specta::Type;
@@ -26,7 +26,7 @@ pub(crate) use average_invested::*;
 /// One asset's position and its performance (PRF-082, PRF-083).
 mod position;
 pub(crate) use position::*;
-/// The rates a period's valuation needs (FXR-035, FXR-042).
+/// The rates a period's valuation needs (FXR-035, FXR-038, FXR-042).
 mod rates;
 pub(crate) use rates::*;
 
@@ -215,10 +215,9 @@ pub(crate) fn opening_balance_flow_value(
 /// denominator is not positive (PRF-032). A first-calendar-year account uses a year-start
 /// baseline of 0 and is present (denominator is the weighted current-year flow).
 pub(crate) async fn compute_current_ytd_pct(
-    account_currency: &str,
-    method: CostBasisMethod,
+    account: &Account,
     asset_service: &dyn AssetServiceContract,
-    currency_service: &CurrencyService,
+    rates: &UsableRates<'_>,
     transactions: &[Transaction],
     today: NaiveDate,
 ) -> StdResult<Option<i64>, AccountError> {
@@ -237,8 +236,8 @@ pub(crate) async fn compute_current_ytd_pct(
     let mut dates: BTreeSet<NaiveDate> = [year_start_baseline_date, today].into_iter().collect();
     dates.extend(market_valued_flow_dates(transactions));
     let dates: Vec<NaiveDate> = dates.into_iter().collect();
-    let rate_map =
-        load_rate_map_for_dates(currency_service, &priced_assets, account_currency, &dates).await?;
+    let rate_map = load_rate_map_for_dates(rates, account, &priced_assets, &dates).await?;
+    let (account_currency, method) = (account.currency.as_str(), account.cost_basis_method);
 
     let end_value = end_value_as_of(
         transactions,

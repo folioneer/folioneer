@@ -187,9 +187,9 @@ fn rules() -> Vec<Value> {
             ], "/lots/0/acquired_on", "2024-02-01"),
         }),
         json!({
-            "rules": ["FXR-034", "FXR-035", "PRF-022", "PRF-022A"],
+            "rules": ["FXR-034", "FXR-035", "FXR-038", "PRF-022", "PRF-022A"],
             "topic": "Valuing a holding",
-            "statement": "A holding is valued at the latest recorded price on or before the date asked, converted at the latest recorded rate on or before that date; with no recorded price it is worth its cost; a priced holding in another currency with no usable rate has no unrealized gain and counts 0 in the totals.",
+            "statement": "A holding is valued at the latest recorded price on or before the date asked, converted at the latest recorded rate on or before that date, else at the rate of the latest purchase between the two currencies on or before it, in any account of the profile; with no recorded price it is worth its cost; a priced holding in another currency with no usable rate has no unrealized gain and counts 0 in the totals.",
             "example": example("FR", "EUR", vec![
                 trade("record_purchase", "2024-02-01", "10", "100"),
                 call("record_price", json!({ "asset": "ACME", "date": "2024-03-01", "price": "150" })),

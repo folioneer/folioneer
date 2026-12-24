@@ -5,6 +5,7 @@ use crate::context::account::{Account, AccountError, AccountService, AgentRecord
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use std::collections::HashMap;
 
@@ -12,6 +13,7 @@ use super::outdated_prices::{oldest_first, OutdatedHoldingPrice};
 use crate::use_cases::shared::global_value::{
     account_global_value, AssetValuationFacts, ValuationSnapshot,
 };
+use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::{compute_current_ytd_pct, convert_at_rate};
 use serde::Serialize;
 use specta::Type;
@@ -130,11 +132,18 @@ impl SummaryReader {
         let mut summaries = Vec::with_capacity(accounts.len());
         let mut outdated_prices = Vec::new();
         let today = crate::core::today();
+        let usable_rates = UsableRates::new(
+            &self.account_service,
+            self.asset_service.as_ref(),
+            &self.currency_service,
+        );
         for account in accounts {
-            let total_global_value = self.compute_global_value(&account).await?;
+            let total_global_value = self.compute_global_value(&usable_rates, &account).await?;
             // ACC-023 — account-wide unrealized P&L, mirroring the MKT-040/FXR-040
             // valuation pass over the account's active non-cash holdings.
-            let total_unrealized_pnl = self.compute_total_unrealized_pnl(&account, today).await?;
+            let total_unrealized_pnl = self
+                .compute_total_unrealized_pnl(&usable_rates, &account, today)
+                .await?;
             // ACC-024 — current calendar-year YTD performance, reusing the
             // account-performance Simple-Dietz machinery (PRF-034) over the
             // account's transactions. Per-account degradation to None mirrors the
@@ -144,16 +153,15 @@ impl SummaryReader {
                 .get_all_transactions_for_account(&account.id)
                 .await?;
             let ytd_performance_pct = compute_current_ytd_pct(
-                &account.currency,
-                account.cost_basis_method,
+                &account,
                 self.asset_service.as_ref(),
-                &self.currency_service,
+                &usable_rates,
                 &transactions,
                 today,
             )
             .await?;
             // MKT-206 — the count is of what the list holds (MKT-209), so they never disagree.
-            let outdated = self.outdated_prices(&account, today).await?;
+            let outdated = self.outdated_prices(&usable_rates, &account, today).await?;
             let outdated_price_count = outdated.len() as i64;
             outdated_prices.extend(outdated);
             let created_by = creators.remove(&account.id);
@@ -230,6 +238,7 @@ impl SummaryReader {
     /// (FXR-034). Cash holdings carry no P&L and never qualify.
     async fn compute_total_unrealized_pnl(
         &self,
+        usable_rates: &UsableRates<'_>,
         account: &Account,
         today: chrono::NaiveDate,
     ) -> StdResult<Option<i64>, AccountError> {
@@ -240,7 +249,7 @@ impl SummaryReader {
         // FXR-035 — valuation date is "today" (snapshotted once by the caller);
         // future-dated rates are forbidden (FXR-022), so the latest rate on or
         // before today is the latest rate.
-        let today = today.format("%Y-%m-%d").to_string();
+        let today = from_chrono(today);
         let mut total: i64 = 0;
         let mut any_qualified = false;
         for holding in holdings.into_iter().filter(|holding| holding.is_active()) {
@@ -263,14 +272,9 @@ impl SummaryReader {
             }
             // FXR-040 — resolve the conversion rate (identity → 1.0). A foreign
             // pair with no usable rate makes the holding non-computable (FXR-034).
-            let Some(rate) = self
-                .currency_service
-                .resolve_rate_micros(&asset.currency, &account.currency, &today)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, asset_id = %holding.asset_id, err = ?e, "get_account_summaries: resolve_rate_micros failed (unrealized_pnl)");
-                    AccountError::DatabaseError
-                })?
+            let Some(rate) = usable_rates
+                .rate_to_account(account, &asset.currency, today)
+                .await?
             else {
                 continue;
             };
@@ -286,7 +290,7 @@ impl SummaryReader {
             };
             // MKT-040/FXR-040 — (converted_price − average_price) × quantity, with
             // i128 intermediates, matching the per-holding detail computation.
-            let converted_price = convert_at_rate(latest.price, rate);
+            let converted_price = convert_at_rate(latest.price, rate.rate_micros);
             let unrealized_pnl = ((converted_price as i128 - holding.average_price as i128)
                 * holding.quantity as i128
                 / QUANTITY_UNIT) as i64;
@@ -300,14 +304,18 @@ impl SummaryReader {
     /// inlined accumulator in `account_details::orchestrator::get_account_details`;
     /// kept duplicated to avoid double-iterating the holdings loop on the detail
     /// path. Tracked as tech debt for a future shared helper.
-    async fn compute_global_value(&self, account: &Account) -> StdResult<i64, AccountError> {
+    async fn compute_global_value(
+        &self,
+        usable_rates: &UsableRates<'_>,
+        account: &Account,
+    ) -> StdResult<i64, AccountError> {
         let holdings = self
             .account_service
             .get_holdings_for_account(&account.id)
             .await?;
         // FXR-035 — valuation date is "today"; future-dated rates are forbidden
         // (FXR-022), so the latest rate on or before today is the latest rate.
-        let today = crate::core::today().format("%Y-%m-%d").to_string();
+        let today = from_chrono(crate::core::today());
 
         let mut assets = HashMap::new();
         let mut prices = HashMap::new();
@@ -331,16 +339,11 @@ impl SummaryReader {
                 if let std::collections::hash_map::Entry::Vacant(e) = rates.entry(key) {
                     // FXR-041/035 — identity resolves to 1.0; a foreign pair with no
                     // usable rate is simply absent, and contributes 0 (FXR-034).
-                    if let Some(rate) = self
-                        .currency_service
-                        .resolve_rate_micros(&asset.currency, &account.currency, &today)
-                        .await
-                        .map_err(|e| {
-                            tracing::error!(target: BACKEND, asset_id = %holding.asset_id, err = ?e, "get_account_summaries: resolve_rate_micros failed");
-                            AccountError::DatabaseError
-                        })?
+                    if let Some(rate) = usable_rates
+                        .rate_to_account(account, &asset.currency, today)
+                        .await?
                     {
-                        e.insert(rate);
+                        e.insert(rate.rate_micros);
                     }
                 }
                 if let Ok(Some(latest)) =

@@ -6,26 +6,25 @@ use std::result::Result as StdResult;
 use chrono::NaiveDate;
 
 use super::{month_periods, parse_date, year_periods, PricedAsset};
-use crate::context::account::{AccountError, Transaction, TransactionType};
+use crate::context::account::{Account, AccountError, Transaction, TransactionType};
 use crate::context::asset::AssetClass;
-use crate::context::currency::CurrencyService;
-use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::iso_text;
+use crate::shared::domain::iso_date::{from_chrono, iso_text};
+use crate::use_cases::shared::usable_rate::UsableRates;
 
 /// FX conversion rates pre-resolved per `(asset_currency, valuation_date)` in
-/// account-currency micros (FXR-035/042). Only foreign pairs with a usable rate
+/// account-currency micros (FXR-038/042). Only foreign pairs with a usable rate
 /// on or before the date appear; a missing entry means "no usable rate" → the
 /// holding contributes 0 (FXR-034). Pre-resolved up front because the per-period
 /// valuation runs in a synchronous loop.
 pub(crate) type RateMap = HashMap<(String, NaiveDate), i64>;
 
 /// Pre-resolves FX rates for each foreign holding currency at every period-end
-/// the synchronous valuation loop will visit (FXR-035/042). Identity pairs are
+/// the synchronous valuation loop will visit (FXR-038/042). Identity pairs are
 /// excluded — same-currency holdings need no conversion.
 pub(crate) async fn load_rate_map(
-    currency_service: &CurrencyService,
+    rates: &UsableRates<'_>,
+    account: &Account,
     priced_assets: &HashMap<String, PricedAsset>,
-    account_currency: &str,
     transactions: &[Transaction],
     earliest_date: NaiveDate,
     today: NaiveDate,
@@ -35,7 +34,7 @@ pub(crate) async fn load_rate_map(
     // transaction date, so those dates need a pre-resolved rate too.
     dates.extend(market_valued_flow_dates(transactions));
     let dates: Vec<NaiveDate> = dates.into_iter().collect();
-    load_rate_map_for_dates(currency_service, priced_assets, account_currency, &dates).await
+    load_rate_map_for_dates(rates, account, priced_assets, &dates).await
 }
 
 /// PRF-086 — the transaction dates of the flows valued at their own-date market
@@ -57,17 +56,17 @@ pub(crate) fn market_valued_flow_dates(transactions: &[Transaction]) -> BTreeSet
 }
 
 /// Pre-resolves FX rates for each foreign holding currency at the caller-supplied
-/// dates only (FXR-035/042). Identity pairs are excluded — same-currency holdings
+/// dates only (FXR-038/042). Identity pairs are excluded — same-currency holdings
 /// need no conversion. Shared with `account_summary` (B24 service-level reuse).
 pub(crate) async fn load_rate_map_for_dates(
-    currency_service: &CurrencyService,
+    rates: &UsableRates<'_>,
+    account: &Account,
     priced_assets: &HashMap<String, PricedAsset>,
-    account_currency: &str,
     dates: &[NaiveDate],
 ) -> StdResult<RateMap, AccountError> {
     let mut foreign_currencies: Vec<String> = priced_assets
         .values()
-        .filter(|p| p.class != AssetClass::Cash && p.currency != account_currency)
+        .filter(|p| p.class != AssetClass::Cash && p.currency != account.currency)
         .map(|p| p.currency.clone())
         .collect();
     foreign_currencies.sort();
@@ -79,17 +78,12 @@ pub(crate) async fn load_rate_map_for_dates(
     }
 
     for date in dates {
-        let as_of = date.format("%Y-%m-%d").to_string();
         for currency in &foreign_currencies {
-            if let Some(rate) = currency_service
-                .resolve_rate_micros(currency, account_currency, &as_of)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, currency = %currency, as_of = %as_of, err = ?e, "load_rate_map_for_dates: resolve_rate_micros failed");
-                    AccountError::DatabaseError
-                })?
+            if let Some(rate) = rates
+                .rate_to_account(account, currency, from_chrono(*date))
+                .await?
             {
-                rate_map.insert((currency.clone(), *date), rate);
+                rate_map.insert((currency.clone(), *date), rate.rate_micros);
             }
         }
     }

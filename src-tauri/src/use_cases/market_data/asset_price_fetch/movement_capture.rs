@@ -4,6 +4,7 @@
 //! free functions (B18 forbids importing another use case; it does not
 //! mandate `shared/`).
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -13,10 +14,14 @@ use crate::context::account::{AccountService, Holding};
 use crate::context::asset::{AssetClass, AssetPrice, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
-use crate::use_cases::market_data::shared::price_movement::PriceMovementBaseline;
+use crate::shared::domain::iso_date::from_chrono;
+use crate::use_cases::market_data::shared::price_movement::{
+    PriceMovementBaseline, ReferenceRates,
+};
 use crate::use_cases::shared::global_value::{
     account_global_value, AssetValuationFacts, ValuationSnapshot,
 };
+use crate::use_cases::shared::usable_rate::UsableRates;
 
 /// Captures the "before" snapshot at refresh start (PMV-020/021): every
 /// account's holdings, the prices and rates they carry right now, and each
@@ -75,6 +80,12 @@ impl PriceMovementCapture {
         let mut assets: HashMap<String, AssetValuationFacts> = HashMap::new();
         let mut prices: HashMap<String, AssetPrice> = HashMap::new();
         let mut rates: HashMap<(String, String), i64> = HashMap::new();
+        let mut reference_rates: HashMap<String, i64> = HashMap::new();
+        let usable_rates = UsableRates::new(
+            &self.account_service,
+            self.asset_service.as_ref(),
+            &self.currency_service,
+        );
         let mut rate_missing_accounts: HashSet<String> = HashSet::new();
         let mut observed_from: Option<String> = None;
 
@@ -93,8 +104,8 @@ impl PriceMovementCapture {
 
             // PMV-040/042 — the account -> reference-currency leg, resolved here so
             // a rate recorded during the fetch loop (FXR-075, FXR-110) cannot move it.
-            let reference_key = (account.currency.clone(), reference_currency.clone());
-            if let std::collections::hash_map::Entry::Vacant(e) = rates.entry(reference_key) {
+            // Kept apart from the holdings' rates, which a purchase may give (FXR-039).
+            if let Entry::Vacant(e) = reference_rates.entry(account.currency.clone()) {
                 match self
                     .currency_service
                     .resolve_rate_micros(&account.currency, &reference_currency, &today_str)
@@ -131,14 +142,13 @@ impl PriceMovementCapture {
                 if asset.class != AssetClass::Cash {
                     // PMV-020 — the holding -> account-currency leg, frozen alongside it.
                     let holding_key = (asset.currency.clone(), account.currency.clone());
-                    if let std::collections::hash_map::Entry::Vacant(e) = rates.entry(holding_key) {
-                        match self
-                            .currency_service
-                            .resolve_rate_micros(&asset.currency, &account.currency, &today_str)
+                    if let Entry::Vacant(e) = rates.entry(holding_key) {
+                        match usable_rates
+                            .rate_to_account(account, &asset.currency, from_chrono(today))
                             .await
                         {
                             Ok(Some(rate)) => {
-                                e.insert(rate);
+                                e.insert(rate.rate_micros);
                             }
                             Ok(None) => {
                                 rate_missing_accounts.insert(account.id.clone());
@@ -206,7 +216,10 @@ impl PriceMovementCapture {
             before_by_account,
             observed_from,
             rate_missing_accounts,
-            reference_currency,
+            reference: ReferenceRates {
+                currency: reference_currency,
+                by_currency: reference_rates,
+            },
         })
     }
 }

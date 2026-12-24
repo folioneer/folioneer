@@ -12,6 +12,7 @@ use crate::use_cases::shared::performance::{
     annualized_yield_metric, lifetime_unavailable, AccountPerformanceResponse, PerformancePeriod,
 };
 use crate::use_cases::shared::performance_bridge::{residual_pnl, PeriodBridge};
+use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::{
     at_rate, convert_at_rate, end_value_as_of, external_cash_flows, external_cash_flows_windowed,
     holding_close_date_as_of, holding_end_value_as_of, load_priced_assets, load_rate_map_for_dates,
@@ -113,10 +114,16 @@ impl PerformanceAggregator {
         }
         let valued_dates: Vec<NaiveDate> = valued_dates.into_iter().collect();
 
+        let rates = UsableRates::new(
+            &self.account_service,
+            self.asset_service.as_ref(),
+            &self.currency_service,
+        );
         let mut converted_accounts = Vec::with_capacity(included.len());
         for (account, transactions) in included {
             converted_accounts.push(
                 self.prepare_account(
+                    &rates,
                     account,
                     transactions,
                     &valued_dates,
@@ -173,6 +180,7 @@ impl PerformanceAggregator {
     /// Dietz flows.
     async fn prepare_account(
         &self,
+        rates: &UsableRates<'_>,
         account: Account,
         transactions: Vec<Transaction>,
         valued_dates: &[NaiveDate],
@@ -185,13 +193,8 @@ impl PerformanceAggregator {
         let mut asset_rate_dates: BTreeSet<NaiveDate> = valued_dates.iter().copied().collect();
         asset_rate_dates.extend(market_valued_flow_dates(&transactions));
         let asset_rate_dates: Vec<NaiveDate> = asset_rate_dates.into_iter().collect();
-        let rate_map = load_rate_map_for_dates(
-            &self.currency_service,
-            &priced_assets,
-            &account.currency,
-            &asset_rate_dates,
-        )
-        .await?;
+        let rate_map =
+            load_rate_map_for_dates(rates, &account, &priced_assets, &asset_rate_dates).await?;
 
         let mut reference_rate_by_date: HashMap<NaiveDate, i64> = HashMap::new();
         if account.currency != reference {
