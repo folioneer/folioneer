@@ -3,43 +3,7 @@
 
 use crate::context::asset::AssetError;
 
-use super::error::{FreeSharesError, FreeSharesTask, SplitError, SplitTask};
-use crate::use_cases::transaction::shared::{code_of, refusal_from_account, Refusal};
-
-/// AGT-063 — a split's rejection keeps its code.
-pub(super) fn refusal_from_split(error: &SplitError) -> Refusal {
-    match error {
-        SplitError::Account(error) => refusal_from_account(error),
-        SplitError::UseCase(task) => Refusal {
-            code: code_of(task),
-            message: match task {
-                SplitTask::AssetNotFound => "the asset no longer exists".to_string(),
-                SplitTask::AssetNotHeld => {
-                    "nothing of this asset is held in the account".to_string()
-                }
-            },
-        },
-    }
-}
-
-/// AGT-063 — a rejection of free shares keeps its code.
-pub(super) fn refusal_from_free_shares(error: &FreeSharesError) -> Refusal {
-    match error {
-        FreeSharesError::Account(error) => refusal_from_account(error),
-        FreeSharesError::UseCase(task) => Refusal {
-            code: code_of(task),
-            message: match task {
-                FreeSharesTask::AssetNotFound => "the asset no longer exists".to_string(),
-                FreeSharesTask::AssetNotHeld => {
-                    "nothing of this asset is held in the account".to_string()
-                }
-                FreeSharesTask::FreeSharesOnCashAsset => {
-                    "free shares cannot be recorded on cash".to_string()
-                }
-            },
-        },
-    }
-}
+use crate::use_cases::transaction::shared::{code_of, Refusal};
 
 /// CLI-021 — a price's rejection keeps its code; the sentence is the command line's.
 pub(super) fn refusal_from_asset(error: &AssetError) -> Refusal {

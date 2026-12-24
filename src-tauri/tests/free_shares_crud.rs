@@ -1,7 +1,7 @@
 //! Integration tests for the `record_free_shares` use-case (FSD spec).
 //!
 //! Exercises the full stack through the public `folioneer_lib` API:
-//! `HoldingTransactionUseCase` → `AccountService` / `AssetService` → real
+//! `SplitUseCase` → `AccountService` / `AssetService` → real
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
 #[path = "common/day.rs"]
@@ -22,9 +22,8 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::{
-    FreeSharesError, FreeSharesTask, HoldingTransactionUseCase,
-};
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::split::{FreeSharesError, FreeSharesTask, SplitUseCase};
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
@@ -46,7 +45,8 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 }
 
 struct Ctx {
-    use_case: HoldingTransactionUseCase,
+    use_case: SplitUseCase,
+    recording: HoldingTransactionUseCase,
     trade: TradeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
@@ -74,7 +74,8 @@ async fn build_ctx() -> Ctx {
         .with_event_bus(Arc::clone(&bus)),
     );
 
-    let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let use_case = SplitUseCase::new(account_service.clone(), asset_service.clone());
+    let recording = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
 
     let trade = TradeUseCase::new(account_service.clone(), asset_service.clone());
 
@@ -82,6 +83,7 @@ async fn build_ctx() -> Ctx {
 
     Ctx {
         use_case,
+        recording,
         trade,
         cash,
         account_service,
@@ -390,7 +392,7 @@ async fn record_free_shares_publishes_transaction_updated_event() {
         )
         .with_event_bus(Arc::clone(&bus)),
     );
-    let uc = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let uc = SplitUseCase::new(account_service.clone(), asset_service.clone());
     let trade = TradeUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 
@@ -546,7 +548,7 @@ async fn record_free_shares_then_cancel_restores_holding_exactly() {
     );
 
     // Cancel the distribution
-    ctx.use_case
+    ctx.recording
         .cancel_transaction(&account.id, &fs_tx.id)
         .await
         .unwrap();
@@ -614,7 +616,7 @@ async fn record_free_shares_performance_neutrality() {
         asset_service.clone(),
         currency_service,
     );
-    let uc = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let uc = SplitUseCase::new(account_service.clone(), asset_service.clone());
     let trade = TradeUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 

@@ -9,8 +9,7 @@ pub mod cash;
 pub mod fee_generation;
 /// Fee schedule: the recurring fee schedule of a holding, once its account allows it (FEE-030).
 pub mod fee_schedule;
-/// Holding transaction: a correction, a cancellation, a split, free shares and a Fraction (TRX,
-/// SPL, FSD, FRA).
+/// Holding transaction: a correction, a cancellation and a Fraction (TRX, FRA).
 pub mod holding_transaction;
 /// Income: what a held asset pays, a dividend (DIV) or interest (INT).
 pub mod income;
@@ -20,6 +19,8 @@ pub mod management_fee;
 pub mod share_exchange;
 /// What the theme's use cases share.
 pub mod shared;
+/// Split: a stock split (SPL) or free shares (FSD), with its Fraction when it has one.
+pub mod split;
 /// Trade: an opening balance, a purchase or a sale (TRX, SEL).
 pub mod trade;
 /// Transfer: a holding moved from one account to another at its cost (TRF spec).

@@ -2,7 +2,7 @@
 //! with, FIFO lots taken the oldest first, and a change of method recomputing the history.
 //!
 //! Exercises the full stack through the public `folioneer_lib` API — `AccountService`,
-//! `HoldingTransactionUseCase`, `TransferUseCase` — over real in-memory SQLite. No mocks
+//! `SplitUseCase`, `TransferUseCase` — over real in-memory SQLite. No mocks
 //! (test-rules.md Tier 3). The portfolio is invented data.
 
 #[path = "common/day.rs"]
@@ -23,7 +23,7 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::split::SplitUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::transfer::{TransferFigures, TransferUseCase};
 use std::sync::Arc;
@@ -40,7 +40,7 @@ struct Ctx {
     pool: sqlx::Pool<sqlx::Sqlite>,
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
-    recording: HoldingTransactionUseCase,
+    splits: SplitUseCase,
     trade: TradeUseCase,
     cash: CashUseCase,
     transfer: TransferUseCase,
@@ -79,7 +79,7 @@ async fn ctx() -> Ctx {
     ));
     Ctx {
         trade: TradeUseCase::new(accounts.clone(), assets.clone()),
-        recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
+        splits: SplitUseCase::new(accounts.clone(), assets.clone()),
         cash: CashUseCase::new(accounts.clone(), assets.clone()),
         transfer: TransferUseCase::new(accounts.clone(), assets.clone(), currencies),
         pool,
@@ -247,11 +247,11 @@ async fn cbm_020_free_shares_and_a_split_keep_their_lots() {
     let acme = asset(&ctx).await;
     let fifo = account(&ctx, "Depot", Some("DE"), None).await;
     buy(&ctx, &fifo, &acme, "2024-02-01", 10, 100).await;
-    ctx.recording
+    ctx.splits
         .record_free_shares(&fifo, acme.clone(), day("2024-03-01"), units(10), None)
         .await
         .expect("free shares");
-    ctx.recording
+    ctx.splits
         .record_split(&fifo, acme.clone(), day("2024-04-01"), micro(2), None)
         .await
         .expect("split");
@@ -329,7 +329,7 @@ async fn cbm_024_a_transfer_carries_its_lots() {
     let from = account(&ctx, "Depot", Some("DE"), None).await;
     let to = account(&ctx, "Depot 2", Some("DE"), None).await;
     two_lots(&ctx, &from, &acme).await;
-    ctx.recording
+    ctx.splits
         .record_free_shares(&from, acme.clone(), day("2024-03-15"), units(2), None)
         .await
         .expect("free shares");
@@ -705,7 +705,7 @@ async fn cbm_034_a_holdings_lots_are_read() {
     let average = account(&ctx, "Compte", Some("FR"), None).await;
     for account in [&fifo, &average] {
         two_lots(&ctx, account, &acme).await;
-        ctx.recording
+        ctx.splits
             .record_free_shares(account, acme.clone(), day("2024-03-15"), units(2), None)
             .await
             .expect("free shares");

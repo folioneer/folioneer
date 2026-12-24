@@ -1,21 +1,17 @@
-//! Recording by what a person named (CLI-011, CLI-012, AGT-044): the account and the asset
-//! found by name, the transaction recorded through the rules of the window, and the refusal
-//! worded for whoever asked. The command line and the agent connection both record through
-//! it, so the two never differ. A price at a date is recorded here too (CLI-029, AGT-062): it
-//! is no holding transaction, and it shares the lookup by name and the refusals.
+//! What a session corrects, removes and reads back of what it or the owner recorded (AGT-050,
+//! AGT-087), through the rules of the window, the refusal worded for whoever asked. A price at
+//! a date is recorded here too (CLI-029, AGT-062): it is no holding transaction, and it shares
+//! the lookup by name and the refusals.
 
 use crate::shared::domain::iso_date::iso_text;
 use jiff::civil::Date;
 use serde::Serialize;
 
 use crate::use_cases::transaction::shared::{
-    corrected_exchange_rate, refusal_from_account, refusal_from_lookup, told, Previewed, Recorded,
-    Refusal,
+    corrected_exchange_rate, refusal_from_account, refusal_from_lookup, told, Previewed, Refusal,
 };
 
-use crate::context::account::{
-    AccountError, RecordingPreview, Transaction, TransactionType, WriteOffReason,
-};
+use crate::context::account::{AccountError, Transaction, TransactionType, WriteOffReason};
 use crate::context::asset::{Asset, AssetClass, AssetPrice};
 use crate::core::BACKEND;
 
@@ -23,9 +19,8 @@ use super::named_change::change_fields;
 pub use super::named_change::{Change, ChangeAsked, CorrectionFields};
 
 use super::named_refusal::refusal_from_asset;
-pub(super) use super::named_refusal::{refusal_from_free_shares, refusal_from_split};
-use super::named_request::{FreeShares, PriceAt, Recording, StockSplit};
-use super::orchestrator::{HoldingTransactionUseCase, SplitSize};
+use super::named_request::PriceAt;
+use super::orchestrator::HoldingTransactionUseCase;
 use crate::use_cases::shared::name_lookup::NamedTarget;
 
 const MICRO: i64 = 1_000_000;
@@ -633,110 +628,6 @@ impl HoldingTransactionUseCase {
         })
     }
 
-    /// CLI-011 / CLI-012 — records what a person named: the account and the asset found by
-    /// what was typed, then the transaction through the rules of the window. `today` is the
-    /// date used when the recording gives none.
-    pub async fn record_named(&self, command: Recording, today: Date) -> Result<Recorded, Refusal> {
-        match command {
-            Recording::Split(split) => self.record_split_named(split, today).await,
-            Recording::FreeShares(free_shares) => {
-                self.record_free_shares_named(free_shares, today).await
-            }
-        }
-    }
-
-    /// AGT-072 — what recording `command` would do, nothing written: the same lookups and
-    /// checks as `record_named`, the account's recording applied in memory, and the account
-    /// on the evening of the date without it and with it.
-    pub async fn preview_named(
-        &self,
-        command: Recording,
-        today: Date,
-    ) -> Result<Previewed, Refusal> {
-        match command {
-            Recording::Split(split) => {
-                let ratio = SplitSize::Ratio {
-                    new: Some(split.new),
-                    old: Some(split.old),
-                };
-                self.preview_found(
-                    &split.account,
-                    &split.asset,
-                    split.date,
-                    today,
-                    |found, date| async move {
-                        let factor = ratio
-                            .factor()
-                            .map_err(|error| refusal_from_account(&error))?;
-                        self.preview_split_recording(
-                            &found.account_id,
-                            found.asset_id.clone(),
-                            date,
-                            factor,
-                            split.note,
-                        )
-                        .await
-                        .map_err(|error| refusal_from_split(&error))
-                    },
-                )
-                .await
-            }
-            Recording::FreeShares(free_shares) => {
-                let (account, asset) = (free_shares.account.clone(), free_shares.asset.clone());
-                self.preview_found(
-                    &account,
-                    &asset,
-                    free_shares.date,
-                    today,
-                    |found, date| async move {
-                        self.preview_free_shares(
-                            &found.account_id,
-                            found.asset_id.clone(),
-                            date,
-                            free_shares.quantity,
-                            free_shares.note,
-                        )
-                        .await
-                        .map_err(|error| refusal_from_free_shares(&error))
-                    },
-                )
-                .await
-            }
-        }
-    }
-
-    /// AGT-072 — the account and the asset found by name, `preview` run on them at the date
-    /// (today when none), and the account told without the recording and with it.
-    async fn preview_found<F, Fut>(
-        &self,
-        account: &str,
-        asset: &str,
-        date: Option<Date>,
-        today: Date,
-        preview: F,
-    ) -> Result<Previewed, Refusal>
-    where
-        F: FnOnce(NamedTarget, Date) -> Fut,
-        Fut: std::future::Future<Output = Result<RecordingPreview, Refusal>>,
-    {
-        let found = self
-            .find_by_name(account, asset)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let date = date.unwrap_or(today);
-        let (account_name, currency) = (found.account_name.clone(), found.currency.clone());
-        let previewed = preview(found, date).await?;
-        Ok(told(
-            &self.account_service,
-            &*self.asset_service,
-            previewed,
-            account_name,
-            currency,
-            date,
-        )
-        .await?)
-    }
-
     /// AGT-065B — the account and the two assets a share exchange names, each found as a
     /// recording finds its own (CLI-011), refused as it is.
     pub async fn find_share_exchange_by_name(
@@ -754,72 +645,6 @@ impl HoldingTransactionUseCase {
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
         Ok((given, received))
-    }
-
-    /// AGT-063 — a split: the account and the asset found by what was typed, the factor
-    /// its ratio gives (SPL-062), the split recorded through the rules of the window.
-    async fn record_split_named(
-        &self,
-        split: StockSplit,
-        today: Date,
-    ) -> Result<Recorded, Refusal> {
-        let found = self
-            .find_by_name(&split.account, &split.asset)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let factor = SplitSize::Ratio {
-            new: Some(split.new),
-            old: Some(split.old),
-        }
-        .factor()
-        .map_err(|error| refusal_from_account(&error))?;
-        let date = split.date.unwrap_or(today);
-        self.record_split(
-            &found.account_id,
-            found.asset_id.clone(),
-            date,
-            factor,
-            split.note,
-        )
-        .await
-        .map(|transaction| Recorded {
-            transaction: Box::new(transaction),
-            account_name: found.account_name,
-            currency: found.currency,
-            asset_reference: Some(found.asset_reference),
-            zero_cost: false,
-        })
-        .map_err(|error| refusal_from_split(&error))
-    }
-
-    /// AGT-063 — free shares: the account and the distributing asset found by what was
-    /// typed, the distribution recorded through the rules of the window.
-    async fn record_free_shares_named(
-        &self,
-        free_shares: FreeShares,
-        today: Date,
-    ) -> Result<Recorded, Refusal> {
-        let found = self
-            .find_by_name(&free_shares.account, &free_shares.asset)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let date = free_shares.date.unwrap_or(today);
-        self.record_free_shares(
-            &found.account_id,
-            found.asset_id.clone(),
-            date,
-            free_shares.quantity,
-            free_shares.note,
-        )
-        .await
-        .map(|transaction| Recorded {
-            transaction: Box::new(transaction),
-            account_name: found.account_name,
-            currency: found.currency,
-            asset_reference: Some(found.asset_reference),
-            zero_cost: false,
-        })
-        .map_err(|error| refusal_from_free_shares(&error))
     }
 
     /// CLI-029 — records the price the owner typed for the asset named: it replaces a price

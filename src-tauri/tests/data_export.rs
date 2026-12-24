@@ -34,6 +34,7 @@ use folioneer_lib::use_cases::files::data_export::{
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
+use folioneer_lib::use_cases::transaction::split::SplitUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::write_off::WriteOffUseCase;
 use std::path::Path;
@@ -49,6 +50,7 @@ struct Portfolio {
     assets: Arc<AssetService>,
     trade: TradeUseCase,
     recording: HoldingTransactionUseCase,
+    splits: SplitUseCase,
     income: IncomeUseCase,
     write_off: WriteOffUseCase,
     cash: CashUseCase,
@@ -98,6 +100,7 @@ async fn portfolio() -> Portfolio {
     Portfolio {
         trade: TradeUseCase::new(accounts.clone(), assets.clone()),
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
+        splits: SplitUseCase::new(accounts.clone(), assets.clone()),
         income: IncomeUseCase::new(accounts.clone(), assets.clone()),
         write_off: WriteOffUseCase::new(accounts.clone(), assets.clone()),
         cash: CashUseCase::new(accounts.clone(), assets.clone()),
@@ -460,7 +463,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
     )
     .await
     .expect("opening balance");
-    p.recording
+    p.splits
         .record_split(&main, acme.clone(), day("2024-02-01"), micro(2), None)
         .await
         .expect("split");

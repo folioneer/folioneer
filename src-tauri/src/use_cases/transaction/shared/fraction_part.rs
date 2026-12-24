@@ -1,5 +1,5 @@
 //! FRA-024 — the fraction a surface sends with a split, free shares or a share exchange, read
-//! by the `holding_transaction` and `share_exchange` use cases alike.
+//! by the `split` and `share_exchange` use cases alike.
 
 use crate::context::account::{date_entered, AccountError, FractionPart};
 use crate::shared::domain::quantity::stored_quantity;

@@ -2,13 +2,11 @@
 //! marked with the agent and its session.
 
 use jiff::civil::Date;
-use std::sync::Arc;
 
 use serde_json::Value;
 
 use crate::context::account::{marked_by, AgentRecording, TransactionView};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::holding_transaction::Recording;
 use crate::use_cases::transaction::shared::{not_recorded, Recorded, Refusal as RecordingRefusal};
 
 use super::{
@@ -17,23 +15,9 @@ use super::{
 };
 
 impl AgentTools {
-    /// AGT-044 / AGT-045 — records through the rules of the window, marked with the agent
-    /// and its session. The refusals are the recording's own (CLI-011, CLI-012).
-    pub(super) async fn record(
-        &self,
-        granted: &Granted,
-        recording: Recording,
-    ) -> Result<Value, Refusal> {
-        let recorder = Arc::clone(&self.recorder);
-        self.record_marked(granted, move |today| async move {
-            recorder.record_named(recording, today).await
-        })
-        .await
-    }
-
     /// AGT-044 / AGT-049 — `run` records under the agent's mark, both written as one, to its
-    /// end whatever becomes of the connection; the session's limits and counts as `record`
-    /// keeps them.
+    /// end whatever becomes of the connection; the session's limit checked, the recording counted
+    /// (AGT-045); the refusals are the recording's own (CLI-011, CLI-012).
     pub(super) async fn record_marked<F, Fut>(
         &self,
         granted: &Granted,

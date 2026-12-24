@@ -10,7 +10,7 @@ mod ensure_cash_asset;
 /// The rate a transaction is recorded at (TRX-014, TRX-015).
 mod exchange_rate;
 /// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
-/// `holding_transaction` and `share_exchange`.
+/// `split` and `share_exchange`.
 pub mod fraction_part;
 /// What a dividend and free shares both check of the asset they name (DIV-011, FSD-011).
 mod held_asset;
@@ -22,6 +22,8 @@ mod recorded;
 mod refusal;
 /// What a sale and a Fraction both check of their asset (SEL-037).
 mod sellable_asset;
+/// The size of a split, as a ratio or a factor (SPL-061).
+mod split_size;
 /// A preview as it is told (AGT-072).
 mod told;
 
@@ -35,4 +37,6 @@ pub use recorded::Recorded;
 pub(crate) use refusal::not_recorded;
 pub use refusal::{code_of, refusal_from_account, refusal_from_lookup, Refusal};
 pub(crate) use sellable_asset::ensure_sellable;
+pub use split_size::SplitSize;
+pub(crate) use split_size::{rounded, MICRO_WIDE};
 pub use told::{account_as_of, told, AccountAsOf, HeldAsOf, Previewed};

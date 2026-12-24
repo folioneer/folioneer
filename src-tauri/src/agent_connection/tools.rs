@@ -10,7 +10,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::context::account::{
-    AccountError, AccountService, FractionPart, Transaction, TransactionType, TransactionView,
+    AccountError, AccountService, Transaction, TransactionType, TransactionView,
 };
 use crate::context::asset::{
     Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
@@ -26,13 +26,14 @@ use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
-    figures_as_text, Change, Correction, FreeShares, HoldingTransactionUseCase, PriceAt,
-    RecordedBy, Recording, StockSplit, TransactionsAsked, TypedTransaction,
+    figures_as_text, Change, Correction, HoldingTransactionUseCase, PriceAt, RecordedBy,
+    TransactionsAsked, TypedTransaction,
 };
 use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::shared::code_of;
+use crate::use_cases::transaction::split::SplitUseCase;
 use crate::use_cases::transaction::trade::TradeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
 use crate::use_cases::transaction::write_off::WriteOffUseCase;
@@ -69,6 +70,8 @@ mod replacement;
 mod session_profile;
 /// AGT-065B — a share exchange an agent records.
 mod share_exchange;
+/// AGT-063, AGT-063A — the split and the free shares an agent records.
+mod split;
 /// AGT-044 — the opening balance, the purchase and the sale an agent records.
 mod trade;
 /// AGT-065A — the transfer tool.
@@ -82,6 +85,7 @@ use crate::shared::domain::iso_date::parse_iso_date;
 pub(super) use dates::today;
 use dates::{not_a_date, optional_date};
 use figures::{amount, figure, quantity, quantity_as_written, required_quantity};
+use split::whole;
 pub(super) use transfer::refusal_from_transfer;
 use write_off::write_off_reason;
 
@@ -151,6 +155,8 @@ pub struct AgentTools {
     by_name: Arc<ByName>,
     /// AGT-044 — the opening balance, the purchase and the sale.
     trade: Arc<TradeUseCase>,
+    /// AGT-063 — the split and the free shares.
+    split: Arc<SplitUseCase>,
     /// AGT-060 — the deposit and the withdrawal.
     cash: Arc<CashUseCase>,
     /// AGT-063, AGT-066 — the dividend and the interest.
@@ -234,15 +240,7 @@ impl AgentTools {
                 self.record_trade(granted, tool, arguments).await
             }
             "record_split" | "record_free_shares" => {
-                let recording =
-                    previewable(tool, arguments).unwrap_or_else(|| unreachable_recording(tool))?;
-                // AGT-063A — a split or free shares with a fraction sold for cash.
-                if let Some(fraction) = with_fraction(tool, arguments)? {
-                    return self
-                        .record_with_fraction(granted, recording, fraction)
-                        .await;
-                }
-                self.record(granted, recording).await
+                self.record_split(granted, tool, arguments).await
             }
             "record_fraction" => self.record_fraction(granted, arguments).await,
             "record_write_off" => self.record_write_off(granted, arguments).await,
@@ -881,10 +879,8 @@ impl AgentTools {
         if tool == "record_fraction" {
             return self.preview_fraction(inner).await;
         }
-        if let Some(fraction) = with_fraction(tool, inner)? {
-            let recording =
-                previewable(tool, inner).unwrap_or_else(|| unreachable_recording(tool))?;
-            return self.preview_with_fraction(recording, fraction).await;
+        if let Some((asked, fraction)) = split::asked_with_fraction(tool, inner)? {
+            return self.preview_split_with_fraction(asked, fraction).await;
         }
         if tool == "record_price" {
             let previewed = self
@@ -929,13 +925,8 @@ impl AgentTools {
         } else if tool == "record_write_off" {
             (self.preview_write_off(inner).await?, false)
         } else {
-            let recording = previewable(tool, inner).ok_or_else(not_previewed)??;
-            let previewed = self
-                .recorder
-                .preview_named(recording, today())
-                .await
-                .map_err(Refusal::from)?;
-            (previewed, false)
+            let asked = split::asked(tool, inner).ok_or_else(not_previewed)??;
+            (self.preview_split(asked).await?, false)
         };
         let mut transaction = serde_json::to_value(TransactionView::from(&previewed.transaction))
             .map_err(|_| portfolio_unreadable())?;
@@ -1082,15 +1073,6 @@ fn refused_rate(error: CurrencyError) -> Refusal {
     }
 }
 
-/// AGT-063A — the fraction a split or free shares were given with, none for any other tool.
-fn with_fraction(tool: &str, arguments: &Value) -> Result<Option<FractionPart>, Refusal> {
-    if matches!(tool, "record_split" | "record_free_shares") {
-        share_exchange::fraction_of(arguments)
-    } else {
-        Ok(None)
-    }
-}
-
 /// AGT-072 — the calls `preview_recording` previews.
 const PREVIEWED: [&str; 16] = [
     "record_purchase",
@@ -1111,36 +1093,8 @@ const PREVIEWED: [&str; 16] = [
     "correct_recording",
 ];
 
-/// The recordings among the calls `preview_recording` previews.
-const RECORDINGS: [&str; 2] = ["record_split", "record_free_shares"];
-
-/// AGT-044 / AGT-063 / AGT-065 / AGT-072 — the recording `tool` makes of `arguments`, read as that
-/// tool reads them; `None` for a tool `preview_recording` does not preview.
-fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusal>> {
-    let read = || -> Result<Recording, Refusal> {
-        Ok(match tool {
-            "record_free_shares" => Recording::FreeShares(FreeShares {
-                account: text(arguments, "account")?.to_string(),
-                asset: text(arguments, "asset")?.to_string(),
-                date: optional_date(arguments, "date")?,
-                quantity: required_quantity(arguments, "quantity")?,
-                note: note(arguments)?,
-            }),
-            "record_split" => Recording::Split(StockSplit {
-                account: text(arguments, "account")?.to_string(),
-                asset: text(arguments, "asset")?.to_string(),
-                date: optional_date(arguments, "date")?,
-                new: whole(arguments, "new")?,
-                old: whole(arguments, "old")?,
-                note: note(arguments)?,
-            }),
-            _ => return unreachable_recording(tool),
-        })
-    };
-    RECORDINGS.contains(&tool).then(read)
-}
-
-/// Every tool in `RECORDINGS` has a reading in `previewable`: this is never reached.
+/// A tool dispatched to a file that reads its arguments has its reading there: this is never
+/// reached.
 fn unreachable_recording<T>(tool: &str) -> Result<T, Refusal> {
     tracing::error!(target: BACKEND, tool, "a recording tool without its reading");
     Err(portfolio_unreadable())
@@ -1175,30 +1129,6 @@ fn optional_whole(arguments: &Value, name: &str) -> Result<Option<i64>, Refusal>
         None | Some(Value::Null) => Ok(None),
         Some(_) => whole(arguments, name).map(Some),
     }
-}
-
-/// AGT-063 — a part of a split's ratio: a whole number, as text or as a JSON number. The
-/// refusal repeats at most the first 40 characters of what was sent.
-fn whole(arguments: &Value, name: &str) -> Result<i64, Refusal> {
-    let not_whole = |sent: &str| Refusal {
-        code: "InvalidFigure".to_string(),
-        message: format!("{name} is not a whole number{sent}"),
-    };
-    let typed = match arguments.get(name) {
-        None | Some(Value::Null) => {
-            return Err(Refusal {
-                code: "MissingArgument".to_string(),
-                message: format!("{name} is missing"),
-            })
-        }
-        Some(Value::String(text)) => text.clone(),
-        Some(Value::Number(number)) => number.to_string(),
-        Some(_) => return Err(not_whole("")),
-    };
-    typed.trim().parse().map_err(|_| {
-        let shown: String = typed.chars().take(40).collect();
-        not_whole(&format!(": \"{}\"", shown.escape_debug()))
-    })
 }
 
 /// AGT-070 — `transaction_type` as one of the types a transaction has, case ignored.
