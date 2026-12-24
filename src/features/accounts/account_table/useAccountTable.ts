@@ -4,13 +4,9 @@ import type { Account, AccountDeletionSummary, AccountSummary } from "@/bindings
 import { logger } from "@/lib/logger";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
+import { sortAccounts, useAccountSort } from "./useAccountSort";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
-
-export type SortConfig = {
-  key: "name" | "bank_name" | "total_global_value" | "total_unrealized_pnl" | "ytd_performance_pct";
-  direction: "asc" | "desc";
-};
 
 export function useAccountTable(
   summaries: AccountSummary[],
@@ -27,10 +23,8 @@ export function useAccountTable(
     () => (showArchived ? summaries : summaries.filter((a) => !a.archived)),
     [summaries, showArchived],
   );
-  const [sortConfig, setSortConfig] = useState<SortConfig>({
-    key: "name",
-    direction: "asc",
-  });
+  const sort = useAccountSort();
+  const { sortConfig } = sort;
   const [deleteData, setDeleteData] = useState<{
     id: string;
     name: string;
@@ -41,63 +35,6 @@ export function useAccountTable(
   const [actionError, setActionError] = useState<I18nMessage | null>(null);
   // ACC-014 — a refused delete is told inside its dialog, which stays open.
   const [deleteError, setDeleteError] = useState<I18nMessage | null>(null);
-
-  const handleSort = useCallback((key: SortConfig["key"]) => {
-    setSortConfig((prev) => ({
-      key,
-      direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
-    }));
-  }, []);
-
-  const handleNameKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleSort("name");
-      }
-    },
-    [handleSort],
-  );
-
-  const handleBankNameKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleSort("bank_name");
-      }
-    },
-    [handleSort],
-  );
-
-  const handleGlobalValueKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleSort("total_global_value");
-      }
-    },
-    [handleSort],
-  );
-
-  const handleUnrealizedPnlKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleSort("total_unrealized_pnl");
-      }
-    },
-    [handleSort],
-  );
-
-  const handleYtdPctKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleSort("ytd_performance_pct");
-      }
-    },
-    [handleSort],
-  );
 
   const handleRowKeyDown = useCallback(
     (e: KeyboardEvent, accountId: string) => {
@@ -200,46 +137,7 @@ export function useAccountTable(
       .filter((a) => a.name.toLowerCase().includes(term))
       .map((a) => ({ ...a, bank_name: bankNameByAccountId.get(a.id) ?? "" }));
 
-    const byName = (a: AccountSummary, b: AccountSummary) =>
-      a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-
-    return [...filtered].sort((a, b) => {
-      // ACC-026 + ACC-008 — bank name with empty-string-as-null semantics:
-      // empty values always sort last, independent of direction.
-      if (sortConfig.key === "bank_name") {
-        const av = a.bank_name;
-        const bv = b.bank_name;
-        if (av === "" && bv === "") return byName(a, b);
-        if (av === "") return 1;
-        if (bv === "") return -1;
-        const cmp = av.toLowerCase().localeCompare(bv.toLowerCase());
-        if (cmp === 0) return byName(a, b);
-        return sortConfig.direction === "asc" ? cmp : -cmp;
-      }
-
-      // ACC-008 — nullable metric columns: null values always sort last,
-      // independent of direction (so they stay at the bottom in both asc & desc).
-      if (sortConfig.key === "total_unrealized_pnl" || sortConfig.key === "ytd_performance_pct") {
-        const av = a[sortConfig.key];
-        const bv = b[sortConfig.key];
-        if (av === null && bv === null) return byName(a, b);
-        if (av === null) return 1;
-        if (bv === null) return -1;
-        const cmp = av - bv;
-        if (cmp === 0) return byName(a, b);
-        return sortConfig.direction === "asc" ? cmp : -cmp;
-      }
-
-      let cmp: number;
-      if (sortConfig.key === "total_global_value") {
-        // ACC-008 — numeric compare on micros; ties broken by name asc for stability
-        cmp = a.total_global_value - b.total_global_value;
-        if (cmp === 0) cmp = byName(a, b);
-      } else {
-        cmp = byName(a, b);
-      }
-      return sortConfig.direction === "asc" ? cmp : -cmp;
-    });
+    return sortAccounts(filtered, sortConfig);
   }, [accounts, searchTerm, sortConfig, bankNameByAccountId]);
 
   // ACC-018 / ACC-019 — an account with a transaction, every position closed included,
@@ -262,13 +160,7 @@ export function useAccountTable(
 
   return {
     sortedAndFilteredAccounts,
-    sortConfig,
-    handleSort,
-    handleNameKeyDown,
-    handleBankNameKeyDown,
-    handleGlobalValueKeyDown,
-    handleUnrealizedPnlKeyDown,
-    handleYtdPctKeyDown,
+    ...sort,
     handleRowKeyDown,
     handleEditClick,
     handleEditClose,
