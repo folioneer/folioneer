@@ -3,10 +3,8 @@
 
 use super::named_recording::{Correction, TypedTransaction};
 use super::named_transfer::ensure_taken;
-use super::orchestrator::SplitSize;
 use crate::context::account::{Transaction, TransactionType, WriteOffReason};
-use crate::use_cases::transaction::shared::refusal_from_account;
-use crate::use_cases::transaction::shared::Refusal;
+use crate::use_cases::transaction::shared::{refusal_from_account, Refusal, SplitSize};
 use jiff::civil::Date;
 
 /// What an agent asks to change of a transaction the owner typed (AGT-087): what is given

@@ -1,0 +1,490 @@
+use super::*;
+use crate::context::account::{
+    AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
+};
+use crate::context::asset::{
+    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
+    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+};
+use crate::shared::domain::iso_date::day;
+use crate::shared::domain::quantity::from_surface;
+use sqlx::sqlite::SqlitePoolOptions;
+
+/// Seeds an account's cash through the services the use case holds.
+struct CashSeed<'a>(&'a SplitUseCase);
+
+impl CashSeed<'_> {
+    async fn record_deposit(
+        &self,
+        account_id: &str,
+        date: jiff::civil::Date,
+        amount: i64,
+        note: Option<String>,
+    ) -> Result<crate::context::account::Transaction, AccountError> {
+        let uc = self.0;
+        ensure_cash_for(&uc.account_service, &*uc.asset_service, account_id, "test").await?;
+        uc.account_service
+            .record_deposit(account_id, date, amount, note)
+            .await
+    }
+}
+
+fn cash_of(uc: &SplitUseCase) -> CashSeed<'_> {
+    CashSeed(uc)
+}
+
+async fn setup_pool() -> sqlx::Pool<sqlx::Sqlite> {
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .expect("test pool");
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .expect("migrations");
+    pool
+}
+
+fn make_services(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<AssetService>) {
+    let account_svc = Arc::new(AccountService::new(
+        Box::new(SqliteAccountRepository::new(pool.clone())),
+        Box::new(SqliteHoldingRepository::new(pool.clone())),
+        Box::new(SqliteTransactionRepository::new(pool.clone())),
+    ));
+    let asset_svc = Arc::new(AssetService::new(
+        Box::new(SqliteAssetRepository::new(pool.clone())),
+        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
+        Box::new(SqliteAssetPriceRepository::new(pool.clone())),
+    ));
+    (account_svc, asset_svc)
+}
+
+fn base_asset_dto() -> CreateAssetDTO {
+    CreateAssetDTO {
+        kind: None,
+        name: "Test Asset".to_string(),
+        reference: "TST".to_string(),
+        isin: None,
+        class: AssetClass::Stocks,
+        currency: "USD".to_string(),
+        risk_level: 1,
+        category_id: SYSTEM_CATEGORY_ID.to_string(),
+        exchange: None,
+        interest_bearing: false,
+    }
+}
+
+fn micro(v: i64) -> i64 {
+    v * 1_000_000
+}
+
+// -------------------------------------------------------------------------
+// record_free_shares — orchestrator unit tests (FSD-011, FSD-021, FSD-022,
+// FSD-023, FSD-024, FSD-026)
+// -------------------------------------------------------------------------
+
+// FSD-022/023 — happy path: free shares increase quantity, cost basis unchanged,
+// no cash movement, no AssetPrice created.
+#[tokio::test]
+async fn record_free_shares_happy_path() {
+    // FSD-022 — orchestrator delegates through to account service; holding updated
+    use crate::context::account::TransactionType;
+
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
+    let account = account_svc
+        .create("Acc".to_string(), String::new(), "USD".to_string(), false)
+        .await
+        .unwrap();
+    let uc = SplitUseCase::new(account_svc.clone(), asset_svc.clone());
+
+    cash_of(&uc)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .await
+        .unwrap();
+    uc.account_service
+        .buy_holding(
+            &account.id,
+            asset.id.clone(),
+            day("2024-01-15"),
+            from_surface(micro(10)),
+            micro(50),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+
+    let holdings_before = account_svc
+        .get_holdings_for_account(&account.id)
+        .await
+        .unwrap();
+    let cost_basis_before = holdings_before
+        .iter()
+        .find(|h| h.asset_id == asset.id)
+        .map(|h| h.quantity as i128 * h.average_price as i128 / 100_000_000)
+        .unwrap();
+
+    let tx = uc
+        .record_free_shares(
+            &account.id,
+            asset.id.clone(),
+            day("2024-06-15"),
+            from_surface(micro(5)),
+            None,
+        )
+        .await
+        .unwrap();
+
+    // FSD-022 — transaction fields
+    assert_eq!(
+        tx.transaction_type,
+        TransactionType::FreeShares,
+        "transaction_type must be FreeShares"
+    );
+    assert_eq!(tx.asset_id, asset.id);
+    assert_eq!(
+        tx.quantity,
+        crate::shared::domain::quantity::from_surface(micro(5))
+    );
+    // FSD-023 — zero-cost convention
+    assert_eq!(tx.unit_price, 0);
+    assert_eq!(tx.exchange_rate, 1_000_000);
+    assert_eq!(tx.fees, 0);
+    assert_eq!(tx.total_amount, 0);
+    assert!(tx.realized_pnl.is_none());
+
+    let holdings_after = account_svc
+        .get_holdings_for_account(&account.id)
+        .await
+        .unwrap();
+    let holding_after = holdings_after
+        .iter()
+        .find(|h| h.asset_id == asset.id)
+        .unwrap();
+
+    // FSD-022a — quantity increased by distributed amount
+    assert_eq!(
+        holding_after.quantity,
+        crate::shared::domain::quantity::from_surface(micro(15)),
+        "quantity must be 15"
+    );
+    // FSD-023 — underlying cost unchanged → VWAP dilutes to the exact floored
+    // value (TRX-026 floor convention).
+    let expected_diluted_vwap =
+        (cost_basis_before * 100_000_000 / holding_after.quantity as i128) as i64;
+    assert_eq!(
+        holding_after.average_price, expected_diluted_vwap,
+        "average price must equal floor(cost_basis / new_quantity)"
+    );
+
+    // FSD-024 — no AssetPrice row created
+    let latest_price = asset_svc.get_latest_price(&asset.id).await.unwrap();
+    assert!(
+        latest_price.is_none(),
+        "record_free_shares must not create an AssetPrice row (FSD-024)"
+    );
+
+    // FSD-022d — cash holding unchanged
+    let cash_holdings = account_svc
+        .get_holdings_for_account(&account.id)
+        .await
+        .unwrap();
+    let _ = cash_holdings; // presence assertion done via business logic; cash test is in account.rs
+}
+
+// SPL-012 — AssetNotFound: unknown asset_id is rejected.
+#[tokio::test]
+async fn record_split_rejects_unknown_asset() {
+    // SPL-012 — asset must exist
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let account = account_svc
+        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
+        .await
+        .unwrap();
+    let uc = SplitUseCase::new(account_svc, asset_svc);
+
+    let err = uc
+        .record_split(
+            &account.id,
+            "nonexistent-asset".to_string(),
+            day("2024-06-15"),
+            2_000_000,
+            None,
+        )
+        .await
+        .unwrap_err();
+
+    use crate::use_cases::transaction::split::{SplitError, SplitTask};
+    assert!(
+        matches!(err, SplitError::UseCase(SplitTask::AssetNotFound)),
+        "expected UseCase(AssetNotFound), got: {err:?}"
+    );
+}
+
+// SPL-012 — AssetNotHeld: asset exists but is not currently held.
+#[tokio::test]
+async fn record_split_rejects_asset_not_held() {
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
+    let account = account_svc
+        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
+        .await
+        .unwrap();
+    let uc = SplitUseCase::new(account_svc, asset_svc);
+
+    let err = uc
+        .record_split(
+            &account.id,
+            asset.id.clone(),
+            day("2024-06-15"),
+            2_000_000,
+            None,
+        )
+        .await
+        .unwrap_err();
+
+    use crate::use_cases::transaction::split::{SplitError, SplitTask};
+    assert!(
+        matches!(err, SplitError::UseCase(SplitTask::AssetNotHeld)),
+        "expected UseCase(AssetNotHeld), got: {err:?}"
+    );
+}
+
+// FSD-011 — account must exist (checked before any asset work).
+#[tokio::test]
+async fn record_free_shares_rejects_unknown_account() {
+    // FSD-011 — account must exist
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
+    let uc = SplitUseCase::new(account_svc, asset_svc);
+
+    let err = uc
+        .record_free_shares(
+            "nonexistent-account",
+            asset.id.clone(),
+            day("2024-06-15"),
+            from_surface(micro(5)),
+            None,
+        )
+        .await
+        .unwrap_err();
+
+    use crate::context::account::AccountError;
+    use crate::use_cases::transaction::split::FreeSharesError;
+    assert!(
+        matches!(
+            err,
+            FreeSharesError::Account(AccountError::AccountNotFound { .. })
+        ),
+        "expected Application(AccountNotFound), got: {err:?}"
+    );
+}
+
+// FSD-011 — AssetNotFound: unknown asset_id is rejected.
+#[tokio::test]
+async fn record_free_shares_rejects_unknown_asset() {
+    // FSD-011 — asset must exist
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let account = account_svc
+        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
+        .await
+        .unwrap();
+    let uc = SplitUseCase::new(account_svc, asset_svc);
+
+    let err = uc
+        .record_free_shares(
+            &account.id,
+            "nonexistent-asset".to_string(),
+            day("2024-06-15"),
+            from_surface(micro(5)),
+            None,
+        )
+        .await
+        .unwrap_err();
+
+    use crate::use_cases::transaction::split::{FreeSharesError, FreeSharesTask};
+    assert!(
+        matches!(err, FreeSharesError::UseCase(FreeSharesTask::AssetNotFound)),
+        "expected UseCase(AssetNotFound), got: {err:?}"
+    );
+}
+
+// FSD-011 — AssetNotHeld: asset exists but is not held in this account.
+#[tokio::test]
+async fn record_free_shares_rejects_asset_not_held() {
+    // FSD-011 — asset must be currently held with quantity > 0
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
+    let account = account_svc
+        .create("Acc".to_string(), String::new(), "USD".to_string(), false)
+        .await
+        .unwrap();
+    let uc = SplitUseCase::new(account_svc, asset_svc);
+
+    let err = uc
+        .record_free_shares(
+            &account.id,
+            asset.id.clone(),
+            day("2024-06-15"),
+            from_surface(micro(5)),
+            None,
+        )
+        .await
+        .unwrap_err();
+
+    use crate::use_cases::transaction::split::{FreeSharesError, FreeSharesTask};
+    assert!(
+        matches!(err, FreeSharesError::UseCase(FreeSharesTask::AssetNotHeld)),
+        "expected UseCase(AssetNotHeld), got: {err:?}"
+    );
+}
+
+// FSD-011 — FreeSharesOnCashAsset: the distributing asset is a Cash Asset.
+#[tokio::test]
+async fn record_free_shares_rejects_cash_asset() {
+    // FSD-011 — distributing asset must not be a Cash Asset
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let cash_asset = asset_svc.seed_cash_asset("EUR").await.unwrap();
+    let account = account_svc
+        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
+        .await
+        .unwrap();
+    let uc = SplitUseCase::new(account_svc, asset_svc);
+
+    let err = uc
+        .record_free_shares(
+            &account.id,
+            cash_asset.id.clone(),
+            day("2024-06-15"),
+            micro(5),
+            None,
+        )
+        .await
+        .unwrap_err();
+
+    use crate::use_cases::transaction::split::{FreeSharesError, FreeSharesTask};
+    assert!(
+        matches!(
+            err,
+            FreeSharesError::UseCase(FreeSharesTask::FreeSharesOnCashAsset)
+        ),
+        "expected UseCase(FreeSharesOnCashAsset), got: {err:?}"
+    );
+}
+
+// FSD-021 — QuantityNotPositive: quantity = 0 is rejected.
+#[tokio::test]
+async fn record_free_shares_rejects_zero_quantity() {
+    // FSD-021 — quantity must be strictly positive
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
+    let account = account_svc
+        .create("Acc".to_string(), String::new(), "USD".to_string(), false)
+        .await
+        .unwrap();
+    let uc = SplitUseCase::new(account_svc.clone(), asset_svc);
+    cash_of(&uc)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .await
+        .unwrap();
+    uc.account_service
+        .buy_holding(
+            &account.id,
+            asset.id.clone(),
+            day("2024-01-15"),
+            from_surface(micro(10)),
+            micro(50),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+
+    let err = uc
+        .record_free_shares(
+            &account.id,
+            asset.id.clone(),
+            day("2024-06-15"),
+            0, // invalid
+            None,
+        )
+        .await
+        .unwrap_err();
+
+    use crate::context::account::AccountError;
+    use crate::use_cases::transaction::split::FreeSharesError;
+    assert!(
+        matches!(
+            err,
+            FreeSharesError::Account(AccountError::QuantityNotPositive)
+        ),
+        "expected Validation(QuantityNotPositive), got: {err:?}"
+    );
+}
+
+// FSD-021 — DateInFuture: future date is rejected.
+#[tokio::test]
+async fn record_free_shares_rejects_future_date() {
+    // FSD-021 — date must not be in the future
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
+    let account = account_svc
+        .create("Acc".to_string(), String::new(), "USD".to_string(), false)
+        .await
+        .unwrap();
+    let uc = SplitUseCase::new(account_svc.clone(), asset_svc);
+    cash_of(&uc)
+        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .await
+        .unwrap();
+    uc.account_service
+        .buy_holding(
+            &account.id,
+            asset.id.clone(),
+            day("2024-01-15"),
+            from_surface(micro(10)),
+            micro(50),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+
+    let err = uc
+        .record_free_shares(
+            &account.id,
+            asset.id.clone(),
+            day("2099-01-01"),
+            from_surface(
+                // future
+                micro(5),
+            ),
+            None,
+        )
+        .await
+        .unwrap_err();
+
+    use crate::context::account::AccountError;
+    use crate::use_cases::transaction::split::FreeSharesError;
+    assert!(
+        matches!(err, FreeSharesError::Account(AccountError::DateInFuture)),
+        "expected Validation(DateInFuture), got: {err:?}"
+    );
+}

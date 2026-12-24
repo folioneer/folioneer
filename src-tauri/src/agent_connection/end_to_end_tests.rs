@@ -1047,6 +1047,8 @@ pub(super) struct Workbench {
     pub(super) assets: Arc<crate::context::asset::AssetService>,
     pub(super) recorder:
         crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase,
+    /// The window's split and free shares.
+    pub(super) splits: crate::use_cases::transaction::split::SplitUseCase,
     /// The window's transfer, which the owner's answer to a replacement records through.
     pub(super) transfers: crate::use_cases::transaction::transfer::TransferUseCase,
     /// The portfolio's database, for a test that makes it unreadable.
@@ -1088,6 +1090,10 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
             Arc::clone(&accounts),
             Arc::clone(&assets),
             Arc::clone(&container.currency_service),
+        ),
+        splits: crate::use_cases::transaction::split::SplitUseCase::new(
+            Arc::clone(&accounts),
+            Arc::clone(&assets),
         ),
         recorder:
             crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase::new(
@@ -3913,7 +3919,7 @@ async fn agt_065d_a_fraction_names_its_operation() {
     );
     // The owner types 2.5 free shares in the window: their line carries no group.
     let free = bench
-        .recorder
+        .splits
         .record_free_shares(&account_id, asset_id, day("2019-06-12"), 250_000_000, None)
         .await
         .expect("typed by the owner");
@@ -6678,7 +6684,7 @@ async fn agt_087_each_type_takes_what_its_correction_takes() {
     .await
     .expect("bought");
     let split = bench
-        .recorder
+        .splits
         .record_split(
             &bought.transaction.account_id,
             bought.transaction.asset_id.clone(),
@@ -6947,7 +6953,7 @@ async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
     .await
     .expect("opened");
     let split = bench
-        .recorder
+        .splits
         .record_split(
             &opened.transaction.account_id,
             opened.transaction.asset_id.clone(),

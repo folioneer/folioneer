@@ -40,6 +40,7 @@ use folioneer_lib::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use folioneer_lib::use_cases::transaction::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeUseCase,
 };
+use folioneer_lib::use_cases::transaction::split::SplitUseCase;
 use folioneer_lib::use_cases::transaction::trade::{DraftKind, TradeUseCase, TransactionDraft};
 use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, ReplacementError, TransferError, TransferFigures, TransferUseCase,
@@ -61,6 +62,7 @@ struct Ctx {
     services: AppContainer,
     accounts: Arc<AccountService>,
     recording: HoldingTransactionUseCase,
+    splits: SplitUseCase,
     trade: TradeUseCase,
     income: IncomeUseCase,
     write_off: WriteOffUseCase,
@@ -107,6 +109,7 @@ async fn ctx() -> Ctx {
     Ctx {
         trade: TradeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        splits: SplitUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         income: IncomeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         write_off: WriteOffUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         fees: ManagementFeeUseCase::new(
@@ -705,11 +708,13 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "free shares",
-            said!(uc.record_free_shares(&old, nowhere(), never(), 0, None)),
+            said!(ctx
+                .splits
+                .record_free_shares(&old, nowhere(), never(), 0, None)),
         ),
         (
             "split",
-            said!(uc.record_split(&old, nowhere(), never(), 0, None)),
+            said!(ctx.splits.record_split(&old, nowhere(), never(), 0, None)),
         ),
         (
             "write-off",
@@ -736,7 +741,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ("fraction", said!(uc.record_fraction(&old, fraction_alone))),
         (
             "free shares with a fraction",
-            said!(uc.record_free_shares_with_fraction(
+            said!(ctx.splits.record_free_shares_with_fraction(
                 &old,
                 nowhere(),
                 never(),
@@ -747,7 +752,14 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "split with a fraction",
-            said!(uc.record_split_with_fraction(&old, nowhere(), never(), 0, None, fraction())),
+            said!(ctx.splits.record_split_with_fraction(
+                &old,
+                nowhere(),
+                never(),
+                0,
+                None,
+                fraction()
+            )),
         ),
         (
             "management fee",

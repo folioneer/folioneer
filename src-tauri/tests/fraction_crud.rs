@@ -21,9 +21,8 @@ use folioneer_lib::context::asset::{
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::{
-    FreeSharesError, HoldingTransactionUseCase, SplitError,
-};
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::split::{FreeSharesError, SplitError, SplitUseCase};
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
@@ -52,6 +51,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     recording: HoldingTransactionUseCase,
+    splits: SplitUseCase,
     trade: TradeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
@@ -81,6 +81,7 @@ async fn build_ctx() -> Ctx {
     Ctx {
         trade: TradeUseCase::new(account_service.clone(), asset_service.clone()),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        splits: SplitUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         account_service,
         asset_service,
@@ -208,7 +209,7 @@ fn naming(asset: &str, date: &str, operation: &str) -> FractionEntry {
 
 /// A 3-for-2 split of `asset` on 2024-06-01, recorded without a fraction.
 async fn split(ctx: &Ctx, account: &str, asset: &str) -> Transaction {
-    ctx.recording
+    ctx.splits
         .record_split(
             account,
             asset.to_string(),
@@ -556,7 +557,7 @@ async fn fra_024_free_shares_are_recorded_with_their_fraction() {
     let mut rx = ctx.bus.subscribe();
 
     let lines = ctx
-        .recording
+        .splits
         .record_free_shares_with_fraction(
             &account,
             a.clone(),
@@ -597,7 +598,7 @@ async fn fra_025_a_split_with_its_fraction_is_previewed_then_recorded() {
     let ctx = build_ctx().await;
     let (account, a, _) = seed(&ctx).await;
     let preview = ctx
-        .recording
+        .splits
         .preview_split_with_fraction(
             &account,
             a.clone(),
@@ -620,7 +621,7 @@ async fn fra_025_a_split_with_its_fraction_is_previewed_then_recorded() {
     );
 
     let lines = ctx
-        .recording
+        .splits
         .record_split_with_fraction(
             &account,
             a.clone(),
@@ -643,7 +644,7 @@ async fn fra_024c_one_refusal_refuses_the_group() {
     let ctx = build_ctx().await;
     let (account, a, _) = seed(&ctx).await;
     let split = ctx
-        .recording
+        .splits
         .record_split_with_fraction(
             &account,
             a.clone(),
@@ -661,7 +662,7 @@ async fn fra_024c_one_refusal_refuses_the_group() {
         "{split:?}"
     );
     let free = ctx
-        .recording
+        .splits
         .record_free_shares_with_fraction(
             &account,
             a.clone(),
@@ -692,7 +693,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
     let ctx = build_ctx().await;
     let (account, a, _) = seed(&ctx).await;
     let before = ctx
-        .recording
+        .splits
         .record_split_with_fraction(
             &account,
             a.clone(),
@@ -712,7 +713,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
         "{before:?}"
     );
     let previewed = ctx
-        .recording
+        .splits
         .preview_free_shares_with_fraction(
             &account,
             a.clone(),
@@ -731,7 +732,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
         "{previewed:?}"
     );
     let negative = ctx
-        .recording
+        .splits
         .record_free_shares_with_fraction(
             &account,
             a.clone(),
@@ -755,7 +756,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
     );
 
     let preview = ctx
-        .recording
+        .splits
         .preview_free_shares_with_fraction(
             &account,
             a.clone(),
@@ -779,7 +780,7 @@ async fn fra_024b_a_group_out_of_its_bounds_is_refused() {
 
     ctx.asset_service.archive_asset(&a).await.expect("archived");
     let archived = ctx
-        .recording
+        .splits
         .record_split_with_fraction(
             &account,
             a.clone(),
@@ -804,7 +805,7 @@ async fn fra_024_the_group_is_written() {
     let ctx = build_ctx().await;
     let (account, a, _) = seed(&ctx).await;
     let lines = ctx
-        .recording
+        .splits
         .record_split_with_fraction(
             &account,
             a.clone(),
@@ -829,7 +830,7 @@ async fn fra_040_removing_its_operation_leaves_the_fraction() {
     let ctx = build_ctx().await;
     let (account, a, _) = seed(&ctx).await;
     let lines = ctx
-        .recording
+        .splits
         .record_free_shares_with_fraction(
             &account,
             a.clone(),
@@ -864,7 +865,7 @@ async fn fra_031_its_operation_corrected_leaves_the_fraction() {
     let ctx = build_ctx().await;
     let (account, a, _) = seed(&ctx).await;
     let lines = ctx
-        .recording
+        .splits
         .record_split_with_fraction(
             &account,
             a.clone(),
@@ -960,7 +961,7 @@ async fn fra_013b_a_fraction_takes_the_group_its_operation_carries() {
     let ctx = build_ctx().await;
     let (account, a, _) = seed(&ctx).await;
     let split = ctx
-        .recording
+        .splits
         .record_split_with_fraction(
             &account,
             a.clone(),
@@ -1180,7 +1181,7 @@ async fn fra_024a_a_loose_group_of_another_asset_brings_nothing_in() {
     let (account, a, b) = seed(&ctx).await;
     buy(&ctx, &account, &b, "2024-02-01", 10, 20).await;
     let group = ctx
-        .recording
+        .splits
         .record_free_shares_with_fraction(
             &account,
             b.clone(),
@@ -1216,7 +1217,7 @@ async fn fra_013a_the_operations_a_fraction_may_name_are_listed() {
     let split_a = split(&ctx, &account, &a).await;
     split(&ctx, &account, &b).await;
     let free = ctx
-        .recording
+        .splits
         .record_free_shares(&account, a.clone(), day("2024-07-01"), units(1), None)
         .await
         .expect("free shares");

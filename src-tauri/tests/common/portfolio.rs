@@ -10,6 +10,7 @@ use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::split::SplitUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 
 pub struct Portfolio {
@@ -124,7 +125,15 @@ impl Portfolio {
         )
     }
 
-    /// The use case a person corrects or splits a holding through.
+    /// The use case a person splits a holding through.
+    pub fn splits(&self) -> SplitUseCase {
+        SplitUseCase::new(
+            Arc::clone(&self.services.account_service),
+            Arc::clone(&self.services.asset_service) as _,
+        )
+    }
+
+    /// The use case a person corrects a transaction through.
     pub fn recording(&self) -> HoldingTransactionUseCase {
         HoldingTransactionUseCase::new(
             Arc::clone(&self.services.account_service),

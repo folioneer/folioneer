@@ -1,34 +1,14 @@
-//! A Fraction recorded by what an AI agent named (AGT-063A, AGT-065D): with the split or
-//! the free shares it comes from, or on its own; the account and the asset found by name,
-//! every line marked as the agent's in the same write, and its preview.
+//! A Fraction recorded on its own by what an AI agent named (AGT-065D): the account and the
+//! asset found by name, its line marked as the agent's in the same write, and its preview.
 
-use crate::context::account::{
-    AccountError, AgentRecording, FractionEntry, FractionPart, FractionView, Transaction,
-};
+use crate::context::account::{AccountError, AgentRecording, FractionEntry, FractionView};
 use jiff::civil::Date;
 
-use super::error::{FreeSharesError, SplitError};
-use super::named_recording::{refusal_from_free_shares, refusal_from_split};
-use super::named_request::Recording;
-use super::orchestrator::{HoldingTransactionUseCase, SplitSize};
+use super::orchestrator::HoldingTransactionUseCase;
 use crate::use_cases::shared::name_lookup::NamedTarget;
 use crate::use_cases::transaction::shared::{
     not_recorded, refusal_from_account, refusal_from_lookup, Recorded, Refusal,
 };
-
-/// AGT-063A — free shares or a split recorded with their Fraction: every line, then the
-/// account and the asset as found.
-#[derive(Debug, Clone)]
-pub struct RecordedLines {
-    /// The operation's line, then the Fraction.
-    pub lines: Vec<Transaction>,
-    /// The account's name as stored.
-    pub account_name: String,
-    /// The account's currency.
-    pub currency: String,
-    /// The asset's reference.
-    pub asset_reference: String,
-}
 
 /// AGT-065D — a Fraction recorded on its own, as an AI agent names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,130 +32,6 @@ pub struct FractionByName {
 }
 
 impl HoldingTransactionUseCase {
-    /// AGT-063A — free shares or a split, `command`, recorded with `fraction` as an AI
-    /// agent's: the account and the asset found by name, every line marked in the same write.
-    pub async fn record_with_fraction_named_by_agent(
-        &self,
-        command: Recording,
-        fraction: FractionPart,
-        today: Date,
-        mark: &AgentRecording,
-    ) -> Result<RecordedLines, Refusal> {
-        let is_mark_failure = |error: &AccountError| matches!(error, AccountError::DatabaseError);
-        let (found, lines) = match command {
-            Recording::FreeShares(free_shares) => {
-                let found = self
-                    .find_by_name(&free_shares.account, &free_shares.asset)
-                    .await
-                    .map_err(|error| refusal_from_lookup(&error))?;
-                let lines = self
-                    .record_free_shares_with_fraction_by_agent(
-                        &found.account_id,
-                        found.asset_id.clone(),
-                        free_shares.date.unwrap_or(today),
-                        free_shares.quantity,
-                        free_shares.note,
-                        fraction,
-                        mark,
-                    )
-                    .await
-                    .map_err(|error| match &error {
-                        FreeSharesError::Account(account) if is_mark_failure(account) => {
-                            not_recorded()
-                        }
-                        _ => refusal_from_free_shares(&error),
-                    })?;
-                (found, lines)
-            }
-            Recording::Split(split) => {
-                let found = self
-                    .find_by_name(&split.account, &split.asset)
-                    .await
-                    .map_err(|error| refusal_from_lookup(&error))?;
-                let factor = SplitSize::Ratio {
-                    new: Some(split.new),
-                    old: Some(split.old),
-                }
-                .factor()
-                .map_err(|error| refusal_from_account(&error))?;
-                let lines = self
-                    .record_split_with_fraction_by_agent(
-                        &found.account_id,
-                        found.asset_id.clone(),
-                        split.date.unwrap_or(today),
-                        factor,
-                        split.note,
-                        fraction,
-                        mark,
-                    )
-                    .await
-                    .map_err(|error| match &error {
-                        SplitError::Account(account) if is_mark_failure(account) => not_recorded(),
-                        _ => refusal_from_split(&error),
-                    })?;
-                (found, lines)
-            }
-        };
-        Ok(RecordedLines {
-            lines,
-            account_name: found.account_name,
-            currency: found.currency,
-            asset_reference: found.asset_reference,
-        })
-    }
-
-    /// AGT-072 / FRA-025 — the Fraction `record_with_fraction_named_by_agent` would record,
-    /// nothing written; with the account and the asset as found.
-    pub async fn preview_with_fraction_named(
-        &self,
-        command: Recording,
-        fraction: FractionPart,
-        today: Date,
-    ) -> Result<(FractionView, NamedTarget), Refusal> {
-        match command {
-            Recording::FreeShares(free_shares) => {
-                let found = self
-                    .find_by_name(&free_shares.account, &free_shares.asset)
-                    .await
-                    .map_err(|error| refusal_from_lookup(&error))?;
-                let view = self
-                    .preview_free_shares_with_fraction(
-                        &found.account_id,
-                        found.asset_id.clone(),
-                        free_shares.date.unwrap_or(today),
-                        free_shares.quantity,
-                        fraction,
-                    )
-                    .await
-                    .map_err(|error| refusal_from_free_shares(&error))?;
-                Ok((view, found))
-            }
-            Recording::Split(split) => {
-                let found = self
-                    .find_by_name(&split.account, &split.asset)
-                    .await
-                    .map_err(|error| refusal_from_lookup(&error))?;
-                let factor = SplitSize::Ratio {
-                    new: Some(split.new),
-                    old: Some(split.old),
-                }
-                .factor()
-                .map_err(|error| refusal_from_account(&error))?;
-                let view = self
-                    .preview_split_with_fraction(
-                        &found.account_id,
-                        found.asset_id.clone(),
-                        split.date.unwrap_or(today),
-                        factor,
-                        fraction,
-                    )
-                    .await
-                    .map_err(|error| refusal_from_split(&error))?;
-                Ok((view, found))
-            }
-        }
-    }
-
     /// AGT-065D — a Fraction on its own recorded as an AI agent's, its account and asset found
     /// by name, its mark written with it.
     pub async fn record_fraction_named_by_agent(

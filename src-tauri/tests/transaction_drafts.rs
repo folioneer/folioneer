@@ -1,7 +1,7 @@
 //! The drafts checked as they are typed (TRX-062, TRX-066, SPL-062, TDI-030, DIV-040): what
 //! recording them would store, or the first problem, with nothing written.
 //!
-//! Exercises the full stack: `HoldingTransactionUseCase`, the services as the application builds
+//! Exercises the full stack: `SplitUseCase`, the services as the application builds
 //! them, a real in-memory database. The portfolio is invented data.
 
 #[path = "common/portfolio.rs"]
@@ -10,10 +10,10 @@ mod portfolio;
 use folioneer_lib::context::account::{AccountError, EnteredAmount, StockSplitPosition};
 use folioneer_lib::core::cash::system_cash_asset_id;
 use folioneer_lib::shared::domain::quantity::from_surface;
-use folioneer_lib::use_cases::transaction::holding_transaction::{
-    HoldingTransactionUseCase, SplitSize, StockSplitDraft, StockSplitPreview,
+use folioneer_lib::use_cases::transaction::shared::{SplitSize, TransactionDraftError};
+use folioneer_lib::use_cases::transaction::split::{
+    SplitUseCase, StockSplitDraft, StockSplitPreview,
 };
-use folioneer_lib::use_cases::transaction::shared::TransactionDraftError;
 use folioneer_lib::use_cases::transaction::trade::{
     DraftKind, OpeningBalanceDraft, OpeningBalancePreview, TradeUseCase, TransactionDraft,
     TransactionPreview,
@@ -31,7 +31,7 @@ const EURO_ASSET: &str = "the euro asset";
 struct Desk {
     p: Portfolio,
     checks: TradeUseCase,
-    splits: HoldingTransactionUseCase,
+    splits: SplitUseCase,
     ids: [(&'static str, String); 3],
 }
 
@@ -42,7 +42,7 @@ async fn desk(entries: &[(&str, i64, i64)]) -> Desk {
     let account = p.account("Broker", "EUR").await;
     let asset = p.stock("ACM", "USD").await;
     let euro_asset = p.stock("BLT", "EUR").await;
-    let (checks, splits) = (p.trade(), p.recording());
+    let (checks, splits) = (p.trade(), p.splits());
     for &(date, units, price) in entries {
         let date = date.parse().expect("a date written YYYY-MM-DD");
         if units > 0 {
