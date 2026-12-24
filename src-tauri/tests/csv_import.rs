@@ -395,6 +395,56 @@ async fn imp_030_the_preview_judges_every_row_of_a_french_export() {
     ));
 }
 
+// IMP-S19 — a deposit whose quantity and price columns hold a dash is recorded.
+#[tokio::test]
+async fn imp_s19_a_dash_where_a_deposit_has_nothing_to_say() {
+    let ctx = build_ctx().await;
+    let bank = account(&ctx, micro(100)).await;
+    let text = format!("{HEADER}2024-03-01,Deposit,,,,-,-,500.00,,EUR\n");
+    let file = picked(&ctx, &text, false).await;
+    let confirmed = confirm(&ctx, &bank, &file, &english_mapper(), false).await;
+    assert!(matches!(status(&confirmed, 2), RowStatus::Ready { .. }));
+    assert_eq!(cash_of(&ctx, &bank).await, micro(600));
+}
+
+// IMP-S20 — a purchase whose quantity does not read is rejected, naming its column.
+#[tokio::test]
+async fn imp_s20_a_purchase_whose_quantity_does_not_read() {
+    let ctx = build_ctx().await;
+    let account_id = english_portfolio(&ctx).await;
+    let text = format!("{HEADER}2024-03-01,Buy,FR0000000010,ACM,,N/A,10.00,100.00,,EUR\n");
+    let file = picked(&ctx, &text, false).await;
+    let confirmed = confirm(&ctx, &account_id, &file, &english_mapper(), true).await;
+    assert!(matches!(
+        status(&confirmed, 2),
+        RowStatus::Rejected {
+            reason: RowReason::Unread {
+                rejection: RowRejection::FigureUnreadable { column }
+            },
+            ..
+        } if column == "Quantity"
+    ));
+    assert!(transactions(&ctx, &account_id).await.is_empty());
+}
+
+// IMP-S21 — a row whose label is not imported stays so, whatever its amount and its date hold.
+#[tokio::test]
+async fn imp_s21_a_line_left_to_record_by_hand() {
+    let ctx = build_ctx().await;
+    let account_id = english_portfolio(&ctx).await;
+    let mut mapper = english_mapper();
+    mapper
+        .operation_types
+        .extend(labels(&[("Merger", OperationType::NotImported)]));
+    let text = format!("{HEADER}see notice,Merger,FR0000000010,ACM,,,,see notice,,EUR\n");
+    let file = picked(&ctx, &text, false).await;
+    let shown = preview(&ctx, &account_id, &file, &mapper).await;
+    assert!(matches!(
+        status(&shown, 2),
+        RowStatus::NotImported { label, date: None, .. } if label == "Merger"
+    ));
+}
+
 // IMP-037 — a trade tax in another currency than the account's is rejected as any other row,
 // in the preview and in the import, and the purchase is recorded without it.
 #[tokio::test]

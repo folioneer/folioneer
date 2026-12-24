@@ -183,6 +183,12 @@ describe("previewPresenter", () => {
     expect(rowReasonToI18n(reason).key).toBe(key);
   });
 
+  // IMP-030 — the rejection names the column that does not read.
+  it.each(["DateUnreadable", "FigureUnreadable"] as const)("names the column of %s", (code) => {
+    const reason: RowReason = { code: "Unread", rejection: { code, column: "Qty" } };
+    expect(rowReasonToI18n(reason).vars).toEqual({ column: "Qty" });
+  });
+
   it("says how many are held when a sale goes over them", () => {
     expect(
       rowReasonToI18n({
