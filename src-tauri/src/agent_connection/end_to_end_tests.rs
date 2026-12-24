@@ -3984,6 +3984,12 @@ async fn agt_065c_a_session_records_a_spin_off_and_a_fraction() {
     )
     .await
     .expect("previewed");
+    // Its lines share a group once recorded: none is shown before.
+    for part in previewed["transactions"].as_array().expect("parts") {
+        for id in ["id", "share_exchange_id", "operation_group_id"] {
+            assert_eq!(part.get(id), Some(&Value::Null), "{id}");
+        }
+    }
     assert_eq!(previewed["fraction"]["quantity"], "0.5");
     assert_eq!(previewed["fraction"]["brought_in"], "4.5");
     assert_eq!(previewed["fraction"]["held_after"], "4");
@@ -4112,7 +4118,9 @@ async fn agt_065b_a_session_records_a_share_exchange() {
         .expect("parts")
         .iter()
         .map(|part| {
-            assert!(part["id"].is_null());
+            for id in ["id", "share_exchange_id", "operation_group_id"] {
+                assert_eq!(part.get(id), Some(&Value::Null), "{id}");
+            }
             part["transaction_type"].as_str().expect("a type")
         })
         .collect();
@@ -7811,7 +7819,9 @@ async fn agt_065a_a_session_records_a_transfer() {
         .expect("parts")
         .iter()
         .map(|part| {
-            assert!(part["id"].is_null());
+            for id in ["id", "transfer_id", "operation_group_id"] {
+                assert_eq!(part.get(id), Some(&Value::Null), "{id}");
+            }
             part["transaction_type"].as_str().expect("a type")
         })
         .collect();

@@ -15,6 +15,7 @@ use crate::use_cases::transaction::share_exchange::{
 };
 use crate::use_cases::transaction::shared::{account_as_of, code_of, refusal_from_account};
 
+use super::transfer::leave_out_ids;
 use super::{
     amount, as_json, figure, note, optional_date, portfolio_unreadable, required_quantity,
     session_limit_reached, text, today, AgentTools, Granted, Refusal,
@@ -107,15 +108,7 @@ impl AgentTools {
         let shown: Vec<_> = previewed.parts.iter().map(TransactionView::from).collect();
         let fraction = previewed.fraction.as_ref().map(fraction_shown);
         let mut parts = serde_json::to_value(&shown).map_err(|_| portfolio_unreadable())?;
-        if let Some(parts) = parts.as_array_mut() {
-            for part in parts {
-                for field in ["id", "share_exchange_id", "operation_group_id"] {
-                    if let Some(value) = part.get_mut(field) {
-                        *value = Value::Null;
-                    }
-                }
-            }
-        }
+        leave_out_ids(&mut parts);
         as_json(&serde_json::json!({
             "status": "previewed",
             "transactions": parts,

@@ -148,7 +148,15 @@ async fn agt_065e_a_session_moves_cash_between_two_accounts() {
     assert_eq!(previewed["from"]["after"]["cash"], "4000");
     assert_eq!(previewed["to"]["before"]["cash"], "0");
     assert_eq!(previewed["to"]["after"]["cash"], "1000");
-    assert_eq!(previewed["transactions"][0]["id"], Value::Null);
+    for side in [0, 1] {
+        for id in ["id", "transfer_id", "operation_group_id"] {
+            assert_eq!(
+                previewed["transactions"][side].get(id),
+                Some(&Value::Null),
+                "{id}: it will never exist"
+            );
+        }
+    }
     assert!(previewed.get("asset").is_none(), "it names no asset");
     assert_eq!(moving.sides_recorded().await, 0);
 
@@ -206,7 +214,13 @@ async fn agt_065g_a_rate_is_corrected_on_both_sides() {
     assert_eq!(previewed["to"]["before"]["cash"], "1080");
     assert_eq!(previewed["to"]["after"]["cash"], "1075");
     assert_eq!(previewed["from"]["after"]["cash"], "4000");
-    assert_eq!(previewed["transactions"][1]["id"], id_of(&recorded, 1));
+    for side in [0, 1] {
+        for id in ["id", "transfer_id"] {
+            let shown = &previewed["transactions"][side][id];
+            assert!(shown.is_string(), "{id}: a correction keeps it");
+            assert_eq!(shown, &recorded["transactions"][side][id], "{id}");
+        }
+    }
     assert_eq!(
         moving.sides("Dollars").await[0]["total_amount"],
         "1080",
