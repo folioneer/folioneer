@@ -52,6 +52,7 @@ use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
 use crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
@@ -290,6 +291,7 @@ pub fn run() {
                     asset_service.clone(),
                     Arc::clone(&currency_service),
                 );
+                let income_uc = IncomeUseCase::new(account_service.clone(), asset_service.clone());
                 let account_fee_uc =
                     AccountFeeUseCase::new(account_service.clone(), asset_service.clone());
                 let share_exchange_uc = ShareExchangeUseCase::new(
@@ -327,6 +329,7 @@ pub fn run() {
                 app_handle.manage(cash_uc);
                 app_handle.manage(management_fee_uc);
                 app_handle.manage(transfer_uc);
+                app_handle.manage(income_uc);
                 app_handle.manage(account_fee_uc);
                 app_handle.manage(share_exchange_uc);
                 app_handle.manage(csv_import_uc);

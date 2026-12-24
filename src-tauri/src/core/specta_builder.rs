@@ -17,7 +17,7 @@ use crate::{
         },
         problem_report,
         transaction::{
-            self, account_fee, cash, fee_generation, holding_transaction, management_fee,
+            self, account_fee, cash, fee_generation, holding_transaction, income, management_fee,
             share_exchange, transfer,
         },
         update_checker,
@@ -152,9 +152,9 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<holding_transaction::OpenHoldingTask>()
         .typ::<cash::DepositDTO>()
         .typ::<cash::WithdrawalDTO>()
-        .typ::<holding_transaction::DividendDTO>()
-        .typ::<holding_transaction::DividendError>()
-        .typ::<holding_transaction::DividendTask>()
+        .typ::<income::DividendDTO>()
+        .typ::<income::DividendError>()
+        .typ::<income::DividendTask>()
         .typ::<account_details::HoldingDetail>()
         .typ::<account_details::ClosedHoldingDetail>()
         .typ::<account_details::AccountDetailsResponse>()
@@ -278,7 +278,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             holding_transaction::cancel_transaction,
             cash::record_deposit,
             cash::record_withdrawal,
-            holding_transaction::record_dividend,
+            income::record_dividend,
             holding_transaction::record_free_shares,
             holding_transaction::record_write_off,
             holding_transaction::correct_write_off,
@@ -298,7 +298,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             holding_transaction::record_split,
             management_fee::record_management_fee,
             management_fee::preview_management_fee,
-            holding_transaction::record_interest,
+            income::record_interest,
             fee_generation::apply_due_fee_deductions,
             account_details::get_account_details,
             account_details::add_split_mark,

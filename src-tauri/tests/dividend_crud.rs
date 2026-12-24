@@ -2,7 +2,7 @@
 //! (DIV-023, DIV-024, DIV-026, DIV-027, DIV-070, DIV-071, DIV-073).
 //!
 //! All tests exercise the full stack through the public `folioneer_lib` API:
-//! `HoldingTransactionUseCase` → `AccountService` / `AssetService` → real in-memory
+//! `IncomeUseCase` → `AccountService` / `AssetService` → real in-memory
 //! SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
 #[path = "common/day.rs"]
@@ -24,6 +24,7 @@ use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {
@@ -45,6 +46,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     use_case: HoldingTransactionUseCase,
+    income: IncomeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
@@ -77,6 +79,7 @@ async fn build_ctx() -> Ctx {
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
     let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let income = IncomeUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
     let details_use_case = AccountDetailsUseCase::new(
         account_service.clone(),
@@ -86,6 +89,7 @@ async fn build_ctx() -> Ctx {
 
     Ctx {
         use_case,
+        income,
         cash,
         account_service,
         asset_service,
@@ -155,7 +159,7 @@ async fn record_dividend_end_to_end_persists_correct_fields() {
         .unwrap();
 
     let tx = ctx
-        .use_case
+        .income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -232,7 +236,7 @@ async fn record_dividend_leaves_paying_asset_holding_unchanged() {
     let vwap_before = paying_before.average_price;
     let pnl_before = paying_before.total_realized_pnl;
 
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -307,7 +311,7 @@ async fn record_dividend_does_not_create_asset_price_row() {
         .await
         .unwrap();
 
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -341,7 +345,7 @@ async fn record_dividend_account_not_found_propagates() {
         .unwrap();
 
     let err = ctx
-        .use_case
+        .income
         .record_dividend(
             "nonexistent-account",
             asset.id.clone(),
@@ -354,7 +358,7 @@ async fn record_dividend_account_not_found_propagates() {
         .unwrap_err();
 
     use folioneer_lib::context::account::AccountError;
-    use folioneer_lib::use_cases::transaction::holding_transaction::DividendError;
+    use folioneer_lib::use_cases::transaction::income::DividendError;
     assert!(
         matches!(
             err,
@@ -385,7 +389,7 @@ async fn record_dividend_asset_not_held_propagates() {
         .unwrap();
 
     let err = ctx
-        .use_case
+        .income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -397,7 +401,7 @@ async fn record_dividend_asset_not_held_propagates() {
         .await
         .unwrap_err();
 
-    use folioneer_lib::use_cases::transaction::holding_transaction::{DividendError, DividendTask};
+    use folioneer_lib::use_cases::transaction::income::{DividendError, DividendTask};
     assert!(
         matches!(err, DividendError::UseCase(DividendTask::AssetNotHeld)),
         "expected UseCase(AssetNotHeld), got: {err:?}"
@@ -442,6 +446,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
         .with_event_bus(Arc::clone(&bus)),
     );
     let uc = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let income = IncomeUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 
     let asset = asset_service
@@ -485,16 +490,17 @@ async fn record_dividend_publishes_transaction_updated_event() {
     // Drain TransactionUpdated from buy.
     rx.drain();
 
-    uc.record_dividend(
-        &account.id,
-        asset.id.clone(),
-        day("2024-06-15"),
-        micro(200),
-        micro(1),
-        None,
-    )
-    .await
-    .unwrap();
+    income
+        .record_dividend(
+            &account.id,
+            asset.id.clone(),
+            day("2024-06-15"),
+            micro(200),
+            micro(1),
+            None,
+        )
+        .await
+        .unwrap();
 
     // The next event must be TransactionUpdated (DIV-026).
     let event = rx
@@ -609,7 +615,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
         .unwrap();
 
     // Record two dividends: 200 + 150 = 350 total.
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -620,7 +626,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
         )
         .await
         .unwrap();
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -709,7 +715,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
         .unwrap();
 
     // Only record a dividend for asset_a.
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset_a.id.clone(),
@@ -780,7 +786,7 @@ async fn total_return_pct_is_none_when_no_price_recorded() {
         )
         .await
         .unwrap();
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -863,7 +869,7 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
         .unwrap();
 
     // Record a dividend of 200 USD.
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -993,7 +999,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
         .unwrap();
 
     // Dividend from AAPL: 200
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset_a.id.clone(),
@@ -1005,7 +1011,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
         .await
         .unwrap();
     // Dividend from MSFT: 75
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset_b.id.clone(),
@@ -1127,7 +1133,7 @@ async fn div_040_a_dividend_follows_the_first_holding_not_the_position() {
     trade(&ctx, &account.id, &asset.id, "2024-05-01", false).await;
 
     let dividend = ctx
-        .use_case
+        .income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -1173,7 +1179,7 @@ async fn div_040_another_transaction_s_change_never_leaves_a_dividend_before_any
         .unwrap();
     let purchase = trade(&ctx, &account.id, &asset.id, "2024-02-01", true).await;
     let sale = trade(&ctx, &account.id, &asset.id, "2024-05-01", false).await;
-    ctx.use_case
+    ctx.income
         .record_dividend(
             &account.id,
             asset.id.clone(),
@@ -1256,7 +1262,7 @@ async fn account_with_a_dividend(ctx: &Ctx) -> (String, String) {
         .await
         .unwrap();
     let dividend = ctx
-        .use_case
+        .income
         .record_dividend(
             &account.id,
             asset.id,

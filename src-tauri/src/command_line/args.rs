@@ -8,8 +8,10 @@ use crate::use_cases::transaction::cash::{Cash, CashAmount};
 use jiff::civil::Date;
 
 use crate::use_cases::transaction::holding_transaction::{
-    decimal_to_micro, DividendAmount, PriceAt, Recording, Target, Trade, TradeAmount,
+    decimal_to_micro, PriceAt, Recording, Target, Trade, TradeAmount,
 };
+
+use crate::use_cases::transaction::income::DividendAmount;
 
 use super::help::{closest, commands, HelpTopic};
 
@@ -31,6 +33,8 @@ pub enum Writing {
     Record(Recording),
     /// Move cash into or out of an account (CLI-027).
     Cash(CashAmount, Cash),
+    /// Record a dividend of a held asset (`command-line.md § holding dividend`).
+    Dividend(DividendAmount),
     /// Add an asset (CLI-026).
     AddAsset(NamedAsset),
     /// Record the price of an asset at a date (CLI-029).
@@ -217,7 +221,7 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
         });
     }
     // CLI-027 / `command-line.md § holding dividend` — cash and a dividend have an amount and no quantity.
-    let recording = match command.as_str() {
+    let writing = match command.as_str() {
         "account deposit" | "account withdraw" => {
             let cash = CashAmount {
                 account: options.text("--account")?,
@@ -230,12 +234,9 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
             } else {
                 Cash::TakenOut
             };
-            return Ok(Invocation::Run {
-                command: Command::Write(Writing::Cash(cash, way)),
-                json,
-            });
+            Some(Writing::Cash(cash, way))
         }
-        "holding dividend" => Some(Recording::Dividend(DividendAmount {
+        "holding dividend" => Some(Writing::Dividend(DividendAmount {
             account: options.text("--account")?,
             asset: options.text("--asset")?,
             date: options.date()?,
@@ -248,9 +249,9 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
         })),
         _ => None,
     };
-    if let Some(recording) = recording {
+    if let Some(writing) = writing {
         return Ok(Invocation::Run {
-            command: Command::Write(Writing::Record(recording)),
+            command: Command::Write(writing),
             json,
         });
     }

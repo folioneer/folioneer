@@ -1,5 +1,5 @@
 //! What a text surface — the AI agent, the command line — asks by name, turned into what a use
-//! case takes: the account's name into the account, no date into today (CLI-011). It holds no
+//! case takes: the names of the account and the asset into both, no date into today (CLI-011). It holds no
 //! business rule and calls no use case.
 
 use std::sync::Arc;
@@ -7,8 +7,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jiff::civil::Date;
 
-use super::name_lookup::{find_account_by_name, NameLookupError};
+use super::name_lookup::{find_account_by_name, find_by_name, NameLookupError, NamedTarget};
 use crate::context::account::{Account, AccountError, AccountService};
+use crate::context::asset::AssetServiceContract;
 
 /// Why what was asked by name was not done. The words are the surface's.
 #[derive(Debug, Clone, thiserror::Error)]
@@ -26,15 +27,35 @@ pub enum Refusal {
 pub trait NameLookup: Send + Sync {
     /// CLI-011 — the one account `typed` names.
     async fn account_named(&self, typed: &str) -> Result<Account, NameLookupError>;
+
+    /// CLI-011 — the one account and the one asset, never cash, that were typed.
+    async fn holding_named(
+        &self,
+        account: &str,
+        asset: &str,
+    ) -> Result<NamedTarget, NameLookupError>;
 }
 
-/// The lookup over the accounts of the portfolio.
-pub struct PortfolioNames(pub Arc<AccountService>);
+/// The lookup over the accounts and the assets of the portfolio.
+pub struct PortfolioNames {
+    /// The accounts looked up.
+    pub accounts: Arc<AccountService>,
+    /// The assets looked up.
+    pub assets: Arc<dyn AssetServiceContract>,
+}
 
 #[async_trait]
 impl NameLookup for PortfolioNames {
     async fn account_named(&self, typed: &str) -> Result<Account, NameLookupError> {
-        find_account_by_name(&self.0, typed).await
+        find_account_by_name(&self.accounts, typed).await
+    }
+
+    async fn holding_named(
+        &self,
+        account: &str,
+        asset: &str,
+    ) -> Result<NamedTarget, NameLookupError> {
+        find_by_name(&self.accounts, &*self.assets, account, asset).await
     }
 }
 
@@ -49,6 +70,17 @@ pub struct AccountAsked {
     pub currency: String,
     /// The date typed, or today.
     pub date: Date,
+}
+
+/// An asset asked by its name in an account asked by its own, on a date.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldingAsked {
+    /// The account, and the date.
+    pub account: AccountAsked,
+    /// The asset's id.
+    pub asset_id: String,
+    /// The asset's reference.
+    pub asset_reference: String,
 }
 
 /// The adapter every text surface enters a use case through.
@@ -75,6 +107,27 @@ impl ByName {
             name: account.name,
             currency: account.currency,
             date: date.unwrap_or(today),
+        })
+    }
+
+    /// The asset `asset` names in the account `account` names, on `date` or else `today`.
+    pub async fn holding(
+        &self,
+        account: &str,
+        asset: &str,
+        date: Option<Date>,
+        today: Date,
+    ) -> Result<HoldingAsked, Refusal> {
+        let found = self.names.holding_named(account, asset).await?;
+        Ok(HoldingAsked {
+            account: AccountAsked {
+                id: found.account_id,
+                name: found.account_name,
+                currency: found.currency,
+                date: date.unwrap_or(today),
+            },
+            asset_id: found.asset_id,
+            asset_reference: found.asset_reference,
         })
     }
 }

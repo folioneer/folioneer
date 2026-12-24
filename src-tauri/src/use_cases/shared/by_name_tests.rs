@@ -1,7 +1,7 @@
 use super::*;
 use crate::shared::domain::iso_date::day;
 
-/// A portfolio with one account, `PEA`, in euros.
+/// A portfolio with one account, `PEA`, in euros, and one asset, `CW8`.
 struct OneAccount;
 
 #[async_trait]
@@ -19,6 +19,26 @@ impl NameLookup for OneAccount {
             "EUR".to_string(),
             false,
         ))
+    }
+
+    async fn holding_named(
+        &self,
+        account: &str,
+        asset: &str,
+    ) -> Result<NamedTarget, NameLookupError> {
+        let account = self.account_named(account).await?;
+        if asset != "CW8" {
+            return Err(NameLookupError::AssetNotFound {
+                typed: asset.to_string(),
+            });
+        }
+        Ok(NamedTarget {
+            account_id: account.id,
+            account_name: account.name,
+            currency: account.currency,
+            asset_id: "s1".to_string(),
+            asset_reference: "CW8".to_string(),
+        })
     }
 }
 
@@ -45,5 +65,32 @@ async fn cli_011_a_name_not_found_is_a_refusal_of_the_name() {
     assert!(matches!(
         refused,
         Err(Refusal::Name(NameLookupError::AccountNotFound { typed })) if typed == "Nowhere"
+    ));
+}
+
+// CLI-011 — an asset is asked in its account, on the date typed or today; a name the lookup
+// refuses is refused for its name.
+#[tokio::test]
+async fn cli_011_an_asset_is_asked_in_its_account_on_the_date_typed_or_today() {
+    let by_name = ByName::new(Arc::new(OneAccount));
+    let today = day("2024-06-01");
+    let typed = by_name
+        .holding("PEA", "CW8", Some(day("2024-01-02")), today)
+        .await
+        .expect("holding");
+    assert_eq!(
+        (typed.account.id.as_str(), typed.asset_id.as_str()),
+        ("a1", "s1")
+    );
+    assert_eq!(typed.account.date, day("2024-01-02"));
+    let undated = by_name
+        .holding("PEA", "CW8", None, today)
+        .await
+        .expect("holding");
+    assert_eq!(undated.account.date, today);
+    let refused = by_name.holding("PEA", "Nothing", None, today).await;
+    assert!(matches!(
+        refused,
+        Err(Refusal::Name(NameLookupError::AssetNotFound { typed })) if typed == "Nothing"
     ));
 }

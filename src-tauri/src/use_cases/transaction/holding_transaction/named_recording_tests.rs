@@ -2,7 +2,7 @@ use super::*;
 use crate::context::asset::AssetError;
 use crate::use_cases::shared::name_lookup::NameLookupError;
 use crate::use_cases::transaction::holding_transaction::error::{
-    DividendError, DividendTask, OpenHoldingError, OpenHoldingTask,
+    OpenHoldingError, OpenHoldingTask,
 };
 
 // CLI-021 — a recording rejection keeps its code; the sentence names the reason.
@@ -211,37 +211,6 @@ fn cli_021_price_rejections_keep_their_code() {
             (code, message)
         );
     }
-}
-
-// CLI-021 — a dividend's rejections keep their code, each with its sentence.
-#[test]
-fn cli_021_dividend_rejections_keep_their_code() {
-    for (task, code, message) in [
-        (
-            DividendTask::AssetNotHeld,
-            "AssetNotHeld",
-            "the asset was not held in the account on that date",
-        ),
-        (
-            DividendTask::AssetNotFound,
-            "AssetNotFound",
-            "the asset no longer exists",
-        ),
-        (
-            DividendTask::DividendOnCashAsset,
-            "DividendOnCashAsset",
-            "a dividend cannot be recorded on cash",
-        ),
-    ] {
-        let refusal = refusal_from_dividend(&DividendError::UseCase(task));
-        assert_eq!(
-            (refusal.code.as_str(), refusal.message.as_str()),
-            (code, message)
-        );
-    }
-    let refusal = refusal_from_dividend(&DividendError::Account(AccountError::AmountNotPositive));
-    assert_eq!(refusal.code, "AmountNotPositive");
-    assert_eq!(refusal.message, "the amount must be above zero");
 }
 
 // CLI-011 — a name the use case could not resolve keeps its code and names only what was

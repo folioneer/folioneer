@@ -15,6 +15,16 @@ fn run(line: &str) -> Recording {
     }
 }
 
+fn dividend(line: &str) -> DividendAmount {
+    match parse(&args(line)).expect("valid") {
+        Invocation::Run {
+            command: Command::Write(Writing::Dividend(dividend)),
+            ..
+        } => dividend,
+        other => panic!("not a dividend: {other:?}"),
+    }
+}
+
 // CLI-010 — an opening balance reads its quantity and total cost; the date defaults.
 #[test]
 fn cli_010_reads_an_opening_balance() {
@@ -113,23 +123,21 @@ fn cli_027_reads_a_deposit_and_a_withdrawal() {
 #[test]
 fn cli_028_reads_a_dividend() {
     assert_eq!(
-        run("holding dividend --account PEA --asset CW8 --amount 31.9"),
-        Recording::Dividend(DividendAmount {
+        dividend("holding dividend --account PEA --asset CW8 --amount 31.9"),
+        DividendAmount {
             account: "PEA".to_string(),
             asset: "CW8".to_string(),
             date: None,
             amount: 31_900_000,
             rate: None,
             note: None,
-        })
+        }
     );
-    let Recording::Dividend(dividend) =
-        run("holding dividend --account PEA --asset CW8 --amount 10 --rate 0.92 --date 2020-06-01")
-    else {
-        panic!("dividend");
-    };
-    assert_eq!(dividend.rate, Some(920_000));
-    assert_eq!(dividend.date, Some(day("2020-06-01")));
+    let dated = dividend(
+        "holding dividend --account PEA --asset CW8 --amount 10 --rate 0.92 --date 2020-06-01",
+    );
+    assert_eq!(dated.rate, Some(920_000));
+    assert_eq!(dated.date, Some(day("2020-06-01")));
     assert_eq!(
         parse(&args(
             "holding dividend --account PEA --asset CW8 --amount 1 --quantity 2"

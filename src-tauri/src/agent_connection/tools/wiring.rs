@@ -27,10 +27,15 @@ impl AgentTools {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),
-            by_name: Arc::new(ByName::new(Arc::new(PortfolioNames(Arc::clone(
-                &account_service,
-            ))))),
+            by_name: Arc::new(ByName::new(Arc::new(PortfolioNames {
+                accounts: Arc::clone(&account_service),
+                assets: Arc::clone(&asset_service),
+            }))),
             cash: Arc::new(CashUseCase::new(
+                Arc::clone(&account_service),
+                Arc::clone(&asset_service),
+            )),
+            income: Arc::new(IncomeUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),

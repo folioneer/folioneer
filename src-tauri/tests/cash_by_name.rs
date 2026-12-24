@@ -37,8 +37,11 @@ async fn bench() -> (CashUseCase, ByName, Arc<AccountService>) {
         .await
         .expect("account");
     (
-        CashUseCase::new(accounts.clone(), services.asset_service),
-        ByName::new(Arc::new(PortfolioNames(accounts.clone()))),
+        CashUseCase::new(accounts.clone(), services.asset_service.clone()),
+        ByName::new(Arc::new(PortfolioNames {
+            accounts: accounts.clone(),
+            assets: services.asset_service,
+        })),
         accounts,
     )
 }
