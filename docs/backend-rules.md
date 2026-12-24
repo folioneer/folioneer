@@ -225,13 +225,9 @@ opens the transaction itself.
 
 **B29** — MUST use `target:` field when adding a new backend specific log.
 
-**B30** — When using the `target:` field in tracing calls, MUST use a named constant instead of a string literal. Define `BACKEND` / `FRONTEND` constants in a shared `shared::infrastructure::logger` module and reference them:
+**B30** — When using the `target:` field in tracing calls, MUST use a named constant instead of a string literal. Reference the `BACKEND` / `FRONTEND` constants of `core::logger` (moving to `shared/infrastructure/` with the gold layout):
 
 ```rust
-// Define once in shared/infrastructure/logger.rs:
-pub const BACKEND: &str = "backend";
-
-// Use everywhere:
 tracing::info!(target: BACKEND, field = value, "message");
 ```
 

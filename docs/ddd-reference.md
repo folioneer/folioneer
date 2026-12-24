@@ -160,13 +160,11 @@ After `commit()`, the use case calls each service's `notify_…` method. See
 
 ### When to use
 
-Only when a single business operation must write to more than one aggregate atomically and
-eventual consistency is not acceptable. Single-aggregate writes do NOT use UoW — the
-aggregate's own repository handles atomicity internally via its `save()` method.
+`backend-rules.md` B26.
 
 ### Event emission with UoW
 
-After `tx_manager.run()` returns `Ok`, the use case delegates notification to each BC
+After `commit()`, the use case delegates notification to each BC
 service's notify method — it does not publish events directly (use cases do not own state).
 
 ---

@@ -10,7 +10,7 @@ use crate::core::{logger::BACKEND, Event, SideEffectEventBus};
 use crate::shared::infrastructure::uow::UnitOfWork;
 use std::sync::Arc;
 
-pub use agent_marks::marked_by;
+pub(crate) use agent_marks::marked_by;
 use agent_marks::{current_mark, recorded_in};
 pub use cash_transfer::CashTransferFigures;
 pub use fraction::FractionOperation;
