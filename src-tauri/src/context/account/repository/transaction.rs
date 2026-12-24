@@ -211,14 +211,6 @@ impl TransactionRepository for SqliteTransactionRepository {
         Ok(rows)
     }
 
-    async fn mark_agent_recording(
-        &self,
-        transaction_id: &str,
-        recording: &AgentRecording,
-    ) -> Result<()> {
-        insert_agent_recording(&self.pool, transaction_id, recording).await
-    }
-
     async fn transfer_other_accounts(&self, account_id: &str) -> Result<Vec<(String, String)>> {
         let rows = sqlx::query!(
             r#"SELECT DISTINCT mine.transfer_id AS "transfer_id!: String",

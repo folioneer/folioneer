@@ -35,9 +35,8 @@ impl AgentTools {
     ) -> Result<Value, Refusal> {
         let asked = fee_of(arguments)?;
         let fees = Arc::clone(&self.management_fee);
-        self.record_marked(granted, move |today, mark| async move {
-            let recorded = fees.record_named(asked, today).await?;
-            fees.mark_by_agent(recorded, &mark).await
+        self.record_marked(granted, move |today| async move {
+            fees.record_named(asked, today).await
         })
         .await
     }

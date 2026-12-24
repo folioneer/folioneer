@@ -7,6 +7,10 @@ tools not described here keep their input and answer in their spec rules until a
 them. While the owner looks at the demo, every tool is refused with `DemoOpen`, the first call of an AI agent
 that is not connected included: the owner is not asked (DEM-032).
 
+Every tool that records a transaction (AGT-044, AGT-060, AGT-063 to AGT-066) is refused with
+`NotRecorded` when what it records cannot be written with its mark: nothing was recorded, and
+the AI agent may try again (AGT-049).
+
 ## portfolio_summary
 
 AGT-040. Input: none. Answer: `{ "summaries", "total", "holders", "outdated_prices" }` — one
@@ -87,7 +91,7 @@ as a recording's (AGT-048). The other refusals are the window's (TRF-071 to TRF-
 them `TransferToSameAccount`, `AmountNotPositive`, `ExchangeRateNotPositive`,
 `TransferRateNotOne`, `InsufficientCash` and `TransferRateMissing` — no rate given and none
 stored, the reason asking for one. `SessionLimitReached` (AGT-047): its two sides would not
-both fit. `NotRecorded` (AGT-049): they could not be written with their marks. Answer:
+both fit. Answer:
 `{"status": "recorded", "transactions", "from", "from_currency", "to", "to_currency"}` — the
 transfer out, then the transfer in, each with its id.
 

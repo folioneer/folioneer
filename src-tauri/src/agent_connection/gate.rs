@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use tokio::task::JoinHandle;
+use tokio::sync::watch;
 
 use crate::context::account::AccountService;
 use crate::core::BACKEND;
@@ -254,6 +254,10 @@ fn not_done(refusal: &Refusal) -> AnswerRefused {
 /// AGT-038 — how many bridges may be connected at once.
 pub const MAX_CONNECTIONS: usize = 8;
 
+/// AGT-035 — how long the connections have to give their last answer once the channel closes.
+#[cfg(any(unix, windows))]
+const LAST_ANSWERS_WITHIN: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// The file whose presence in the data folder means the owner allows agents to connect.
 const ALLOWED_FILE: &str = "agents-allowed";
 
@@ -273,7 +277,8 @@ pub struct AgentGate {
     // Read where a channel exists (AGT-023).
     #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
     tools: Arc<dyn ToolRunner>,
-    listening: Mutex<Option<JoinHandle<()>>>,
+    /// Held while the channel is open: dropped, it tells the channel's task to close.
+    listening: Mutex<Option<watch::Sender<()>>>,
 }
 
 impl AgentGate {
@@ -344,8 +349,8 @@ impl AgentGate {
         Ok(())
     }
 
-    /// Closes the channel and ends every connection, served or not yet asking; the setting
-    /// is left as it is.
+    /// Closes the channel and ends every connection, served or not yet asking, a call that
+    /// waits for the owner answered first (AGT-082); the setting is left as it is.
     pub fn close(&self) {
         let listening = self
             .listening
@@ -356,7 +361,7 @@ impl AgentGate {
         // Only the application that opened the channel removes it: another one running
         // over the same folder keeps its own.
         if let Some(listening) = listening {
-            listening.abort();
+            drop(listening);
             channel::close(&self.data_dir);
         }
     }
@@ -375,12 +380,15 @@ impl AgentGate {
             GateError::Failed
         })?;
         self.connections.admit();
-        *listening = Some(tokio::spawn(accept(
+        let (open, closing) = watch::channel(());
+        tokio::spawn(accept(
             listener,
             self.data_dir.clone(),
             Arc::clone(&self.connections),
             Arc::clone(&self.tools),
-        )));
+            closing,
+        ));
+        *listening = Some(open);
         tracing::info!(target: BACKEND, "agent channel opened");
         Ok(())
     }
@@ -399,18 +407,23 @@ impl Drop for AgentGate {
 
 /// Serves each bridge that connects, as long as it runs as the owner's user (AGT-021) and
 /// no more than `MAX_CONNECTIONS` are served (AGT-038). The connections live and end with
-/// this task: closing the gate drops them all (AGT-035).
+/// this task: when the gate closes, each gives its last answer and ends, within
+/// `LAST_ANSWERS_WITHIN` (AGT-035).
 #[cfg(any(unix, windows))]
 async fn accept(
     mut listener: channel::Listener,
     data_dir: PathBuf,
     connections: Arc<AgentConnections>,
     tools: Arc<dyn ToolRunner>,
+    mut closing: watch::Receiver<()>,
 ) {
     let mut served = tokio::task::JoinSet::new();
     let mut failing = false;
     loop {
         let accepted = tokio::select! {
+            biased;
+            // The gate holds the other end and sends nothing: this is its closing.
+            _ = closing.changed() => break,
             accepted = listener.accept() => accepted,
             Some(_) = served.join_next(), if !served.is_empty() => continue,
         };
@@ -440,6 +453,15 @@ async fn accept(
             stream,
             Arc::clone(&connections),
             Arc::clone(&tools),
+            closing.clone(),
         ));
+    }
+    drop(listener);
+    let last_answers = async { while served.join_next().await.is_some() {} };
+    if tokio::time::timeout(LAST_ANSWERS_WITHIN, last_answers)
+        .await
+        .is_err()
+    {
+        tracing::warn!(target: BACKEND, "agent channel: a connection was cut before its last answer");
     }
 }

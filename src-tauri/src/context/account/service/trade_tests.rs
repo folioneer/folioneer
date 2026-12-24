@@ -151,7 +151,7 @@ async fn test_buy_holding_returns_error_when_save_fails() {
             Ok(Some(acc))
         });
     mock_ar
-        .expect_save()
+        .expect_save_all()
         .once()
         .returning(|_| Err(SimulatedSaveError.into()));
 
@@ -200,7 +200,7 @@ async fn test_open_holding_returns_database_error_when_save_fails() {
             Ok(Some(acc))
         });
     mock_ar
-        .expect_save()
+        .expect_save_all()
         .once()
         .returning(|_| Err(SimulatedSaveError.into()));
 

@@ -1,10 +1,38 @@
 //! What an AI agent recorded, and its marks (AGT-045 to AGT-069).
 
 use super::AccountService;
-use crate::context::account::domain::{AgentRecording, SessionRecording};
+use crate::context::account::domain::{Account, AccountChange, AgentRecording, SessionRecording};
 use crate::context::account::error::AccountError;
 use crate::core::logger::BACKEND;
 use std::collections::HashMap;
+use std::future::Future;
+
+tokio::task_local! {
+    /// The mark of what the current work records.
+    static MARK: AgentRecording;
+}
+
+/// AGT-049 — runs `work`, every transaction it records marked with `mark` in the same write.
+pub async fn marked_by<F: Future>(mark: AgentRecording, work: F) -> F::Output {
+    MARK.scope(mark, work).await
+}
+
+/// The mark of what the current work records, if an agent asked for it.
+pub(super) fn current_mark() -> Option<AgentRecording> {
+    MARK.try_with(Clone::clone).ok()
+}
+
+/// The transactions `accounts` are about to write for the first time.
+pub(super) fn recorded_in(accounts: &[&mut Account]) -> Vec<String> {
+    accounts
+        .iter()
+        .flat_map(|account| account.pending_changes())
+        .filter_map(|change| match change {
+            AccountChange::TransactionInserted(transaction) => Some(transaction.id.clone()),
+            _ => None,
+        })
+        .collect()
+}
 
 impl AccountService {
     /// AGT-069 — the mark of every account an agent created on this computer, by account id.
@@ -45,23 +73,5 @@ impl AccountService {
                 tracing::error!(target: BACKEND, err = ?e, "recorded_in_session: repository failure");
                 AccountError::DatabaseError
             })
-    }
-
-    /// AGT-045 — marks a transaction as recorded by an agent session, and tells the window
-    /// the transaction changed.
-    pub async fn mark_agent_recording(
-        &self,
-        transaction_id: &str,
-        recording: &AgentRecording,
-    ) -> Result<(), AccountError> {
-        self.transaction_repo
-            .mark_agent_recording(transaction_id, recording)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, transaction_id = %transaction_id, err = ?e, "mark_agent_recording: repository failure");
-                AccountError::DatabaseError
-            })?;
-        self.emit_transaction_updated();
-        Ok(())
     }
 }

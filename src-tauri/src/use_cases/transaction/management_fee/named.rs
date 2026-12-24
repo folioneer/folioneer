@@ -1,10 +1,10 @@
 //! AGT-066 — a management fee named by what an agent typed: the account and the asset found
 //! by their names, the fee recorded through the rules of the window.
 
-use crate::context::account::{AccountError, AgentRecording};
+use crate::context::account::AccountError;
 use crate::use_cases::shared::name_lookup::find_by_name;
 use crate::use_cases::transaction::shared::{
-    code_of, marked_by_agent, refusal_from_account, refusal_from_lookup, Recorded, Refusal,
+    code_of, refusal_from_account, refusal_from_lookup, Recorded, Refusal,
 };
 use jiff::civil::Date;
 
@@ -92,16 +92,6 @@ impl ManagementFeeUseCase {
             .await
             .map(|held| held.is_some())
             .map_err(|error| refusal_from_account(&error))
-    }
-
-    /// AGT-049 — `recorded`, a fee an agent named, marked with the agent and its session;
-    /// undone when the mark cannot be written.
-    pub async fn mark_by_agent(
-        &self,
-        recorded: Recorded,
-        mark: &AgentRecording,
-    ) -> Result<Recorded, Refusal> {
-        marked_by_agent(&self.account_service, &*self.asset_service, recorded, mark).await
     }
 }
 
