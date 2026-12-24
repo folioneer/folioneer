@@ -57,7 +57,7 @@ fn period_end_dates_cover_every_valued_date() {
     let today = NaiveDate::from_ymd_opt(2024, 6, 10).expect("valid date");
 
     // Yearly ends, monthly ends and YTD baselines.
-    let dates = period_end_dates(earliest, today);
+    let dates = rates::period_end_dates(earliest, today);
     for period in year_periods(earliest, today) {
         assert!(
             dates.contains(&period.period_end),
