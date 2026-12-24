@@ -27,6 +27,11 @@ export function GlobalPerformancePage() {
     logger.info("[GlobalPerformancePage] mounted");
   }, []);
 
+  const isRead = !view.isLoading && !view.error;
+  const hasFigures = isRead && !view.isEmpty;
+  // GPF-015 — without any transaction every choice is empty: no selector is offered.
+  const isPortfolioEmpty =
+    isRead && view.isEmpty && view.selectedAccountId === null && view.selectedAssetId === null;
   const showYtdColumn = view.viewMode === "month";
   const showAnnualizedColumn = view.viewMode === "year";
 
@@ -77,7 +82,7 @@ export function GlobalPerformancePage() {
           </div>
 
           {/* GPF-014 — view-mode toggle */}
-          {!view.isLoading && !view.error && !view.isEmpty && (
+          {hasFigures && (
             <fieldset
               id="global-performance-view-toggle"
               data-testid="global-performance-view-toggle"
@@ -109,7 +114,82 @@ export function GlobalPerformancePage() {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-auto">
+        <div className="flex flex-1 flex-col overflow-auto">
+          {!isPortfolioEmpty && (
+            <div className="flex items-center gap-3 px-6 pt-4">
+              {/* Year selector, present only with figures, in month view */}
+              {hasFigures && view.viewMode === "month" && (
+                <div>
+                  <label htmlFor="global-performance-year-selector" className="sr-only">
+                    {t("account_performance.year_selector_label")}
+                  </label>
+                  <select
+                    id="global-performance-year-selector"
+                    data-testid="global-performance-year-selector"
+                    className="rounded-lg bg-m3-surface-container-high px-3 py-1.5 text-sm text-m3-on-surface"
+                    value={view.selectedYear ?? ""}
+                    aria-label={t("account_performance.year_selector_label")}
+                    onChange={(event) => view.setSelectedYear(Number(event.target.value))}
+                  >
+                    {view.availableYears.map((year) => (
+                      <option key={year} value={year}>
+                        {year}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* GPF-010 — account scope selector; "All accounts" = whole portfolio. */}
+              <div>
+                <label htmlFor="global-performance-account-selector" className="sr-only">
+                  {t("global_performance.account_selector_label")}
+                </label>
+                <select
+                  id="global-performance-account-selector"
+                  data-testid="global-performance-account-selector"
+                  className="rounded-lg bg-m3-surface-container-high px-3 py-1.5 text-sm text-m3-on-surface"
+                  value={view.selectedAccountId ?? ""}
+                  aria-label={t("global_performance.account_selector_label")}
+                  onChange={(event) =>
+                    view.setSelectedAccountId(event.target.value === "" ? null : event.target.value)
+                  }
+                >
+                  <option value="">{t("global_performance.account_selector_all")}</option>
+                  {view.accountOptions.map((option) => (
+                    <option key={option.accountId} value={option.accountId}>
+                      {option.accountName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* GPF-010 — asset scope selector; options follow the account scope. */}
+              <div>
+                <label htmlFor="global-performance-asset-selector" className="sr-only">
+                  {t("account_performance.asset_selector_label")}
+                </label>
+                <select
+                  id="global-performance-asset-selector"
+                  data-testid="global-performance-asset-selector"
+                  className="rounded-lg bg-m3-surface-container-high px-3 py-1.5 text-sm text-m3-on-surface"
+                  value={view.selectedAssetId ?? ""}
+                  aria-label={t("account_performance.asset_selector_label")}
+                  onChange={(event) =>
+                    view.setSelectedAssetId(event.target.value === "" ? null : event.target.value)
+                  }
+                >
+                  <option value="">{t("account_performance.asset_selector_all")}</option>
+                  {view.assetOptions.map((option) => (
+                    <option key={option.assetId} value={option.assetId}>
+                      {option.assetName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
           {view.isLoading ? (
             <div data-testid="global-performance-loading" className="animate-pulse p-4 space-y-3">
               {[1, 2, 3].map((i) => (
@@ -119,7 +199,7 @@ export function GlobalPerformancePage() {
           ) : view.error ? (
             <div
               data-testid="global-performance-error"
-              className="flex flex-col items-center justify-center h-full gap-3 py-12"
+              className="flex flex-col flex-1 items-center justify-center gap-3 py-12"
             >
               <span className="text-m3-error text-sm">{t(view.error.key, view.error.vars)}</span>
               <Button
@@ -138,7 +218,7 @@ export function GlobalPerformancePage() {
             <div
               id="global-performance-empty"
               data-testid="global-performance-empty"
-              className="flex flex-col items-center justify-center h-full gap-4 py-12"
+              className="flex flex-col flex-1 items-center justify-center gap-4 py-12"
             >
               <p className="text-m3-on-surface-variant italic">{t("account_performance.empty")}</p>
               {!isArchived && (
@@ -164,81 +244,6 @@ export function GlobalPerformancePage() {
             </div>
           ) : (
             <div className="flex flex-col gap-3 p-2">
-              <div className="flex items-center gap-3 px-4 pt-2">
-                {/* Year selector, present only in month view */}
-                {view.viewMode === "month" && (
-                  <div>
-                    <label htmlFor="global-performance-year-selector" className="sr-only">
-                      {t("account_performance.year_selector_label")}
-                    </label>
-                    <select
-                      id="global-performance-year-selector"
-                      data-testid="global-performance-year-selector"
-                      className="rounded-lg bg-m3-surface-container-high px-3 py-1.5 text-sm text-m3-on-surface"
-                      value={view.selectedYear ?? ""}
-                      aria-label={t("account_performance.year_selector_label")}
-                      onChange={(event) => view.setSelectedYear(Number(event.target.value))}
-                    >
-                      {view.availableYears.map((year) => (
-                        <option key={year} value={year}>
-                          {year}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {/* GPF-010 — account scope selector; "All accounts" = whole portfolio. */}
-                <div>
-                  <label htmlFor="global-performance-account-selector" className="sr-only">
-                    {t("global_performance.account_selector_label")}
-                  </label>
-                  <select
-                    id="global-performance-account-selector"
-                    data-testid="global-performance-account-selector"
-                    className="rounded-lg bg-m3-surface-container-high px-3 py-1.5 text-sm text-m3-on-surface"
-                    value={view.selectedAccountId ?? ""}
-                    aria-label={t("global_performance.account_selector_label")}
-                    onChange={(event) =>
-                      view.setSelectedAccountId(
-                        event.target.value === "" ? null : event.target.value,
-                      )
-                    }
-                  >
-                    <option value="">{t("global_performance.account_selector_all")}</option>
-                    {view.accountOptions.map((option) => (
-                      <option key={option.accountId} value={option.accountId}>
-                        {option.accountName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* GPF-010 — asset scope selector; options follow the account scope. */}
-                <div>
-                  <label htmlFor="global-performance-asset-selector" className="sr-only">
-                    {t("account_performance.asset_selector_label")}
-                  </label>
-                  <select
-                    id="global-performance-asset-selector"
-                    data-testid="global-performance-asset-selector"
-                    className="rounded-lg bg-m3-surface-container-high px-3 py-1.5 text-sm text-m3-on-surface"
-                    value={view.selectedAssetId ?? ""}
-                    aria-label={t("account_performance.asset_selector_label")}
-                    onChange={(event) =>
-                      view.setSelectedAssetId(event.target.value === "" ? null : event.target.value)
-                    }
-                  >
-                    <option value="">{t("account_performance.asset_selector_all")}</option>
-                    {view.assetOptions.map((option) => (
-                      <option key={option.assetId} value={option.assetId}>
-                        {option.assetName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
               {/* Portfolio value over time — fed by the same active-view series as the table. */}
               <AccountValueChart points={view.chartPoints} idPrefix="global-performance" />
 
