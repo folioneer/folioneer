@@ -67,7 +67,7 @@ fn said(judgments: &[RecordingJudgment]) -> Vec<String> {
 // day's order pays for it.
 #[test]
 fn imp_035a_a_deposit_of_the_day_pays_for_a_purchase_before_it() {
-    let judged = account().preview_recordings(&[purchase(100), deposit(100)]);
+    let judged = account().record_in_turn(&[purchase(100), deposit(100)], true);
     assert_eq!(said(&judged), ["ready", "ready"]);
 }
 
@@ -76,7 +76,7 @@ fn imp_035a_a_deposit_of_the_day_pays_for_a_purchase_before_it() {
 #[test]
 fn imp_038_a_purchase_short_of_cash_needs_a_deposit_or_is_refused() {
     let steps = [deposit(30), purchase(100)];
-    let previewed = account().preview_recordings(&steps);
+    let previewed = account().record_in_turn(&steps, true);
     assert_eq!(said(&previewed), ["ready", "ready with 70"]);
 
     let mut account = account();
@@ -98,8 +98,8 @@ fn imp_038_a_purchase_short_of_cash_needs_a_deposit_or_is_refused() {
 // DIV-011 / IMP-035 — a step sees what the ones before it made of the account.
 #[test]
 fn div_011_a_dividend_needs_its_asset_held_by_the_steps_before_it() {
-    let alone = account().preview_recordings(&[dividend()]);
+    let alone = account().record_in_turn(&[dividend()], true);
     assert_eq!(said(&alone), ["not held"]);
-    let after = account().preview_recordings(&[deposit(100), purchase(100), dividend()]);
+    let after = account().record_in_turn(&[deposit(100), purchase(100), dividend()], true);
     assert_eq!(said(&after), ["ready", "ready", "ready"]);
 }

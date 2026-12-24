@@ -12,7 +12,7 @@ mod day;
 use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CashTransferFigures, SqliteAccountRepository,
-    SqliteHoldingRepository, SqliteTransactionRepository,
+    SqliteHoldingRepository, SqliteTransactionRepository, WriteOffReason,
 };
 use folioneer_lib::context::account::{Transaction, TransactionType};
 use folioneer_lib::context::account_import::{
@@ -393,6 +393,87 @@ async fn imp_030_the_preview_judges_every_row_of_a_french_export() {
         status(&preview, 7),
         RowStatus::NotImported { date: Some(_), .. }
     ));
+}
+
+// IMP-035 / ACC-061B — a file whose purchase would move the cost of shares gone to an account
+// since archived is refused by the preview as by the import, nothing written.
+#[tokio::test]
+async fn imp_035_a_cost_moved_in_an_archived_account_refuses_the_preview_as_the_import() {
+    let ctx = build_ctx().await;
+    let account_id = english_portfolio(&ctx).await;
+    let service = &ctx.account_service;
+    let assets = ctx.asset_service.get_all_assets().await.expect("assets");
+    let acme = assets
+        .iter()
+        .find(|asset| asset.reference == "ACM")
+        .expect("Acme")
+        .id
+        .clone();
+    let units = folioneer_lib::shared::domain::quantity::from_surface(micro(10));
+    let old = service
+        .create("Old".into(), String::new(), "EUR".into(), false)
+        .await
+        .expect("account")
+        .id;
+    service
+        .open_holding(
+            &account_id,
+            acme.clone(),
+            day("2024-01-02"),
+            units,
+            micro(500),
+        )
+        .await
+        .expect("opening balance");
+    service
+        .record_transfer(
+            &account_id,
+            &old,
+            acme.clone(),
+            day("2024-06-01"),
+            units,
+            units,
+            micro(1),
+            None,
+        )
+        .await
+        .expect("transfer");
+    service
+        .record_write_off(
+            &old,
+            acme,
+            day("2024-06-02"),
+            units,
+            WriteOffReason::Other,
+            None,
+        )
+        .await
+        .expect("write-off");
+    service.archive(&old).await.expect("archived");
+    let before = transactions(&ctx, &account_id).await.len();
+
+    let text = format!("{HEADER}2024-03-01,Buy,FR0000000010,ACM,,10,90.00,900.00,,EUR\n");
+    let file = picked(&ctx, &text, false).await;
+    let mapper = english_mapper();
+    let previewed = ctx
+        .import
+        .preview_import(&account_id, path(&file), None, &mapper)
+        .await;
+    let confirmed = ctx
+        .import
+        .confirm_import(&account_id, path(&file), None, &mapper, true)
+        .await;
+    for (step, answer) in [("preview", previewed), ("import", confirmed)] {
+        assert!(
+            matches!(
+                &answer,
+                Err(CsvImportError::Account(AccountError::ArchivedAccount { account_name, .. }))
+                    if account_name == "Old"
+            ),
+            "{step}: {answer:?}"
+        );
+    }
+    assert_eq!(transactions(&ctx, &account_id).await.len(), before);
 }
 
 // IMP-S19 — a deposit whose quantity and price columns hold a dash is recorded.

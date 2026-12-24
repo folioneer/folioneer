@@ -1,7 +1,7 @@
 //! A share exchange: its parts recorded, corrected, read and removed as one (SHX).
 
 use super::fraction::join_with_fraction;
-use super::{save_account, save_accounts_marked, AccountService};
+use super::{follow_and_check, save_account, save_accounts_marked, AccountService};
 use crate::context::account::domain::{
     Account, AgentRecording, FractionView, ShareExchangeEntry, ShareExchangeView, Transaction,
     TransactionType,
@@ -58,7 +58,8 @@ impl AccountService {
         account_id: &str,
         entry: ShareExchangeEntry,
     ) -> Result<ShareExchangePreview, AccountError> {
-        let (account, parts, before) = self.stage_share_exchange(account_id, entry).await?;
+        let (mut account, parts, before) = self.stage_share_exchange(account_id, entry).await?;
+        follow_and_check(&*self.account_repo, &mut [&mut account]).await?;
         let fraction = parts
             .iter()
             .find(|line| line.transaction_type == TransactionType::Fraction)

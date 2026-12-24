@@ -7,7 +7,7 @@
 >
 > Rust-internal type organization (per-BC enums, use-case composites, serde tagging) is out of scope for this contract — it documents the BE↔FE frontier, not Rust internals.
 >
-> **A figure computed past the limit (TRX-020)**: a command that writes an account's transactions, or replays them under another cost basis method (`set_account_cost_basis_method`), is refused with `AmountOutOfRange` (a realized P&L, a cost moved, a holding's realized total) or `UnitPriceOutOfRange` (a unit cost, an average price) when its replay would compute one past a trillion, whatever its row lists; nothing is written.
+> **A figure computed past the limit (TRX-020)**: a command that writes an account's transactions, or replays them under another cost basis method (`set_account_cost_basis_method`), is refused with `AmountOutOfRange` (a realized P&L, a cost moved, a holding's realized total) or `UnitPriceOutOfRange` (a unit cost, an average price) when its replay would compute one past a trillion, whatever its row lists; nothing is written. So is the `preview_*` command of such a write, but `preview_management_fee`: it answers the removal alone (FEE-029).
 
 ---
 
@@ -20,7 +20,7 @@
 > also answers `ArchivedAccount { account_id, account_name, transfer_end }` when the account, or
 > one a transfer would reach, is archived, before any other refusal the core's rules make. So do
 > the `preview_*` commands, as the recording would (the previews of a free-shares grant and of a
-> split, only with a fraction); the `validate_*_draft` commands do not. Each row leaves it out.
+> split, only with a fraction; `preview_management_fee` for its own account alone); the `validate_*_draft` commands do not. Each row leaves it out.
 >
 > PFL-051B: an account of another profile than the one in use, and anything of it, is answered by
 > every command below as an unknown one: the command's own code (`AccountNotFound`,
@@ -1054,6 +1054,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-24 — #1328 (AGT-072, ACC-061B, TRX-020): the `preview_*` commands but `preview_management_fee` are refused as their write is when it would change the cost of a transfer into an archived account, and for a figure computed past the limit. No signature changed.
 - 2026-12-24 — #1264: the performance use cases sit under `use_cases/performance/`; the paths of their notes follow. No signature changed.
 - 2026-12-23 — #1351: the recurring fee schedule's commands and types have their own contract, [`fee-schedule-contract.md`](fee-schedule-contract.md); `AccountError` loses the five codes only they return. The due deductions stay here. No code changed for a command.
 - 2026-12-23 — #1033 (CBM-014): `get_implied_cost_basis` names the rule its fallback to France follows. No signature changed.

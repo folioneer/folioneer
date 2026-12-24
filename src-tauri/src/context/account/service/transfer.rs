@@ -2,7 +2,7 @@
 //! one, and the costs that follow it (TRF-010 to TRF-062).
 
 use super::account_archiving::end_of;
-use super::{load_account, save_accounts, save_accounts_marked, AccountService};
+use super::{follow_and_check, load_account, save_accounts, save_accounts_marked, AccountService};
 use crate::context::account::domain;
 use crate::context::account::domain::{
     Account, AccountRepository, AgentRecording, Transaction, TransactionType, TransferEnd,
@@ -257,7 +257,7 @@ impl AccountService {
                 },
             )
             .await?;
-        Ok(staged.into_preview())
+        staged.into_preview(&*self.account_repo).await
     }
 
     /// Places the parts of `transfer_id` in both accounts from `figures` (TRF-020 to
@@ -465,15 +465,20 @@ pub(super) struct StagedTransfer {
 }
 
 impl StagedTransfer {
-    /// What the staged transfer makes of its two accounts (AGT-065A, AGT-090).
-    pub(super) fn into_preview(self) -> TransferPreview {
-        TransferPreview {
+    /// What the staged transfer makes of its two accounts (AGT-065A, AGT-090), refused as
+    /// writing it would be.
+    pub(super) async fn into_preview(
+        mut self,
+        repo: &dyn AccountRepository,
+    ) -> Result<TransferPreview, AccountError> {
+        follow_and_check(repo, &mut [&mut self.sending, &mut self.receiving]).await?;
+        Ok(TransferPreview {
             parts: self.parts,
             sending_before: self.sending_before,
             sending_after: self.sending.transactions,
             receiving_before: self.receiving_before,
             receiving_after: self.receiving.transactions,
-        }
+        })
     }
 }
 

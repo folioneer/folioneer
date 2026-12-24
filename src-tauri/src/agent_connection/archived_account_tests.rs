@@ -7,7 +7,7 @@ use std::time::Duration;
 use crate::shared::domain::iso_date::day;
 use serde_json::{json, Value};
 
-use super::end_to_end_tests::{account_in, session, workbench, Workbench};
+use super::end_to_end_tests::{account_in, owner, session, typed, workbench, Workbench};
 use super::gate::{answer_archiving, AnswerRefused};
 use super::requests::ArchivingRequest;
 use super::sessions::Granted;
@@ -523,4 +523,64 @@ async fn agt_110_an_unreadable_portfolio_refuses_the_request_and_the_yes() {
         .expect_err("unreadable");
     assert_eq!(refused.code, "DatabaseError");
     assert!(bench.connections.archivings().is_empty());
+}
+
+// AGT-087 / AGT-090 / ACC-061B — shares gone to an account since archived: a change or a
+// replacement that would move their cost there is refused, and the owner is asked nothing.
+#[tokio::test]
+async fn agt_087_a_cost_moved_in_an_archived_account_is_refused_before_asking() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let accounts = &bench.accounts;
+    account_in(&bench, "A1", "EUR").await;
+    let a2 = account_in(&bench, "A2", "EUR").await;
+    let old = account_in(&bench, "Old Broker", "EUR").await;
+    typed(&bench, owner::deposit("A1", "2019-01-15", 2000)).await;
+    typed(&bench, owner::buy("A1", "2019-01-20", 10, 100)).await;
+    let sale = typed(&bench, owner::sell("A1", "2019-02-01", 4, 150)).await;
+    let withdrawal = typed(&bench, owner::withdraw("A1", "2019-02-01", 600)).await;
+    let deposit = typed(&bench, owner::deposit("A2", "2019-02-01", 600)).await;
+    let purchase = typed(&bench, owner::buy("A2", "2019-02-02", 4, 150)).await;
+    let four = purchase.quantity;
+    accounts
+        .record_transfer(
+            &a2,
+            &old,
+            purchase.asset_id.clone(),
+            day("2019-03-01"),
+            four,
+            four,
+            EURO,
+            None,
+        )
+        .await
+        .expect("transfer");
+    typed(&bench, owner::sell("Old Broker", "2019-04-01", 4, 150)).await;
+    typed(&bench, owner::withdraw("Old Broker", "2019-04-02", 600)).await;
+    accounts.archive(&old).await.expect("archived");
+    let granted = session(&bench.connections).await;
+
+    for (tool, arguments) in [
+        (
+            "request_change",
+            json!({ "transaction": purchase.id, "price": 140 }),
+        ),
+        (
+            "request_transfer_replacement",
+            json!({ "transactions": [sale.id, withdrawal.id, deposit.id, purchase.id] }),
+        ),
+    ] {
+        // A request not refused waits for the owner's answer: the bound keeps that a failure.
+        let refusal = tokio::time::timeout(
+            Duration::from_secs(5),
+            bench.tools.call(&granted, tool, &arguments),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("{tool}: the owner was asked"))
+        .expect_err("refused");
+        assert_eq!(refusal.code, "ArchivedAccount", "{tool}");
+    }
+    let stored = accounts.get_transaction_by_id(&purchase.id).await;
+    let stored = stored.expect("read").expect("kept");
+    assert_eq!(stored.total_amount, purchase.total_amount);
 }

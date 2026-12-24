@@ -109,7 +109,7 @@ impl AccountService {
         let staged = self
             .stage_cash_transfer(&transfer_id, from_account_id, to_account_id, figures)
             .await?;
-        Ok(staged.into_preview())
+        staged.into_preview(&*self.account_repo).await
     }
 
     /// TRF-072B / AGT-065H — what correcting the cash transfer `transfer_id` to `figures`
@@ -124,7 +124,7 @@ impl AccountService {
         let staged = self
             .stage_cash_transfer(transfer_id, &from, &to, figures)
             .await?;
-        Ok(staged.into_preview())
+        staged.into_preview(&*self.account_repo).await
     }
 
     /// The sending and the receiving account of the cash transfer `transfer_id`; a transfer
@@ -178,7 +178,7 @@ impl AccountService {
         let (staged, _) = self
             .stage_cash_replacement(replaced, from_account_id, to_account_id, figures, received)
             .await?;
-        Ok(staged.into_preview())
+        staged.into_preview(&*self.account_repo).await
     }
 
     /// AGT-096 / AGT-097 — replaces the withdrawal and the deposit `shown` with a cash
