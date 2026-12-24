@@ -84,7 +84,7 @@ both fit. `NotRecorded` (AGT-049): they could not be written with their marks. A
 transfer out, then the transfer in, each with its id.
 
 Previewed (AGT-072): `{"status": "previewed", "transactions", "date", "from", "to"}` — the two
-sides with no id, and each account, `{"account", "currency", "before", "after"}`.
+sides with no id and no link to a transfer, and each account, `{"account", "currency", "before", "after"}`.
 
 `correct_recording` on either side takes `date`, `note`, `amount` and `rate`, and answers
 `{"status": "corrected", "transactions"}`, the two sides; previewed, it is answered as the

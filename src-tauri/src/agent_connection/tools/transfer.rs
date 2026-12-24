@@ -167,6 +167,23 @@ pub(super) fn marked_by(granted: &Granted) -> AgentRecording {
     }
 }
 
+/// AGT-072 — the lines of a new operation previewed, without the ids made up to preview it:
+/// their own, the operation's and its group's, none of which will ever be recorded.
+pub(super) fn leave_out_ids(lines: &mut Value) {
+    for line in lines.as_array_mut().into_iter().flatten() {
+        for field in [
+            "id",
+            "transfer_id",
+            "share_exchange_id",
+            "operation_group_id",
+        ] {
+            if let Some(id) = line.get_mut(field) {
+                *id = Value::Null;
+            }
+        }
+    }
+}
+
 /// AGT-072 — a transfer previewed: its parts, with no id unless they keep theirs, and each
 /// account on the evening of `date` without it and with it.
 pub(super) async fn previewed_on_both(
@@ -180,11 +197,7 @@ pub(super) async fn previewed_on_both(
     let shown: Vec<_> = previewed.parts.iter().map(TransactionView::from).collect();
     let mut parts = serde_json::to_value(&shown).map_err(|_| portfolio_unreadable())?;
     if !keep_their_ids {
-        for part in parts.as_array_mut().into_iter().flatten() {
-            if let Some(id) = part.get_mut("id") {
-                *id = Value::Null;
-            }
-        }
+        leave_out_ids(&mut parts);
     }
     let as_of = |account_id, transactions| {
         account_as_of(
