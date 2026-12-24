@@ -27,10 +27,11 @@ use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
-    figures_as_text, Change, Correction, DividendAmount, FreeShares, HoldingTransactionUseCase,
-    InterestCredit, PriceAt, RecordedBy, Recording, StockSplit, Target, Trade, TradeAmount,
-    TransactionsAsked, TypedTransaction, WriteOff,
+    figures_as_text, Change, Correction, FreeShares, HoldingTransactionUseCase, PriceAt,
+    RecordedBy, Recording, StockSplit, Target, Trade, TradeAmount, TransactionsAsked,
+    TypedTransaction, WriteOff,
 };
+use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::shared::code_of;
@@ -56,6 +57,8 @@ mod dates;
 mod figures;
 /// AGT-063A / AGT-065D — a fraction sold for cash an agent records.
 mod fraction;
+/// AGT-063, AGT-066 — the dividend and the interest an agent records.
+mod income;
 /// AGT-066 — a management fee an agent records.
 mod management_fee;
 /// AGT-044 / AGT-049 — a recording an agent named, marked as its own.
@@ -143,6 +146,8 @@ pub struct AgentTools {
     by_name: Arc<ByName>,
     /// AGT-060 — the deposit and the withdrawal.
     cash: Arc<CashUseCase>,
+    /// AGT-063, AGT-066 — the dividend and the interest.
+    income: Arc<IncomeUseCase>,
     /// AGT-060 — the Account Fee.
     account_fee: Arc<AccountFeeUseCase>,
     /// AGT-066 — a one-off management fee.
@@ -220,7 +225,6 @@ impl AgentTools {
             | "record_purchase"
             | "record_sale"
             | "record_split"
-            | "record_dividend"
             | "record_free_shares"
             | "record_write_off" => {
                 let recording =
@@ -234,10 +238,8 @@ impl AgentTools {
                 self.record(granted, recording).await
             }
             "record_fraction" => self.record_fraction(granted, arguments).await,
-            "record_interest" => {
-                let recording = interest_or_fee(tool, arguments)?;
-                self.record(granted, recording).await
-            }
+            "record_dividend" => self.record_dividend(granted, arguments).await,
+            "record_interest" => self.record_interest(granted, arguments).await,
             "record_management_fee" => self.record_management_fee(granted, arguments).await,
             "record_transfer" => self.record_transfer(granted, arguments).await,
             "record_cash_transfer" => self.record_cash_transfer(granted, arguments).await,
@@ -911,6 +913,8 @@ impl AgentTools {
             (self.preview_cash(inner, way).await?, false)
         } else if tool == "record_account_fee" {
             (self.preview_account_fee(inner).await?, false)
+        } else if tool == "record_dividend" {
+            (self.preview_dividend(inner).await?, false)
         } else {
             let recording = previewable(tool, inner).ok_or_else(not_previewed)??;
             let previewed = self
@@ -1095,14 +1099,13 @@ const PREVIEWED: [&str; 16] = [
 ];
 
 /// The recordings among the calls `preview_recording` previews.
-const RECORDINGS: [&str; 9] = [
+const RECORDINGS: [&str; 8] = [
     "record_purchase",
     "record_sale",
     "record_opening_balance",
     "record_split",
     "record_deposit",
     "record_withdrawal",
-    "record_dividend",
     "record_free_shares",
     "record_write_off",
 ];
@@ -1118,14 +1121,6 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
             },
             "record_purchase" => Recording::Buy(trade(arguments)?),
             "record_sale" => Recording::Sell(trade(arguments)?),
-            "record_dividend" => Recording::Dividend(DividendAmount {
-                account: text(arguments, "account")?.to_string(),
-                asset: text(arguments, "asset")?.to_string(),
-                date: optional_date(arguments, "date")?,
-                amount: amount(arguments, "amount")?,
-                rate: figure(arguments, "rate")?,
-                note: note(arguments)?,
-            }),
             "record_free_shares" => Recording::FreeShares(FreeShares {
                 account: text(arguments, "account")?.to_string(),
                 asset: text(arguments, "asset")?.to_string(),
@@ -1153,28 +1148,6 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
         })
     };
     RECORDINGS.contains(&tool).then(read)
-}
-
-/// AGT-066 — interest, read as its tool reads it; it is not previewed (the fee: `management_fee.rs`).
-fn interest_or_fee(tool: &str, arguments: &Value) -> Result<Recording, Refusal> {
-    match tool {
-        "record_interest" => {
-            // AGT-066 — neither and both figures are refused by the window's rules (INT-021).
-            let (percent, quantity) = (
-                figure(arguments, "percent")?,
-                quantity_as_written(arguments, "quantity")?,
-            );
-            Ok(Recording::Interest(InterestCredit {
-                account: text(arguments, "account")?.to_string(),
-                asset: optional_text(arguments, "asset")?,
-                date: optional_date(arguments, "date")?,
-                percent,
-                quantity,
-                note: note(arguments)?,
-            }))
-        }
-        _ => unreachable_recording(tool),
-    }
 }
 
 /// AGT-065 — a write-off's reason: one of the four, by its name.

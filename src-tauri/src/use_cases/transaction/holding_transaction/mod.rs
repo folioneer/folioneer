@@ -35,9 +35,8 @@ mod orchestrator;
 #[cfg(feature = "app")]
 pub use api::*;
 pub use error::{
-    DividendError, DividendTask, FreeSharesError, FreeSharesTask, InterestError, InterestTask,
-    OpenHoldingError, OpenHoldingTask, SplitError, SplitTask, TransactionDraftError,
-    TransactionDraftTask, WriteOffError, WriteOffTask,
+    FreeSharesError, FreeSharesTask, OpenHoldingError, OpenHoldingTask, SplitError, SplitTask,
+    TransactionDraftError, TransactionDraftTask, WriteOffError, WriteOffTask,
 };
 pub use figures_as_text::{figures_as_text, WHOLE_NUMBERS};
 pub use named_fraction::{FractionByName, RecordedLines};
@@ -50,8 +49,7 @@ pub use named_recording::{
     RecordedPrice, SessionRecordings, SessionRemoval, TypedTransaction,
 };
 pub use named_request::{
-    DividendAmount, FreeShares, InterestCredit, PriceAt, Recording, StockSplit, Target, Trade,
-    TradeAmount, WriteOff,
+    FreeShares, PriceAt, Recording, StockSplit, Target, Trade, TradeAmount, WriteOff,
 };
 pub use named_transfer::ensure_taken;
 pub use orchestrator::{

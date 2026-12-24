@@ -42,24 +42,6 @@ pub struct Trade {
     pub note: Option<String>,
 }
 
-/// A dividend as typed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DividendAmount {
-    /// The account's name as typed.
-    pub account: String,
-    /// The paying asset's name or reference as typed.
-    pub asset: String,
-    /// The date, or `None` for today.
-    pub date: Option<Date>,
-    /// The amount received, in the asset's currency (micro-units).
-    pub amount: i64,
-    /// Exchange rate from the asset's currency to the account's (micro-units), or `None`
-    /// for 1 (CLI-014).
-    pub rate: Option<i64>,
-    /// Optional note.
-    pub note: Option<String>,
-}
-
 /// A stock split as typed: its size is a "new for old" ratio, as the window takes it
 /// (SPL-062).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,24 +92,6 @@ pub struct WriteOff {
     pub note: Option<String>,
 }
 
-/// Interest as typed: a credit to a held asset, or to the account's cash when no asset is
-/// named (INT-023); exactly one of the two figures is given.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InterestCredit {
-    /// The account's name as typed.
-    pub account: String,
-    /// The asset's name or reference as typed; `None` for the account's cash.
-    pub asset: Option<String>,
-    /// The date, or `None` for today.
-    pub date: Option<Date>,
-    /// The share of what is held credited (micro-percent, INT-022).
-    pub percent: Option<i64>,
-    /// The quantity credited, as decimal text (TRX-024B).
-    pub quantity: Option<String>,
-    /// Optional note.
-    pub note: Option<String>,
-}
-
 /// A price of an asset at a date, as typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PriceAt {
@@ -153,14 +117,10 @@ pub enum Recording {
     Buy(Trade),
     /// A sale.
     Sell(Trade),
-    /// A dividend a held asset paid (DIV-023).
-    Dividend(DividendAmount),
     /// A stock split of a held asset (SPL-010).
     Split(StockSplit),
     /// Free shares of a held asset (FSD-022).
     FreeShares(FreeShares),
     /// A write-off of a held asset (WOF-020).
     WriteOff(WriteOff),
-    /// Interest credited to a holding or to the cash (INT-023, INT-024).
-    Interest(InterestCredit),
 }

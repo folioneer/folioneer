@@ -1,7 +1,6 @@
 use super::error::{
-    DividendError, DividendTask, FreeSharesError, FreeSharesTask, InterestError, InterestTask,
-    SplitError, SplitTask, TransactionDraftError, TransactionDraftTask, WriteOffError,
-    WriteOffTask,
+    FreeSharesError, FreeSharesTask, SplitError, SplitTask, TransactionDraftError,
+    TransactionDraftTask, WriteOffError, WriteOffTask,
 };
 use crate::context::account::date_entered;
 use crate::context::account::{
@@ -14,7 +13,8 @@ use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
 use crate::use_cases::shared::name_lookup::{self, find_by_name, NameLookupError, NamedTarget};
 use crate::use_cases::transaction::shared::{
-    ensure_account, ensure_cash_asset, ensure_cash_for, seed_cash_for,
+    ensure_account, ensure_cash_for, ensure_corrected_dividend_rate, ensure_held_asset,
+    ensure_rate_for, seed_cash_for, HeldAsset,
 };
 use jiff::civil::Date;
 use std::sync::Arc;
@@ -148,24 +148,12 @@ pub struct TransactionPreview {
 /// Single orchestrator for every operation that mutates a `Holding` through a `Transaction`:
 /// opening balance, buy, sell, correct, cancel.
 ///
-/// Injects `Arc<AccountService>` + `Arc<AssetService>` and shares them across all five methods.
+/// Injects `Arc<AccountService>` + `Arc<AssetService>` and shares them across its methods.
 /// `asset_service` gives `open_holding` and `sell_holding` their archived-asset guards (TRX-050,
 /// SEL-037) and seeds the system Cash Asset before a cash-affecting operation (CSH-010).
 pub struct HoldingTransactionUseCase {
     pub(super) account_service: Arc<AccountService>,
     pub(super) asset_service: Arc<dyn AssetServiceContract>,
-}
-
-/// Why an asset a dividend or free shares name is refused (DIV-011, FSD-011).
-enum HeldAsset {
-    /// The account is not found, or the portfolio cannot be read.
-    Refused(AccountError),
-    /// No asset has this id.
-    NotFound,
-    /// The asset is the cash line.
-    Cash,
-    /// The account does not hold it today.
-    NotHeld,
 }
 
 impl HoldingTransactionUseCase {
@@ -214,8 +202,14 @@ impl HoldingTransactionUseCase {
                     } => (0, exchange_rate, fees),
                 };
                 // DIV-022A — what the correction would refuse, the draft reports.
-                self.ensure_rate_for(&draft.account_id, &draft.asset_id, exchange_rate)
-                    .await?;
+                ensure_rate_for(
+                    &self.account_service,
+                    &*self.asset_service,
+                    &draft.account_id,
+                    &draft.asset_id,
+                    exchange_rate,
+                )
+                .await?;
                 let total_amount = Account::preview_dividend_correction(
                     date_entered(&draft.date)?,
                     draft.quantity,
@@ -556,8 +550,13 @@ impl HoldingTransactionUseCase {
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         self.account_service.ensure_not_archived(account_id).await?;
-        self.ensure_corrected_dividend_rate(transaction_id, exchange_rate)
-            .await?;
+        ensure_corrected_dividend_rate(
+            &self.account_service,
+            &*self.asset_service,
+            transaction_id,
+            exchange_rate,
+        )
+        .await?;
         self.ensure_cash_for(account_id, "correct_transaction")
             .await?;
         self.account_service
@@ -588,53 +587,6 @@ impl HoldingTransactionUseCase {
         self.account_service
             .cancel_transaction(account_id, transaction_id)
             .await
-    }
-
-    /// Records a cash Dividend attributed to the paying asset (DIV-023).
-    ///
-    /// Cross-BC guards (DIV-011): rejects if account is unknown, asset is unknown, asset
-    /// was not held on the dividend's date or before it, or asset is a Cash Asset; and a rate
-    /// other than one between the same currency (DIV-022A).
-    /// Seeds the system Cash Asset (CSH-010) before delegating; the aggregate
-    /// credits the Cash Holding by `total_amount = amount_micros × exchange_rate`
-    /// (account currency), lazy-creating it if absent (CSH-012/CSH-050).
-    /// The paying asset's holding quantity, average cost, and cost basis are
-    /// unchanged (DIV-024). Does not create or modify any AssetPrice row (DIV-027).
-    /// Returns `DividendError` — no `InsufficientCash` variant (credit-only).
-    pub async fn record_dividend(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: Date,
-        amount_micros: i64,
-        exchange_rate: i64,
-        note: Option<String>,
-    ) -> Result<Transaction, DividendError> {
-        let account = self
-            .ensure_payable(account_id, &asset_id, date, exchange_rate)
-            .await?;
-
-        // CSH-010 — ensure the system Cash Asset for the account's currency exists.
-        ensure_cash_asset(&*self.asset_service, &account.currency)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "record_dividend: ensure_cash_asset failed");
-                AccountError::DatabaseError
-            })?;
-
-        // Delegate the credit + persistence to the account BC; its `AccountError`
-        // surfaces on the dividend wire as `DividendError::Account`.
-        self.account_service
-            .record_dividend(
-                account_id,
-                asset_id,
-                date,
-                amount_micros,
-                exchange_rate,
-                note,
-            )
-            .await
-            .map_err(DividendError::Account)
     }
 
     /// Records a FreeShares distribution attributed to a held distributing asset
@@ -988,149 +940,6 @@ impl HoldingTransactionUseCase {
             .map_err(SplitError::Account)
     }
 
-    /// Records an Interest credit on a held asset or the account's cash line
-    /// (INT-011/023).
-    ///
-    /// Cross-BC guards (INT-011/012): rejects if the account is unknown or the
-    /// asset is unknown. A Cash-class asset is always a valid target — the
-    /// eligibility and held checks are skipped for it (INT-023, the cash line
-    /// is interest-bearing); a non-cash asset must be `interest_bearing`
-    /// (INT-012) and currently held (quantity > 0).
-    /// The credit has no external cash leg (no `ensure_cash_asset` — the cash
-    /// line only exists once a deposit created it) and never touches an
-    /// `AssetPrice` row. Returns `InterestError`.
-    pub async fn record_interest(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: Date,
-        percent_micros: Option<i64>,
-        quantity_micros: Option<i64>,
-        note: Option<String>,
-    ) -> Result<Transaction, InterestError> {
-        self.account_service.ensure_not_archived(account_id).await?;
-        // INT-011 — account must exist (checked before any asset work).
-        self.account_service
-            .get_by_id(account_id)
-            .await?
-            .ok_or_else(|| AccountError::AccountNotFound {
-                account_id: account_id.to_string(),
-            })?;
-
-        // INT-011 — asset must exist.
-        let asset = self
-            .asset_service
-            .get_asset_by_id(&asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, err = ?e, "record_interest: get_asset_by_id failed");
-                AccountError::DatabaseError
-            })?;
-        let asset = match asset {
-            None => return Err(InterestTask::AssetNotFound.into()),
-            Some(a) => a,
-        };
-
-        // INT-012 — a non-cash asset must be interest-bearing;
-        // INT-011 — a non-cash asset must be currently held (quantity > 0);
-        // INT-023 — the account's Cash Asset is always a valid target, so both
-        // checks are skipped for a Cash-class asset.
-        if asset.class != AssetClass::Cash {
-            if !asset.interest_bearing {
-                return Err(InterestTask::InterestNotEligible.into());
-            }
-            if !self.holds(account_id, &asset_id).await? {
-                return Err(InterestTask::AssetNotHeld.into());
-            }
-        }
-
-        // Delegate to the account BC; its `AccountError` surfaces on the
-        // interest wire as `InterestError::Account`.
-        self.account_service
-            .record_interest(
-                account_id,
-                asset_id,
-                date,
-                percent_micros,
-                quantity_micros,
-                note,
-            )
-            .await
-            .map_err(InterestError::Account)
-    }
-
-    /// DIV-011 — the account exists, the paying asset exists, is not the cash line and was
-    /// held on the dividend's date or before it. DIV-022A — within one currency, the rate is
-    /// one. The account is returned.
-    async fn ensure_payable(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        date: Date,
-        exchange_rate: i64,
-    ) -> Result<crate::context::account::Account, DividendError> {
-        self.account_service.ensure_not_archived(account_id).await?;
-        let (account, asset_currency) = self
-            .ensure_held_asset(account_id, asset_id, Some(date))
-            .await
-            .map_err(|refused| -> DividendError {
-                match refused {
-                    HeldAsset::Refused(error) => error.into(),
-                    HeldAsset::NotFound => DividendTask::AssetNotFound.into(),
-                    HeldAsset::Cash => DividendTask::DividendOnCashAsset.into(),
-                    HeldAsset::NotHeld => DividendTask::AssetNotHeld.into(),
-                }
-            })?;
-        account.ensure_dividend_rate(&asset_currency, exchange_rate)?;
-        Ok(account)
-    }
-
-    /// DIV-022A — a corrected dividend's rate, checked against its asset's and its account's
-    /// currencies. A transaction that is not a dividend is not this check's.
-    pub(super) async fn ensure_corrected_dividend_rate(
-        &self,
-        transaction_id: &str,
-        exchange_rate: i64,
-    ) -> Result<(), AccountError> {
-        let Some(stored) = self
-            .account_service
-            .get_transaction_by_id(transaction_id)
-            .await?
-        else {
-            return Ok(());
-        };
-        if stored.transaction_type != TransactionType::Dividend {
-            return Ok(());
-        }
-        self.ensure_rate_for(&stored.account_id, &stored.asset_id, exchange_rate)
-            .await
-    }
-
-    /// DIV-022A — `exchange_rate` checked for a dividend of `asset_id` in `account_id`. An
-    /// account or an asset that is not there is not this check's to refuse.
-    async fn ensure_rate_for(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        exchange_rate: i64,
-    ) -> Result<(), AccountError> {
-        let account = self.account_service.get_by_id(account_id).await?;
-        let asset = self
-            .asset_service
-            .get_asset_by_id(asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, err = ?e, "dividend rate: get_asset_by_id failed");
-                AccountError::DatabaseError
-            })?;
-        match (account, asset) {
-            (Some(account), Some(asset)) => {
-                account.ensure_dividend_rate(&asset.currency, exchange_rate)
-            }
-            _ => Ok(()),
-        }
-    }
-
     /// FSD-011 — the account exists, the distributing asset exists, is not the cash line and
     /// is held today.
     async fn ensure_distributing(
@@ -1141,97 +950,21 @@ impl HoldingTransactionUseCase {
         self.account_service.ensure_not_archived(account_id).await?;
         // FSD-011 — free shares need the asset held today (`None`); only a dividend is
         // judged on its own date (DIV-011).
-        self.ensure_held_asset(account_id, asset_id, None)
-            .await
-            .map(|_| ())
-            .map_err(|refused| match refused {
-                HeldAsset::Refused(error) => error.into(),
-                HeldAsset::NotFound => FreeSharesTask::AssetNotFound.into(),
-                HeldAsset::Cash => FreeSharesTask::FreeSharesOnCashAsset.into(),
-                HeldAsset::NotHeld => FreeSharesTask::AssetNotHeld.into(),
-            })
-    }
-
-    /// DIV-011 / FSD-011 — what a dividend and free shares both check: the account exists,
-    /// the asset exists, is not the cash line and is held — on `held_on` or before it when
-    /// given (a dividend's date), today otherwise. The account and the asset's currency are
-    /// returned.
-    async fn ensure_held_asset(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        held_on: Option<Date>,
-    ) -> Result<(crate::context::account::Account, String), HeldAsset> {
-        let account = self
-            .account_service
-            .get_by_id(account_id)
-            .await
-            .map_err(HeldAsset::Refused)?
-            .ok_or_else(|| {
-                HeldAsset::Refused(AccountError::AccountNotFound {
-                    account_id: account_id.to_string(),
-                })
-            })?;
-        let asset = self
-            .asset_service
-            .get_asset_by_id(asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, err = ?e, "held asset: get_asset_by_id failed");
-                HeldAsset::Refused(AccountError::DatabaseError)
-            })?;
-        let asset_currency = match asset {
-            None => return Err(HeldAsset::NotFound),
-            Some(a) if a.class == AssetClass::Cash => return Err(HeldAsset::Cash),
-            Some(a) => a.currency,
-        };
-        let held = match held_on {
-            Some(date) => self.held_on(account_id, asset_id, date).await,
-            None => self.holds(account_id, asset_id).await,
-        };
-        if !held.map_err(HeldAsset::Refused)? {
-            return Err(HeldAsset::NotHeld);
-        }
-        Ok((account, asset_currency))
-    }
-
-    /// DIV-011 — whether the account held the asset on `date` or before it: a dividend is
-    /// paid after the date that gave the right to it, so a position sold since still
-    /// receives it.
-    async fn held_on(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        date: Date,
-    ) -> Result<bool, AccountError> {
-        self.account_service
-            .held_on_or_before(account_id, asset_id, date)
-            .await
-    }
-
-    /// AGT-072 — what recording a dividend would do, nothing written, with its checks.
-    pub async fn preview_dividend(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: Date,
-        amount: i64,
-        exchange_rate: i64,
-        note: Option<String>,
-    ) -> Result<RecordingPreview, DividendError> {
-        self.ensure_payable(account_id, &asset_id, date, exchange_rate)
-            .await?;
-        let op = RecordingOp::Dividend {
+        ensure_held_asset(
+            &self.account_service,
+            &*self.asset_service,
+            account_id,
             asset_id,
-            date,
-            amount,
-            exchange_rate,
-            note,
-        };
-        self.account_service
-            .preview_recording(account_id, op)
-            .await
-            .map_err(DividendError::Account)
+            None,
+        )
+        .await
+        .map(|_| ())
+        .map_err(|refused| match refused {
+            HeldAsset::Refused(error) => error.into(),
+            HeldAsset::NotFound => FreeSharesTask::AssetNotFound.into(),
+            HeldAsset::Cash => FreeSharesTask::FreeSharesOnCashAsset.into(),
+            HeldAsset::NotHeld => FreeSharesTask::AssetNotHeld.into(),
+        })
     }
 
     /// AGT-072 — what recording free shares would do, nothing written, with their checks.

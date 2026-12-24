@@ -26,6 +26,7 @@ use folioneer_lib::use_cases::performance::global_performance::GlobalPerformance
 use folioneer_lib::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, TransferError, TransferFigures, TransferTask, TransferUseCase,
 };
@@ -52,6 +53,7 @@ struct Ctx {
     transfer: TransferUseCase,
     deletion: AccountDeletionUseCase,
     recording: HoldingTransactionUseCase,
+    income: IncomeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
@@ -95,6 +97,7 @@ async fn build_ctx() -> Ctx {
             currency_service.clone(),
         ),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        income: IncomeUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         deletion: AccountDeletionUseCase::new(
             account_service.clone(),
@@ -1192,7 +1195,7 @@ async fn div_045_a_transfer_never_leaves_a_dividend_before_any_holding() {
         .await
         .unwrap();
     let transfer_id = parts[0].transfer_id.clone().unwrap();
-    ctx.recording
+    ctx.income
         .record_dividend(
             &to,
             asset.clone(),

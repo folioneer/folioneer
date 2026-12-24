@@ -29,6 +29,7 @@ context/account/     service.rs (what the service is built from, its saves and i
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
 use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds cash/ (deposit and withdrawal),
+                     income/ (a dividend, interest),
                      management_fee/ (a one-off fee taken in units), fee_schedule/ (a holding's schedule, once
                      its account allows it), fee_generation/ (the fees a schedule owes), account_fee/, transfer/, share_exchange/,
                      holding_transaction/ (the other families) and shared/ (the refusals,

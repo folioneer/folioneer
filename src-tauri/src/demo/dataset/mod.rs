@@ -19,6 +19,7 @@ use crate::shared::domain::quantity::from_surface;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use crate::use_cases::transaction::income::IncomeUseCase;
 
 /// The demos shipped, one per country (DEM-011).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -163,6 +164,8 @@ pub struct Recorders<'a> {
     pub creation: &'a AccountCreationUseCase,
     /// Records the demo's transactions.
     pub recorder: &'a HoldingTransactionUseCase,
+    /// Records the demo's dividends and interest.
+    pub income: &'a IncomeUseCase,
     /// Records the demo's deposits.
     pub cash: &'a CashUseCase,
     /// Creates the demo's assets and records their prices.
@@ -342,7 +345,7 @@ impl<'a> Book<'a> {
         amount: f64,
     ) -> anyhow::Result<()> {
         self.services
-            .recorder
+            .income
             .record_dividend(
                 account,
                 self.id_of(asset)?,
@@ -364,7 +367,7 @@ impl<'a> Book<'a> {
         amount: f64,
     ) -> anyhow::Result<()> {
         self.services
-            .recorder
+            .income
             .record_interest(
                 account,
                 system_cash_asset_id(self.demo.currency()),

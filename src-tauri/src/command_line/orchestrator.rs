@@ -18,6 +18,7 @@ use crate::use_cases::transaction::cash::{record_cash, Cash, CashAmount, CashUse
 use crate::use_cases::transaction::holding_transaction::{
     HoldingTransactionUseCase, PriceAt, Recording,
 };
+use crate::use_cases::transaction::income::{record_named_dividend, DividendAmount, IncomeUseCase};
 use crate::use_cases::transaction::shared::{code_of, Recorded, Refusal};
 
 use super::args::Listed;
@@ -98,6 +99,8 @@ pub struct CommandRunner {
     by_name: ByName,
     /// CLI-027 — the deposit and the withdrawal.
     cash: CashUseCase,
+    /// `command-line.md § holding dividend` — the dividend.
+    income: IncomeUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
 }
@@ -113,8 +116,12 @@ impl CommandRunner {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             ),
-            by_name: ByName::new(Arc::new(PortfolioNames(Arc::clone(&account_service)))),
+            by_name: ByName::new(Arc::new(PortfolioNames {
+                accounts: Arc::clone(&account_service),
+                assets: Arc::clone(&asset_service),
+            })),
             cash: CashUseCase::new(Arc::clone(&account_service), Arc::clone(&asset_service)),
+            income: IncomeUseCase::new(Arc::clone(&account_service), Arc::clone(&asset_service)),
             account_service,
             asset_service,
         }
@@ -199,6 +206,11 @@ impl CommandRunner {
     pub async fn run_cash(&self, cash: CashAmount, way: Cash, today: Date) -> Outcome {
         let outcome = record_cash(&self.by_name, &self.cash, cash, way, today).await;
         recorded(outcome.map_err(Refusal::from))
+    }
+
+    /// `command-line.md § holding dividend` — records a dividend; `today` as `run` takes it.
+    pub async fn run_dividend(&self, dividend: DividendAmount, today: Date) -> Outcome {
+        recorded(record_named_dividend(&self.by_name, &self.income, dividend, today).await)
     }
 }
 

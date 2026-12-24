@@ -4,8 +4,8 @@
 use crate::context::asset::AssetError;
 
 use super::error::{
-    DividendError, DividendTask, FreeSharesError, FreeSharesTask, InterestError, InterestTask,
-    OpenHoldingError, OpenHoldingTask, SplitError, SplitTask, WriteOffError, WriteOffTask,
+    FreeSharesError, FreeSharesTask, OpenHoldingError, OpenHoldingTask, SplitError, SplitTask,
+    WriteOffError, WriteOffTask,
 };
 use crate::use_cases::transaction::shared::{code_of, refusal_from_account, Refusal};
 
@@ -61,26 +61,6 @@ pub(super) fn refusal_from_free_shares(error: &FreeSharesError) -> Refusal {
     }
 }
 
-/// AGT-066 — a rejection of interest keeps its code.
-pub(super) fn refusal_from_interest(error: &InterestError) -> Refusal {
-    match error {
-        InterestError::Account(error) => refusal_from_account(error),
-        InterestError::UseCase(task) => Refusal {
-            code: code_of(task),
-            message: match task {
-                InterestTask::AssetNotFound => "the asset no longer exists".to_string(),
-                // AGT-066A — the refusal says how to fix it.
-                InterestTask::InterestNotEligible => {
-                    "the asset bears no interest: the owner marks it interest-bearing when editing the asset in the window, or the interest goes to the cash".to_string()
-                }
-                InterestTask::AssetNotHeld => {
-                    "nothing of this asset is held in the account".to_string()
-                }
-            },
-        },
-    }
-}
-
 /// AGT-065 — a rejection of a write-off keeps its code.
 pub(super) fn refusal_from_write_off(error: &WriteOffError) -> Refusal {
     match error {
@@ -113,24 +93,5 @@ pub(super) fn refusal_from_asset(error: &AssetError) -> Refusal {
     Refusal {
         code: code_of(error),
         message,
-    }
-}
-
-/// CLI-021 — a dividend's rejection keeps its code; the sentence is the command line's.
-pub(super) fn refusal_from_dividend(error: &DividendError) -> Refusal {
-    match error {
-        DividendError::Account(error) => refusal_from_account(error),
-        DividendError::UseCase(task) => Refusal {
-            code: code_of(task),
-            message: match task {
-                DividendTask::AssetNotFound => "the asset no longer exists".to_string(),
-                DividendTask::AssetNotHeld => {
-                    "the asset was not held in the account on that date".to_string()
-                }
-                DividendTask::DividendOnCashAsset => {
-                    "a dividend cannot be recorded on cash".to_string()
-                }
-            },
-        },
     }
 }

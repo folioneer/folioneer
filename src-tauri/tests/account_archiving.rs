@@ -37,6 +37,7 @@ use folioneer_lib::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::{
     DraftKind, HoldingTransactionUseCase, TransactionDraft,
 };
+use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use folioneer_lib::use_cases::transaction::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeUseCase,
@@ -60,6 +61,7 @@ struct Ctx {
     services: AppContainer,
     accounts: Arc<AccountService>,
     recording: HoldingTransactionUseCase,
+    income: IncomeUseCase,
     fees: ManagementFeeUseCase,
     cash: CashUseCase,
     transfer: TransferUseCase,
@@ -102,6 +104,7 @@ async fn ctx() -> Ctx {
         .id;
     Ctx {
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        income: IncomeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         fees: ManagementFeeUseCase::new(
             Arc::clone(&accounts),
             Arc::clone(&assets),
@@ -387,7 +390,7 @@ async fn acc_s3_a_forgotten_dividend() {
 
     let again = ctx.accounts.unarchive(&old).await.expect("unarchived");
     assert!(!again.archived);
-    ctx.recording
+    ctx.income
         .record_dividend(
             &old,
             ctx.share.clone(),
@@ -674,11 +677,15 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "dividend",
-            said!(uc.record_dividend(&old, nowhere(), never(), 0, 0, None)),
+            said!(ctx
+                .income
+                .record_dividend(&old, nowhere(), never(), 0, 0, None)),
         ),
         (
             "interest",
-            said!(uc.record_interest(&old, nowhere(), never(), None, None, None)),
+            said!(ctx
+                .income
+                .record_interest(&old, nowhere(), never(), None, None, None)),
         ),
         (
             "free shares",

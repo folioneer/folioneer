@@ -9,7 +9,8 @@ use jiff::civil::Date;
 use serde::Serialize;
 
 use crate::use_cases::transaction::shared::{
-    refusal_from_account, refusal_from_lookup, told, Previewed, Recorded, Refusal,
+    ensure_corrected_dividend_rate, refusal_from_account, refusal_from_lookup, told, Previewed,
+    Recorded, Refusal,
 };
 
 use crate::context::account::{
@@ -21,14 +22,10 @@ use crate::core::BACKEND;
 use super::named_change::change_fields;
 pub use super::named_change::{Change, ChangeAsked, CorrectionFields};
 
-use super::named_refusal::{
-    refusal_from_asset, refusal_from_dividend, refusal_from_interest, refusal_from_open,
-    refusal_from_write_off,
-};
+use super::named_refusal::{refusal_from_asset, refusal_from_open, refusal_from_write_off};
 pub(super) use super::named_refusal::{refusal_from_free_shares, refusal_from_split};
 use super::named_request::{
-    DividendAmount, FreeShares, InterestCredit, PriceAt, Recording, StockSplit, Target, Trade,
-    TradeAmount, WriteOff,
+    FreeShares, PriceAt, Recording, StockSplit, Target, Trade, TradeAmount, WriteOff,
 };
 use super::orchestrator::{HoldingTransactionUseCase, OpeningBalanceDraft, SplitSize};
 use crate::use_cases::shared::name_lookup::NamedTarget;
@@ -59,7 +56,7 @@ impl RecordedPrice {
     }
 }
 
-/// A recording on a holding: what `Recording` holds besides cash and dividends.
+/// A recording of a quantity at a price or a cost: an opening balance, a purchase or a sale.
 enum OnHolding {
     Open { target: Target, total_cost: i64 },
     Buy(Trade),
@@ -350,9 +347,14 @@ impl HoldingTransactionUseCase {
         let stored = &typed.transaction;
         let fields = change_fields(stored, &change, None, false)?;
         // DIV-022A — asked as the correction would refuse it.
-        self.ensure_corrected_dividend_rate(&stored.id, fields.exchange_rate)
-            .await
-            .map_err(|error| refusal_from_account(&error))?;
+        ensure_corrected_dividend_rate(
+            &self.account_service,
+            &*self.asset_service,
+            &stored.id,
+            fields.exchange_rate,
+        )
+        .await
+        .map_err(|error| refusal_from_account(&error))?;
         let becomes = self
             .account_service
             .preview_correction(
@@ -497,9 +499,14 @@ impl HoldingTransactionUseCase {
             })?;
         let date = fields.date;
         // DIV-022A — previewed as the correction would refuse it.
-        self.ensure_corrected_dividend_rate(&recorded.id, fields.exchange_rate)
-            .await
-            .map_err(|error| refusal_from_account(&error))?;
+        ensure_corrected_dividend_rate(
+            &self.account_service,
+            &*self.asset_service,
+            &recorded.id,
+            fields.exchange_rate,
+        )
+        .await
+        .map_err(|error| refusal_from_account(&error))?;
         let mut previewed = self
             .account_service
             .preview_correction(
@@ -642,13 +649,11 @@ impl HoldingTransactionUseCase {
             }
             Recording::Buy(trade) => self.record_on_holding(OnHolding::Buy(trade), today).await,
             Recording::Sell(trade) => self.record_on_holding(OnHolding::Sell(trade), today).await,
-            Recording::Dividend(dividend) => self.record_dividend_named(dividend, today).await,
             Recording::Split(split) => self.record_split_named(split, today).await,
             Recording::FreeShares(free_shares) => {
                 self.record_free_shares_named(free_shares, today).await
             }
             Recording::WriteOff(write_off) => self.record_write_off_named(write_off, today).await,
-            Recording::Interest(interest) => self.record_interest_named(interest, today).await,
         }
     }
 
@@ -744,28 +749,6 @@ impl HoldingTransactionUseCase {
                 )
                 .await
             }
-            Recording::Dividend(dividend) => {
-                let (account, asset) = (dividend.account.clone(), dividend.asset.clone());
-                self.preview_found(
-                    &account,
-                    &asset,
-                    dividend.date,
-                    today,
-                    |found, date| async move {
-                        self.preview_dividend(
-                            &found.account_id,
-                            found.asset_id.clone(),
-                            date,
-                            dividend.amount,
-                            dividend.rate.unwrap_or(MICRO),
-                            dividend.note,
-                        )
-                        .await
-                        .map_err(|error| refusal_from_dividend(&error))
-                    },
-                )
-                .await
-            }
             Recording::FreeShares(free_shares) => {
                 let (account, asset) = (free_shares.account.clone(), free_shares.asset.clone());
                 self.preview_found(
@@ -809,11 +792,6 @@ impl HoldingTransactionUseCase {
                 )
                 .await
             }
-            // AGT-066 — `preview_recording` does not preview interest or a fee (AGT-072).
-            Recording::Interest(_) => Err(Refusal {
-                code: "InvalidArguments".to_string(),
-                message: "interest and management fees are not previewed".to_string(),
-            }),
         }
     }
 
@@ -934,68 +912,6 @@ impl HoldingTransactionUseCase {
         .map_err(|error| refusal_from_free_shares(&error))
     }
 
-    /// AGT-066 — interest: the account and the asset found by what was typed, or the
-    /// account's cash when no asset is named (INT-023), credited through the rules of the
-    /// window.
-    async fn record_interest_named(
-        &self,
-        interest: InterestCredit,
-        today: Date,
-    ) -> Result<Recorded, Refusal> {
-        let (account_id, account_name, currency, asset_id, asset_reference) = match &interest.asset
-        {
-            Some(asset) => {
-                let found = self
-                    .find_by_name(&interest.account, asset)
-                    .await
-                    .map_err(|error| refusal_from_lookup(&error))?;
-                (
-                    found.account_id,
-                    found.account_name,
-                    found.currency,
-                    found.asset_id,
-                    Some(found.asset_reference),
-                )
-            }
-            None => {
-                let account = self
-                    .find_account_by_name(&interest.account)
-                    .await
-                    .map_err(|error| refusal_from_lookup(&error))?;
-                self.ensure_cash_for(&account.id, "record_interest")
-                    .await
-                    .map_err(|error| refusal_from_account(&error))?;
-                let cash = account.cash_asset_id();
-                (account.id, account.name, account.currency, cash, None)
-            }
-        };
-        let date = interest.date.unwrap_or(today);
-        // INT-023 — on the account's cash line the credit is money, in its own scale.
-        let credited = interest
-            .quantity
-            .as_deref()
-            .map(|text| crate::shared::domain::quantity::stored_quantity(&asset_id, text))
-            .transpose()
-            .map_err(|error| refusal_from_account(&error.into()))?;
-        self.record_interest(
-            &account_id,
-            asset_id,
-            date,
-            interest.percent,
-            credited,
-            interest.note,
-        )
-        .await
-        .map(|transaction| Recorded {
-            transaction: Box::new(transaction),
-            account_name,
-            currency,
-            asset_reference,
-            zero_cost: false,
-        })
-        .map_err(|error| refusal_from_interest(&error))
-    }
-
     /// AGT-065 — a write-off: the account and the asset found by what was typed, the
     /// write-off recorded through the rules of the window.
     async fn record_write_off_named(
@@ -1025,37 +941,6 @@ impl HoldingTransactionUseCase {
             zero_cost: false,
         })
         .map_err(|error| refusal_from_write_off(&error))
-    }
-
-    /// `command-line.md § holding dividend` — a dividend: the account and the paying asset found by what was typed, the
-    /// dividend recorded through the rules of the window.
-    async fn record_dividend_named(
-        &self,
-        dividend: DividendAmount,
-        today: Date,
-    ) -> Result<Recorded, Refusal> {
-        let found = self
-            .find_by_name(&dividend.account, &dividend.asset)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let date = dividend.date.unwrap_or(today);
-        self.record_dividend(
-            &found.account_id,
-            found.asset_id.clone(),
-            date,
-            dividend.amount,
-            dividend.rate.unwrap_or(MICRO),
-            dividend.note,
-        )
-        .await
-        .map(|transaction| Recorded {
-            transaction: Box::new(transaction),
-            account_name: found.account_name,
-            currency: found.currency,
-            asset_reference: Some(found.asset_reference),
-            zero_cost: false,
-        })
-        .map_err(|error| refusal_from_dividend(&error))
     }
 
     async fn record_on_holding(

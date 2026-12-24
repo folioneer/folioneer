@@ -11,6 +11,8 @@ pub mod fee_generation;
 pub mod fee_schedule;
 /// Holding transaction: unified cross-BC orchestrators for buy/sell/correct/cancel/open (TRX, SEL, CSH).
 pub mod holding_transaction;
+/// Income: what a held asset pays, a dividend (DIV) or interest (INT).
+pub mod income;
 /// Management fee: a one-off fee taken in units (FEE-020).
 pub mod management_fee;
 /// Share exchange: one asset given for another within an account, its cost moved (SHX spec).

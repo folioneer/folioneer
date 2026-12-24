@@ -3,11 +3,15 @@
 
 /// The account a cash-affecting recording needs (CSH-010).
 mod cash_line;
+/// A dividend's rate as a correction or a draft gives it (DIV-022A).
+mod dividend_rate;
 /// Cash Asset seeding helper (CSH-010).
 mod ensure_cash_asset;
 /// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
 /// `holding_transaction` and `share_exchange`.
 pub mod fraction_part;
+/// What a dividend and free shares both check of the asset they name (DIV-011, FSD-011).
+mod held_asset;
 /// Whether an account holds an asset today.
 mod holding;
 /// What a recording by name recorded.
@@ -18,8 +22,10 @@ mod refusal;
 mod told;
 
 pub use cash_line::{ensure_account, ensure_cash_for, seed_cash_for};
+pub(crate) use dividend_rate::{ensure_corrected_dividend_rate, ensure_rate_for};
 pub use ensure_cash_asset::ensure_cash_asset;
-pub use holding::holds;
+pub(crate) use held_asset::{ensure_held_asset, HeldAsset};
+pub(crate) use holding::holds;
 pub use recorded::Recorded;
 pub(crate) use refusal::not_recorded;
 pub use refusal::{code_of, refusal_from_account, refusal_from_lookup, Refusal};

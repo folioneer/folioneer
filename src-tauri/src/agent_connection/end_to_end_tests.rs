@@ -17,6 +17,7 @@ use crate::shared::infrastructure::container::AppContainer;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::shared::by_name::{ByName, PortfolioNames};
 use crate::use_cases::transaction::cash::record_cash;
+use crate::use_cases::transaction::income::record_named_dividend;
 
 use super::bridge::{self, Channel, Connector, NOT_ALLOWED, NOT_OPEN};
 use super::channel;
@@ -8226,13 +8227,27 @@ pub(super) async fn typed(
                 bench.accounts.clone(),
                 bench.assets.clone(),
             );
-            let by_name = ByName::new(Arc::new(PortfolioNames(bench.accounts.clone())));
+            let by_name = names_of(bench);
             record_cash(&by_name, &uc, cash, way, day("2026-10-24"))
                 .await
                 .map_err(Into::into)
         }
+        owner::Typed::Dividend(dividend) => {
+            let uc = crate::use_cases::transaction::income::IncomeUseCase::new(
+                bench.accounts.clone(),
+                bench.assets.clone(),
+            );
+            record_named_dividend(&names_of(bench), &uc, dividend, day("2026-10-24")).await
+        }
     };
     *recorded.expect("recorded").transaction
+}
+
+fn names_of(bench: &Workbench) -> ByName {
+    ByName::new(Arc::new(PortfolioNames {
+        accounts: bench.accounts.clone(),
+        assets: bench.assets.clone(),
+    }))
 }
 
 /// What the owner typed, by kind: a trade of CW8 at `price`, or cash of `amount`.
@@ -8242,11 +8257,13 @@ pub(super) mod owner {
     use crate::use_cases::transaction::holding_transaction::{
         Recording, Target, Trade, TradeAmount,
     };
+    use crate::use_cases::transaction::income::DividendAmount;
 
-    /// What the owner typed: a recording on a holding, or cash moved.
+    /// What the owner typed: a recording on a holding, cash moved, or a dividend.
     pub enum Typed {
         Holding(Recording),
         Cash(CashAmount, Cash),
+        Dividend(DividendAmount),
     }
 
     const M: i64 = 1_000_000;
@@ -8292,16 +8309,14 @@ pub(super) mod owner {
     }
 
     pub fn dividend(account: &str, date: &str, amount: i64) -> Typed {
-        Typed::Holding(Recording::Dividend(
-            crate::use_cases::transaction::holding_transaction::DividendAmount {
-                account: account.to_string(),
-                asset: "CW8".to_string(),
-                date: Some(day(date)),
-                amount: amount * M,
-                rate: None,
-                note: None,
-            },
-        ))
+        Typed::Dividend(DividendAmount {
+            account: account.to_string(),
+            asset: "CW8".to_string(),
+            date: Some(day(date)),
+            amount: amount * M,
+            rate: None,
+            note: None,
+        })
     }
 }
 

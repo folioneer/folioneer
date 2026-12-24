@@ -24,6 +24,7 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
     ShareExchangeUseCase,
@@ -56,6 +57,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 struct Ctx {
     exchange: ShareExchangeUseCase,
     recording: HoldingTransactionUseCase,
+    income: IncomeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
@@ -92,6 +94,7 @@ async fn build_ctx() -> Ctx {
             currency_service,
         ),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        income: IncomeUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         account_service,
         asset_service,
@@ -657,7 +660,7 @@ async fn shx_040_a_cancellation_leaving_a_dividend_or_a_debit_short_is_refused()
         .await
         .expect("recorded");
     let id = parts[0].share_exchange_id.clone().expect("linked");
-    ctx.recording
+    ctx.income
         .record_dividend(
             &account,
             b.clone(),

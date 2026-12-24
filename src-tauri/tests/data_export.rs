@@ -33,6 +33,7 @@ use folioneer_lib::use_cases::files::data_export::{
 };
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -45,6 +46,7 @@ struct Portfolio {
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
     recording: HoldingTransactionUseCase,
+    income: IncomeUseCase,
     cash: CashUseCase,
     import: CsvImportUseCase,
     export: DataExportUseCase,
@@ -91,6 +93,7 @@ async fn portfolio() -> Portfolio {
     ));
     Portfolio {
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
+        income: IncomeUseCase::new(accounts.clone(), assets.clone()),
         cash: CashUseCase::new(accounts.clone(), assets.clone()),
         import: CsvImportUseCase::new(
             mappers,
@@ -191,16 +194,17 @@ async fn source() -> (Portfolio, String, String, String) {
     )
     .await
     .expect("sell");
-    r.record_dividend(
-        &pea,
-        acme.clone(),
-        day("2024-04-01"),
-        micro(30),
-        micro(1),
-        None,
-    )
-    .await
-    .expect("dividend");
+    p.income
+        .record_dividend(
+            &pea,
+            acme.clone(),
+            day("2024-04-01"),
+            micro(30),
+            micro(1),
+            None,
+        )
+        .await
+        .expect("dividend");
     p.cash
         .record_withdrawal(&pea, day("2024-05-01"), micro(500), None)
         .await
@@ -475,26 +479,28 @@ async fn exp_031_each_type_writes_its_own_figures() {
     )
     .await
     .expect("buy");
-    r.record_dividend(
-        &main,
-        globex.clone(),
-        day("2024-05-01"),
-        micro(10),
-        900_000,
-        None,
-    )
-    .await
-    .expect("dividend in the asset's currency");
-    r.record_dividend(
-        &main,
-        globex.clone(),
-        day("2024-06-01"),
-        micro(9),
-        micro(1),
-        None,
-    )
-    .await
-    .expect("dividend in the account's currency");
+    p.income
+        .record_dividend(
+            &main,
+            globex.clone(),
+            day("2024-05-01"),
+            micro(10),
+            900_000,
+            None,
+        )
+        .await
+        .expect("dividend in the asset's currency");
+    p.income
+        .record_dividend(
+            &main,
+            globex.clone(),
+            day("2024-06-01"),
+            micro(9),
+            micro(1),
+            None,
+        )
+        .await
+        .expect("dividend in the account's currency");
 
     let out = tempfile::tempdir().expect("folder");
     let report = p
