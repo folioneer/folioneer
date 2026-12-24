@@ -4,14 +4,15 @@ import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
 import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
-import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
-import { SortIcon } from "@/ui/components/SortIcon";
 import { EditAccountModal } from "../edit_account_modal/EditAccountModal";
 import { wrapperLabel } from "../shared/presenter";
 import { useAccountSummaries } from "../useAccountSummaries";
 import { useAccounts } from "../useAccounts";
 import { useWrapperLists } from "../useWrapperLists";
+import { AccountHolderFilter } from "./AccountHolderFilter";
 import { AccountRow } from "./AccountRow";
+import { AccountTableDialogs } from "./AccountTableDialogs";
+import { AccountTableHead } from "./AccountTableHead";
 import { OutdatedPricesDialog } from "./OutdatedPricesDialog";
 import { PortfolioTotalRow } from "./PortfolioTotalRow";
 import { useAccountArchiving } from "./useAccountArchiving";
@@ -63,34 +64,7 @@ export function AccountTable({
     logger.info("[AccountTable] mounted");
   }, []);
 
-  const {
-    sortedAndFilteredAccounts,
-    sortConfig,
-    handleSort,
-    handleNameKeyDown,
-    handleBankNameKeyDown,
-    handleGlobalValueKeyDown,
-    handleUnrealizedPnlKeyDown,
-    handleYtdPctKeyDown,
-    handleRowKeyDown,
-    handleEditClick,
-    handleEditClose,
-    handleDeleteClick,
-    handleDeleteCancel,
-    isEmpty,
-    isAllArchived,
-    hasNoSearchResults,
-    deleteData,
-    deleteSummary,
-    deleteDialog,
-    deleteError,
-    fetchingSummaryFor,
-    editData,
-    actionError,
-    setActionError,
-    handleDeleteConfirm,
-    readOnly,
-  } = useAccountTable(
+  const table = useAccountTable(
     summaries,
     searchTerm,
     deleteAccount,
@@ -98,6 +72,21 @@ export function AccountTable({
     onAccountClick,
     showArchived,
   );
+  const {
+    sortedAndFilteredAccounts,
+    handleRowKeyDown,
+    handleEditClick,
+    handleEditClose,
+    handleDeleteClick,
+    isEmpty,
+    isAllArchived,
+    hasNoSearchResults,
+    fetchingSummaryFor,
+    editData,
+    actionError,
+    setActionError,
+    readOnly,
+  } = table;
   const archiving = useAccountArchiving(setActionError);
   const outdated = useOutdatedPrices(outdatedPrices);
 
@@ -129,156 +118,9 @@ export function AccountTable({
           />
         </div>
       )}
-      {/* ACC-051 (#769, the validated mock) — show one holder's accounts */}
-      {(holders.length > 0 || holder !== null) && (
-        <div id="account-holder-filter" className="mb-3 flex items-center gap-2 px-2">
-          <span className="text-sm text-m3-on-surface-variant">{t("account.filter_holder")}</span>
-          {[null, ...holders].map((name, index) => (
-            <button
-              key={name ?? ""}
-              type="button"
-              id={name === null ? "account-holder-filter-all" : `account-holder-filter-${index}`}
-              aria-pressed={holder === name}
-              onClick={() => setHolder(name)}
-              className={`rounded-xl px-3 py-1 text-sm transition-colors ${
-                holder === name
-                  ? "bg-m3-primary-container text-m3-on-primary-container"
-                  : "bg-m3-surface-container text-m3-on-surface hover:bg-m3-on-surface/10"
-              }`}
-            >
-              {name ?? t("account.filter_all")}
-            </button>
-          ))}
-        </div>
-      )}
+      <AccountHolderFilter holders={holders} holder={holder} onChoose={setHolder} />
       <table className="w-full border-collapse">
-        <thead className="sticky top-0 bg-m3-surface-container z-10">
-          <tr>
-            <th
-              className="m3-th cursor-pointer"
-              tabIndex={0}
-              scope="col"
-              aria-sort={
-                sortConfig.key === "name"
-                  ? sortConfig.direction === "asc"
-                    ? "ascending"
-                    : "descending"
-                  : "none"
-              }
-              onClick={() => handleSort("name")}
-              onKeyDown={handleNameKeyDown}
-            >
-              <div className="flex items-center">
-                {t("account.column_name")}
-                <SortIcon
-                  active={sortConfig.key === "name"}
-                  direction={sortConfig.key === "name" ? sortConfig.direction : null}
-                />
-              </div>
-            </th>
-            <th
-              id="account-column-bank"
-              className="m3-th cursor-pointer"
-              tabIndex={0}
-              scope="col"
-              aria-sort={
-                sortConfig.key === "bank_name"
-                  ? sortConfig.direction === "asc"
-                    ? "ascending"
-                    : "descending"
-                  : "none"
-              }
-              onClick={() => handleSort("bank_name")}
-              onKeyDown={handleBankNameKeyDown}
-            >
-              <div className="flex items-center">
-                {t("account.column_bank_name")}
-                <SortIcon
-                  active={sortConfig.key === "bank_name"}
-                  direction={sortConfig.key === "bank_name" ? sortConfig.direction : null}
-                />
-              </div>
-            </th>
-            <th className="m3-th" scope="col">
-              {t("account.column_wrapper")}
-            </th>
-            <th className="m3-th" scope="col">
-              {t("account.column_holder")}
-            </th>
-            <th
-              id="account-column-global-value"
-              className="m3-th cursor-pointer text-right"
-              tabIndex={0}
-              scope="col"
-              aria-sort={
-                sortConfig.key === "total_global_value"
-                  ? sortConfig.direction === "asc"
-                    ? "ascending"
-                    : "descending"
-                  : "none"
-              }
-              onClick={() => handleSort("total_global_value")}
-              onKeyDown={handleGlobalValueKeyDown}
-            >
-              <div className="flex items-center justify-end">
-                {t("account.column_global_value")}
-                <SortIcon
-                  active={sortConfig.key === "total_global_value"}
-                  direction={sortConfig.key === "total_global_value" ? sortConfig.direction : null}
-                />
-              </div>
-            </th>
-            <th
-              id="account-column-unrealized-pnl"
-              className="m3-th cursor-pointer text-right"
-              tabIndex={0}
-              scope="col"
-              aria-sort={
-                sortConfig.key === "total_unrealized_pnl"
-                  ? sortConfig.direction === "asc"
-                    ? "ascending"
-                    : "descending"
-                  : "none"
-              }
-              onClick={() => handleSort("total_unrealized_pnl")}
-              onKeyDown={handleUnrealizedPnlKeyDown}
-            >
-              <div className="flex items-center justify-end">
-                {t("account.column_unrealized_pnl")}
-                <SortIcon
-                  active={sortConfig.key === "total_unrealized_pnl"}
-                  direction={
-                    sortConfig.key === "total_unrealized_pnl" ? sortConfig.direction : null
-                  }
-                />
-              </div>
-            </th>
-            <th
-              id="account-column-ytd-pct"
-              className="m3-th cursor-pointer text-right"
-              tabIndex={0}
-              scope="col"
-              aria-sort={
-                sortConfig.key === "ytd_performance_pct"
-                  ? sortConfig.direction === "asc"
-                    ? "ascending"
-                    : "descending"
-                  : "none"
-              }
-              onClick={() => handleSort("ytd_performance_pct")}
-              onKeyDown={handleYtdPctKeyDown}
-            >
-              <div className="flex items-center justify-end">
-                {t("account.column_ytd_performance")}
-                <SortIcon
-                  active={sortConfig.key === "ytd_performance_pct"}
-                  direction={sortConfig.key === "ytd_performance_pct" ? sortConfig.direction : null}
-                />
-              </div>
-            </th>
-            {!readOnly && <th className="m3-th text-right">{t("account.column_actions")}</th>}
-          </tr>
-        </thead>
+        <AccountTableHead sort={table} readOnly={readOnly} />
         <tbody>
           {loading ? (
             <tr>
@@ -365,51 +207,7 @@ export function AccountTable({
 
       <EditAccountModal isOpen={!!editData} onClose={handleEditClose} account={editData} />
 
-      {/* ACC-060 — archiving is confirmed; a refusal is told inside the dialog */}
-      <ConfirmationDialog
-        isOpen={archiving.asked !== null}
-        onCancel={archiving.cancel}
-        onConfirm={archiving.confirm}
-        title={t("account.archive_confirm_title")}
-        message={t("account.archive_confirm_message", { name: archiving.asked?.name ?? "" })}
-        confirmLabel={t("account.action_archive")}
-        cancelLabel={t("action.cancel")}
-        variant="default"
-        confirmId="confirm-archive-account"
-        error={archiving.error && t(archiving.error.key, archiving.error.vars)}
-      />
-      {/* ACC-018 — standard confirmation dialog for an account never used */}
-      <ConfirmationDialog
-        isOpen={deleteDialog === "standard"}
-        onCancel={handleDeleteCancel}
-        onConfirm={handleDeleteConfirm}
-        title={t("account.delete_confirm_title")}
-        message={t("account.delete_confirm_message", {
-          name: deleteData?.name ?? "",
-        })}
-        confirmLabel={t("action.delete")}
-        cancelLabel={t("action.cancel")}
-        variant="danger"
-        confirmId="confirm-delete-account"
-        error={deleteError && t(deleteError.key, deleteError.vars)}
-      />
-      {/* ACC-019 — reinforced confirmation dialog for an account with a transaction */}
-      <ConfirmationDialog
-        isOpen={deleteDialog === "reinforced"}
-        onCancel={handleDeleteCancel}
-        onConfirm={handleDeleteConfirm}
-        title={t("account.delete_confirm_title")}
-        message={t("account.delete_confirm_message_non_empty", {
-          name: deleteData?.name ?? "",
-          holdingCount: deleteSummary?.holding_count ?? 0,
-          transactionCount: deleteSummary?.transaction_count ?? 0,
-        })}
-        confirmLabel={t("action.delete")}
-        cancelLabel={t("action.cancel")}
-        variant="danger"
-        confirmId="confirm-delete-account"
-        error={deleteError && t(deleteError.key, deleteError.vars)}
-      />
+      <AccountTableDialogs archiving={archiving} deletion={table} />
     </div>
   );
 }
