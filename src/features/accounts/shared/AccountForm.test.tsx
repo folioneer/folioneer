@@ -98,6 +98,29 @@ describe("AccountForm — country and wrapper (ACC-045, ACC-048)", () => {
     expect(setCountry).toHaveBeenCalledWith("ES");
   });
 
+  // ACC-045 — a stored country that is the portfolio's own is no entry of the list: none is
+  // selected, and leaving the field changes nothing.
+  it("keeps a stored country that is the portfolio's own", async () => {
+    const setCountry = vi.fn();
+    render(
+      <AccountForm
+        formData={formData({ country: "FR" })}
+        handleChange={vi.fn()}
+        setCountry={setCountry}
+        wrapperLists={lists}
+      />,
+    );
+    const input = screen.getByLabelText("account.form_country_label");
+    await userEvent.click(input);
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    expect(screen.queryByRole("option", { selected: true })).toBeNull();
+
+    await userEvent.tab();
+
+    expect(input).toHaveValue("");
+    expect(setCountry).not.toHaveBeenCalled();
+  });
+
   it("offers none, then the country's wrappers and the generic ones", () => {
     const { unmount } = render(
       <AccountForm

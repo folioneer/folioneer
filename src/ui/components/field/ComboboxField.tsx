@@ -63,21 +63,24 @@ export function ComboboxField<T extends object>({
 }: ComboboxFieldProps<T>) {
   const { query, setQuery, filteredItems } = useComboboxField(items, displayKey, searchKeys);
 
-  const selectedItem = useMemo(
-    () => items.find((item) => String(item[idKey]) === value) ?? null,
-    [items, idKey, value],
+  const labels = useMemo(
+    () => new Map(items.map((item) => [String(item[idKey]), String(item[displayKey])])),
+    [items, idKey, displayKey],
   );
 
-  // HeadlessUI owns the open/close state (opened on focus via `immediate`); this
-  // flag only avoids rendering an empty options panel when there's nothing to show.
-  const showDropdown = filteredItems.length > 0 || !!(onCreateNew && createLabel);
+  // The list redraws every entry when its array changes, and a caller may build its entries
+  // anew at each render: the array changes only with the ids it holds.
+  const offered = filteredItems.map((item) => String(item[idKey]));
+  if (onCreateNew && createLabel) offered.push(CREATE_MARKER);
+  const offeredKey = JSON.stringify(offered);
+  const options = useMemo<string[]>(() => JSON.parse(offeredKey), [offeredKey]);
 
-  const handleChange = (selected: T | typeof CREATE_MARKER | null) => {
-    if (!selected) return;
+  const handleChange = (selected: string | null) => {
+    if (selected === null) return;
     if (selected === CREATE_MARKER) {
       onCreateNew?.(query);
     } else {
-      onChange(String((selected as T)[idKey]));
+      onChange(selected);
       setQuery("");
     }
   };
@@ -96,12 +99,23 @@ export function ComboboxField<T extends object>({
         {label}
       </label>
 
-      <Combobox immediate disabled={disabled} value={selectedItem} onChange={handleChange}>
+      {/* HeadlessUI owns the open/close state (opened on focus via `immediate`). `virtual` draws
+          the entries in sight only: several hundred open without a visible delay. The list's
+          height cuts an entry, which tells that more follow. */}
+      <Combobox
+        immediate
+        disabled={disabled}
+        value={labels.has(value) ? value : null}
+        onChange={handleChange}
+        virtual={{ options }}
+      >
         <div className="relative group">
           <ComboboxInput
             id={id}
             className={inputClassName}
-            displayValue={(item: T | null) => query || (item ? String(item[displayKey]) : "")}
+            displayValue={(chosen: string | null) =>
+              query || (chosen === null ? "" : (labels.get(chosen) ?? ""))
+            }
             onChange={(e) => setQuery(e.target.value)}
             placeholder={placeholder}
             autoComplete="off"
@@ -110,29 +124,28 @@ export function ComboboxField<T extends object>({
             <ChevronDown size={20} />
           </div>
 
-          {showDropdown && (
+          {options.length > 0 && (
             <ComboboxOptions
               anchor={{ to: "bottom start", gap: "4px" }}
-              className="z-50 w-(--input-width) bg-m3-surface border border-m3-outline/20 shadow-elevation-3 rounded-lg py-1 overflow-auto max-h-48"
+              className="z-50 w-(--input-width) bg-m3-surface border border-m3-outline/20 shadow-elevation-3 rounded-lg py-1 overflow-auto [--anchor-max-height:--spacing(52)]"
             >
-              {filteredItems.slice(0, 6).map((item) => (
-                <ComboboxOption
-                  key={String(item[idKey])}
-                  value={item}
-                  className="px-4 py-2 text-sm text-m3-on-surface cursor-pointer data-focus:bg-m3-primary/10 data-focus:text-m3-primary"
-                >
-                  {String(item[displayKey])}
-                </ComboboxOption>
-              ))}
-
-              {onCreateNew && createLabel && (
-                <ComboboxOption
-                  value={CREATE_MARKER}
-                  className="px-4 py-2 text-sm font-medium text-m3-primary cursor-pointer border-t border-m3-outline/10 data-focus:bg-m3-primary/10"
-                >
-                  {createLabel}
-                </ComboboxOption>
-              )}
+              {({ option }: { option: string }) =>
+                option === CREATE_MARKER ? (
+                  <ComboboxOption
+                    value={option}
+                    className="w-full px-4 py-2 text-sm font-medium text-m3-primary cursor-pointer border-t border-m3-outline/10 data-focus:bg-m3-primary/10"
+                  >
+                    {createLabel}
+                  </ComboboxOption>
+                ) : (
+                  <ComboboxOption
+                    value={option}
+                    className="w-full px-4 py-2 text-sm text-m3-on-surface cursor-pointer data-focus:bg-m3-primary/10 data-focus:text-m3-primary"
+                  >
+                    {labels.get(option)}
+                  </ComboboxOption>
+                )
+              }
             </ComboboxOptions>
           )}
         </div>

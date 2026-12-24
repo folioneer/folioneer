@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -14,19 +14,27 @@ const items: Item[] = [
   { assetId: "2", assetName: "Banana Corp" },
 ];
 
+/** More entries than the list shows at once; every other one is a fund. */
+const many: Item[] = Array.from({ length: 20 }, (_, index) => ({
+  assetId: `many-${index}`,
+  assetName: `${index % 2 === 0 ? "Fund" : "Share"} ${index}`,
+}));
+
 function Harness({
   onChange = vi.fn(),
   initial = "",
+  items: offered = items,
 }: {
   onChange?: (id: string) => void;
   initial?: string;
+  items?: Item[];
 }) {
   const [value, setValue] = useState(initial);
   return (
     <ComboboxField
       id="asset"
       label="Asset"
-      items={items}
+      items={offered}
       displayKey="assetName"
       idKey="assetId"
       value={value}
@@ -73,6 +81,25 @@ describe("ComboboxField", () => {
     await user.click(await screen.findByRole("option", { name: "Apple Inc" }));
 
     expect(onChange).toHaveBeenCalledWith("1");
+  });
+
+  it("offers every entry when nothing is typed", async () => {
+    const user = userEvent.setup();
+    render(<Harness items={many} />);
+
+    await user.click(screen.getByLabelText("Asset"));
+
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(many.map((item) => item.assetName));
+  });
+
+  it("offers every match of what is typed", async () => {
+    const user = userEvent.setup();
+    render(<Harness items={many} />);
+
+    await user.type(screen.getByLabelText("Asset"), "Fund");
+
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(10));
   });
 
   it("offers the create-new option on focus without typing", async () => {
