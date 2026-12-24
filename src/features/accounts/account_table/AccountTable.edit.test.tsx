@@ -59,7 +59,14 @@ const field = (name: string) =>
   document.querySelector<HTMLSelectElement>(`#edit-account-form [name="${name}"]`);
 
 async function openTheForm() {
-  render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+  render(
+    <AccountTable
+      searchTerm=""
+      showArchived={false}
+      onAccountClick={vi.fn()}
+      onHoldingOpen={vi.fn()}
+    />,
+  );
   await act(async () => {});
   await act(async () => {
     fireEvent.click(document.getElementById("action-edit-account-a") as HTMLElement);
@@ -73,7 +80,7 @@ describe("AccountTable — the edit form opened from a row", () => {
     gateway.subscribeToEvents.mockResolvedValue(() => {});
     gateway.getAccountSummaries.mockResolvedValue({
       status: "ok",
-      data: { summaries: [summary], total: null, holders: [] },
+      data: { summaries: [summary], total: null, holders: [], outdated_prices: [] },
     });
     gateway.listProfiles.mockResolvedValue({
       status: "ok",

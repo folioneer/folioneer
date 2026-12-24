@@ -886,6 +886,12 @@
       "tooltip": "Fetch that could not price it: {{date}}"
     },
     "outdated": {
+      "title": "Outdated prices",
+      "column_account": "Account",
+      "column_asset": "Asset",
+      "column_value": "Value",
+      "column_last_price": "Last price",
+      "open_holding": "Open {{asset}} in {{account}}",
       "row_label": "Outdated price · {{age}}",
       "count_one": "{{count}} outdated price",
       "count_other": "{{count}} outdated prices"

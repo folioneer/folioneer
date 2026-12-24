@@ -886,6 +886,12 @@
       "tooltip": "Abruf, der keinen Kurs liefern konnte: {{date}}"
     },
     "outdated": {
+      "title": "Veraltete Kurse",
+      "column_account": "Konto",
+      "column_asset": "Anlage",
+      "column_value": "Wert",
+      "column_last_price": "Letzter Kurs",
+      "open_holding": "{{asset}} in {{account}} öffnen",
       "row_label": "Veralteter Kurs · {{age}}",
       "count_one": "{{count}} veralteter Kurs",
       "count_other": "{{count}} veraltete Kurse"

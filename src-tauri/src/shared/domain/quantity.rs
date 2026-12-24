@@ -113,6 +113,12 @@ fn decimals_of(asset_id: &str) -> u32 {
 /// How many stored steps make one millionth of a unit.
 const SURFACE_STEP: i64 = 100;
 
+/// What `quantity` of a non-cash asset is worth at `unit_price`, in its micro-units, rounded
+/// down towards zero.
+pub fn worth(quantity: i64, unit_price: i64) -> i64 {
+    (i128::from(quantity) * i128::from(unit_price) / QUANTITY_UNIT) as i64
+}
+
 /// A quantity a surface sent in millionths, as stored. One past what storage holds becomes
 /// `i64::MAX`, which recording refuses (`Transaction` validation, TRX-020).
 pub fn from_surface(quantity: i64) -> i64 {

@@ -18,10 +18,16 @@ remembered on this computer): dimmed, with its chip, its edit and deletion disab
 action that unarchives it in place of the one that archives. When every account is archived and
 hidden, the list says so.
 
-- Mocks: #1223 `1223/` (the archived accounts, the dialog and its refusal), #769 `769/` (holder column), #767 `767/` (one profile, the switcher), #405
+The total's count of outdated prices ("1 outdated price" / "N outdated prices") is a button,
+absent at zero and, with the total, while a search filters the list. It opens the list of those
+prices: each one's account, asset, value in the account's currency (a dash when no rate
+converts it), date and age in days. A line, by a click or the keyboard, opens its account's page
+on the holding.
+
+- Mocks: #1335 `1335/` (the outdated prices' chip and list), #1223 `1223/` (the archived accounts, the dialog and its refusal), #769 `769/` (holder column), #767 `767/` (one profile, the switcher), #405
   `405/` (no update frequency), #386 `386/` (an account an AI agent created).
 - Rules: ACC-007 to ACC-014, ACC-023, ACC-024, ACC-030 to ACC-033, ACC-046; AGT-069; the
-  core's ACC-060 to ACC-065.
+  core's ACC-060 to ACC-065, MKT-206 and MKT-209.
 
 ## account-form
 

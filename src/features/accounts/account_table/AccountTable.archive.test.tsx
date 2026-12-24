@@ -29,6 +29,7 @@ vi.mock("../useAccountSummaries", () => ({
     summaries,
     holders: [],
     portfolioTotal: null,
+    outdatedPrices: [],
     isLoading: false,
     error: null,
     refetch: vi.fn(),
@@ -53,7 +54,12 @@ const click = (selector: string) => fireEvent.click($(selector) as Element);
 const onAccountClick = vi.fn();
 const show = (showArchived: boolean) =>
   render(
-    <AccountTable searchTerm="" showArchived={showArchived} onAccountClick={onAccountClick} />,
+    <AccountTable
+      searchTerm=""
+      showArchived={showArchived}
+      onAccountClick={onAccountClick}
+      onHoldingOpen={vi.fn()}
+    />,
   );
 
 describe("AccountTable — archived accounts (ACC-060 to ACC-065)", () => {

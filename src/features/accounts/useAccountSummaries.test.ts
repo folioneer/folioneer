@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AccountSummary, PortfolioTotal } from "@/bindings";
+import type { AccountSummary, OutdatedHoldingPrice, PortfolioTotal } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { useAccountSummaries } from "./useAccountSummaries";
 
@@ -51,12 +51,28 @@ describe("useAccountSummaries", () => {
       incomplete: false,
       outdated_price_count: 0,
     };
-    mockGetAccountSummaries.mockResolvedValue({ status: "ok", data: { summaries, total } });
+    const outdated: OutdatedHoldingPrice[] = [
+      {
+        account_id: "acc-1",
+        account_name: "Main",
+        asset_id: "fund",
+        asset_name: "Fund",
+        currency: "EUR",
+        value: 70_000_000,
+        price_date: "2026-11-27",
+      },
+    ];
+    mockGetAccountSummaries.mockResolvedValue({
+      status: "ok",
+      data: { summaries, total, holders: [], outdated_prices: outdated },
+    });
 
     const { result } = renderHook(() => useAccountSummaries());
     await act(async () => {});
 
     expect(result.current.summaries).toEqual(summaries);
+    // MKT-209 — the outdated prices as the core gives them.
+    expect(result.current.outdatedPrices).toEqual(outdated);
     // ACC-027 — the backend's portfolio total is exposed as given, never recomputed.
     expect(result.current.portfolioTotal).toEqual(total);
     expect(result.current.isLoading).toBe(false);

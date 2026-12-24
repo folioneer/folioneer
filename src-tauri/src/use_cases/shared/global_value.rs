@@ -6,7 +6,7 @@
 
 use crate::context::account::Holding;
 use crate::context::asset::{AssetClass, AssetPrice};
-use crate::shared::domain::quantity::QUANTITY_UNIT;
+use crate::shared::domain::quantity::worth;
 use std::collections::HashMap;
 
 use super::valuation::convert_at_rate;
@@ -71,9 +71,7 @@ pub fn account_global_value(
             }
             None => holding.average_price,
         };
-        let market_value =
-            (holding.quantity as i128 * converted_price as i128 / QUANTITY_UNIT) as i64;
-        total = total.saturating_add(market_value);
+        total = total.saturating_add(worth(holding.quantity, converted_price));
     }
     total
 }

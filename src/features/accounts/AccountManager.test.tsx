@@ -40,8 +40,17 @@ vi.mock("@/lib/store", async (importOriginal) => {
 
 // Stub the children so the manager renders in isolation (no gateway, no Tauri).
 vi.mock("./account_table/AccountTable", () => ({
-  AccountTable: ({ showArchived }: { showArchived: boolean }) => (
-    <div data-testid="account-table" data-archived={String(showArchived)} />
+  AccountTable: (props: {
+    showArchived: boolean;
+    onHoldingOpen: (accountId: string, assetId: string) => void;
+  }) => (
+    <div data-testid="account-table" data-archived={String(props.showArchived)}>
+      <button
+        type="button"
+        data-testid="open-holding"
+        onClick={() => props.onHoldingOpen("broker", "fund")}
+      />
+    </div>
   ),
 }));
 vi.mock("./add_account/AddAccountModal", () => ({ AddAccountModal: () => null }));
@@ -79,6 +88,20 @@ describe("AccountManager — global performance entry point (GPF)", () => {
     render(<AccountManager />);
     fireEvent.click(document.querySelector("#accounts-performance")!);
     expect(mockNavigate).toHaveBeenCalledWith({ to: "/performance" });
+  });
+});
+
+describe("AccountManager — an outdated price opened from its list", () => {
+  it("MKT-209: goes to the account's page, on the holding", () => {
+    vi.clearAllMocks();
+    mockUsePriceMovementReport.mockReturnValue({ report: null, dismiss: vi.fn() });
+    render(<AccountManager />);
+    fireEvent.click(screen.getByTestId("open-holding"));
+    expect(mockNavigate).toHaveBeenCalledWith({
+      to: "/accounts/$accountId",
+      params: { accountId: "broker" },
+      search: { holding: "fund" },
+    });
   });
 });
 

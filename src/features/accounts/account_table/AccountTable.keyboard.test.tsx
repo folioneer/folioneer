@@ -48,7 +48,14 @@ const onAccountClick = vi.fn();
 const shown = (id: string) => document.getElementById(id);
 
 async function press(id: string, key: string) {
-  render(<AccountTable searchTerm="" showArchived={true} onAccountClick={onAccountClick} />);
+  render(
+    <AccountTable
+      searchTerm=""
+      showArchived={true}
+      onAccountClick={onAccountClick}
+      onHoldingOpen={vi.fn()}
+    />,
+  );
   await waitFor(() => expect(shown(id)).not.toBeNull());
   act(() => shown(id)?.focus());
   expect(document.activeElement?.id).toBe(id);
@@ -67,6 +74,7 @@ describe("AccountTable — the keyboard (ACC-010)", () => {
         summaries: [summary("open", false), summary("old", true)],
         total: null,
         holders: [],
+        outdated_prices: [],
       },
     });
     gateway.listProfiles.mockResolvedValue({

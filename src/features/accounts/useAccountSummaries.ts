@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AccountSummary, PortfolioTotal } from "@/bindings";
+import type { AccountSummary, OutdatedHoldingPrice, PortfolioTotal } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
@@ -14,6 +14,8 @@ interface UseAccountSummariesResult {
   holders: string[];
   /** ACC-027 — the backend's portfolio total; null until the first successful read. */
   portfolioTotal: PortfolioTotal | null;
+  /** MKT-209 — the holdings the total counts as having an outdated price, oldest price first. */
+  outdatedPrices: OutdatedHoldingPrice[];
   isLoading: boolean;
   error: I18nMessage | null;
   refetch: () => Promise<void>;
@@ -27,6 +29,7 @@ export function useAccountSummaries(holder: string | null = null): UseAccountSum
   const [summaries, setSummaries] = useState<AccountSummary[]>([]);
   const [holders, setHolders] = useState<string[]>([]);
   const [portfolioTotal, setPortfolioTotal] = useState<PortfolioTotal | null>(null);
+  const [outdatedPrices, setOutdatedPrices] = useState<OutdatedHoldingPrice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<I18nMessage | null>(null);
 
@@ -42,6 +45,7 @@ export function useAccountSummaries(holder: string | null = null): UseAccountSum
         setSummaries(result.data.summaries);
         setPortfolioTotal(result.data.total);
         setHolders(result.data.holders);
+        setOutdatedPrices(result.data.outdated_prices);
         // ACC-013B — a failure stays told until a read succeeds, never the empty state meanwhile.
         setError(null);
       } else {
@@ -102,5 +106,13 @@ export function useAccountSummaries(holder: string | null = null): UseAccountSum
     return fetchSummaries();
   }, [fetchSummaries]);
 
-  return { summaries, holders, portfolioTotal, isLoading, error, refetch: reloadSummaries };
+  return {
+    summaries,
+    holders,
+    portfolioTotal,
+    outdatedPrices,
+    isLoading,
+    error,
+    refetch: reloadSummaries,
+  };
 }

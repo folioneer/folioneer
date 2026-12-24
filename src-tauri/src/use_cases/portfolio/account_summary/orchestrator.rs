@@ -5,6 +5,7 @@ use crate::use_cases::portfolio::shared::account_summaries::SummaryReader;
 pub use crate::use_cases::portfolio::shared::account_summaries::{
     AccountSummaries, AccountSummary, PortfolioTotal,
 };
+pub use crate::use_cases::portfolio::shared::outdated_prices::OutdatedHoldingPrice;
 use std::result::Result as StdResult;
 use std::sync::Arc;
 

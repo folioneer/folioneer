@@ -2,20 +2,21 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
-import { microToFormatted } from "@/lib/microUnits";
 import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
-import { WarningChip } from "@/ui/components/chip/WarningChip";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
 import { SortIcon } from "@/ui/components/SortIcon";
 import { EditAccountModal } from "../edit_account_modal/EditAccountModal";
-import { formatAccountRowTotalUnrealizedPnl, wrapperLabel } from "../shared/presenter";
+import { wrapperLabel } from "../shared/presenter";
 import { useAccountSummaries } from "../useAccountSummaries";
 import { useAccounts } from "../useAccounts";
 import { useWrapperLists } from "../useWrapperLists";
 import { AccountRow } from "./AccountRow";
+import { OutdatedPricesDialog } from "./OutdatedPricesDialog";
+import { PortfolioTotalRow } from "./PortfolioTotalRow";
 import { useAccountArchiving } from "./useAccountArchiving";
 import { useAccountTable } from "./useAccountTable";
+import { useOutdatedPrices } from "./useOutdatedPrices";
 
 interface AccountTableProps {
   searchTerm: string;
@@ -23,9 +24,16 @@ interface AccountTableProps {
   showArchived: boolean;
   /** ACD-010 — callback when the user clicks an account row (excluding action buttons). */
   onAccountClick: (accountId: string) => void;
+  /** MKT-209 — opens an account on one of its holdings. */
+  onHoldingOpen: (accountId: string, assetId: string) => void;
 }
 
-export function AccountTable({ searchTerm, showArchived, onAccountClick }: AccountTableProps) {
+export function AccountTable({
+  searchTerm,
+  showArchived,
+  onAccountClick,
+  onHoldingOpen,
+}: AccountTableProps) {
   const { t, i18n } = useTranslation();
   // ACC-046 — the wrapper lists name each account's wrapper.
   const wrapperLists = useWrapperLists();
@@ -40,6 +48,7 @@ export function AccountTable({ searchTerm, showArchived, onAccountClick }: Accou
     summaries,
     holders,
     portfolioTotal,
+    outdatedPrices,
     isLoading: loading,
     error: fetchError,
     refetch,
@@ -90,6 +99,7 @@ export function AccountTable({ searchTerm, showArchived, onAccountClick }: Accou
     showArchived,
   );
   const archiving = useAccountArchiving(setActionError);
+  const outdated = useOutdatedPrices(outdatedPrices);
 
   const columns = readOnly ? 7 : 8;
 
@@ -337,67 +347,21 @@ export function AccountTable({ searchTerm, showArchived, onAccountClick }: Accou
             ))
           )}
         </tbody>
-        {/* ACC-030/031 — the portfolio total closes the list, outside the sortable rows */}
         {showPortfolioTotal && portfolioTotal && (
-          <tfoot>
-            <tr
-              id="account-portfolio-total"
-              className="border-t-2 border-m3-outline/20 bg-m3-surface-container"
-            >
-              <td className="m3-td" colSpan={4}>
-                <span className="font-semibold text-m3-on-surface">{t("account.total")}</span>
-                {/* ACC-028 — an unconvertible account hides a figure from the total */}
-                {portfolioTotal.incomplete && (
-                  <span
-                    id="account-portfolio-total-incomplete"
-                    className="ml-2 text-xs text-m3-on-surface-variant"
-                  >
-                    {t("account.total_incomplete")}
-                  </span>
-                )}
-                {/* MKT-208 — the portfolio counts its outdated prices; nothing at zero */}
-                {portfolioTotal.outdated_price_count > 0 && (
-                  <span className="ml-3 inline-flex align-middle">
-                    <WarningChip
-                      id="account-portfolio-total-outdated"
-                      label={t("mkt.outdated.count", {
-                        count: portfolioTotal.outdated_price_count,
-                      })}
-                    />
-                  </span>
-                )}
-              </td>
-              <td id="account-portfolio-total-value" className="m3-td text-right tabular-nums">
-                <span className="font-semibold text-m3-on-surface">
-                  {microToFormatted(portfolioTotal.total_global_value, 2)}
-                </span>
-                <span className="ml-1 text-xs text-m3-on-surface-variant">
-                  {portfolioTotal.currency}
-                </span>
-              </td>
-              <td
-                id="account-portfolio-total-unrealized-pnl"
-                className="m3-td text-right tabular-nums"
-              >
-                <span
-                  className={`font-semibold ${
-                    portfolioTotal.total_unrealized_pnl == null ||
-                    portfolioTotal.total_unrealized_pnl === 0
-                      ? "text-m3-on-surface-variant"
-                      : portfolioTotal.total_unrealized_pnl < 0
-                        ? "text-m3-loss"
-                        : "text-m3-gain"
-                  }`}
-                >
-                  {formatAccountRowTotalUnrealizedPnl(portfolioTotal.total_unrealized_pnl)}
-                </span>
-              </td>
-              <td className="m3-td" />
-              {!readOnly && <td className="m3-td" />}
-            </tr>
-          </tfoot>
+          <PortfolioTotalRow
+            total={portfolioTotal}
+            readOnly={readOnly}
+            onOpenOutdated={outdated.open}
+          />
         )}
       </table>
+
+      <OutdatedPricesDialog
+        isOpen={outdated.isOpen}
+        rows={outdated.rows}
+        onClose={outdated.close}
+        onHoldingOpen={onHoldingOpen}
+      />
 
       <EditAccountModal isOpen={!!editData} onClose={handleEditClose} account={editData} />
 
