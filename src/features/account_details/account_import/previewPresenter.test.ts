@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { OperationRead, PreviewRow, RowReason } from "@/bindings";
-import { assetPrefillOf, moneyOf, rowReasonToI18n, rowViewOf } from "./previewPresenter";
+import {
+  assetPrefillOf,
+  moneyOf,
+  rowReasonToI18n,
+  rowViewOf,
+  rowViewsOf,
+} from "./previewPresenter";
 
 const asset = { isin: null, reference: "EX", name: "Exemple" };
 const purchase: OperationRead = {
@@ -109,6 +115,24 @@ describe("previewPresenter", () => {
     });
   });
 
+  // IMP-034, IMP-037 — a tax is in the currency of the purchase it joins.
+  it("shows a joined tax in its purchase's currency unless it names its own", () => {
+    const currenciesOf = (own: string | null) =>
+      rowViewsOf([
+        row({ status: "Rejected", reason: { code: "OtherCurrency" }, operation: purchase }),
+        {
+          ...row({
+            status: "JoinedTradeTax",
+            purchase_line: 3,
+            operation: { ...purchase, currency: own },
+          }),
+          line: 4,
+        },
+      ]).map((view) => view.amountCurrency);
+    expect(currenciesOf(null)).toEqual(["", ""]);
+    expect(currenciesOf("USD")).toEqual(["", "USD"]);
+  });
+
   // IMP-067 — a row reading no asset opens no step.
   it("opens an unknown asset's step only for a row that read one", () => {
     const of = (read: typeof asset) =>
@@ -133,6 +157,14 @@ describe("previewPresenter", () => {
   it("writes money in the account's currency, or plainly before it is known", () => {
     expect(moneyOf(2_000_000_000, "EUR", "en")).toBe("€2,000.00");
     expect(moneyOf(2_000_000_000, "", "en")).toBe("2,000.00");
+  });
+
+  // A file's currency is free text: one that is no code is written as the file gives it.
+  it("writes the currency as given when it is no currency code", () => {
+    expect(moneyOf(360_000, "Euro", "en")).toBe("0.36 Euro");
+    expect(moneyOf(360_000, "$", "en")).toBe("0.36 $");
+    // Pence, not pounds.
+    expect(moneyOf(360_000_000, "GBp", "en")).toBe("360.00 GBp");
   });
 
   // IMP-030, IMP-035, IMP-037 — each reason has its words.

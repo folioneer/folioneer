@@ -17,6 +17,9 @@ export interface PreviewRowView {
   assetName: string | null;
   quantity: number | null;
   amount: number | null;
+  /** The amount's currency: the file's own (IMP-030), null for the account's, empty when it is
+   * not known — the asset is in another currency and the file names none (IMP-037). */
+  amountCurrency: string | null;
   /** The deposit a purchase needs (IMP-038). */
   funding: number | null;
   /** The date of the cash transfer it is, when it is not the row's (IMP-036B). */
@@ -26,12 +29,16 @@ export interface PreviewRowView {
   opensAsset: boolean;
 }
 
-/** An amount in the account's currency, as the mock writes it. */
+/** An amount in a currency, plain when it is empty; a file's free text that is no currency
+ * code is written as given. */
 export function moneyOf(micros: number, currency: string, locale: string): string {
   const amount = micros / 1_000_000;
-  return currency
-    ? new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount)
-    : new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(amount);
+  // Mixed case is no code: `GBp` is pence, which would read as pounds.
+  if (/^([A-Z]{3}|[a-z]{3})$/.test(currency)) {
+    return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
+  }
+  const plain = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(amount);
+  return currency ? `${plain} ${currency}` : plain;
 }
 
 const assetNameOf = (asset: AssetRead) => asset.name ?? asset.reference ?? asset.isin;
@@ -95,6 +102,7 @@ const empty = {
   operation: null,
   assetName: null,
   quantity: null,
+  amountCurrency: null,
   funding: null,
   transferDate: null,
   note: null,
@@ -108,6 +116,7 @@ function ofOperation(operation: Extract<PreviewRow["status"], { status: "Ready" 
     operation: { key: OPERATION_TYPE_LABELS[figures.type] },
     assetName: assetNameOf(operation.asset),
     quantity: "quantity" in figures ? (figures.quantity ?? null) : null,
+    amountCurrency: operation.currency,
   };
 }
 
@@ -154,6 +163,9 @@ export function rowViewOf(row: PreviewRow): PreviewRowView {
       return {
         ...base,
         ...(status.operation ? ofOperation(status.operation) : {}),
+        ...(status.reason.code === "OtherCurrency"
+          ? { amountCurrency: status.operation?.currency ?? "" }
+          : {}),
         status: { key: "account_import.status_rejected" },
         tone: "rejected",
         note: rowReasonToI18n(status.reason),
@@ -169,6 +181,21 @@ export function rowViewOf(row: PreviewRow): PreviewRowView {
         note: { key: "account_import.note_not_imported" },
       };
   }
+}
+
+/** The table's rows, a joined trade tax in the currency of its purchase (IMP-034). */
+export function rowViewsOf(rows: PreviewRow[]): PreviewRowView[] {
+  const views = rows.map(rowViewOf);
+  const currencies = new Map(views.map((view) => [view.line, view.amountCurrency]));
+  return views.map((view, index) => {
+    const status = rows[index]?.status;
+    return status?.status === "JoinedTradeTax"
+      ? {
+          ...view,
+          amountCurrency: view.amountCurrency ?? currencies.get(status.purchase_line) ?? null,
+        }
+      : view;
+  });
 }
 
 /** IMP-052 — the usual asset form, prefilled with what the row read and the account's currency. */
