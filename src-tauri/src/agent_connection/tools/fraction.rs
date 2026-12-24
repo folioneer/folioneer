@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, TransactionView};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::holding_transaction::FractionByName;
+use crate::use_cases::transaction::fraction::{self, FractionByName};
 
 use super::share_exchange::fraction_shown;
 use super::{
@@ -26,12 +26,10 @@ impl AgentTools {
             return Err(session_limit_reached());
         }
         let mark = mark_of(granted);
-        let recorder = Arc::clone(&self.recorder);
+        let (by_name, uc) = (Arc::clone(&self.by_name), Arc::clone(&self.fraction));
         let today = today();
         let recorded = crate::agent_connection::under_way::spawn_until_recorded(async move {
-            recorder
-                .record_fraction_named_by_agent(typed, today, &mark)
-                .await
+            fraction::record_named_fraction(&by_name, &uc, typed, today, &mark).await
         })
         .await
         .map_err(ended_early)?
@@ -49,16 +47,19 @@ impl AgentTools {
 
     /// AGT-072 — what `record_fraction` would record, nothing written.
     pub(super) async fn preview_fraction(&self, arguments: &Value) -> Result<Value, Refusal> {
-        let (view, found) = self
-            .recorder
-            .preview_fraction_named(fraction_by_name(arguments)?, today())
-            .await
-            .map_err(refused)?;
+        let (view, found) = fraction::preview_named_fraction(
+            &self.by_name,
+            &self.fraction,
+            fraction_by_name(arguments)?,
+            today(),
+        )
+        .await
+        .map_err(refused)?;
         as_json(&serde_json::json!({
             "status": "previewed",
             "fraction": fraction_shown(&view),
-            "account": found.account_name,
-            "currency": found.currency,
+            "account": found.account.name,
+            "currency": found.account.currency,
             "asset": found.asset_reference,
         }))
     }

@@ -9,7 +9,9 @@ pub mod cash;
 pub mod fee_generation;
 /// Fee schedule: the recurring fee schedule of a holding, once its account allows it (FEE-030).
 pub mod fee_schedule;
-/// Holding transaction: a correction, a cancellation and a Fraction (TRX, FRA).
+/// Fraction: a fraction of a share sold for cash, recorded alone (FRA).
+pub mod fraction;
+/// Holding transaction: a correction and a cancellation (TRX).
 pub mod holding_transaction;
 /// Income: what a held asset pays, a dividend (DIV) or interest (INT).
 pub mod income;

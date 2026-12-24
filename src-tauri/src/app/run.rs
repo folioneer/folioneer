@@ -51,6 +51,7 @@ use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
 use crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
+use crate::use_cases::transaction::fraction::FractionUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
@@ -261,6 +262,9 @@ pub fn run() {
                     account_service.clone(),
                     asset_service.clone(),
                 );
+                // FRA-010 — the Fraction recorded alone.
+                let fraction_uc =
+                    FractionUseCase::new(account_service.clone(), asset_service.clone());
                 // SPL-010 / FSD-022 — the split and the free shares.
                 let split_uc = SplitUseCase::new(account_service.clone(), asset_service.clone());
                 // TRX-042 / TRX-027 / SEL-012 — the opening balance, the purchase and the sale.
@@ -335,6 +339,7 @@ pub fn run() {
                 app_handle.manage(account_deletion_uc);
                 app_handle.manage(account_creation_uc);
                 app_handle.manage(holding_transaction_uc);
+                app_handle.manage(fraction_uc);
                 app_handle.manage(split_uc);
                 app_handle.manage(trade_uc);
                 app_handle.manage(cash_uc);

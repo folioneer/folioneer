@@ -32,7 +32,7 @@ use folioneer_lib::use_cases::files::data_export::{
     DataExportError, DataExportUseCase, ExportFormat,
 };
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::fraction::FractionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::split::SplitUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
@@ -49,7 +49,7 @@ struct Portfolio {
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
     trade: TradeUseCase,
-    recording: HoldingTransactionUseCase,
+    fractions: FractionUseCase,
     splits: SplitUseCase,
     income: IncomeUseCase,
     write_off: WriteOffUseCase,
@@ -99,7 +99,7 @@ async fn portfolio() -> Portfolio {
     ));
     Portfolio {
         trade: TradeUseCase::new(accounts.clone(), assets.clone()),
-        recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
+        fractions: FractionUseCase::new(accounts.clone(), assets.clone()),
         splits: SplitUseCase::new(accounts.clone(), assets.clone()),
         income: IncomeUseCase::new(accounts.clone(), assets.clone()),
         write_off: WriteOffUseCase::new(accounts.clone(), assets.clone()),
@@ -1312,7 +1312,7 @@ async fn fra_051_a_fraction_is_exported_as_a_sale() {
     )
     .await
     .expect("buy");
-    p.recording
+    p.fractions
         .record_fraction(
             &fifo,
             FractionEntry {

@@ -1047,6 +1047,8 @@ pub(super) struct Workbench {
     pub(super) assets: Arc<crate::context::asset::AssetService>,
     pub(super) recorder:
         crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase,
+    /// The window's Fraction recorded alone.
+    pub(super) fractions: crate::use_cases::transaction::fraction::FractionUseCase,
     /// The window's split and free shares.
     pub(super) splits: crate::use_cases::transaction::split::SplitUseCase,
     /// The window's transfer, which the owner's answer to a replacement records through.
@@ -1090,6 +1092,10 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
             Arc::clone(&accounts),
             Arc::clone(&assets),
             Arc::clone(&container.currency_service),
+        ),
+        fractions: crate::use_cases::transaction::fraction::FractionUseCase::new(
+            Arc::clone(&accounts),
+            Arc::clone(&assets),
         ),
         splits: crate::use_cases::transaction::split::SplitUseCase::new(
             Arc::clone(&accounts),
@@ -1973,7 +1979,7 @@ async fn fra_050_a_line_s_operation_group_is_read() {
         .transaction
         .asset_id;
     bench
-        .recorder
+        .fractions
         .record_fraction(
             &account.id,
             crate::context::account::FractionEntry {

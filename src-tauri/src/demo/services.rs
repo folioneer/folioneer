@@ -19,7 +19,7 @@ use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
-use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use crate::use_cases::transaction::fraction::FractionUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::trade::TradeUseCase;
@@ -41,7 +41,7 @@ pub struct DemoServices {
     pub price_freshness: Arc<PriceFreshnessUseCase>,
     pub price_fetch_failures: Arc<PriceFetchFailuresUseCase>,
     pub profile_overview: Arc<ProfileOverviewUseCase>,
-    pub holding_transaction: HoldingTransactionUseCase,
+    pub fraction: FractionUseCase,
     pub share_exchange: ShareExchangeUseCase,
     pub transfer: TransferUseCase,
 }
@@ -128,10 +128,7 @@ impl DemoServices {
                 asset_service.clone(),
                 failures,
             )),
-            holding_transaction: HoldingTransactionUseCase::new(
-                account_service.clone(),
-                asset_service.clone(),
-            ),
+            fraction: FractionUseCase::new(account_service.clone(), asset_service.clone()),
             share_exchange: ShareExchangeUseCase::new(
                 account_service.clone(),
                 asset_service.clone(),
