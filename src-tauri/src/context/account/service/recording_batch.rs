@@ -2,7 +2,7 @@
 
 use super::{follow_and_check, AccountService};
 use crate::context::account::domain::{
-    Account, RecordingJudgment, RecordingOp, RecordingStep, Transaction,
+    Account, DayTrials, RecordingJudgment, RecordingOp, RecordingStep, Transaction,
 };
 use crate::context::account::error::AccountError;
 use crate::core::logger::BACKEND;
@@ -26,6 +26,14 @@ pub struct PreparedRecordings {
     /// Each step's judgment, in the order given.
     pub judgments: Vec<RecordingJudgment>,
     accounts: Vec<Account>,
+}
+
+/// Steps recorded in turn on an account in memory, and the account's answer.
+struct Trial {
+    account: Account,
+    judgments: Vec<RecordingJudgment>,
+    /// The refusal of the write as a whole, a recording's doing.
+    refusal: Option<AccountError>,
 }
 
 impl AccountService {
@@ -81,21 +89,86 @@ impl AccountService {
     /// IMP-050 — `steps` judged on `account` in their order, every one taken applied to it,
     /// nothing written: `record_recordings_in` writes them. Without `add_deposits`, a purchase
     /// the cash cannot fund is refused as manual entry refuses it (CSH-041). An archived
-    /// account is refused (ACC-061).
+    /// account is refused (ACC-061). A step that only the whole account refuses, by an archived
+    /// account it re-costs (ACC-061B) or a figure past the limit (TRX-020), is refused alone
+    /// (IMP-035).
     pub async fn prepare_recordings(
         &self,
-        mut account: Account,
+        account: Account,
         steps: &[RecordingStep],
         add_deposits: bool,
     ) -> Result<PreparedRecordings, AccountError> {
         info!(target: BACKEND, account_id = %account.id, to_record = steps.len(), "prepare_recordings");
         account.ensure_not_archived()?;
-        let judgments = account.record_in_turn(steps, add_deposits);
+        let whole = self.tried(&account, steps, add_deposits).await?;
+        let (mut account, judgments) = if whole.refusal.is_none() {
+            (whole.account, whole.judgments)
+        } else {
+            self.taken_day_by_day(account, steps, add_deposits).await?
+        };
         let followers = follow_and_check(&*self.account_repo, &mut [&mut account]).await?;
         Ok(PreparedRecordings {
             judgments,
             accounts: std::iter::once(account).chain(followers).collect(),
         })
+    }
+
+    /// `steps` recorded in turn on a copy of `account`, and whether its write would be refused;
+    /// a failed read is an error. The check is made on a further copy: it settles the transfers,
+    /// and a later one would find none to follow.
+    async fn tried(
+        &self,
+        account: &Account,
+        steps: &[RecordingStep],
+        add_deposits: bool,
+    ) -> Result<Trial, AccountError> {
+        let mut account = account.clone();
+        let judgments = account.record_in_turn(steps, add_deposits);
+        let checked = follow_and_check(&*self.account_repo, &mut [&mut account.clone()]).await;
+        let refusal = match checked {
+            Ok(_) => None,
+            Err(refusal) if refusal.blames_a_recording() => Some(refusal),
+            Err(failure) => return Err(failure),
+        };
+        Ok(Trial {
+            account,
+            judgments,
+            refusal,
+        })
+    }
+
+    /// IMP-035 — `steps` recorded one day after the other, a step the account refuses left out
+    /// with its reason.
+    async fn taken_day_by_day(
+        &self,
+        mut account: Account,
+        steps: &[RecordingStep],
+        add_deposits: bool,
+    ) -> Result<(Account, Vec<RecordingJudgment>), AccountError> {
+        let mut judgments = Vec::with_capacity(steps.len());
+        for day in RecordingStep::by_day(steps) {
+            let whole = self.tried(&account, day, add_deposits).await?;
+            if whole.refusal.is_none() {
+                account = whole.account;
+                judgments.extend(whole.judgments);
+                continue;
+            }
+            let mut trials = DayTrials::new(day);
+            let mut taken = account.clone();
+            while let Some(kept) = trials.next_trial() {
+                let trial = self.tried(&account, &kept, add_deposits).await?;
+                match trial.refusal {
+                    Some(refusal) => trials.refused(&trial.judgments, refusal),
+                    None => {
+                        taken = trial.account;
+                        trials.accepted(trial.judgments);
+                    }
+                }
+            }
+            account = taken;
+            judgments.extend(trials.into_judgments());
+        }
+        Ok((account, judgments))
     }
 
     /// IMP-050 — writes `prepared` inside `unit`, committed with it (ADR-006). Nothing is

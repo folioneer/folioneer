@@ -11,8 +11,9 @@ mod day;
 
 use day::day;
 use folioneer_lib::context::account::{
-    AccountError, AccountService, CashTransferFigures, SqliteAccountRepository,
-    SqliteHoldingRepository, SqliteTransactionRepository, WriteOffReason,
+    AccountError, AccountService, CashTransferFigures, RecordingOp, RecordingStep,
+    SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository, TradeOp,
+    WriteOffReason,
 };
 use folioneer_lib::context::account::{Transaction, TransactionType};
 use folioneer_lib::context::account_import::{
@@ -395,12 +396,9 @@ async fn imp_030_the_preview_judges_every_row_of_a_french_export() {
     ));
 }
 
-// IMP-035 / ACC-061B — a file whose purchase would move the cost of shares gone to an account
-// since archived is refused by the preview as by the import, nothing written.
-#[tokio::test]
-async fn imp_035_a_cost_moved_in_an_archived_account_refuses_the_preview_as_the_import() {
-    let ctx = build_ctx().await;
-    let account_id = english_portfolio(&ctx).await;
+/// The English portfolio, its ten Acme sent to an account since archived, "Old".
+async fn acme_gone_to_an_archived_account(ctx: &Ctx) -> String {
+    let account_id = english_portfolio(ctx).await;
     let service = &ctx.account_service;
     let assets = ctx.asset_service.get_all_assets().await.expect("assets");
     let acme = assets
@@ -450,30 +448,184 @@ async fn imp_035_a_cost_moved_in_an_archived_account_refuses_the_preview_as_the_
         .await
         .expect("write-off");
     service.archive(&old).await.expect("archived");
-    let before = transactions(&ctx, &account_id).await.len();
+    account_id
+}
 
-    let text = format!("{HEADER}2024-03-01,Buy,FR0000000010,ACM,,10,90.00,900.00,,EUR\n");
+/// The lines refused by the account, each with its refusal.
+fn refusals(preview: &ImportPreview) -> Vec<(u32, &AccountError)> {
+    preview
+        .rows
+        .iter()
+        .filter_map(|row| match &row.status {
+            RowStatus::Rejected {
+                reason: RowReason::ManualEntry { refusal },
+                ..
+            } => Some((row.line, refusal)),
+            _ => None,
+        })
+        .collect()
+}
+
+// IMP-035 / ACC-061B — a purchase that would move the cost of shares gone to an account since
+// archived is rejected alone, by the preview as by the import; the other rows are recorded.
+#[tokio::test]
+async fn imp_035_a_cost_moved_in_an_archived_account_rejects_its_row_alone() {
+    let ctx = build_ctx().await;
+    let account_id = acme_gone_to_an_archived_account(&ctx).await;
+    let before = transactions(&ctx, &account_id).await.len();
+    let text = format!(
+        "{HEADER}2024-02-01,Deposit,,,,,,2000.00,,EUR\n\
+         2024-03-01,Buy,FR0000000010,ACM,,10,90.00,900.00,,EUR\n\
+         2024-03-01,Buy,FR0000000002,BTP,,1,50.00,50.00,,EUR\n\
+         2024-03-02,Buy,FR0000000010,ACM,,1,90.00,90.00,,EUR\n\
+         2024-07-01,Buy,FR0000000010,ACM,,2,80.00,160.00,,EUR\n"
+    );
     let file = picked(&ctx, &text, false).await;
-    let mapper = english_mapper();
-    let previewed = ctx
-        .import
-        .preview_import(&account_id, path(&file), None, &mapper)
-        .await;
-    let confirmed = ctx
-        .import
-        .confirm_import(&account_id, path(&file), None, &mapper, true)
-        .await;
-    for (step, answer) in [("preview", previewed), ("import", confirmed)] {
+    let previewed = preview(&ctx, &account_id, &file, &english_mapper()).await;
+    let confirmed = confirm(&ctx, &account_id, &file, &english_mapper(), true).await;
+    for (step, answer) in [("preview", &previewed), ("import", &confirmed)] {
+        let refused = refusals(answer);
         assert!(
             matches!(
-                &answer,
-                Err(CsvImportError::Account(AccountError::ArchivedAccount { account_name, .. }))
-                    if account_name == "Old"
+                refused.as_slice(),
+                [
+                    (3, AccountError::ArchivedAccount { account_name: first, .. }),
+                    (5, AccountError::ArchivedAccount { account_name: second, .. }),
+                ] if first == "Old" && second == "Old"
             ),
-            "{step}: {answer:?}"
+            "{step}: {refused:?}"
         );
     }
-    assert_eq!(transactions(&ctx, &account_id).await.len(), before);
+    let recorded = transactions(&ctx, &account_id).await;
+    assert_eq!(recorded.len(), before + 3);
+    assert!(recorded
+        .iter()
+        .all(|tx| tx.date != day("2024-03-02") && tx.total_amount != micro(900)));
+}
+
+// IMP-035 / IMP-038 — a purchase the account can take only with a deposit, and that would then
+// move an archived account's cost, leaves the preview usable: without the deposits it is
+// refused for its cash.
+#[tokio::test]
+async fn imp_038_a_purchase_rejected_for_its_deposit_leaves_the_preview_usable() {
+    let ctx = build_ctx().await;
+    let account_id = acme_gone_to_an_archived_account(&ctx).await;
+    let text = format!(
+        "{HEADER}2024-03-01,Buy,FR0000000010,ACM,,10,90.00,900.00,,EUR\n\
+         2024-03-02,Deposit,,,,,,20.00,,EUR\n"
+    );
+    let file = picked(&ctx, &text, false).await;
+    let previewed = preview(&ctx, &account_id, &file, &english_mapper()).await;
+    assert!(matches!(
+        refusals(&previewed).as_slice(),
+        [(2, AccountError::ArchivedAccount { .. })]
+    ));
+    assert_eq!(previewed.counts.ready, 1);
+    let confirmed = confirm(&ctx, &account_id, &file, &english_mapper(), false).await;
+    assert!(matches!(
+        refusals(&confirmed).as_slice(),
+        [(2, AccountError::InsufficientCash { .. })]
+    ));
+    assert_eq!(confirmed.counts.ready, 1);
+}
+
+// IMP-035A — a sale that funds, the same day, a purchase the account refuses is recorded: the
+// purchase is the one rejected, its cost being what an archived account can't take.
+#[tokio::test]
+async fn imp_035a_a_sale_is_not_rejected_for_the_purchase_it_funds() {
+    let ctx = build_ctx().await;
+    let account_id = acme_gone_to_an_archived_account(&ctx).await;
+    let beta = ctx.asset_service.get_all_assets().await.expect("assets");
+    let beta = beta
+        .iter()
+        .find(|asset| asset.reference == "BTP")
+        .expect("Beta");
+    ctx.account_service
+        .open_holding(
+            &account_id,
+            beta.id.clone(),
+            day("2024-01-02"),
+            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+            micro(500),
+        )
+        .await
+        .expect("opening balance");
+    let text = format!(
+        "{HEADER}2024-03-01,Buy,FR0000000010,ACM,,10,90.00,900.00,,EUR\n\
+         2024-03-01,Sell,FR0000000002,BTP,,10,100.00,1000.00,,EUR\n"
+    );
+    let file = picked(&ctx, &text, false).await;
+    let confirmed = confirm(&ctx, &account_id, &file, &english_mapper(), false).await;
+    let refused = refusals(&confirmed);
+    assert!(
+        matches!(
+            refused.as_slice(),
+            [(2, AccountError::ArchivedAccount { .. })]
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(confirmed.counts.ready, 1);
+}
+
+// IMP-035 — a failed read is no row's fault: the recordings are refused whole.
+#[tokio::test]
+async fn imp_035_a_failed_read_refuses_the_recordings_whole() {
+    let ctx = build_ctx().await;
+    let account_id = acme_gone_to_an_archived_account(&ctx).await;
+    let service = &ctx.account_service;
+    let account = service
+        .account_to_record_in(&account_id)
+        .await
+        .expect("account");
+    let acme = account
+        .transactions
+        .first()
+        .expect("the opening balance")
+        .asset_id
+        .clone();
+    let purchase = RecordingStep {
+        op: RecordingOp::Buy(TradeOp {
+            asset_id: acme,
+            date: day("2024-03-01"),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+            unit_price: micro(90),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        }),
+        needs_held: false,
+    };
+    ctx.pool.close().await;
+    let answer = service.prepare_recordings(account, &[purchase], true).await;
+    assert!(matches!(answer.err(), Some(AccountError::DatabaseError)));
+}
+
+// IMP-035 / TRX-020 — a sale that takes the holding's realized total past the largest amount is
+// rejected alone, though each of its own figures is within it.
+#[tokio::test]
+async fn imp_035_a_figure_past_the_limit_rejects_its_row_alone() {
+    let ctx = build_ctx().await;
+    let account_id = english_portfolio(&ctx).await;
+    let text = format!(
+        "{HEADER}2024-02-01,Deposit,,,,,,100.00,,EUR\n\
+         2024-02-02,Buy,FR0000000010,ACM,,10,1.00,10.00,,EUR\n\
+         2024-02-03,Sell,FR0000000010,ACM,,1,900000000000.00,900000000000.00,,EUR\n\
+         2024-02-05,Sell,FR0000000010,ACM,,1,900000000000.00,900000000000.00,,EUR\n\
+         2024-02-06,Sell,FR0000000010,ACM,,1,5.00,5.00,,EUR\n"
+    );
+    let file = picked(&ctx, &text, false).await;
+    let previewed = preview(&ctx, &account_id, &file, &english_mapper()).await;
+    let confirmed = confirm(&ctx, &account_id, &file, &english_mapper(), true).await;
+    for (step, answer) in [("preview", &previewed), ("import", &confirmed)] {
+        let refused = refusals(answer);
+        assert!(
+            matches!(refused.as_slice(), [(5, AccountError::AmountOutOfRange)]),
+            "{step}: {refused:?}"
+        );
+        assert_eq!(answer.counts.ready, 4, "{step}");
+    }
+    assert_eq!(transactions(&ctx, &account_id).await.len(), 4);
 }
 
 // IMP-S19 — a deposit whose quantity and price columns hold a dash is recorded.
