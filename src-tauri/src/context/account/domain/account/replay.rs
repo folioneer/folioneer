@@ -1,0 +1,287 @@
+//! A holding's transactions replayed in chronological order: what it holds, its average price,
+//! what it realized and the day it closed (SEL-024, TRX-036, CBM).
+
+use super::super::cost_basis::MICRO;
+use super::*;
+use jiff::civil::Date;
+
+/// Whether a holding replay enforces the ledger invariants (oversell, insufficient cash,
+/// split guards) as every write does, or tolerates them where the ledger may already break
+/// them: an inconsistent holding is kept, with its negative figures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Invariants {
+    /// Reject the write that would break an invariant.
+    Enforced,
+    /// Keep every transaction; the holding shows the break.
+    Tolerated,
+}
+
+/// CBM-024 — the lots each transfer out carries, by transaction id.
+pub(super) type CarriedByTransfer = std::collections::HashMap<String, Vec<CarriedLot>>;
+
+/// What `Account::replay_pair` gives for one (account, asset) pair.
+pub(super) struct ReplayedPair {
+    pub(super) quantity: i128,
+    pub(super) average_price: i64,
+    pub(super) total_realized_pnl: i64,
+    pub(super) last_sold_date: Option<Date>,
+    /// A sale's or write-off's realized P&L, a transfer out's cost, by transaction id.
+    pub(super) pnl_map: std::collections::HashMap<String, i64>,
+    /// The cost basis as the replay left it: its lots are read only when shown (CBM-034).
+    pub(super) basis: CostBasis,
+    /// EXP-026 — what each removal took, lot by lot, by transaction id; none under the
+    /// weighted average.
+    pub(super) takes: std::collections::HashMap<String, Vec<LotTake>>,
+    /// CBM-024 — the lots each transfer out carries, by transaction id; none under the
+    /// weighted average.
+    pub(super) carried: CarriedByTransfer,
+}
+
+impl Account {
+    /// Full chronological recalculation of Holding state and realized P&L for the given
+    /// transaction slice (TRX-030, SEL-024, SEL-025, SEL-026, SEL-027, SEL-032).
+    ///
+    /// Returns `(updated_holding, sell_tx_id → realized_pnl)`.
+    /// Returns `AccountError::CascadingOversell` if any sell exceeds running qty.
+    pub(super) fn recalculate_holding(
+        &self,
+        asset_id: &str,
+        transactions: &[&Transaction],
+    ) -> Result<(Holding, std::collections::HashMap<String, i64>)> {
+        self.replay_holding(asset_id, transactions, Invariants::Enforced)
+    }
+
+    /// `recalculate_holding` with the holding invariants either enforced (every write)
+    /// or tolerated (a change of method, a day's rows tried): tolerated, a sell beyond the position drives
+    /// the quantity negative, a withdrawal beyond the balance overdraws it, and a split on a
+    /// closed or collapsing position leaves the quantity as the arithmetic says.
+    pub(super) fn replay_holding(
+        &self,
+        asset_id: &str,
+        transactions: &[&Transaction],
+        invariants: Invariants,
+    ) -> Result<(Holding, std::collections::HashMap<String, i64>)> {
+        self.replay_holding_with_lots(asset_id, transactions, invariants)
+            .map(|(holding, pnl_map, _)| (holding, pnl_map))
+    }
+
+    /// `replay_holding`, with the lots each transfer out carries (CBM-024).
+    pub(super) fn replay_holding_with_lots(
+        &self,
+        asset_id: &str,
+        transactions: &[&Transaction],
+        invariants: Invariants,
+    ) -> Result<(
+        Holding,
+        std::collections::HashMap<String, i64>,
+        CarriedByTransfer,
+    )> {
+        let enforced = invariants == Invariants::Enforced;
+        let replayed = Self::replay_pair(transactions, self.cost_basis_method, enforced)?;
+        let total_quantity = replayed.quantity;
+        let average_price = replayed.average_price;
+        let total_realized_pnl = replayed.total_realized_pnl;
+        let last_sold_date = replayed.last_sold_date;
+        let pnl_map = replayed.pnl_map;
+        let carried = replayed.carried;
+
+        // TRX-024C — a holding past what storage holds is refused; tolerated, it stands at it.
+        let quantity = match i64::try_from(total_quantity) {
+            Ok(quantity) => quantity,
+            Err(_) if enforced => return Err(AccountError::QuantityOutOfRange.into()),
+            Err(_) => total_quantity.clamp(i64::MIN as i128, i64::MAX as i128) as i64,
+        };
+
+        let existing_id = self
+            .holdings
+            .iter()
+            .find(|h| h.asset_id == asset_id)
+            .map(|existing| existing.id.clone());
+        let holding = match (invariants, existing_id) {
+            (Invariants::Enforced, Some(id)) => Holding::with_id(
+                id,
+                self.id.clone(),
+                asset_id.to_string(),
+                quantity,
+                average_price,
+                total_realized_pnl,
+                last_sold_date,
+            )?,
+            (Invariants::Enforced, None) => Holding::new(
+                self.id.clone(),
+                asset_id.to_string(),
+                quantity,
+                average_price,
+                total_realized_pnl,
+                last_sold_date,
+            )?,
+            // A negative quantity is the inconsistency itself, kept as it stands.
+            (Invariants::Tolerated, id) => Holding::restore(
+                id.unwrap_or_else(|| Uuid::new_v4().to_string()),
+                self.id.clone(),
+                asset_id.to_string(),
+                quantity,
+                average_price,
+                total_realized_pnl,
+                last_sold_date,
+            ),
+        };
+
+        Ok((holding, pnl_map, carried))
+    }
+
+    /// One (account, asset) pair replayed in chronological order (SEL-024, TRX-036) under
+    /// `method` (CBM): its quantity, average price, realized P&L and last sale date, and for
+    /// each sale and write-off its realized P&L and for each transfer out the cost it moved, by
+    /// id (TRF-020/023). `enforced`, a sale, a fee or a transfer beyond the position, a split on
+    /// a closed position or one that collapses it is refused (SEL-030/031, FEE-027,
+    /// SPL-012/021); otherwise the arithmetic stands.
+    pub(super) fn replay_pair(
+        transactions: &[&Transaction],
+        method: CostBasisMethod,
+        enforced: bool,
+    ) -> Result<ReplayedPair> {
+        let mut txs_by_date: Vec<&Transaction> = transactions.to_vec();
+        txs_by_date.sort_by(|a, b| a.replay_order(b));
+        let mut basis = CostBasis::new(method);
+        let mut last_vwap: i64 = 0;
+        let mut pnl_map = std::collections::HashMap::new();
+        // EXP-026 — what each removal took, lot by lot, under FIFO.
+        let mut takes = std::collections::HashMap::new();
+        let mut carried = std::collections::HashMap::new();
+        let mut total_realized_pnl: i64 = 0;
+        let mut last_sold_date: Option<Date> = None;
+        let beyond =
+            |basis: &CostBasis, t: &Transaction| enforced && t.quantity as i128 > basis.quantity();
+        for t in &txs_by_date {
+            match t.transaction_type {
+                // TRX-030/048, TRF-020, CBM-020 — units in at their cost.
+                TransactionType::Purchase | TransactionType::OpeningBalance => {
+                    basis.acquire(t.date, t.quantity, t.total_amount)
+                }
+                // CBM-024 — a transfer in brings the lots it carries, each at its date; one
+                // that carries none, one lot dated the transfer.
+                // SHX-022 / SHX-023 — a share exchange's received side, the same way.
+                TransactionType::TransferIn | TransactionType::ShareExchangeReceived
+                    if t.carries_its_lots() =>
+                {
+                    basis.acquire_carried(&t.carried_lots)
+                }
+                TransactionType::TransferIn | TransactionType::ShareExchangeReceived => {
+                    basis.acquire(t.date, t.quantity, t.total_amount)
+                }
+                // TRF-020/023/024, SHX-020 — a transfer out and a share exchange's given side
+                // leave at their cost (CBM-022), the cost moved kept in the map under the id;
+                // they realize nothing and, leaving nothing held, close the position as a sale
+                // does.
+                // SHX-020A / SHX-012A — a spin-off's given side takes no units and moves the
+                // percentage of the cost, lot by lot under FIFO; the original must still be
+                // held at its date. It closes nothing.
+                TransactionType::ShareExchangeGiven if t.is_spin_off_given() => {
+                    if enforced && basis.quantity() <= 0 {
+                        return Err(AccountError::CascadingOversell.into());
+                    }
+                    let taken = basis.lower(t.spin_off_percentage.unwrap_or(0));
+                    if !basis.last_takes().is_empty() {
+                        // EXP-026 / SHX-053 — the export's lots: no units taken, the cost
+                        // given; the lots carried keep the units held for SHX-023A.
+                        let exported = basis
+                            .last_takes()
+                            .iter()
+                            .map(|take| LotTake {
+                                quantity: 0,
+                                ..take.clone()
+                            })
+                            .collect();
+                        takes.insert(t.id.clone(), exported);
+                        carried.insert(
+                            t.id.clone(),
+                            CarriedLot::taken(basis.last_takes(), taken.cost),
+                        );
+                    }
+                    pnl_map.insert(t.id.clone(), taken.cost);
+                }
+                TransactionType::TransferOut | TransactionType::ShareExchangeGiven => {
+                    if beyond(&basis, t) {
+                        return Err(AccountError::CascadingOversell.into());
+                    }
+                    let taken = basis.take(t.quantity);
+                    if !basis.last_takes().is_empty() {
+                        takes.insert(t.id.clone(), basis.last_takes().to_vec());
+                        carried.insert(
+                            t.id.clone(),
+                            CarriedLot::taken(basis.last_takes(), taken.cost),
+                        );
+                    }
+                    last_vwap = taken.average_before;
+                    pnl_map.insert(t.id.clone(), taken.cost);
+                    last_sold_date = Some(t.date);
+                }
+                // SEL-024, WOF-020/021, CBM-022 — a sale realizes its proceeds minus the cost
+                // of what it took; a write-off is a sale with no proceeds.
+                TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff => {
+                    if beyond(&basis, t) {
+                        return Err(AccountError::CascadingOversell.into());
+                    }
+                    let taken = basis.take(t.quantity);
+                    if !basis.last_takes().is_empty() {
+                        takes.insert(t.id.clone(), basis.last_takes().to_vec());
+                    }
+                    last_vwap = taken.average_before;
+                    let pnl = t.total_amount - taken.cost;
+                    pnl_map.insert(t.id.clone(), pnl);
+                    total_realized_pnl = total_realized_pnl.saturating_add(pnl);
+                    // The replay runs in date order: the sale at hand is the latest so far.
+                    last_sold_date = Some(t.date);
+                }
+                // The cash line is replayed on its own (CSH-013); a Dividend never affects
+                // the paying asset's holding (DIV-024).
+                TransactionType::Deposit
+                | TransactionType::Withdrawal
+                | TransactionType::AccountFee
+                | TransactionType::Dividend => {}
+                // SHX-021 — a share exchange's cash part moves neither the quantity nor the
+                // cost; its realized result, set when the exchange is placed, counts as a
+                // sale's (SEL-024).
+                TransactionType::ShareExchangeCash => {
+                    total_realized_pnl =
+                        total_realized_pnl.saturating_add(t.realized_pnl.unwrap_or(0));
+                }
+                // FSD-022/023, INT-024, CBM-020 — units in at no cost: the average dilutes.
+                TransactionType::FreeShares | TransactionType::Interest => {
+                    basis.acquire_free(t.date, t.quantity)
+                }
+                // FEE-023/027, CBM-023 — units out at no cost: the average concentrates; a fee
+                // that finds fewer units than it removes is a downstream oversell.
+                TransactionType::ManagementFee => {
+                    if beyond(&basis, t) {
+                        return Err(AccountError::CascadingOversell.into());
+                    }
+                    last_vwap = basis.shrink(t.quantity);
+                }
+                // SPL-020, CBM-025 — the quantity rescales by the factor, the cost kept; no
+                // split on a closed position, none that floors an open one to zero.
+                TransactionType::Split => {
+                    if enforced && basis.quantity() == 0 {
+                        return Err(AccountError::ClosedPosition.into());
+                    }
+                    if enforced && basis.quantity() * t.factor() as i128 / MICRO == 0 {
+                        return Err(AccountError::SplitCollapsesPosition.into());
+                    }
+                    basis.split(t.factor());
+                }
+            }
+        }
+        // SEL-026 / TRX-040 / CBM-027 — at zero, the average price before the last removal.
+        Ok(ReplayedPair {
+            quantity: basis.quantity(),
+            average_price: basis.average_price().unwrap_or(last_vwap),
+            total_realized_pnl,
+            last_sold_date,
+            pnl_map,
+            basis,
+            takes,
+            carried,
+        })
+    }
+}
