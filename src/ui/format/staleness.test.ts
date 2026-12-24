@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { computeDayDelta, formatStalenessLabel } from "./staleness";
 
 const TODAY = new Date(2026, 4, 17); // 2026-05-17, local time
@@ -24,6 +24,26 @@ describe("computeDayDelta", () => {
 
   it("returns the whole-day delta for a past date", () => {
     expect(computeDayDelta("2026-05-10", TODAY)).toBe(7);
+  });
+});
+
+// #1364 — MKT-140, MKT-207: the day the clocks change lasts 23 or 25 hours, and counts as one.
+describe("computeDayDelta across a clock change", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["forward, the day after", "2027-03-28", "2027-03-29", 1],
+    ["forward, two weeks", "2027-03-27", "2027-04-10", 14],
+    ["back, the day after", "2027-10-31", "2027-11-01", 1],
+    ["back, two weeks", "2027-10-30", "2027-11-13", 14],
+    ["the day itself", "2027-03-28", "2027-03-28", 0],
+  ])("%s", (_, observed, day, days) => {
+    vi.stubEnv("TZ", "Europe/Paris");
+    const evening = new Date(`${day}T23:30:00`);
+    expect(new Date("2027-03-29T12:00:00").getTimezoneOffset()).toBe(-120);
+    expect(computeDayDelta(observed, evening)).toBe(days);
   });
 });
 
