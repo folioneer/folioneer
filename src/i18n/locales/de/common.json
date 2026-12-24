@@ -1642,6 +1642,7 @@
     "action": "Aktien umtauschen",
     "modal_title": "Aktienumtausch erfassen",
     "edit_title": "Aktienumtausch korrigieren",
+    "holding_without_price": "{{quantity}} {{reference}} gehalten · in {{account}}",
     "action_record": "Umtausch erfassen",
     "recorded": "Aktienumtausch erfasst.",
     "asset_option": "{{name}} ({{reference}}) — {{currency}}",

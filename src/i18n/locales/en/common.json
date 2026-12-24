@@ -1642,6 +1642,7 @@
     "action": "Exchange shares",
     "modal_title": "Record a share exchange",
     "edit_title": "Correct the share exchange",
+    "holding_without_price": "held {{quantity}} {{reference}} · in {{account}}",
     "action_record": "Record the exchange",
     "recorded": "Share exchange recorded.",
     "asset_option": "{{name}} ({{reference}}) — {{currency}}",

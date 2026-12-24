@@ -35,12 +35,12 @@ vi.mock("./ShareExchangeModal", () => ({
     editMode,
   }: {
     accountId: string;
-    target: { heldQuantity: string; averagePriceMicro: number; assetCurrency: string };
+    target: { heldQuantity: string; averagePriceMicro: number | null; assetCurrency: string };
     receivable: { id: string }[];
     editMode: { initialGiven: string; initialCash: string; initialValue: string };
   }) => (
     <div data-testid="share-exchange-form">
-      {accountId}:{target.heldQuantity}:{target.averagePriceMicro}:{target.assetCurrency}:
+      {accountId}:{target.heldQuantity}:{target.averagePriceMicro ?? "none"}:{target.assetCurrency}:
       {receivable.map((a) => a.id).join(",")}:{editMode.initialGiven}:{editMode.initialCash}:
       {editMode.initialValue}
     </div>
@@ -98,6 +98,19 @@ describe("ShareExchangeEditModal (SHX-030)", () => {
     expect(screen.getByTestId("share-exchange-form").textContent).toBe(
       "acc-1:0:45200000:EUR:asset-bet:120.000:240.000:",
     );
+  });
+
+  // SHX-030A, #1410 — a spin-off gives up no share: the form is given no average price.
+  it("opens the form of a spin-off with no average price", async () => {
+    const spinOff = { ...exchange, quantity_given: "0", cash_paid: null, spin_off: true };
+    mockGetShareExchange.mockResolvedValue({ status: "ok", data: spinOff });
+    mockGetAccountDetails.mockResolvedValue({
+      status: "ok",
+      data: { holdings: [{ asset_id: "asset-alp", quantity: "120" }] },
+    });
+    render(<ShareExchangeEditModal {...props} />);
+    const form = await screen.findByTestId("share-exchange-form");
+    expect(form.textContent).toContain("acc-1:120:none:EUR:asset-bet:");
   });
 
   // SHX-050 — an exchange no longer whole: its message, and the form closes.
