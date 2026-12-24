@@ -10,3 +10,13 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(() => Promise.resolve()),
   Channel: vi.fn(),
 }));
+
+// jsdom lays nothing out, and a searchable list draws the entries in sight only: without a
+// height it would draw none. Its list is given room for every entry a test offers.
+Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+  configurable: true,
+  get(this: HTMLElement) {
+    const role = this.getAttribute("role");
+    return role === "listbox" ? 10_000 : role === "option" ? 36 : 0;
+  },
+});
