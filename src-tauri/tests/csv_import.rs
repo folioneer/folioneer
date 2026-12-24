@@ -395,6 +395,39 @@ async fn imp_030_the_preview_judges_every_row_of_a_french_export() {
     ));
 }
 
+// IMP-037 — a trade tax in another currency than the account's is rejected as any other row,
+// in the preview and in the import, and the purchase is recorded without it.
+#[tokio::test]
+async fn imp_037_a_trade_tax_in_another_currency_is_rejected() {
+    let ctx = build_ctx().await;
+    let (account_id, ..) = french_portfolio(&ctx).await;
+    let text = concat!(
+        "libellé;Opération;Date;Qté;Prix d'éxé;Montant brut;Courtage/Prélèvement;Montant net;Devise;\n",
+        "ACME MONDE;Achat Comptant;03/01/2024;10;12.5;-125.0;1.95;-126.95;EUR;\n",
+        "ACME MONDE;TAXE TRANSAC FINAN;03/01/2024;10;;;;-0.36;USD;\n",
+    );
+    let file = picked(&ctx, text, true).await;
+    let mapper = french_mapper();
+    let previewed = preview(&ctx, &account_id, &file, &mapper).await;
+    let confirmed = confirm(&ctx, &account_id, &file, &mapper, false).await;
+    for read in [&previewed, &confirmed] {
+        assert!(matches!(
+            status(read, 3),
+            RowStatus::Rejected {
+                reason: RowReason::OtherCurrency,
+                ..
+            }
+        ));
+    }
+    let recorded = transactions(&ctx, &account_id).await;
+    let fees: Vec<i64> = recorded
+        .iter()
+        .filter(|t| t.transaction_type == TransactionType::Purchase)
+        .map(|t| t.fees)
+        .collect();
+    assert_eq!(fees, [1_950_000]);
+}
+
 // IMP-017 / IMP-036 — previewing writes nothing; a row the account already holds, its
 // trade tax in its fees, is already recorded, and the rows after it are judged with it.
 #[tokio::test]

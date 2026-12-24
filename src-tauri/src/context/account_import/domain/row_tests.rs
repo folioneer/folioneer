@@ -55,7 +55,7 @@ fn rows(lines: &str) -> Vec<RowRead> {
         ..ReadingChoices::default()
     };
     let (file, _) = read_file(text.as_bytes(), &choices).expect("read");
-    read_rows(&file, &columns(), &labels(), DOT_DAY_FIRST)
+    read_rows(&file, &columns(), &labels(), DOT_DAY_FIRST, "EUR")
         .expect("rows")
         .into_iter()
         .map(|row| row.read)
@@ -142,7 +142,7 @@ fn imp_021_a_mapped_column_the_file_lacks_is_refused() {
     .expect("read");
     let mut mapped = columns();
     mapped.operation = "operation".into();
-    let refused = read_rows(&file, &mapped, &labels(), DOT_DAY_FIRST);
+    let refused = read_rows(&file, &mapped, &labels(), DOT_DAY_FIRST, "EUR");
     assert!(matches!(
         refused,
         Err(AccountImportError::MappedColumnsNotInFile { columns }) if columns == ["libellé", "Qté", "Prix", "Brut", "Courtage", "Net", "Devise"]
@@ -331,6 +331,9 @@ fn imp_034_a_trade_tax_joins_its_purchase() {
         "ACME;TAXE TRANSAC FINAN;03/01/2024;;;0.4;;;EUR;\n",
         "ACME;TAXE TRANSAC FINAN;03/01/2024;10;;;;0.36;EUR;\n",
         "OTHER;TAXE TRANSAC FINAN;03/01/2024;10;;;;0.36;EUR;\n",
+        "FREE;Achat Comptant;03/01/2024;10;12;;1;;EUR;\n",
+        "FREE;TAXE TRANSAC FINAN;04/01/2024;10;;;;0.36;EUR;\n",
+        "FREE;TAXE TRANSAC FINAN;03/01/2024;9;;;;0.36;EUR;\n",
     ));
     let fees = |read: &RowRead| match operation(read).figures {
         RowFigures::Purchase { fees, .. } => fees,
@@ -351,4 +354,41 @@ fn imp_034_a_trade_tax_joins_its_purchase() {
     ));
     assert_eq!(read[4], RowRead::Rejected(RowRejection::TradeTaxUnpaired));
     assert_eq!(read[5], RowRead::Rejected(RowRejection::TradeTaxUnpaired));
+    // Another date, then another quantity, than the purchase left without a tax.
+    assert_eq!(read[7], RowRead::Rejected(RowRejection::TradeTaxUnpaired));
+    assert_eq!(read[8], RowRead::Rejected(RowRejection::TradeTaxUnpaired));
+    assert_eq!(fees(&read[6]), 1_000_000);
+}
+
+// IMP-037 / IMP-034 — a trade tax in another currency joins no purchase and leaves its fees
+// alone; one in the account's currency, whatever its case, or with none, joins it.
+#[test]
+fn imp_037_a_trade_tax_in_another_currency_joins_no_purchase() {
+    for (currency, joined) in [("USD", false), ("EUR", true), ("eur", true), ("", true)] {
+        let read = rows(&format!(
+            "ACME;Achat Comptant;03/01/2024;10;12;;1;;EUR;\n\
+             ACME;TAXE TRANSAC FINAN;03/01/2024;10;;;;0.36;{currency};\n"
+        ));
+        let fees = if joined { 1_360_000 } else { 1_000_000 };
+        assert_eq!(
+            operation(&read[0]).figures,
+            RowFigures::Purchase {
+                quantity: 10_000_000,
+                unit_price: 12_000_000,
+                fees,
+            },
+            "{currency}"
+        );
+        assert_eq!(
+            matches!(
+                read[1],
+                RowRead::JoinedTradeTax {
+                    purchase_line: 2,
+                    ..
+                }
+            ),
+            joined,
+            "{currency}"
+        );
+    }
 }
