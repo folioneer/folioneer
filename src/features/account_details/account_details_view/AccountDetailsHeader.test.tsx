@@ -5,7 +5,10 @@ import { AccountDetailsHeader } from "./AccountDetailsHeader";
 
 const mocks = vi.hoisted(() => ({ unarchive: vi.fn(), snackbar: vi.fn() }));
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
+  useTranslation: () => ({
+    t: (key: string, values?: object) => (values ? `${key} ${JSON.stringify(values)}` : key),
+    i18n: { language: "en" },
+  }),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../refresh_prices/useRefreshAccountPrices", () => ({
@@ -72,5 +75,48 @@ describe("AccountDetailsHeader — an archived account (ACC-061, ACC-063)", () =
     useAppStore.setState({ demo: { available: true, open: true } });
     show(true);
     expect($("#account-details-unarchive")).toBeNull();
+  });
+});
+
+// AGT-069 / #1380 — the page says which AI agent created the account, and in which session.
+describe("AccountDetailsHeader — who created the account", () => {
+  const showCreatedBy = (createdBy: object | null, isAsOf = false) =>
+    render(
+      <AccountDetailsHeader
+        accountId="a"
+        view={
+          {
+            isLoading: false,
+            isAsOf,
+            readOnly: isAsOf,
+            archived: false,
+            asOfDisplayDate: "",
+            perfPeriod: "ytd",
+            summary: { totalGlobalValue: "1,000.00", outdatedPriceCount: 0, createdBy },
+          } as never
+        }
+      />,
+    );
+  const mark = {
+    agent: "claude-code",
+    session: "s-1",
+    session_started_at: "2026-10-24T10:12:00+02:00",
+  };
+
+  it.each([
+    ["today", false],
+    ["on a past date", true],
+  ])("names the agent and the session, %s", (_, isAsOf) => {
+    showCreatedBy(mark, isAsOf);
+    const line = $("#account-details-created-by")?.textContent ?? "";
+    expect(line).toMatch(/^account_details\.created_by_agent /);
+    expect(line).toContain('"agent":"claude-code"');
+    expect(line).toContain("2026");
+    expect(line).not.toContain("s-1");
+  });
+
+  it("says nothing of an account the owner created", () => {
+    showCreatedBy(null);
+    expect($("#account-details-created-by")).toBeNull();
   });
 });

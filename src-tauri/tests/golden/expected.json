@@ -37,6 +37,7 @@
   "details_growth_usd_as_of_2025-12-31": {
     "account_name": "Growth USD",
     "closed_holdings": [],
+    "created_by": null,
     "holdings": [
       {
         "asset_currency": "USD",
@@ -127,6 +128,7 @@
   "details_main_eur_as_of_2025-12-31": {
     "account_name": "Main EUR",
     "closed_holdings": [],
+    "created_by": null,
     "holdings": [
       {
         "asset_currency": "EUR",

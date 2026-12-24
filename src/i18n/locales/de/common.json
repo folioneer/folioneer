@@ -152,7 +152,6 @@
     "delete_confirm_message": "Konto „{{name}}“ löschen? Alle zugehörigen Positionen und Transaktionen werden endgültig gelöscht.",
     "delete_confirm_message_non_empty": "Das Konto „{{name}}“ enthält {{holdingCount}} aktive Position(en) und {{transactionCount}} Transaktion(en). Alle Daten werden endgültig gelöscht.",
     "open_account": "Konto {{name}} öffnen",
-    "created_by_agent": "Angelegt von {{agent}} · Sitzung vom {{when}}",
     "form_country_label": "Land",
     "form_country_portfolio": "{{country}} (das des Portfolios)",
     "form_wrapper_label": "Steuerhülle",
@@ -743,6 +742,7 @@
     "type_spinoffreceived": "Abspaltung (erhalten)"
   },
   "account_details": {
+    "created_by_agent": "Angelegt von {{agent}} · Sitzung vom {{when}}",
     "title": "Kontodetails",
     "back": "Zurück zu den Konten",
     "column_asset": "Anlage",

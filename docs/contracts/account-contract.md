@@ -817,6 +817,7 @@ struct AccountDetailsResponse {
     total_net_cash_input: i64,                 // micros, account currency: deposits minus withdrawals since inception; negative when more was withdrawn (ACD-053)
     total_capital_brought_in: i64,             // micros, account currency: net cash input plus every opening balance and transfer in at its cost, less every transfer out (ACD-058)
     outdated_price_count: i64,                 // active holdings whose price is outdated (MKT-205); 0 in a read with a date (MKT-206)
+    created_by: Option<AgentRecording>,        // the agent session that created the account; None for the owner's own (AGT-069)
 }
 
 // Row returned by get_account_summaries (ACC-021)
@@ -1066,6 +1067,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-24 — #1380 (AGT-069): `AccountDetailsResponse` gains `created_by: Option<AgentRecording>`, live and as of a date. No command or error changed.
 - 2026-12-24 — #1371 (FEE-029, MKT-209): the notes name the fraction previews sent without a fraction and `outdated_prices`. No command, signature or code changed.
 - 2026-12-24 — #1335 (MKT-209, AGT-040): `AccountSummaries` gains `outdated_prices` (`OutdatedHoldingPrice`), the holdings the total counts as having an outdated price. No command changed.
 - 2026-12-24 — #1328 (AGT-072, ACC-061B, TRX-020): the `preview_*` commands but `preview_management_fee` are refused as their write is when it would change the cost of a transfer into an archived account, and for a figure computed past the limit. No signature changed.

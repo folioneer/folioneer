@@ -25,9 +25,10 @@ converts it), date and age in days. A line, by a click or the keyboard, opens it
 on the holding.
 
 - Mocks: #1335 `1335/` (the outdated prices' chip and list), #1223 `1223/` (the archived accounts, the dialog and its refusal), #769 `769/` (holder column), #767 `767/` (one profile, the switcher), #405
-  `405/` (no update frequency), #386 `386/` (an account an AI agent created).
-- Rules: ACC-007 to ACC-014, ACC-023, ACC-024, ACC-030 to ACC-033, ACC-046; AGT-069; the
-  core's ACC-060 to ACC-065, MKT-206 and MKT-209.
+  `405/` (no update frequency), #386 `386/` (an account an AI agent created, its robot since gone), #1380 `1380/` (no mark
+  after the name).
+- Rules: ACC-007 to ACC-014, ACC-023, ACC-024, ACC-030 to ACC-033, ACC-046; the core's
+  ACC-060 to ACC-065, MKT-206 and MKT-209.
 
 ## account-form
 
@@ -44,11 +45,14 @@ The page of an archived account says that it is archived, with the action that u
 and offers no other that records; its performance, its journals and a past date stay, the
 journals offering neither edit nor deletion. No form offers an archived account.
 
-- Mocks: #1223 `1223/` (an archived account), #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
+For an account an AI agent created, the header ends with a line that names the agent and the
+time its session started, on a past date too; the owner's accounts have none.
+
+- Mocks: #1380 `1380/` (who created the account), #1223 `1223/` (an archived account), #878 `878/` (a reported split marked as handled, from its warning), #993 `993/`
   (the row's fraction action), #864 `864/` (the header's Global Value, as of a date), #734 `734/` (the header), #712 `712/` (row actions and hints), #551 `551/` (a removal on the row),
   #529 `529/` (a split the provider reports), #515 `515/` (a holding's lots).
 - Rules: ACD-010 to ACD-012, ACD-034 to ACD-042, ACD-047 to ACD-052A; HNO-041,
-  HNO-042; FEE-074 to FEE-076; MKT-231, MKT-235.
+  HNO-042; FEE-074 to FEE-076; MKT-231, MKT-235; AGT-069.
 - Variants: `account-details-holdings-scrolled`, `account-details-refresh`.
 
 ## account-details-cash

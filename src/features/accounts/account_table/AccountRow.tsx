@@ -1,10 +1,9 @@
-import { Archive, ArchiveRestore, Bot, ChevronRight, Edit2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronRight, Edit2, Trash2 } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type { AccountSummary, AgentRecording } from "@/bindings";
+import type { AccountSummary } from "@/bindings";
 import { microToFormatted } from "@/lib/microUnits";
 import { IconButton } from "@/ui/components/button/IconButton";
-import { formatIsoDateTime } from "@/ui/format/date";
 import {
   formatAccountRowTotalUnrealizedPnl,
   formatAccountRowYtdPerformancePct,
@@ -39,12 +38,7 @@ export function AccountRow({
   onArchive,
   onUnarchive,
 }: AccountRowProps) {
-  const { t, i18n } = useTranslation();
-  const createdByHint = (createdBy: AgentRecording) =>
-    t("account.created_by_agent", {
-      agent: createdBy.agent,
-      when: formatIsoDateTime(createdBy.session_started_at, i18n.language),
-    });
+  const { t } = useTranslation();
   return (
     <tr
       id={`account-row-${account.id}`}
@@ -63,18 +57,6 @@ export function AccountRow({
               className="m3-chip-outline text-xs text-m3-on-surface-variant"
             >
               {t("account.badge_archived")}
-            </span>
-          )}
-          {/* AGT-069 — an agent created this account on this computer */}
-          {account.created_by && (
-            <span
-              id={`account-created-by-${account.id}`}
-              role="img"
-              title={createdByHint(account.created_by)}
-              aria-label={createdByHint(account.created_by)}
-              className="inline-flex shrink-0 text-m3-on-surface-variant"
-            >
-              <Bot size={14} aria-hidden="true" />
             </span>
           )}
           <ChevronRight

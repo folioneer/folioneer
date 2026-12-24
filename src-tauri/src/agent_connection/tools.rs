@@ -296,6 +296,7 @@ impl AgentTools {
                         other => unreadable("list_holdings", &other),
                     })
                     .and_then(|details| as_json(&details))
+                    .map(accounts::without_creators)
             }
             _ => Err(Refusal {
                 code: "UnknownTool".to_string(),

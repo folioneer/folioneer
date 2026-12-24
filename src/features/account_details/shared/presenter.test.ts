@@ -94,6 +94,7 @@ const makeResponse = (overrides: Partial<AccountDetailsResponse> = {}): AccountD
   total_net_cash_input: 0,
   total_capital_brought_in: 0,
   outdated_price_count: 0,
+  created_by: null,
   ...overrides,
 });
 
@@ -1151,5 +1152,14 @@ describe("fractionOperationLabel", () => {
       key: "fraction.operation_share_exchange",
       vars: { quantity: formatQuantity("4.5"), date: "6/12/2026" },
     });
+  });
+});
+
+// AGT-069 / #1380
+describe("toAccountSummary — who created the account", () => {
+  it("carries the mark of an account an agent created, and none for the owner's", () => {
+    const mark = { agent: "claude-code", session: "s-1", session_started_at: "2026-10-24T10:12" };
+    expect(toAccountSummary(makeResponse({ created_by: mark })).createdBy).toEqual(mark);
+    expect(toAccountSummary(makeResponse()).createdBy).toBeNull();
   });
 });
