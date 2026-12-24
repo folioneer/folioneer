@@ -1,6 +1,6 @@
 import { microToFieldDecimal, quantityToFieldDecimal } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
-import { shareExchangeAveragePriceMicro } from "../shared/presenter";
+import { shareExchangeAveragePriceMicro } from "./averagePrice";
 import { ShareExchangeModal } from "./ShareExchangeModal";
 import { useShareExchangeEdit } from "./useShareExchangeEdit";
 
