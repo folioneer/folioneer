@@ -205,6 +205,98 @@ fn imp_030_a_date_or_figure_that_does_not_read_is_a_rejection() {
     );
 }
 
+// IMP-030 / IMP-031 — for each type, the columns whose figure it uses: one that does not read
+// there rejects the row, naming it; anywhere else it is ignored.
+#[test]
+fn imp_030_only_a_figure_the_type_uses_rejects_the_row() {
+    const FIGURES: [&str; 5] = ["Qté", "Prix", "Brut", "Courtage", "Net"];
+    let amounts: &[&str] = &["Net"];
+    for (label, used) in [
+        ("Achat Comptant", ["Qté", "Prix", "Courtage"].as_slice()),
+        ("Vente Comptant", ["Qté", "Prix", "Courtage"].as_slice()),
+        ("Encaissement coupons", amounts),
+        ("Virement", amounts),
+        ("Retrait", amounts),
+        ("Frais de tenue", amounts),
+        ("Mouvement espèces", amounts),
+        ("OST détachement", &[]),
+    ] {
+        for column in FIGURES {
+            let fields = FIGURES.map(|name| if name == column { "-" } else { "10" });
+            let read = rows(&format!("X;{label};03/01/2024;{};EUR;\n", fields.join(";")));
+            let rejected = RowRead::Rejected(RowRejection::FigureUnreadable {
+                column: column.into(),
+            });
+            assert_eq!(
+                read[0] == rejected,
+                used.contains(&column),
+                "{label}: {column}"
+            );
+            let taken = matches!(read[0], RowRead::Operation(_) | RowRead::NotImported { .. });
+            assert_eq!(taken, !used.contains(&column), "{label}: {column}");
+        }
+    }
+}
+
+// IMP-031 — a figure read in place of an empty one is used: the gross amount of a purchase
+// with no unit price, and of a row with no net amount.
+#[test]
+fn imp_031_the_gross_amount_read_in_place_of_another_rejects_the_row() {
+    let read = rows(concat!(
+        "X;Achat Comptant;03/01/2024;10;;-;1;10;EUR;\n",
+        "X;Virement;03/01/2024;;;-;;;EUR;\n",
+    ));
+    let rejected = RowRead::Rejected(RowRejection::FigureUnreadable {
+        column: "Brut".into(),
+    });
+    assert_eq!(read, [rejected.clone(), rejected]);
+}
+
+// IMP-031 — with no fees column in the mapper, a purchase and a sale have no fees.
+#[test]
+fn imp_031_no_fees_column_reads_as_no_fees() {
+    let text = format!(
+        "{HEADER}X;Achat Comptant;03/01/2024;10;12;;-;;EUR;\nX;Vente Comptant;04/01/2024;10;12;;-;;EUR;\n"
+    );
+    let (file, _) = read_file(text.as_bytes(), &ReadingChoices::default()).expect("read");
+    let mapped = MappedColumns {
+        fees: None,
+        ..columns()
+    };
+    let read = read_rows(&file, &mapped, &labels(), DOT_DAY_FIRST, "EUR").expect("rows");
+    let fees: Vec<i64> = read
+        .iter()
+        .map(|row| match operation(&row.read).figures {
+            RowFigures::Purchase { fees, .. } | RowFigures::Sale { fees, .. } => fees,
+            _ => panic!("not a trade"),
+        })
+        .collect();
+    assert_eq!(fees, [0, 0]);
+}
+
+// IMP-031 / IMP-034 — a trade tax uses its amount, and its quantity when it has one.
+#[test]
+fn imp_034_a_trade_tax_uses_its_amount_and_its_quantity() {
+    let read_tax = |figures: &str| {
+        let mut read = rows(&format!(
+            "X;Achat Comptant;03/01/2024;10;12;;1;;EUR;\nX;TAXE TRANSAC FINAN;03/01/2024;{figures};EUR;\n"
+        ));
+        read.remove(1)
+    };
+    assert!(matches!(
+        read_tax("10;-;-;-;0.36"),
+        RowRead::JoinedTradeTax { .. }
+    ));
+    for (figures, column) in [("-;;;;0.36", "Qté"), ("10;;;;-", "Net")] {
+        assert_eq!(
+            read_tax(figures),
+            RowRead::Rejected(RowRejection::FigureUnreadable {
+                column: column.into()
+            })
+        );
+    }
+}
+
 // IMP-031 — signs ignored; the unit price from the gross amount when absent, rounded
 // down; zero quantity refused first; fees zero when empty; net amount, else gross.
 #[test]

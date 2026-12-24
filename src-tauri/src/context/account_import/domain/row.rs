@@ -311,28 +311,37 @@ fn read_line(
         name: text(located.name),
     };
     let columns = located.columns;
-    let quantity = figure(located.quantity, &columns.quantity)?;
-    let unit_price = figure(located.unit_price, &columns.unit_price)?;
-    let gross = figure(located.gross_amount, &columns.gross_amount)?;
-    let fees = figure(located.fees, &columns.fees)?;
-    let net = figure(located.net_amount, &columns.net_amount)?;
+    // IMP-030 — each figure is read only by a type that uses it.
+    let quantity = || figure(located.quantity, &columns.quantity);
+    let gross = || figure(located.gross_amount, &columns.gross_amount);
     let missing = |field: &str| RowRejection::FigureMissing {
         field: field.to_string(),
     };
     let trade = || -> Result<(i64, i64, i64), RowRejection> {
-        let quantity = quantity.ok_or_else(|| missing("quantity"))?;
+        let quantity = quantity()?.ok_or_else(|| missing("quantity"))?;
         if quantity == 0 {
             return Err(RowRejection::QuantityZero);
         }
-        let unit_price = match (unit_price, gross) {
-            (Some(price), _) => price,
-            (None, Some(gross)) => i64::try_from(i128::from(gross) * MICRO / i128::from(quantity))
-                .map_err(|_| missing("unit_price"))?,
-            (None, None) => return Err(missing("unit_price")),
+        let unit_price = match figure(located.unit_price, &columns.unit_price)? {
+            Some(price) => price,
+            None => {
+                let gross = gross()?.ok_or_else(|| missing("unit_price"))?;
+                i64::try_from(i128::from(gross) * MICRO / i128::from(quantity))
+                    .map_err(|_| missing("unit_price"))?
+            }
         };
-        Ok((quantity, unit_price, fees.unwrap_or(0)))
+        let fees = figure(located.fees, &columns.fees)?.unwrap_or(0);
+        Ok((quantity, unit_price, fees))
     };
-    let amount = || net.or(gross).ok_or_else(|| missing("net_amount"));
+    // IMP-031 — the net amount, or the gross one when the row has none; and where it was read.
+    let amount_from = || -> Result<(i64, Option<usize>), RowRejection> {
+        if let Some(net) = figure(located.net_amount, &columns.net_amount)? {
+            return Ok((net, located.net_amount));
+        }
+        let gross = gross()?.ok_or_else(|| missing("net_amount"))?;
+        Ok((gross, located.gross_amount))
+    };
+    let amount = || amount_from().map(|(amount, _)| amount);
     let figures = match operation_type {
         OperationType::Purchase => {
             let (quantity, unit_price, fees) = trade()?;
@@ -356,12 +365,7 @@ fn read_line(
         OperationType::AccountFee => RowFigures::AccountFee { amount: amount()? },
         // IMP-031A — the sign of the amount read gives the direction.
         OperationType::DepositOrWithdrawal => {
-            let amount = amount()?;
-            let read_from = if net.is_some() {
-                located.net_amount
-            } else {
-                located.gross_amount
-            };
+            let (amount, read_from) = amount_from()?;
             if read_from.is_some_and(|position| field(position).starts_with('-')) {
                 RowFigures::Withdrawal { amount }
             } else {
@@ -370,7 +374,7 @@ fn read_line(
         }
         OperationType::TradeTax => RowFigures::TradeTax {
             amount: amount()?,
-            quantity,
+            quantity: quantity()?,
         },
         OperationType::NotImported => {
             return Ok(RowRead::NotImported {
