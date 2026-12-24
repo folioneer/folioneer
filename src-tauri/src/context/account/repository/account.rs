@@ -475,18 +475,6 @@ impl AccountRepository for SqliteAccountRepository {
         load_aggregate_on(&mut conn, id).await
     }
 
-    async fn save(&self, account: &mut Account) -> Result<()> {
-        let mut db_tx = begin_write(&self.pool)
-            .await
-            .context("Failed to begin DB transaction for account save")?;
-        self.persist_pending(&mut db_tx, account).await?;
-        db_tx
-            .commit()
-            .await
-            .context("Failed to commit account save")?;
-        Ok(())
-    }
-
     async fn save_all<'a>(&self, accounts: &mut [&'a mut Account]) -> Result<()> {
         self.write_all(accounts, None).await
     }

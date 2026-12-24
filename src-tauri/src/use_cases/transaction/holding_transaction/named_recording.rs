@@ -9,12 +9,11 @@ use jiff::civil::Date;
 use serde::Serialize;
 
 use crate::use_cases::transaction::shared::{
-    marked_by_agent, refusal_from_account, refusal_from_lookup, told, Previewed, Recorded, Refusal,
+    refusal_from_account, refusal_from_lookup, told, Previewed, Recorded, Refusal,
 };
 
 use crate::context::account::{
-    AccountError, AgentRecording, RecordingPreview, TradeOp, Transaction, TransactionType,
-    WriteOffReason,
+    AccountError, RecordingPreview, TradeOp, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{Asset, AssetClass, AssetPrice};
 use crate::core::BACKEND;
@@ -178,17 +177,6 @@ pub struct PricePreviewed {
     pub price: RecordedPrice,
     /// The price already at that date, which it would replace (MKT-103).
     pub replaced: Option<RecordedPrice>,
-}
-
-/// AGT-049 — an agent's write whose marks could not be written: nothing was recorded.
-pub(super) fn not_recorded() -> Refusal {
-    tracing::error!(target: BACKEND, "agent recording: the lines or their marks could not be written, nothing recorded");
-    Refusal {
-        code: "NotRecorded".to_string(),
-        message:
-            "the recording could not be marked as an agent's, so nothing was recorded: try again"
-                .to_string(),
-    }
 }
 
 /// What removing everything a session recorded did (AGT-053).
@@ -1188,18 +1176,6 @@ impl HoldingTransactionUseCase {
             .map_err(|error| refusal_from_lookup(&error))?;
         let date = typed.date.unwrap_or(today);
         Ok((asset, iso_text(date)))
-    }
-
-    /// AGT-044 / AGT-049 — records what an agent named, marked with the agent and its
-    /// session (`shared::marked_by_agent`).
-    pub async fn record_named_by_agent(
-        &self,
-        command: Recording,
-        today: Date,
-        mark: &AgentRecording,
-    ) -> Result<Recorded, Refusal> {
-        let recorded = self.record_named(command, today).await?;
-        marked_by_agent(&self.account_service, &*self.asset_service, recorded, mark).await
     }
 }
 

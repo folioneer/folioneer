@@ -206,11 +206,11 @@ Read this when:
 
 **Pattern**: An aggregate is the unit of consistency, and a write across aggregates goes through the unit of work (ADR-006, B10/B26).
 
-**Practice**: `AccountRepository::save_all` persists the pending changes of several `Account` aggregates in one SQLite transaction that the repository opens itself, as `save` does for one. The account service calls it for a transfer (TRF-020, TRF-030, TRF-040) and for the transfers in a re-costed transfer out reaches (TRF-025). No use case touches a connection, and no other bounded context takes part.
+**Practice**: `AccountRepository::save_all` persists the pending changes of several `Account` aggregates in one SQLite transaction that the repository opens itself. The account service calls it for every recording, for a transfer (TRF-020, TRF-030, TRF-040) and for the transfers in a re-costed transfer out reaches (TRF-025). No use case touches a connection, and no other bounded context takes part.
 
-**Trade**: A transfer's two sides must commit together or not at all, and they live in two accounts. The repository that owns the `Account` tables makes that write atomic without a unit of work, since no other bounded context takes part; an agent's transfer adds its marks to the same write (`save_all_marked`, AGT-049).
+**Trade**: A transfer's two sides must commit together or not at all, and they live in two accounts. The repository that owns the `Account` tables makes that write atomic without a unit of work, since no other bounded context takes part; what an agent records adds its marks to the same write (`save_all_marked`, AGT-049).
 
-**When to revisit**: When a transfer must write in another bounded context too, `save_all` becomes a run of `save` inside a unit of work.
+**When to revisit**: When a transfer must write in another bounded context too, it writes through `save_all_in`, inside a unit of work.
 
 ---
 

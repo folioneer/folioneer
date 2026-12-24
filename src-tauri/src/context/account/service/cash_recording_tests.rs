@@ -159,7 +159,7 @@ async fn record_deposit_returns_infrastructure_when_save_fails() {
             Ok(Some(acc))
         });
     mock_ar
-        .expect_save()
+        .expect_save_all()
         .once()
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);
@@ -276,7 +276,7 @@ async fn record_withdrawal_returns_infrastructure_when_save_fails() {
             )))
         });
     mock_ar
-        .expect_save()
+        .expect_save_all()
         .once()
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);

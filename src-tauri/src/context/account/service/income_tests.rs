@@ -262,7 +262,7 @@ async fn fsd_022_record_free_shares_returns_database_error_when_save_fails() {
             Ok(Some(acc))
         });
     mock_ar
-        .expect_save()
+        .expect_save_all()
         .once()
         .returning(|_| Err(SimulatedSaveError.into()));
 

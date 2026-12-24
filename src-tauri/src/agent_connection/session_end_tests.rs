@@ -5,15 +5,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::json;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, Notify};
 
 use super::end_to_end_tests::{
     application, call, owner_answers, session, text, workbench, LiveClient, Workbench,
 };
+use super::gate::AgentGate;
 use super::requests::AgentConnectionRequest;
 use super::restore::ServedAgents;
 use super::server::ToolRunner;
-use super::sessions::AgentConnections;
+use super::sessions::{AgentConnections, Granted};
+use super::tools::Refusal;
 use super::under_way::{serving, spawn_until_recorded};
 use crate::context::profile::{
     within_profile, ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,
@@ -216,4 +218,138 @@ async fn agt_035_the_setting_switched_off_ends_an_allowed_session() {
     let after = client.heard().await;
     assert_eq!(after["result"]["isError"], true);
     assert!(!after.to_string().contains("PEA"));
+}
+
+// AGT-S29 / AGT-035 / AGT-082 — agents switched off while a removal waits for the owner: the
+// agent is told it was refused before its connection ends, and the transaction stays.
+#[tokio::test]
+async fn agt_s29_agents_switched_off_while_a_removal_waits_tell_the_agent() {
+    let data_dir = tempfile::tempdir().expect("data folder");
+    let gate = application(data_dir.path()).await;
+    gate.allow(true).expect("allowed");
+    let owner = owner_answers(&gate, true);
+    let mut client = LiveClient::start(data_dir.path());
+    let send =
+        |id, tool: &str, arguments| serde_json::from_str(&call(id, tool, arguments)).expect("json");
+    let listing = json!({ "account": "PEA" });
+    client
+        .say(send(1, "list_transactions", listing.clone()))
+        .await;
+    let listed: serde_json::Value =
+        serde_json::from_str(text(&client.heard().await)).expect("a JSON result");
+    owner.await.expect("owner");
+    let typed = listed["transactions"][0]["id"].clone();
+    client
+        .say(send(2, "request_removal", json!({ "transaction": typed })))
+        .await;
+    for _ in 0..400 {
+        if !gate.connections().removals().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert_eq!(gate.connections().removals().len(), 1);
+
+    gate.allow(false).expect("switched off");
+
+    let told = client.heard().await;
+    assert_eq!(told["result"]["isError"], true);
+    assert_eq!(text(&told), "the owner did not remove this transaction");
+    assert!(gate.connections().sessions().is_empty());
+
+    client
+        .say(send(3, "list_transactions", listing.clone()))
+        .await;
+    assert_eq!(text(&client.heard().await), super::bridge::CLOSED);
+
+    gate.allow(true).expect("allowed again");
+    let owner = owner_answers(&gate, true);
+    client.say(send(4, "list_transactions", listing)).await;
+    let after: serde_json::Value =
+        serde_json::from_str(text(&client.heard().await)).expect("a JSON result");
+    owner.await.expect("owner");
+    assert_eq!(after["transactions"], listed["transactions"]);
+}
+
+/// A tool whose refusal comes a moment after its session ended.
+struct SlowToRefuse {
+    connections: Arc<AgentConnections>,
+    /// Told once the call runs.
+    started: Arc<Notify>,
+}
+
+#[async_trait::async_trait]
+impl ToolRunner for SlowToRefuse {
+    async fn run(
+        &self,
+        _granted: &Granted,
+        _tool: &str,
+        _arguments: &serde_json::Value,
+    ) -> Result<serde_json::Value, Refusal> {
+        self.started.notify_one();
+        while !self.connections.sessions().is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        Err(Refusal {
+            code: "RemovalRefused".to_string(),
+            message: "not removed".to_string(),
+        })
+    }
+
+    fn answers_now(&self) -> Result<(), Refusal> {
+        Ok(())
+    }
+
+    async fn profile_in_use(&self) -> Option<String> {
+        Some(DEFAULT_PROFILE_ID.to_string())
+    }
+}
+
+// AGT-035 / AGT-082 — agents switched off, a connection ends only once the call it was running
+// is answered, however long the answer takes to come within the time given.
+#[tokio::test]
+async fn agt_035_the_last_answer_is_given_before_the_connection_ends() {
+    let data_dir = tempfile::tempdir().expect("data folder");
+    let connections = Arc::new(AgentConnections::new(|| {}));
+    let started = Arc::new(Notify::new());
+    let gate = Arc::new(AgentGate::new(
+        data_dir.path().to_path_buf(),
+        Arc::clone(&connections),
+        Arc::new(SlowToRefuse {
+            connections: Arc::clone(&connections),
+            started: Arc::clone(&started),
+        }),
+    ));
+    gate.allow(true).expect("allowed");
+    let owner = owner_answers(&gate, true);
+    let mut client = LiveClient::start(data_dir.path());
+    let asked = call(1, "request_removal", json!({ "transaction": "t1" }));
+    client
+        .say(serde_json::from_str(&asked).expect("json"))
+        .await;
+    owner.await.expect("owner");
+    started.notified().await;
+
+    gate.allow(false).expect("switched off");
+
+    assert_eq!(text(&client.heard().await), "not removed");
+}
+
+// AGT-035 — a connection that asked for nothing yet ends as agents are switched off.
+#[tokio::test]
+async fn agt_035_a_connection_that_asked_nothing_ends_with_the_setting() {
+    use tokio::io::AsyncReadExt;
+    let data_dir = tempfile::tempdir().expect("data folder");
+    let gate = application(data_dir.path()).await;
+    gate.allow(true).expect("allowed");
+    let mut silent = super::channel::reach(data_dir.path())
+        .await
+        .expect("reached");
+    tokio::time::sleep(Duration::from_millis(50)).await;
+
+    gate.allow(false).expect("switched off");
+
+    let ended = tokio::time::timeout(Duration::from_secs(1), silent.read(&mut [0; 1])).await;
+    assert!(matches!(ended, Ok(Ok(0))), "{ended:?}");
 }

@@ -50,7 +50,7 @@ src-tauri/src/
 
 **B49** — Use cases are grouped by theme: `use_cases/{theme}/{use case}/`. A theme folder holds only its `mod.rs`, its use cases and its `shared/`; there is no sub use case. A `shared/` folder is not a use case: a use case imports contexts and the `shared/` of its own theme or of `use_cases/`, never another use case (BE-3), its tests included; `use_cases/shared/` holds only what serves two themes, or what the text surfaces enter every theme through (`by_name.rs`, `name_lookup.rs`). A use case keeps its name when it moves, and no re-export keeps an old path.
 
-**B50** — The window enters a use case through `api.rs`; the agent and the command line, when they name something, through `text_api.rs` beside it: free functions with DTOs of their own. They take the use case and `ByName`, which turns what was typed (a name, an optional date) into what the use case takes, or refuses. The use case's fields stay private to its `orchestrator.rs`; a tool of `agent_connection/tools/` marks what it recorded (`marked_by_agent`). See `transaction/cash/`. A use case still entered by name another way (a `named*.rs`) takes this shape when it next moves (#1253).
+**B50** — The window enters a use case through `api.rs`; the agent and the command line, when they name something, through `text_api.rs` beside it: free functions with DTOs of their own. They take the use case and `ByName`, which turns what was typed (a name, an optional date) into what the use case takes, or refuses. The use case's fields stay private to its `orchestrator.rs`; a tool of `agent_connection/tools/` records under the agent's mark (`record_marked`). See `transaction/cash/`. A use case still entered by name another way (a `named*.rs`) takes this shape when it next moves (#1253).
 
 **B39** — `api.rs` MUST be a single file at the boundary (BC root, use-case root). Don't fold into a `presentation/` folder — the boundary surface (Tauri commands + DTOs + error mapping) is small enough that one file at the root is more discoverable than a folder.
 
@@ -211,7 +211,7 @@ module or concrete implementation in a use case.
 **B26** — For cross-aggregate writes (operations that must write to more than one aggregate
 atomically), the use case orchestrator MUST use the UnitOfWork pattern (`TransactionManager`
 from `shared/infrastructure/uow.rs`). Single-aggregate writes do NOT use UoW — the aggregate's own repository
-handles atomicity internally via its `save()` method.
+opens the transaction itself.
 
 ## Repository
 

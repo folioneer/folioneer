@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::use_cases::transaction::cash::{self, Cash, CashAmount};
-use crate::use_cases::transaction::shared::{marked_by_agent, Previewed, Refusal as Worded};
+use crate::use_cases::transaction::shared::{Previewed, Refusal as Worded};
 
 use super::{amount, note, optional_date, text, today, AgentTools, Granted, Refusal};
 
@@ -40,11 +40,10 @@ impl AgentTools {
     ) -> Result<Value, Refusal> {
         let asked = cash_of(arguments)?;
         let (by_name, uc) = (Arc::clone(&self.by_name), Arc::clone(&self.cash));
-        let accounts = Arc::clone(&self.account_service);
-        let assets = Arc::clone(&self.asset_service);
-        self.record_marked(granted, move |today, mark| async move {
-            let recorded = cash::record_cash(&by_name, &uc, asked, way, today).await?;
-            marked_by_agent(&accounts, &*assets, recorded, &mark).await
+        self.record_marked(granted, move |today| async move {
+            cash::record_cash(&by_name, &uc, asked, way, today)
+                .await
+                .map_err(Worded::from)
         })
         .await
     }

@@ -299,7 +299,7 @@ async fn fee_027_record_management_fee_returns_database_error_when_save_fails() 
             Ok(Some(acc))
         });
     mock_ar
-        .expect_save()
+        .expect_save_all()
         .once()
         .returning(|_| Err(SimulatedSaveError.into()));
 

@@ -632,18 +632,181 @@ async fn agt_044_an_agent_records_through_the_rules_and_its_recordings_are_marke
     assert_eq!(marked_after(&after_removal), 2, "the mark went with it");
 }
 
-// AGT-049 — a recording that cannot be marked is undone: when the mark cannot be
-// written the recording is undone, and the agent is told nothing was recorded.
+// AGT-S28 / AGT-049 / AGT-060 / AGT-063 / AGT-065 / AGT-066 — whatever an agent records, the
+// transaction and its mark are one write: stopped between the two, neither is there. The
+// database refuses the mark, and would refuse to take the transaction back.
 #[tokio::test]
-async fn agt_049_a_recording_that_cannot_be_marked_is_undone() {
-    use crate::context::account::JournalFilter;
+async fn agt_s28_a_recording_stopped_before_its_mark_is_not_recorded() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    ready_to_exchange(&bench, &granted).await;
+    for stop in [
+        "CREATE TRIGGER no_mark BEFORE INSERT ON agent_recordings
+         BEGIN SELECT RAISE(ABORT, 'stopped'); END",
+        "CREATE TRIGGER no_undo BEFORE DELETE ON transactions
+         BEGIN SELECT RAISE(ABORT, 'stopped'); END",
+    ] {
+        sqlx::query(stop)
+            .execute(&bench.pool)
+            .await
+            .expect("trigger");
+    }
+    sqlx::query("UPDATE accounts SET management_fees_enabled = 1")
+        .execute(&bench.pool)
+        .await
+        .expect("the account charges fees");
+    let count = || async {
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM transactions")
+            .fetch_one(&bench.pool)
+            .await
+            .expect("count");
+        count
+    };
+    let held = count().await;
+
+    let date = "2019-06-01";
+    for (tool, arguments) in [
+        (
+            "record_purchase",
+            json!({ "account": "PEA", "asset": "CW8", "quantity": 1, "price": 10, "date": date }),
+        ),
+        (
+            "record_sale",
+            json!({ "account": "PEA", "asset": "CW8", "quantity": 1, "price": 10, "date": date }),
+        ),
+        (
+            "record_deposit",
+            json!({ "account": "PEA", "amount": 10, "date": date }),
+        ),
+        (
+            "record_withdrawal",
+            json!({ "account": "PEA", "amount": 10, "date": date }),
+        ),
+        (
+            "record_account_fee",
+            json!({ "account": "PEA", "amount": 10, "date": date }),
+        ),
+        (
+            "record_dividend",
+            json!({ "account": "PEA", "asset": "CW8", "amount": 10, "date": date }),
+        ),
+        (
+            "record_split",
+            json!({ "account": "PEA", "asset": "CW8", "new": 2, "old": 1, "date": date }),
+        ),
+        (
+            "record_free_shares",
+            json!({ "account": "PEA", "asset": "CW8", "quantity": 1, "date": date }),
+        ),
+        (
+            "record_interest",
+            json!({ "account": "PEA", "quantity": 1, "date": date }),
+        ),
+        (
+            "record_opening_balance",
+            json!({ "account": "PEA", "asset": "NEWCO", "quantity": 1, "total_cost": 10,
+                "date": date }),
+        ),
+        (
+            "record_management_fee",
+            json!({ "account": "PEA", "asset": "CW8", "percent": 1, "date": date }),
+        ),
+        (
+            "record_write_off",
+            json!({ "account": "PEA", "asset": "CW8", "quantity": 1, "reason": "Lost",
+                "date": date }),
+        ),
+    ] {
+        let refused = bench
+            .tools
+            .call(&granted, tool, &arguments)
+            .await
+            .expect_err("not marked");
+        assert_eq!(refused.code, "NotRecorded", "{tool}");
+        assert_eq!(count().await, held, "{tool}");
+    }
+}
+
+// AGT-S28 / AGT-045 / AGT-050 — a purchase under way as its connection goes is recorded all the
+// same, as the agent's: the agent, allowed again, cancels it. The database, busy, holds the
+// write until the connection is gone.
+#[tokio::test]
+async fn agt_s28_a_purchase_under_way_as_its_connection_goes_is_the_agents() {
+    use crate::context::account::{JournalFilter, TransactionType};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
-    let (gate, accounts, pool) = application_with_database(data_dir.path()).await;
-    sqlx::query("DROP TABLE agent_recordings")
-        .execute(&pool)
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let mut busy = bench.pool.acquire().await.expect("connection");
+    sqlx::query("BEGIN IMMEDIATE")
+        .execute(&mut *busy)
         .await
-        .expect("the marks cannot be written");
+        .expect("busy");
+
+    let purchase = json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 10,
+        "date": "2026-02-02" });
+    let asked = bench.tools.call(&granted, "record_purchase", &purchase);
+    let cut = tokio::time::timeout(Duration::from_millis(300), asked).await;
+    assert!(cut.is_err(), "the write waits for the database");
+    bench.connections.end(granted.session_id);
+    sqlx::query("ROLLBACK")
+        .execute(&mut *busy)
+        .await
+        .expect("free");
+    drop(busy);
+
+    let account = bench.accounts.get_all().await.expect("accounts").remove(0);
+    let mut recorded = None;
+    for _ in 0..400 {
+        let journal = bench
+            .accounts
+            .get_account_journal(&account.id, &JournalFilter::default())
+            .await
+            .expect("journal");
+        recorded = journal
+            .rows
+            .into_iter()
+            .find(|row| row.transaction.transaction_type == TransactionType::Purchase);
+        if recorded.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let recorded = recorded.expect("the purchase");
+    let mark = recorded.recorded_by.expect("the agent's");
+    assert_eq!(mark.session, granted.key);
+
+    let again = session(&bench.connections).await;
+    bench
+        .tools
+        .call(
+            &again,
+            "cancel_recording",
+            &json!({ "transaction": recorded.transaction.id }),
+        )
+        .await
+        .expect("cancelled");
+}
+
+// AGT-S30 / AGT-036 / AGT-049 — a recording the database cannot write: nothing is recorded,
+// the window is told of no transaction, and the agent is told nothing was recorded.
+#[tokio::test]
+async fn agt_s30_a_recording_that_cannot_be_written_announces_nothing() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let OnBus {
+        gate,
+        mut window,
+        pool,
+        ..
+    } = owner_on_bus(data_dir.path()).await;
+    sqlx::query(
+        "CREATE TRIGGER no_mark BEFORE INSERT ON agent_recordings
+         BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+    )
+    .execute(&pool)
+    .await
+    .expect("trigger");
     gate.allow(true).expect("allowed");
     let owner = owner_answers(&gate, true);
 
@@ -651,31 +814,26 @@ async fn agt_049_a_recording_that_cannot_be_marked_is_undone() {
         data_dir.path(),
         &[call(
             1,
-            "record_opening_balance",
-            json!({ "account": "PEA", "asset": "CW8",
-            "quantity": "10", "total_cost": 4000, "date": "2026-01-05" }),
+            "record_deposit",
+            json!({ "account": "PEA", "amount": 200, "date": "2026-01-05" }),
         )],
     )
     .await;
     owner.await.expect("owner");
 
-    assert_eq!(answered[0]["result"]["isError"], true);
-    assert_eq!(
-        text(&answered[0]),
-        "the recording could not be marked as an agent's, so nothing was recorded: try again"
-    );
-    let account = accounts.get_all().await.expect("accounts").remove(0);
-    // The journal reads the marks too: with their table gone it cannot be read, so the
-    // transactions are counted directly.
-    assert!(accounts
-        .get_account_journal(&account.id, &JournalFilter::default())
-        .await
-        .is_err());
     let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM transactions")
         .fetch_one(&pool)
         .await
         .expect("count");
     assert_eq!(left, 1, "only the owner's deposit");
+    let told = window.drain();
+    assert!(!told.is_empty(), "the session was announced");
+    assert!(!told.contains(&Event::TransactionUpdated), "{told:?}");
+    assert_eq!(answered[0]["result"]["isError"], true);
+    assert_eq!(
+        text(&answered[0]),
+        "the portfolio could not be read or written, so nothing was recorded: try again"
+    );
 }
 
 // AGT-042 / AGT-043 — a refusal names only what the agent sent: an unknown account is not answered
@@ -5157,8 +5315,8 @@ async fn agt_036_every_write_of_an_agent_reaches_the_window() {
         .all(|answer| answer["result"]["isError"] == false));
 
     // What the window is told, call by call: the session's change closes each call, and a
-    // call that wrote is told by its write's event first — a recording's twice, once
-    // recorded and once marked (AGT-045).
+    // call that wrote is told by its write's event first, once: a recording and its mark are
+    // one write (AGT-049).
     let told = window.drain();
     let calls: Vec<&[Event]> = told
         .split(|event| *event == Event::AgentConnectionChanged)
@@ -5175,10 +5333,7 @@ async fn agt_036_every_write_of_an_agent_reaches_the_window() {
         let call = told_writes
             .next()
             .unwrap_or_else(|| panic!("{write:?} was not told: {told:?}"));
-        assert!(
-            call.iter().all(|event| event == write),
-            "{call:?} for {write:?}"
-        );
+        assert_eq!(*call, std::slice::from_ref(write));
     }
     assert!(told_writes.next().is_none(), "{told:?}");
     assert_eq!(told.last(), Some(&Event::AgentConnectionChanged));
@@ -5948,61 +6103,6 @@ async fn agt_063_the_edges_of_a_split_and_free_shares() {
         .await
         .expect("read")
         .is_none());
-}
-
-// AGT-063 / AGT-049 — a split that cannot be marked is undone, as any recording.
-#[tokio::test]
-async fn agt_063_a_split_that_cannot_be_marked_is_undone() {
-    use crate::use_cases::transaction::holding_transaction::{
-        HoldingTransactionUseCase, Recording, Target,
-    };
-
-    let data_dir = tempfile::tempdir().expect("tempdir");
-    let (gate, _, pool) = application_with_database(data_dir.path()).await;
-    let container = AppContainer::for_headless(pool.clone());
-    HoldingTransactionUseCase::new(
-        Arc::clone(&container.account_service),
-        Arc::clone(&container.asset_service) as _,
-    )
-    .record_named(
-        Recording::Open {
-            target: Target {
-                account: "PEA".to_string(),
-                asset: "CW8".to_string(),
-                date: Some(day("2026-01-05")),
-                quantity: 10 * 100 * M,
-            },
-            total_cost: 4_000 * M,
-        },
-        day("2026-10-14"),
-    )
-    .await
-    .expect("the owner's opening balance");
-    sqlx::query("DROP TABLE agent_recordings")
-        .execute(&pool)
-        .await
-        .expect("the marks cannot be written");
-    gate.allow(true).expect("allowed");
-    let owner = owner_answers(&gate, true);
-
-    let answered = answers(
-        data_dir.path(),
-        &[call(
-            1,
-            "record_split",
-            json!({ "account": "PEA", "asset": "CW8", "new": 2, "old": 1, "date": "2026-02-01" }),
-        )],
-    )
-    .await;
-    owner.await.expect("owner");
-
-    assert_eq!(answered[0]["result"]["isError"], true);
-    let splits: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM transactions WHERE transaction_type = 'Split'")
-            .fetch_one(&pool)
-            .await
-            .expect("count");
-    assert_eq!(splits, 0, "the split was undone");
 }
 
 // AGT-084 — the session counts every transaction it recorded, whatever became of it: a
@@ -7092,10 +7192,9 @@ async fn transactions_told(window: &mut EventReceiver, wanted: usize) -> Vec<Eve
 }
 
 // AGT-036 / AGT-081 — the owner's removal of a transaction an agent asked about publishes
-// `TransactionUpdated`; a recording that cannot be marked publishes twice — once written,
-// once undone — though the call is refused (AGT-049).
+// `TransactionUpdated`.
 #[tokio::test]
-async fn agt_036_the_owners_removal_and_an_undone_recording_reach_the_window() {
+async fn agt_036_the_owners_removal_reaches_the_window() {
     use super::gate::answer_removal;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
@@ -7134,43 +7233,6 @@ async fn agt_036_the_owners_removal_and_an_undone_recording_reach_the_window() {
     .expect("removed");
     assert_eq!(client.heard().await["id"], 2);
     transactions_told(&mut on_bus.window, 1).await;
-
-    drop(client.writing);
-    until("the session's end", || {
-        on_bus.gate.connections().sessions().is_empty()
-    })
-    .await;
-
-    // AGT-049 — a recording that cannot be marked is written, then undone: two events.
-    sqlx::query("DROP TABLE agent_recordings")
-        .execute(&on_bus.pool)
-        .await
-        .expect("dropped");
-    let mut client = allowed_client(data_dir.path(), &on_bus.gate).await;
-    on_bus.window.drain();
-    client
-        .say(
-            serde_json::from_str(&call(
-                2,
-                "record_deposit",
-                json!({ "account": "PEA", "amount": 10, "date": "2026-02-02" }),
-            ))
-            .expect("json"),
-        )
-        .await;
-    let refused = client.heard().await;
-    assert_eq!(refused["result"]["isError"], true);
-    let mut told = transactions_told(&mut on_bus.window, 2).await;
-    // Settled: no third event follows.
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    told.extend(on_bus.window.drain());
-    assert_eq!(
-        told.iter()
-            .filter(|event| **event == Event::TransactionUpdated)
-            .count(),
-        2,
-        "{told:?}"
-    );
 }
 
 /// What a write would change: the rows of every table a recording, a holding or an asset

@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::context::account::{AgentRecording, TransactionView};
+use crate::context::account::{marked_by, AgentRecording, TransactionView};
 use crate::core::BACKEND;
 use crate::use_cases::transaction::holding_transaction::Recording;
-use crate::use_cases::transaction::shared::{Recorded, Refusal as RecordingRefusal};
+use crate::use_cases::transaction::shared::{not_recorded, Recorded, Refusal as RecordingRefusal};
 
 use super::{
     as_json, portfolio_unreadable, session_limit_reached, spawn_until_recorded, today, AgentTools,
@@ -25,23 +25,22 @@ impl AgentTools {
         recording: Recording,
     ) -> Result<Value, Refusal> {
         let recorder = Arc::clone(&self.recorder);
-        self.record_marked(granted, move |today, mark| async move {
-            recorder
-                .record_named_by_agent(recording, today, &mark)
-                .await
+        self.record_marked(granted, move |today| async move {
+            recorder.record_named(recording, today).await
         })
         .await
     }
 
-    /// AGT-044 / AGT-049 — `run` records under the agent's mark, to its end whatever
-    /// becomes of the connection; the session's limits and counts as `record` keeps them.
+    /// AGT-044 / AGT-049 — `run` records under the agent's mark, both written as one, to its
+    /// end whatever becomes of the connection; the session's limits and counts as `record`
+    /// keeps them.
     pub(super) async fn record_marked<F, Fut>(
         &self,
         granted: &Granted,
         run: F,
     ) -> Result<Value, Refusal>
     where
-        F: FnOnce(Date, AgentRecording) -> Fut,
+        F: FnOnce(Date) -> Fut,
         Fut: std::future::Future<Output = Result<Recorded, RecordingRefusal>> + Send + 'static,
     {
         if !granted.may_record_one_more() {
@@ -53,21 +52,18 @@ impl AgentTools {
             session: granted.key.clone(),
             session_started_at: granted.started_at.clone(),
         };
-        // AGT-049 — once started, the recording and its mark run to their end, whatever
-        // becomes of the connection that asked: a disconnect or a closing application
-        // never leaves a transaction between its two writes.
-        let outcome = spawn_until_recorded(run(today, mark))
+        let outcome = spawn_until_recorded(marked_by(mark, run(today)))
         .await
         .map_err(|error| {
             tracing::error!(target: BACKEND, err = ?error, "agent recording: the task ended early");
             portfolio_unreadable()
         })?;
         let recorded = outcome.map_err(|refusal| {
-            // A transaction that stayed without its mark was recorded all the same: it
-            // counts against the session's limit (AGT-047).
-            if refusal.code == "RecordedNotMarked" {
-                granted.count_recording();
-            }
+            // A recording writes last: a database that failed it wrote nothing.
+            let refusal = match refusal.code.as_str() {
+                "DatabaseError" => not_recorded(),
+                _ => refusal,
+            };
             Refusal {
                 code: refusal.code,
                 message: refusal.message,

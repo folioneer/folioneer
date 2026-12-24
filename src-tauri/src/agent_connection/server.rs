@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, BufReader};
+use tokio::sync::watch;
 
 use crate::core::BACKEND;
 
@@ -73,11 +74,13 @@ fn refused(code: &str, message: &str) -> Answer {
 }
 
 /// Serves one bridge over `stream` until it closes, sends what is no request, or the owner
-/// ends its session. Nothing is run before the owner allowed the connection (AGT-031).
+/// ends its session, or the channel closes: `closing` then has no sender left (AGT-035).
+/// Nothing is run before the owner allowed the connection (AGT-031).
 pub async fn serve_connection<S>(
     stream: S,
     connections: Arc<AgentConnections>,
     tools: Arc<dyn ToolRunner>,
+    mut closing: watch::Receiver<()>,
 ) where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -87,15 +90,22 @@ pub async fn serve_connection<S>(
     loop {
         let request = match &session {
             // AGT-038 — a connection that asks for nothing is not kept.
-            None => match tokio::time::timeout(CONNECT_WITHIN, read_frame(&mut reading)).await {
-                Ok(request) => request,
-                Err(_) => break,
+            None => tokio::select! {
+                biased;
+                _ = closing.changed() => break,
+                request = tokio::time::timeout(CONNECT_WITHIN, read_frame(&mut reading)) => {
+                    match request {
+                        Ok(request) => request,
+                        Err(_) => break,
+                    }
+                }
             },
             Some(granted) => tokio::select! {
                 biased;
                 // AGT-034 — the owner disconnected: the connection closes under the bridge,
                 // before anything it already sent is read.
                 () = granted.ended.notified() => break,
+                _ = closing.changed() => break,
                 request = read_frame::<_, Request>(&mut reading) => request,
             },
         };
@@ -240,6 +250,7 @@ mod tests {
         connections: Arc<AgentConnections>,
         in_demo: Arc<AtomicBool>,
         served: tokio::task::JoinHandle<()>,
+        _open: watch::Sender<()>,
     }
 
     fn bridge() -> Bridge {
@@ -247,18 +258,21 @@ mod tests {
         let connections = Arc::new(AgentConnections::new(|| {}));
         connections.admit();
         let in_demo = Arc::new(AtomicBool::new(false));
+        let (open, closing) = watch::channel(());
         let served = tokio::spawn(serve_connection(
             application_end,
             Arc::clone(&connections),
             Arc::new(Echo {
                 in_demo: Arc::clone(&in_demo),
             }),
+            closing,
         ));
         Bridge {
             channel: BufReader::new(bridge_end),
             connections,
             in_demo,
             served,
+            _open: open,
         }
     }
 

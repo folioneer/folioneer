@@ -1,6 +1,7 @@
 //! A refusal told to whoever asked (CLI-021, AGT-044): a stable code a script can test and a
 //! sentence for a person, for the errors every recording by name meets.
 
+use crate::core::BACKEND;
 use serde::Serialize;
 
 use crate::context::account::{AccountError, TransferEnd};
@@ -283,5 +284,16 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
     Refusal {
         code: code_of(error),
         message,
+    }
+}
+
+/// AGT-049 — what an agent is told when the portfolio could not be read or written while it
+/// recorded: a transaction and its mark are one write, so neither is there.
+pub fn not_recorded() -> Refusal {
+    tracing::error!(target: BACKEND, "agent recording: nothing recorded, the portfolio could not be read or written");
+    Refusal {
+        code: "NotRecorded".to_string(),
+        message: "the portfolio could not be read or written, so nothing was recorded: try again"
+            .to_string(),
     }
 }

@@ -231,7 +231,8 @@ pub struct Account {
     #[serde(skip)]
     #[specta(skip)]
     pub transactions: Vec<Transaction>,
-    /// Pending changes to persist atomically. Drained by `AccountRepository::save` on success.
+    /// Pending changes to persist atomically. Drained by `AccountRepository::save_all`
+    /// and its variants on success.
     #[serde(skip)]
     #[specta(skip)]
     pub(crate) pending_changes: Vec<AccountChange>,
@@ -3008,11 +3009,8 @@ pub trait AccountRepository: Send + Sync {
     async fn unarchive(&self, id: &str) -> Result<()>;
     /// Loads the full aggregate: account + all holdings + all transactions (ordered by date, created_at).
     async fn get_with_holdings_and_transactions(&self, id: &str) -> Result<Option<Account>>;
-    /// Atomically applies all pending changes accumulated by aggregate operations.
-    /// Clears `pending_changes` on the aggregate after a successful commit.
-    async fn save(&self, account: &mut Account) -> Result<()>;
     /// Persists the pending changes of every account in `accounts` in one database
-    /// transaction: all of them or none (TRF-020, TRF-025, TRF-040).
+    /// transaction, and clears them: all of them or none (TRF-020, TRF-025, TRF-040).
     /// One repository writing several aggregates of its own, not a use case opening a
     /// transaction across contexts (`docs/ddd-divergences.md` § 17).
     async fn save_all<'a>(&self, accounts: &mut [&'a mut Account]) -> Result<()>;

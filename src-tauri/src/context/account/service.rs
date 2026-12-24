@@ -10,6 +10,8 @@ use crate::core::{logger::BACKEND, Event, SideEffectEventBus};
 use crate::shared::infrastructure::uow::UnitOfWork;
 use std::sync::Arc;
 
+pub use agent_marks::marked_by;
+use agent_marks::{current_mark, recorded_in};
 pub use cash_transfer::CashTransferFigures;
 pub use fraction::FractionOperation;
 pub use management_fee::PreparedDeduction;
@@ -183,12 +185,17 @@ async fn follow_and_check(
 }
 
 /// Persists the pending changes of `accounts` and of the accounts their re-costed
-/// transfers reach (TRF-025), in one database transaction.
+/// transfers reach (TRF-025), in one database transaction; what an agent records is marked in
+/// it (AGT-049).
 async fn save_accounts(
     repo: &dyn AccountRepository,
     accounts: &mut [&mut Account],
 ) -> Result<(), AccountError> {
-    save_accounts_marked(repo, accounts, None).await
+    let Some(mark) = current_mark() else {
+        return save_accounts_marked(repo, accounts, None).await;
+    };
+    let recorded = recorded_in(accounts);
+    save_accounts_marked(repo, accounts, Some((&recorded, &mark))).await
 }
 
 /// `save_accounts`, the transactions of `marked` marked with its agent's session in the
@@ -211,27 +218,12 @@ async fn save_accounts_marked(
     saved.map_err(|e| save_error("save_accounts", e))
 }
 
-/// Persists an Account aggregate's pending changes for the holding-transaction
-/// family, with the transfers in its re-costed transfers out reach (TRF-025).
-/// Translates repository failures into `AccountError::DatabaseError` after
-/// logging the underlying error.
+/// `save_accounts` for the one account of the holding-transaction family.
 async fn save_account(
     repo: &dyn AccountRepository,
     account: &mut Account,
 ) -> Result<(), AccountError> {
-    let mut followers = follow_and_check(repo, &mut [&mut *account]).await?;
-    if !followers.is_empty() {
-        let mut written: Vec<&mut Account> = std::iter::once(&mut *account)
-            .chain(followers.iter_mut())
-            .collect();
-        return repo
-            .save_all(&mut written)
-            .await
-            .map_err(|e| save_error("save_account", e));
-    }
-    repo.save(account)
-        .await
-        .map_err(|e| save_error("save_account", e))
+    save_accounts(repo, &mut [account]).await
 }
 
 /// A failed save, logged and translated to `DatabaseError`.
