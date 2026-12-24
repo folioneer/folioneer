@@ -34,6 +34,7 @@ use folioneer_lib::use_cases::files::data_export::{
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::write_off::WriteOffUseCase;
 use std::path::Path;
 use std::sync::Arc;
@@ -46,6 +47,7 @@ fn micro(v: i64) -> i64 {
 struct Portfolio {
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
+    trade: TradeUseCase,
     recording: HoldingTransactionUseCase,
     income: IncomeUseCase,
     write_off: WriteOffUseCase,
@@ -94,6 +96,7 @@ async fn portfolio() -> Portfolio {
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
     Portfolio {
+        trade: TradeUseCase::new(accounts.clone(), assets.clone()),
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
         income: IncomeUseCase::new(accounts.clone(), assets.clone()),
         write_off: WriteOffUseCase::new(accounts.clone(), assets.clone()),
@@ -149,7 +152,7 @@ async fn buy(
     price: i64,
     fees: i64,
 ) {
-    p.recording
+    p.trade
         .buy_holding(
             account,
             asset.to_string(),
@@ -172,7 +175,7 @@ async fn source() -> (Portfolio, String, String, String) {
     let beta = asset(&p, "Beta Power", "BTP", "FR0000000002").await;
     let pea = account(&p, "PEA").await;
     let cto = account(&p, "CTO").await;
-    let r = &p.recording;
+    let r = &p.trade;
     p.cash
         .record_deposit(
             &pea,
@@ -442,7 +445,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
         .expect("price");
     p.assets.archive_asset(&old).await.expect("archived");
     let main = account(&p, "Main").await;
-    let r = &p.recording;
+    let r = &p.trade;
     p.cash
         .record_deposit(&main, day("2024-01-02"), micro(10_000), None)
         .await
@@ -456,7 +459,8 @@ async fn exp_031_each_type_writes_its_own_figures() {
     )
     .await
     .expect("opening balance");
-    r.record_split(&main, acme.clone(), day("2024-02-01"), micro(2), None)
+    p.recording
+        .record_split(&main, acme.clone(), day("2024-02-01"), micro(2), None)
         .await
         .expect("split");
     p.write_off
@@ -839,7 +843,7 @@ async fn exp_026_the_lots_each_sale_took_are_exported() {
         .expect("account")
         .id;
     let average = account(&p, "Compte").await;
-    let r = &p.recording;
+    let r = &p.trade;
     for id in [&fifo, &average] {
         p.cash
             .record_deposit(id, day("2024-01-02"), micro(100_000), None)
@@ -997,7 +1001,7 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
         .await
         .expect("exchanged");
     let id = parts[0].share_exchange_id.clone().expect("linked");
-    p.recording
+    p.trade
         .sell_holding(
             &depot,
             new,
@@ -1221,7 +1225,7 @@ async fn fra_051_a_fraction_is_exported_as_a_sale() {
         .await
         .expect("account")
         .id;
-    let r = &p.recording;
+    let r = &p.trade;
     p.cash
         .record_deposit(&fifo, day("2024-01-02"), micro(100_000), None)
         .await
@@ -1239,20 +1243,21 @@ async fn fra_051_a_fraction_is_exported_as_a_sale() {
     )
     .await
     .expect("buy");
-    r.record_fraction(
-        &fifo,
-        FractionEntry {
-            asset_id: acme.clone(),
-            date: day("2024-04-01"),
-            quantity: from_surface(micro(1)) / 2,
-            cash: micro(80),
-            operation_group_id: Some("g".into()),
-            operation_id: None,
-            note: None,
-        },
-    )
-    .await
-    .expect("a fraction");
+    p.recording
+        .record_fraction(
+            &fifo,
+            FractionEntry {
+                asset_id: acme.clone(),
+                date: day("2024-04-01"),
+                quantity: from_surface(micro(1)) / 2,
+                cash: micro(80),
+                operation_group_id: Some("g".into()),
+                operation_id: None,
+                note: None,
+            },
+        )
+        .await
+        .expect("a fraction");
     let out = tempfile::tempdir().expect("folder");
     let report = p
         .export

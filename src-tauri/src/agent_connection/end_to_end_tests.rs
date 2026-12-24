@@ -18,6 +18,8 @@ use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::shared::by_name::{ByName, PortfolioNames};
 use crate::use_cases::transaction::cash::record_cash;
 use crate::use_cases::transaction::income::record_named_dividend;
+use crate::use_cases::transaction::shared::Recorded;
+use crate::use_cases::transaction::trade::{record_named_trade, TradeAsked, TradeUseCase};
 
 use super::bridge::{self, Channel, Connector, NOT_ALLOWED, NOT_OPEN};
 use super::channel;
@@ -5513,9 +5515,7 @@ async fn agt_080_an_agent_asks_and_the_owner_answers_each_removal() {
 #[tokio::test]
 async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
     use super::gate::{answer_removal, AnswerRefused};
-    use crate::use_cases::transaction::holding_transaction::{
-        Recording, Target, Trade, TradeAmount,
-    };
+    use crate::use_cases::transaction::trade::{Target, Trade, TradeAmount, TradeAsked};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
@@ -5548,31 +5548,29 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
         date: Some(day(date)),
         quantity: quantity * 100,
     };
-    let opened = bench
-        .recorder
-        .record_named(
-            Recording::Open {
-                target: target("2026-01-05", 10 * M),
-                total_cost: 4_000 * M,
-            },
-            day("2026-10-14"),
-        )
-        .await
-        .expect("opened");
-    bench
-        .recorder
-        .record_named(
-            Recording::Sell(Trade {
-                target: target("2026-03-01", 8 * M),
-                amount: TradeAmount::Price(500 * M),
-                fees: 0,
-                rate: M,
-                note: None,
-            }),
-            day("2026-10-14"),
-        )
-        .await
-        .expect("sold");
+    let opened = record_trade(
+        &bench,
+        TradeAsked::Open {
+            target: target("2026-01-05", 10 * M),
+            total_cost: 4_000 * M,
+        },
+        day("2026-10-14"),
+    )
+    .await
+    .expect("opened");
+    record_trade(
+        &bench,
+        TradeAsked::Sell(Trade {
+            target: target("2026-03-01", 8 * M),
+            amount: TradeAmount::Price(500 * M),
+            fees: 0,
+            rate: M,
+            note: None,
+        }),
+        day("2026-10-14"),
+    )
+    .await
+    .expect("sold");
     let tools = Arc::clone(&bench);
     let id = opened.transaction.id.clone();
     let waiting_granted = granted.clone();
@@ -6552,9 +6550,7 @@ async fn agt_087_an_agent_asks_and_the_owner_answers_each_change() {
 // does not take, and what the window's correction refuses, checked with nothing written.
 #[tokio::test]
 async fn agt_087_a_change_is_refused_before_asking() {
-    use crate::use_cases::transaction::holding_transaction::{
-        Recording, Target, Trade, TradeAmount,
-    };
+    use crate::use_cases::transaction::trade::{Target, Trade, TradeAmount, TradeAsked};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
@@ -6566,31 +6562,29 @@ async fn agt_087_a_change_is_refused_before_asking() {
         date: Some(day(date)),
         quantity: quantity * 100,
     };
-    let opened = bench
-        .recorder
-        .record_named(
-            Recording::Open {
-                target: target("2026-01-05", 10 * M),
-                total_cost: 4_000 * M,
-            },
-            day("2026-10-17"),
-        )
-        .await
-        .expect("opened");
-    bench
-        .recorder
-        .record_named(
-            Recording::Sell(Trade {
-                target: target("2026-03-01", 8 * M),
-                amount: TradeAmount::Price(500 * M),
-                fees: 0,
-                rate: M,
-                note: None,
-            }),
-            day("2026-10-17"),
-        )
-        .await
-        .expect("sold");
+    let opened = record_trade(
+        &bench,
+        TradeAsked::Open {
+            target: target("2026-01-05", 10 * M),
+            total_cost: 4_000 * M,
+        },
+        day("2026-10-17"),
+    )
+    .await
+    .expect("opened");
+    record_trade(
+        &bench,
+        TradeAsked::Sell(Trade {
+            target: target("2026-03-01", 8 * M),
+            amount: TradeAmount::Price(500 * M),
+            fees: 0,
+            rate: M,
+            note: None,
+        }),
+        day("2026-10-17"),
+    )
+    .await
+    .expect("sold");
     let opening = opened.transaction.id.clone();
     for (arguments, code) in [
         (json!({ "amount": 1 }), "MissingArgument"),
@@ -6657,9 +6651,7 @@ async fn agt_087_a_change_is_refused_before_asking() {
 #[tokio::test]
 async fn agt_087_each_type_takes_what_its_correction_takes() {
     use super::gate::answer_change;
-    use crate::use_cases::transaction::holding_transaction::{
-        Recording, Target, Trade, TradeAmount,
-    };
+    use crate::use_cases::transaction::trade::{Target, Trade, TradeAmount, TradeAsked};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
@@ -6670,20 +6662,19 @@ async fn agt_087_each_type_takes_what_its_correction_takes() {
         date: Some(day(date)),
         quantity: quantity * 100,
     };
-    let bought = bench
-        .recorder
-        .record_named(
-            Recording::Buy(Trade {
-                target: target("2026-01-05", 4 * M),
-                amount: TradeAmount::Price(100 * M),
-                fees: 0,
-                rate: M,
-                note: None,
-            }),
-            day("2026-10-17"),
-        )
-        .await
-        .expect("bought");
+    let bought = record_trade(
+        &bench,
+        TradeAsked::Buy(Trade {
+            target: target("2026-01-05", 4 * M),
+            amount: TradeAmount::Price(100 * M),
+            fees: 0,
+            rate: M,
+            note: None,
+        }),
+        day("2026-10-17"),
+    )
+    .await
+    .expect("bought");
     let split = bench
         .recorder
         .record_split(
@@ -6928,7 +6919,7 @@ async fn agt_080_a_portfolio_that_cannot_be_read_is_a_database_error() {
 async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
     use super::gate::{answer_removal, AnswerRefused};
     use super::sessions::MAX_RECORDINGS;
-    use crate::use_cases::transaction::holding_transaction::{Recording, Target};
+    use crate::use_cases::transaction::trade::{Target, TradeAsked};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = Arc::new(workbench(data_dir.path()).await);
@@ -6937,22 +6928,21 @@ async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
     for _ in 0..MAX_RECORDINGS {
         first.count_recording();
     }
-    let opened = bench
-        .recorder
-        .record_named(
-            Recording::Open {
-                target: Target {
-                    account: "PEA".to_string(),
-                    asset: "CW8".to_string(),
-                    date: Some(day("2026-01-05")),
-                    quantity: 10 * 100 * M,
-                },
-                total_cost: 4_000 * M,
+    let opened = record_trade(
+        &bench,
+        TradeAsked::Open {
+            target: Target {
+                account: "PEA".to_string(),
+                asset: "CW8".to_string(),
+                date: Some(day("2026-01-05")),
+                quantity: 10 * 100 * M,
             },
-            day("2026-10-17"),
-        )
-        .await
-        .expect("opened");
+            total_cost: 4_000 * M,
+        },
+        day("2026-10-17"),
+    )
+    .await
+    .expect("opened");
     let split = bench
         .recorder
         .record_split(
@@ -7298,9 +7288,7 @@ async fn written_rows(bench: &Workbench) -> Vec<i64> {
 // it and with it.
 #[tokio::test]
 async fn agt_072_a_preview_changes_nothing_and_shows_the_account_before_and_after() {
-    use crate::use_cases::transaction::holding_transaction::{
-        Recording, Target, Trade, TradeAmount,
-    };
+    use crate::use_cases::transaction::trade::{Target, Trade, TradeAmount, TradeAsked};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -7354,25 +7342,24 @@ async fn agt_072_a_preview_changes_nothing_and_shows_the_account_before_and_afte
     assert_eq!(written_rows(&bench).await, written, "nothing was written");
 
     // A position to sell and split.
-    bench
-        .recorder
-        .record_named(
-            Recording::Buy(Trade {
-                target: Target {
-                    account: "PEA".to_string(),
-                    asset: "CW8".to_string(),
-                    date: Some(day("2026-02-01")),
-                    quantity: 4 * 100 * M,
-                },
-                amount: TradeAmount::Price(100 * M),
-                fees: 0,
-                rate: M,
-                note: None,
-            }),
-            day("2026-10-17"),
-        )
-        .await
-        .expect("bought");
+    record_trade(
+        &bench,
+        TradeAsked::Buy(Trade {
+            target: Target {
+                account: "PEA".to_string(),
+                asset: "CW8".to_string(),
+                date: Some(day("2026-02-01")),
+                quantity: 4 * 100 * M,
+            },
+            amount: TradeAmount::Price(100 * M),
+            fees: 0,
+            rate: M,
+            note: None,
+        }),
+        day("2026-10-17"),
+    )
+    .await
+    .expect("bought");
     let written = written_rows(&bench).await;
     let sold = preview(
         "record_sale",
@@ -7398,7 +7385,7 @@ async fn agt_072_a_preview_changes_nothing_and_shows_the_account_before_and_afte
 // its cash line: the cash its sale brings is still shown, as the account will hold it.
 #[tokio::test]
 async fn agt_072_the_cash_of_an_account_built_from_opening_balances_is_previewed() {
-    use crate::use_cases::transaction::holding_transaction::{Recording, Target};
+    use crate::use_cases::transaction::trade::{Target, TradeAsked};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -7418,22 +7405,21 @@ async fn agt_072_the_cash_of_an_account_built_from_opening_balances_is_previewed
         )
         .await
         .expect("account");
-    bench
-        .recorder
-        .record_named(
-            Recording::Open {
-                target: Target {
-                    account: "CTO".to_string(),
-                    asset: "CW8".to_string(),
-                    date: Some(day("2026-01-05")),
-                    quantity: 10 * 100 * M,
-                },
-                total_cost: 100 * M,
+    record_trade(
+        &bench,
+        TradeAsked::Open {
+            target: Target {
+                account: "CTO".to_string(),
+                asset: "CW8".to_string(),
+                date: Some(day("2026-01-05")),
+                quantity: 10 * 100 * M,
             },
-            day("2026-10-17"),
-        )
-        .await
-        .expect("opened");
+            total_cost: 100 * M,
+        },
+        day("2026-10-17"),
+    )
+    .await
+    .expect("opened");
     let granted = session(&bench.connections).await;
 
     let sold = bench
@@ -7581,32 +7567,29 @@ async fn agt_072_a_preview_is_a_read_outside_the_limit() {
 // them and with them.
 #[tokio::test]
 async fn agt_072_cash_a_dividend_and_free_shares_are_previewed() {
-    use crate::use_cases::transaction::holding_transaction::{
-        Recording, Target, Trade, TradeAmount,
-    };
+    use crate::use_cases::transaction::trade::{Target, Trade, TradeAmount, TradeAsked};
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
     let granted = session(&bench.connections).await;
-    bench
-        .recorder
-        .record_named(
-            Recording::Buy(Trade {
-                target: Target {
-                    account: "PEA".to_string(),
-                    asset: "CW8".to_string(),
-                    date: Some(day("2026-02-01")),
-                    quantity: 4 * 100 * M,
-                },
-                amount: TradeAmount::Price(100 * M),
-                fees: 0,
-                rate: M,
-                note: None,
-            }),
-            day("2026-10-17"),
-        )
-        .await
-        .expect("bought");
+    record_trade(
+        &bench,
+        TradeAsked::Buy(Trade {
+            target: Target {
+                account: "PEA".to_string(),
+                asset: "CW8".to_string(),
+                date: Some(day("2026-02-01")),
+                quantity: 4 * 100 * M,
+            },
+            amount: TradeAmount::Price(100 * M),
+            fees: 0,
+            rate: M,
+            note: None,
+        }),
+        day("2026-10-17"),
+    )
+    .await
+    .expect("bought");
     let written = written_rows(&bench).await;
     let preview = |tool: &'static str, arguments: Value| {
         let (tools, granted) = (&bench.tools, &granted);
@@ -8258,12 +8241,7 @@ pub(super) async fn typed(
     typed: owner::Typed,
 ) -> crate::context::account::Transaction {
     let recorded = match typed {
-        owner::Typed::Holding(recording) => {
-            bench
-                .recorder
-                .record_named(recording, day("2026-10-24"))
-                .await
-        }
+        owner::Typed::Trade(asked) => record_trade(bench, asked, day("2026-10-24")).await,
         owner::Typed::Cash(cash, way) => {
             let uc = crate::use_cases::transaction::cash::CashUseCase::new(
                 bench.accounts.clone(),
@@ -8285,6 +8263,16 @@ pub(super) async fn typed(
     *recorded.expect("recorded").transaction
 }
 
+/// Records an opening balance, a purchase or a sale the owner typed.
+async fn record_trade(
+    bench: &Workbench,
+    asked: TradeAsked,
+    today: jiff::civil::Date,
+) -> Result<Recorded, crate::use_cases::transaction::shared::Refusal> {
+    let uc = TradeUseCase::new(bench.accounts.clone(), bench.assets.clone());
+    record_named_trade(&names_of(bench), &uc, asked, today).await
+}
+
 fn names_of(bench: &Workbench) -> ByName {
     ByName::new(Arc::new(PortfolioNames {
         accounts: bench.accounts.clone(),
@@ -8296,14 +8284,12 @@ fn names_of(bench: &Workbench) -> ByName {
 pub(super) mod owner {
     use crate::shared::domain::iso_date::day;
     use crate::use_cases::transaction::cash::{Cash, CashAmount};
-    use crate::use_cases::transaction::holding_transaction::{
-        Recording, Target, Trade, TradeAmount,
-    };
     use crate::use_cases::transaction::income::DividendAmount;
+    use crate::use_cases::transaction::trade::{Target, Trade, TradeAmount, TradeAsked};
 
-    /// What the owner typed: a recording on a holding, cash moved, or a dividend.
+    /// What the owner typed: a trade, cash moved, or a dividend.
     pub enum Typed {
-        Holding(Recording),
+        Trade(TradeAsked),
         Cash(CashAmount, Cash),
         Dividend(DividendAmount),
     }
@@ -8335,11 +8321,11 @@ pub(super) mod owner {
     }
 
     pub fn buy(account: &str, date: &str, quantity: i64, price: i64) -> Typed {
-        Typed::Holding(Recording::Buy(trade(account, date, quantity, price)))
+        Typed::Trade(TradeAsked::Buy(trade(account, date, quantity, price)))
     }
 
     pub fn sell(account: &str, date: &str, quantity: i64, price: i64) -> Typed {
-        Typed::Holding(Recording::Sell(trade(account, date, quantity, price)))
+        Typed::Trade(TradeAsked::Sell(trade(account, date, quantity, price)))
     }
 
     pub fn deposit(account: &str, date: &str, amount: i64) -> Typed {

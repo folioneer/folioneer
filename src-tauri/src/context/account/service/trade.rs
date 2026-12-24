@@ -83,7 +83,7 @@ impl AccountService {
     /// Seeds a holding directly from a quantity and total cost (TRX-042, TRX-047).
     ///
     /// Asset existence and archived-status checks are the caller's responsibility
-    /// (handled by `HoldingTransactionUseCase::open_holding` — TRX-050, TRX-056).
+    /// (handled by `TradeUseCase::open_holding` — TRX-050, TRX-056).
     pub async fn open_holding(
         &self,
         account_id: &str,

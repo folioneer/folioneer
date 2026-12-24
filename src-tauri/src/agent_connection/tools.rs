@@ -27,13 +27,13 @@ use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
     figures_as_text, Change, Correction, FreeShares, HoldingTransactionUseCase, PriceAt,
-    RecordedBy, Recording, StockSplit, Target, Trade, TradeAmount, TransactionsAsked,
-    TypedTransaction,
+    RecordedBy, Recording, StockSplit, TransactionsAsked, TypedTransaction,
 };
 use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::shared::code_of;
+use crate::use_cases::transaction::trade::TradeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
 use crate::use_cases::transaction::write_off::WriteOffUseCase;
 
@@ -69,6 +69,8 @@ mod replacement;
 mod session_profile;
 /// AGT-065B — a share exchange an agent records.
 mod share_exchange;
+/// AGT-044 — the opening balance, the purchase and the sale an agent records.
+mod trade;
 /// AGT-065A — the transfer tool.
 mod transfer;
 /// The tools wired over the application's services.
@@ -147,6 +149,8 @@ pub fn last_recording(
 pub struct AgentTools {
     recorder: Arc<HoldingTransactionUseCase>,
     by_name: Arc<ByName>,
+    /// AGT-044 — the opening balance, the purchase and the sale.
+    trade: Arc<TradeUseCase>,
     /// AGT-060 — the deposit and the withdrawal.
     cash: Arc<CashUseCase>,
     /// AGT-063, AGT-066 — the dividend and the interest.
@@ -226,11 +230,10 @@ impl AgentTools {
             "record_deposit" => self.record_cash(granted, Cash::PaidIn, arguments).await,
             "record_withdrawal" => self.record_cash(granted, Cash::TakenOut, arguments).await,
             "record_account_fee" => self.record_account_fee(granted, arguments).await,
-            "record_opening_balance"
-            | "record_purchase"
-            | "record_sale"
-            | "record_split"
-            | "record_free_shares" => {
+            "record_opening_balance" | "record_purchase" | "record_sale" => {
+                self.record_trade(granted, tool, arguments).await
+            }
+            "record_split" | "record_free_shares" => {
                 let recording =
                     previewable(tool, arguments).unwrap_or_else(|| unreachable_recording(tool))?;
                 // AGT-063A — a split or free shares with a fraction sold for cash.
@@ -915,6 +918,8 @@ impl AgentTools {
                 .await
                 .map_err(Refusal::from)?;
             (previewed, true)
+        } else if let Some(asked) = trade::asked(tool, inner) {
+            (self.preview_trade(asked?).await?, false)
         } else if let Some(way) = cash::way_of(tool) {
             (self.preview_cash(inner, way).await?, false)
         } else if tool == "record_account_fee" {
@@ -1107,27 +1112,13 @@ const PREVIEWED: [&str; 16] = [
 ];
 
 /// The recordings among the calls `preview_recording` previews.
-const RECORDINGS: [&str; 7] = [
-    "record_purchase",
-    "record_sale",
-    "record_opening_balance",
-    "record_split",
-    "record_deposit",
-    "record_withdrawal",
-    "record_free_shares",
-];
+const RECORDINGS: [&str; 2] = ["record_split", "record_free_shares"];
 
 /// AGT-044 / AGT-063 / AGT-065 / AGT-072 — the recording `tool` makes of `arguments`, read as that
 /// tool reads them; `None` for a tool `preview_recording` does not preview.
 fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusal>> {
     let read = || -> Result<Recording, Refusal> {
         Ok(match tool {
-            "record_opening_balance" => Recording::Open {
-                target: target(arguments)?,
-                total_cost: amount(arguments, "total_cost")?,
-            },
-            "record_purchase" => Recording::Buy(trade(arguments)?),
-            "record_sale" => Recording::Sell(trade(arguments)?),
             "record_free_shares" => Recording::FreeShares(FreeShares {
                 account: text(arguments, "account")?.to_string(),
                 asset: text(arguments, "asset")?.to_string(),
@@ -1150,7 +1141,7 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
 }
 
 /// Every tool in `RECORDINGS` has a reading in `previewable`: this is never reached.
-fn unreachable_recording(tool: &str) -> Result<Recording, Refusal> {
+fn unreachable_recording<T>(tool: &str) -> Result<T, Refusal> {
     tracing::error!(target: BACKEND, tool, "a recording tool without its reading");
     Err(portfolio_unreadable())
 }
@@ -1333,37 +1324,6 @@ fn asset_class(arguments: &Value, kind: Option<AssetKind>) -> Result<AssetClass,
                 message: format!("class is not one of {}", names.join(", ")),
             }
         })
-}
-
-/// The account, the asset, the quantity and the date of a recording.
-fn target(arguments: &Value) -> Result<Target, Refusal> {
-    Ok(Target {
-        account: text(arguments, "account")?.to_string(),
-        asset: text(arguments, "asset")?.to_string(),
-        date: optional_date(arguments, "date")?,
-        quantity: required_quantity(arguments, "quantity")?,
-    })
-}
-
-/// A purchase or a sale: a unit price or an all-in total, never both (CLI-013).
-fn trade(arguments: &Value) -> Result<Trade, Refusal> {
-    let amount = match (figure(arguments, "price")?, figure(arguments, "total")?) {
-        (Some(price), None) => TradeAmount::Price(price),
-        (None, Some(total)) => TradeAmount::Total(total),
-        _ => {
-            return Err(Refusal {
-                code: "InvalidArguments".to_string(),
-                message: "give either price or total, not both".to_string(),
-            })
-        }
-    };
-    Ok(Trade {
-        target: target(arguments)?,
-        amount,
-        fees: figure(arguments, "fees")?.unwrap_or(0),
-        rate: figure(arguments, "rate")?.unwrap_or(1_000_000),
-        note: note(arguments)?,
-    })
 }
 
 /// The longest note an agent may attach to a recording, in characters.

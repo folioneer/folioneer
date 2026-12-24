@@ -23,12 +23,14 @@ use folioneer_lib::context::asset::{
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
 struct Ctx {
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
     recording: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     cash: CashUseCase,
 }
 
@@ -53,6 +55,7 @@ async fn ctx() -> Ctx {
         Box::new(SqliteAssetPriceRepository::new(pool)),
     ));
     Ctx {
+        trade: TradeUseCase::new(accounts.clone(), assets.clone()),
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
         cash: CashUseCase::new(accounts.clone(), assets.clone()),
         accounts,
@@ -101,7 +104,7 @@ async fn buy(
     rate: i64,
     total: Option<i64>,
 ) -> Result<Transaction, AccountError> {
-    ctx.recording
+    ctx.trade
         .buy_holding(
             account,
             asset.into(),

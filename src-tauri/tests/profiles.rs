@@ -38,6 +38,7 @@ use folioneer_lib::use_cases::portfolio::profile_move::{ProfileMoveError, Profil
 use folioneer_lib::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, TransferError, TransferFigures, TransferUseCase,
 };
@@ -57,6 +58,7 @@ struct Ctx {
     moving: ProfileMoveUseCase,
     assets: Arc<AssetService>,
     recording: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     cash: CashUseCase,
     transfer: TransferUseCase,
 }
@@ -105,6 +107,7 @@ async fn ctx() -> Ctx {
         ),
         profiles: profiles.clone(),
         moving: ProfileMoveUseCase::new(profiles, accounts.clone()),
+        trade: TradeUseCase::new(accounts.clone(), assets.clone()),
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
         cash: CashUseCase::new(accounts.clone(), assets.clone()),
         transfer: TransferUseCase::new(accounts.clone(), assets.clone(), currencies.clone()),
@@ -275,7 +278,7 @@ async fn pfl_033_no_transfer_across_profiles() {
         .id;
     let from = account(&ctx, "Depot").await;
     let to = account(&ctx, "Depot 2").await;
-    ctx.recording
+    ctx.trade
         .open_holding(
             &from,
             acme.clone(),
@@ -578,7 +581,7 @@ async fn pfl_050_the_newest_price_date_reads_the_profile_in_use() {
         (&theirs, "Bolt", "2025-03-01"),
     ] {
         let asset = stock(&ctx, name).await;
-        across_profiles(ctx.recording.open_holding(
+        across_profiles(ctx.trade.open_holding(
             account_id,
             asset.clone(),
             day("2024-01-02"),

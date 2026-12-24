@@ -51,14 +51,6 @@ pub struct FractionByName {
     pub note: Option<String>,
 }
 
-/// AGT-063A — a fraction given with a recording other than a split or free shares.
-fn not_with_a_fraction() -> Refusal {
-    Refusal {
-        code: "InvalidArguments".to_string(),
-        message: "a fraction comes with a split or free shares".to_string(),
-    }
-}
-
 impl HoldingTransactionUseCase {
     /// AGT-063A — free shares or a split, `command`, recorded with `fraction` as an AI
     /// agent's: the account and the asset found by name, every line marked in the same write.
@@ -123,7 +115,6 @@ impl HoldingTransactionUseCase {
                     })?;
                 (found, lines)
             }
-            _ => return Err(not_with_a_fraction()),
         };
         Ok(RecordedLines {
             lines,
@@ -182,7 +173,6 @@ impl HoldingTransactionUseCase {
                     .map_err(|error| refusal_from_split(&error))?;
                 Ok((view, found))
             }
-            _ => Err(not_with_a_fraction()),
         }
     }
 

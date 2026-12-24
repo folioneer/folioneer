@@ -27,6 +27,7 @@ use folioneer_lib::use_cases::portfolio::account_deletion::AccountDeletionUseCas
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, TransferError, TransferFigures, TransferTask, TransferUseCase,
 };
@@ -53,6 +54,7 @@ struct Ctx {
     transfer: TransferUseCase,
     deletion: AccountDeletionUseCase,
     recording: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     income: IncomeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
@@ -96,6 +98,7 @@ async fn build_ctx() -> Ctx {
             asset_service.clone(),
             currency_service.clone(),
         ),
+        trade: TradeUseCase::new(account_service.clone(), asset_service.clone()),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
         income: IncomeUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
@@ -150,7 +153,7 @@ async fn seed(ctx: &Ctx, to_currency: &str) -> (String, String, String) {
         .unwrap();
     let from = account(ctx, "Exchange", "EUR").await;
     let to = account(ctx, "Wallet", to_currency).await;
-    ctx.recording
+    ctx.trade
         .buy_holding(
             &from,
             asset.id.clone(),
@@ -596,7 +599,7 @@ async fn trf_040_a_removal_leaving_the_receiving_account_short_is_refused() {
         .await
         .unwrap();
     let transfer_id = parts[0].transfer_id.clone().unwrap();
-    ctx.recording
+    ctx.trade
         .sell_holding(
             &to,
             asset.clone(),
@@ -813,7 +816,7 @@ async fn trf_025_the_receiving_cost_follows_the_sending_cost() {
 async fn trf_012_a_backdated_transfer_keeps_later_sales_covered() {
     let ctx = build_ctx().await;
     let (from, to, asset) = seed(&ctx, "EUR").await;
-    ctx.recording
+    ctx.trade
         .sell_holding(
             &from,
             asset.clone(),
@@ -846,7 +849,7 @@ async fn trf_012_a_backdated_transfer_keeps_later_sales_covered() {
         .await
         .unwrap();
     let backdated = ctx
-        .recording
+        .trade
         .sell_holding(
             &from,
             asset.clone(),
@@ -872,7 +875,7 @@ async fn trf_025_a_backdated_opening_balance_recosts_the_transfer() {
         .record_transfer(&from, &to, asset.clone(), figures(micro(4), micro(4), None))
         .await
         .unwrap();
-    ctx.recording
+    ctx.trade
         .open_holding(
             &from,
             asset.clone(),
@@ -2191,7 +2194,7 @@ async fn trf_070_a_later_write_leaves_a_cash_transfers_sides_as_they_are() {
         .record_transfer(&from, &to, asset.clone(), figures(micro(4), micro(4), None))
         .await
         .unwrap();
-    ctx.recording
+    ctx.trade
         .buy_holding(
             &from,
             asset,

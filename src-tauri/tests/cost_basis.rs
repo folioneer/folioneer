@@ -24,6 +24,7 @@ use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::transfer::{TransferFigures, TransferUseCase};
 use std::sync::Arc;
 
@@ -40,6 +41,7 @@ struct Ctx {
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
     recording: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     cash: CashUseCase,
     transfer: TransferUseCase,
 }
@@ -76,6 +78,7 @@ async fn ctx() -> Ctx {
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
     Ctx {
+        trade: TradeUseCase::new(accounts.clone(), assets.clone()),
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
         cash: CashUseCase::new(accounts.clone(), assets.clone()),
         transfer: TransferUseCase::new(accounts.clone(), assets.clone(), currencies),
@@ -126,7 +129,7 @@ async fn account(ctx: &Ctx, name: &str, country: Option<&str>, wrapper: Option<&
 }
 
 async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, unit_price: i64) {
-    ctx.recording
+    ctx.trade
         .buy_holding(
             account,
             asset.into(),
@@ -150,7 +153,7 @@ async fn sell(
     quantity: i64,
     unit_price: i64,
 ) -> Transaction {
-    ctx.recording
+    ctx.trade
         .sell_holding(
             account,
             asset.into(),

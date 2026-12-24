@@ -2,93 +2,15 @@
 #![allow(clippy::unreachable)]
 
 use super::dto_reading::{first_line, read_quantity};
-use super::error::OpenHoldingError;
-use super::{
-    DraftKind, HoldingTransactionUseCase, OpeningBalanceDraft, OpeningBalancePreview,
-    StockSplitDraft, StockSplitPreview, TransactionDraftError, TransactionPreview,
-};
-use crate::context::account::{
-    date_entered, AccountError, EnteredAmount, FractionView, TransactionView,
-};
+use super::{HoldingTransactionUseCase, StockSplitDraft, StockSplitPreview};
+use crate::context::account::{date_entered, AccountError, FractionView, TransactionView};
 use crate::demo::PortfolioSwitch;
 pub use crate::use_cases::transaction::shared::fraction_part::FractionPartDTO;
+use crate::use_cases::transaction::shared::TransactionDraftError;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;
 use tauri::State;
-
-// =============================================================================
-// Opening Balance — DTO + dedicated error
-// =============================================================================
-
-/// Parameters for recording an opening balance for an asset in an account (TRX-042).
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-pub struct OpenHoldingDTO {
-    /// Account where the opening balance is recorded.
-    pub account_id: String,
-    /// Financial asset being seeded.
-    pub asset_id: String,
-    /// Date of the opening balance (YYYY-MM-DD).
-    pub date: String,
-    /// Quantity as decimal text; strictly positive (TRX-044).
-    pub quantity: String,
-    /// Total cost paid in account currency (micro-units); strictly positive (TRX-045).
-    pub total_cost: i64,
-}
-
-// =============================================================================
-// Buy / Sell / Correct — DTOs (shared AccountError composite)
-// =============================================================================
-
-/// Parameters for recording a purchase of an asset into an account.
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-pub struct BuyHoldingDTO {
-    /// Account where the purchase is recorded.
-    pub account_id: String,
-    /// Financial asset being purchased.
-    pub asset_id: String,
-    /// Transaction date (YYYY-MM-DD).
-    pub date: String,
-    /// Quantity as decimal text.
-    pub quantity: String,
-    /// Unit price in asset currency (micro-units).
-    pub unit_price: i64,
-    /// Exchange rate asset→account currency (micro-units).
-    pub exchange_rate: i64,
-    /// Fees in account currency (micro-units).
-    pub fees: i64,
-    /// All-in total debited by the broker in account currency (micro-units),
-    /// fees included (TRX-060). When provided it is stored verbatim and
-    /// `unit_price` is derived from it.
-    pub total_amount: Option<i64>,
-    /// Optional user note.
-    pub note: Option<String>,
-}
-
-/// Parameters for recording a sale of an asset from an account.
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-pub struct SellHoldingDTO {
-    /// Account where the sale is recorded.
-    pub account_id: String,
-    /// Financial asset being sold.
-    pub asset_id: String,
-    /// Transaction date (YYYY-MM-DD).
-    pub date: String,
-    /// Quantity as decimal text.
-    pub quantity: String,
-    /// Unit price in asset currency (micro-units).
-    pub unit_price: i64,
-    /// Exchange rate asset→account currency (micro-units).
-    pub exchange_rate: i64,
-    /// Fees in account currency (micro-units).
-    pub fees: i64,
-    /// All-in net proceeds credited by the broker in account currency
-    /// (micro-units), after fees (SEL-050). When provided it is stored verbatim
-    /// and `unit_price` is derived from it.
-    pub total_amount: Option<i64>,
-    /// Optional user note.
-    pub note: Option<String>,
-}
 
 /// Parameters for recording or previewing a Fraction alone (FRA-010, FRA-025A).
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -150,71 +72,6 @@ pub struct CancelTransactionDTO {
 // =============================================================================
 // Commands
 // =============================================================================
-
-/// Seeds a holding directly from a known quantity and total cost (TRX-042, TRX-047).
-#[tauri::command]
-#[specta::specta]
-pub async fn open_holding(
-    uc: State<'_, HoldingTransactionUseCase>,
-    dto: OpenHoldingDTO,
-) -> Result<TransactionView, OpenHoldingError> {
-    let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
-    uc.open_holding(
-        &dto.account_id,
-        dto.asset_id,
-        date_entered(&dto.date)?,
-        quantity,
-        dto.total_cost,
-    )
-    .await
-    .map(|transaction| TransactionView::from(&transaction))
-}
-
-/// Records a purchase of an asset into an account (TRX-027).
-#[tauri::command]
-#[specta::specta]
-pub async fn buy_holding(
-    uc: State<'_, HoldingTransactionUseCase>,
-    dto: BuyHoldingDTO,
-) -> Result<TransactionView, AccountError> {
-    let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
-    uc.buy_holding(
-        &dto.account_id,
-        dto.asset_id,
-        date_entered(&dto.date)?,
-        quantity,
-        dto.unit_price,
-        dto.exchange_rate,
-        dto.fees,
-        dto.total_amount,
-        dto.note,
-    )
-    .await
-    .map(|transaction| TransactionView::from(&transaction))
-}
-
-/// Records a sale of an asset from an account (SEL-012, SEL-021, SEL-023, SEL-024).
-#[tauri::command]
-#[specta::specta]
-pub async fn sell_holding(
-    uc: State<'_, HoldingTransactionUseCase>,
-    dto: SellHoldingDTO,
-) -> Result<TransactionView, AccountError> {
-    let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
-    uc.sell_holding(
-        &dto.account_id,
-        dto.asset_id,
-        date_entered(&dto.date)?,
-        quantity,
-        dto.unit_price,
-        dto.exchange_rate,
-        dto.fees,
-        dto.total_amount,
-        dto.note,
-    )
-    .await
-    .map(|transaction| TransactionView::from(&transaction))
-}
 
 /// Records a Fraction: the fraction sold for its cash, as a sale's quantity leaves (FRA-020).
 #[tauri::command]
@@ -468,56 +325,6 @@ pub async fn preview_split_fraction(
 // Interest — DTO + command (INT-020/021)
 // =============================================================================
 
-/// A transaction draft as the window sends it: the quantity as decimal text (TRX-024B); a
-/// dividend's draft carries its amount there, which is money (TRX-062).
-#[derive(Debug, Clone, Deserialize, Type)]
-#[serde(deny_unknown_fields)]
-#[specta(rename = "TransactionDraft")]
-pub struct TransactionDraftDTO {
-    /// Purchase, sale or dividend.
-    pub kind: DraftKind,
-    /// The account, empty until chosen.
-    pub account_id: String,
-    /// The asset, empty until chosen.
-    pub asset_id: String,
-    /// ISO date, empty until entered.
-    pub date: String,
-    /// Quantity, as decimal text; `0` until entered.
-    pub quantity: String,
-    /// What the user entered: a unit price or a typed total, with rate and fees.
-    pub entered: EnteredAmount,
-    /// The transaction being corrected, if any.
-    pub correcting: Option<String>,
-}
-
-/// An opening balance draft as the window sends it: the quantity as decimal text (TRX-024B).
-#[derive(Debug, Clone, Deserialize, Type)]
-#[serde(deny_unknown_fields)]
-#[specta(rename = "OpeningBalanceDraft")]
-pub struct OpeningBalanceDraftDTO {
-    /// The account, empty until chosen.
-    pub account_id: String,
-    /// The asset, empty until chosen.
-    pub asset_id: String,
-    /// ISO date, empty until entered.
-    pub date: String,
-    /// Quantity, as decimal text; `0` until entered.
-    pub quantity: String,
-    /// Total cost in account currency, in micros; `None` until entered.
-    pub total_cost: Option<i64>,
-}
-
-/// Checks a transaction draft without writing anything (TRX-062): the unit price and total
-/// recording it would store, or the first problem as a code the form displays.
-#[tauri::command]
-#[specta::specta]
-pub async fn validate_transaction_draft(
-    uc: State<'_, HoldingTransactionUseCase>,
-    draft: TransactionDraftDTO,
-) -> Result<TransactionPreview, TransactionDraftError> {
-    uc.validate_draft(draft.into_draft()?).await
-}
-
 /// Checks a split draft without writing anything (SPL-062): the factor recording would
 /// store, the position before and after, the price to carry across the split — or the
 /// first problem as a code.
@@ -528,22 +335,4 @@ pub async fn validate_stock_split_draft(
     draft: StockSplitDraft,
 ) -> Result<StockSplitPreview, TransactionDraftError> {
     uc.validate_stock_split_draft(draft).await
-}
-
-/// Checks an opening balance draft without writing anything (TRX-066): whether its total
-/// cost of 0 calls for a warning (TRX-065), or the first problem as a code.
-#[tauri::command]
-#[specta::specta]
-pub async fn validate_opening_balance_draft(
-    uc: State<'_, HoldingTransactionUseCase>,
-    draft: OpeningBalanceDraftDTO,
-) -> Result<OpeningBalancePreview, TransactionDraftError> {
-    let quantity = read_quantity(&draft.asset_id, &draft.quantity)?;
-    uc.validate_opening_balance_draft(&OpeningBalanceDraft {
-        account_id: draft.account_id,
-        asset_id: draft.asset_id,
-        date: draft.date,
-        quantity,
-        total_cost: draft.total_cost,
-    })
 }

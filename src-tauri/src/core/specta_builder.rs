@@ -18,7 +18,7 @@ use crate::{
         problem_report,
         transaction::{
             self, account_fee, cash, fee_generation, holding_transaction, income, management_fee,
-            share_exchange, transfer, write_off,
+            share_exchange, trade, transfer, write_off,
         },
         update_checker,
     },
@@ -144,12 +144,12 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<archive_asset::ArchiveAssetError>()
         .typ::<delete_asset::DeleteAssetTask>()
         .typ::<delete_asset::DeleteAssetError>()
-        .typ::<holding_transaction::BuyHoldingDTO>()
-        .typ::<holding_transaction::SellHoldingDTO>()
+        .typ::<trade::BuyHoldingDTO>()
+        .typ::<trade::SellHoldingDTO>()
         .typ::<holding_transaction::CorrectTransactionDTO>()
-        .typ::<holding_transaction::OpenHoldingDTO>()
-        .typ::<holding_transaction::OpenHoldingError>()
-        .typ::<holding_transaction::OpenHoldingTask>()
+        .typ::<trade::OpenHoldingDTO>()
+        .typ::<trade::OpenHoldingError>()
+        .typ::<trade::OpenHoldingTask>()
         .typ::<cash::DepositDTO>()
         .typ::<cash::WithdrawalDTO>()
         .typ::<income::DividendDTO>()
@@ -262,17 +262,17 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             csv_import::confirm_import,
             archive_asset::archive_asset,
             delete_asset::delete_asset,
-            holding_transaction::open_holding,
-            holding_transaction::buy_holding,
-            holding_transaction::sell_holding,
+            trade::open_holding,
+            trade::buy_holding,
+            trade::sell_holding,
             holding_transaction::record_fraction,
             holding_transaction::preview_fraction,
             holding_transaction::get_fraction_operations,
             holding_transaction::preview_free_shares_fraction,
             holding_transaction::preview_split_fraction,
             holding_transaction::remove_operation_group,
-            holding_transaction::validate_transaction_draft,
-            holding_transaction::validate_opening_balance_draft,
+            trade::validate_transaction_draft,
+            trade::validate_opening_balance_draft,
             holding_transaction::validate_stock_split_draft,
             holding_transaction::correct_transaction,
             holding_transaction::cancel_transaction,

@@ -15,11 +15,10 @@ use crate::core::BACKEND;
 
 use crate::use_cases::shared::by_name::{ByName, PortfolioNames};
 use crate::use_cases::transaction::cash::{record_cash, Cash, CashAmount, CashUseCase};
-use crate::use_cases::transaction::holding_transaction::{
-    HoldingTransactionUseCase, PriceAt, Recording,
-};
+use crate::use_cases::transaction::holding_transaction::{HoldingTransactionUseCase, PriceAt};
 use crate::use_cases::transaction::income::{record_named_dividend, DividendAmount, IncomeUseCase};
 use crate::use_cases::transaction::shared::{code_of, Recorded, Refusal};
+use crate::use_cases::transaction::trade::{record_named_trade, TradeAsked, TradeUseCase};
 
 use super::args::Listed;
 
@@ -97,6 +96,8 @@ pub struct AssetRow {
 pub struct CommandRunner {
     holding: HoldingTransactionUseCase,
     by_name: ByName,
+    /// CLI-012 — the opening balance, the purchase and the sale.
+    trade: TradeUseCase,
     /// CLI-027 — the deposit and the withdrawal.
     cash: CashUseCase,
     /// `command-line.md § holding dividend` — the dividend.
@@ -120,6 +121,7 @@ impl CommandRunner {
                 accounts: Arc::clone(&account_service),
                 assets: Arc::clone(&asset_service),
             })),
+            trade: TradeUseCase::new(Arc::clone(&account_service), Arc::clone(&asset_service)),
             cash: CashUseCase::new(Arc::clone(&account_service), Arc::clone(&asset_service)),
             income: IncomeUseCase::new(Arc::clone(&account_service), Arc::clone(&asset_service)),
             account_service,
@@ -196,10 +198,10 @@ impl CommandRunner {
         }
     }
 
-    /// Records a command through the core's recorder; `today` is the date used when the
-    /// command gives none.
-    pub async fn run(&self, command: Recording, today: Date) -> Outcome {
-        recorded(self.holding.record_named(command, today).await)
+    /// CLI-012 — records an opening balance, a purchase or a sale; `today` is the date used when
+    /// the command gives none.
+    pub async fn run(&self, asked: TradeAsked, today: Date) -> Outcome {
+        recorded(record_named_trade(&self.by_name, &self.trade, asked, today).await)
     }
 
     /// CLI-027 — moves cash into or out of the account named; `today` as `run` takes it.

@@ -22,6 +22,7 @@ use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::{
     HoldingTransactionUseCase, SplitError, SplitSize, StockSplitDraft,
 };
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {
@@ -43,6 +44,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     use_case: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
@@ -71,10 +73,13 @@ async fn build_ctx() -> Ctx {
 
     let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
 
+    let trade = TradeUseCase::new(account_service.clone(), asset_service.clone());
+
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 
     Ctx {
         use_case,
+        trade,
         cash,
         account_service,
         asset_service,
@@ -119,7 +124,7 @@ async fn seed_held_position(ctx: &Ctx) -> (String, String) {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),

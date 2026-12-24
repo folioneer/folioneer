@@ -18,7 +18,7 @@ use folioneer_lib::core::cash::system_cash_asset_id;
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::shared::infrastructure::container::AppContainer;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {
@@ -39,7 +39,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 }
 
 struct Ctx {
-    use_case: HoldingTransactionUseCase,
+    use_case: TradeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
     holding_notes: Arc<HoldingNoteService>,
@@ -58,7 +58,7 @@ async fn build_ctx() -> Ctx {
         ..
     } = AppContainer::build(pool, None, None, Some(Arc::clone(&bus)));
 
-    let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let use_case = TradeUseCase::new(account_service.clone(), asset_service.clone());
 
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 

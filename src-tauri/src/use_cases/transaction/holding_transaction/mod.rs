@@ -1,9 +1,9 @@
 //! Holding-transaction use case.
 //!
 //! Single cross-context orchestrator covering every operation that mutates a `Holding`
-//! through a `Transaction`: opening balance, buy, sell, correct, cancel, and the families
-//! not yet cut into their own use case (#1253). Injects `AccountService` + `AssetService`
-//! once and shares them across its methods.
+//! through a `Transaction` and has no use case of its own yet: the correction, the
+//! cancellation, the split, the free shares and the Fraction (#1253). Injects `AccountService`
+//! and `AssetService` once and shares them across its methods.
 
 /// Tauri command handlers for transaction-recording operations.
 #[cfg(feature = "app")]
@@ -34,10 +34,7 @@ mod orchestrator;
 
 #[cfg(feature = "app")]
 pub use api::*;
-pub use error::{
-    FreeSharesError, FreeSharesTask, OpenHoldingError, OpenHoldingTask, SplitError, SplitTask,
-    TransactionDraftError, TransactionDraftTask,
-};
+pub use error::{FreeSharesError, FreeSharesTask, SplitError, SplitTask};
 pub use figures_as_text::{figures_as_text, WHOLE_NUMBERS};
 pub use named_fraction::{FractionByName, RecordedLines};
 pub use named_listing::{
@@ -48,9 +45,6 @@ pub use named_recording::{
     decimal, decimal_to_micro, AsShown, Change, ChangeAsked, Correction, CorrectionFields,
     RecordedPrice, SessionRecordings, SessionRemoval, TypedTransaction,
 };
-pub use named_request::{FreeShares, PriceAt, Recording, StockSplit, Target, Trade, TradeAmount};
+pub use named_request::{FreeShares, PriceAt, Recording, StockSplit};
 pub use named_transfer::ensure_taken;
-pub use orchestrator::{
-    DraftKind, HoldingTransactionUseCase, OpeningBalanceDraft, OpeningBalancePreview, SplitSize,
-    StockSplitDraft, StockSplitPreview, TransactionDraft, TransactionPreview,
-};
+pub use orchestrator::{HoldingTransactionUseCase, SplitSize, StockSplitDraft, StockSplitPreview};

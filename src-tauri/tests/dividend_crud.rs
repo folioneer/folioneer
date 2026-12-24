@@ -25,6 +25,7 @@ use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {
@@ -46,6 +47,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     use_case: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     income: IncomeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
@@ -79,6 +81,7 @@ async fn build_ctx() -> Ctx {
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
     let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let trade = TradeUseCase::new(account_service.clone(), asset_service.clone());
     let income = IncomeUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
     let details_use_case = AccountDetailsUseCase::new(
@@ -89,6 +92,7 @@ async fn build_ctx() -> Ctx {
 
     Ctx {
         use_case,
+        trade,
         income,
         cash,
         account_service,
@@ -143,7 +147,7 @@ async fn record_dividend_end_to_end_persists_correct_fields() {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
@@ -208,7 +212,7 @@ async fn record_dividend_leaves_paying_asset_holding_unchanged() {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
@@ -296,7 +300,7 @@ async fn record_dividend_does_not_create_asset_price_row() {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
@@ -445,7 +449,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
         )
         .with_event_bus(Arc::clone(&bus)),
     );
-    let uc = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let trade = TradeUseCase::new(account_service.clone(), asset_service.clone());
     let income = IncomeUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
 
@@ -474,19 +478,20 @@ async fn record_dividend_publishes_transaction_updated_event() {
     // Drain TransactionUpdated from deposit.
     rx.drain();
 
-    uc.buy_holding(
-        &account.id,
-        asset.id.clone(),
-        day("2024-01-15"),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
-    )
-    .await
-    .unwrap();
+    trade
+        .buy_holding(
+            &account.id,
+            asset.id.clone(),
+            day("2024-01-15"),
+            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+            micro(50),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
     // Drain TransactionUpdated from buy.
     rx.drain();
 
@@ -543,7 +548,7 @@ async fn dividends_received_is_zero_when_no_dividend() {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
@@ -599,7 +604,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
         .record_deposit(&account.id, day("2024-01-01"), micro(2_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
@@ -685,7 +690,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
         .record_deposit(&account.id, day("2024-01-01"), micro(5_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset_a.id.clone(),
@@ -699,7 +704,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
         )
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset_b.id.clone(),
@@ -772,7 +777,7 @@ async fn total_return_pct_is_none_when_no_price_recorded() {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
@@ -847,7 +852,7 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
@@ -969,7 +974,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
         .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset_a.id.clone(),
@@ -983,7 +988,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
         )
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset_b.id.clone(),
@@ -1045,7 +1050,7 @@ async fn trade(ctx: &Ctx, account_id: &str, asset_id: &str, date: &str, buy: boo
     let quantity = folioneer_lib::shared::domain::quantity::from_surface(micro(1));
     let (id, date) = (asset_id.to_string(), date.to_string());
     let recorded = if buy {
-        ctx.use_case
+        ctx.trade
             .buy_holding(
                 account_id,
                 id,
@@ -1059,7 +1064,7 @@ async fn trade(ctx: &Ctx, account_id: &str, asset_id: &str, date: &str, buy: boo
             )
             .await
     } else {
-        ctx.use_case
+        ctx.trade
             .sell_holding(
                 account_id,
                 id,
@@ -1247,7 +1252,7 @@ async fn account_with_a_dividend(ctx: &Ctx) -> (String, String) {
         .record_deposit(&account.id, day("2024-01-01"), micro(600), None)
         .await
         .unwrap();
-    ctx.use_case
+    ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),

@@ -10,6 +10,7 @@ use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 
 pub struct Portfolio {
     pub services: AppContainer,
@@ -98,7 +99,7 @@ impl Portfolio {
 
     /// `units` of the asset sold at `price` each, in whole units.
     pub async fn sold(&self, account: &str, asset: &str, date: &str, units: i64, price: i64) {
-        self.recording()
+        self.trade()
             .sell_holding(
                 account,
                 asset.into(),
@@ -114,7 +115,15 @@ impl Portfolio {
             .expect("sale");
     }
 
-    /// The use case a person records a transaction through.
+    /// The use case a person records an opening balance, a purchase or a sale through.
+    pub fn trade(&self) -> TradeUseCase {
+        TradeUseCase::new(
+            Arc::clone(&self.services.account_service),
+            Arc::clone(&self.services.asset_service) as _,
+        )
+    }
+
+    /// The use case a person corrects or splits a holding through.
     pub fn recording(&self) -> HoldingTransactionUseCase {
         HoldingTransactionUseCase::new(
             Arc::clone(&self.services.account_service),

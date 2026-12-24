@@ -110,7 +110,7 @@ Each Tauri command takes the same `State<'_, Arc<AssetPriceFetchUseCase>>` and d
 - ❌ Splitting an orchestrator into multiple structs to "isolate concerns" when the concerns share state. The cohesion is the dependency set, not the method name.
 - ❌ Exposing a private helper as `pub(super)` in a sibling module to share it across two orchestrators that should have been one.
 
-See: `src-tauri/src/use_cases/market_data/asset_price_fetch/orchestrator.rs`, `src-tauri/src/use_cases/transaction/holding_transaction/` (the canonical multi-method orchestrator: `buy_holding`, `sell_holding`, `correct_transaction`, `cancel_transaction`, `open_holding`).
+See: `src-tauri/src/use_cases/market_data/asset_price_fetch/orchestrator.rs`, `src-tauri/src/use_cases/transaction/trade/` (the canonical multi-method orchestrator: `open_holding`, `buy_holding`, `sell_holding`).
 
 ---
 

@@ -2,13 +2,12 @@
 
 use jiff::civil::Date;
 
-use super::HoldingTransactionUseCase;
+use super::TradeUseCase;
 use crate::context::account::{date_entered, Account, AccountError, RecordingPreview, Transaction};
 use crate::context::asset::AssetClass;
 use crate::core::logger::BACKEND;
-use crate::use_cases::transaction::holding_transaction::error::{
-    OpenHoldingError, OpenHoldingTask, TransactionDraftError, TransactionDraftTask,
-};
+use crate::use_cases::transaction::shared::{TransactionDraftError, TransactionDraftTask};
+use crate::use_cases::transaction::trade::error::{OpenHoldingError, OpenHoldingTask};
 
 /// An opening balance as the user is still entering it (TRX-066). Empty strings are fields
 /// not filled yet, and so is a total cost of `None`: a typed 0 is a figure (TRX-045).
@@ -33,7 +32,7 @@ pub struct OpeningBalancePreview {
     pub zero_cost: bool,
 }
 
-impl HoldingTransactionUseCase {
+impl TradeUseCase {
     /// Checks an opening balance draft without writing anything (TRX-066): the first
     /// problem, or what the user should know about a draft that can be recorded.
     pub fn validate_opening_balance_draft(

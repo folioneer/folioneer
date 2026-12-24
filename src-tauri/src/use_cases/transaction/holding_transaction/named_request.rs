@@ -3,43 +3,6 @@
 
 use jiff::civil::Date;
 
-/// What the user typed to name the account and the asset, and the shared values.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Target {
-    /// The account's name as typed.
-    pub account: String,
-    /// The asset's name or reference as typed.
-    pub asset: String,
-    /// The date, or `None` for today.
-    pub date: Option<Date>,
-    /// Quantity on the stored scale of a non-cash asset (TRX-024).
-    pub quantity: i64,
-}
-
-/// A purchase or a sale's money side: a unit price or the broker's all-in total.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TradeAmount {
-    /// Unit price in the asset's currency (micro-units).
-    Price(i64),
-    /// All-in total in the account's currency (micro-units).
-    Total(i64),
-}
-
-/// A purchase or a sale as typed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Trade {
-    /// Account, asset, date and quantity.
-    pub target: Target,
-    /// Unit price or total.
-    pub amount: TradeAmount,
-    /// Fees in the account's currency (micro-units).
-    pub fees: i64,
-    /// Exchange rate (micro-units).
-    pub rate: i64,
-    /// Optional note.
-    pub note: Option<String>,
-}
-
 /// A stock split as typed: its size is a "new for old" ratio, as the window takes it
 /// (SPL-062).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,17 +50,6 @@ pub struct PriceAt {
 /// A command that records a transaction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Recording {
-    /// An opening balance: quantity and total cost.
-    Open {
-        /// Account, asset, date and quantity.
-        target: Target,
-        /// What the position cost in all, in the account's currency (micro-units).
-        total_cost: i64,
-    },
-    /// A purchase.
-    Buy(Trade),
-    /// A sale.
-    Sell(Trade),
     /// A stock split of a held asset (SPL-010).
     Split(StockSplit),
     /// Free shares of a held asset (FSD-022).

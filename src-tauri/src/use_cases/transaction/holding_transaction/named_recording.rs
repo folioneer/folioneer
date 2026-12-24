@@ -14,7 +14,7 @@ use crate::use_cases::transaction::shared::{
 };
 
 use crate::context::account::{
-    AccountError, RecordingPreview, TradeOp, Transaction, TransactionType, WriteOffReason,
+    AccountError, RecordingPreview, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{Asset, AssetClass, AssetPrice};
 use crate::core::BACKEND;
@@ -22,12 +22,10 @@ use crate::core::BACKEND;
 use super::named_change::change_fields;
 pub use super::named_change::{Change, ChangeAsked, CorrectionFields};
 
-use super::named_refusal::{refusal_from_asset, refusal_from_open};
+use super::named_refusal::refusal_from_asset;
 pub(super) use super::named_refusal::{refusal_from_free_shares, refusal_from_split};
-use super::named_request::{
-    FreeShares, PriceAt, Recording, StockSplit, Target, Trade, TradeAmount,
-};
-use super::orchestrator::{HoldingTransactionUseCase, OpeningBalanceDraft, SplitSize};
+use super::named_request::{FreeShares, PriceAt, Recording, StockSplit};
+use super::orchestrator::{HoldingTransactionUseCase, SplitSize};
 use crate::use_cases::shared::name_lookup::NamedTarget;
 
 const MICRO: i64 = 1_000_000;
@@ -54,13 +52,6 @@ impl RecordedPrice {
             currency: asset.currency,
         }
     }
-}
-
-/// A recording of a quantity at a price or a cost: an opening balance, a purchase or a sale.
-enum OnHolding {
-    Open { target: Target, total_cost: i64 },
-    Buy(Trade),
-    Sell(Trade),
 }
 
 /// What the owner was shown of a transaction before answering its removal or change (AGT-081,
@@ -647,12 +638,6 @@ impl HoldingTransactionUseCase {
     /// date used when the recording gives none.
     pub async fn record_named(&self, command: Recording, today: Date) -> Result<Recorded, Refusal> {
         match command {
-            Recording::Open { target, total_cost } => {
-                self.record_on_holding(OnHolding::Open { target, total_cost }, today)
-                    .await
-            }
-            Recording::Buy(trade) => self.record_on_holding(OnHolding::Buy(trade), today).await,
-            Recording::Sell(trade) => self.record_on_holding(OnHolding::Sell(trade), today).await,
             Recording::Split(split) => self.record_split_named(split, today).await,
             Recording::FreeShares(free_shares) => {
                 self.record_free_shares_named(free_shares, today).await
@@ -669,62 +654,6 @@ impl HoldingTransactionUseCase {
         today: Date,
     ) -> Result<Previewed, Refusal> {
         match command {
-            Recording::Open { target, total_cost } => {
-                self.preview_found(
-                    &target.account,
-                    &target.asset,
-                    target.date,
-                    today,
-                    |found, date| async move {
-                        self.preview_opening(
-                            &found.account_id,
-                            found.asset_id.clone(),
-                            date,
-                            target.quantity,
-                            total_cost,
-                        )
-                        .await
-                        .map_err(|error| refusal_from_open(&error))
-                    },
-                )
-                .await
-            }
-            Recording::Buy(trade) => {
-                let (account, asset) = (trade.target.account.clone(), trade.target.asset.clone());
-                self.preview_found(
-                    &account,
-                    &asset,
-                    trade.target.date,
-                    today,
-                    |found, date| async move {
-                        self.preview_buy(
-                            &found.account_id,
-                            trade_op(&trade, found.asset_id.clone(), date),
-                        )
-                        .await
-                        .map_err(|error| refusal_from_account(&error))
-                    },
-                )
-                .await
-            }
-            Recording::Sell(trade) => {
-                let (account, asset) = (trade.target.account.clone(), trade.target.asset.clone());
-                self.preview_found(
-                    &account,
-                    &asset,
-                    trade.target.date,
-                    today,
-                    |found, date| async move {
-                        self.preview_sell(
-                            &found.account_id,
-                            trade_op(&trade, found.asset_id.clone(), date),
-                        )
-                        .await
-                        .map_err(|error| refusal_from_account(&error))
-                    },
-                )
-                .await
-            }
             Recording::Split(split) => {
                 let ratio = SplitSize::Ratio {
                     new: Some(split.new),
@@ -893,86 +822,6 @@ impl HoldingTransactionUseCase {
         .map_err(|error| refusal_from_free_shares(&error))
     }
 
-    async fn record_on_holding(
-        &self,
-        command: OnHolding,
-        today: Date,
-    ) -> Result<Recorded, Refusal> {
-        let target = match &command {
-            OnHolding::Open { target, .. } => target,
-            OnHolding::Buy(trade) | OnHolding::Sell(trade) => &trade.target,
-        };
-        let found = match self.find_by_name(&target.account, &target.asset).await {
-            Ok(found) => found,
-            Err(error) => return Err(refusal_from_lookup(&error)),
-        };
-        let date = target.date.unwrap_or(today);
-        // TRX-065 — the core says whether an opening balance calls for the warning.
-        let zero_cost = match &command {
-            OnHolding::Open { target, total_cost } => self
-                .validate_opening_balance_draft(&OpeningBalanceDraft {
-                    account_id: found.account_id.clone(),
-                    asset_id: found.asset_id.clone(),
-                    date: iso_text(date),
-                    quantity: target.quantity,
-                    total_cost: Some(*total_cost),
-                })
-                .is_ok_and(|preview| preview.zero_cost),
-            OnHolding::Buy(_) | OnHolding::Sell(_) => false,
-        };
-        let result = match command {
-            OnHolding::Open { target, total_cost } => self
-                .open_holding(
-                    &found.account_id,
-                    found.asset_id.clone(),
-                    date,
-                    target.quantity,
-                    total_cost,
-                )
-                .await
-                .map_err(|error| refusal_from_open(&error)),
-            OnHolding::Buy(trade) => {
-                let (unit_price, total) = split(&trade);
-                self.buy_holding(
-                    &found.account_id,
-                    found.asset_id.clone(),
-                    date,
-                    trade.target.quantity,
-                    unit_price,
-                    trade.rate,
-                    trade.fees,
-                    total,
-                    trade.note,
-                )
-                .await
-                .map_err(|error| refusal_from_account(&error))
-            }
-            OnHolding::Sell(trade) => {
-                let (unit_price, total) = split(&trade);
-                self.sell_holding(
-                    &found.account_id,
-                    found.asset_id.clone(),
-                    date,
-                    trade.target.quantity,
-                    unit_price,
-                    trade.rate,
-                    trade.fees,
-                    total,
-                    trade.note,
-                )
-                .await
-                .map_err(|error| refusal_from_account(&error))
-            }
-        };
-        result.map(|transaction| Recorded {
-            transaction: Box::new(transaction),
-            account_name: found.account_name,
-            currency: found.currency,
-            asset_reference: Some(found.asset_reference),
-            zero_cost,
-        })
-    }
-
     /// CLI-029 — records the price the owner typed for the asset named: it replaces a price
     /// already at that date, as in the window (MKT-025).
     pub async fn record_price_named(
@@ -1051,30 +900,6 @@ pub fn decimal_to_micro(text: &str) -> Option<i64> {
     let fraction: i64 = format!("{fraction:0<6}").parse().ok()?;
     let micros = whole.checked_mul(MICRO)?.checked_add(fraction)?;
     Some(if negative { -micros } else { micros })
-}
-
-/// A purchase or a sale as the account records it, at `date` on `asset_id`.
-fn trade_op(trade: &Trade, asset_id: String, date: Date) -> TradeOp {
-    let (unit_price, total_amount) = split(trade);
-    TradeOp {
-        asset_id,
-        date,
-        quantity: trade.target.quantity,
-        unit_price,
-        exchange_rate: trade.rate,
-        fees: trade.fees,
-        total_amount,
-        note: trade.note.clone(),
-    }
-}
-
-/// The unit price and the typed total the recording command takes: a total leaves the unit
-/// price to the core (TRX-060, SEL-050).
-fn split(trade: &Trade) -> (i64, Option<i64>) {
-    match trade.amount {
-        TradeAmount::Price(price) => (price, None),
-        TradeAmount::Total(total) => (0, Some(total)),
-    }
 }
 
 #[cfg(test)]
