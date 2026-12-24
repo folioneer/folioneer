@@ -6377,7 +6377,7 @@ export type PriceHistoryBackfillTask =
  */
 export type PriceMovementReport = { 
 /**
- * One entry per account, by account name ascending (PMV-030/033).
+ * One entry per account that moved or is incomplete, by account name ascending (PMV-030/033).
  */
 rows: PriceMovementRow[]; 
 /**
@@ -6415,12 +6415,17 @@ observed_from: string | null;
  */
 observed_to: string | null; 
 /**
+ * How many accounts have no entry: their value did not change and their reading is
+ * complete (PMV-030). The totals count them (PMV-040).
+ */
+unchanged_accounts: number; 
+/**
  * Whether any row's reading is incomplete (PMV-043).
  */
 incomplete: boolean }
 /**
- * PMV-030 — one account's share of the report. Present for every account,
- * including those that did not move and those holding no priced asset.
+ * PMV-030 — one account's share of the report: an account whose value moved, by any amount,
+ * or whose reading is incomplete.
  */
 export type PriceMovementRow = { 
 /**

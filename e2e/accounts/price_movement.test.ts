@@ -17,10 +17,12 @@
  *                 unupdated-prices modal (MKT-172) opens too. The report waits
  *                 for it: no report dialog while that modal is up, and the
  *                 report is not lost — it opens once the modal clears.
+ *   PMV-030     — an account that did not move and is complete is not listed:
+ *                 it is counted under the total.
  *   PMV-032/060 — an account whose only holding could never be priced is
  *                 marked incomplete; when that leaves nothing moved in the
  *                 whole portfolio the report states that plainly, together
- *                 with the incompleteness sentence, instead of an empty table.
+ *                 with the incompleteness sentence, above that account.
  *   PMV-061     — dismissing the dialog removes it and it does not return.
  *
  * Seed strategy (determinism):
@@ -30,7 +32,8 @@
  *   file's Global refresh runs; the report's rows are exactly what this file
  *   seeds.
  *
- *   One account holding one asset (reference ZZ-NOPE-PMV, no exchange set, so
+ *   An account that holds nothing, and one holding one asset (reference
+ *   ZZ-NOPE-PMV, no exchange set, so
  *   MKT-110 branch 2 uses the bare reference as the symbol — the same technique
  *   as account_details/manual_price_fill.test.ts). An E2E run's External
  *   provider answers "no data" for every symbol (src-tauri/src/extensions.rs),
@@ -82,6 +85,7 @@ const FETCH_COMPLETES_TIMEOUT = 35_000;
 
 describe("price_movement", () => {
   let accountId: string;
+  let idleAccountId: string;
   let assetId: string;
 
   // Seed shared prerequisites once via IPC — no UI interaction needed for
@@ -89,6 +93,8 @@ describe("price_movement", () => {
   before(async () => {
     const catId = await seedCategory("E2E Cat PMV");
     accountId = await seedAccount("E2E PMV Account");
+    // Holds nothing, so it neither moves nor is incomplete (PMV-030).
+    idleAccountId = await seedAccount("E2E PMV Idle");
 
     // The E2E provider has no data for any symbol (see file header).
     assetId = await seedAsset("E2E PMV Unresolvable Asset", catId, {
@@ -107,7 +113,7 @@ describe("price_movement", () => {
     await navigateToAccounts();
   });
 
-  it("PMV-010/013/018/032/060/061: Global refresh reports nothing moved, marks it incomplete, waits for the unpriced-prices modal, and dismisses for good", async () => {
+  it("PMV-010/013/018/030/032/060/061: Global refresh reports nothing moved, marks it incomplete, waits for the unpriced-prices modal, and dismisses for good", async () => {
     // -----------------------------------------------------------------------
     // Step 1 — Trigger the Global refresh (PMV-010/015: trigger="Manual").
     //   The button already exists on the accounts list header.
@@ -157,7 +163,7 @@ describe("price_movement", () => {
 
     // PMV-060 — nothing moved (the only holding never had a price, so both
     //   readings value it at its cost basis); PMV-032 — that account is incomplete, so the
-    //   report states both in one sentence rather than an empty/zeroed table.
+    //   report states both in one sentence.
     const dialogText = await dialog.getText();
     assert.ok(
       dialogText.includes("No account's value changed") &&
@@ -165,15 +171,15 @@ describe("price_movement", () => {
       `Report must state both that nothing moved and that a holding was incomplete (got: "${dialogText}")`,
     );
 
-    // No table is rendered in the nothing-moved state — the per-account row
-    // and total row must be absent (distinguishes this from the Moved state).
+    // PMV-030 — the incomplete account is listed under the sentence, with the total, though
+    // it did not move.
+    await $(`#price-movement-row-${accountId}`).waitForExist({ timeout: 5_000 });
+    await $("#price-movement-total").waitForExist({ timeout: 5_000 });
+    // The account that holds nothing is counted under the total, not listed.
+    await $("#price-movement-unmoved").waitForExist({ timeout: 5_000 });
     assert.ok(
-      !(await $(`#price-movement-row-${accountId}`).isExisting()),
-      "Nothing-moved state must not render a per-account row",
-    );
-    assert.ok(
-      !(await $("#price-movement-total").isExisting()),
-      "Nothing-moved state must not render a total row",
+      !(await $(`#price-movement-row-${idleAccountId}`).isExisting()),
+      "An unmoved, complete account must have no row",
     );
 
     // -----------------------------------------------------------------------

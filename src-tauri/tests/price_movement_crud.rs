@@ -429,6 +429,82 @@ async fn pmv_050_the_earlier_date_is_the_most_recent_among_the_holdings_in_scope
     assert_eq!(report.observed_from.as_deref(), Some("2026-09-10"));
 }
 
+/// PMV-S1 — an account whose price the owner types is not in the report when it did not move;
+/// the total counts it, and the report says one account was left out.
+#[tokio::test]
+async fn pmv_s1_an_account_that_did_not_move_is_counted_and_not_listed() {
+    let p = Portfolio::new().await;
+    let savings = p.account("Savings plan", "EUR").await;
+    let fund = p.stock("FUND", "EUR").await;
+    p.opened(&savings, &fund, "2024-01-02", 50, 5_000).await;
+    p.priced(&fund, "2026-01-05", 100.0).await;
+    let assets = &p.services.asset_service;
+    assets.block_price_refresh(&fund).await.expect("locked");
+    let broker = p.account("Broker", "EUR").await;
+    let stock = p.stock("ACM", "EUR").await;
+    p.opened(&broker, &stock, "2024-01-02", 5, 500).await;
+    p.priced(&stock, "2026-09-10", 100.0).await;
+
+    let report = refreshed(&p, &Arc::new(SideEffectEventBus::new())).await;
+    let report = report.expect("a report");
+
+    let listed: Vec<&str> = report.rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(listed, ["Broker"]);
+    assert_eq!(report.unchanged_accounts, 1);
+    assert_eq!(report.total_before, 5_500_000_000);
+    assert_eq!(report.total_after, 5_600_000_000);
+}
+
+/// PMV-S3 — an account in dollars whose shares kept their price is not in the report: the
+/// dollar's rise is no change of price (PMV-020).
+#[tokio::test]
+async fn pmv_s3_an_account_only_the_dollar_moved_is_not_listed() {
+    let p = Portfolio::new().await;
+    let broker = p.account("Broker US", "USD").await;
+    let stock = p.stock("ACM", "USD").await;
+    p.opened(&broker, &stock, "2024-01-02", 1, 100).await;
+    p.priced(&stock, "2026-09-10", 120.0).await;
+    let currencies = &p.services.currency_service;
+    for (date, rate) in [("2026-09-10", 900_000), ("2026-09-11", 950_000)] {
+        currencies
+            .record_currency_rate("USD".into(), "EUR".into(), date.into(), rate)
+            .await
+            .expect("rate");
+    }
+
+    let report = refreshed(&p, &Arc::new(SideEffectEventBus::new())).await;
+    let report = report.expect("a report");
+
+    assert!(report.rows.is_empty());
+    assert_eq!(report.unchanged_accounts, 1);
+    // PMV-050 — the dates are read of its holdings too, though it has no entry.
+    assert_eq!(report.observed_from.as_deref(), Some("2026-09-10"));
+    assert_eq!(report.observed_to.as_deref(), Some("2026-09-11"));
+}
+
+/// PMV-032 — an account that cannot be converted, or that holds what cannot be, is listed as
+/// incomplete though it did not move.
+#[tokio::test]
+async fn pmv_032_an_account_without_a_usable_rate_is_listed_as_incomplete() {
+    for (account_currency, asset_currency) in [("USD", "USD"), ("EUR", "USD")] {
+        let p = Portfolio::new().await;
+        let account = p.account("Broker", account_currency).await;
+        let stock = p.stock("ACM", asset_currency).await;
+        p.opened(&account, &stock, "2024-01-02", 1, 100).await;
+        p.priced(&stock, "2026-09-10", 120.0).await;
+
+        let report = refreshed(&p, &Arc::new(SideEffectEventBus::new())).await;
+        let report = report.expect("a report");
+
+        let case = format!("{account_currency}/{asset_currency}");
+        assert_eq!(report.rows.len(), 1, "{case}");
+        let row = &report.rows[0];
+        assert!(row.incomplete, "{case}");
+        assert_eq!(row.before, row.after, "{case}");
+        assert!(report.incomplete, "{case}");
+    }
+}
+
 /// PMV-014 — a rate that cannot be read, of an account to the reference currency or of a holding
 /// to its account's, gives no report; the refresh still records its prices.
 #[tokio::test]
@@ -446,11 +522,18 @@ async fn pmv_014_a_failed_rate_reading_gives_no_report_and_the_prices_are_kept()
 }
 
 /// PMV-014 — a portfolio that stops being readable once the refresh has started gives no report
-/// rather than one of a part of it: its accounts, their holdings, the assets held.
+/// rather than one of a part of it: its reference currency, its accounts, their holdings, the
+/// assets held, their prices.
 #[tokio::test]
 async fn pmv_014_an_unreadable_portfolio_gives_no_report() {
     let today = chrono::NaiveDate::from_ymd_opt(2026, 9, 11).expect("date");
-    for table in ["accounts", "holdings", "assets"] {
+    for table in [
+        "portfolio_settings",
+        "accounts",
+        "holdings",
+        "assets",
+        "asset_prices",
+    ] {
         let p = Portfolio::new().await;
         let account = p.account("Broker", "EUR").await;
         let stock = p.stock("ACM", "EUR").await;

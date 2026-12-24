@@ -15,7 +15,7 @@ use crate::use_cases::shared::valuation::convert_at_rate;
 /// The "before" reading plus everything `build_report` needs to compute the
 /// "after" reading without touching the database again (PMV-020/021/026).
 pub struct PriceMovementBaseline {
-    /// Every account in scope for the report (PMV-030) — one row per account.
+    /// Every account the report reads (PMV-030), with a row or not.
     pub accounts: Vec<Account>,
     /// Each account's active holdings, keyed by `account_id`, as they stood at
     /// refresh start — the SAME holdings feed both readings (PMV-020).
@@ -65,11 +65,12 @@ pub fn build_report(
     // replaced that very row (MKT-025).
     let mut after_prices = snapshot.prices.clone();
     let mut applied_dates: Vec<&str> = Vec::new();
-    // PMV-030 / PFL-050 — the later date reads the assets the report's accounts hold; a
+    // PMV-030 / PFL-050 — the later date reads the assets the report's accounts still hold; a
     // refresh also prices other profiles' assets (MKT-122), whose dates are not this report's.
     let held: HashSet<&str> = holdings_by_account
         .values()
         .flatten()
+        .filter(|holding| holding.is_active())
         .map(|holding| holding.asset_id.as_str())
         .collect();
     for (asset_id, fetched_price) in fetched {
@@ -95,6 +96,7 @@ pub fn build_report(
     accounts.sort_by(|left, right| left.name.cmp(&right.name));
 
     let mut rows = Vec::with_capacity(accounts.len());
+    let mut unchanged_accounts: u32 = 0;
     let mut total_before: i64 = 0;
     let mut total_after: i64 = 0;
     for account in accounts {
@@ -125,6 +127,12 @@ pub fn build_report(
             total_after = total_after.saturating_add(convert_at_rate(after, rate));
         }
 
+        // PMV-030 — any difference is a movement, one too small to show included; an unmoved
+        // account is listed only when its reading is incomplete.
+        if before == after && !incomplete {
+            unchanged_accounts = unchanged_accounts.saturating_add(1);
+            continue;
+        }
         rows.push(PriceMovementRow {
             account_id: account.id,
             name: account.name,
@@ -159,6 +167,7 @@ pub fn build_report(
         total_currency: reference_currency,
         observed_from,
         observed_to,
+        unchanged_accounts,
         incomplete,
     }
 }

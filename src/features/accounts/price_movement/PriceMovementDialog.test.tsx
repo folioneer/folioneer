@@ -39,6 +39,7 @@ const makeReport = (overrides: Partial<PriceMovementReport> = {}): PriceMovement
   total_movement_amount: 20_000_000,
   observed_from: "2026-09-09",
   observed_to: "2026-09-11",
+  unchanged_accounts: 0,
   incomplete: false,
   ...overrides,
 });
@@ -82,29 +83,20 @@ describe("PriceMovementDialog", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  // PMV-060 — nothing moved: a plain statement, no table.
-  it("shows a plain 'nothing moved' statement instead of a table when every account is unmoved", () => {
-    const report = makeReport({
-      rows: [
-        makeRow({
-          account_id: "acc-1",
-          before: 100_000_000,
-          after: 100_000_000,
-          movement_pct: null,
-          movement_amount: null,
-        }),
-      ],
-    });
+  // PMV-060 — nothing moved and every reading complete: the sentence alone.
+  it("shows the 'nothing moved' sentence alone when the report has no entry", () => {
+    const report = makeReport({ rows: [], unchanged_accounts: 3 });
 
     render(<PriceMovementDialog report={report} isOpen onDismiss={vi.fn()} />);
 
     expect(screen.getByText("pmv.nothing_moved")).toBeInTheDocument();
-    expect(screen.queryByTestId("price-movement-row-acc-1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("price-movement-total")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("price-movement-unmoved")).not.toBeInTheDocument();
   });
 
-  // PMV-060/PMV-032 — nothing moved, but also incomplete: state both, never
-  // mistaking "nothing moved" for "nothing was tried".
-  it("states incompleteness together with 'nothing moved' when the report is incomplete", () => {
+  // PMV-030/032/060 — nothing moved, but an account is incomplete: the sentence states both,
+  // and the account is listed under it with the total and the accounts left out.
+  it("lists the incomplete accounts under the sentence when nothing moved", () => {
     const report = makeReport({
       rows: [
         makeRow({
@@ -117,16 +109,43 @@ describe("PriceMovementDialog", () => {
         }),
       ],
       incomplete: true,
+      unchanged_accounts: 1,
     });
 
     render(<PriceMovementDialog report={report} isOpen onDismiss={vi.fn()} />);
 
     expect(screen.getByText("pmv.nothing_moved_incomplete")).toBeInTheDocument();
     expect(screen.queryByText("pmv.nothing_moved")).not.toBeInTheDocument();
+    const row = within(screen.getByTestId("price-movement-row-acc-1"));
+    expect(row.getByText("pmv.incomplete_marker")).toBeInTheDocument();
+    expect(screen.getByTestId("price-movement-total")).toBeInTheDocument();
+    expect(screen.getByTestId("price-movement-unmoved")).toBeInTheDocument();
   });
 
-  // PMV-030 — every account is listed, including one that did not move.
-  it("renders one row per account, including an unmoved one", () => {
+  // PMV-030/040 — the accounts left out are counted beside the total that includes them.
+  it("says how many accounts the total includes without listing them", () => {
+    render(
+      <PriceMovementDialog
+        report={makeReport({ unchanged_accounts: 5 })}
+        isOpen
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("price-movement-unmoved")).toHaveTextContent(
+      'pmv.unchanged_accounts {"count":5}',
+    );
+  });
+
+  // PMV-030 — nothing left out, nothing said.
+  it("says nothing of other accounts when every account is listed", () => {
+    render(<PriceMovementDialog report={makeReport()} isOpen onDismiss={vi.fn()} />);
+
+    expect(screen.queryByTestId("price-movement-unmoved")).not.toBeInTheDocument();
+  });
+
+  // PMV-030 — one row per entry of the report, an unmoved one included.
+  it("renders one row per entry, including an unmoved one", () => {
     const report = makeReport({
       rows: [
         makeRow({ account_id: "acc-1", name: "Main", before: 100_000_000, after: 120_000_000 }),
@@ -137,6 +156,7 @@ describe("PriceMovementDialog", () => {
           after: 50_000_000,
           movement_pct: null,
           movement_amount: null,
+          incomplete: true,
         }),
       ],
     });
@@ -159,6 +179,7 @@ describe("PriceMovementDialog", () => {
           after: 50_000_000,
           movement_pct: null,
           movement_amount: null,
+          incomplete: true,
         }),
       ],
     });
@@ -170,6 +191,23 @@ describe("PriceMovementDialog", () => {
     expect(row.getAllByText("—")).toHaveLength(2);
     expect(row.queryByText("0,00%")).not.toBeInTheDocument();
     expect(row.queryByText("+0,00 EUR")).not.toBeInTheDocument();
+  });
+
+  // PMV-S2 — a movement of less than a cent is shown as one, though both values read alike.
+  it("shows a movement too small for its amount to be read", () => {
+    const row = makeRow({
+      before: 400_000,
+      after: 403_333,
+      movement_amount: 3_333,
+      movement_pct: 833_250,
+    });
+
+    render(<PriceMovementDialog report={makeReport({ rows: [row] })} isOpen onDismiss={vi.fn()} />);
+
+    const shown = within(screen.getByTestId("price-movement-row-acc-1"));
+    expect(shown.getAllByText("0,40 EUR")).toHaveLength(2);
+    expect(shown.getByText("+0,00 EUR")).toBeInTheDocument();
+    expect(shown.getByText("+0,83%")).toBeInTheDocument();
   });
 
   // PMV-024 — a moved account carries its computed percentage.

@@ -150,9 +150,15 @@ impl PriceMovementCapture {
                         }
                     }
 
-                    if let Ok(Some(latest)) =
-                        self.asset_service.get_latest_price(&holding.asset_id).await
+                    let latest = match self.asset_service.get_latest_price(&holding.asset_id).await
                     {
+                        Ok(latest) => latest,
+                        Err(error) => {
+                            tracing::warn!(target: BACKEND, asset_id = %holding.asset_id, err = ?error, "price_movement: price load failed; no report (PMV-014)");
+                            return None;
+                        }
+                    };
+                    if let Some(latest) = latest {
                         // PMV-050 — the earlier observation date spans the assets this
                         // fetch is about to attempt, not every holding.
                         if scope_asset_ids.contains(&holding.asset_id) {

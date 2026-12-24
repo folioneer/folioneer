@@ -24,6 +24,7 @@ const makeReport = (overrides: Partial<PriceMovementReport> = {}): PriceMovement
   total_movement_amount: 100_000,
   observed_from: "2026-09-09",
   observed_to: "2026-09-11",
+  unchanged_accounts: 0,
   incomplete: false,
   ...overrides,
 });

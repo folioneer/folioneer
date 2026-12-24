@@ -217,8 +217,8 @@ No E2E screenshot yet: a removal without proceeds.
 
 ## price-movement-dialog
 
-- Mocks: none yet.
-- Rules: PMV-010 to PMV-053.
+- Mocks: #1333 `1333/` (what moved, and nothing moved with a partial account).
+- Rules: PMV-010 to PMV-061.
 
 ## unpriced-prices-modal
 

@@ -1,7 +1,7 @@
 # Contract — Asset
 
 > Domain: `asset`
-> Last updated by: market-price (MKT-103, MKT-190–214, MKT-230–232), financial-asset-transaction (TRX-064), asset (AST-030–040), profile (PFL-050), update (UPD-030)
+> Last updated by: market-price (MKT-103, MKT-190–214, MKT-230–232), financial-asset-transaction (TRX-064), asset (AST-030–040), profile (PFL-050), update (UPD-030), price-movement (PMV-030, PMV-040)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName", ...payload }` object. The FE matches on `code`. Per-command reachable codes are listed in the "Errors" column of each table below. Infrastructure failures surface as `{ code: "DatabaseError" }` (no payload; diagnostic chain preserved server-side via `tracing::error!`).
 >
@@ -292,9 +292,9 @@ enum FetchTrigger { Launch, Manual }
 // account-contract AccountSummary.total_global_value) — never a second valuation path. Produced only when `trigger == Manual`; carried in AssetPriceFetchCompleted.
 // Asset counts are NOT repeated here — the event's existing `ok` / `skipped` carry them.
 struct PriceMovementReport {
-    rows: Vec<PriceMovementRow>,          // one per account of the profile in use (PFL-050), by account name ascending (PMV-030/033)
-    total_before: i64,                    // the report's accounts' value before, reference-currency micros (PMV-040, PFL-050, GPF-011, ADR-001)
-    total_after: i64,                     // the report's accounts' value after, reference-currency micros (PMV-040, PFL-050)
+    rows: Vec<PriceMovementRow>,          // one per account that moved, by any amount, or is incomplete, by account name ascending (PMV-030/033)
+    total_before: i64,                    // the value before of every account of the profile in use, with a row or not, reference-currency micros (PMV-040, PFL-050, GPF-011, ADR-001)
+    total_after: i64,                     // their value after, reference-currency micros (PMV-040, PFL-050)
     total_currency: String,               // the reference currency both totals are in (PMV-040) — on the
                                           // wire rather than assumed, matching AccountPerformanceResponse.currency
     total_movement_pct: Option<i64>,      // micro-percent from the two totals (PMV-041); absent when the
@@ -309,11 +309,12 @@ struct PriceMovementReport {
                                           // Independent of observed_from: when nothing was priced before
                                           // (observed_from absent, PMV-052) a date this fetch produced is
                                           // still carried here.
+    unchanged_accounts: u32,              // accounts with no row: unmoved and complete (PMV-030); the totals count them
     incomplete: bool,                     // any row incomplete (PMV-043)
 }
 
-// PMV-030 — one account's share of the report. Present for every account of the profile in use (PFL-050), including those
-// that did not move and those holding no priced asset.
+// PMV-030 — one account's share of the report: an account of the profile in use (PFL-050) whose value moved, by any
+// amount, or whose reading is incomplete.
 struct PriceMovementRow {
     account_id: String,
     name: String,
@@ -409,6 +410,7 @@ struct AssetClassDefault {
 
 ## Changelog
 
+- 2026-12-24 — #1333, `price-movement` spec (PMV-030, PMV-040): `PriceMovementReport.rows` holds only the accounts that moved or are incomplete, and the new `unchanged_accounts` counts the others. No new command, type or error.
 - 2026-12-21 — #1201 (MKT-111, MKT-114, MKT-171, MKT-180): an asset with no symbol is in the fetch's scope: counted skipped, listed in `unpriced` and counted in `AssetPriceFetchProgress`, never asked of the provider; `NoFetchableHoldings` no longer counts it out. No signature changed.
 - 2026-12-21 — #1265: the price and rate use cases sit under `use_cases/market_data/`; the paths of their notes follow. No signature changed.
 - 2026-12-13 — #1031 (UPD-030): the public build belongs to the alpha; `distribution_channel` is `None` only for a build of no channel. No signature changed.

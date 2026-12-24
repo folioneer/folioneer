@@ -164,12 +164,12 @@ fn overlay_rejects_a_fetched_price_dated_before_the_baseline() {
     let report = build_report(baseline, &fetched, &HashSet::new());
 
     assert_eq!(
-        report.rows[0].after, 100_000_000,
+        report.total_after, 100_000_000,
         "a fetched price dated before the baseline must leave the after-reading unchanged"
     );
-    assert_eq!(
-        report.rows[0].movement_pct, None,
-        "the account did not move once the stale write is ignored (PMV-031)"
+    assert!(
+        report.rows.is_empty(),
+        "the account did not move once the stale write is ignored (PMV-030)"
     );
 }
 
@@ -324,7 +324,7 @@ fn after_reading_uses_the_rate_frozen_in_the_baseline_snapshot() {
 // once held must not mark the row incomplete — otherwise an account that sold out
 // of a delisted ticker carries the flag for good.
 #[test]
-fn a_closed_position_in_the_skip_set_does_not_mark_a_row_incomplete() {
+fn pmv_032_a_closed_position_in_the_skip_set_does_not_list_its_account() {
     let mut snapshot = empty_snapshot();
     snapshot.assets.insert(
         "asset-x".to_string(),
@@ -347,9 +347,10 @@ fn a_closed_position_in_the_skip_set_does_not_mark_a_row_incomplete() {
     let report = build_report(baseline, &HashMap::new(), &unpriced);
 
     assert!(
-        !report.rows[0].incomplete,
-        "a closed position must not mark the row incomplete (PMV-032 population)"
+        report.rows.is_empty(),
+        "a closed position must not mark the account incomplete (PMV-032 population)"
     );
+    assert_eq!(report.unchanged_accounts, 1);
 }
 
 // PMV-032 — an active holding in the MKT-171 skip set marks its row incomplete.
@@ -423,7 +424,7 @@ fn unconvertible_account_contributes_zero_to_totals_but_keeps_its_own_row_value_
 // (MKT-151) never appear in the skip set, so a row holding only those never
 // marks incomplete — their stale price is the point of the exclusion.
 #[test]
-fn system_cash_and_locked_holdings_never_mark_a_row_incomplete() {
+fn pmv_032_system_cash_and_locked_holdings_do_not_list_their_account() {
     let mut snapshot = empty_snapshot();
     snapshot.assets.insert(
         "system-cash-eur".to_string(),
@@ -460,7 +461,8 @@ fn system_cash_and_locked_holdings_never_mark_a_row_incomplete() {
 
     let report = build_report(baseline, &HashMap::new(), &unpriced);
 
-    assert!(!report.rows[0].incomplete);
+    assert!(report.rows.is_empty());
+    assert_eq!(report.unchanged_accounts, 1);
 }
 
 // PMV-043 — the report is incomplete when at least one row is.
@@ -494,7 +496,7 @@ fn report_incomplete_is_false_when_no_row_is_incomplete() {
         accounts: vec![account("acc-1", "Alpha", "EUR")],
         holdings_by_account: HashMap::from([("acc-1".to_string(), vec![])]),
         snapshot: empty_snapshot(),
-        before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
+        before_by_account: HashMap::from([("acc-1".to_string(), 100)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
         reference_currency: "EUR".to_string(),
@@ -502,6 +504,7 @@ fn report_incomplete_is_false_when_no_row_is_incomplete() {
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
 
+    assert_eq!(report.rows.len(), 1);
     assert!(!report.incomplete);
 }
 
@@ -517,10 +520,13 @@ fn movement_pct_is_none_when_before_is_not_positive() {
             account("acc-2", "Negative", "EUR"),
         ],
         holdings_by_account: HashMap::from([
-            ("acc-1".to_string(), vec![]),
+            (
+                "acc-1".to_string(),
+                vec![holding("system-cash-eur", 50_000_000)],
+            ),
             ("acc-2".to_string(), vec![]),
         ]),
-        snapshot: empty_snapshot(),
+        snapshot: cash_snapshot(),
         before_by_account: HashMap::from([("acc-1".to_string(), 0), ("acc-2".to_string(), -100)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
@@ -529,6 +535,7 @@ fn movement_pct_is_none_when_before_is_not_positive() {
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
 
+    assert_eq!(report.rows.len(), 2);
     for row in &report.rows {
         assert_eq!(
             row.movement_pct, None,
@@ -571,8 +578,10 @@ fn movement_pct_is_none_when_unmoved_but_positive() {
         rate_missing_accounts: HashSet::new(),
         reference_currency: "EUR".to_string(),
     };
-    // Nothing fetched for asset-1 this refresh — the after-reading stays at the baseline price.
-    let report = build_report(baseline, &HashMap::new(), &HashSet::new());
+    // The refresh could not price asset-1: the after-reading stays at the baseline price, and
+    // the account is listed because it is incomplete (PMV-030).
+    let unpriced = HashSet::from(["asset-1".to_string()]);
+    let report = build_report(baseline, &HashMap::new(), &unpriced);
 
     assert_eq!(report.rows[0].before, 100_000_000);
     assert_eq!(report.rows[0].after, 100_000_000);
@@ -692,7 +701,8 @@ fn movement_amount_is_absent_for_an_unmoved_entry_and_an_unmoved_total() {
             ("acc-3".to_string(), 100_000_000),
         ]),
         observed_from: None,
-        rate_missing_accounts: HashSet::new(),
+        // Listed without having moved: a holding of it could not be converted (PMV-030).
+        rate_missing_accounts: HashSet::from(["acc-3".to_string()]),
         reference_currency: "EUR".to_string(),
     };
 
@@ -707,10 +717,98 @@ fn movement_amount_is_absent_for_an_unmoved_entry_and_an_unmoved_total() {
 
 // ── PMV-030 / PMV-033 / PMV-034 — population, order, currency ──────────
 
-// PMV-030/033 — every account gets exactly one row, ordered by name
-// ascending regardless of input order.
+// PMV-030 — an account that moved is listed, by a third of a cent too, and so is an
+// incomplete one that did not move; the others are only counted, their values in the totals.
 #[test]
-fn rows_cover_every_account_sorted_by_name_ascending() {
+fn pmv_030_only_the_accounts_that_moved_or_are_incomplete_are_listed() {
+    let cash = |quantity| vec![holding("system-cash-eur", quantity)];
+    let baseline = PriceMovementBaseline {
+        accounts: vec![
+            account("acc-1", "Broker", "EUR"),
+            account("acc-2", "Euro fund", "EUR"),
+            account("acc-3", "Old broker", "EUR"),
+            account("acc-4", "Partial", "EUR"),
+            account("acc-5", "Wallet", "EUR"),
+        ],
+        holdings_by_account: HashMap::from([
+            ("acc-1".to_string(), cash(120_000_000)),
+            ("acc-2".to_string(), cash(500_000_000)),
+            ("acc-3".to_string(), vec![]),
+            ("acc-4".to_string(), cash(30_000_000)),
+            ("acc-5".to_string(), cash(403_333)),
+        ]),
+        snapshot: cash_snapshot(),
+        before_by_account: HashMap::from([
+            ("acc-1".to_string(), 100_000_000),
+            ("acc-2".to_string(), 500_000_000),
+            ("acc-3".to_string(), 0),
+            ("acc-4".to_string(), 30_000_000),
+            ("acc-5".to_string(), 400_000),
+        ]),
+        observed_from: None,
+        rate_missing_accounts: HashSet::from(["acc-4".to_string()]),
+        reference_currency: "EUR".to_string(),
+    };
+
+    let report = build_report(baseline, &HashMap::new(), &HashSet::new());
+
+    let listed: Vec<(&str, Option<i64>)> = report
+        .rows
+        .iter()
+        .map(|row| (row.name.as_str(), row.movement_amount))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("Broker", Some(20_000_000)),
+            ("Partial", None),
+            ("Wallet", Some(3_333)),
+        ]
+    );
+    assert_eq!(report.unchanged_accounts, 2);
+    // PMV-040 — the totals count the accounts left out.
+    assert_eq!(report.total_before, 630_400_000);
+    assert_eq!(report.total_after, 650_403_333);
+}
+
+// PMV-S2 — a movement of a third of a cent lists its account, with its amount and its
+// proportion.
+#[test]
+fn pmv_s2_a_movement_of_less_than_a_cent_is_listed() {
+    let mut snapshot = cash_snapshot();
+    snapshot.assets.insert(
+        "coin".to_string(),
+        AssetValuationFacts {
+            currency: "EUR".to_string(),
+            class: AssetClass::DigitalAsset,
+        },
+    );
+    snapshot
+        .prices
+        .insert("coin".to_string(), price("coin", "2026-09-10", 40_000_000));
+    let baseline = PriceMovementBaseline {
+        accounts: vec![account("acc-1", "Wallet", "EUR")],
+        holdings_by_account: HashMap::from([("acc-1".to_string(), vec![holding("coin", 10_000)])]),
+        snapshot,
+        before_by_account: HashMap::from([("acc-1".to_string(), 400_000)]),
+        observed_from: Some("2026-09-10".to_string()),
+        rate_missing_accounts: HashSet::new(),
+        reference_currency: "EUR".to_string(),
+    };
+    let fetched = HashMap::from([("coin".to_string(), price("coin", "2026-09-11", 40_333_300))]);
+
+    let report = build_report(baseline, &fetched, &HashSet::new());
+
+    assert_eq!(report.rows.len(), 1);
+    assert_eq!(report.rows[0].before, 400_000);
+    assert_eq!(report.rows[0].after, 403_333);
+    assert_eq!(report.rows[0].movement_amount, Some(3_333));
+    assert_eq!(report.rows[0].movement_pct, Some(833_250), "+0.83 %");
+}
+
+// PMV-033 — the rows are ordered by name ascending regardless of input order.
+#[test]
+fn pmv_033_rows_are_sorted_by_name_ascending() {
     let baseline = PriceMovementBaseline {
         accounts: vec![
             account("acc-z", "Zeta", "EUR"),
@@ -725,7 +823,7 @@ fn rows_cover_every_account_sorted_by_name_ascending() {
         snapshot: empty_snapshot(),
         before_by_account: HashMap::from([
             ("acc-z".to_string(), 10),
-            ("acc-a".to_string(), 0),
+            ("acc-a".to_string(), 30),
             ("acc-m".to_string(), 20),
         ]),
         observed_from: None,
@@ -735,11 +833,6 @@ fn rows_cover_every_account_sorted_by_name_ascending() {
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
 
-    assert_eq!(
-        report.rows.len(),
-        3,
-        "every account gets one row, including price-free ones"
-    );
     let names: Vec<&str> = report.rows.iter().map(|r| r.name.as_str()).collect();
     assert_eq!(names, vec!["Alpha", "Mid", "Zeta"]);
 }
@@ -954,6 +1047,29 @@ fn a_price_of_an_asset_the_report_does_not_hold_gives_no_later_date() {
     assert_eq!(report.observed_to, None);
 }
 
+// PMV-050 — the dates are read of the active holdings: a refreshed asset the account has sold
+// out of gives no later date.
+#[test]
+fn pmv_050_a_closed_position_gives_no_later_date() {
+    let baseline = PriceMovementBaseline {
+        accounts: vec![account("acc-1", "Alpha", "EUR")],
+        holdings_by_account: HashMap::from([("acc-1".to_string(), vec![holding("asset-1", 0)])]),
+        snapshot: empty_snapshot(),
+        before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
+        observed_from: Some("2026-09-05".to_string()),
+        rate_missing_accounts: HashSet::new(),
+        reference_currency: "EUR".to_string(),
+    };
+    let fetched = HashMap::from([(
+        "asset-1".to_string(),
+        price("asset-1", "2026-09-11", 100_000_000),
+    )]);
+
+    let report = build_report(baseline, &fetched, &HashSet::new());
+
+    assert_eq!(report.observed_to, None);
+}
+
 // PMV-050 — both dates present when the fetch produced a date strictly
 // later than what the portfolio carried before.
 #[test]
@@ -1004,7 +1120,10 @@ fn observed_to_is_absent_when_the_fetch_produced_no_later_date() {
     );
     let baseline = PriceMovementBaseline {
         accounts: vec![account("acc-1", "Alpha", "EUR")],
-        holdings_by_account: HashMap::from([("acc-1".to_string(), vec![])]),
+        holdings_by_account: HashMap::from([(
+            "acc-1".to_string(),
+            vec![holding("asset-1", 1_000_000)],
+        )]),
         snapshot,
         // The portfolio's newest baseline observation is 2026-09-10 (from a
         // different asset than the one fetched below).
