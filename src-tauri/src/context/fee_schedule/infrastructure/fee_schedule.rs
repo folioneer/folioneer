@@ -115,23 +115,6 @@ impl FeeScheduleRepository for SqliteFeeScheduleRepository {
         rows.into_iter().map(FeeSchedule::try_from).collect()
     }
 
-    async fn get_by_account(&self, account_id: &str) -> Result<Vec<FeeSchedule>> {
-        let rows = sqlx::query_as!(
-            FeeScheduleRow,
-            r#"SELECT s.id, s.account_id, s.asset_id, s.annual_rate_micros, s.frequency,
-                      s.start_date AS "start_date: StoredDate", s.end_date AS "end_date: StoredDate", s.active,
-                      p.last_applied_period AS "last_applied_period?: StoredDate"
-               FROM fee_schedules s
-               LEFT JOIN fee_catch_up_positions p ON p.account_id = s.account_id AND p.asset_id = s.asset_id
-               WHERE s.account_id = ?"#,
-            account_id
-        )
-        .fetch_all(&self.pool)
-        .await
-        .context("get_by_account fee schedules")?;
-        rows.into_iter().map(FeeSchedule::try_from).collect()
-    }
-
     async fn insert(&self, schedule: &FeeSchedule) -> Result<()> {
         let frequency = schedule.frequency.to_string();
         let active = schedule.active as i64;
@@ -276,8 +259,10 @@ mod tests {
             .unwrap();
         unit.commit().await.unwrap();
 
-        let left = repo.get_by_account("acc-1").await.unwrap();
-        assert!(left.is_empty(), "{left:?}");
-        assert_eq!(repo.get_by_account("acc-2").await.unwrap().len(), 1);
+        let left = sqlx::query_scalar!("SELECT account_id FROM fee_schedules")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, ["acc-2"]);
     }
 }

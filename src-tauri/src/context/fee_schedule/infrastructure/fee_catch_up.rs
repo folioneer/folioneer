@@ -64,37 +64,6 @@ async fn upsert_position<'e>(
 
 #[async_trait]
 impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
-    async fn get_by_account_asset(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-    ) -> Result<Option<FeeCatchUpPosition>> {
-        let row = sqlx::query_as!(
-            FeeCatchUpPositionRow,
-            r#"SELECT account_id, asset_id, last_applied_period
-               FROM fee_catch_up_positions WHERE account_id = ? AND asset_id = ?"#,
-            account_id,
-            asset_id
-        )
-        .fetch_optional(&self.pool)
-        .await
-        .context("get_by_account_asset fee catch-up position")?;
-        row.map(FeeCatchUpPosition::try_from).transpose()
-    }
-
-    async fn get_by_account(&self, account_id: &str) -> Result<Vec<FeeCatchUpPosition>> {
-        let rows = sqlx::query_as!(
-            FeeCatchUpPositionRow,
-            r#"SELECT account_id, asset_id, last_applied_period
-               FROM fee_catch_up_positions WHERE account_id = ?"#,
-            account_id
-        )
-        .fetch_all(&self.pool)
-        .await
-        .context("get_by_account fee catch-up positions")?;
-        rows.into_iter().map(FeeCatchUpPosition::try_from).collect()
-    }
-
     async fn upsert(&self, incoming: FeeCatchUpPosition) -> Result<FeeCatchUpPosition> {
         // FEE-049 — in a transaction of its own: the statement returns its row, and on the
         // pool a commit failing after that row would go unseen.
@@ -110,18 +79,6 @@ impl FeeCatchUpRepository for SqliteFeeCatchUpRepository {
 
     async fn upsert_in(&self, unit: &mut UnitOfWork, incoming: FeeCatchUpPosition) -> Result<()> {
         upsert_position(unit.connection(), &incoming).await?;
-        Ok(())
-    }
-
-    async fn delete_by_account_asset(&self, account_id: &str, asset_id: &str) -> Result<()> {
-        sqlx::query!(
-            "DELETE FROM fee_catch_up_positions WHERE account_id = ? AND asset_id = ?",
-            account_id,
-            asset_id
-        )
-        .execute(&self.pool)
-        .await
-        .context("delete fee catch-up position")?;
         Ok(())
     }
 
@@ -188,23 +145,35 @@ mod tests {
         }
     }
 
-    // FEE-043 — upsert persists a first catch-up position, read back by (account, asset).
+    /// The positions stored.
+    async fn stored(pool: &Pool<Sqlite>) -> Vec<FeeCatchUpPosition> {
+        sqlx::query_as!(
+            FeeCatchUpPositionRow,
+            "SELECT account_id, asset_id, last_applied_period FROM fee_catch_up_positions"
+        )
+        .fetch_all(pool)
+        .await
+        .expect("stored positions")
+        .into_iter()
+        .map(|row| row.try_into().expect("a stored position"))
+        .collect()
+    }
+
+    // FEE-043 — upsert persists a first catch-up position.
     #[tokio::test]
     async fn upsert_persists_first_catch_up_position() {
         let pool = setup_pool().await;
         seed_account_and_asset(&pool, "acc-1", "asset-1").await;
-        let repo = SqliteFeeCatchUpRepository::new(pool);
+        let repo = SqliteFeeCatchUpRepository::new(pool.clone());
 
         repo.upsert(position("acc-1", "asset-1", "2026-07-31"))
             .await
             .unwrap();
 
-        let stored = repo
-            .get_by_account_asset("acc-1", "asset-1")
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(stored.last_applied_period, day("2026-07-31"));
+        assert_eq!(
+            stored(&pool).await,
+            [position("acc-1", "asset-1", "2026-07-31")]
+        );
     }
 
     // FEE-049 — a cursor whose commit fails is an error, never reported as saved.
@@ -226,7 +195,7 @@ mod tests {
             .await;
 
         assert!(saved.is_err(), "{saved:?}");
-        assert!(repo.get_by_account("acc-1").await.unwrap().is_empty());
+        assert!(stored(&pool).await.is_empty());
     }
 
     // ACC-006A — every catch-up position of the account, and no other's, is removed inside
@@ -253,9 +222,10 @@ mod tests {
             .unwrap();
         unit.commit().await.unwrap();
 
-        let left = repo.get_by_account("acc-1").await.unwrap();
-        assert!(left.is_empty(), "{left:?}");
-        assert_eq!(repo.get_by_account("acc-2").await.unwrap().len(), 1);
+        assert_eq!(
+            stored(&pool).await,
+            [position("acc-2", "asset-2", "2026-07-31")]
+        );
     }
 
     // FEE-043 — an OLDER incoming period never moves the stored cursor backwards.
@@ -263,7 +233,7 @@ mod tests {
     async fn upsert_never_moves_backwards() {
         let pool = setup_pool().await;
         seed_account_and_asset(&pool, "acc-1", "asset-1").await;
-        let repo = SqliteFeeCatchUpRepository::new(pool);
+        let repo = SqliteFeeCatchUpRepository::new(pool.clone());
 
         repo.upsert(position("acc-1", "asset-1", "2026-08-31"))
             .await
@@ -273,14 +243,9 @@ mod tests {
             .await
             .unwrap();
 
-        let stored = repo
-            .get_by_account_asset("acc-1", "asset-1")
-            .await
-            .unwrap()
-            .unwrap();
         assert_eq!(
-            stored.last_applied_period,
-            day("2026-08-31"),
+            stored(&pool).await,
+            [position("acc-1", "asset-1", "2026-08-31")],
             "FEE-043: the later of stored and incoming prevails"
         );
     }
@@ -290,7 +255,7 @@ mod tests {
     async fn upsert_advances_on_newer_incoming() {
         let pool = setup_pool().await;
         seed_account_and_asset(&pool, "acc-1", "asset-1").await;
-        let repo = SqliteFeeCatchUpRepository::new(pool);
+        let repo = SqliteFeeCatchUpRepository::new(pool.clone());
 
         repo.upsert(position("acc-1", "asset-1", "2026-07-31"))
             .await
@@ -299,25 +264,9 @@ mod tests {
             .await
             .unwrap();
 
-        let stored = repo
-            .get_by_account_asset("acc-1", "asset-1")
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(stored.last_applied_period, day("2026-08-31"));
-    }
-
-    // get_by_account_asset — None when generation has never run for this holding.
-    #[tokio::test]
-    async fn get_by_account_asset_none_when_absent() {
-        let pool = setup_pool().await;
-        seed_account_and_asset(&pool, "acc-1", "asset-1").await;
-        let repo = SqliteFeeCatchUpRepository::new(pool);
-
-        assert!(repo
-            .get_by_account_asset("acc-1", "asset-1")
-            .await
-            .unwrap()
-            .is_none());
+        assert_eq!(
+            stored(&pool).await,
+            [position("acc-1", "asset-1", "2026-08-31")]
+        );
     }
 }
