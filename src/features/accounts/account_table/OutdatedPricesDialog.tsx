@@ -50,7 +50,9 @@ export function OutdatedPricesDialog({
               <th scope="col" className="py-2 pl-4 text-right font-medium">
                 {t("mkt.outdated.column_last_price")}
               </th>
-              <td className="w-8" />
+              <th scope="col" className="w-8">
+                <span className="sr-only">{t("account.column_actions")}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
