@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useAssetCreationRequest } from "@/lib/assetCreationRequest";
 import { logger } from "@/lib/logger";
-import { formatQuantity, microToFormattedPrice } from "@/lib/microUnits";
+import { formatQuantity } from "@/lib/microUnits";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
 import { CheckboxField } from "@/ui/components/field/CheckboxField";
@@ -17,6 +17,7 @@ import {
   shareExchangeSummary,
   shareExchangeValueHint,
 } from "../shared/presenter";
+import { ShareExchangeHolding } from "./ShareExchangeHolding";
 import { useReceivableAssets } from "./useReceivableAssets";
 import {
   type ReceivableAsset,
@@ -192,16 +193,7 @@ export function ShareExchangeModal({
       maxWidth="max-w-2xl"
     >
       <form id="share-exchange-form" onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <p id="share-exchange-holding" className="text-sm text-m3-on-surface">
-          {t("write_off.asset_label")} <span className="font-semibold">{target.assetName}</span>
-          {" · "}
-          {t("transfer.holding_line", {
-            quantity: held,
-            reference: target.assetReference,
-            price: microToFormattedPrice(target.averagePriceMicro),
-            account: target.accountName,
-          })}
-        </p>
+        <ShareExchangeHolding target={target} heldQuantity={heldQuantity} />
 
         {/* #524 — what the company did: an exchange, or a spin-off keeping the original. */}
         <fieldset className="flex flex-col gap-2">

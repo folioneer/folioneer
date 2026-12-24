@@ -18,7 +18,6 @@ import {
   priceHistoryBackfillOutcomeToMessage,
   priceRefreshBlockedErrorToI18n,
   selectPerformanceCell,
-  shareExchangeAveragePriceMicro,
   shareExchangeSummary,
   shareExchangeValueHint,
   toAccountSummary,
@@ -1052,13 +1051,6 @@ describe("share exchange form messages (#521)", () => {
       "EUR",
     );
     expect(plain.map((l) => l.key)).toEqual(["share_exchange.summary_moved_nothing_realized"]);
-  });
-
-  // SHX-030 — the correction's average price: the cost given up over the quantity given up.
-  it("gives an exchange's average price as its form shows it", () => {
-    expect(
-      shareExchangeAveragePriceMicro({ ...view, cost_given: 5_000_000_000, quantity_given: "100" }),
-    ).toBe(50_000_000);
   });
 
   // #524 — a spin-off's summary: what is received, at the cost moved; nothing realized.
