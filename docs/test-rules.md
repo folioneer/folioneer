@@ -14,9 +14,9 @@
 Run checks before committing:
 
 ```bash
-npm run test                   # Frontend (Vitest)
-cargo test --manifest-path src-tauri/Cargo.toml   # Backend (Rust)
-<your-check-command>           # Full check: lint + type-check + tests
+just test       # Frontend (Vitest)
+just test-rust  # Backend (Rust)
+just harness    # CI's checks on the layers touched, but coverage and E2E
 ```
 
 ### What gets no test, in any layer
@@ -302,16 +302,14 @@ async fn an_asset_still_held_is_not_archived() {
 
 **Purpose:** Validate UI flows end-to-end against an ephemeral database (per B36).
 
-See [`e2e-rules.md`](e2e-rules.md) for the full rule set (E1–E10) — selector discipline, React controlled-input helpers, locale-formatted date pickers, deterministic test values.
+See [`e2e-rules.md`](e2e-rules.md) for the full rule set (E1–E11) — selector discipline, React controlled-input helpers, locale-formatted date pickers, deterministic test values.
 
 ---
 
 ### Running backend tests
 
 ```bash
-cd src-tauri
-cargo test                     # All tests
-cargo test {filter}            # Filter by name
-cargo test -- --nocapture      # Show println! output
-RUST_BACKTRACE=1 cargo test    # With backtraces
+just test-rust {filter}            # Filter by name
+just test-rust -- --nocapture      # Show println! output
+RUST_BACKTRACE=1 just test-rust    # With backtraces
 ```

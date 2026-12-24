@@ -56,8 +56,8 @@
  *     dialog renders it → dismiss discards it for good.
  *   A single scenario that traverses this full path covers the critical
  *   integration points without duplicating the existing Vitest-level coverage
- *   of the PMV rules (18 dialog-rendering tests, 8 hook tests, 5 manager
- *   wiring tests) or the Rust resolution matrix (1263 lib tests).
+ *   of the PMV rules (the dialog, its hook, the manager's wiring) or the
+ *   Rust tests of the report.
  */
 
 import assert from "node:assert";

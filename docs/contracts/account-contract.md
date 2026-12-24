@@ -7,7 +7,7 @@
 >
 > Rust-internal type organization (per-BC enums, use-case composites, serde tagging) is out of scope for this contract — it documents the BE↔FE frontier, not Rust internals.
 >
-> **A figure computed past the limit (TRX-020)**: a command that writes an account's transactions, or replays them under another cost basis method (`set_account_cost_basis_method`), is refused with `AmountOutOfRange` (a realized P&L, a cost moved, a holding's realized total) or `UnitPriceOutOfRange` (a unit cost, an average price) when its replay would compute one past a trillion, whatever its row lists; nothing is written. So is the `preview_*` command of such a write, but `preview_management_fee`: it answers the removal alone (FEE-029).
+> **A figure computed past the limit (TRX-020)**: a command that writes an account's transactions, or replays them under another cost basis method (`set_account_cost_basis_method`), is refused with `AmountOutOfRange` (a realized P&L, a cost moved, a holding's realized total) or `UnitPriceOutOfRange` (a unit cost, an average price) when its replay would compute one past a trillion, whatever its row lists; nothing is written. So is the `preview_*` command of such a write, but `preview_management_fee`, which answers the removal alone (FEE-029), and `preview_free_shares_fraction` and `preview_split_fraction` sent without a fraction, which answer `None` and check nothing.
 
 ---
 
@@ -64,9 +64,9 @@
 > `get_account_summaries` is implemented in `use_cases/portfolio/account_summary/` — it reads from both the
 > account and asset BCs (price lookups for each account's holdings) but mutates neither.
 
-| Command                 | Args                     | Return             | Errors                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------- | ------------------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `get_account_summaries` | `holder: Option<String>` | `AccountSummaries` | `DatabaseError`; a holding whose price lookup fails counts as one with no recorded price, at its cost basis (MKT-031, PRF-022A); the accounts of the profile in use and their total (PFL-050) _(with a holder, trimmed, only its accounts, the total and `holders` staying every account's, ACC-051A; a blank one reads every account)_ |
+| Command                 | Args                     | Return             | Errors                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------- | ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_account_summaries` | `holder: Option<String>` | `AccountSummaries` | `DatabaseError`; a holding whose price lookup fails counts as one with no recorded price, at its cost basis (MKT-031, PRF-022A); the accounts of the profile in use and their total (PFL-050) _(with a holder, trimmed, only its accounts, the total, `holders` and `outdated_prices` staying every account's, ACC-051A, MKT-209; a blank one reads every account)_ |
 
 ### Account Performance
 
@@ -1066,6 +1066,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-24 — #1371 (FEE-029, MKT-209): the notes name the fraction previews sent without a fraction and `outdated_prices`. No command, signature or code changed.
 - 2026-12-24 — #1335 (MKT-209, AGT-040): `AccountSummaries` gains `outdated_prices` (`OutdatedHoldingPrice`), the holdings the total counts as having an outdated price. No command changed.
 - 2026-12-24 — #1328 (AGT-072, ACC-061B, TRX-020): the `preview_*` commands but `preview_management_fee` are refused as their write is when it would change the cost of a transfer into an archived account, and for a figure computed past the limit. No signature changed.
 - 2026-12-24 — #1264: the performance use cases sit under `use_cases/performance/`; the paths of their notes follow. No signature changed.

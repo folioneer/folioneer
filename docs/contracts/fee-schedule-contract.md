@@ -1,7 +1,7 @@
 # Contract — Fee schedule
 
 > Domain: `fee_schedule`
-> Last updated by: `management-fee-deduction` spec (FEE-030 to FEE-036, FEE-060 to FEE-062, FEE-064, FEE-077, FEE-079)
+> Last updated by: `management-fee-deduction` spec (FEE-030 to FEE-036, FEE-060 to FEE-062, FEE-064, FEE-077, FEE-079), `account` spec (ACC-061), `profile` spec (PFL-051B)
 
 > **Error model on the wire**: each command's error serializes as a flat `{ code: "VariantName", ...payload }` object. The FE matches on `code`.
 
@@ -105,4 +105,5 @@ struct UpdateFeeScheduleDTO {
 
 ## Changelog
 
+- 2026-12-24 — #1371 (ACC-061, PFL-051B): the `account` and `profile` specs named among the sources. No command, signature or code changed.
 - 2026-12-23 — #1351: added, from the `account` contract. No command, signature or code changed.

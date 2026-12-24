@@ -36,7 +36,8 @@ use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds 
                      market_data/ holds the price and rate fetches, backfills and readings, and shared/
                      (price movement, fetch scope, the chosen External provider, the fetch log and failures);
                      portfolio/ holds the accounts, assets and profiles created, chosen, read, archived and
-                     deleted, the first steps, and shared/ (the account summaries);
+                     deleted, the first steps, and shared/ (the account summaries,
+                     the outdated prices);
                      performance/ holds the performance of an account and of the whole portfolio;
                      files/ holds the account import (which finds the rows the account already holds), the data export, the backup and its restore
 use_cases/shared/    what use cases share (Global Value, the cross-account performance, the entry by name and its lookup)
