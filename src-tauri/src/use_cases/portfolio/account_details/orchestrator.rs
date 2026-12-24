@@ -164,7 +164,7 @@ pub struct ClosedHoldingDetail {
     pub realized_pnl: i64,
     /// Total dividends received over the life of this position (micro-units, DIV-073).
     pub dividends_received: i64,
-    /// ISO date of the most recent sell for this position ("YYYY-MM-DD", ACD-043).
+    /// The date the position closed on ("YYYY-MM-DD", ACD-043, ACD-043A).
     #[specta(type = String)]
     pub last_sold_date: Date,
 }

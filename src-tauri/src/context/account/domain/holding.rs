@@ -25,7 +25,8 @@ pub struct Holding {
     pub average_price: i64,
     /// Cumulative realized P&L from all sell transactions (micro-units, ACD-045).
     pub total_realized_pnl: i64,
-    /// ISO date of the most recent sell transaction, if any (ACD-043).
+    /// The date of the most recent sale, or of the transfer, exchange or management fee that
+    /// left nothing held, if any (ACD-043, ACD-043A).
     #[specta(type = Option<String>)]
     pub last_sold_date: Option<Date>,
 }
@@ -71,7 +72,7 @@ pub struct StockSplitPosition {
 }
 
 /// Full point-in-time reconstruction of a holding as of a date: quantity, VWAP
-/// cost basis, cumulative realized P&L, and the most recent sell date. Backs the
+/// cost basis, cumulative realized P&L, and the closing date. Backs the
 /// account-details "as of a past date" view, which needs the realized-P&L and
 /// last-sold figures the lighter [`HoldingSnapshot`] omits. Fields are i64 fixed-point
 /// (ADR-001, TRX-024). Crate-internal: never crosses the wire.
@@ -83,7 +84,7 @@ pub(crate) struct HoldingAsOfReconstruction {
     pub average_price: i64,
     /// Cumulative realized P&L from sells dated on or before the queried date.
     pub total_realized_pnl: i64,
-    /// ISO date of the most recent sell on or before the queried date, if any.
+    /// The same date as a holding's, over the transactions up to the queried date.
     pub last_sold_date: Option<Date>,
 }
 

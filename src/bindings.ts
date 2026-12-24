@@ -3620,7 +3620,7 @@ realized_pnl: number;
  */
 dividends_received: number; 
 /**
- * ISO date of the most recent sell for this position ("YYYY-MM-DD", ACD-043).
+ * The date the position closed on ("YYYY-MM-DD", ACD-043, ACD-043A).
  */
 last_sold_date: string }
 /**
@@ -5067,7 +5067,8 @@ average_price: number;
  */
 total_realized_pnl: number; 
 /**
- * ISO date of the most recent sell transaction, if any (ACD-043).
+ * The date of the most recent sale, or of the transfer, exchange or management fee that
+ * left nothing held, if any (ACD-043, ACD-043A).
  */
 last_sold_date: string | null }
 /**
