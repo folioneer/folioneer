@@ -31,6 +31,13 @@ pub enum RecordingJudgment {
     NotHeld,
 }
 
+impl RecordingStep {
+    /// `steps`, one slice per date: the steps judged together (IMP-035A).
+    pub(crate) fn by_day(steps: &[RecordingStep]) -> impl Iterator<Item = &[RecordingStep]> {
+        steps.chunk_by(|a, b| a.op.date() == b.op.date())
+    }
+}
+
 impl Account {
     /// IMP-035 — `steps` judged in order, every one taken applied to the account; the steps of
     /// one date are judged together (`judge_day`). With `add_deposits`, a purchase the cash
@@ -41,8 +48,7 @@ impl Account {
         steps: &[RecordingStep],
         add_deposits: bool,
     ) -> Vec<RecordingJudgment> {
-        steps
-            .chunk_by(|a, b| a.op.date() == b.op.date())
+        RecordingStep::by_day(steps)
             .flat_map(|day| judge_day(self, day, add_deposits))
             .collect()
     }

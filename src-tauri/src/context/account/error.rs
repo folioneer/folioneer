@@ -377,6 +377,13 @@ pub enum AccountError {
     DatabaseError,
 }
 
+impl AccountError {
+    /// Whether the refusal comes from what a recording changes, not from a read that failed.
+    pub(crate) fn blames_a_recording(&self) -> bool {
+        !matches!(self, Self::DatabaseError | Self::AccountNotFound { .. })
+    }
+}
+
 impl From<crate::shared::domain::quantity::FigureTextError> for AccountError {
     /// TRX-024G — a text that is no quantity is refused by a window command.
     fn from(error: crate::shared::domain::quantity::FigureTextError) -> Self {

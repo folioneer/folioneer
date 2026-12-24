@@ -221,6 +221,34 @@ describe("previewPresenter", () => {
     expect(rowReasonToI18n(reason).vars).toEqual({ column: "Qty" });
   });
 
+  // IMP-035, TRX-020 — a row past the limit speaks of the row, not of a field.
+  it.each(["AmountOutOfRange", "UnitPriceOutOfRange", "QuantityOutOfRange"] as const)(
+    "words %s for a row",
+    (code) => {
+      expect(rowReasonToI18n({ code: "ManualEntry", refusal: { code } })).toEqual({
+        key: "account_import.reason_past_limit",
+      });
+    },
+  );
+
+  // IMP-035, ACC-061B — the archived account whose cost the row would change.
+  it("names the archived account a row would change the cost in", () => {
+    expect(
+      rowReasonToI18n({
+        code: "ManualEntry",
+        refusal: {
+          code: "ArchivedAccount",
+          account_id: "old",
+          account_name: "Old Broker",
+          transfer_end: "Receiving",
+        },
+      }),
+    ).toEqual({
+      key: "account_import.reason_archived_cost",
+      vars: { account: "Old Broker" },
+    });
+  });
+
   it("says how many are held when a sale goes over them", () => {
     expect(
       rowReasonToI18n({

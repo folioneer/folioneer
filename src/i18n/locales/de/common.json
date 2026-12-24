@@ -1308,6 +1308,8 @@
     "reason_over_held": "Mehr als die an diesem Datum gehaltenen {{held}}.",
     "reason_none_held": "An diesem Datum nichts gehalten.",
     "reason_no_cash": "Die Liquidität reicht nicht.",
+    "reason_archived_cost": "Sie würde die Kosten eines Übertrags auf das archivierte Konto „{{account}}“ ändern.",
+    "reason_past_limit": "Sie führt zu einer Zahl, die zu groß zum Erfassen ist.",
     "reason_other_currency": "Eine andere Währung: Erfassen Sie sie von Hand.",
     "reason_not_held": "Diese Anlage wird nicht gehalten.",
     "reason_line_too_short": "Diese Zeile hat zu wenige Spalten.",
