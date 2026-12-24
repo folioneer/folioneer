@@ -1691,7 +1691,7 @@ async fn agt_062_a_session_records_a_price() {
     // AGT-047 — the refusal says how the owner lets the agent go on.
     assert_eq!(
         past_the_limit.message,
-        "this session has recorded or added 500 transactions, prices and assets, its limit: the owner disconnects and allows a new session to go on"
+        "this session has recorded or added 500 transactions, prices, exchange rates, accounts and assets, its limit: the owner disconnects and allows a new session to go on"
     );
 }
 
