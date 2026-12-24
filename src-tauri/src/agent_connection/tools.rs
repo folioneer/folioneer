@@ -64,6 +64,8 @@ mod income;
 mod management_fee;
 /// AGT-044 / AGT-049 — a recording an agent named, marked as its own.
 mod marked;
+/// AGT-072 — what a recording, a correction or a price would do.
+mod preview;
 /// AGT-090 — the replacement of four transactions the owner typed with a transfer.
 mod replacement;
 /// AGT-100 — the profile a session works in.
@@ -851,101 +853,6 @@ impl AgentTools {
         }
     }
 
-    /// AGT-072 — what a recording would do, nothing written: the recording tool's arguments
-    /// read as that tool reads them, then the refusal the real call would give, or the
-    /// transaction with no id and the account without it and with it.
-    async fn preview(&self, arguments: &Value) -> Result<Value, Refusal> {
-        let tool = text(arguments, "tool")?;
-        let not_previewed = || Refusal {
-            code: "InvalidArguments".to_string(),
-            message: format!("preview_recording previews {}", PREVIEWED.join(", ")),
-        };
-        if !PREVIEWED.contains(&tool) {
-            return Err(not_previewed());
-        }
-        let inner = arguments.get("arguments").filter(|inner| inner.is_object());
-        let Some(inner) = inner else {
-            return Err(not_previewed());
-        };
-        if tool == "record_transfer" {
-            return self.preview_transfer(inner).await;
-        }
-        if tool == "record_cash_transfer" {
-            return self.preview_cash_transfer(inner).await;
-        }
-        if tool == "record_share_exchange" {
-            return self.preview_share_exchange(inner).await;
-        }
-        if tool == "record_fraction" {
-            return self.preview_fraction(inner).await;
-        }
-        if let Some((asked, fraction)) = split::asked_with_fraction(tool, inner)? {
-            return self.preview_split_with_fraction(asked, fraction).await;
-        }
-        if tool == "record_price" {
-            let previewed = self
-                .recorder
-                .preview_price_named(price_of(inner)?, today())
-                .await
-                .map_err(Refusal::from)?;
-            return as_json(&serde_json::json!({
-                "status": "previewed",
-                "price": previewed.price.price,
-                "asset": previewed.price.asset_reference,
-                "currency": previewed.price.currency,
-                "replaces": previewed.replaced.map(|replaced| replaced.price),
-            }));
-        }
-        let (previewed, keeps_its_id) = if tool == "correct_recording" {
-            let CorrectionAsked {
-                transaction_id,
-                cash_transfer,
-                change,
-                reason,
-            } = self.correction_asked(inner).await?;
-            if let Some(transfer_id) = cash_transfer {
-                return self
-                    .preview_cash_transfer_correction(&transfer_id, change, reason)
-                    .await;
-            }
-            let previewed = self
-                .recorder
-                .preview_correction_by_agent(&transaction_id, change, reason)
-                .await
-                .map_err(Refusal::from)?;
-            (previewed, true)
-        } else if let Some(asked) = trade::asked(tool, inner) {
-            (self.preview_trade(asked?).await?, false)
-        } else if let Some(way) = cash::way_of(tool) {
-            (self.preview_cash(inner, way).await?, false)
-        } else if tool == "record_account_fee" {
-            (self.preview_account_fee(inner).await?, false)
-        } else if tool == "record_dividend" {
-            (self.preview_dividend(inner).await?, false)
-        } else if tool == "record_write_off" {
-            (self.preview_write_off(inner).await?, false)
-        } else {
-            let asked = split::asked(tool, inner).ok_or_else(not_previewed)??;
-            (self.preview_split(asked).await?, false)
-        };
-        let mut transaction = serde_json::to_value(TransactionView::from(&previewed.transaction))
-            .map_err(|_| portfolio_unreadable())?;
-        if !keeps_its_id {
-            if let Some(id) = transaction.get_mut("id") {
-                *id = Value::Null;
-            }
-        }
-        as_json(&serde_json::json!({
-            "status": "previewed",
-            "transaction": transaction,
-            "account": previewed.account_name,
-            "currency": previewed.currency,
-            "date": previewed.date,
-            "before": previewed.before,
-            "after": previewed.after,
-        }))
-    }
-
     /// AGT-050 — the session corrects a transaction an agent recorded.
     async fn correct(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
         let CorrectionAsked {
@@ -1072,26 +979,6 @@ fn refused_rate(error: CurrencyError) -> Refusal {
         message: error.to_string(),
     }
 }
-
-/// AGT-072 — the calls `preview_recording` previews.
-const PREVIEWED: [&str; 16] = [
-    "record_purchase",
-    "record_sale",
-    "record_opening_balance",
-    "record_split",
-    "record_deposit",
-    "record_withdrawal",
-    "record_account_fee",
-    "record_dividend",
-    "record_free_shares",
-    "record_write_off",
-    "record_transfer",
-    "record_cash_transfer",
-    "record_share_exchange",
-    "record_price",
-    "record_fraction",
-    "correct_recording",
-];
 
 /// A tool dispatched to a file that reads its arguments has its reading there: this is never
 /// reached.
