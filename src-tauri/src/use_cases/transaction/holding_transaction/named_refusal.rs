@@ -5,7 +5,6 @@ use crate::context::asset::AssetError;
 
 use super::error::{
     FreeSharesError, FreeSharesTask, OpenHoldingError, OpenHoldingTask, SplitError, SplitTask,
-    WriteOffError, WriteOffTask,
 };
 use crate::use_cases::transaction::shared::{code_of, refusal_from_account, Refusal};
 
@@ -55,22 +54,6 @@ pub(super) fn refusal_from_free_shares(error: &FreeSharesError) -> Refusal {
                 }
                 FreeSharesTask::FreeSharesOnCashAsset => {
                     "free shares cannot be recorded on cash".to_string()
-                }
-            },
-        },
-    }
-}
-
-/// AGT-065 — a rejection of a write-off keeps its code.
-pub(super) fn refusal_from_write_off(error: &WriteOffError) -> Refusal {
-    match error {
-        WriteOffError::Account(error) => refusal_from_account(error),
-        WriteOffError::UseCase(task) => Refusal {
-            code: code_of(task),
-            message: match task {
-                WriteOffTask::AssetNotFound => "the asset no longer exists".to_string(),
-                WriteOffTask::ArchivedAsset => {
-                    "the asset is archived: unarchive it to write it off".to_string()
                 }
             },
         },

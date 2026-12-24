@@ -11,7 +11,6 @@ use serde_json::Value;
 
 use crate::context::account::{
     AccountError, AccountService, FractionPart, Transaction, TransactionType, TransactionView,
-    WriteOffReason,
 };
 use crate::context::asset::{
     Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
@@ -29,13 +28,14 @@ use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::holding_transaction::{
     figures_as_text, Change, Correction, FreeShares, HoldingTransactionUseCase, PriceAt,
     RecordedBy, Recording, StockSplit, Target, Trade, TradeAmount, TransactionsAsked,
-    TypedTransaction, WriteOff,
+    TypedTransaction,
 };
 use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::shared::code_of;
 use crate::use_cases::transaction::transfer::TransferUseCase;
+use crate::use_cases::transaction::write_off::WriteOffUseCase;
 
 use super::requests::{ChangeAnswer, RemovalAnswer, TransactionShown};
 use super::sessions::{AgentConnections, Granted, LastRecording, MAX_RECORDINGS};
@@ -73,12 +73,15 @@ mod share_exchange;
 mod transfer;
 /// The tools wired over the application's services.
 mod wiring;
+/// AGT-065 — the write-off an agent records.
+mod write_off;
 
 use crate::shared::domain::iso_date::parse_iso_date;
 pub(super) use dates::today;
 use dates::{not_a_date, optional_date};
 use figures::{amount, figure, quantity, quantity_as_written, required_quantity};
 pub(super) use transfer::refusal_from_transfer;
+use write_off::write_off_reason;
 
 /// Why a tool call is refused: a stable code and a reason for the agent to read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,6 +151,8 @@ pub struct AgentTools {
     cash: Arc<CashUseCase>,
     /// AGT-063, AGT-066 — the dividend and the interest.
     income: Arc<IncomeUseCase>,
+    /// AGT-065 — the write-off.
+    write_off: Arc<WriteOffUseCase>,
     /// AGT-060 — the Account Fee.
     account_fee: Arc<AccountFeeUseCase>,
     /// AGT-066 — a one-off management fee.
@@ -225,8 +230,7 @@ impl AgentTools {
             | "record_purchase"
             | "record_sale"
             | "record_split"
-            | "record_free_shares"
-            | "record_write_off" => {
+            | "record_free_shares" => {
                 let recording =
                     previewable(tool, arguments).unwrap_or_else(|| unreachable_recording(tool))?;
                 // AGT-063A — a split or free shares with a fraction sold for cash.
@@ -238,6 +242,7 @@ impl AgentTools {
                 self.record(granted, recording).await
             }
             "record_fraction" => self.record_fraction(granted, arguments).await,
+            "record_write_off" => self.record_write_off(granted, arguments).await,
             "record_dividend" => self.record_dividend(granted, arguments).await,
             "record_interest" => self.record_interest(granted, arguments).await,
             "record_management_fee" => self.record_management_fee(granted, arguments).await,
@@ -915,6 +920,8 @@ impl AgentTools {
             (self.preview_account_fee(inner).await?, false)
         } else if tool == "record_dividend" {
             (self.preview_dividend(inner).await?, false)
+        } else if tool == "record_write_off" {
+            (self.preview_write_off(inner).await?, false)
         } else {
             let recording = previewable(tool, inner).ok_or_else(not_previewed)??;
             let previewed = self
@@ -1099,7 +1106,7 @@ const PREVIEWED: [&str; 16] = [
 ];
 
 /// The recordings among the calls `preview_recording` previews.
-const RECORDINGS: [&str; 8] = [
+const RECORDINGS: [&str; 7] = [
     "record_purchase",
     "record_sale",
     "record_opening_balance",
@@ -1107,7 +1114,6 @@ const RECORDINGS: [&str; 8] = [
     "record_deposit",
     "record_withdrawal",
     "record_free_shares",
-    "record_write_off",
 ];
 
 /// AGT-044 / AGT-063 / AGT-065 / AGT-072 — the recording `tool` makes of `arguments`, read as that
@@ -1128,14 +1134,6 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
                 quantity: required_quantity(arguments, "quantity")?,
                 note: note(arguments)?,
             }),
-            "record_write_off" => Recording::WriteOff(WriteOff {
-                account: text(arguments, "account")?.to_string(),
-                asset: text(arguments, "asset")?.to_string(),
-                date: optional_date(arguments, "date")?,
-                quantity: required_quantity(arguments, "quantity")?,
-                reason: write_off_reason(arguments)?,
-                note: note(arguments)?,
-            }),
             "record_split" => Recording::Split(StockSplit {
                 account: text(arguments, "account")?.to_string(),
                 asset: text(arguments, "asset")?.to_string(),
@@ -1148,17 +1146,6 @@ fn previewable(tool: &str, arguments: &Value) -> Option<Result<Recording, Refusa
         })
     };
     RECORDINGS.contains(&tool).then(read)
-}
-
-/// AGT-065 — a write-off's reason: one of the four, by its name.
-fn write_off_reason(arguments: &Value) -> Result<WriteOffReason, Refusal> {
-    text(arguments, "reason")?
-        .trim()
-        .parse()
-        .map_err(|_| Refusal {
-            code: "InvalidArguments".to_string(),
-            message: "reason is one of NetworkFee, Dust, Lost, Other".to_string(),
-        })
 }
 
 /// Every tool in `RECORDINGS` has a reading in `previewable`: this is never reached.

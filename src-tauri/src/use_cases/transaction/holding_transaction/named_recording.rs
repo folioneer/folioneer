@@ -22,10 +22,10 @@ use crate::core::BACKEND;
 use super::named_change::change_fields;
 pub use super::named_change::{Change, ChangeAsked, CorrectionFields};
 
-use super::named_refusal::{refusal_from_asset, refusal_from_open, refusal_from_write_off};
+use super::named_refusal::{refusal_from_asset, refusal_from_open};
 pub(super) use super::named_refusal::{refusal_from_free_shares, refusal_from_split};
 use super::named_request::{
-    FreeShares, PriceAt, Recording, StockSplit, Target, Trade, TradeAmount, WriteOff,
+    FreeShares, PriceAt, Recording, StockSplit, Target, Trade, TradeAmount,
 };
 use super::orchestrator::{HoldingTransactionUseCase, OpeningBalanceDraft, SplitSize};
 use crate::use_cases::shared::name_lookup::NamedTarget;
@@ -440,15 +440,19 @@ impl HoldingTransactionUseCase {
                 tracing::error!(target: BACKEND, transaction = %recorded.id, "agent correcting: a write-off without its reason");
                 refusal_from_account(&AccountError::DatabaseError)
             })?;
-            self.correct_write_off(
-                &recorded.account_id,
-                &recorded.id,
-                fields.date,
-                fields.quantity,
-                reason,
-                fields.note,
-            )
-            .await
+            self.ensure_cash_for(&recorded.account_id, "correct_write_off")
+                .await
+                .map_err(|error| refusal_from_account(&error))?;
+            self.account_service
+                .correct_write_off(
+                    &recorded.account_id,
+                    &recorded.id,
+                    fields.date,
+                    fields.quantity,
+                    reason,
+                    fields.note,
+                )
+                .await
         } else {
             self.correct_transaction(
                 &recorded.account_id,
@@ -653,7 +657,6 @@ impl HoldingTransactionUseCase {
             Recording::FreeShares(free_shares) => {
                 self.record_free_shares_named(free_shares, today).await
             }
-            Recording::WriteOff(write_off) => self.record_write_off_named(write_off, today).await,
         }
     }
 
@@ -766,28 +769,6 @@ impl HoldingTransactionUseCase {
                         )
                         .await
                         .map_err(|error| refusal_from_free_shares(&error))
-                    },
-                )
-                .await
-            }
-            Recording::WriteOff(write_off) => {
-                let (account, asset) = (write_off.account.clone(), write_off.asset.clone());
-                self.preview_found(
-                    &account,
-                    &asset,
-                    write_off.date,
-                    today,
-                    |found, date| async move {
-                        self.preview_write_off(
-                            &found.account_id,
-                            found.asset_id.clone(),
-                            date,
-                            write_off.quantity,
-                            write_off.reason,
-                            write_off.note,
-                        )
-                        .await
-                        .map_err(|error| refusal_from_write_off(&error))
                     },
                 )
                 .await
@@ -910,37 +891,6 @@ impl HoldingTransactionUseCase {
             zero_cost: false,
         })
         .map_err(|error| refusal_from_free_shares(&error))
-    }
-
-    /// AGT-065 — a write-off: the account and the asset found by what was typed, the
-    /// write-off recorded through the rules of the window.
-    async fn record_write_off_named(
-        &self,
-        write_off: WriteOff,
-        today: Date,
-    ) -> Result<Recorded, Refusal> {
-        let found = self
-            .find_by_name(&write_off.account, &write_off.asset)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let date = write_off.date.unwrap_or(today);
-        self.record_write_off(
-            &found.account_id,
-            found.asset_id.clone(),
-            date,
-            write_off.quantity,
-            write_off.reason,
-            write_off.note,
-        )
-        .await
-        .map(|transaction| Recorded {
-            transaction: Box::new(transaction),
-            account_name: found.account_name,
-            currency: found.currency,
-            asset_reference: Some(found.asset_reference),
-            zero_cost: false,
-        })
-        .map_err(|error| refusal_from_write_off(&error))
     }
 
     async fn record_on_holding(

@@ -56,6 +56,7 @@ use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
+use crate::use_cases::transaction::write_off::WriteOffUseCase;
 use crate::use_cases::update_checker;
 use crate::{extensions, AppState};
 use std::sync::Arc;
@@ -292,6 +293,8 @@ pub fn run() {
                     Arc::clone(&currency_service),
                 );
                 let income_uc = IncomeUseCase::new(account_service.clone(), asset_service.clone());
+                let write_off_uc =
+                    WriteOffUseCase::new(account_service.clone(), asset_service.clone());
                 let account_fee_uc =
                     AccountFeeUseCase::new(account_service.clone(), asset_service.clone());
                 let share_exchange_uc = ShareExchangeUseCase::new(
@@ -330,6 +333,7 @@ pub fn run() {
                 app_handle.manage(management_fee_uc);
                 app_handle.manage(transfer_uc);
                 app_handle.manage(income_uc);
+                app_handle.manage(write_off_uc);
                 app_handle.manage(account_fee_uc);
                 app_handle.manage(share_exchange_uc);
                 app_handle.manage(csv_import_uc);

@@ -21,3 +21,5 @@ pub mod share_exchange;
 pub mod shared;
 /// Transfer: a holding moved from one account to another at its cost (TRF spec).
 pub mod transfer;
+/// Write-off: a quantity that leaves a holding without proceeds (WOF).
+pub mod write_off;
