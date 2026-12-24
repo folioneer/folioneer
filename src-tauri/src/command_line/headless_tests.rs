@@ -503,6 +503,29 @@ async fn cli_011_refuses_what_it_cannot_find_naming_only_what_was_typed() {
     assert_eq!(by_reference.exit_code, RECORDED);
 }
 
+// CLI-012 / CLI-013 / TRX-014 — an opening balance between two currencies is refused without
+// its rate, and recorded with it.
+#[tokio::test]
+async fn cli_013_an_opening_balance_takes_its_rate() {
+    let dir = portfolio().await;
+    let add = "asset add --name Ardent --reference ARD --class Stocks --currency USD";
+    assert_eq!(run_line(&dir, add).await.exit_code, RECORDED);
+    let open = "holding open --account PEA --asset ARD --quantity 10 --total-cost 800";
+
+    let refused = run_line(&dir, open).await;
+    assert_eq!(refused.exit_code, REFUSED);
+    assert_eq!(
+        refused.stderr.as_deref(),
+        Some("Refused: the exchange rate is missing: give the USD to EUR rate")
+    );
+
+    let opened = run_line(&dir, &format!("{open} --rate 0.9 --date 2026-02-01")).await;
+    assert_eq!(
+        opened.stdout.as_deref(),
+        Some("Recorded: opened 10 ARD in PEA on 2026-02-01 — 800.00 EUR")
+    );
+}
+
 // CLI-030 — while a window holds the lock, a command refuses and writes nothing.
 #[tokio::test]
 async fn cli_030_refuses_while_the_window_is_open() {
@@ -900,7 +923,7 @@ async fn cli_026_each_kind_is_added_and_named_by_isin_or_reference_at_exchange()
     }
 
     let open = |asset: &str| {
-        format!("holding open --account PEA --asset {asset} --quantity 1 --total-cost 1")
+        format!("holding open --account PEA --asset {asset} --quantity 1 --total-cost 1 --rate 1")
     };
     for shared in ["ASML", "nl0010273215"] {
         let refused = run_line(&dir, &open(shared)).await;
@@ -966,7 +989,7 @@ async fn cli_041_a_shared_reference_is_recorded_with_a_warning() {
     assert_eq!(refusal["code"], "AssetAmbiguous");
     let by_name = run_line(
         &dir,
-        "holding open --account PEA --asset World_USD --quantity 1 --total-cost 1",
+        "holding open --account PEA --asset World_USD --quantity 1 --total-cost 1 --rate 0.9",
     )
     .await;
     assert_eq!(by_name.exit_code, RECORDED);

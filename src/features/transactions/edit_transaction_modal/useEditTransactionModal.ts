@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { OpeningBalanceDraft, Transaction } from "@/bindings";
+import type { Transaction } from "@/bindings";
 import { logger } from "@/lib/logger";
 import {
   decimalToMicro,
@@ -12,13 +12,12 @@ import {
 } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
-import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { transactionGateway } from "../gateway";
-import { takeOutRefusal, transactionDraftErrorToI18n } from "../shared/transactionErrors";
+import { takeOutRefusal } from "../shared/transactionErrors";
 import type { TransactionEntryMode, TransactionFormData } from "../shared/types";
 import { type DraftField, useDraftProblemDisplay } from "../shared/useDraftProblemDisplay";
-import { toTransactionDraft, useTransactionDraftCheck } from "../shared/useTransactionDraftCheck";
 import { useTransactions } from "../useTransactions";
+import { useCorrectionDraft } from "./useCorrectionDraft";
 
 interface UseEditTransactionModalProps {
   transaction: Transaction;
@@ -57,7 +56,12 @@ export function useEditTransactionModal({
     unitPrice: isOpeningBalance
       ? microToFieldDecimal(transaction.total_amount)
       : microToFieldDecimal(transaction.unit_price),
-    exchangeRate: microToFieldDecimal(transaction.exchange_rate),
+    // FXR-043 — an opening balance kept at a rate of one has none to show: between two
+    // currencies it is asked for.
+    exchangeRate:
+      isOpeningBalance && transaction.exchange_rate === 1_000_000
+        ? ""
+        : microToFieldDecimal(transaction.exchange_rate),
     fees: microToFieldDecimal(transaction.fees),
     note: transaction.note ?? "",
   }));
@@ -79,59 +83,17 @@ export function useEditTransactionModal({
 
   const isTotalMode = isTotalEntryEligible && entryMode === "total";
 
-  // TRX-063 — a purchase or sale correction follows the draft check, which
-  // returns the unit price and total it would record; a corrected sale is not checked for
-  // oversell (SEL-030).
-  const draft = useMemo(
-    () =>
-      isTotalEntryEligible
-        ? toTransactionDraft(
-            isSell ? "Sell" : "Purchase",
-            formData,
-            isTotalMode ? "total" : "price",
-            totalAmountInput,
-            transaction.id,
-          )
-        : null,
-    [isTotalEntryEligible, formData, isSell, isTotalMode, totalAmountInput, transaction.id],
-  );
-  const check = useTransactionDraftCheck(draft);
-  const preview = check.preview;
-
-  // TRX-066 — a corrected opening balance follows its own draft check: the amount field
-  // holds its total cost (TRX-051), and one not typed yet is sent as none, never as 0.
-  const openingDraft = useMemo<OpeningBalanceDraft | null>(
-    () =>
-      isOpeningBalance
-        ? {
-            account_id: formData.accountId,
-            asset_id: formData.assetId,
-            date: formData.date,
-            quantity: decimalToQuantity(formData.quantity),
-            total_cost:
-              formData.unitPrice.trim() === "" ? null : decimalToMicro(formData.unitPrice),
-          }
-        : null,
-    [isOpeningBalance, formData],
-  );
-  const logOpeningCheckFailure = useCallback(
-    (cause: unknown) => logger.error("Failed to check the opening balance draft", { error: cause }),
-    [],
-  );
-  const openingCheck = useLatestCheck(
-    openingDraft,
-    transactionGateway.validateOpeningBalanceDraft,
-    logOpeningCheckFailure,
-  );
-  const openingProblemMessage = useMemo<I18nMessage | null>(() => {
-    if (openingCheck.failed) return { key: "error.Unknown" };
-    return openingCheck.error ? transactionDraftErrorToI18n(openingCheck.error) : null;
-  }, [openingCheck.failed, openingCheck.error]);
-  const problemMessage = isOpeningBalance ? openingProblemMessage : check.problemMessage;
+  const { draft, openingDraft, preview, isClean, problem, problemMessage } = useCorrectionDraft({
+    transaction,
+    formData,
+    tradeKind: isTotalEntryEligible ? (isSell ? "Sell" : "Purchase") : null,
+    isTotalMode,
+    totalAmountInput,
+  });
 
   // TRX-067 — the first problem is shown on its field once typed in, as a hint before.
   const problemDisplay = useDraftProblemDisplay(
-    isOpeningBalance ? openingCheck.error : check.problem,
+    problem,
     problemMessage,
     isTotalMode ? "total" : "price",
   );
@@ -149,14 +111,13 @@ export function useEditTransactionModal({
     () => ({
       quantity: decimalToQuantity(formData.quantity),
       priceMicro: decimalToMicro(formData.unitPrice),
-      rateMicro: isOpeningBalance ? 1_000_000 : decimalToMicro(formData.exchangeRate),
+      rateMicro: decimalToMicro(formData.exchangeRate),
       feesMicro: isOpeningBalance ? 0 : decimalToMicro(formData.fees),
     }),
     [formData, isOpeningBalance],
   );
   // TRX-063/066 — saving follows the check of the latest draft.
-  const isFormValid =
-    (isOpeningBalance ? openingCheck.data !== null : check.isClean) && quantityRefusal === null;
+  const isFormValid = isClean && quantityRefusal === null;
   // TRX-051 — an opening balance's amount field holds its total cost, shown as typed; every
   // other total is the core's.
   const totalMicro = isTotalEntryEligible ? (preview?.total_amount ?? 0) : entered.priceMicro;
@@ -205,7 +166,7 @@ export function useEditTransactionModal({
   );
 
   const doSubmit = useCallback(async () => {
-    if (isOpeningBalance ? openingCheck.data === null : !preview) {
+    if (isOpeningBalance ? !isClean : !preview) {
       setError(problemMessage);
       return;
     }
@@ -218,7 +179,7 @@ export function useEditTransactionModal({
         date: formData.date,
         quantity: entered.quantity,
         unit_price: isOpeningBalance ? 0 : (preview?.unit_price ?? entered.priceMicro),
-        exchange_rate: entered.rateMicro,
+        exchange_rate: openingDraft ? openingDraft.exchange_rate : entered.rateMicro,
         fees: entered.feesMicro,
         // TRX-051 / TRX-061 / SEL-051 — an opening balance's total cost, or a total
         // typed in total mode, is sent as is; the backend derives the unit price.
@@ -271,7 +232,8 @@ export function useEditTransactionModal({
     draft,
     entered,
     preview,
-    openingCheck.data,
+    isClean,
+    openingDraft,
     problemMessage,
     recordPrice,
     isOpeningBalance,

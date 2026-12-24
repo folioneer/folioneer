@@ -605,7 +605,7 @@ async fn shx_031_a_part_is_not_corrected_alone() {
             day("2024-06-01"),
             units(6),
             micro(100),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,

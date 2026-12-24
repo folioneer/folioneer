@@ -9,7 +9,7 @@ export interface OutdatedPriceRow {
   assetId: string;
   accountName: string;
   assetName: string;
-  /** In the account's currency; a dash when no usable rate converts it (FXR-034A). */
+  /** In the account's currency; its cost when no usable rate converts it (FXR-034). */
   value: string;
   /** The day the latest price was observed, in the window's language. */
   priceDate: string;
@@ -28,7 +28,7 @@ export function toOutdatedPriceRow(
     assetId: price.asset_id,
     accountName: price.account_name,
     assetName: price.asset_name,
-    value: price.value === null ? "—" : `${microToFormatted(price.value, 2)} ${price.currency}`,
+    value: `${microToFormatted(price.value, 2)} ${price.currency}`,
     priceDate: formatIsoDateMedium(price.price_date, language),
     age: formatStalenessLabel(price.price_date, new Date(`${today}T12:00:00`), {
       today: "mkt.staleness_today",

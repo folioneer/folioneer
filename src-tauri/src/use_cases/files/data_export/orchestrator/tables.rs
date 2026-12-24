@@ -245,10 +245,16 @@ fn transaction_row(
         Split | Dividend => "0".to_string(),
         _ => quantity(&transaction.asset_id, transaction.quantity),
     };
+    let asset_currency = asset.map_or(account.currency.as_str(), |asset| asset.currency.as_str());
+    let one_between_two =
+        asset_currency != account.currency && transaction.exchange_rate == RATE_ONE;
+    // FXR-043 — an opening balance kept at one between two currencies has no rate recorded.
+    let has_rate = filled.exchange_rate
+        && !(kind == OpeningBalance
+            && asset_currency != account.currency
+            && transaction.given_rate().is_none());
     let dividend_currency = (kind == Dividend).then(|| {
-        let asset_currency =
-            asset.map_or(account.currency.as_str(), |asset| asset.currency.as_str());
-        if asset_currency != account.currency && transaction.exchange_rate == RATE_ONE {
+        if one_between_two {
             account.currency.clone()
         } else {
             asset_currency.to_string()
@@ -269,7 +275,7 @@ fn transaction_row(
         Cell::Text(asset.and_then(|asset| asset.isin.clone())),
         figure(Some(quantity_text)),
         figure(fill(filled.unit_price, transaction.unit_price)),
-        figure(fill(filled.exchange_rate, transaction.exchange_rate)),
+        figure(fill(has_rate, transaction.exchange_rate)),
         figure(fill(filled.fees, transaction.fees)),
         figure(fill(filled.total_amount, transaction.total_amount)),
         figure(

@@ -383,7 +383,7 @@ describe("presentAssetScopeOptions", () => {
     total_return_pct: null,
     fx_rate_date: null,
     management_fees: 0,
-    market_value: null,
+    market_value: 0,
     fee_rate_percent_micros: null,
     note_text: null,
     note_threshold_price: null,

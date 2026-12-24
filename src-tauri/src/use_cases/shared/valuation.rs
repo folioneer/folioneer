@@ -23,7 +23,7 @@ pub(crate) use flows::*;
 /// What was invested in a position on average (PRF-083A to PRF-083E).
 mod average_invested;
 pub(crate) use average_invested::*;
-/// One asset's position and its performance (PRF-082, PRF-083).
+/// One asset's position, its value and its performance (PRF-022, PRF-082, PRF-083).
 mod position;
 pub(crate) use position::*;
 /// The rates a period's valuation needs (FXR-035, FXR-038, FXR-042).
@@ -73,32 +73,6 @@ impl PricedAsset {
             .find(|p| parse_date(&p.date).is_some_and(|d| d <= date))
             .map(|p| p.price)
     }
-}
-
-/// PRF-022 / PRF-022A — what one unit of a holding is worth in the account's currency as
-/// of `date`: the asset's carry-forward recorded price, converted at `rate` when the asset
-/// is in another currency — none without a usable rate (FXR-034); where no price is
-/// recorded on or before `date`, the holding's average cost on that date, under the
-/// account's `method`. None when nothing is held then.
-pub(crate) fn unit_value_as_of(
-    priced: &PricedAsset,
-    transactions: &[Transaction],
-    asset_id: &str,
-    account_currency: &str,
-    method: CostBasisMethod,
-    rate: Option<i64>,
-    date: NaiveDate,
-) -> Option<i128> {
-    if let Some(price) = priced.price_as_of(date) {
-        return if priced.currency == account_currency {
-            Some(price as i128)
-        } else {
-            rate.map(|rate| at_rate(price as i128, rate))
-        };
-    }
-    let held =
-        Account::reconstruct_holding_as_of(transactions, asset_id, from_chrono(date), method);
-    (held.quantity > 0).then_some(held.average_price as i128)
 }
 
 /// Net-of-flows performance figures for one period (PRF-031, PRF-032).
@@ -446,8 +420,8 @@ pub(crate) fn end_value_as_of(
             continue;
         }
         // PRF-022 — carry-forward: most recent recorded price with date ≤ period_end, at
-        // the rate as of period_end for a foreign holding (FXR-042), which contributes 0
-        // without a usable one (FXR-034); PRF-022A — with no recorded price, its cost.
+        // the rate as of period_end for a foreign holding (FXR-042); with no recorded price
+        // (PRF-022A) or no usable rate (FXR-034), its cost.
         let rate = rate_map
             .get(&(priced.currency.clone(), period_end))
             .copied();

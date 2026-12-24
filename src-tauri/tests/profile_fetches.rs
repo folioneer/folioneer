@@ -199,6 +199,7 @@ async fn held(
             day(since),
             from_surface(10_000_000),
             1_000_000_000,
+            1_000_000,
         )
         .await
         .expect("opening balance");

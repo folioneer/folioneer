@@ -1104,7 +1104,7 @@ async fn move_to(
             day(date),
             quantity,
             unit_price,
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,

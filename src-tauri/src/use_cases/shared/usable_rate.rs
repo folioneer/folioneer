@@ -1,5 +1,5 @@
-//! The rate that converts what an account holds: the one recorded, else the one a purchase
-//! gives (FXR-035, FXR-038).
+//! The rate that converts what an account holds: the one recorded, else the one a
+//! purchase or an opening balance gives (FXR-035, FXR-038).
 
 use std::collections::HashMap;
 use std::result::Result as StdResult;
@@ -14,21 +14,21 @@ use crate::context::currency::{CurrencyService, ResolvedRate};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::iso_date::iso_text;
 
-/// A purchase between two currencies that gives a rate.
-struct PurchaseRate {
+/// A purchase or an opening balance between two currencies that gives a rate.
+struct GivenRate {
     from_currency: String,
     to_currency: String,
     rate_micros: i64,
-    purchase: Transaction,
+    transaction: Transaction,
 }
 
-/// The usable rates of one reading. A profile's purchases are read once, and only when a
+/// The usable rates of one reading. The rates a profile's transactions give are read once, and only when a
 /// pair has no recorded rate.
 pub(crate) struct UsableRates<'a> {
     account_service: &'a AccountService,
     asset_service: &'a dyn AssetServiceContract,
     currency_service: &'a CurrencyService,
-    purchases_by_profile: Mutex<HashMap<String, Arc<Vec<PurchaseRate>>>>,
+    given_by_profile: Mutex<HashMap<String, Arc<Vec<GivenRate>>>>,
 }
 
 impl<'a> UsableRates<'a> {
@@ -41,13 +41,13 @@ impl<'a> UsableRates<'a> {
             account_service,
             asset_service,
             currency_service,
-            purchases_by_profile: Mutex::new(HashMap::new()),
+            given_by_profile: Mutex::new(HashMap::new()),
         }
     }
 
     /// FXR-035 / FXR-038 — the rate from `from_currency` to the account's currency as of
     /// `as_of`, with its date: the latest recorded one, else that of the latest
-    /// purchase in the pair in the account's profile. None when there is neither (FXR-034).
+    /// purchase or opening balance in the pair in the account's profile. None when there is neither (FXR-034).
     pub(crate) async fn rate_to_account(
         &self,
         account: &Account,
@@ -65,44 +65,36 @@ impl<'a> UsableRates<'a> {
         if recorded.is_some() {
             return Ok(recorded);
         }
-        let purchases = self.purchases_of(&account.profile_id).await?;
-        Ok(purchases
+        let given_rates = self.given_in(&account.profile_id).await?;
+        Ok(given_rates
             .iter()
             .filter(|given| {
                 given.from_currency == from_currency
                     && given.to_currency == account.currency
-                    && given.purchase.date <= as_of
+                    && given.transaction.date <= as_of
             })
-            .max_by(|a, b| a.purchase.replay_order(&b.purchase))
+            .max_by(|a, b| a.transaction.replay_order(&b.transaction))
             .map(|given| ResolvedRate {
                 rate_micros: given.rate_micros,
-                rate_date: Some(iso_text(given.purchase.date)),
+                rate_date: Some(iso_text(given.transaction.date)),
             }))
     }
 
-    /// The purchases of the profile's accounts that give a rate (FXR-043).
-    async fn purchases_of(
-        &self,
-        profile_id: &str,
-    ) -> StdResult<Arc<Vec<PurchaseRate>>, AccountError> {
-        let known = self
-            .purchases_by_profile
-            .lock()
-            .await
-            .get(profile_id)
-            .cloned();
-        if let Some(purchases) = known {
-            return Ok(purchases);
+    /// The transactions of the profile's accounts that give a rate (FXR-043).
+    async fn given_in(&self, profile_id: &str) -> StdResult<Arc<Vec<GivenRate>>, AccountError> {
+        let known = self.given_by_profile.lock().await.get(profile_id).cloned();
+        if let Some(given_rates) = known {
+            return Ok(given_rates);
         }
         let mut currencies: HashMap<String, String> = HashMap::new();
-        let mut purchases = Vec::new();
+        let mut given_rates = Vec::new();
         for account in self.account_service.accounts_in_profile(profile_id).await? {
             let transactions = self
                 .account_service
                 .get_all_transactions_for_account(&account.id)
                 .await?;
             for transaction in transactions {
-                let Some(rate_micros) = transaction.purchase_rate() else {
+                let Some(rate_micros) = transaction.given_rate() else {
                     continue;
                 };
                 let from_currency = match currencies.get(&transaction.asset_id) {
@@ -113,18 +105,18 @@ impl<'a> UsableRates<'a> {
                         currency
                     }
                 };
-                purchases.push(PurchaseRate {
+                given_rates.push(GivenRate {
                     from_currency,
                     to_currency: account.currency.clone(),
                     rate_micros,
-                    purchase: transaction,
+                    transaction,
                 });
             }
         }
-        let purchases = Arc::new(purchases);
-        let mut by_profile = self.purchases_by_profile.lock().await;
-        by_profile.insert(profile_id.to_string(), Arc::clone(&purchases));
-        Ok(purchases)
+        let given_rates = Arc::new(given_rates);
+        let mut by_profile = self.given_by_profile.lock().await;
+        by_profile.insert(profile_id.to_string(), Arc::clone(&given_rates));
+        Ok(given_rates)
     }
 
     async fn currency_of(&self, asset_id: &str) -> StdResult<String, AccountError> {
@@ -137,7 +129,7 @@ impl<'a> UsableRates<'a> {
             })?
             .map(|asset| asset.currency)
             .ok_or_else(|| {
-                tracing::error!(target: BACKEND, asset_id = %asset_id, "usable rate: a purchase references a missing asset");
+                tracing::error!(target: BACKEND, asset_id = %asset_id, "usable rate: a transaction references a missing asset");
                 AccountError::DatabaseError
             })
     }

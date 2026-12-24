@@ -4,8 +4,8 @@
  * Contract: docs/contracts/account-contract.md (open_holding command)
  * Spec rules covered:
  *   Design: #864's mock — the modal opens from the Account Details header (#add-menu-open-balance)
- *   TRX-042 — form exposes date, quantity, total-cost only (no fees/exchange-rate/unit-price)
- *   TRX-043 — happy path: fill all fields + select asset → submit → transaction created, modal closes
+ *   TRX-042 — form exposes date, quantity and total-cost; the exchange rate only once an asset in another currency is chosen (TRX-014)
+ *   TRX-042 — happy path: `open_holding` creates the transaction (IPC)
  *   TRX-046 — future date keeps submit button disabled (frontend guard in useOpenBalance.isFormValid)
  *   TRX-044 — QuantityNotPositive: backend rejects quantity=0 (exercised via IPC; frontend guard
  *             prevents the form from submitting so the error path is verified at the IPC layer)
@@ -80,7 +80,7 @@ describe("open_balance", () => {
   });
 
   // -------------------------------------------------------------------------
-  // TRX-042 — form contains date, quantity, total-cost; no fees/exchange-rate
+  // TRX-042 — form contains date, quantity, total-cost; no fees, no exchange rate before an asset is chosen
   // -------------------------------------------------------------------------
   it("TRX-042: ob-form exposes account, asset-select, date, quantity, total-cost — no fees", async () => {
     await clickHeaderAction("add-menu-open-balance");
@@ -101,7 +101,8 @@ describe("open_balance", () => {
       assert.ok(await field.isExisting(), `#${fieldId} must be present in ob-form`);
     }
 
-    // Fields that must NOT exist — opening balance omits fees, exchange-rate, unit-price.
+    // Fields that must NOT exist — no fees or unit price ever, and no exchange rate before an
+    // asset in another currency is chosen (TRX-014).
     // Scope the negative lookups to the form: a document-global `[id$="-fees"]` could also
     // match unrelated page chrome sitting behind the modal.
     const feesField = await form.$('[id$="-fees"]');
@@ -110,7 +111,7 @@ describe("open_balance", () => {
     const exchangeRateField = await form.$('[id$="-exchange-rate"]');
     assert.ok(
       !(await exchangeRateField.isExisting()),
-      "exchange-rate input must NOT exist in ob-form (TRX-042)",
+      "exchange-rate input must NOT exist before an asset is chosen (TRX-014)",
     );
   });
 
@@ -149,15 +150,15 @@ describe("open_balance", () => {
   });
 
   // -------------------------------------------------------------------------
-  // TRX-043 — happy path: open_holding IPC succeeds
+  // TRX-042 — happy path: open_holding IPC succeeds
   //
   // ADR: ob-form requires a ComboboxField for asset selection, which cannot be
   // automated in WebKitGTK (see docs/adr/007-e2e-combobox-boundary.md).
   // The UI form submit path (form fills → submit → modal closes) is covered by
   // RTL component tests. Here we exercise the full backend command via IPC to
-  // confirm TRX-043 end-to-end at the Tauri command layer.
+  // confirm TRX-042 end-to-end at the Tauri command layer.
   // -------------------------------------------------------------------------
-  it("TRX-043: happy path — open_holding IPC creates the transaction", async () => {
+  it("TRX-042: happy path — open_holding IPC creates the transaction", async () => {
     type IpcResult = { id: string } | { __error: string } | { code: string };
     const result = (await browser.execute(
       async (accId: string, astId: string) => {
@@ -180,11 +181,11 @@ describe("open_balance", () => {
 
     assert.ok(
       !("__error" in result) && !("code" in result),
-      `open_holding IPC must succeed (TRX-043), got: ${JSON.stringify(result)}`,
+      `open_holding IPC must succeed (TRX-042), got: ${JSON.stringify(result)}`,
     );
     assert.ok(
       "id" in result && typeof (result as { id: string }).id === "string",
-      `open_holding must return an id (TRX-043), got: ${JSON.stringify(result)}`,
+      `open_holding must return an id (TRX-042), got: ${JSON.stringify(result)}`,
     );
   });
 

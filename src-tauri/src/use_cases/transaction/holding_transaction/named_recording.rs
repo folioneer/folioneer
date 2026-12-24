@@ -9,8 +9,8 @@ use jiff::civil::Date;
 use serde::Serialize;
 
 use crate::use_cases::transaction::shared::{
-    ensure_corrected_dividend_rate, refusal_from_account, refusal_from_lookup, told, Previewed,
-    Recorded, Refusal,
+    corrected_exchange_rate, refusal_from_account, refusal_from_lookup, told, Previewed, Recorded,
+    Refusal,
 };
 
 use crate::context::account::{
@@ -337,8 +337,8 @@ impl HoldingTransactionUseCase {
         let typed = self.typed_by_owner(transaction_id).await?;
         let stored = &typed.transaction;
         let fields = change_fields(stored, &change, None, false)?;
-        // DIV-022A — asked as the correction would refuse it.
-        ensure_corrected_dividend_rate(
+        // TRX-014 / TRX-015 — asked as the correction would refuse it.
+        let exchange_rate = corrected_exchange_rate(
             &self.account_service,
             &*self.asset_service,
             &stored.id,
@@ -354,7 +354,7 @@ impl HoldingTransactionUseCase {
                 fields.date,
                 fields.quantity,
                 fields.unit_price,
-                fields.exchange_rate,
+                exchange_rate,
                 fields.fees,
                 fields.total,
                 fields.note.clone(),
@@ -493,8 +493,8 @@ impl HoldingTransactionUseCase {
                 })
             })?;
         let date = fields.date;
-        // DIV-022A — previewed as the correction would refuse it.
-        ensure_corrected_dividend_rate(
+        // TRX-014 / TRX-015 — previewed as the correction would refuse it.
+        let exchange_rate = corrected_exchange_rate(
             &self.account_service,
             &*self.asset_service,
             &recorded.id,
@@ -510,7 +510,7 @@ impl HoldingTransactionUseCase {
                 fields.date,
                 fields.quantity,
                 fields.unit_price,
-                fields.exchange_rate,
+                exchange_rate,
                 fields.fees,
                 fields.total,
                 fields.note,

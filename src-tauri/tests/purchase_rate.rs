@@ -384,11 +384,11 @@ async fn fxr_038_another_profiles_purchase_gives_no_rate() {
         bought(&p, &hers, &ardent, "2026-03-10", 10, 900_000).await;
     })
     .await;
-    assert_eq!(worth(&p, &mine).await, 0);
+    assert_eq!(worth(&p, &mine).await, 900 * EURO, "its cost");
 }
 
 // FXR-S7 — FXR-034, FXR-043: a purchase at a rate of one gives none, and is passed over for an
-// earlier one that gives one.
+// earlier one that gives one. Until then the shares are worth their cost.
 #[tokio::test]
 async fn fxr_s7_a_purchase_without_its_rate_gives_none() {
     let p = Portfolio::new().await;
@@ -396,7 +396,7 @@ async fn fxr_s7_a_purchase_without_its_rate_gives_none() {
     let ardent = p.stock("ARDENT", "USD").await;
     bought(&p, &account, &ardent, "2026-03-10", 10, 1_000_000).await;
     p.priced(&ardent, TODAY, 120.0).await;
-    assert_eq!(worth(&p, &account).await, 0);
+    assert_eq!(worth(&p, &account).await, 1_000 * EURO, "its cost");
     let page = details(&p, &account, None).await;
     let line = page.holdings.iter().find(|h| h.asset_id == ardent);
     let line = line.expect("line");

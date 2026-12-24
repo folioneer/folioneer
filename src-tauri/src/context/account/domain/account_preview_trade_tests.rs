@@ -28,11 +28,11 @@ fn trx_024c_a_holding_past_what_storage_holds_is_refused() {
     const A_BILLION: i64 = crate::shared::domain::quantity::LARGEST_QUANTITY;
     for _ in 0..92 {
         account
-            .open_holding("asset".into(), day("2026-01-02"), A_BILLION, M)
+            .open_holding("asset".into(), day("2026-01-02"), A_BILLION, M, 1_000_000)
             .expect("ninety-two billion units fit");
     }
     let refused = account
-        .open_holding("asset".into(), day("2026-01-02"), A_BILLION, M)
+        .open_holding("asset".into(), day("2026-01-02"), A_BILLION, M, 1_000_000)
         .expect_err("ninety-three billion do not");
     assert!(matches!(
         refused.downcast_ref::<AccountError>(),
@@ -47,7 +47,7 @@ fn trx_024_a_satoshi_survives_recording_replay_and_sale() {
         Account::new("Account".into(), String::new(), "EUR".into(), false).expect("account");
     // Fifty thousand euros a unit: one satoshi is worth half a millionth of a thousand.
     account
-        .open_holding("btc".into(), day("2026-01-02"), 300, 150_000)
+        .open_holding("btc".into(), day("2026-01-02"), 300, 150_000, 1_000_000)
         .expect("three satoshis");
     assert_eq!(account.holding_quantity("btc"), 300);
 

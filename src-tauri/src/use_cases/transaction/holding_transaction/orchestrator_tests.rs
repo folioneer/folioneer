@@ -97,6 +97,7 @@ async fn trx_024_a_correction_from_a_surface_reads_in_the_scale_of_what_it_corre
             day("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
+            1_000_000,
         )
         .await
         .unwrap();
@@ -575,14 +576,14 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
             recorded.date,
             micro(300),
             recorded.unit_price,
-            1_085_000,
+            Some(1_085_000),
             0,
             None,
             None,
         )
         .await;
     assert!(
-        matches!(corrected, Err(AccountError::DividendRateNotOne)),
+        matches!(corrected, Err(AccountError::ExchangeRateNotOne)),
         "{corrected:?}"
     );
     let stored = account_svc

@@ -1343,6 +1343,8 @@
     "form_total_cost_label": "Coût total",
     "form_quantity_placeholder": "0,000000",
     "form_total_cost_placeholder": "0,000",
+    "form_rate_label": "Taux de change {{from}} → {{to}}",
+    "form_rate_use": "Sert à valoriser la position ; le coût reste celui saisi.",
     "action_submit": "Ajouter",
     "success_created": "Position ajoutée.",
     "zero_cost_warning": "Un coût total de 0 ne déclare aucun montant investi pour cette position : la performance depuis l’origine du compte pourrait ne pas être calculable, ou être surestimée. Si vous connaissez la valeur de la position à cette date, saisissez-la plutôt."
@@ -1522,7 +1524,8 @@
     "FeesNegative": "Les frais ne peuvent pas être négatifs.",
     "ExchangeRateNotPositive": "Le taux de change doit être strictement positif.",
     "TotalAmountNotPositive": "Le montant total doit être strictement positif.",
-    "DividendRateNotOne": "L'actif et le compte partagent une devise : le taux est un.",
+    "ExchangeRateMissing": "Saisissez le taux de change {{from}} → {{to}}.",
+    "ExchangeRateNotOne": "L'actif et le compte partagent une devise : le taux est un.",
     "TotalAmountBelowFees": "Le montant total ne peut pas être inférieur aux frais qu'il inclut.",
     "UnitPriceOutOfRange": "Le prix unitaire dérivé est hors limites — vérifiez la quantité et le total.",
     "QuantityOutOfRange": "Cette quantité est trop grande.",

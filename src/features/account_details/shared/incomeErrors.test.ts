@@ -62,9 +62,9 @@ describe("dividendErrorToI18n", () => {
   });
 
   // DIV-022A (#734) — a rate other than one between the same currency is refused with its reason.
-  it("DividendRateNotOne maps to its flat error key", () => {
-    expect(dividendErrorToI18n({ code: "DividendRateNotOne" })).toEqual({
-      key: "error.DividendRateNotOne",
+  it("ExchangeRateNotOne maps to its flat error key", () => {
+    expect(dividendErrorToI18n({ code: "ExchangeRateNotOne" })).toEqual({
+      key: "error.ExchangeRateNotOne",
     });
   });
 

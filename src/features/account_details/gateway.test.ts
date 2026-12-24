@@ -41,6 +41,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "2024-01-15",
       quantity: "5",
       total_cost: 500_000_000,
+      exchange_rate: 900_000,
     };
     const mockTransaction: Transaction = {
       id: "tx-open-1",
@@ -83,6 +84,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "2024-01-15",
       quantity: "1",
       total_cost: 100_000_000,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = {
       code: "AccountNotFound",
@@ -105,6 +107,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "2024-01-15",
       quantity: "1",
       total_cost: 100_000_000,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = { code: "AssetNotFound" };
     mockInvoke.mockRejectedValue(err);
@@ -123,6 +126,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "2024-01-15",
       quantity: "1",
       total_cost: 100_000_000,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = { code: "ArchivedAsset" };
     mockInvoke.mockRejectedValue(err);
@@ -140,6 +144,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "2024-01-15",
       quantity: "1",
       total_cost: 100_000_000,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = { code: "OpeningBalanceOnCashAsset" };
     mockInvoke.mockRejectedValue(err);
@@ -156,6 +161,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "2024-01-15",
       quantity: "1",
       total_cost: 100_000_000,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = { code: "DatabaseError" };
     mockInvoke.mockRejectedValue(err);
@@ -173,6 +179,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "2024-01-15",
       quantity: "0",
       total_cost: 100_000_000,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = { code: "QuantityNotPositive" };
     mockInvoke.mockRejectedValue(err);
@@ -190,6 +197,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "2024-01-15",
       quantity: "1",
       total_cost: -1,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = { code: "InvalidTotalCost" };
     mockInvoke.mockRejectedValue(err);
@@ -207,6 +215,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "2099-12-31",
       quantity: "1",
       total_cost: 100_000_000,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = { code: "DateInFuture" };
     mockInvoke.mockRejectedValue(err);
@@ -224,6 +233,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "1899-12-31",
       quantity: "1",
       total_cost: 100_000_000,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = { code: "DateTooOld" };
     mockInvoke.mockRejectedValue(err);
@@ -241,6 +251,7 @@ describe("accountDetailsGateway — openHolding", () => {
       date: "not-a-date",
       quantity: "1",
       total_cost: 100_000_000,
+      exchange_rate: 900_000,
     };
     const err: OpenHoldingError = { code: "InvalidDate" };
     mockInvoke.mockRejectedValue(err);

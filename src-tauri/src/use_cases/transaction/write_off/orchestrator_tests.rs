@@ -105,6 +105,7 @@ async fn wof_056_a_write_off_is_corrected_with_its_reason() {
             day("2024-01-10"),
             from_surface(micro(10)),
             micro(1000),
+            1_000_000,
         )
         .await
         .unwrap();

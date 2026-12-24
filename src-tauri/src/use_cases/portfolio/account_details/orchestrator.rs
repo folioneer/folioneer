@@ -116,15 +116,14 @@ pub struct HoldingDetail {
     /// Market value of the holding in account-currency micros (ACD-052) — exactly
     /// its contribution to `total_global_value` (CSH-094): the balance for the Cash
     /// Holding, price × quantity × FX for a priced non-cash holding, its cost for one
-    /// with no recorded price (PRF-022A). None when a recorded price has no usable rate
-    /// (FXR-034).
-    pub market_value: Option<i64>,
+    /// with no recorded price (PRF-022A) or no usable rate (FXR-034).
+    pub market_value: i64,
     /// Current price × quantity in the asset's own currency, micros (MKT-143); with no
     /// recorded price, the holding's cost when the asset is in the account's currency
     /// (PRF-022A), none otherwise.
     pub current_value: Option<i64>,
     /// Share of `total_global_value` in micro-percent (55 % = 55_000_000, ACD-052).
-    /// None when the holding has no market value or the Global Value is not positive.
+    /// None when the Global Value is not positive.
     pub weight_pct: Option<i64>,
     /// Annual rate of the active recurring fee schedule for this (account, asset),
     /// in micro-percent (1% = 1_000_000, FEE-032). None when no active schedule
@@ -190,8 +189,8 @@ pub struct AccountDetailsResponse {
     pub total_unrealized_pnl: Option<i64>,
     /// Total economic value of the account in account-currency micros (CSH-094):
     /// `cash_holding.quantity + Σ_h (h.quantity × latest_price(h))` over non-cash active holdings.
-    /// Unpriced non-cash holdings contribute 0 (no fallback to `average_price`).
-    /// Returns 0 when no Cash Holding and no priced non-cash holdings.
+    /// A non-cash holding with no recorded price (PRF-022A) or no usable rate (FXR-034)
+    /// contributes its cost.
     pub total_global_value: i64,
     /// Sum of dividend cash credited across all of the account's dividend transactions, in account
     /// currency (i64 micros). 0 when none (DIV-073).
@@ -221,15 +220,12 @@ fn current_value_of(quantity: i64, current_price: Option<i64>) -> Option<i64> {
 }
 
 /// ACD-052 — each holding's share of the Global Value in micro-percent; None when the
-/// holding has no market value or the Global Value is not positive.
+/// Global Value is not positive.
 fn assign_weights(details: &mut [HoldingDetail], total_global_value: i64) {
     for detail in details.iter_mut() {
-        detail.weight_pct = match detail.market_value {
-            Some(value) if total_global_value > 0 => {
-                Some((value as i128 * 100_000_000 / total_global_value as i128) as i64)
-            }
-            _ => None,
-        };
+        detail.weight_pct = (total_global_value > 0).then(|| {
+            (detail.market_value as i128 * 100_000_000 / total_global_value as i128) as i64
+        });
     }
 }
 
@@ -532,25 +528,19 @@ impl AccountDetailsUseCase {
 
             // CSH-094 / FXR-041 / ACD-052 — the holding's market value in account
             // currency: the balance for the Cash Holding (already account currency),
-            // converted price × quantity for a priced non-cash holding, None when no
-            // price or no usable rate (FXR-034). Every valued holding contributes it
-            // to the Global Value exactly once.
-            // PRF-022A — a holding with no recorded price is worth its cost; the price
-            // shown stays none.
-            let at_cost = (!is_cash && latest_price.is_none()).then_some(cost_basis);
-            let at_cost_in_asset_currency = at_cost.filter(|_| asset.currency == account.currency);
-            let market_value: Option<i64> = if is_cash {
-                Some(holding.quantity)
+            // converted price × quantity for a priced non-cash holding, its cost with no
+            // recorded price (PRF-022A) or no usable rate (FXR-034). Every holding
+            // contributes it to the Global Value exactly once.
+            let at_cost_in_asset_currency =
+                (!is_cash && asset.currency == account.currency).then_some(cost_basis);
+            let market_value = if is_cash {
+                holding.quantity
             } else {
-                converted_price
-                    .map(|converted| {
-                        (holding.quantity as i128 * converted as i128 / QUANTITY_UNIT) as i64
-                    })
-                    .or(at_cost)
+                converted_price.map_or(cost_basis, |converted| {
+                    (holding.quantity as i128 * converted as i128 / QUANTITY_UNIT) as i64
+                })
             };
-            if let Some(value) = market_value {
-                total_global_value = total_global_value.saturating_add(value);
-            }
+            total_global_value = total_global_value.saturating_add(market_value);
 
             // DIV-070 — dividends_received: sum of Dividend total_amount for this (account, asset).
             let dividends_received: i64 = *dividends_by_asset.get(&holding.asset_id).unwrap_or(&0);
@@ -919,19 +909,15 @@ impl AccountDetailsUseCase {
             };
 
             // CSH-094 / FXR-041 / ACD-052 — market value in account currency as of
-            // the date; a priced holding contributes it to the Global Value, a
-            // holding with no price or no usable rate carries None.
-            // PRF-022A — a holding with no recorded price as of the date is worth its cost.
-            let at_cost = price_as_of.is_none().then_some(cost_basis);
-            let at_cost_in_asset_currency = at_cost.filter(|_| asset.currency == account.currency);
-            let market_value: Option<i64> = converted_price
-                .map(|converted| {
-                    (reconstruction.quantity as i128 * converted as i128 / QUANTITY_UNIT) as i64
-                })
-                .or(at_cost);
-            if let Some(value) = market_value {
-                total_global_value = total_global_value.saturating_add(value);
-            }
+            // the date, which the holding contributes to the Global Value.
+            // PRF-022A / FXR-034 — with no recorded price or no usable rate as of the date,
+            // its cost.
+            let at_cost_in_asset_currency =
+                (asset.currency == account.currency).then_some(cost_basis);
+            let market_value = converted_price.map_or(cost_basis, |converted| {
+                (reconstruction.quantity as i128 * converted as i128 / QUANTITY_UNIT) as i64
+            });
+            total_global_value = total_global_value.saturating_add(market_value);
 
             let dividends_received = *dividends_by_asset.get(asset_id).unwrap_or(&0);
             let total_return_pct: Option<i64> = match unrealized_pnl {
@@ -1028,7 +1014,7 @@ impl AccountDetailsUseCase {
                 total_return_pct: None,
                 fx_rate_date: None,
                 management_fees: 0, // cash holdings never have management fees
-                market_value: Some(cash_balance), // ACD-052 — cash value is its balance
+                market_value: cash_balance, // ACD-052 — cash value is its balance
                 current_value: None, // MKT-143 — cash carries no price
                 weight_pct: None,   // ACD-052 — set once the Global Value is known
                 fee_rate_percent_micros: None, // FEE-074
@@ -1090,16 +1076,12 @@ struct PeriodPerformanceInputs<'a> {
 }
 
 /// ACD-054/056/057 — the five windowed Simple Dietz position returns for one
-/// non-cash holding. `end_value` is the holding's `market_value` today (ACD-052);
-/// `None` means the position cannot be valued today, so every window is `None`.
+/// non-cash holding. `end_value` is the holding's `market_value` today (ACD-052).
 fn compute_period_performance(
     inputs: &PeriodPerformanceInputs<'_>,
     asset_id: &str,
-    end_value: Option<i64>,
+    end_value: i64,
 ) -> HoldingPeriodPerformance {
-    let Some(end_value) = end_value else {
-        return HoldingPeriodPerformance::default();
-    };
     let positioned = position_transactions(inputs.all_transactions, asset_id);
     let asset_transactions: Vec<&Transaction> = positioned.iter().collect();
     let window_pct = |window_start: Date| {

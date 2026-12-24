@@ -424,6 +424,17 @@ describe("transactionDraftErrorToI18n", () => {
     });
   });
 
+  // TRX-014 — a missing rate names its two currencies
+  it("maps a missing rate with its currencies", () => {
+    expect(
+      transactionDraftErrorToI18n({
+        code: "ExchangeRateMissing",
+        from_currency: "USD",
+        to_currency: "EUR",
+      }),
+    ).toEqual({ key: "error.ExchangeRateMissing", vars: { from: "USD", to: "EUR" } });
+  });
+
   // TRX-062 — a recording rejection keeps the message recording shows
   it("maps a recording rejection like the recording command", () => {
     expect(

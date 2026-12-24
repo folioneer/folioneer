@@ -82,7 +82,7 @@ describe("the list of outdated prices", () => {
       price({
         account_id: "life",
         account_name: "Life insurance",
-        value: null,
+        value: 1_000_000_000,
         price_date: "2026-12-03",
       }),
     ];
@@ -107,8 +107,8 @@ describe("the list of outdated prices", () => {
     expect(first).toHaveTextContent(/4\D310\D00 EUR/);
     expect(first).toHaveTextContent('Nov 27, 2026 · mkt.staleness_days_ago {"days":26}');
     expect(second).toHaveTextContent("Life insurance");
-    // MKT-S10 — no usable rate: a dash.
-    expect(second).toHaveTextContent("—");
+    // MKT-S10 — no usable rate: its cost.
+    expect(second).toHaveTextContent(/1\D000\D00 EUR/);
   });
 
   it("opens the holding of a line, by a click or by the keyboard", () => {

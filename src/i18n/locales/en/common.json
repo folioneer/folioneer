@@ -1343,6 +1343,8 @@
     "form_total_cost_label": "Total Cost",
     "form_quantity_placeholder": "0.000000",
     "form_total_cost_placeholder": "0.000",
+    "form_rate_label": "Exchange rate {{from}} → {{to}}",
+    "form_rate_use": "Used to value the position; the cost stays as entered.",
     "action_submit": "Add position",
     "success_created": "Position added.",
     "zero_cost_warning": "A total cost of 0 declares no invested amount for this position: it may prevent this account’s lifetime performance from being computed, or overstate it. If you know the position’s value on this date, enter it instead."
@@ -1522,7 +1524,8 @@
     "FeesNegative": "Fees cannot be negative.",
     "ExchangeRateNotPositive": "Exchange rate must be strictly positive.",
     "TotalAmountNotPositive": "Total amount must be strictly positive.",
-    "DividendRateNotOne": "The asset and the account share a currency: the rate is one.",
+    "ExchangeRateMissing": "Enter the {{from}} → {{to}} exchange rate.",
+    "ExchangeRateNotOne": "The asset and the account share a currency: the rate is one.",
     "TotalAmountBelowFees": "Total amount cannot be lower than the fees it includes.",
     "UnitPriceOutOfRange": "The derived unit price is out of range — check quantity and total.",
     "QuantityOutOfRange": "This quantity is too large.",

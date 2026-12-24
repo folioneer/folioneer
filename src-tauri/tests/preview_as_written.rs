@@ -308,8 +308,22 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
         ),
         asked!(
             "opening balance",
-            service.preview_opening(bank, share.clone(), day("2019-01-02"), units(10), 90 * ONE),
-            service.open_holding(bank, share.clone(), day("2019-01-02"), units(10), 90 * ONE)
+            service.preview_opening(
+                bank,
+                share.clone(),
+                day("2019-01-02"),
+                units(10),
+                90 * ONE,
+                1_000_000
+            ),
+            service.open_holding(
+                bank,
+                share.clone(),
+                day("2019-01-02"),
+                units(10),
+                90 * ONE,
+                1_000_000
+            )
         ),
         asked!(
             "split",
@@ -420,7 +434,14 @@ async fn agt_072_a_preview_refuses_a_figure_past_the_limit() {
     let (bank, share, other) = (&a.bank, &a.share, &a.other);
     let (opened, on) = (day("2019-01-02"), "2019-01-20");
     service
-        .open_holding(bank, share.clone(), opened, units(10), 20_000_000 * ONE)
+        .open_holding(
+            bank,
+            share.clone(),
+            opened,
+            units(10),
+            20_000_000 * ONE,
+            1_000_000,
+        )
         .await
         .expect("opening balance");
     // The cost of the shares, at this rate, is two trillion dollars.

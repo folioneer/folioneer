@@ -36,6 +36,7 @@ pub struct FractionDTO {
 /// Parameters for correcting an existing transaction.
 /// `asset_id` is immutable — taken from the existing transaction.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
 pub struct CorrectTransactionDTO {
     /// Account that owns the transaction being corrected.
     pub account_id: String,
@@ -47,8 +48,9 @@ pub struct CorrectTransactionDTO {
     pub quantity: String,
     /// Corrected unit price in asset currency (micro-units).
     pub unit_price: i64,
-    /// Corrected exchange rate asset→account currency (micro-units).
-    pub exchange_rate: i64,
+    /// Corrected exchange rate asset→account currency (micro-units); the recorded one is kept
+    /// when none is given (TRX-014, TRX-051).
+    pub exchange_rate: Option<i64>,
     /// Corrected fees in account currency (micro-units).
     pub fees: i64,
     /// All-in total typed by the user in account currency (micro-units) —

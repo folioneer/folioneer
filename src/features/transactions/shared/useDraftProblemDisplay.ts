@@ -31,6 +31,7 @@ const FIELD_OF: Partial<Record<TransactionDraftError["code"], DraftField>> = {
   ClosedPosition: "quantity",
   CascadingOversell: "quantity",
   UnitPriceNegative: "unitPrice",
+  ExchangeRateMissing: "exchangeRate",
   ExchangeRateNotPositive: "exchangeRate",
   FeesNegative: "fees",
   TotalAmountNotPositive: "total",

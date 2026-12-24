@@ -18,7 +18,7 @@ interface OpenBalanceModalProps {
   onClose: () => void;
   accountId: string;
   accountName: string;
-  /** Pre-selected asset ID. When empty, a combobox is shown so the user can pick an asset (TRX-043). */
+  /** Pre-selected asset ID. When empty, a combobox is shown so the user can pick an asset (TRX-042). */
   assetId: string;
   /** Display name for the pre-selected asset. Only used when assetId is non-empty. */
   assetName: string;
@@ -36,6 +36,7 @@ export function OpenBalanceModal({
 }: OpenBalanceModalProps) {
   const { t, i18n } = useTranslation();
   const assets = useAppStore((state) => state.assets);
+  const accounts = useAppStore((state) => state.accounts);
 
   const {
     formData,
@@ -48,6 +49,14 @@ export function OpenBalanceModal({
     handleChange,
     handleSubmit,
   } = useOpenBalance({ accountId, assetId, onSubmitSuccess });
+
+  const accountCurrency = accounts.find((a) => a.id === accountId)?.currency;
+  const assetCurrency = assets.find((a) => a.id === formData.assetId)?.currency;
+  const isForeign =
+    accountCurrency !== undefined &&
+    assetCurrency !== undefined &&
+    assetCurrency !== accountCurrency;
+
   return (
     <FormModal
       id="open-balance-modal"
@@ -67,7 +76,7 @@ export function OpenBalanceModal({
           aria-readonly="true"
         />
 
-        {/* Asset: read-only when pre-selected, combobox when opened from page header (TRX-043, #864's mock) */}
+        {/* Asset: read-only when pre-selected, combobox when opened from page header (TRX-042, #864's mock) */}
         {assetId ? (
           <TextField
             id="ob-asset-display"
@@ -118,10 +127,10 @@ export function OpenBalanceModal({
           error={messageText(t, fieldErrors.quantity)}
         />
 
-        {/* Total Cost (TRX-043: no fees, no exchange_rate, no unit_price) */}
+        {/* Total Cost, in the account's currency (TRX-042) */}
         <CalcField
           id="ob-total-cost"
-          label={t("open_balance.form_total_cost_label")}
+          label={`${t("open_balance.form_total_cost_label")}${accountCurrency ? ` (${accountCurrency})` : ""}`}
           value={formData.totalCost}
           onValueChange={(v) => handleChange("totalCost", v)}
           placeholder={t("open_balance.form_total_cost_placeholder")}
@@ -135,6 +144,27 @@ export function OpenBalanceModal({
           </p>
         )}
 
+        {/* TRX-014 / TRX-047 — between two currencies, the rate that values the position */}
+        {isForeign && (
+          <div className="flex flex-col gap-1">
+            <CalcField
+              id="ob-exchange-rate"
+              label={t("open_balance.form_rate_label", {
+                from: assetCurrency,
+                to: accountCurrency,
+              })}
+              value={formData.exchangeRate}
+              onValueChange={(v) => handleChange("exchangeRate", v)}
+              placeholder={t("transaction.form_exchange_rate_placeholder")}
+              required
+              error={messageText(t, fieldErrors.exchangeRate)}
+            />
+            <span className="text-xs text-m3-on-surface-variant">
+              {t("open_balance.form_rate_use")}
+            </span>
+          </div>
+        )}
+
         <div className="flex items-center justify-end gap-2 pt-2">
           {/* TRX-067 — why saving is not possible: beside the actions */}
           <FormProblem
@@ -142,10 +172,17 @@ export function OpenBalanceModal({
             error={messageText(t, error)}
             hint={messageText(t, problemHint)}
           />
-          <Button variant="secondary" type="button" onClick={onClose} disabled={isSubmitting}>
+          <Button
+            id="ob-cancel"
+            variant="secondary"
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
             {t("action.cancel")}
           </Button>
           <Button
+            id="ob-submit"
             type="submit"
             form="ob-form"
             variant="primary"

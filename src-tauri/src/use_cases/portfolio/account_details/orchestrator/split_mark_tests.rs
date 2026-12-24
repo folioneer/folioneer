@@ -132,6 +132,7 @@ async fn hold(accounts: &AccountService, account_id: &str, asset_id: &str) {
             day("2020-01-02"),
             from_surface(10_000_000),
             1_000_000_000,
+            1_000_000,
         )
         .await
         .expect("holding");

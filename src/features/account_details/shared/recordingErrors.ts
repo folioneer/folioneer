@@ -40,6 +40,11 @@ export function transactionDraftErrorToI18n(err: TransactionDraftError): I18nMes
       return { key: "transaction.error_validation_date" };
     case "TotalCostMissing":
       return { key: "transaction.error_validation_total_cost" };
+    case "ExchangeRateMissing":
+      return {
+        key: "error.ExchangeRateMissing",
+        vars: { from: err.from_currency, to: err.to_currency },
+      };
     case "Oversell":
       return {
         key: "error.Oversell",

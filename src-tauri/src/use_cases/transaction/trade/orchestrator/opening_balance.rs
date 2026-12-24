@@ -3,10 +3,14 @@
 use jiff::civil::Date;
 
 use super::TradeUseCase;
-use crate::context::account::{date_entered, Account, AccountError, RecordingPreview, Transaction};
+use crate::context::account::{
+    date_entered, Account, AccountError, RecordingPreview, Transaction, RATE_OF_ONE,
+};
 use crate::context::asset::AssetClass;
 use crate::core::logger::BACKEND;
-use crate::use_cases::transaction::shared::{TransactionDraftError, TransactionDraftTask};
+use crate::use_cases::transaction::shared::{
+    exchange_rate_for, TransactionDraftError, TransactionDraftTask,
+};
 use crate::use_cases::transaction::trade::error::{OpenHoldingError, OpenHoldingTask};
 
 /// An opening balance as the user is still entering it (TRX-066). Empty strings are fields
@@ -23,6 +27,9 @@ pub struct OpeningBalanceDraft {
     pub quantity: i64,
     /// Total cost in account currency, in micros; `None` until entered.
     pub total_cost: Option<i64>,
+    /// Exchange rate from the asset's currency to the account's, in micros; `None` until
+    /// entered between two currencies, and in the account's currency.
+    pub exchange_rate: Option<i64>,
 }
 
 /// What the user should know about an opening balance that can be recorded (TRX-066).
@@ -35,7 +42,7 @@ pub struct OpeningBalancePreview {
 impl TradeUseCase {
     /// Checks an opening balance draft without writing anything (TRX-066): the first
     /// problem, or what the user should know about a draft that can be recorded.
-    pub fn validate_opening_balance_draft(
+    pub async fn validate_opening_balance_draft(
         &self,
         draft: &OpeningBalanceDraft,
     ) -> Result<OpeningBalancePreview, TransactionDraftError> {
@@ -52,15 +59,51 @@ impl TradeUseCase {
         let Some(total_cost) = draft.total_cost else {
             return Err(TransactionDraftTask::TotalCostMissing.into());
         };
+        let rate = self
+            .rate_after_figures(
+                &draft.account_id,
+                &draft.asset_id,
+                draft.quantity,
+                total_cost,
+                draft.exchange_rate,
+            )
+            .await?;
         let notice = Account::preview_opening_balance(
             &draft.asset_id,
             date_entered(&draft.date)?,
             draft.quantity,
             total_cost,
+            rate,
         )?;
         Ok(OpeningBalancePreview {
             zero_cost: notice.zero_cost,
         })
+    }
+
+    /// TRX-014 / TRX-015 / TRX-066 — the rate an opening balance is recorded at: one not given
+    /// is refused before the figures, one refused comes after them.
+    async fn rate_after_figures(
+        &self,
+        account_id: &str,
+        asset_id: &str,
+        quantity: i64,
+        total_cost: i64,
+        given: Option<i64>,
+    ) -> Result<i64, AccountError> {
+        let rate = exchange_rate_for(
+            &self.account_service,
+            &*self.asset_service,
+            account_id,
+            asset_id,
+            given,
+        )
+        .await;
+        if let Err(missing @ AccountError::ExchangeRateMissing { .. }) = rate {
+            return Err(missing);
+        }
+        let entered = given.unwrap_or(RATE_OF_ONE);
+        Account::ensure_opening_figures(asset_id, quantity, total_cost, entered)?;
+        rate
     }
 
     /// Seeds a holding from a known quantity and total cost (TRX-042).
@@ -79,21 +122,34 @@ impl TradeUseCase {
         date: Date,
         quantity: i64,
         total_cost: i64,
+        exchange_rate: Option<i64>,
     ) -> Result<Transaction, OpenHoldingError> {
-        self.ensure_openable(account_id, &asset_id).await?;
+        let exchange_rate = self
+            .opening_rate(account_id, &asset_id, quantity, total_cost, exchange_rate)
+            .await?;
         Ok(self
             .account_service
-            .open_holding(account_id, asset_id, date, quantity, total_cost)
+            .open_holding(
+                account_id,
+                asset_id,
+                date,
+                quantity,
+                total_cost,
+                exchange_rate,
+            )
             .await?)
     }
 
     /// TRX-050 / TRX-056 / CSH-061 — the asset an opening balance seeds exists, is not
-    /// archived and is not the cash line.
-    async fn ensure_openable(
+    /// archived and is not the cash line; TRX-014 / TRX-015 — the rate it is recorded at.
+    async fn opening_rate(
         &self,
         account_id: &str,
         asset_id: &str,
-    ) -> Result<(), OpenHoldingError> {
+        quantity: i64,
+        total_cost: i64,
+        given: Option<i64>,
+    ) -> Result<i64, OpenHoldingError> {
         self.account_service.ensure_not_archived(account_id).await?;
         let asset = self
             .asset_service
@@ -111,7 +167,9 @@ impl TradeUseCase {
             Some(a) if a.class == AssetClass::Cash => {
                 Err(OpenHoldingTask::OpeningBalanceOnCashAsset.into())
             }
-            Some(_) => Ok(()),
+            Some(_) => Ok(self
+                .rate_after_figures(account_id, asset_id, quantity, total_cost, given)
+                .await?),
         }
     }
 
@@ -124,11 +182,21 @@ impl TradeUseCase {
         date: Date,
         quantity: i64,
         total_cost: i64,
+        exchange_rate: Option<i64>,
     ) -> Result<RecordingPreview, OpenHoldingError> {
-        self.ensure_openable(account_id, &asset_id).await?;
+        let exchange_rate = self
+            .opening_rate(account_id, &asset_id, quantity, total_cost, exchange_rate)
+            .await?;
         Ok(self
             .account_service
-            .preview_opening(account_id, asset_id, date, quantity, total_cost)
+            .preview_opening(
+                account_id,
+                asset_id,
+                date,
+                quantity,
+                total_cost,
+                exchange_rate,
+            )
             .await?)
     }
 }

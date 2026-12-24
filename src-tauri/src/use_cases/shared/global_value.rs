@@ -26,7 +26,8 @@ pub struct AssetValuationFacts {
 /// `price_movement::build_report`) can compare dates; a bare
 /// `HashMap<String, i64>` could not express that guard. `rates` is keyed
 /// `(from_currency, to_currency) → rate micros`; identity pairs are present as
-/// `1_000_000`; a missing key means "no usable rate" (FXR-034).
+/// `1_000_000`; a missing key means "no usable rate" (FXR-034): the
+/// holding is worth its cost.
 pub struct ValuationSnapshot {
     /// Per-asset facts, keyed by `asset_id`.
     pub assets: HashMap<String, AssetValuationFacts>,
@@ -56,20 +57,15 @@ pub fn account_global_value(
             total = total.saturating_add(holding.quantity);
             continue;
         }
-        // PRF-022A — a holding with no recorded price is worth its cost: its average cost,
-        // already in the account's currency.
-        let converted_price = match snapshot.prices.get(&holding.asset_id) {
-            Some(latest) => {
-                let Some(rate) = snapshot
-                    .rates
-                    .get(&(asset.currency.clone(), account_currency.to_string()))
-                    .copied()
-                else {
-                    continue;
-                };
-                convert_at_rate(latest.price, rate)
-            }
-            None => holding.average_price,
+        // PRF-022A / FXR-034 — a holding with no recorded price, or no usable rate for it, is
+        // worth its cost: its average cost, already in the account's currency.
+        let price = snapshot.prices.get(&holding.asset_id);
+        let rate = snapshot
+            .rates
+            .get(&(asset.currency.clone(), account_currency.to_string()));
+        let converted_price = match (price, rate) {
+            (Some(latest), Some(rate)) => convert_at_rate(latest.price, *rate),
+            _ => holding.average_price,
         };
         total = total.saturating_add(worth(holding.quantity, converted_price));
     }
@@ -180,9 +176,9 @@ mod tests {
         assert_eq!(account_global_value("EUR", &[free], &snapshot), 0);
     }
 
-    // FXR-034 — a foreign-currency holding with no usable rate contributes 0.
+    // FXR-034 — a foreign-currency holding with no usable rate contributes its cost.
     #[test]
-    fn non_cash_holding_with_no_usable_rate_contributes_zero() {
+    fn fxr_034_non_cash_holding_with_no_usable_rate_contributes_its_cost() {
         let mut snapshot = empty_snapshot();
         snapshot.assets.insert(
             "asset-1".to_string(),
@@ -196,9 +192,10 @@ mod tests {
             price("asset-1", "2026-09-10", 100_000_000),
         );
         // No ("USD", "EUR") rate inserted.
-        let holdings = vec![holding("asset-1", 1_000_000)];
-        let value = account_global_value("EUR", &holdings, &snapshot);
-        assert_eq!(value, 0);
+        let mut held = holding("asset-1", 2_000_000);
+        held.average_price = 80_000_000;
+        let value = account_global_value("EUR", &[held], &snapshot);
+        assert_eq!(value, 160_000_000);
     }
 
     // A closed / non-positive quantity holding is excluded entirely, even when priced.

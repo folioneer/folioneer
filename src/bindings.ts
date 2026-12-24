@@ -2005,8 +2005,8 @@ total_unrealized_pnl: number | null;
 /**
  * Total economic value of the account in account-currency micros (CSH-094):
  * `cash_holding.quantity + Σ_h (h.quantity × latest_price(h))` over non-cash active holdings.
- * Unpriced non-cash holdings contribute 0 (no fallback to `average_price`).
- * Returns 0 when no Cash Holding and no priced non-cash holdings.
+ * A non-cash holding with no recorded price (PRF-022A) or no usable rate (FXR-034)
+ * contributes its cost.
  */
 total_global_value: number; 
 /**
@@ -2138,10 +2138,14 @@ export type AccountError =
  */
 { code: "TransferRateNotOne" } | 
 /**
- * A dividend whose asset and account share a currency names a rate other than one
- * (DIV-022A).
+ * A transaction between two currencies has no rate given (TRX-014).
  */
-{ code: "DividendRateNotOne" } | 
+{ code: "ExchangeRateMissing"; from_currency: string; to_currency: string } | 
+/**
+ * A transaction whose asset and account share a currency names a rate other than one
+ * (TRX-015, DIV-022A).
+ */
+{ code: "ExchangeRateNotOne" } | 
 /**
  * A part of a transfer is corrected alone (TRF-031).
  */
@@ -2652,8 +2656,8 @@ archived: boolean;
  * Total economic value in account-currency micros (CSH-094 / FXR-041): cash
  * quantity plus the sum of `quantity × latest_price` over priced active non-cash
  * holdings, with foreign holdings converted to account currency. A holding with no
- * recorded price counts at its cost (PRF-022A); a foreign one with a price and no
- * usable rate (FXR-034) contributes 0.
+ * recorded price (PRF-022A), or a foreign one with no usable rate (FXR-034), counts at
+ * its cost.
  */
 total_global_value: number; 
 /**
@@ -3717,9 +3721,10 @@ quantity: string;
  */
 unit_price: number; 
 /**
- * Corrected exchange rate asset→account currency (micro-units).
+ * Corrected exchange rate asset→account currency (micro-units); the recorded one is kept
+ * when none is given (TRX-014, TRX-051).
  */
-exchange_rate: number; 
+exchange_rate: number | null; 
 /**
  * Corrected fees in account currency (micro-units).
  */
@@ -5173,10 +5178,9 @@ management_fees: number;
  * Market value of the holding in account-currency micros (ACD-052) — exactly
  * its contribution to `total_global_value` (CSH-094): the balance for the Cash
  * Holding, price × quantity × FX for a priced non-cash holding, its cost for one
- * with no recorded price (PRF-022A). None when a recorded price has no usable rate
- * (FXR-034).
+ * with no recorded price (PRF-022A) or no usable rate (FXR-034).
  */
-market_value: number | null; 
+market_value: number; 
 /**
  * Current price × quantity in the asset's own currency, micros (MKT-143); with no
  * recorded price, the holding's cost when the asset is in the account's currency
@@ -5185,7 +5189,7 @@ market_value: number | null;
 current_value: number | null; 
 /**
  * Share of `total_global_value` in micro-percent (55 % = 55_000_000, ACD-052).
- * None when the holding has no market value or the Global Value is not positive.
+ * None when the Global Value is not positive.
  */
 weight_pct: number | null; 
 /**
@@ -5918,9 +5922,14 @@ date: string;
  */
 quantity: string; 
 /**
- * Total cost paid in account currency (micro-units); strictly positive (TRX-045).
+ * Total cost paid in account currency (micro-units); zero or more (TRX-045).
  */
-total_cost: number }
+total_cost: number; 
+/**
+ * Exchange rate asset→account currency (micro-units); needed between two currencies
+ * (TRX-014).
+ */
+exchange_rate: number | null }
 /**
  * Use-case composite for the **open holding** failure surface — the single
  * command `open_holding` (TRX-042) and its full chain of rejections.
@@ -5988,7 +5997,12 @@ quantity: string;
 /**
  * Total cost in account currency, in micros; `None` until entered.
  */
-total_cost: number | null }
+total_cost: number | null; 
+/**
+ * Exchange rate from the asset's currency to the account's, in micros; `None` until
+ * entered between two currencies, and in the account's currency.
+ */
+exchange_rate: number | null }
 /**
  * What the user should know about an opening balance that can be recorded (TRX-066).
  */
@@ -6115,10 +6129,10 @@ asset_name: string;
  */
 currency: string; 
 /**
- * The holding's value in the account's currency (micro-units); none when no usable rate
- * converts it (FXR-034).
+ * The holding's value in the account's currency (micro-units); its cost when no usable
+ * rate converts it (FXR-034).
  */
-value: number | null; 
+value: number; 
 /**
  * The observation date of the asset's latest price (`YYYY-MM-DD`).
  */
@@ -6502,8 +6516,8 @@ movement_pct: number | null;
 movement_amount: number | null; 
 /**
  * A holding meant to be read at its current price could not be
- * (PMV-032): the MKT-171 skip set, or one contributing 0 for want of a
- * usable rate (FXR-034/GPF). System cash (MKT-116) and refresh-locked
+ * (PMV-032): the MKT-171 skip set, or one counted at its cost for want
+ * of a usable rate (FXR-034). System cash (MKT-116) and refresh-locked
  * holdings (MKT-151) never set it.
  */
 incomplete: boolean }

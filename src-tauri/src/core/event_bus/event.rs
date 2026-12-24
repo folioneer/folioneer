@@ -153,8 +153,8 @@ pub struct PriceMovementRow {
     /// absent when unmoved, present even when `before` is not positive.
     pub movement_amount: Option<i64>,
     /// A holding meant to be read at its current price could not be
-    /// (PMV-032): the MKT-171 skip set, or one contributing 0 for want of a
-    /// usable rate (FXR-034/GPF). System cash (MKT-116) and refresh-locked
+    /// (PMV-032): the MKT-171 skip set, or one counted at its cost for want
+    /// of a usable rate (FXR-034). System cash (MKT-116) and refresh-locked
     /// holdings (MKT-151) never set it.
     pub incomplete: bool,
 }

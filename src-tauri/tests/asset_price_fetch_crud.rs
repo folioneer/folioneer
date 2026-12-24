@@ -257,6 +257,7 @@ async fn fetch_for_account_passes_exchange_qualified_symbol_to_provider() {
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");
@@ -380,6 +381,7 @@ async fn fetch_for_account_skips_locked_asset() {
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");
@@ -490,6 +492,7 @@ async fn fetch_for_account_includes_unblocked_asset() {
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");
@@ -585,6 +588,7 @@ async fn fetch_publishes_completion_event_with_counts() {
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");
@@ -724,6 +728,7 @@ async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_p
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");
@@ -880,6 +885,7 @@ async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced()
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");
@@ -1004,6 +1010,7 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");
@@ -1150,6 +1157,7 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
                 day("2024-01-01"),
                 folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
                 100_000_000,
+                1_000_000,
             )
             .await
             .expect("seed holding");
@@ -1295,6 +1303,7 @@ async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");
@@ -1397,6 +1406,7 @@ async fn a_price_fetch_leaves_exchange_rates_alone() {
             day("2024-01-01"),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
+            1_000_000,
         )
         .await
         .expect("seed holding");

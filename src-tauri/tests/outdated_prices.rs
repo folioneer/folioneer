@@ -56,14 +56,14 @@ async fn read(p: &Portfolio, holder: Option<&str>) -> AccountSummaries {
 }
 
 /// Each line of the list: its account, its asset, its value in whole units, its price's date.
-fn lines(read: &AccountSummaries) -> Vec<(&str, &str, Option<i64>, String)> {
+fn lines(read: &AccountSummaries) -> Vec<(&str, &str, i64, String)> {
     read.outdated_prices
         .iter()
         .map(|price| {
             (
                 price.account_name.as_str(),
                 price.asset_name.as_str(),
-                price.value.map(|value| value / 1_000_000),
+                price.value / 1_000_000,
                 price.price_date.to_string(),
             )
         })
@@ -123,10 +123,10 @@ async fn mkt_209_the_outdated_prices_are_listed_oldest_first() {
     assert_eq!(
         lines(&read),
         [
-            ("Savings", "Zeta", Some(70), OLDER.to_string()),
-            ("bank", "Alpha", Some(70), OLD.to_string()),
-            ("bank", "beta two", Some(70), OLD.to_string()),
-            ("Savings", "Beta", Some(70), OLD.to_string()),
+            ("Savings", "Zeta", 70, OLDER.to_string()),
+            ("bank", "Alpha", 70, OLD.to_string()),
+            ("bank", "beta two", 70, OLD.to_string()),
+            ("Savings", "Beta", 70, OLD.to_string()),
         ]
     );
     assert_eq!(read.total.outdated_price_count, 4);
@@ -147,8 +147,8 @@ async fn mkt_s8_a_new_price_takes_both_accounts_lines_away() {
     assert_eq!(
         lines(&before),
         [
-            ("Broker", "Fund", Some(70), OLD.to_string()),
-            ("Life insurance", "Fund", Some(140), OLD.to_string()),
+            ("Broker", "Fund", 70, OLD.to_string()),
+            ("Life insurance", "Fund", 140, OLD.to_string()),
         ]
     );
     assert_eq!(before.total.outdated_price_count, 2);
@@ -182,18 +182,19 @@ async fn mkt_s9_the_list_stays_everyones_when_one_holder_is_shown() {
     assert_eq!(read.total.outdated_price_count, 3);
 }
 
-// MKT-S10 / FXR-034 — an old price in a currency with no rate: listed, with no value; with a
-// rate, its value is in the account's currency.
+// MKT-S10 / FXR-034 — an old price in a currency with no rate: listed at its cost; with a
+// rate, at its price in the account's currency.
 #[tokio::test]
-async fn mkt_s10_a_price_no_rate_converts_is_listed_without_a_value() {
+async fn mkt_s10_a_price_no_rate_converts_is_listed_at_cost() {
     let p = Portfolio::new().await;
     let broker = p.account("Broker", "EUR").await;
     let fund = crypto(&p, "Fund", "CHF").await;
     p.opened(&broker, &fund, "2020-01-02", 10, 5).await;
     p.priced(&fund, OLD, 7.0).await;
     let without = read(&p, None).await;
-    assert_eq!(lines(&without), [("Broker", "Fund", None, OLD.to_string())]);
+    assert_eq!(lines(&without), [("Broker", "Fund", 50, OLD.to_string())]);
     assert_eq!(without.outdated_prices[0].currency, "EUR");
+    assert_eq!(without.summaries[0].total_global_value, 50_000_000);
 
     p.services
         .currency_service
@@ -201,10 +202,7 @@ async fn mkt_s10_a_price_no_rate_converts_is_listed_without_a_value() {
         .await
         .expect("rate");
     let with = read(&p, None).await;
-    assert_eq!(
-        lines(&with),
-        [("Broker", "Fund", Some(140), OLD.to_string())]
-    );
+    assert_eq!(lines(&with), [("Broker", "Fund", 140, OLD.to_string())]);
     assert_eq!(with.summaries[0].total_global_value, 140_000_000);
 }
 

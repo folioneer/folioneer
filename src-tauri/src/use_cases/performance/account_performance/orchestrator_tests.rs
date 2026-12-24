@@ -992,6 +992,7 @@ async fn asset_flow_captures_opening_balance() {
             day("2024-02-01"),
             from_surface(5_000_000),
             5_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -1065,6 +1066,7 @@ async fn opening_balance_is_windowed_neutral_but_keeps_lifetime_gain() {
             day("2024-03-01"),
             from_surface(5_000_000),
             1_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -1150,6 +1152,7 @@ async fn split_is_performance_neutral() {
             day("2024-03-01"),
             from_surface(5_000_000),
             1_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -1257,6 +1260,7 @@ async fn opening_balance_latent_pnl_after_entry_counts_in_performance() {
             day("2024-03-01"),
             from_surface(5_000_000),
             1_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -1329,6 +1333,7 @@ async fn opening_balance_without_entry_price_falls_back_to_cost() {
             day("2024-03-01"),
             from_surface(5_000_000),
             2_000_000_000,
+            1_000_000,
         )
         .await
         .unwrap();
@@ -1589,9 +1594,9 @@ async fn an_unpriced_holding_is_worth_its_cost() {
     );
 }
 
-// FXR-034 — foreign-currency non-cash holding with no usable rate contributes 0 to end_value
+// FXR-034 — foreign-currency non-cash holding with no usable rate contributes its cost to end_value
 #[tokio::test]
-async fn foreign_currency_holding_contributes_zero_to_end_value() {
+async fn fxr_034_foreign_currency_holding_without_rate_contributes_its_cost_to_end_value() {
     let pool = make_pool().await;
     let (account_svc, asset_svc) = setup(&pool).await;
     let account = account_svc
@@ -1637,12 +1642,12 @@ async fn foreign_currency_holding_contributes_zero_to_end_value() {
         )
         .await
         .unwrap();
-    // USD stock has a price in USD but the account is EUR → contributes 0 (PRF-024)
+    // USD stock has a price in USD, the account is EUR → contributes its cost
     asset_svc
         .record_asset_price(&usd_stock.id, "2024-03-31", 1200.0)
         .await
         .unwrap();
-    // end_value = cash(2000−1000=1000 EUR) + usd_stock(0) = 1_000_000_000
+    // end_value = cash(2000−1000=1000 EUR) + usd_stock(cost 1000 EUR)
     let uc = AccountPerformanceUseCase::new(
         account_svc,
         asset_svc,
@@ -1655,8 +1660,8 @@ async fn foreign_currency_holding_contributes_zero_to_end_value() {
         .find(|p| p.year == 2024)
         .expect("2024 row");
     assert_eq!(
-        year_2024.end_value, 1_000_000_000,
-        "USD holding in EUR account must contribute 0 to end_value"
+        year_2024.end_value, 2_000_000_000,
+        "USD holding in EUR account must contribute its cost to end_value"
     );
 }
 
@@ -1969,6 +1974,7 @@ async fn opening_balance_included_in_net_external_flow() {
             day("2024-02-01"),
             2_000_000,     // 2 units
             1_000_000_000, // total cost 1000 EUR
+            1_000_000,
         )
         .await
         .unwrap();
@@ -2305,8 +2311,8 @@ async fn response_carries_account_name_and_currency() {
 //   market_value = (1_000_000 * 118_800_000) / 1_000_000 = 118_800_000
 //   end_value = -100_000_000 + 118_800_000 = 18_800_000
 //
-// When no rate exists, the foreign holding contributes 0:
-//   end_value = -100_000_000 + 0 = -100_000_000
+// When no rate exists, the foreign holding counts at its cost (FXR-034):
+//   end_value = -100_000_000 + 100_000_000 = 0
 
 use crate::context::currency::{
     application::service::CurrencyService,
@@ -2433,10 +2439,10 @@ async fn foreign_holding_contributes_converted_market_value_to_period_end_value(
     );
 }
 
-// FXR-034/PRF-024 — when no rate exists as-of the period end, the foreign holding
-// contributes 0 to end_value.
+// FXR-034/PRF-082 — when no rate exists as-of the period end, the foreign holding
+// contributes its cost to end_value.
 #[tokio::test]
-async fn foreign_holding_without_rate_contributes_zero_to_period_end_value() {
+async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_period_end_value() {
     let pool = make_pool().await;
     let (account_svc, asset_svc) = setup(&pool).await;
 
@@ -2503,10 +2509,10 @@ async fn foreign_holding_without_rate_contributes_zero_to_period_end_value() {
         .find(|p| p.year == 2024)
         .expect("2024 year row");
 
-    // cash_balance = 0 (deposit - buy cancel), holding contributes 0 → end_value = 0
+    // cash_balance = 0 (deposit - buy cancel), holding contributes its cost
     assert_eq!(
-        year_2024.end_value, 0,
-        "end_value must be 0 when no rate for foreign holding; got {}",
+        year_2024.end_value, 100_000_000,
+        "end_value must be the cost when no rate for foreign holding; got {}",
         year_2024.end_value
     );
 }

@@ -328,8 +328,8 @@ struct PriceMovementRow {
     movement_amount: Option<i64>,         // after − before, account-currency micros (PMV-027); absent when
                                           // unmoved, present even when `before` is not positive
     incomplete: bool,                     // a holding that was MEANT to be read at its current price could
-                                          // not be (PMV-032): the MKT-171 skip set, or one contributing 0 for
-                                          // want of a usable rate (FXR-034/GPF). Deliberate exclusions never
+                                          // not be (PMV-032): the MKT-171 skip set, or one counted at its cost
+                                          // for want of a usable rate (FXR-034). Deliberate exclusions never
                                           // set it — system cash (MKT-116) and holdings whose price is
                                           // typed by hand (MKT-151), whose unfetched price is the point (MKT-158).
 }
@@ -410,6 +410,7 @@ struct AssetClassDefault {
 
 ## Changelog
 
+- 2026-12-24 — #1391 (FXR-034, PMV-032): the note of `PriceMovementRow.incomplete` says a holding without a usable rate counts at its cost. No signature changed.
 - 2026-12-24 — #1333, `price-movement` spec (PMV-030, PMV-040): `PriceMovementReport.rows` holds only the accounts that moved or are incomplete, and the new `unchanged_accounts` counts the others. No new command, type or error.
 - 2026-12-21 — #1201 (MKT-111, MKT-114, MKT-171, MKT-180): an asset with no symbol is in the fetch's scope: counted skipped, listed in `unpriced` and counted in `AssetPriceFetchProgress`, never asked of the provider; `NoFetchableHoldings` no longer counts it out. No signature changed.
 - 2026-12-21 — #1265: the price and rate use cases sit under `use_cases/market_data/`; the paths of their notes follow. No signature changed.

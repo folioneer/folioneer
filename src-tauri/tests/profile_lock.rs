@@ -125,6 +125,7 @@ impl Ctx {
                 day("2024-01-02"),
                 from_surface(micro(10)),
                 micro(100),
+                1_000_000,
             )
             .await
             .expect("opening balance");
@@ -330,6 +331,7 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
             day("2024-02-01"),
             from_surface(micro(1)),
             micro(100),
+            1_000_000,
         )
         .await;
     assert!(not_found(opened));

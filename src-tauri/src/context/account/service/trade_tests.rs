@@ -217,6 +217,7 @@ async fn test_open_holding_returns_database_error_when_save_fails() {
             day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
+            1_000_000,
         )
         .await;
 
@@ -252,6 +253,7 @@ async fn test_open_holding_returns_database_error_when_load_fails() {
             day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
+            1_000_000,
         )
         .await;
 
@@ -273,6 +275,7 @@ async fn test_open_holding_returns_account_not_found() {
             day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
+            1_000_000,
         )
         .await
         .unwrap_err();
@@ -299,6 +302,7 @@ async fn test_open_holding_propagates_quantity_not_positive() {
             day("2024-01-01"),
             0, // quantity ≤ 0
             micro(100),
+            1_000_000,
         )
         .await
         .unwrap_err();
@@ -328,6 +332,7 @@ async fn open_holding_rejects_cash_line_through_the_service() {
             day("2024-01-01"),
             micro(1),
             micro(100),
+            1_000_000,
         )
         .await
         .unwrap_err();
@@ -356,6 +361,7 @@ async fn test_open_holding_propagates_invalid_total_cost() {
             day("2024-01-01"),
             micro(1),
             -1, // negative total_cost (zero is now valid, TRX-045)
+            1_000_000,
         )
         .await
         .unwrap_err();
@@ -383,6 +389,7 @@ async fn test_open_holding_persists_transaction_and_holding() {
             day("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
+            1_000_000,
         )
         .await
         .unwrap();
@@ -426,6 +433,7 @@ async fn test_open_holding_participates_in_vwap_alongside_purchase() {
         day("2024-01-01"),
         from_surface(micro(2)),
         micro(200),
+        1_000_000,
     )
     .await
     .unwrap();
@@ -478,6 +486,7 @@ async fn test_open_holding_allows_multiple_for_same_pair() {
         day("2023-01-01"),
         from_surface(micro(1)),
         micro(100),
+        1_000_000,
     )
     .await
     .unwrap();
@@ -487,6 +496,7 @@ async fn test_open_holding_allows_multiple_for_same_pair() {
         day("2023-06-01"),
         from_surface(micro(2)),
         micro(200),
+        1_000_000,
     )
     .await
     .unwrap();

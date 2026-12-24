@@ -20,7 +20,7 @@ hidden, the list says so.
 
 The total's count of outdated prices ("1 outdated price" / "N outdated prices") is a button,
 absent at zero and, with the total, while a search filters the list. It opens the list of those
-prices: each one's account, asset, value in the account's currency (a dash when no rate
+prices: each one's account, asset, value in the account's currency (its cost when no rate
 converts it), date and age in days. A line, by a click or the keyboard, opens its account's page
 on the holding.
 
@@ -135,13 +135,13 @@ No E2E screenshot yet: the performance of the whole portfolio, or of a chosen ac
 No E2E screenshot yet: a purchase, a sale, a fraction or an opening balance corrected from a
 journal; its account and its asset are named, not changed.
 
-- Mocks: #1152 `1152/` (a purchase, an opening balance).
-- Rules: TRX-032, TRX-051, TRX-061, TRX-063, TRX-067; SEL-051; FRA-030.
+- Mocks: #1152 `1152/` (a purchase, an opening balance); #1391 `1391/` (an opening balance's rate).
+- Rules: TRX-014, TRX-032, TRX-051, TRX-061, TRX-063, TRX-067; SEL-051; FRA-030.
 
 ## open-balance-form
 
-- Mocks: none yet.
-- Rules: TRX-043 to TRX-046, TRX-051, TRX-053, TRX-057, TRX-058, TRX-065.
+- Mocks: #1391 `1391/` (another currency, without its rate, the account's currency).
+- Rules: TRX-014, TRX-015, TRX-042, TRX-044 to TRX-047, TRX-051, TRX-053, TRX-057, TRX-058, TRX-065.
 
 ## transfer-form
 

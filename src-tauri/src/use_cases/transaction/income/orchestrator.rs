@@ -216,7 +216,7 @@ impl IncomeUseCase {
                 HeldAsset::NotHeld => DividendTask::AssetNotHeld.into(),
             }
         })?;
-        account.ensure_dividend_rate(&asset_currency, exchange_rate)?;
+        account.exchange_rate_for(&asset_currency, Some(exchange_rate))?;
         Ok(account)
     }
 

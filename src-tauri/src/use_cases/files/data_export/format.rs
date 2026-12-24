@@ -14,7 +14,7 @@ use crate::shared::domain::quantity::{quantity_text, scaled_text};
 /// EXP-032 — the format's name and version, in the JSON file and in `format.json`.
 pub const FORMAT_NAME: &str = "folioneer-export";
 /// EXP-032 — raised by any change to the format.
-pub const FORMAT_VERSION: u32 = 8;
+pub const FORMAT_VERSION: u32 = 9;
 /// EXP-011C — the characters of an account's name kept in its file name.
 const FILE_NAME_LENGTH: usize = 64;
 
@@ -71,7 +71,9 @@ pub fn fills(kind: TransactionType) -> Fills {
     Fills {
         unit_price: trade || transfer || kind == OpeningBalance,
         // FRA-051 — a Fraction's fixed rate and fees are typed by no one: left empty.
-        exchange_rate: (trade && kind != Fraction) || transfer || kind == Dividend,
+        exchange_rate: (trade && kind != Fraction)
+            || transfer
+            || matches!(kind, OpeningBalance | Dividend),
         fees: trade && kind != Fraction,
         total_amount: trade
             || transfer
@@ -354,10 +356,7 @@ mod tests {
         };
         assert_eq!(all(fills(Purchase)), (true, true, true, true, false));
         assert_eq!(all(fills(Sell)), (true, true, true, true, true));
-        assert_eq!(
-            all(fills(OpeningBalance)),
-            (true, false, false, true, false)
-        );
+        assert_eq!(all(fills(OpeningBalance)), (true, true, false, true, false));
         assert_eq!(all(fills(Deposit)), (false, false, false, true, false));
         assert_eq!(all(fills(Dividend)), (false, true, false, true, false));
         assert_eq!(all(fills(Split)), (false, false, false, false, false));
@@ -386,7 +385,7 @@ mod tests {
         );
         let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
         assert_eq!(value["format"], "folioneer-export");
-        assert_eq!(value["version"], 8);
+        assert_eq!(value["version"], 9);
         assert_eq!(value["exported_at"], "2026-11-07T10:00:00Z");
         assert_eq!(
             value["t"][0],

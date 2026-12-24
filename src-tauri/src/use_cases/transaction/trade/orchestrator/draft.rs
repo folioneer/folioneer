@@ -6,7 +6,7 @@ use crate::context::account::{
     date_entered, Account, EnteredAmount, RecordingOp, TradeOp, TransactionType,
 };
 use crate::use_cases::transaction::shared::{
-    ensure_rate_for, TransactionDraftError, TransactionDraftTask,
+    exchange_rate_for, TransactionDraftError, TransactionDraftTask,
 };
 
 /// What a transaction draft is (TRX-062): a purchase, a sale, or a dividend being corrected.
@@ -91,12 +91,12 @@ impl TradeUseCase {
                     } => (0, exchange_rate, fees),
                 };
                 // DIV-022A — what the correction would refuse, the draft reports.
-                ensure_rate_for(
+                exchange_rate_for(
                     &self.account_service,
                     &*self.asset_service,
                     &draft.account_id,
                     &draft.asset_id,
-                    exchange_rate,
+                    Some(exchange_rate),
                 )
                 .await?;
                 let total_amount = Account::preview_dividend_correction(

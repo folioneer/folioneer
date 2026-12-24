@@ -99,6 +99,7 @@ async fn open_holding_rejects_unknown_asset() {
             day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
+            Some(1_000_000),
         )
         .await
         .unwrap_err();
@@ -132,6 +133,7 @@ async fn open_holding_rejects_archived_asset() {
             day("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
+            Some(1_000_000),
         )
         .await
         .unwrap_err();
@@ -240,6 +242,7 @@ async fn open_holding_rejects_cash_asset() {
             day("2024-01-01"),
             micro(1),
             micro(100),
+            Some(1_000_000),
         )
         .await
         .unwrap_err();
@@ -274,6 +277,7 @@ async fn open_holding_happy_path() {
             day("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
+            Some(1_000_000),
         )
         .await
         .unwrap();

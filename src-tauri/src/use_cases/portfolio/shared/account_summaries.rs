@@ -42,8 +42,8 @@ pub struct AccountSummary {
     /// Total economic value in account-currency micros (CSH-094 / FXR-041): cash
     /// quantity plus the sum of `quantity × latest_price` over priced active non-cash
     /// holdings, with foreign holdings converted to account currency. A holding with no
-    /// recorded price counts at its cost (PRF-022A); a foreign one with a price and no
-    /// usable rate (FXR-034) contributes 0.
+    /// recorded price (PRF-022A), or a foreign one with no usable rate (FXR-034), counts at
+    /// its cost.
     pub total_global_value: i64,
     /// Account-wide unrealized P&L in account-currency micros (ACC-023, ADR-001):
     /// the sum of per-holding unrealized P&L (current value − cost basis) over
@@ -339,7 +339,7 @@ impl SummaryReader {
                 let key = (asset.currency.clone(), account.currency.clone());
                 if let std::collections::hash_map::Entry::Vacant(e) = rates.entry(key) {
                     // FXR-041/035 — identity resolves to 1.0; a foreign pair with no
-                    // usable rate is simply absent, and contributes 0 (FXR-034).
+                    // usable rate is simply absent, and contributes its cost (FXR-034).
                     if let Some(rate) = usable_rates
                         .rate_to_account(account, &asset.currency, today)
                         .await?

@@ -3,12 +3,12 @@
 
 /// The account a cash-affecting recording needs (CSH-010).
 mod cash_line;
-/// A dividend's rate as a correction or a draft gives it (DIV-022A).
-mod dividend_rate;
 /// What refuses a draft checked as it is entered (TRX-062).
 mod draft_error;
 /// Cash Asset seeding helper (CSH-010).
 mod ensure_cash_asset;
+/// The rate a transaction is recorded at (TRX-014, TRX-015).
+mod exchange_rate;
 /// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
 /// `holding_transaction` and `share_exchange`.
 pub mod fraction_part;
@@ -26,9 +26,9 @@ mod sellable_asset;
 mod told;
 
 pub use cash_line::{ensure_account, ensure_cash_for, seed_cash_for};
-pub(crate) use dividend_rate::{ensure_corrected_dividend_rate, ensure_rate_for};
 pub use draft_error::{TransactionDraftError, TransactionDraftTask};
 pub use ensure_cash_asset::ensure_cash_asset;
+pub(crate) use exchange_rate::{corrected_exchange_rate, exchange_rate_for};
 pub(crate) use held_asset::{ensure_held_asset, HeldAsset};
 pub(crate) use holding::holds;
 pub use recorded::Recorded;
