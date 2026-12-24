@@ -1,7 +1,7 @@
 //! A holding's transactions replayed in chronological order: what it holds, its average price,
 //! what it realized and the day it closed (SEL-024, TRX-036, CBM).
 
-use super::super::cost_basis::MICRO;
+use super::super::cost_basis::{CostBasis, LotTake};
 use super::*;
 use jiff::civil::Date;
 
@@ -131,7 +131,7 @@ impl Account {
     }
 
     /// One (account, asset) pair replayed in chronological order (SEL-024, TRX-036) under
-    /// `method` (CBM): its quantity, average price, realized P&L and last sale date, and for
+    /// `method` (CBM): its quantity, average price, realized P&L and closing date, and for
     /// each sale and write-off its realized P&L and for each transfer out the cost it moved, by
     /// id (TRF-020/023). `enforced`, a sale, a fee or a transfer beyond the position, a split on
     /// a closed position or one that collapses it is refused (SEL-030/031, FEE-027,
@@ -215,7 +215,9 @@ impl Account {
                     }
                     last_vwap = taken.average_before;
                     pnl_map.insert(t.id.clone(), taken.cost);
-                    last_sold_date = Some(t.date);
+                    if basis.quantity() <= 0 {
+                        last_sold_date = Some(t.date);
+                    }
                 }
                 // SEL-024, WOF-020/021, CBM-022 — a sale realizes its proceeds minus the cost
                 // of what it took; a write-off is a sale with no proceeds.
@@ -252,12 +254,16 @@ impl Account {
                     basis.acquire_free(t.date, t.quantity)
                 }
                 // FEE-023/027, CBM-023 — units out at no cost: the average concentrates; a fee
-                // that finds fewer units than it removes is a downstream oversell.
+                // that finds fewer units than it removes is a downstream oversell. ACD-043A/043B —
+                // one that leaves nothing held closes the position at its date.
                 TransactionType::ManagementFee => {
                     if beyond(&basis, t) {
                         return Err(AccountError::CascadingOversell.into());
                     }
                     last_vwap = basis.shrink(t.quantity);
+                    if basis.quantity() <= 0 {
+                        last_sold_date = Some(t.date);
+                    }
                 }
                 // SPL-020, CBM-025 — the quantity rescales by the factor, the cost kept; no
                 // split on a closed position, none that floors an open one to zero.

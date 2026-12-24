@@ -298,6 +298,23 @@ async fn trf_024_a_transfer_of_everything_closes_the_sending_position() {
     );
 }
 
+// ACD-043 — a transfer that leaves units gives the sending position no closing date.
+#[tokio::test]
+async fn acd_043_a_transfer_that_leaves_units_gives_no_closing_date() {
+    let ctx = build_ctx().await;
+    let (from, to, asset) = seed(&ctx, "EUR").await;
+    ctx.transfer
+        .record_transfer(&from, &to, asset.clone(), figures(micro(4), micro(4), None))
+        .await
+        .unwrap();
+    let sending = holding(&ctx, &from, &asset).await.unwrap();
+    assert_eq!(
+        sending.quantity,
+        folioneer_lib::shared::domain::quantity::from_surface(micro(6))
+    );
+    assert_eq!(sending.last_sold_date, None);
+}
+
 // TRF-021 — less received than sent: the difference leaves as a NetworkFee write-off of
 // the transfer, at its cost, counted as a write-off.
 #[tokio::test]

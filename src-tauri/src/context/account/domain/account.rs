@@ -1,4 +1,4 @@
-use super::cost_basis::{CarriedLot, CostBasis, LotTake, MICRO};
+use super::cost_basis::{CarriedLot, MICRO};
 use super::country::CostBasisMethod;
 use super::fraction::{FractionEntry, FractionPart, FractionView};
 use super::holding::{Holding, HoldingAsOfReconstruction, HoldingSnapshot, StockSplitPosition};
@@ -2095,7 +2095,7 @@ impl Account {
     }
 
     /// Full point-in-time reconstruction of a non-cash holding as of `as_of`: quantity,
-    /// VWAP average cost, cumulative realized P&L, and the most recent sell date —
+    /// VWAP average cost, cumulative realized P&L, and the closing date —
     /// replayed from the asset's transactions dated on or before that date. A
     /// read-only valuation over already-validated history, so it omits the
     /// oversell / insufficient-cash guards of `recalculate_holding`; the VWAP
