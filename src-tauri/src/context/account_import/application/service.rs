@@ -4,6 +4,7 @@ use crate::context::account_import::domain::{
 };
 use crate::context::account_import::error::AccountImportError;
 use crate::core::BACKEND;
+use crate::shared::domain::name::folded;
 use std::path::Path;
 use std::result::Result as StdResult;
 
@@ -80,12 +81,7 @@ impl AccountImportService {
                 }
             }
         }
-        mappers.sort_by_cached_key(|mapper| {
-            (
-                crate::context::account_import::folded(&mapper.info.provider),
-                mapper.id.clone(),
-            )
-        });
+        mappers.sort_by_cached_key(|mapper| (folded(&mapper.info.provider), mapper.id.clone()));
         Ok(mappers)
     }
 

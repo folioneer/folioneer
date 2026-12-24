@@ -3,10 +3,10 @@
 use super::already_recorded::RowJudgment;
 use crate::context::account::{Account, AccountError, RecordingJudgment};
 use crate::context::account_import::{
-    folded, AssetRead, FileRead, OperationRead, RowFigures, RowRejection,
+    AssetRead, FileRead, OperationRead, RowFigures, RowRejection,
 };
 use crate::context::asset::{Asset, AssetClass};
-use crate::shared::domain::quantity::from_surface;
+use crate::shared::domain::{name::folded, quantity::from_surface};
 use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;

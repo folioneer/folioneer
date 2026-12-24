@@ -1,4 +1,5 @@
 use crate::context::account_import::error::AccountImportError;
+use crate::shared::domain::name::folded;
 use anyhow::Result;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -426,19 +427,6 @@ pub fn new_mapper_id(provider: &str, held: &[String]) -> String {
         number += 1;
     }
     format!("{base}-{number}")
-}
-
-/// A text compared case and accents ignored (IMP-024, IMP-032): trimmed, lower case, every
-/// accent of a Latin letter dropped.
-pub fn folded(text: &str) -> String {
-    use unicode_normalization::char::is_combining_mark;
-    use unicode_normalization::UnicodeNormalization;
-
-    text.trim()
-        .nfd()
-        .filter(|character| !is_combining_mark(*character))
-        .flat_map(char::to_lowercase)
-        .collect()
 }
 
 /// What a picked mapper's file gave (IMP-020B).

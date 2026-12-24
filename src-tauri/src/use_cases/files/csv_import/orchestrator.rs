@@ -8,14 +8,14 @@ use crate::context::account::{
     Account, AccountError, AccountService, RecordingJudgment, RecordingOp, RecordingStep, TradeOp,
 };
 use crate::context::account_import::{
-    folded, read_file, read_rows, AccountImportError, AccountImportService, AssetMatch, AssetRead,
+    read_file, read_rows, AccountImportError, AccountImportService, AssetMatch, AssetRead,
     FileRead, ImportMapperDraft, OperationRead, ReadingChoices, RowFigures, RowFormat, RowRead,
     RowRejection, LARGEST_FILE,
 };
 use crate::context::asset::{Asset, AssetServiceContract};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::iso_date::parse_iso_date;
-use crate::shared::domain::quantity::from_surface;
+use crate::shared::domain::{name::folded, quantity::from_surface};
 use crate::shared::infrastructure::uow::TransactionManager;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

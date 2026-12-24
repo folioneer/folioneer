@@ -837,6 +837,40 @@ fn pmv_033_rows_are_sorted_by_name_ascending() {
     assert_eq!(names, vec!["Alpha", "Mid", "Zeta"]);
 }
 
+// PMV-033 / ACC-007 — the accounts list's order: the case ignored, an accented letter with its
+// plain one.
+#[test]
+fn pmv_033_rows_come_in_the_accounts_lists_order() {
+    let names_of = |names: &[&str]| -> Vec<String> {
+        let baseline = PriceMovementBaseline {
+            accounts: names
+                .iter()
+                .map(|name| account(name, name, "EUR"))
+                .collect(),
+            holdings_by_account: HashMap::new(),
+            snapshot: empty_snapshot(),
+            before_by_account: names.iter().map(|name| (name.to_string(), 10)).collect(),
+            observed_from: None,
+            rate_missing_accounts: HashSet::new(),
+            reference_currency: "EUR".to_string(),
+        };
+        build_report(baseline, &HashMap::new(), &HashSet::new())
+            .rows
+            .into_iter()
+            .map(|row| row.name)
+            .collect()
+    };
+
+    assert_eq!(
+        names_of(&["Savings", "bank", "Alpha"]),
+        ["Alpha", "bank", "Savings"]
+    );
+    assert_eq!(
+        names_of(&["Zeta", "Épargne", "Factory", "epargne", "Depot"]),
+        ["Depot", "epargne", "Épargne", "Factory", "Zeta"]
+    );
+}
+
 // PMV-034 — each row is expressed in its OWN account's currency, never converted.
 #[test]
 fn each_row_states_its_own_account_currency_not_converted() {
