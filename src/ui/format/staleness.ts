@@ -13,16 +13,17 @@ export type StalenessKeys = { today: string; daysAgo: string };
 
 /**
  * Whole-day delta between an ISO date (`YYYY-MM-DD`) and `today`.
- * `null` for a null or unparseable date; `0` for same-day (or future), `N` for
- * N calendar days in the past.
+ * `null` for a null or unparseable date; `0` for same-day, `N` for N calendar days in
+ * the past, `-N` in the future.
  */
 export function computeDayDelta(isoDate: string | null, today: Date): number | null {
   if (isoDate === null) return null;
-  const observed = new Date(`${isoDate}T00:00:00`);
-  if (Number.isNaN(observed.getTime())) return null;
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  // Both days at midnight UTC, where every day has 24 hours: a local one can have 23 or 25.
+  const observed = new Date(`${isoDate}T00:00:00Z`).getTime();
+  if (Number.isNaN(observed)) return null;
+  const day = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   const millisPerDay = 24 * 60 * 60 * 1000;
-  return Math.floor((startOfToday.getTime() - observed.getTime()) / millisPerDay);
+  return (day - observed) / millisPerDay;
 }
 
 /**
