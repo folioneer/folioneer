@@ -191,7 +191,13 @@ impl CsvImportUseCase {
             decimal_mark: mapper.decimal_mark,
             date_format: mapper.date_format,
         };
-        let rows = read_rows(&file, &mapper.columns, &mapper.operation_types, format)?;
+        let rows = read_rows(
+            &file,
+            &mapper.columns,
+            &mapper.operation_types,
+            format,
+            &currency,
+        )?;
         let pending: Vec<(u32, Pending)> = rows
             .into_iter()
             .map(|row| {
@@ -435,11 +441,7 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
             operation: Some(operation.clone()),
         })
     };
-    if operation
-        .currency
-        .as_deref()
-        .is_some_and(|own| !own.eq_ignore_ascii_case(currency))
-    {
+    if operation.is_in_another_currency(currency) {
         return other_currency(&operation);
     }
     let Some(date) = parse_iso_date(&operation.date) else {
@@ -521,8 +523,8 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
                     },
                     true,
                 ),
-                // Rows of cash are matched above; a trade tax is joined or
-                // rejected when the rows are read (IMP-034).
+                // Rows of cash are matched above; a trade tax is joined or rejected when the
+                // rows are read (IMP-034), or rejected above for its currency (IMP-037).
                 _ => {
                     return Pending::Done(RowStatus::Rejected {
                         reason: RowReason::Unread {

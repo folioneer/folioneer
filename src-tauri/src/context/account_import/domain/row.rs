@@ -84,6 +84,15 @@ pub struct OperationRead {
     pub figures: RowFigures,
 }
 
+impl OperationRead {
+    /// IMP-037 — whether the row names a currency that is not the account's, case ignored.
+    pub(crate) fn is_in_another_currency(&self, account_currency: &str) -> bool {
+        self.currency
+            .as_deref()
+            .is_some_and(|own| !own.eq_ignore_ascii_case(account_currency))
+    }
+}
+
 /// Why a row is rejected before it is matched and judged (IMP-016, IMP-022, IMP-030,
 /// IMP-031, IMP-034).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -230,12 +239,14 @@ pub struct RowFormat {
 }
 
 /// IMP-030 — every line of `file` read through `columns` and `labels`, in the file's order,
-/// trade taxes joined to their purchases (IMP-034).
+/// trade taxes joined to their purchases (IMP-034), but for one in another currency than
+/// `account_currency`: it stays an operation, to be rejected as any other row is (IMP-037).
 pub fn read_rows(
     file: &ImportFile,
     columns: &MappedColumns,
     labels: &[OperationLabel],
     format: RowFormat,
+    account_currency: &str,
 ) -> Result<Vec<Row>, AccountImportError> {
     let located = locate(columns, file)?;
     let mut rows: Vec<Row> = file
@@ -247,7 +258,7 @@ pub fn read_rows(
                 .unwrap_or_else(RowRead::Rejected),
         })
         .collect();
-    join_trade_taxes(&mut rows);
+    join_trade_taxes(&mut rows, account_currency);
     Ok(rows)
 }
 
@@ -426,8 +437,9 @@ pub fn read_figure(text: &str, decimal_mark: DecimalMark) -> Option<i64> {
 }
 
 /// IMP-034 — each trade tax added to the fees of the first purchase of its asset, date and
-/// quantity not yet holding one; one with no such purchase rejected.
-fn join_trade_taxes(rows: &mut [Row]) {
+/// quantity not yet holding one; one with no such purchase rejected; one in another
+/// currency than the account's left as read (IMP-037).
+fn join_trade_taxes(rows: &mut [Row], account_currency: &str) {
     let mut taken: Vec<usize> = Vec::new();
     for tax in 0..rows.len() {
         let Some(Row {
@@ -456,6 +468,9 @@ fn join_trade_taxes(rows: &mut [Row]) {
             currency,
             figures: RowFigures::TradeTax { amount, quantity },
         };
+        if operation.is_in_another_currency(account_currency) {
+            continue;
+        }
         let purchase = rows.iter().enumerate().position(|(index, row)| {
             !taken.contains(&index)
                 && matches!(
