@@ -67,7 +67,10 @@ impl TradeUseCase {
     /// Records a purchase of an asset into an account (TRX-027).
     /// Seeds the system Cash Asset for the account's currency (CSH-010) before delegating;
     /// the aggregate replays the cash holding inside `Account::buy_holding` (CSH-040 / CSH-041).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the trade's figures as the window's form sends them"
+    )]
     pub async fn buy_holding(
         &self,
         account_id: &str,
@@ -99,7 +102,10 @@ impl TradeUseCase {
     /// Records a sale of an asset from an account (SEL-012, SEL-021, SEL-023, SEL-024).
     /// Seeds the system Cash Asset (CSH-010); the aggregate lazy-creates the Cash Holding
     /// when this is the first cash-affecting transaction (CSH-050 / CSH-012).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the trade's figures as the window's form sends them"
+    )]
     pub async fn sell_holding(
         &self,
         account_id: &str,

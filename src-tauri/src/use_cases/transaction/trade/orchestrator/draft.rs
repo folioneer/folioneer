@@ -51,8 +51,8 @@ pub struct TransactionPreview {
     pub total_amount: i64,
     /// The gain a new sale would realize (TDI-030), in account currency: its proceeds minus
     /// the cost, as of its date, of the quantity sold under the account's cost basis method
-    /// (CBM-022). `None` for anything but a
-    /// new sale (TDI-031); a sale that cannot be recorded is the draft's refusal instead.
+    /// (CBM-022). `None` for anything but a new sale (TDI-031); a sale that cannot be recorded
+    /// is the draft's refusal instead.
     pub realized_pnl: Option<i64>,
 }
 
