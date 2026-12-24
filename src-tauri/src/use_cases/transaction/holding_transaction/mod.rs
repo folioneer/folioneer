@@ -36,7 +36,7 @@ mod orchestrator;
 pub use api::*;
 pub use error::{
     FreeSharesError, FreeSharesTask, OpenHoldingError, OpenHoldingTask, SplitError, SplitTask,
-    TransactionDraftError, TransactionDraftTask, WriteOffError, WriteOffTask,
+    TransactionDraftError, TransactionDraftTask,
 };
 pub use figures_as_text::{figures_as_text, WHOLE_NUMBERS};
 pub use named_fraction::{FractionByName, RecordedLines};
@@ -48,9 +48,7 @@ pub use named_recording::{
     decimal, decimal_to_micro, AsShown, Change, ChangeAsked, Correction, CorrectionFields,
     RecordedPrice, SessionRecordings, SessionRemoval, TypedTransaction,
 };
-pub use named_request::{
-    FreeShares, PriceAt, Recording, StockSplit, Target, Trade, TradeAmount, WriteOff,
-};
+pub use named_request::{FreeShares, PriceAt, Recording, StockSplit, Target, Trade, TradeAmount};
 pub use named_transfer::ensure_taken;
 pub use orchestrator::{
     DraftKind, HoldingTransactionUseCase, OpeningBalanceDraft, OpeningBalancePreview, SplitSize,

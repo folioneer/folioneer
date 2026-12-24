@@ -45,6 +45,7 @@ use folioneer_lib::use_cases::transaction::share_exchange::{
 use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, ReplacementError, TransferError, TransferFigures, TransferUseCase,
 };
+use folioneer_lib::use_cases::transaction::write_off::WriteOffUseCase;
 use std::sync::Arc;
 
 const NOWHERE: &str = "no-such-asset";
@@ -62,6 +63,7 @@ struct Ctx {
     accounts: Arc<AccountService>,
     recording: HoldingTransactionUseCase,
     income: IncomeUseCase,
+    write_off: WriteOffUseCase,
     fees: ManagementFeeUseCase,
     cash: CashUseCase,
     transfer: TransferUseCase,
@@ -105,6 +107,7 @@ async fn ctx() -> Ctx {
     Ctx {
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         income: IncomeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        write_off: WriteOffUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         fees: ManagementFeeUseCase::new(
             Arc::clone(&accounts),
             Arc::clone(&assets),
@@ -697,7 +700,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "write-off",
-            said!(uc.record_write_off(
+            said!(ctx.write_off.record_write_off(
                 &old,
                 nowhere(),
                 never(),
@@ -708,7 +711,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "write-off correction",
-            said!(uc.correct_write_off(
+            said!(ctx.write_off.correct_write_off(
                 &old,
                 &bought,
                 never(),

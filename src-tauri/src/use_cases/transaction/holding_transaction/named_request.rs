@@ -3,8 +3,6 @@
 
 use jiff::civil::Date;
 
-use crate::context::account::WriteOffReason;
-
 /// What the user typed to name the account and the asset, and the shared values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
@@ -75,23 +73,6 @@ pub struct FreeShares {
     pub note: Option<String>,
 }
 
-/// A write-off as typed: a quantity that left a holding without proceeds (WOF-020).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WriteOff {
-    /// The account's name as typed.
-    pub account: String,
-    /// The asset's name or reference as typed.
-    pub asset: String,
-    /// The date, or `None` for today.
-    pub date: Option<Date>,
-    /// The quantity that left, on the stored scale of a non-cash asset (TRX-024).
-    pub quantity: i64,
-    /// Why it left.
-    pub reason: WriteOffReason,
-    /// Optional note.
-    pub note: Option<String>,
-}
-
 /// A price of an asset at a date, as typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PriceAt {
@@ -121,6 +102,4 @@ pub enum Recording {
     Split(StockSplit),
     /// Free shares of a held asset (FSD-022).
     FreeShares(FreeShares),
-    /// A write-off of a held asset (WOF-020).
-    WriteOff(WriteOff),
 }

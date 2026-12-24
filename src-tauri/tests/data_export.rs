@@ -34,6 +34,7 @@ use folioneer_lib::use_cases::files::data_export::{
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
+use folioneer_lib::use_cases::transaction::write_off::WriteOffUseCase;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -47,6 +48,7 @@ struct Portfolio {
     assets: Arc<AssetService>,
     recording: HoldingTransactionUseCase,
     income: IncomeUseCase,
+    write_off: WriteOffUseCase,
     cash: CashUseCase,
     import: CsvImportUseCase,
     export: DataExportUseCase,
@@ -94,6 +96,7 @@ async fn portfolio() -> Portfolio {
     Portfolio {
         recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
         income: IncomeUseCase::new(accounts.clone(), assets.clone()),
+        write_off: WriteOffUseCase::new(accounts.clone(), assets.clone()),
         cash: CashUseCase::new(accounts.clone(), assets.clone()),
         import: CsvImportUseCase::new(
             mappers,
@@ -456,16 +459,17 @@ async fn exp_031_each_type_writes_its_own_figures() {
     r.record_split(&main, acme.clone(), day("2024-02-01"), micro(2), None)
         .await
         .expect("split");
-    r.record_write_off(
-        &main,
-        acme.clone(),
-        day("2024-03-01"),
-        from_surface(micro(1)),
-        WriteOffReason::NetworkFee,
-        None,
-    )
-    .await
-    .expect("write-off");
+    p.write_off
+        .record_write_off(
+            &main,
+            acme.clone(),
+            day("2024-03-01"),
+            from_surface(micro(1)),
+            WriteOffReason::NetworkFee,
+            None,
+        )
+        .await
+        .expect("write-off");
     r.buy_holding(
         &main,
         globex.clone(),
