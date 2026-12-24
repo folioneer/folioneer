@@ -104,7 +104,7 @@ pub async fn preview_named_dividend(
         .map_err(|error| refusal_from_dividend(&error))?;
     Ok(uc
         .told(previewed, account.name, account.currency, account.date)
-        .await)
+        .await?)
 }
 
 /// AGT-066 — records interest on the asset named, or on the account's cash when none is

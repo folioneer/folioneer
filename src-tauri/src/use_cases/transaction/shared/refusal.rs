@@ -18,6 +18,12 @@ pub struct Refusal {
     pub message: String,
 }
 
+impl From<AccountError> for Refusal {
+    fn from(error: AccountError) -> Self {
+        refusal_from_account(&error)
+    }
+}
+
 impl From<by_name::Refusal> for Refusal {
     fn from(refusal: by_name::Refusal) -> Self {
         match refusal {

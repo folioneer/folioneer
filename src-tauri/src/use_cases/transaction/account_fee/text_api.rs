@@ -53,5 +53,5 @@ pub async fn preview_named_fee(
         .await?;
     Ok(uc
         .told(previewed, account.name, account.currency, account.date)
-        .await)
+        .await?)
 }
