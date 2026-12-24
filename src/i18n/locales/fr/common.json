@@ -1642,6 +1642,7 @@
     "action": "Échanger des titres",
     "modal_title": "Enregistrer un échange de titres",
     "edit_title": "Corriger l'échange de titres",
+    "holding_without_price": "détenu {{quantity}} {{reference}} · dans {{account}}",
     "action_record": "Enregistrer l'échange",
     "recorded": "Échange de titres enregistré.",
     "asset_option": "{{name}} ({{reference}}) — {{currency}}",

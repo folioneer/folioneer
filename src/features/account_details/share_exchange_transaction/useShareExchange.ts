@@ -27,7 +27,7 @@ export interface ShareExchangeTarget {
   assetCurrency: string;
   /** What the account holds of it today, as decimal text. */
   heldQuantity: string;
-  averagePriceMicro: number;
+  averagePriceMicro: number | null;
   accountName: string;
   accountCurrency: string;
 }
