@@ -1,61 +1,19 @@
-use super::error::{
-    FreeSharesError, FreeSharesTask, SplitError, SplitTask, TransactionDraftError,
-    TransactionDraftTask,
-};
+use super::error::{FreeSharesError, FreeSharesTask, SplitError, SplitTask};
 use crate::context::account::date_entered;
 use crate::context::account::{
-    Account, AccountError, AccountService, AgentRecording, EnteredAmount, FractionEntry,
-    FractionOperation, FractionPart, FractionView, RecordingOp, RecordingPreview,
-    StockSplitPosition, TradeOp, Transaction, TransactionType,
+    Account, AccountError, AccountService, AgentRecording, FractionEntry, FractionOperation,
+    FractionPart, FractionView, RecordingOp, RecordingPreview, StockSplitPosition, Transaction,
 };
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
 use crate::use_cases::shared::name_lookup::{self, find_by_name, NameLookupError, NamedTarget};
 use crate::use_cases::transaction::shared::{
-    ensure_account, ensure_cash_for, ensure_corrected_dividend_rate, ensure_held_asset,
-    ensure_rate_for, seed_cash_for, HeldAsset,
+    ensure_cash_for, ensure_corrected_dividend_rate, ensure_held_asset, ensure_sellable,
+    seed_cash_for, HeldAsset, TransactionDraftError, TransactionDraftTask,
 };
 use jiff::civil::Date;
 use std::sync::Arc;
-
-/// An opening balance: checked as it is entered, recorded, and previewed.
-mod opening_balance;
-
-pub use opening_balance::{OpeningBalanceDraft, OpeningBalancePreview};
-
-/// What a transaction draft is (TRX-062): a purchase, a sale, or a dividend being corrected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, specta::Type)]
-pub enum DraftKind {
-    /// A purchase.
-    Purchase,
-    /// A sale of a held position.
-    Sell,
-    /// A recorded dividend being corrected (DIV-040): the quantity carries its amount, and
-    /// what was entered is a unit price with its rate — a dividend has no typed total.
-    Dividend,
-}
-
-/// A transaction draft: a purchase or sale as the user is still entering it (TRX-062).
-/// Empty strings are fields not filled yet; amounts are in micros.
-#[derive(Debug, Clone)]
-pub struct TransactionDraft {
-    /// Purchase or sale.
-    pub kind: DraftKind,
-    /// The account, empty until chosen.
-    pub account_id: String,
-    /// The asset, empty until chosen.
-    pub asset_id: String,
-    /// ISO date, empty until entered.
-    pub date: String,
-    /// Quantity.
-    pub quantity: i64,
-    /// What the user entered: a unit price or a typed total, with rate and fees.
-    pub entered: EnteredAmount,
-    /// The transaction being corrected, if any — a correction is not checked for
-    /// oversell here: recording it replays the ledger (SEL-030).
-    pub correcting: Option<String>,
-}
 
 /// How the size of a split is entered (SPL-061).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, specta::Type)]
@@ -131,26 +89,13 @@ pub struct StockSplitPreview {
     pub price_after_split: Option<i64>,
 }
 
-/// What recording a draft would store (TRX-062): the form shows the total.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
-pub struct TransactionPreview {
-    /// Unit price in the asset's currency.
-    pub unit_price: i64,
-    /// Total in account currency.
-    pub total_amount: i64,
-    /// The gain a new sale would realize (TDI-030), in account currency: its proceeds minus
-    /// the cost, as of its date, of the quantity sold under the account's cost basis method
-    /// (CBM-022). `None` for anything but a
-    /// new sale (TDI-031); a sale that cannot be recorded is the draft's refusal instead.
-    pub realized_pnl: Option<i64>,
-}
-
-/// Single orchestrator for every operation that mutates a `Holding` through a `Transaction`:
-/// opening balance, buy, sell, correct, cancel.
+/// The orchestrator of the operations that mutate a `Holding` through a `Transaction` and have
+/// no use case of their own: correct, cancel, split, free shares, fraction.
 ///
 /// Injects `Arc<AccountService>` + `Arc<AssetService>` and shares them across its methods.
-/// `asset_service` gives `open_holding` and `sell_holding` their archived-asset guards (TRX-050,
-/// SEL-037) and seeds the system Cash Asset before a cash-affecting operation (CSH-010).
+///
+/// `asset_service` answers what each operation checks of its asset and seeds the system Cash
+/// Asset before a cash-affecting operation (CSH-010).
 pub struct HoldingTransactionUseCase {
     pub(super) account_service: Arc<AccountService>,
     pub(super) asset_service: Arc<dyn AssetServiceContract>,
@@ -166,108 +111,6 @@ impl HoldingTransactionUseCase {
             account_service,
             asset_service,
         }
-    }
-
-    /// Checks a transaction draft without writing anything (TRX-062): the first problem, or
-    /// the unit price and total recording it would store.
-    pub async fn validate_draft(
-        &self,
-        draft: TransactionDraft,
-    ) -> Result<TransactionPreview, TransactionDraftError> {
-        let missing = |value: &str| value.trim().is_empty();
-        if missing(&draft.account_id) {
-            return Err(TransactionDraftTask::AccountMissing.into());
-        }
-        if missing(&draft.asset_id) {
-            return Err(TransactionDraftTask::AssetMissing.into());
-        }
-        if missing(&draft.date) {
-            return Err(TransactionDraftTask::DateMissing.into());
-        }
-        let transaction_type = match draft.kind {
-            DraftKind::Purchase => TransactionType::Purchase,
-            DraftKind::Sell => TransactionType::Sell,
-            // DIV-040 — a corrected dividend totals its amount at the exchange rate.
-            DraftKind::Dividend => {
-                let (unit_price, exchange_rate, fees) = match draft.entered {
-                    EnteredAmount::UnitPrice {
-                        unit_price,
-                        exchange_rate,
-                        fees,
-                    } => (unit_price, exchange_rate, fees),
-                    EnteredAmount::Total {
-                        exchange_rate,
-                        fees,
-                        ..
-                    } => (0, exchange_rate, fees),
-                };
-                // DIV-022A — what the correction would refuse, the draft reports.
-                ensure_rate_for(
-                    &self.account_service,
-                    &*self.asset_service,
-                    &draft.account_id,
-                    &draft.asset_id,
-                    exchange_rate,
-                )
-                .await?;
-                let total_amount = Account::preview_dividend_correction(
-                    date_entered(&draft.date)?,
-                    draft.quantity,
-                    unit_price,
-                    exchange_rate,
-                    fees,
-                )?;
-                return Ok(TransactionPreview {
-                    unit_price,
-                    total_amount,
-                    realized_pnl: None,
-                });
-            }
-        };
-        // CSH-062 — recording would refuse the cash line; so does the draft.
-        Account::ensure_tradable(&draft.asset_id)?;
-        let date = date_entered(&draft.date)?;
-        let (unit_price, total_amount) =
-            Account::preview_trade(transaction_type, date, draft.quantity, draft.entered)?;
-        let mut realized_pnl = None;
-        if draft.kind == DraftKind::Sell && draft.correcting.is_none() {
-            // SEL-012 / SEL-021 / SEL-032 — the account's own recording, in memory: refused
-            // as recording refuses, and the gain it would realize (TDI-030).
-            let (exchange_rate, fees, typed_total) = match draft.entered {
-                EnteredAmount::UnitPrice {
-                    exchange_rate,
-                    fees,
-                    ..
-                } => (exchange_rate, fees, None),
-                EnteredAmount::Total {
-                    total,
-                    exchange_rate,
-                    fees,
-                } => (exchange_rate, fees, Some(total)),
-            };
-            let recorded = self
-                .account_service
-                .check_draft_recording(
-                    &draft.account_id,
-                    RecordingOp::Sell(TradeOp {
-                        asset_id: draft.asset_id.clone(),
-                        date,
-                        quantity: draft.quantity,
-                        unit_price,
-                        exchange_rate,
-                        fees,
-                        total_amount: typed_total,
-                        note: None,
-                    }),
-                )
-                .await?;
-            realized_pnl = recorded.realized_pnl;
-        }
-        Ok(TransactionPreview {
-            unit_price,
-            total_amount,
-            realized_pnl,
-        })
     }
 
     /// Whether the account holds the asset today: a quantity above zero. A closed position
@@ -364,32 +207,6 @@ impl HoldingTransactionUseCase {
         name_lookup::find_account_by_name(&self.account_service, typed).await
     }
 
-    /// AGT-072 — what recording a purchase would do, nothing written. The cash line it moves
-    /// is not seeded: the account is not written.
-    pub async fn preview_buy(
-        &self,
-        account_id: &str,
-        trade: TradeOp,
-    ) -> Result<RecordingPreview, AccountError> {
-        self.ensure_account(account_id).await?;
-        self.account_service
-            .preview_recording(account_id, RecordingOp::Buy(trade))
-            .await
-    }
-
-    /// AGT-072 — what recording a sale would do, nothing written, with the sale's checks.
-    pub async fn preview_sell(
-        &self,
-        account_id: &str,
-        trade: TradeOp,
-    ) -> Result<RecordingPreview, AccountError> {
-        self.ensure_sellable(account_id, &trade.asset_id).await?;
-        self.ensure_account(account_id).await?;
-        self.account_service
-            .preview_recording(account_id, RecordingOp::Sell(trade))
-            .await
-    }
-
     /// AGT-072 — what recording a split would do, nothing written, with the split's checks.
     pub async fn preview_split_recording(
         &self,
@@ -412,71 +229,6 @@ impl HoldingTransactionUseCase {
             )
             .await
             .map_err(SplitError::Account)
-    }
-
-    /// Records a purchase of an asset into an account (TRX-027).
-    /// Seeds the system Cash Asset for the account's currency (CSH-010) before delegating;
-    /// the aggregate replays the cash holding inside `Account::buy_holding` (CSH-040 / CSH-041).
-    #[allow(clippy::too_many_arguments)]
-    pub async fn buy_holding(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: Date,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
-    ) -> Result<Transaction, AccountError> {
-        self.ensure_cash_for(account_id, "buy_holding").await?;
-        self.account_service
-            .buy_holding(
-                account_id,
-                asset_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            )
-            .await
-    }
-
-    /// Records a sale of an asset from an account (SEL-012, SEL-021, SEL-023, SEL-024).
-    /// Seeds the system Cash Asset (CSH-010); the aggregate lazy-creates the Cash Holding
-    /// when this is the first cash-affecting transaction (CSH-050 / CSH-012).
-    #[allow(clippy::too_many_arguments)]
-    pub async fn sell_holding(
-        &self,
-        account_id: &str,
-        asset_id: String,
-        date: Date,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
-    ) -> Result<Transaction, AccountError> {
-        self.ensure_sellable(account_id, &asset_id).await?;
-        self.ensure_cash_for(account_id, "sell_holding").await?;
-        self.account_service
-            .sell_holding(
-                account_id,
-                asset_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            )
-            .await
     }
 
     /// FRA-010 to FRA-023 — records a Fraction alone, in a group or naming its operation
@@ -902,24 +654,6 @@ impl HoldingTransactionUseCase {
             .map_err(FreeSharesError::Account)
     }
 
-    /// SEL-037 — an archived asset is not sold: it is unarchived first (AST-018). An asset
-    /// that does not exist is left to the recording's own refusal.
-    async fn ensure_sellable(&self, account_id: &str, asset_id: &str) -> Result<(), AccountError> {
-        self.account_service.ensure_not_archived(account_id).await?;
-        let asset = self
-            .asset_service
-            .get_asset_by_id(asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, err = ?e, "sell_holding: get_asset_by_id failed");
-                AccountError::DatabaseError
-            })?;
-        if asset.is_some_and(|asset| asset.is_archived) {
-            return Err(AccountError::ArchivedAssetSell);
-        }
-        Ok(())
-    }
-
     /// SPL-012 — the account exists, the asset exists and is not the cash line, and the
     /// account holds it today.
     async fn ensure_splittable(&self, account_id: &str, asset_id: &str) -> Result<(), SplitError> {
@@ -951,9 +685,15 @@ impl HoldingTransactionUseCase {
         Ok(())
     }
 
-    /// The account exists and is not archived (`shared::ensure_account`).
-    async fn ensure_account(&self, account_id: &str) -> Result<(), AccountError> {
-        ensure_account(&self.account_service, account_id).await
+    /// Neither the account nor the asset is archived (`shared::ensure_sellable`).
+    async fn ensure_sellable(&self, account_id: &str, asset_id: &str) -> Result<(), AccountError> {
+        ensure_sellable(
+            &self.account_service,
+            &*self.asset_service,
+            account_id,
+            asset_id,
+        )
+        .await
     }
 
     /// The account is there and its cash line seeded (`shared::ensure_cash_for`).

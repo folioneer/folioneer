@@ -22,6 +22,7 @@ use folioneer_lib::use_cases::shared::performance::PerformancePeriod;
 use folioneer_lib::use_cases::transaction::account_fee::AccountFeeUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use jiff::civil::Date;
 use std::sync::Arc;
 
@@ -37,6 +38,7 @@ struct Ctx {
     services: AppContainer,
     accounts: Arc<AccountService>,
     recording: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     cash: CashUseCase,
     fees: AccountFeeUseCase,
     bus: Arc<SideEffectEventBus>,
@@ -75,6 +77,7 @@ async fn broker_in(currency: &str, cash: i64) -> Ctx {
         .expect("account")
         .id;
     let ctx = Ctx {
+        trade: TradeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         cash: CashUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         fees: AccountFeeUseCase::new(Arc::clone(&accounts), assets),
@@ -381,7 +384,7 @@ async fn afe_s5_a_fee_typed_as_a_withdrawal_before() {
         .await
         .expect("asset")
         .id;
-    ctx.recording
+    ctx.trade
         .buy_holding(
             &ctx.account,
             ardent.clone(),

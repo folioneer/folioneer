@@ -22,6 +22,7 @@ use crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
 use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
+use crate::use_cases::transaction::trade::TradeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
 use crate::AppState;
 
@@ -60,12 +61,12 @@ pub async fn record(demo: Demo, db: &Database) -> anyhow::Result<()> {
     } = container(db);
     let creation =
         AccountCreationUseCase::new(account_service.clone(), asset_service.clone(), transactions);
-    let recorder = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let trade = TradeUseCase::new(account_service.clone(), asset_service.clone());
     let income = IncomeUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
     demo.record(Recorders {
         creation: &creation,
-        recorder: &recorder,
+        trade: &trade,
         income: &income,
         cash: &cash,
         asset_service: &asset_service,

@@ -1,12 +1,9 @@
-//! What the window sends, read as the core takes it: a quantity's decimal text, a Fraction
-//! and a transaction draft, and the operation's line of a group recorded with its Fraction.
+//! What the window sends, read as the core takes it: a quantity's decimal text and a
+//! Fraction, and the operation's line of a group recorded with its Fraction.
 
-use super::api::{FractionDTO, TransactionDraftDTO};
-use super::{DraftKind, TransactionDraft};
+use super::api::FractionDTO;
 use crate::context::account::{date_entered, AccountError, FractionEntry, TransactionView};
-use crate::shared::domain::quantity::{
-    read_scaled, stored_non_cash_quantity, stored_quantity, MONEY_DECIMALS,
-};
+use crate::shared::domain::quantity::stored_quantity;
 
 /// TRX-024B — a quantity the window sent as decimal text, as stored.
 pub(super) fn read_quantity(asset_id: &str, text: &str) -> Result<i64, AccountError> {
@@ -40,22 +37,4 @@ pub(super) fn first_line(
         tracing::error!(target: crate::core::logger::BACKEND, "BUG: a group recorded without its operation's line");
         AccountError::DatabaseError
     })
-}
-
-impl TransactionDraftDTO {
-    pub(super) fn into_draft(self) -> Result<TransactionDraft, AccountError> {
-        let quantity = match self.kind {
-            DraftKind::Dividend => read_scaled(&self.quantity, MONEY_DECIMALS)?,
-            DraftKind::Purchase | DraftKind::Sell => stored_non_cash_quantity(&self.quantity)?,
-        };
-        Ok(TransactionDraft {
-            kind: self.kind,
-            account_id: self.account_id,
-            asset_id: self.asset_id,
-            date: self.date,
-            quantity,
-            entered: self.entered,
-            correcting: self.correcting,
-        })
-    }
 }

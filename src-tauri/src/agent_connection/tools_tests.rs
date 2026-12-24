@@ -1,5 +1,6 @@
 use super::*;
 use crate::shared::domain::iso_date::day;
+use crate::use_cases::transaction::trade::TradeAmount;
 use serde_json::json;
 
 const M: i64 = 1_000_000;
@@ -65,12 +66,12 @@ fn agt_044_a_trade_takes_a_price_or_a_total_and_its_defaults() {
         arguments
     };
 
-    let priced = trade(&base(json!({ "price": "100.5" }))).expect("priced");
+    let priced = trade::trade(&base(json!({ "price": "100.5" }))).expect("priced");
     assert_eq!(priced.amount, TradeAmount::Price(100_500_000));
     assert_eq!((priced.fees, priced.rate), (0, M));
     assert_eq!(priced.target.date, None);
     assert_eq!(priced.note, None);
-    let total = trade(&base(json!({ "total": 201, "fees": "1.99", "rate": 1.1,
+    let total = trade::trade(&base(json!({ "total": 201, "fees": "1.99", "rate": 1.1,
             "date": "2019-12-31", "note": "from a statement" })))
     .expect("total");
     assert_eq!(total.amount, TradeAmount::Total(201 * M));
@@ -78,9 +79,9 @@ fn agt_044_a_trade_takes_a_price_or_a_total_and_its_defaults() {
     assert_eq!(total.target.date, Some(day("2019-12-31")));
     assert_eq!(total.note.as_deref(), Some("from a statement"));
 
-    assert_eq!(code(trade(&base(json!({})))), "InvalidArguments");
+    assert_eq!(code(trade::trade(&base(json!({})))), "InvalidArguments");
     assert_eq!(
-        code(trade(&base(json!({ "price": 1, "total": 1 })))),
+        code(trade::trade(&base(json!({ "price": 1, "total": 1 })))),
         "InvalidArguments"
     );
 }
@@ -94,23 +95,23 @@ fn agt_048_a_date_or_a_note_that_is_not_text_is_refused() {
         arguments[extra.0] = extra.1;
         arguments
     };
-    let refusal = trade(&arguments(("date", json!(20260105)))).expect_err("refused");
+    let refusal = trade::trade(&arguments(("date", json!(20260105)))).expect_err("refused");
     assert_eq!(refusal.code, "InvalidArguments");
     assert_eq!(refusal.message, "date is not text");
     assert_eq!(
-        code(trade(&arguments(("note", json!(["x"]))))),
+        code(trade::trade(&arguments(("note", json!(["x"]))))),
         "InvalidArguments"
     );
     assert_eq!(
-        code(trade(&arguments((
+        code(trade::trade(&arguments((
             "note",
             json!("x".repeat(NOTE_LENGTH + 1))
         )))),
         "InvalidArguments"
     );
-    assert!(trade(&arguments(("note", json!("é".repeat(NOTE_LENGTH))))).is_ok());
+    assert!(trade::trade(&arguments(("note", json!("é".repeat(NOTE_LENGTH))))).is_ok());
     assert_eq!(
-        code(target(
+        code(trade::target(
             &json!({ "account": " ", "asset": "CW8", "quantity": 1 })
         )),
         "MissingArgument"
@@ -129,11 +130,11 @@ fn agt_048_a_note_shows_as_written() {
         "\u{FEFF}x",
         "a\tb",
     ] {
-        let refusal = trade(&with_note(hidden)).expect_err(hidden);
+        let refusal = trade::trade(&with_note(hidden)).expect_err(hidden);
         assert_eq!(refusal.code, "InvalidArguments", "{hidden:?}");
     }
-    assert!(trade(&with_note("first line\nsecond line")).is_ok());
-    assert!(trade(&with_note("first line\r\nsecond line")).is_ok());
+    assert!(trade::trade(&with_note("first line\nsecond line")).is_ok());
+    assert!(trade::trade(&with_note("first line\r\nsecond line")).is_ok());
 }
 
 // AGT-048A — any other text argument is bounded before the core reads it.

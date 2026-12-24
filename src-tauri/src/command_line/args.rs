@@ -7,11 +7,10 @@ use crate::shared::domain::quantity::{stored_non_cash_quantity, FigureTextError}
 use crate::use_cases::transaction::cash::{Cash, CashAmount};
 use jiff::civil::Date;
 
-use crate::use_cases::transaction::holding_transaction::{
-    decimal_to_micro, PriceAt, Recording, Target, Trade, TradeAmount,
-};
+use crate::use_cases::transaction::holding_transaction::{decimal_to_micro, PriceAt};
 
 use crate::use_cases::transaction::income::DividendAmount;
+use crate::use_cases::transaction::trade::{Target, Trade, TradeAmount, TradeAsked};
 
 use super::help::{closest, commands, HelpTopic};
 
@@ -29,8 +28,8 @@ pub enum Listed {
 /// A command that writes: refused while the window is open (CLI-030).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Writing {
-    /// Record a transaction.
-    Record(Recording),
+    /// Record an opening balance, a purchase or a sale.
+    Record(TradeAsked),
     /// Move cash into or out of an account (CLI-027).
     Cash(CashAmount, Cash),
     /// Record a dividend of a held asset (`command-line.md § holding dividend`).
@@ -262,7 +261,7 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
         quantity: options.quantity("--quantity")?,
     };
     let command = match verb {
-        "open" => Recording::Open {
+        "open" => TradeAsked::Open {
             target,
             total_cost: options.amount("--total-cost")?,
         },
@@ -280,9 +279,9 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
                 note: options.get("--note").map(str::to_string),
             };
             if verb == "buy" {
-                Recording::Buy(trade)
+                TradeAsked::Buy(trade)
             } else {
-                Recording::Sell(trade)
+                TradeAsked::Sell(trade)
             }
         }
     };

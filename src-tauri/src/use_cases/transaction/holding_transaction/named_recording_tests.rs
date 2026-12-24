@@ -1,9 +1,6 @@
 use super::*;
 use crate::context::asset::AssetError;
 use crate::use_cases::shared::name_lookup::NameLookupError;
-use crate::use_cases::transaction::holding_transaction::error::{
-    OpenHoldingError, OpenHoldingTask,
-};
 
 // CLI-021 — a recording rejection keeps its code; the sentence names the reason.
 #[test]
@@ -125,27 +122,6 @@ fn cli_021_recording_rejections_keep_their_code() {
             (code, message)
         );
     }
-}
-
-// CLI-021 — an opening balance's own rejections keep their code too.
-#[test]
-fn cli_021_opening_balance_rejections_keep_their_code() {
-    let archived = refusal_from_open(&OpenHoldingError::UseCase(OpenHoldingTask::ArchivedAsset));
-    assert_eq!(
-        (archived.code.as_str(), archived.message.as_str()),
-        ("ArchivedAsset", "the asset is archived")
-    );
-    let gone = refusal_from_open(&OpenHoldingError::UseCase(OpenHoldingTask::AssetNotFound));
-    assert_eq!(gone.code, "AssetNotFound");
-    let cash = refusal_from_open(&OpenHoldingError::UseCase(
-        OpenHoldingTask::OpeningBalanceOnCashAsset,
-    ));
-    assert_eq!(
-        cash.message,
-        "an opening balance cannot be recorded on cash"
-    );
-    let through = refusal_from_open(&OpenHoldingError::Account(AccountError::DateInFuture));
-    assert_eq!(through.code, "DateInFuture");
 }
 
 // CLI-011 / AGT-042 — what was typed is repeated with its control characters escaped:

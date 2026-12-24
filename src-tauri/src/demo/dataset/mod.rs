@@ -18,8 +18,8 @@ use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::domain::quantity::from_surface;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
-use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
+use crate::use_cases::transaction::trade::TradeUseCase;
 
 /// The demos shipped, one per country (DEM-011).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,8 +162,8 @@ fn monthly(first: NaiveDate) -> impl Iterator<Item = NaiveDate> {
 pub struct Recorders<'a> {
     /// Creates the demo's accounts, with their cash (ACC-025).
     pub creation: &'a AccountCreationUseCase,
-    /// Records the demo's transactions.
-    pub recorder: &'a HoldingTransactionUseCase,
+    /// Records the demo's purchases and sales.
+    pub trade: &'a TradeUseCase,
     /// Records the demo's dividends and interest.
     pub income: &'a IncomeUseCase,
     /// Records the demo's deposits.
@@ -283,7 +283,7 @@ impl<'a> Book<'a> {
         quantity: f64,
     ) -> anyhow::Result<()> {
         self.services
-            .recorder
+            .trade
             .buy_holding(
                 account,
                 self.id_of(asset)?,
@@ -320,7 +320,7 @@ impl<'a> Book<'a> {
         quantity: f64,
     ) -> anyhow::Result<()> {
         self.services
-            .recorder
+            .trade
             .sell_holding(
                 account,
                 self.id_of(asset)?,

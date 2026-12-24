@@ -11,8 +11,11 @@ use folioneer_lib::context::account::{AccountError, EnteredAmount, StockSplitPos
 use folioneer_lib::core::cash::system_cash_asset_id;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::holding_transaction::{
-    DraftKind, HoldingTransactionUseCase, OpeningBalanceDraft, OpeningBalancePreview, SplitSize,
-    StockSplitDraft, StockSplitPreview, TransactionDraft, TransactionDraftError,
+    HoldingTransactionUseCase, SplitSize, StockSplitDraft, StockSplitPreview,
+};
+use folioneer_lib::use_cases::transaction::shared::TransactionDraftError;
+use folioneer_lib::use_cases::transaction::trade::{
+    DraftKind, OpeningBalanceDraft, OpeningBalancePreview, TradeUseCase, TransactionDraft,
     TransactionPreview,
 };
 use portfolio::Portfolio;
@@ -27,7 +30,8 @@ const EURO_ASSET: &str = "the euro asset";
 /// A person typing drafts over one account.
 struct Desk {
     p: Portfolio,
-    checks: HoldingTransactionUseCase,
+    checks: TradeUseCase,
+    splits: HoldingTransactionUseCase,
     ids: [(&'static str, String); 3],
 }
 
@@ -38,7 +42,7 @@ async fn desk(entries: &[(&str, i64, i64)]) -> Desk {
     let account = p.account("Broker", "EUR").await;
     let asset = p.stock("ACM", "USD").await;
     let euro_asset = p.stock("BLT", "EUR").await;
-    let checks = p.recording();
+    let (checks, splits) = (p.trade(), p.recording());
     for &(date, units, price) in entries {
         let date = date.parse().expect("a date written YYYY-MM-DD");
         if units > 0 {
@@ -58,6 +62,7 @@ async fn desk(entries: &[(&str, i64, i64)]) -> Desk {
     Desk {
         p,
         checks,
+        splits,
         ids: [(ACCOUNT, account), (ASSET, asset), (EURO_ASSET, euro_asset)],
     }
 }
@@ -83,7 +88,7 @@ impl Desk {
     ) -> Result<StockSplitPreview, TransactionDraftError> {
         draft.account_id = self.id(&draft.account_id);
         draft.asset_id = self.id(&draft.asset_id);
-        self.checks.validate_stock_split_draft(draft).await
+        self.splits.validate_stock_split_draft(draft).await
     }
 
     /// The asset has a price every time it matters: long before the drafts' date, the day before

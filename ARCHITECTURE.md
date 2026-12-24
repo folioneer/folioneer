@@ -32,7 +32,7 @@ use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds 
                      income/ (a dividend, interest), write_off/ (a quantity lost without proceeds),
                      management_fee/ (a one-off fee taken in units), fee_schedule/ (a holding's schedule, once
                      its account allows it), fee_generation/ (the fees a schedule owes), account_fee/, transfer/, share_exchange/,
-                     holding_transaction/ (the other families) and shared/ (the refusals,
+                     trade/ (an opening balance, a purchase, a sale), holding_transaction/ (the other families) and shared/ (the refusals,
                      the preview's account as of a date, the agent's mark, the fraction sent with an operation);
                      market_data/ holds the price and rate fetches, backfills and readings, and shared/
                      (price movement, fetch scope, the chosen External provider, the fetch log and failures);

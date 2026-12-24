@@ -38,6 +38,7 @@ use folioneer_lib::use_cases::files::csv_import::{
 };
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::io::Write;
 use std::sync::Arc;
 use tempfile::NamedTempFile;
@@ -51,6 +52,7 @@ struct Ctx {
     mappers: Arc<AccountImportService>,
     mappers_dir: tempfile::TempDir,
     recording: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
     asset_service: Arc<AssetService>,
@@ -107,6 +109,7 @@ async fn build_ctx() -> Ctx {
         mappers,
         profiles,
         mappers_dir,
+        trade: TradeUseCase::new(account_service.clone(), asset_service.clone()),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         account_service,
@@ -732,7 +735,7 @@ async fn imp_036_a_row_already_recorded_is_shown_so() {
         .expect("transactions")
         .len();
     assert_eq!(before, after, "IMP-017: the preview writes nothing");
-    ctx.recording
+    ctx.trade
         .buy_holding(
             &account_id,
             acme,
@@ -1243,7 +1246,7 @@ async fn imp_035_a_dividend_counts_what_was_held_on_its_date() {
     for (asset_id, date, quantity, price) in
         [trade(&acme, "2024-02-01"), trade(&beta, "2024-06-01")]
     {
-        ctx.recording
+        ctx.trade
             .buy_holding(
                 &account_id,
                 asset_id,
@@ -1259,7 +1262,7 @@ async fn imp_035_a_dividend_counts_what_was_held_on_its_date() {
             .expect("buy");
     }
     let (asset_id, date, quantity, price) = trade(&acme, "2024-05-01");
-    ctx.recording
+    ctx.trade
         .sell_holding(
             &account_id,
             asset_id,

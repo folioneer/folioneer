@@ -1,7 +1,7 @@
 //! Integration tests for the `record_management_fee` use-case (FEE spec).
 //!
 //! Exercises the full stack through the public `folioneer_lib` API:
-//! `HoldingTransactionUseCase` → `AccountService` / `AssetService` →
+//! `TradeUseCase` → `AccountService` / `AssetService` →
 //! `AccountPerformanceUseCase` over real in-memory SQLite. No mocks — per
 //! test-rules.md Tier 3 constraint. Mirrors `free_shares_crud.rs`, the
 //! quantity-adding sibling of the quantity-reducing fee deduction.
@@ -24,8 +24,8 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::management_fee::ManagementFeeUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
 fn micro(v: i64) -> i64 {
@@ -58,7 +58,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 }
 
 struct Ctx {
-    use_case: HoldingTransactionUseCase,
+    use_case: TradeUseCase,
     fees: ManagementFeeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
@@ -86,7 +86,7 @@ async fn build_ctx() -> Ctx {
         .with_event_bus(Arc::clone(&bus)),
     );
 
-    let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let use_case = TradeUseCase::new(account_service.clone(), asset_service.clone());
     let fees = ManagementFeeUseCase::new(
         account_service.clone(),
         asset_service.clone(),
@@ -225,7 +225,7 @@ async fn record_management_fee_performance_neutrality() {
         asset_service.clone(),
         currency_service,
     );
-    let uc = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let uc = TradeUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());
     let fees = ManagementFeeUseCase::new(
         account_service.clone(),

@@ -55,6 +55,7 @@ use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCas
 use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
+use crate::use_cases::transaction::trade::TradeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
 use crate::use_cases::transaction::write_off::WriteOffUseCase;
 use crate::use_cases::update_checker;
@@ -259,6 +260,8 @@ pub fn run() {
                     account_service.clone(),
                     asset_service.clone(),
                 );
+                // TRX-042 / TRX-027 / SEL-012 — the opening balance, the purchase and the sale.
+                let trade_uc = TradeUseCase::new(account_service.clone(), asset_service.clone());
                 // CSH-022 / CSH-032 — the deposit and the withdrawal.
                 let cash_uc = CashUseCase::new(account_service.clone(), asset_service.clone());
                 // FEE-020 — a one-off management fee.
@@ -329,6 +332,7 @@ pub fn run() {
                 app_handle.manage(account_deletion_uc);
                 app_handle.manage(account_creation_uc);
                 app_handle.manage(holding_transaction_uc);
+                app_handle.manage(trade_uc);
                 app_handle.manage(cash_uc);
                 app_handle.manage(management_fee_uc);
                 app_handle.manage(transfer_uc);

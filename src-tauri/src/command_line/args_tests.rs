@@ -5,7 +5,7 @@ fn args(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_string).collect()
 }
 
-fn run(line: &str) -> Recording {
+fn run(line: &str) -> TradeAsked {
     match parse(&args(line)).expect("valid") {
         Invocation::Run {
             command: Command::Write(Writing::Record(recording)),
@@ -30,7 +30,7 @@ fn dividend(line: &str) -> DividendAmount {
 fn cli_010_reads_an_opening_balance() {
     assert_eq!(
         run("holding open --account PEA --asset CW8 --quantity 10 --total-cost 4950.5"),
-        Recording::Open {
+        TradeAsked::Open {
             target: Target {
                 account: "PEA".to_string(),
                 asset: "CW8".to_string(),
@@ -151,7 +151,7 @@ fn cli_028_reads_a_dividend() {
 // CLI-010 — a purchase by price takes the defaults; a sale by total keeps its options.
 #[test]
 fn cli_010_reads_a_purchase_and_a_sale() {
-    let Recording::Buy(buy) =
+    let TradeAsked::Buy(buy) =
         run("holding buy --account PEA --asset CW8 --quantity 2 --price 495.10")
     else {
         panic!("buy");
@@ -159,7 +159,7 @@ fn cli_010_reads_a_purchase_and_a_sale() {
     assert_eq!(buy.amount, TradeAmount::Price(495_100_000));
     assert_eq!((buy.fees, buy.rate, buy.note), (0, MICRO, None));
 
-    let Recording::Sell(sell) = run(
+    let TradeAsked::Sell(sell) = run(
         "holding sell --account PEA --asset CW8 --quantity 1 --total 980 --fees 1.99 --rate 1.1 --date 2026-09-28 --note x --json",
     ) else {
         panic!("sell");

@@ -29,6 +29,7 @@ use folioneer_lib::use_cases::transaction::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
     ShareExchangeUseCase,
 };
+use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
 const CASH: &str = "system-cash-eur";
@@ -57,6 +58,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 struct Ctx {
     exchange: ShareExchangeUseCase,
     recording: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     income: IncomeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
@@ -93,6 +95,7 @@ async fn build_ctx() -> Ctx {
             asset_service.clone(),
             currency_service,
         ),
+        trade: TradeUseCase::new(account_service.clone(), asset_service.clone()),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
         income: IncomeUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
@@ -146,7 +149,7 @@ async fn account(ctx: &Ctx, method: CostBasisMethod) -> String {
 }
 
 async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, price: i64) {
-    ctx.recording
+    ctx.trade
         .buy_holding(
             account,
             asset.to_string(),
@@ -380,7 +383,7 @@ async fn shx_012_the_quantity_given_is_held_and_stays_held() {
         .await
         .expect("recorded");
     let backdated = ctx
-        .recording
+        .trade
         .sell_holding(
             &account,
             a.clone(),
@@ -426,7 +429,7 @@ async fn shx_040_an_exchange_is_read_and_cancelled_as_one() {
     );
     assert_eq!(view.note.as_deref(), Some("Merger"));
 
-    ctx.recording
+    ctx.trade
         .sell_holding(
             &account,
             b.clone(),
@@ -1023,7 +1026,7 @@ async fn shx_030_a_correction_leaving_a_later_sale_short_is_refused() {
         .await
         .expect("recorded");
     let id = parts[0].share_exchange_id.clone().expect("linked");
-    ctx.recording
+    ctx.trade
         .sell_holding(
             &account,
             b.clone(),
@@ -1388,7 +1391,7 @@ async fn shx_012a_the_original_stays_held_on_a_spin_offs_date() {
         .await
         .expect("recorded");
     let backdated = ctx
-        .recording
+        .trade
         .sell_holding(
             &account,
             a.clone(),

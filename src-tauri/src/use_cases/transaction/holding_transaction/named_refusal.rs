@@ -3,27 +3,8 @@
 
 use crate::context::asset::AssetError;
 
-use super::error::{
-    FreeSharesError, FreeSharesTask, OpenHoldingError, OpenHoldingTask, SplitError, SplitTask,
-};
+use super::error::{FreeSharesError, FreeSharesTask, SplitError, SplitTask};
 use crate::use_cases::transaction::shared::{code_of, refusal_from_account, Refusal};
-
-/// CLI-021 — an opening balance's rejection keeps its code; the sentence is the command line's.
-pub(super) fn refusal_from_open(error: &OpenHoldingError) -> Refusal {
-    match error {
-        OpenHoldingError::Account(error) => refusal_from_account(error),
-        OpenHoldingError::UseCase(task) => Refusal {
-            code: code_of(task),
-            message: match task {
-                OpenHoldingTask::AssetNotFound => "the asset no longer exists".to_string(),
-                OpenHoldingTask::ArchivedAsset => "the asset is archived".to_string(),
-                OpenHoldingTask::OpeningBalanceOnCashAsset => {
-                    "an opening balance cannot be recorded on cash".to_string()
-                }
-            },
-        },
-    }
-}
 
 /// AGT-063 — a split's rejection keeps its code.
 pub(super) fn refusal_from_split(error: &SplitError) -> Refusal {

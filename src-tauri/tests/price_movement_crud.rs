@@ -501,7 +501,7 @@ async fn fxr_s1_a_first_price_is_converted_at_the_purchase_rate() {
     .record_deposit(&broker, day("2026-09-01"), 900_000_000, None)
     .await
     .expect("deposit");
-    p.recording()
+    p.trade()
         .buy_holding(
             &broker,
             stock.clone(),

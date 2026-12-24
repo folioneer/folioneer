@@ -34,14 +34,13 @@ use folioneer_lib::use_cases::shared::performance::{
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
 use folioneer_lib::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::{
-    DraftKind, HoldingTransactionUseCase, TransactionDraft,
-};
+use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use folioneer_lib::use_cases::transaction::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeUseCase,
 };
+use folioneer_lib::use_cases::transaction::trade::{DraftKind, TradeUseCase, TransactionDraft};
 use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, ReplacementError, TransferError, TransferFigures, TransferUseCase,
 };
@@ -62,6 +61,7 @@ struct Ctx {
     services: AppContainer,
     accounts: Arc<AccountService>,
     recording: HoldingTransactionUseCase,
+    trade: TradeUseCase,
     income: IncomeUseCase,
     write_off: WriteOffUseCase,
     fees: ManagementFeeUseCase,
@@ -105,6 +105,7 @@ async fn ctx() -> Ctx {
         .expect("asset")
         .id;
     Ctx {
+        trade: TradeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         income: IncomeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         write_off: WriteOffUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
@@ -177,7 +178,7 @@ impl Ctx {
     }
 
     async fn buy(&self, account_id: &str, date: &str, quantity: i64, price: i64) -> String {
-        self.recording
+        self.trade
             .buy_holding(
                 account_id,
                 self.share.clone(),
@@ -195,7 +196,7 @@ impl Ctx {
     }
 
     async fn sell(&self, account_id: &str, date: &str, quantity: i64, price: i64) {
-        self.recording
+        self.trade
             .sell_holding(
                 account_id,
                 self.share.clone(),
@@ -666,17 +667,24 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "purchase",
-            said!(uc.buy_holding(&old, nowhere(), never(), 0, 0, 0, 0, None, None)),
+            said!(ctx
+                .trade
+                .buy_holding(&old, nowhere(), never(), 0, 0, 0, 0, None, None)),
         ),
-        ("purchase preview", said!(uc.preview_buy(&old, trade()))),
+        (
+            "purchase preview",
+            said!(ctx.trade.preview_buy(&old, trade())),
+        ),
         (
             "sale",
-            said!(uc.sell_holding(&old, nowhere(), never(), 0, 0, 0, 0, None, None)),
+            said!(ctx
+                .trade
+                .sell_holding(&old, nowhere(), never(), 0, 0, 0, 0, None, None)),
         ),
-        ("sale preview", said!(uc.preview_sell(&old, trade()))),
+        ("sale preview", said!(ctx.trade.preview_sell(&old, trade()))),
         (
             "opening balance",
-            said!(uc.open_holding(&old, nowhere(), never(), 0, 0)),
+            said!(ctx.trade.open_holding(&old, nowhere(), never(), 0, 0)),
         ),
         (
             "dividend",
@@ -965,7 +973,7 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
         .await
         .expect("exchange");
     let exchange_id = parts[0].share_exchange_id.clone().expect("an exchange");
-    ctx.recording
+    ctx.trade
         .sell_holding(
             &old,
             received,
@@ -1153,11 +1161,11 @@ async fn acc_061_a_draft_is_checked_as_if_the_account_were_not_archived() {
         },
         correcting: None,
     };
-    ctx.recording
+    ctx.trade
         .validate_draft(draft(DraftKind::Purchase))
         .await
         .expect("a valid draft");
-    let sale = ctx.recording.validate_draft(draft(DraftKind::Sell)).await;
+    let sale = ctx.trade.validate_draft(draft(DraftKind::Sell)).await;
     assert!(
         !format!("{:?}", sale.expect_err("nothing held")).contains("Archived"),
         "the sale's own refusal"

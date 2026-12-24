@@ -42,7 +42,7 @@ async fn bought(p: &Portfolio, account: &str, asset: &str, date: &str, units: i6
     .record_deposit(account, date, units * 100 * rate, None)
     .await
     .expect("deposit");
-    p.recording()
+    p.trade()
         .buy_holding(
             account,
             asset.into(),

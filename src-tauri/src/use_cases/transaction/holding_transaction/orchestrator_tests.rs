@@ -8,7 +8,6 @@ use crate::context::asset::{
 };
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
-use crate::use_cases::transaction::holding_transaction::{OpenHoldingError, OpenHoldingTask};
 use sqlx::sqlite::SqlitePoolOptions;
 
 /// Seeds an account's cash through the services the use case holds.
@@ -80,179 +79,6 @@ fn micro(v: i64) -> i64 {
     v * 1_000_000
 }
 
-// TRX-056 — AssetNotFound when asset does not exist
-#[tokio::test]
-async fn open_holding_rejects_unknown_asset() {
-    let pool = setup_pool().await;
-    let (account_svc, asset_svc) = make_services(&pool);
-    let account = account_svc
-        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
-        .await
-        .unwrap();
-
-    let uc = HoldingTransactionUseCase::new(account_svc, asset_svc);
-    let err = uc
-        .open_holding(
-            &account.id,
-            "nonexistent-asset".to_string(),
-            day("2024-01-01"),
-            from_surface(micro(1)),
-            micro(100),
-        )
-        .await
-        .unwrap_err();
-
-    assert!(
-        matches!(
-            err,
-            OpenHoldingError::UseCase(OpenHoldingTask::AssetNotFound)
-        ),
-        "expected UseCase(AssetNotFound), got: {err:?}"
-    );
-}
-
-// TRX-050 — ArchivedAsset when asset is archived
-#[tokio::test]
-async fn open_holding_rejects_archived_asset() {
-    let pool = setup_pool().await;
-    let (account_svc, asset_svc) = make_services(&pool);
-    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
-    asset_svc.archive_asset(&asset.id).await.unwrap();
-    let account = account_svc
-        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
-        .await
-        .unwrap();
-
-    let uc = HoldingTransactionUseCase::new(account_svc, asset_svc);
-    let err = uc
-        .open_holding(
-            &account.id,
-            asset.id,
-            day("2024-01-01"),
-            from_surface(micro(1)),
-            micro(100),
-        )
-        .await
-        .unwrap_err();
-
-    assert!(
-        matches!(
-            err,
-            OpenHoldingError::UseCase(OpenHoldingTask::ArchivedAsset)
-        ),
-        "expected UseCase(ArchivedAsset), got: {err:?}"
-    );
-}
-
-// TRX-028 / SEL-037 — a purchase on an archived asset is saved and the asset stays
-// archived; a sale of it is refused until it is unarchived, and then goes through.
-#[tokio::test]
-async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
-    let pool = setup_pool().await;
-    let (account_svc, asset_svc) = make_services(&pool);
-    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
-    let account = account_svc
-        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
-        .await
-        .unwrap();
-    let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc.clone());
-    uc.ensure_cash_for(&account.id, "test").await.unwrap();
-    account_svc
-        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
-        .await
-        .unwrap();
-    asset_svc.archive_asset(&asset.id).await.unwrap();
-
-    let bought = uc
-        .buy_holding(
-            &account.id,
-            asset.id.clone(),
-            day("2024-01-02"),
-            from_surface(micro(10)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
-        )
-        .await
-        .expect("a purchase on an archived asset is saved");
-    assert_eq!(
-        bought.quantity,
-        crate::shared::domain::quantity::from_surface(micro(10))
-    );
-    let still = asset_svc.get_asset_by_id(&asset.id).await.unwrap().unwrap();
-    assert!(still.is_archived, "the purchase unarchives nothing");
-
-    let refused = uc
-        .sell_holding(
-            &account.id,
-            asset.id.clone(),
-            day("2024-01-03"),
-            from_surface(micro(1)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
-        )
-        .await
-        .unwrap_err();
-    assert!(
-        matches!(refused, AccountError::ArchivedAssetSell),
-        "expected ArchivedAssetSell, got: {refused:?}"
-    );
-
-    asset_svc.unarchive_asset(&asset.id).await.unwrap();
-    uc.sell_holding(
-        &account.id,
-        asset.id.clone(),
-        day("2024-01-03"),
-        from_surface(micro(1)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
-    )
-    .await
-    .expect("sold once unarchived");
-}
-
-// CSH-061 — open_holding rejects an OpeningBalance against a Cash Asset
-// (user must record initial cash via record_deposit instead).
-#[tokio::test]
-async fn open_holding_rejects_cash_asset() {
-    let pool = setup_pool().await;
-    let (account_svc, asset_svc) = make_services(&pool);
-    let cash_asset = asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let account = account_svc
-        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
-        .await
-        .unwrap();
-
-    let uc = HoldingTransactionUseCase::new(account_svc, asset_svc);
-    let err = uc
-        .open_holding(
-            &account.id,
-            cash_asset.id,
-            day("2024-01-01"),
-            micro(1),
-            micro(100),
-        )
-        .await
-        .unwrap_err();
-
-    assert!(
-        matches!(
-            err,
-            OpenHoldingError::UseCase(OpenHoldingTask::OpeningBalanceOnCashAsset)
-        ),
-        "expected UseCase(OpeningBalanceOnCashAsset), got: {err:?}"
-    );
-}
-
-// TRX-047 — happy path: transaction and holding created with correct fields
 #[tokio::test]
 async fn trx_024_a_correction_from_a_surface_reads_in_the_scale_of_what_it_corrects() {
     let pool = setup_pool().await;
@@ -264,6 +90,7 @@ async fn trx_024_a_correction_from_a_surface_reads_in_the_scale_of_what_it_corre
         .unwrap();
     let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
     let opening = uc
+        .account_service
         .open_holding(
             &account.id,
             asset.id.clone(),
@@ -287,125 +114,6 @@ async fn trx_024_a_correction_from_a_surface_reads_in_the_scale_of_what_it_corre
             .unwrap(),
         from_surface(micro(3))
     );
-}
-
-#[tokio::test]
-async fn open_holding_happy_path() {
-    use crate::context::account::TransactionType;
-
-    let pool = setup_pool().await;
-    let (account_svc, asset_svc) = make_services(&pool);
-    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
-    let account = account_svc
-        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
-        .await
-        .unwrap();
-
-    let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
-    let tx = uc
-        .open_holding(
-            &account.id,
-            asset.id.clone(),
-            day("2024-01-01"),
-            from_surface(micro(2)),
-            micro(200),
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(tx.transaction_type, TransactionType::OpeningBalance);
-    assert_eq!(tx.total_amount, micro(200));
-    assert_eq!(tx.fees, 0);
-    assert_eq!(tx.exchange_rate, 1_000_000);
-    assert_eq!(tx.unit_price, micro(100));
-
-    let holdings = account_svc
-        .get_holdings_for_account(&account.id)
-        .await
-        .unwrap();
-    assert_eq!(holdings.len(), 1);
-    assert_eq!(
-        holdings[0].quantity,
-        crate::shared::domain::quantity::from_surface(micro(2))
-    );
-    assert_eq!(holdings[0].average_price, micro(100));
-}
-
-// -------------------------------------------------------------------------
-// Holding-tx orchestrator coverage (PR 3 — typed Result delegation)
-// -------------------------------------------------------------------------
-
-// TRX-027 — buy_holding happy path through the orchestrator: typed Result
-// flows from AccountService through the orchestrator unchanged.
-#[tokio::test]
-async fn buy_holding_orchestrator_happy_path() {
-    use crate::context::account::TransactionType;
-
-    let pool = setup_pool().await;
-    let (account_svc, asset_svc) = make_services(&pool);
-    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
-    let account = account_svc
-        .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
-        .await
-        .unwrap();
-    let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
-    // Seed cash through the orchestrator so ensure_cash_for has been exercised
-    // before the buy.
-    cash_of(&uc)
-        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
-        .await
-        .unwrap();
-
-    let tx = uc
-        .buy_holding(
-            &account.id,
-            asset.id.clone(),
-            day("2024-01-15"),
-            from_surface(micro(2)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(tx.transaction_type, TransactionType::Purchase);
-    assert_eq!(tx.total_amount, micro(200));
-}
-
-// When `buy_holding` is called for a nonexistent account, the
-// orchestrator's `ensure_cash_for` surfaces it as the typed
-// `Application(AccountNotFound { account_id })` — same shape every other
-// path raises for the same condition.
-#[tokio::test]
-async fn buy_holding_orchestrator_unknown_account_returns_application() {
-    let pool = setup_pool().await;
-    let (account_svc, asset_svc) = make_services(&pool);
-    let uc = HoldingTransactionUseCase::new(account_svc, asset_svc);
-
-    let err = uc
-        .buy_holding(
-            "nonexistent-account-id",
-            "irrelevant-asset".to_string(),
-            day("2024-01-15"),
-            from_surface(micro(1)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
-        )
-        .await
-        .unwrap_err();
-
-    match err {
-        AccountError::AccountNotFound { account_id } => {
-            assert_eq!(account_id, "nonexistent-account-id");
-        }
-        other => panic!("expected AccountNotFound, got: {other:?}"),
-    }
 }
 
 // -------------------------------------------------------------------------
@@ -433,19 +141,20 @@ async fn record_free_shares_happy_path() {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    uc.buy_holding(
-        &account.id,
-        asset.id.clone(),
-        day("2024-01-15"),
-        from_surface(micro(10)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
-    )
-    .await
-    .unwrap();
+    uc.account_service
+        .buy_holding(
+            &account.id,
+            asset.id.clone(),
+            day("2024-01-15"),
+            from_surface(micro(10)),
+            micro(50),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
 
     let holdings_before = account_svc
         .get_holdings_for_account(&account.id)
@@ -727,19 +436,20 @@ async fn record_free_shares_rejects_zero_quantity() {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    uc.buy_holding(
-        &account.id,
-        asset.id.clone(),
-        day("2024-01-15"),
-        from_surface(micro(10)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
-    )
-    .await
-    .unwrap();
+    uc.account_service
+        .buy_holding(
+            &account.id,
+            asset.id.clone(),
+            day("2024-01-15"),
+            from_surface(micro(10)),
+            micro(50),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
 
     let err = uc
         .record_free_shares(
@@ -779,19 +489,20 @@ async fn record_free_shares_rejects_future_date() {
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    uc.buy_holding(
-        &account.id,
-        asset.id.clone(),
-        day("2024-01-15"),
-        from_surface(micro(10)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
-    )
-    .await
-    .unwrap();
+    uc.account_service
+        .buy_holding(
+            &account.id,
+            asset.id.clone(),
+            day("2024-01-15"),
+            from_surface(micro(10)),
+            micro(50),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
 
     let err = uc
         .record_free_shares(
@@ -831,19 +542,20 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
-    uc.buy_holding(
-        &account.id,
-        asset.id.clone(),
-        day("2024-01-15"),
-        from_surface(micro(10)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
-    )
-    .await
-    .unwrap();
+    uc.account_service
+        .buy_holding(
+            &account.id,
+            asset.id.clone(),
+            day("2024-01-15"),
+            from_surface(micro(10)),
+            micro(50),
+            micro(1),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
     let recorded = account_svc
         .record_dividend(
             &account.id,
