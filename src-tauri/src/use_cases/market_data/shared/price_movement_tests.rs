@@ -33,6 +33,14 @@ fn price(asset_id: &str, date: &str, price_micros: i64) -> AssetPrice {
     )
 }
 
+/// The reference currency, with its own rate of one.
+fn reference(currency: &str) -> ReferenceRates {
+    ReferenceRates {
+        currency: currency.to_string(),
+        by_currency: HashMap::from([(currency.to_string(), 1_000_000)]),
+    }
+}
+
 fn empty_snapshot() -> ValuationSnapshot {
     ValuationSnapshot {
         assets: HashMap::new(),
@@ -66,7 +74,7 @@ fn gpf_011_the_movement_total_is_in_the_reference_currency_chosen() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "CHF".to_string(),
+        reference: reference("CHF"),
     };
     let fetched = HashMap::from([(
         "asset-1".to_string(),
@@ -106,7 +114,7 @@ fn overlay_applies_when_no_baseline_price_exists() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let fetched = HashMap::from([(
         "asset-1".to_string(),
@@ -153,7 +161,7 @@ fn overlay_rejects_a_fetched_price_dated_before_the_baseline() {
         before_by_account: HashMap::from([("acc-1".to_string(), 100_000_000)]),
         observed_from: Some("2026-09-10".to_string()),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     // A manual entry recorded a stale Friday close, dated BEFORE the stored latest (MKT-118).
     let fetched = HashMap::from([(
@@ -202,7 +210,7 @@ fn overlay_applies_a_fetched_price_dated_after_the_baseline() {
         before_by_account: HashMap::from([("acc-1".to_string(), 100_000_000)]),
         observed_from: Some("2026-09-10".to_string()),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let fetched = HashMap::from([(
         "asset-1".to_string(),
@@ -245,7 +253,7 @@ fn overlay_applies_a_fetched_price_sharing_the_baseline_date() {
         before_by_account: HashMap::from([("acc-1".to_string(), 100_000_000)]),
         observed_from: Some("2026-09-10".to_string()),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let fetched = HashMap::from([(
         "asset-1".to_string(),
@@ -300,7 +308,7 @@ fn after_reading_uses_the_rate_frozen_in_the_baseline_snapshot() {
         before_by_account: HashMap::from([("acc-1".to_string(), 90_000_000)]),
         observed_from: Some("2026-09-01".to_string()),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let fetched = HashMap::from([(
         "asset-usd".to_string(),
@@ -340,7 +348,7 @@ fn pmv_032_a_closed_position_in_the_skip_set_does_not_list_its_account() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let unpriced = HashSet::from(["asset-x".to_string()]);
 
@@ -374,7 +382,7 @@ fn row_is_incomplete_when_a_holding_is_in_the_unpriced_skip_set() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let unpriced = HashSet::from(["asset-x".to_string()]);
 
@@ -399,7 +407,7 @@ fn unconvertible_account_contributes_zero_to_totals_but_keeps_its_own_row_value_
         before_by_account: HashMap::from([("acc-1".to_string(), 500_000_000)]),
         observed_from: None,
         rate_missing_accounts: HashSet::from(["acc-1".to_string()]),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -453,7 +461,7 @@ fn pmv_032_system_cash_and_locked_holdings_do_not_list_their_account() {
         before_by_account: HashMap::from([("acc-1".to_string(), 100_000_000)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     // Neither the cash asset nor the locked asset ever enters the fetch scope,
     // so neither ever appears in the skip set (MKT-116 / MKT-151 / ADR-014).
@@ -481,7 +489,7 @@ fn report_incomplete_is_true_when_any_row_is_incomplete() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0), ("acc-2".to_string(), 0)]),
         observed_from: None,
         rate_missing_accounts: HashSet::from(["acc-2".to_string()]),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -499,7 +507,7 @@ fn report_incomplete_is_false_when_no_row_is_incomplete() {
         before_by_account: HashMap::from([("acc-1".to_string(), 100)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -530,7 +538,7 @@ fn movement_pct_is_none_when_before_is_not_positive() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0), ("acc-2".to_string(), -100)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -576,7 +584,7 @@ fn movement_pct_is_none_when_unmoved_but_positive() {
         before_by_account: HashMap::from([("acc-1".to_string(), 100_000_000)]),
         observed_from: Some("2026-09-10".to_string()),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     // The refresh could not price asset-1: the after-reading stays at the baseline price, and
     // the account is listed because it is incomplete (PMV-030).
@@ -631,7 +639,7 @@ fn movement_amount_is_the_signed_difference_per_entry_and_for_the_total() {
         ]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -660,7 +668,7 @@ fn movement_amount_is_carried_when_the_earlier_value_is_not_positive() {
         before_by_account: HashMap::from([("acc-1".to_string(), -100)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -703,7 +711,7 @@ fn movement_amount_is_absent_for_an_unmoved_entry_and_an_unmoved_total() {
         observed_from: None,
         // Listed without having moved: a holding of it could not be converted (PMV-030).
         rate_missing_accounts: HashSet::from(["acc-3".to_string()]),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -747,7 +755,7 @@ fn pmv_030_only_the_accounts_that_moved_or_are_incomplete_are_listed() {
         ]),
         observed_from: None,
         rate_missing_accounts: HashSet::from(["acc-4".to_string()]),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -793,7 +801,7 @@ fn pmv_s2_a_movement_of_less_than_a_cent_is_listed() {
         before_by_account: HashMap::from([("acc-1".to_string(), 400_000)]),
         observed_from: Some("2026-09-10".to_string()),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let fetched = HashMap::from([("coin".to_string(), price("coin", "2026-09-11", 40_333_300))]);
 
@@ -828,7 +836,7 @@ fn pmv_033_rows_are_sorted_by_name_ascending() {
         ]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -852,7 +860,7 @@ fn pmv_033_rows_come_in_the_accounts_lists_order() {
             before_by_account: names.iter().map(|name| (name.to_string(), 10)).collect(),
             observed_from: None,
             rate_missing_accounts: HashSet::new(),
-            reference_currency: "EUR".to_string(),
+            reference: reference("EUR"),
         };
         build_report(baseline, &HashMap::new(), &HashSet::new())
             .rows
@@ -890,7 +898,7 @@ fn each_row_states_its_own_account_currency_not_converted() {
         ]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -953,7 +961,7 @@ fn total_movement_pct_is_derived_from_the_totals_not_from_row_percentages() {
         ]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -981,7 +989,7 @@ fn total_movement_pct_is_none_when_total_before_is_not_positive() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -1029,7 +1037,7 @@ fn total_movement_pct_is_none_when_totals_are_equal_despite_offsetting_row_movem
         ]),
         observed_from: None,
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());
@@ -1071,7 +1079,7 @@ fn a_price_of_an_asset_the_report_does_not_hold_gives_no_later_date() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         observed_from: Some("2026-09-05".to_string()),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let fetched = HashMap::from([(
         "asset-9".to_string(),
@@ -1092,7 +1100,7 @@ fn pmv_050_a_closed_position_gives_no_later_date() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         observed_from: Some("2026-09-05".to_string()),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let fetched = HashMap::from([(
         "asset-1".to_string(),
@@ -1126,7 +1134,7 @@ fn both_dates_are_stated_when_the_fetch_produced_a_later_date() {
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         observed_from: Some("2026-09-05".to_string()),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let fetched = HashMap::from([(
         "asset-1".to_string(),
@@ -1164,7 +1172,7 @@ fn observed_to_is_absent_when_the_fetch_produced_no_later_date() {
         observed_from: Some("2026-09-10".to_string()),
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     // asset-1 has no baseline price, so the overlay guard applies this fetched
     // entry — but its date (09-08) is not later than the portfolio's observed_from.
@@ -1201,7 +1209,7 @@ fn observed_to_is_stated_even_when_observed_from_is_absent() {
         observed_from: None,
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
     let fetched = HashMap::from([(
         "asset-1".to_string(),
@@ -1225,7 +1233,7 @@ fn no_dates_are_stated_when_neither_baseline_nor_fetch_carries_a_price() {
         observed_from: None,
         before_by_account: HashMap::from([("acc-1".to_string(), 0)]),
         rate_missing_accounts: HashSet::new(),
-        reference_currency: "EUR".to_string(),
+        reference: reference("EUR"),
     };
 
     let report = build_report(baseline, &HashMap::new(), &HashSet::new());

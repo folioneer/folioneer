@@ -10,6 +10,7 @@ use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::shared::domain::iso_date::{iso_text, to_chrono};
 use crate::use_cases::shared::performance_periods::{build_monthly, build_yearly, keep_rows_until};
+use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::{
     end_value_as_of, holding_close_date_as_of, holding_end_value_as_of,
     holding_performance_for_span, holding_performance_for_span_windowed, load_priced_assets,
@@ -158,9 +159,9 @@ pub(crate) async fn account_performance_series(
     // FXR-042/035 — pre-resolve FX rates for every foreign holding currency at
     // each period-end the synchronous valuation loop will visit.
     let rate_map = load_rate_map(
-        currency_service,
+        &UsableRates::new(account_service, asset_service, currency_service),
+        &account,
         &priced_assets,
-        &account.currency,
         &transactions,
         earliest_date,
         today,

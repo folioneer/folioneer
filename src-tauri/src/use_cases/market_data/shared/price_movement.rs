@@ -37,8 +37,17 @@ pub struct PriceMovementBaseline {
     /// converted — to the holding's account currency, or the account's own
     /// currency to the reference currency (PMV-032 second condition, PMV-042).
     pub rate_missing_accounts: HashSet<String>,
-    /// The currency both totals are reported in (GPF-011), read with the baseline.
-    pub reference_currency: String,
+    /// What brings each account into the totals, read with the baseline.
+    pub reference: ReferenceRates,
+}
+
+/// The currency both totals are reported in (GPF-011), and the recorded rates into it: never a
+/// purchase's (FXR-039).
+pub struct ReferenceRates {
+    /// The reference currency.
+    pub currency: String,
+    /// Rate micros by account currency; none where no rate is recorded.
+    pub by_currency: HashMap<String, i64>,
 }
 
 /// PMV-011/022/030..052/060 — builds the Price Movement report from the
@@ -56,7 +65,7 @@ pub fn build_report(
         before_by_account,
         observed_from,
         rate_missing_accounts,
-        reference_currency,
+        reference,
     } = baseline;
 
     // PMV-022 — the "after" prices are the ones THIS refresh left in place, not a
@@ -119,10 +128,7 @@ pub fn build_report(
 
         // PMV-040/042 — both totals in the reference currency; an account with no
         // usable rate contributes 0 to each (FXR-034/GPF) while keeping its own row.
-        let to_reference = after_snapshot
-            .rates
-            .get(&(account.currency.clone(), reference_currency.clone()))
-            .copied();
+        let to_reference = reference.by_currency.get(&account.currency).copied();
         if let Some(rate) = to_reference {
             total_before = total_before.saturating_add(convert_at_rate(before, rate));
             total_after = total_after.saturating_add(convert_at_rate(after, rate));
@@ -165,7 +171,7 @@ pub fn build_report(
         rows,
         total_before,
         total_after,
-        total_currency: reference_currency,
+        total_currency: reference.currency,
         observed_from,
         observed_to,
         unchanged_accounts,

@@ -10,6 +10,7 @@ use crate::core::cash::{is_cash_asset, system_cash_asset_id};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::iso_date::{from_chrono, iso_text, stored_date, to_chrono};
 use crate::shared::domain::quantity::QUANTITY_UNIT;
+use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::{
     at_rate, convert_at_rate, holding_metric_for_span, load_priced_assets, load_rate_map_for_dates,
     market_valued_flow_dates, position_transactions, PricedAsset, RateMap,
@@ -274,6 +275,14 @@ impl AccountDetailsUseCase {
         self
     }
 
+    fn usable_rates(&self) -> UsableRates<'_> {
+        UsableRates::new(
+            &self.account_service,
+            self.asset_service.as_ref(),
+            &self.currency_service,
+        )
+    }
+
     /// Builds an AccountDetailsResponse for the given account (ACD-012 to ACD-050).
     ///
     /// `as_of_date` selects the valuation date: `None` is the live view (holdings
@@ -366,8 +375,9 @@ impl AccountDetailsUseCase {
         }
 
         // FEE-052/053 — cumulative management fees per asset + account total (all fees to date).
+        let rates = self.usable_rates();
         let (management_fees_by_asset, total_management_fees) = self
-            .compute_management_fees(&all_txs, &account.currency, None)
+            .compute_management_fees(&all_txs, &account, &rates, None)
             .await?;
 
         // FEE-074 — annual rate of the active fee schedule per asset for this account.
@@ -383,7 +393,6 @@ impl AccountDetailsUseCase {
         // write-guard (FXR-022) forbids future-dated rates, so the latest rate
         // on or before today is simply the latest recorded rate.
         let today_date = crate::core::today();
-        let today = today_date.format("%Y-%m-%d").to_string();
 
         // ACD-054/055 — the windowed position returns value each holding at the
         // five window-start dates, so historical prices and FX rates for those
@@ -396,13 +405,8 @@ impl AccountDetailsUseCase {
             window_starts.valuation_dates().map(to_chrono).into();
         window_rate_dates.extend(market_valued_flow_dates(&all_txs));
         let window_rate_dates: Vec<NaiveDate> = window_rate_dates.into_iter().collect();
-        let window_rate_map = load_rate_map_for_dates(
-            &self.currency_service,
-            &priced_assets,
-            &account.currency,
-            &window_rate_dates,
-        )
-        .await?;
+        let window_rate_map =
+            load_rate_map_for_dates(&rates, &account, &priced_assets, &window_rate_dates).await?;
         let period_performance_inputs = PeriodPerformanceInputs {
             all_transactions: &all_txs,
             priced_assets: &priced_assets,
@@ -449,13 +453,9 @@ impl AccountDetailsUseCase {
             let resolved_rate = if is_cash {
                 None
             } else {
-                self.currency_service
-                    .resolve_rate(&asset.currency, &account.currency, &today)
-                    .await
-                    .map_err(|e| {
-                        tracing::error!(target: BACKEND, asset_id = %holding.asset_id, err = ?e, "get_account_details: resolve_rate failed");
-                        AccountError::DatabaseError
-                    })?
+                rates
+                    .rate_to_account(&account, &asset.currency, from_chrono(today_date))
+                    .await?
             };
             let conversion_rate: Option<i64> =
                 resolved_rate.as_ref().map(|resolved| resolved.rate_micros);
@@ -713,7 +713,8 @@ impl AccountDetailsUseCase {
     async fn compute_management_fees(
         &self,
         all_txs: &[Transaction],
-        account_currency: &str,
+        account: &Account,
+        rates: &UsableRates<'_>,
         as_of: Option<Date>,
     ) -> StdResult<(HashMap<String, i64>, i64), AccountError> {
         let mut by_asset: HashMap<String, i64> = HashMap::new();
@@ -744,23 +745,12 @@ impl AccountDetailsUseCase {
                 continue; // FEE-054 — no recorded price → contributes 0
             };
             let value_asset_ccy = (t.quantity as i128 * price.price as i128 / QUANTITY_UNIT) as i64;
-            let fee_value = if asset.currency == account_currency {
-                value_asset_ccy
-            } else {
-                match self
-                    .currency_service
-                    .resolve_rate(&asset.currency, account_currency, &fee_date)
-                    .await
-                    .map_err(|e| {
-                        tracing::error!(target: BACKEND, err = ?e, "compute_management_fees: resolve_rate failed");
-                        AccountError::DatabaseError
-                    })? {
-                    // FEE-073 — convert the fee value to account currency as of the fee's date.
-                    Some(resolved) => convert_at_rate(value_asset_ccy, resolved.rate_micros),
-                    // FEE-073/054 — no usable rate → contributes 0.
-                    None => 0,
-                }
-            };
+            // FEE-073 — converted to the account's currency as of the fee's date; no usable
+            // rate → contributes 0.
+            let fee_value = rates
+                .rate_to_account(account, &asset.currency, t.date)
+                .await?
+                .map_or(0, |rate| convert_at_rate(value_asset_ccy, rate.rate_micros));
             let entry = by_asset.entry(t.asset_id.clone()).or_insert(0);
             *entry = entry.saturating_add(fee_value);
             total = total.saturating_add(fee_value);
@@ -832,8 +822,9 @@ impl AccountDetailsUseCase {
         }
 
         // FEE-052/053/072 — cumulative management fees per asset + total, fees dated ≤ as_of.
+        let rates = self.usable_rates();
         let (management_fees_by_asset, total_management_fees) = self
-            .compute_management_fees(&all_txs, &account.currency, Some(as_of_date))
+            .compute_management_fees(&all_txs, &account, &rates, Some(as_of_date))
             .await?;
 
         let as_of_text = iso_text(as_of_date);
@@ -902,14 +893,9 @@ impl AccountDetailsUseCase {
 
             // FXR-035 — resolve the rate to value this holding in the account
             // currency as of the date. Identity pair → 1.0 without a lookup.
-            let resolved_rate = self
-                .currency_service
-                .resolve_rate(&asset.currency, &account.currency, &as_of_text)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "get_account_details_as_of: resolve_rate failed");
-                    AccountError::DatabaseError
-                })?;
+            let resolved_rate = rates
+                .rate_to_account(&account, &asset.currency, as_of_date)
+                .await?;
             let conversion_rate: Option<i64> =
                 resolved_rate.as_ref().map(|resolved| resolved.rate_micros);
             let fx_rate_date: Option<Date> = resolved_rate

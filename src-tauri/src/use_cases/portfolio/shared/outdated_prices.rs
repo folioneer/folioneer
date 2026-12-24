@@ -12,8 +12,9 @@ use super::account_summaries::SummaryReader;
 use crate::context::account::{Account, AccountError};
 use crate::context::asset::is_price_outdated;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{stored_date, to_chrono};
+use crate::shared::domain::iso_date::{from_chrono, stored_date, to_chrono};
 use crate::shared::domain::quantity::worth;
+use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::convert_at_rate;
 
 /// MKT-209 — one active holding whose price is outdated (MKT-205).
@@ -56,6 +57,7 @@ impl SummaryReader {
     /// among them, as it is left out of the value (MKT-031).
     pub(super) async fn outdated_prices(
         &self,
+        usable_rates: &UsableRates<'_>,
         account: &Account,
         today: NaiveDate,
     ) -> Result<Vec<OutdatedHoldingPrice>, AccountError> {
@@ -63,7 +65,6 @@ impl SummaryReader {
             .account_service
             .get_holdings_for_account(&account.id)
             .await?;
-        let as_of = today.format("%Y-%m-%d").to_string();
         let mut rates: HashMap<String, Option<i64>> = HashMap::new();
         let mut outdated = Vec::new();
         for holding in holdings.iter().filter(|holding| holding.is_active()) {
@@ -94,14 +95,10 @@ impl SummaryReader {
             let rate = match rates.get(&asset.currency) {
                 Some(rate) => *rate,
                 None => {
-                    let rate = self
-                .currency_service
-                .resolve_rate_micros(&asset.currency, &account.currency, &as_of)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, asset_id = %holding.asset_id, err = ?e, "get_account_summaries: resolve_rate_micros failed (outdated prices)");
-                    AccountError::DatabaseError
-                })?;
+                    let rate = usable_rates
+                        .rate_to_account(account, &asset.currency, from_chrono(today))
+                        .await?
+                        .map(|rate| rate.rate_micros);
                     rates.insert(asset.currency.clone(), rate);
                     rate
                 }

@@ -680,6 +680,9 @@ fn price_as_of_returns_none_on_empty_price_list() {
     assert_eq!(priced.price_as_of(date), None);
 }
 
+use crate::context::account::{
+    AccountService, MockAccountRepository, MockHoldingRepository, MockTransactionRepository,
+};
 use crate::context::asset::{
     Asset, AssetCategory, AssetService, MockAssetCategoryRepository, MockAssetPriceRepository,
     MockAssetRepository, SYSTEM_CATEGORY_ID,
@@ -687,6 +690,20 @@ use crate::context::asset::{
 use crate::context::currency::domain::{
     CurrencyRate, CurrencyRateSource, MockCurrencyPairRepository, MockCurrencyRateRepository,
 };
+use crate::context::currency::CurrencyService;
+
+/// Accounts any reading of which fails the test: a recorded rate needs no purchase (FXR-038).
+fn unread_accounts() -> AccountService {
+    AccountService::new(
+        Box::new(MockAccountRepository::new()),
+        Box::new(MockHoldingRepository::new()),
+        Box::new(MockTransactionRepository::new()),
+    )
+}
+
+fn euro_account() -> Account {
+    Account::new("Broker".into(), String::new(), "EUR".into(), false).expect("account")
+}
 
 fn priced_asset(currency: &str, class: AssetClass) -> PricedAsset {
     PricedAsset {
@@ -726,6 +743,11 @@ fn currency_service_with_fixed_rate(
 #[tokio::test]
 async fn load_rate_map_for_dates_resolves_only_the_requested_pairs() {
     let currency_service = currency_service_with_fixed_rate(900_000, 2);
+    let (accounts, assets) = (
+        unread_accounts(),
+        asset_service_with_usd_stock_and_eur_cash(),
+    );
+    let rates = UsableRates::new(&accounts, &assets, &currency_service);
     let mut priced_assets = HashMap::new();
     priced_assets.insert(
         "usd-stock".to_string(),
@@ -743,7 +765,7 @@ async fn load_rate_map_for_dates_resolves_only_the_requested_pairs() {
     let baseline = NaiveDate::from_ymd_opt(2025, 12, 31).expect("valid date");
     let today = NaiveDate::from_ymd_opt(2026, 6, 15).expect("valid date");
     let rate_map =
-        load_rate_map_for_dates(&currency_service, &priced_assets, "EUR", &[baseline, today])
+        load_rate_map_for_dates(&rates, &euro_account(), &priced_assets, &[baseline, today])
             .await
             .expect("rate map");
 
@@ -757,6 +779,11 @@ async fn load_rate_map_for_dates_resolves_only_the_requested_pairs() {
 #[tokio::test]
 async fn load_rate_map_for_dates_returns_empty_map_without_foreign_currencies() {
     let currency_service = currency_service_with_fixed_rate(900_000, 0);
+    let (accounts, assets) = (
+        unread_accounts(),
+        asset_service_with_usd_stock_and_eur_cash(),
+    );
+    let rates = UsableRates::new(&accounts, &assets, &currency_service);
     let mut priced_assets = HashMap::new();
     priced_assets.insert(
         "eur-stock".to_string(),
@@ -768,7 +795,7 @@ async fn load_rate_map_for_dates_returns_empty_map_without_foreign_currencies() 
     );
 
     let today = NaiveDate::from_ymd_opt(2026, 6, 15).expect("valid date");
-    let rate_map = load_rate_map_for_dates(&currency_service, &priced_assets, "EUR", &[today])
+    let rate_map = load_rate_map_for_dates(&rates, &euro_account(), &priced_assets, &[today])
         .await
         .expect("rate map");
 
@@ -869,10 +896,9 @@ async fn compute_current_ytd_pct_values_foreign_holding_at_baseline_and_today_on
     let today = NaiveDate::from_ymd_opt(2026, 6, 15).expect("valid date");
 
     let ytd_pct = compute_current_ytd_pct(
-        "EUR",
-        CostBasisMethod::default(),
+        &euro_account(),
         &asset_service,
-        &currency_service,
+        &UsableRates::new(&unread_accounts(), &asset_service, &currency_service),
         &transactions,
         today,
     )

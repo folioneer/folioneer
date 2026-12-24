@@ -22,4 +22,6 @@ pub mod performance;
 mod performance_bridge;
 /// The yearly and the monthly rows of `performance`.
 mod performance_periods;
+/// The rate that converts what an account holds (FXR-035, FXR-038).
+pub(crate) mod usable_rate;
 pub mod valuation;

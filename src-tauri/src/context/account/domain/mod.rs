@@ -12,6 +12,7 @@ mod holding_note;
 mod journal;
 mod period_window;
 mod profile_source;
+mod purchase_rate;
 mod recording;
 mod replay_order;
 mod share_exchange;
