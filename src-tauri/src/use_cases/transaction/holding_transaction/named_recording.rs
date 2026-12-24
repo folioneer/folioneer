@@ -538,7 +538,7 @@ impl HoldingTransactionUseCase {
             account.currency,
             date,
         )
-        .await)
+        .await?)
     }
 
     /// AGT-072 — what `record_price_named_by_agent` would do, nothing written: the same
@@ -805,7 +805,7 @@ impl HoldingTransactionUseCase {
             currency,
             date,
         )
-        .await)
+        .await?)
     }
 
     /// AGT-065B — the account and the two assets a share exchange names, each found as a

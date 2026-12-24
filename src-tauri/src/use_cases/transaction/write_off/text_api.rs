@@ -82,7 +82,7 @@ pub async fn preview_named_write_off(
         .map_err(|error| refusal_from_write_off(&error))?;
     Ok(uc
         .told(previewed, account.name, account.currency, account.date)
-        .await)
+        .await?)
 }
 
 /// AGT-065 — a rejection of a write-off keeps its code.

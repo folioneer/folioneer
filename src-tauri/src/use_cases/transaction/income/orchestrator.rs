@@ -228,7 +228,7 @@ impl IncomeUseCase {
         account_name: String,
         currency: String,
         date: Date,
-    ) -> Previewed {
+    ) -> Result<Previewed, AccountError> {
         told(
             &self.account_service,
             &*self.asset_service,

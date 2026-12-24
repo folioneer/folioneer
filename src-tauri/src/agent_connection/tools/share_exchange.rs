@@ -109,6 +109,18 @@ impl AgentTools {
         let fraction = previewed.fraction.as_ref().map(fraction_shown);
         let mut parts = serde_json::to_value(&shown).map_err(|_| portfolio_unreadable())?;
         leave_out_ids(&mut parts);
+        let account_id = &given.account_id;
+        let as_of = |transactions| async move {
+            account_as_of(
+                &self.account_service,
+                &*self.asset_service,
+                account_id,
+                transactions,
+                date,
+            )
+            .await
+            .map_err(|error| refusal_from_account(&error))
+        };
         as_json(&serde_json::json!({
             "status": "previewed",
             "transactions": parts,
@@ -118,8 +130,8 @@ impl AgentTools {
             "received": received.asset_reference,
             "date": date,
             "fraction": fraction,
-            "before": account_as_of(&self.account_service, &*self.asset_service, &given.account_id, &previewed.before, date).await,
-            "after": account_as_of(&self.account_service, &*self.asset_service, &given.account_id, &previewed.after, date).await,
+            "before": as_of(&previewed.before).await?,
+            "after": as_of(&previewed.after).await?,
         }))
     }
 

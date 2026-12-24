@@ -4152,6 +4152,17 @@ async fn agt_065c_a_session_records_a_spin_off_and_a_fraction() {
     assert_eq!(previewed["fraction"]["quantity"], "0.5");
     assert_eq!(previewed["fraction"]["brought_in"], "4.5");
     assert_eq!(previewed["fraction"]["held_after"], "4");
+    // AGT-072 / #1367 — the account itself is told, without the exchange and with it.
+    let held = |evening: &str| -> Vec<String> {
+        let holdings = previewed[evening]["holdings"].as_array();
+        let holdings = holdings.expect("the account told");
+        let shown = holdings.iter();
+        shown
+            .map(|held| format!("{} {}", held["asset"], held["quantity"]).replace('"', ""))
+            .collect()
+    };
+    assert_eq!(held("before"), ["CW8 10", "SPUN 2"]);
+    assert_eq!(held("after"), ["MERGED 4", "SPUN 2"]);
 
     let recorded = call("record_share_exchange", exchange)
         .await

@@ -4,7 +4,9 @@
 use jiff::civil::Date;
 use serde::Serialize;
 
-use crate::context::account::{Account, AccountService, RecordingPreview, Transaction};
+use crate::context::account::{
+    Account, AccountError, AccountService, RecordingPreview, Transaction,
+};
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::non_cash_quantity_text;
@@ -49,14 +51,14 @@ pub struct Previewed {
 }
 
 /// AGT-072 — the account `transactions` make on the evening of `date`: each asset held,
-/// by reference, and the cash.
+/// by reference, and the cash. Refused when the portfolio cannot be read.
 pub async fn account_as_of(
     account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account_id: &str,
     transactions: &[Transaction],
     date: Date,
-) -> AccountAsOf {
+) -> Result<AccountAsOf, AccountError> {
     let mut assets: Vec<&str> = transactions.iter().map(|tx| tx.asset_id.as_str()).collect();
     assets.sort_unstable();
     assets.dedup();
@@ -64,15 +66,8 @@ pub async fn account_as_of(
     // The cash moves with every transaction that brings or takes it, not only those on
     // the cash line: an account of opening balances alone has none there (DEBT-135).
     let cash = Account::cash_balance_as_of(transactions, date);
-    // CBM-032 — the figures follow the account's method; a preview the method cannot be
-    // read for shows the weighted average's, as it shows an asset it cannot read by its id.
-    let method = match account_service.cost_basis_method(account_id).await {
-        Ok(method) => method,
-        Err(error) => {
-            tracing::error!(target: BACKEND, account_id = %account_id, err = ?error, "preview: the account's method could not be read");
-            Default::default()
-        }
-    };
+    // CBM-032 — the figures follow the account's method.
+    let method = account_service.cost_basis_method(account_id).await?;
     for asset_id in assets {
         if crate::core::cash::is_cash_asset(asset_id) {
             continue;
@@ -81,23 +76,26 @@ pub async fn account_as_of(
         if snapshot.quantity == 0 {
             continue;
         }
-        let (reference, name) = match asset_service.get_asset_by_id(asset_id).await {
-            Ok(Some(asset)) => (asset.reference, asset.name),
-            Ok(None) => (asset_id.to_string(), String::new()),
-            Err(error) => {
+        let asset = asset_service
+            .get_asset_by_id(asset_id)
+            .await
+            .map_err(|error| {
                 tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?error, "preview: the asset could not be read");
-                (asset_id.to_string(), String::new())
-            }
-        };
+                AccountError::DatabaseError
+            })?
+            .ok_or_else(|| {
+                tracing::error!(target: BACKEND, asset_id = %asset_id, "preview: a transaction references a missing asset");
+                AccountError::DatabaseError
+            })?;
         holdings.push(HeldAsOf {
-            asset: reference,
-            name,
+            asset: asset.reference,
+            name: asset.name,
             quantity: non_cash_quantity_text(snapshot.quantity),
             average_price: snapshot.average_price,
         });
     }
     holdings.sort_by(|a, b| a.asset.cmp(&b.asset));
-    AccountAsOf { holdings, cash }
+    Ok(AccountAsOf { holdings, cash })
 }
 
 /// AGT-072 — a preview as the agent is told it: the account without the recording and
@@ -109,9 +107,9 @@ pub async fn told(
     account_name: String,
     currency: String,
     date: Date,
-) -> Previewed {
+) -> Result<Previewed, AccountError> {
     let account_id = previewed.transaction.account_id.clone();
-    Previewed {
+    Ok(Previewed {
         transaction: previewed.transaction,
         account_name,
         currency,
@@ -122,7 +120,7 @@ pub async fn told(
             &previewed.before,
             date,
         )
-        .await,
+        .await?,
         after: account_as_of(
             account_service,
             asset_service,
@@ -130,7 +128,7 @@ pub async fn told(
             &previewed.after,
             date,
         )
-        .await,
+        .await?,
         date,
-    }
+    })
 }

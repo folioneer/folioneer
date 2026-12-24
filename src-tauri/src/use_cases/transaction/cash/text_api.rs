@@ -77,5 +77,5 @@ pub async fn preview_cash(
     let previewed = uc.preview_cash(&account.id, op).await?;
     Ok(uc
         .told(previewed, account.name, account.currency, date)
-        .await)
+        .await?)
 }

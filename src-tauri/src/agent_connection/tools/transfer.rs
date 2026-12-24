@@ -199,7 +199,7 @@ pub(super) async fn previewed_on_both(
     if !keep_their_ids {
         leave_out_ids(&mut parts);
     }
-    let as_of = |account_id, transactions| {
+    let as_of = |account_id, transactions| async move {
         account_as_of(
             &tools.account_service,
             &*tools.asset_service,
@@ -207,6 +207,8 @@ pub(super) async fn previewed_on_both(
             transactions,
             date,
         )
+        .await
+        .map_err(|error| refusal_from_account(&error))
     };
     as_json(&serde_json::json!({
         "status": "previewed",
@@ -215,14 +217,14 @@ pub(super) async fn previewed_on_both(
         "from": {
             "account": sending.account_name,
             "currency": sending.currency,
-            "before": as_of(&sending.account_id, &previewed.sending_before).await,
-            "after": as_of(&sending.account_id, &previewed.sending_after).await,
+            "before": as_of(&sending.account_id, &previewed.sending_before).await?,
+            "after": as_of(&sending.account_id, &previewed.sending_after).await?,
         },
         "to": {
             "account": receiving.account_name,
             "currency": receiving.currency,
-            "before": as_of(&receiving.account_id, &previewed.receiving_before).await,
-            "after": as_of(&receiving.account_id, &previewed.receiving_after).await,
+            "before": as_of(&receiving.account_id, &previewed.receiving_before).await?,
+            "after": as_of(&receiving.account_id, &previewed.receiving_after).await?,
         },
     }))
 }
