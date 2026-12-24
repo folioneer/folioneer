@@ -59,6 +59,10 @@ const accountDetailsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/accounts/$accountId",
   component: AccountDetailsView,
+  // MKT-209 — the asset of the holding the page opens on.
+  validateSearch: (search: Record<string, unknown>): { holding?: string } => ({
+    holding: typeof search.holding === "string" ? search.holding : undefined,
+  }),
 });
 
 const accountPerformanceRoute = createRoute({

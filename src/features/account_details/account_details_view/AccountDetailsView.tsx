@@ -1,11 +1,7 @@
 import { useParams } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  getClosedSectionOpen,
-  setClosedSectionOpen as persistClosedSectionOpen,
-} from "@/lib/closedSectionStorage";
 import { logger } from "@/lib/logger";
 import { selectHasExternalProvider, useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
@@ -27,7 +23,9 @@ import { ClosedHoldingRow } from "./ClosedHoldingRow";
 import { HoldingActionForms } from "./HoldingActionForms";
 import { HoldingRow } from "./HoldingRow";
 import { useAccountDetailsView } from "./useAccountDetailsView";
+import { useClosedSection } from "./useClosedSection";
 import { usePinnedScrollbar } from "./usePinnedScrollbar";
+import { useReachedHolding } from "./useReachedHolding";
 
 export function AccountDetailsView() {
   const { t } = useTranslation();
@@ -36,19 +34,8 @@ export function AccountDetailsView() {
   // MKT-212 — without an External provider nothing here may start a fetch.
   const hasExternalProvider = useAppStore(selectHasExternalProvider);
   const { scrollAreaRef, scrollbarRef, scrollbar } = usePinnedScrollbar();
-  // ACD-048 — closed positions section is collapsible; fold state is remembered per account.
-  const [closedSectionOpen, setClosedSectionOpen] = useState(() => getClosedSectionOpen(accountId));
-
-  // Restore the remembered fold state when switching to another account without a remount.
-  useEffect(() => {
-    setClosedSectionOpen(getClosedSectionOpen(accountId));
-  }, [accountId]);
-
-  const toggleClosedSection = useCallback(() => {
-    const next = !closedSectionOpen;
-    setClosedSectionOpen(next);
-    persistClosedSectionOpen(accountId, next);
-  }, [accountId, closedSectionOpen]);
+  const { closedSectionOpen, toggleClosedSection } = useClosedSection(accountId);
+  useReachedHolding(accountId, !view.isLoading && !view.error);
 
   useEffect(() => {
     logger.info("[AccountDetailsView] mounted");

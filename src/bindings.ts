@@ -2607,7 +2607,12 @@ total: PortfolioTotal;
 /**
  * ACC-051 — the holders the accounts name, each once, ordered by name with case ignored.
  */
-holders: string[] }
+holders: string[]; 
+/**
+ * MKT-209 — the holdings the total counts as having an outdated price, the oldest price
+ * first; every account's, whatever the holder given.
+ */
+outdated_prices: OutdatedHoldingPrice[] }
 /**
  * Row returned by `get_account_summaries` (ACC-021). Pairs each `Account` with its
  * computed `total_global_value` so the Accounts list can render the value column
@@ -6081,6 +6086,39 @@ exchange: Exchange | null;
  * Its currency.
  */
 currency: string }
+/**
+ * MKT-209 — one active holding whose price is outdated (MKT-205).
+ */
+export type OutdatedHoldingPrice = { 
+/**
+ * The account that holds the asset.
+ */
+account_id: string; 
+/**
+ * The account's name.
+ */
+account_name: string; 
+/**
+ * The asset held.
+ */
+asset_id: string; 
+/**
+ * The asset's name.
+ */
+asset_name: string; 
+/**
+ * The account's currency, `value`'s.
+ */
+currency: string; 
+/**
+ * The holding's value in the account's currency (micro-units); none when no usable rate
+ * converts it (FXR-034).
+ */
+value: number | null; 
+/**
+ * The observation date of the asset's latest price (`YYYY-MM-DD`).
+ */
+price_date: string }
 /**
  * Net-of-flows performance figures for one period (PRF-031, PRF-032).
  */

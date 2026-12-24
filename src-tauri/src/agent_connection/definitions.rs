@@ -36,7 +36,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "portfolio_summary",
             title: "Portfolio summary",
             only_reads: true,
-            description: "The value of the portfolio: each account with its total value, its unrealized gain, its performance this year and how many of its holdings have an outdated price (outdated_price_count), and the total over the accounts.",
+            description: "The value of the portfolio: each account with its total value, its unrealized gain, its performance this year and how many of its holdings have an outdated price (outdated_price_count), the total over the accounts, and the holdings with an outdated price (outdated_prices), the oldest price first: account, asset, value in the account's currency (null when no exchange rate converts it) and price_date, the date of the latest price.",
             input_schema: nothing(),
         },
         accounts::list_accounts(),

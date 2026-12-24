@@ -7,6 +7,14 @@ tools not described here keep their input and answer in their spec rules until a
 them. While the owner looks at the demo, every tool is refused with `DemoOpen`, the first call of an AI agent
 that is not connected included: the owner is not asked (DEM-032).
 
+## portfolio_summary
+
+AGT-040. Input: none. Answer: `{ "summaries", "total", "holders", "outdated_prices" }` — one
+object per account, the portfolio total, the holders the accounts name, and the holdings whose
+price is outdated (MKT-209), as many as the total's `outdated_price_count`: each its
+`account_id`, `account_name`, `asset_id`, `asset_name`, `currency` (the account's), `value` in
+that currency (`null` when no rate converts it) and `price_date` (`YYYY-MM-DD`).
+
 ## list_accounts
 
 AGT-040, AGT-102, AGT-076. Answer: one object per account, by name — `name`, `currency`, `country`

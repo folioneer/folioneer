@@ -2,13 +2,13 @@
 //! the computation the account summaries and the profiles overview (PFL-055) share (B18).
 
 use crate::context::account::{Account, AccountError, AccountService, AgentRecording};
-use crate::context::asset::{is_price_outdated, AssetClass, AssetServiceContract};
+use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
-use chrono::NaiveDate;
 use std::collections::HashMap;
 
+use super::outdated_prices::{oldest_first, OutdatedHoldingPrice};
 use crate::use_cases::shared::global_value::{
     account_global_value, AssetValuationFacts, ValuationSnapshot,
 };
@@ -93,14 +93,17 @@ pub struct AccountSummaries {
     pub total: PortfolioTotal,
     /// ACC-051 — the holders the accounts name, each once, ordered by name with case ignored.
     pub holders: Vec<String>,
+    /// MKT-209 — the holdings the total counts as having an outdated price, the oldest price
+    /// first; every account's, whatever the holder given.
+    pub outdated_prices: Vec<OutdatedHoldingPrice>,
 }
 
 /// ACC-021 / ACC-027 — reads the summaries of a set of accounts over the account, asset and
 /// currency services; held by each use case that needs them.
 pub(crate) struct SummaryReader {
-    account_service: Arc<AccountService>,
-    asset_service: Arc<dyn AssetServiceContract>,
-    currency_service: Arc<CurrencyService>,
+    pub(super) account_service: Arc<AccountService>,
+    pub(super) asset_service: Arc<dyn AssetServiceContract>,
+    pub(super) currency_service: Arc<CurrencyService>,
 }
 
 impl SummaryReader {
@@ -125,6 +128,7 @@ impl SummaryReader {
     ) -> StdResult<AccountSummaries, AccountError> {
         let mut creators = self.account_service.agent_creations().await?;
         let mut summaries = Vec::with_capacity(accounts.len());
+        let mut outdated_prices = Vec::new();
         let today = crate::core::today();
         for account in accounts {
             let total_global_value = self.compute_global_value(&account).await?;
@@ -148,7 +152,10 @@ impl SummaryReader {
                 today,
             )
             .await?;
-            let outdated_price_count = self.count_outdated_prices(&account, today).await?;
+            // MKT-206 — the count is of what the list holds (MKT-209), so they never disagree.
+            let outdated = self.outdated_prices(&account, today).await?;
+            let outdated_price_count = outdated.len() as i64;
+            outdated_prices.extend(outdated);
             let created_by = creators.remove(&account.id);
             summaries.push(AccountSummary {
                 id: account.id,
@@ -205,10 +212,12 @@ impl SummaryReader {
             }
         }
         holders.sort_by_cached_key(|holder| holder.to_lowercase());
+        oldest_first(&mut outdated_prices);
         Ok(AccountSummaries {
             summaries,
             total,
             holders,
+            outdated_prices,
         })
     }
 
@@ -285,48 +294,6 @@ impl SummaryReader {
             any_qualified = true;
         }
         Ok(any_qualified.then_some(total))
-    }
-
-    /// MKT-206 — how many of the account's active holdings have an outdated price (MKT-205):
-    /// each judged on its latest price's observation date. A price that cannot be read is
-    /// not counted, as it is left out of the value (MKT-031).
-    async fn count_outdated_prices(
-        &self,
-        account: &Account,
-        today: NaiveDate,
-    ) -> StdResult<i64, AccountError> {
-        let holdings = self
-            .account_service
-            .get_holdings_for_account(&account.id)
-            .await?;
-        let mut count = 0;
-        for holding in holdings.iter().filter(|holding| holding.is_active()) {
-            let Some(asset) = self
-                .asset_service
-                .get_asset_by_id(&holding.asset_id)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, asset_id = %holding.asset_id, err = ?e, "get_account_summaries: get_asset_by_id failed (outdated prices)");
-                    AccountError::DatabaseError
-                })?
-            else {
-                continue;
-            };
-            let latest = match self.asset_service.get_latest_price(&holding.asset_id).await {
-                Ok(Some(latest)) => latest,
-                Ok(None) => continue,
-                Err(e) => {
-                    tracing::error!(target: BACKEND, asset_id = %holding.asset_id, err = ?e, "get_account_summaries: get_latest_price failed; holding left out of the outdated count (MKT-031)");
-                    continue;
-                }
-            };
-            let outdated = NaiveDate::parse_from_str(&latest.date, "%Y-%m-%d")
-                .is_ok_and(|date| is_price_outdated(&asset.kind, &asset.class, date, today));
-            if outdated {
-                count += 1;
-            }
-        }
-        Ok(count)
     }
 
     /// CSH-094 — per-account economic value in account currency. Mirrors the

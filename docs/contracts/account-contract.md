@@ -839,6 +839,18 @@ struct AccountSummaries {
     summaries: Vec<AccountSummary>,            // with a holder given, only its accounts (ACC-051A)
     total: PortfolioTotal,                     // every account's of the profile in use, whatever the holder (ACC-051A)
     holders: Vec<String>,                      // the holders every account of the profile in use names, whatever the holder given: each once with case ignored, written as the first account naming it writes it, by name case ignored (ACC-051, ACC-051A)
+    outdated_prices: Vec<OutdatedHoldingPrice>, // as many as total.outdated_price_count, whatever the holder: oldest price first, then account name, then asset name (MKT-209)
+}
+
+// A holding whose price is outdated (MKT-205, MKT-209)
+struct OutdatedHoldingPrice {
+    account_id: String,
+    account_name: String,
+    asset_id: String,
+    asset_name: String,
+    currency: String,                          // the account's, `value`'s
+    value: Option<i64>,                        // micros, account currency; None when no usable rate converts it (FXR-034)
+    price_date: String,                        // the latest price's observation date, YYYY-MM-DD
 }
 
 // Portfolio total over every account of the profile in use (ACC-027/028/029, PFL-050)
@@ -1054,6 +1066,7 @@ struct AccountJournal {
 
 ## Changelog
 
+- 2026-12-24 — #1335 (MKT-209, AGT-040): `AccountSummaries` gains `outdated_prices` (`OutdatedHoldingPrice`), the holdings the total counts as having an outdated price. No command changed.
 - 2026-12-24 — #1328 (AGT-072, ACC-061B, TRX-020): the `preview_*` commands but `preview_management_fee` are refused as their write is when it would change the cost of a transfer into an archived account, and for a figure computed past the limit. No signature changed.
 - 2026-12-24 — #1264: the performance use cases sit under `use_cases/performance/`; the paths of their notes follow. No signature changed.
 - 2026-12-23 — #1351: the recurring fee schedule's commands and types have their own contract, [`fee-schedule-contract.md`](fee-schedule-contract.md); `AccountError` loses the five codes only they return. The due deductions stay here. No code changed for a command.

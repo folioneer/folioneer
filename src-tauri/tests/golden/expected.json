@@ -1,6 +1,7 @@
 {
   "account_summaries": {
     "holders": [],
+    "outdated_prices": [],
     "summaries": [
       {
         "archived": false,

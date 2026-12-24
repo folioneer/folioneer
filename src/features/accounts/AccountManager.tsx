@@ -51,6 +51,12 @@ export function AccountManager() {
     (id: string) => navigate({ to: "/accounts/$accountId", params: { accountId: id } }),
     [navigate],
   );
+  // MKT-209 — the account's page, on the holding.
+  const handleHoldingOpen = useCallback(
+    (accountId: string, holding: string) =>
+      navigate({ to: "/accounts/$accountId", params: { accountId }, search: { holding } }),
+    [navigate],
+  );
 
   useEffect(() => {
     logger.info("[AccountManager] mounted");
@@ -106,6 +112,7 @@ export function AccountManager() {
             searchTerm={query}
             showArchived={showArchived}
             onAccountClick={handleAccountClick}
+            onHoldingOpen={handleHoldingOpen}
           />
         }
       />

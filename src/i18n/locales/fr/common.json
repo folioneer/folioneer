@@ -886,6 +886,12 @@
       "tooltip": "Récupération qui n'a pas trouvé son prix : {{date}}"
     },
     "outdated": {
+      "title": "Prix anciens",
+      "column_account": "Compte",
+      "column_asset": "Actif",
+      "column_value": "Valeur",
+      "column_last_price": "Dernier prix",
+      "open_holding": "Ouvrir {{asset}} dans {{account}}",
       "row_label": "Prix ancien · {{age}}",
       "count_one": "{{count}} prix ancien",
       "count_other": "{{count}} prix anciens"

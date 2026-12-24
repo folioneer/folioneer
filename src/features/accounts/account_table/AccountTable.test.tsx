@@ -33,6 +33,7 @@ vi.mock("../useAccountSummaries", () => ({
       summaries: mockSummaries(),
       holders: mockHolders,
       portfolioTotal: mockTotal(),
+      outdatedPrices: [],
       isLoading: mockIsLoading(),
       error: mockError(),
       refetch: mockRefetch,
@@ -108,7 +109,14 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
 
   it("renders the Global Value column header in the table", () => {
     mockSummaries.mockReturnValue([makeSummary()]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByText("account.column_global_value")).toBeInTheDocument();
   });
 
@@ -127,7 +135,14 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
       }),
       makeSummary({ id: "b", name: "PEA" }),
     ]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     const mark = document.getElementById("account-created-by-a");
     expect(mark).not.toBeNull();
     const hint = mark?.getAttribute("title") ?? "";
@@ -140,7 +155,14 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
   // ACC-004 / ACC-008 — the table has no Frequency column
   it("shows no Frequency column", () => {
     mockSummaries.mockReturnValue([makeSummary()]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent ?? "");
     expect(headers).toHaveLength(8);
     expect(headers.some((header) => /frequency/i.test(header))).toBe(false);
@@ -161,7 +183,14 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
         total_global_value: 132_000_000_000,
       }),
     ]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     expect(screen.getByText("47,250.00")).toBeInTheDocument();
     expect(screen.getByText("132,000.00")).toBeInTheDocument();
@@ -175,7 +204,14 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
       makeSummary({ id: "a", name: "Big", total_global_value: 9_000_000_000 }),
       makeSummary({ id: "b", name: "Small", total_global_value: 1_000_000 }),
     ]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     // Default sort is by name asc → "Big" first.
     const firstBodyRow = () => screen.getAllByRole("row")[1] as HTMLElement;
@@ -199,7 +235,14 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
     mockSummaries.mockReturnValue([
       makeSummary({ id: "empty", name: "Empty", currency: "JPY", total_global_value: 0 }),
     ]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     // The value cell should contain "0.00" formatted and the JPY currency suffix.
     const row = screen.getAllByRole("row")[1] as HTMLElement;
     expect(within(row).getByText("0.00")).toBeInTheDocument();
@@ -230,7 +273,14 @@ describe("AccountTable — Bank column (ACC-026)", () => {
 
   it("renders the Bank column header with its stable id", () => {
     mockSummaries.mockReturnValue([makeSummary()]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     const header = screen.getByText("account.column_bank_name").closest("th") as HTMLElement;
     expect(header).toBeInTheDocument();
@@ -240,7 +290,14 @@ describe("AccountTable — Bank column (ACC-026)", () => {
   it("renders the bank name resolved from the account catalog", () => {
     useAppStore.setState({ accounts: [makeCatalogAccount("a", "Fortuneo")] });
     mockSummaries.mockReturnValue([makeSummary({ id: "a" })]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     expect(screen.getByTestId("account-bank-name-a")).toHaveTextContent("Fortuneo");
   });
@@ -248,14 +305,28 @@ describe("AccountTable — Bank column (ACC-026)", () => {
   it("renders '—' (dash) when the bank name is unset", () => {
     useAppStore.setState({ accounts: [makeCatalogAccount("b", "")] });
     mockSummaries.mockReturnValue([makeSummary({ id: "b" })]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     expect(screen.getByTestId("account-bank-name-b")).toHaveTextContent("—");
   });
 
   it("Bank column header is sortable (aria-sort changes on click)", () => {
     mockSummaries.mockReturnValue([makeSummary()]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     const header = screen.getByText("account.column_bank_name").closest("th") as HTMLElement;
     expect(header.getAttribute("aria-sort")).toBe("none");
@@ -278,14 +349,28 @@ describe("AccountTable — Unrealized P&L column (ACC-023)", () => {
 
   it("renders the Unrealized P&L column header in the table", () => {
     mockSummaries.mockReturnValue([makeSummary()]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByText("account.column_unrealized_pnl")).toBeInTheDocument();
   });
 
   it("renders formatted P&L value for an account with total_unrealized_pnl set", () => {
     // 1_250_000 micros = 1.25 in account currency (via mocked microToFormatted → en-US)
     mockSummaries.mockReturnValue([makeSummary({ id: "a", total_unrealized_pnl: 1_250_000 })]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     // The presenter formats 1_250_000 micros to "1.25"; the mocked microToFormatted
     // (en-US, 2 decimals) produces "1.25".
     expect(screen.getByTestId("account-unrealized-pnl-a")).toHaveTextContent("1.25");
@@ -293,13 +378,27 @@ describe("AccountTable — Unrealized P&L column (ACC-023)", () => {
 
   it("renders '—' (dash) when total_unrealized_pnl is null", () => {
     mockSummaries.mockReturnValue([makeSummary({ id: "b", total_unrealized_pnl: null })]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByTestId("account-unrealized-pnl-b")).toHaveTextContent("—");
   });
 
   it("P&L column header is sortable (aria-sort changes on click)", () => {
     mockSummaries.mockReturnValue([makeSummary()]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     const header = screen.getByText("account.column_unrealized_pnl").closest("th") as HTMLElement;
     expect(header.getAttribute("aria-sort")).toBe("none");
@@ -322,33 +421,68 @@ describe("AccountTable — YTD Performance column (ACC-024)", () => {
 
   it("renders the YTD Performance column header in the table", () => {
     mockSummaries.mockReturnValue([makeSummary()]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByText("account.column_ytd_performance")).toBeInTheDocument();
   });
 
   it("renders a positive YTD percent with leading '+' sign", () => {
     // 8_000_000 micro-percent = +8.00%
     mockSummaries.mockReturnValue([makeSummary({ id: "a", ytd_performance_pct: 8_000_000 })]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByTestId("account-ytd-pct-a")).toHaveTextContent("+8.00%");
   });
 
   it("renders a negative YTD percent with '-' sign", () => {
     // -3_700_000 micro-percent = -3.70%
     mockSummaries.mockReturnValue([makeSummary({ id: "b", ytd_performance_pct: -3_700_000 })]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByTestId("account-ytd-pct-b")).toHaveTextContent("-3.70%");
   });
 
   it("renders '—' (dash) when ytd_performance_pct is null", () => {
     mockSummaries.mockReturnValue([makeSummary({ id: "c", ytd_performance_pct: null })]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByTestId("account-ytd-pct-c")).toHaveTextContent("—");
   });
 
   it("YTD column header is sortable (aria-sort changes on click)", () => {
     mockSummaries.mockReturnValue([makeSummary()]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     const header = screen.getByText("account.column_ytd_performance").closest("th") as HTMLElement;
     expect(header.getAttribute("aria-sort")).toBe("none");
@@ -380,7 +514,14 @@ describe("AccountTable — portfolio total row (ACC-027–032)", () => {
   });
 
   it("closes the list with the portfolio total in the reference currency, YTD left blank", () => {
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     const total = screen.getByTestId("account-portfolio-total");
     expect(within(total).getByText("account.total")).toBeInTheDocument();
@@ -396,29 +537,57 @@ describe("AccountTable — portfolio total row (ACC-027–032)", () => {
 
   it("marks the total incomplete when an unconvertible account hides a figure", () => {
     mockTotal.mockReturnValue(makeTotal({ incomplete: true }));
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     expect(screen.getByTestId("account-portfolio-total-incomplete")).toHaveTextContent(
       "account.total_incomplete",
     );
   });
 
-  // MKT-208 — the total counts the portfolio's outdated prices, only when there are some
-  it("counts the portfolio's outdated prices on the total row (MKT-208)", () => {
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+  // MKT-206 — the total counts the portfolio's outdated prices, only when there are some
+  it("counts the portfolio's outdated prices on the total row (MKT-206)", () => {
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.queryByTestId("account-portfolio-total-outdated")).not.toBeInTheDocument();
   });
 
-  it("shows the count of outdated prices when there are some (MKT-208)", () => {
+  it("shows the count of outdated prices when there are some (MKT-206)", () => {
     mockTotal.mockReturnValue(makeTotal({ outdated_price_count: 3 }));
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByTestId("account-portfolio-total-outdated")).toHaveTextContent(
       "mkt.outdated.count",
     );
   });
 
   it("hides the total row while a search filter is active", () => {
-    render(<AccountTable searchTerm="Main" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm="Main"
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
 
     expect(screen.getByTestId("account-row-acc-1")).toBeInTheDocument();
     expect(screen.queryByTestId("account-portfolio-total")).not.toBeInTheDocument();
@@ -427,7 +596,12 @@ describe("AccountTable — portfolio total row (ACC-027–032)", () => {
   it("renders no total row while loading, on a load error, or without accounts", () => {
     mockIsLoading.mockReturnValue(true);
     const loading = render(
-      <AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />,
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
     );
     expect(screen.queryByTestId("account-portfolio-total")).not.toBeInTheDocument();
     loading.unmount();
@@ -435,14 +609,26 @@ describe("AccountTable — portfolio total row (ACC-027–032)", () => {
     mockIsLoading.mockReturnValue(false);
     mockError.mockReturnValue({ key: "error.Unknown" });
     const failed = render(
-      <AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />,
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
     );
     expect(screen.queryByTestId("account-portfolio-total")).not.toBeInTheDocument();
     failed.unmount();
 
     mockError.mockReturnValue(null);
     mockSummaries.mockReturnValue([]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.queryByTestId("account-portfolio-total")).not.toBeInTheDocument();
   });
 
@@ -451,7 +637,14 @@ describe("AccountTable — portfolio total row (ACC-027–032)", () => {
       makeSummary({ id: "a", name: "Big", total_global_value: 9_000_000_000 }),
       makeSummary({ id: "b", name: "Small", total_global_value: 1_000_000 }),
     ]);
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     const valueHeader = () => screen.getByText("account.column_global_value");
     // ACC-031 — last in both sort directions, and never a focusable account row.
     for (const direction of ["ascending", "descending"]) {
@@ -481,7 +674,14 @@ describe("AccountTable — a failed first read (ACC-013B)", () => {
   it("shows the error and Retry instead of the empty state", () => {
     mockSummaries.mockReturnValue([]);
     mockError.mockReturnValue({ key: "error.DatabaseError" });
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByText("account.error_load")).toBeInTheDocument();
     expect(screen.queryByText("account.empty")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "action.retry" }));
@@ -503,14 +703,28 @@ describe("AccountTable — wrapper (ACC-046)", () => {
   });
 
   it("shows each account's wrapper in its column, a dash without one", () => {
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(screen.getByTestId("account-wrapper-b")).toHaveTextContent("PEA");
     expect(screen.getByTestId("account-wrapper-a")).toHaveTextContent("—");
   });
 
   // #566 — the table offers no "Group by" choice: the Wrapper column shows each wrapper.
   it("offers no Group by choice and groups no rows", () => {
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     expect(document.getElementById("account-group-by")).toBeNull();
     expect(document.querySelectorAll("[id^='account-wrapper-group-']")).toHaveLength(0);
     expect(screen.getByTestId("account-wrapper-b")).toHaveTextContent("PEA");
@@ -519,7 +733,14 @@ describe("AccountTable — wrapper (ACC-046)", () => {
   // ACC-051 (#769) — a holder chip shows one holder's accounts; "All" shows them all.
   it("filters the accounts by holder from the chips", () => {
     mockHolders = ["Claire", "Marc"];
-    render(<AccountTable searchTerm="" showArchived={false} onAccountClick={vi.fn()} />);
+    render(
+      <AccountTable
+        searchTerm=""
+        showArchived={false}
+        onAccountClick={vi.fn()}
+        onHoldingOpen={vi.fn()}
+      />,
+    );
     const claire = document.getElementById("account-holder-filter-1") as HTMLElement;
     fireEvent.click(claire);
     expect(claire.getAttribute("aria-pressed")).toBe("true");

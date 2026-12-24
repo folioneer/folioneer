@@ -25,6 +25,7 @@ vi.mock("../refresh_prices/useRefreshAccountPrices", () => ({
 
 vi.mock("@tanstack/react-router", () => ({
   useParams: () => ({ accountId: "acc-1" }),
+  useSearch: () => ({}),
   useNavigate: () => vi.fn(),
 }));
 
