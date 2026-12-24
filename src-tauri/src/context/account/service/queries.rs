@@ -7,6 +7,7 @@ use crate::context::account::domain::{
 };
 use crate::context::account::error::AccountError;
 use crate::core::logger::BACKEND;
+use crate::shared::domain::name::order_of;
 use jiff::civil::Date;
 use std::collections::HashMap;
 
@@ -20,11 +21,11 @@ pub struct HoldingLots {
 }
 
 impl AccountService {
-    /// CLI-018 / PFL-051 — the accounts of the profile in use, ordered by name with case
-    /// ignored.
+    /// CLI-018 / PFL-051 — the accounts of the profile in use, ordered by name as in the
+    /// window (ACC-007).
     pub async fn get_all_by_name(&self) -> Result<Vec<Account>, AccountError> {
         let mut accounts = self.accounts_in_use().await?;
-        accounts.sort_by_cached_key(|account| account.name.to_lowercase());
+        accounts.sort_by_cached_key(|account| order_of(&account.name));
         Ok(accounts)
     }
 

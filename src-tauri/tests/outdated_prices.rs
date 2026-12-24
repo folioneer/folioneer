@@ -70,6 +70,21 @@ fn lines(read: &AccountSummaries) -> Vec<(&str, &str, Option<i64>, String)> {
         .collect()
 }
 
+// MKT-209 / ACC-007 — at one date, the accounts' names come in the order of the window's list.
+#[tokio::test]
+async fn mkt_209_the_accounts_come_in_the_windows_order() {
+    let p = Portfolio::new().await;
+    let coin = crypto(&p, "Coin", "EUR").await;
+    p.priced(&coin, OLD, 10.0).await;
+    for name in ["Zurich", "Œuvres", "Paris", "Épargne"] {
+        let account = p.account(name, "EUR").await;
+        p.opened(&account, &coin, "2026-01-05", 1, 10).await;
+    }
+    let read = read(&p, None).await;
+    let names: Vec<&str> = lines(&read).iter().map(|line| line.0).collect();
+    assert_eq!(names, ["Épargne", "Œuvres", "Paris", "Zurich"]);
+}
+
 // MKT-209 — the oldest price first, then the account's name, then the asset's, case ignored; a
 // recent price, a holding with no price and one sold are not listed, and the list has as many
 // lines as the total counts.

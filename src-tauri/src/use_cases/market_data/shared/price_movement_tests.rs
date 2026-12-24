@@ -877,6 +877,10 @@ fn pmv_033_rows_come_in_the_accounts_lists_order() {
         names_of(&["Zeta", "Épargne", "Factory", "epargne", "Depot"]),
         ["Depot", "epargne", "Épargne", "Factory", "Zeta"]
     );
+    assert_eq!(
+        names_of(&["Zurich", "Œuvres", "Paris", "Nord"]),
+        ["Nord", "Œuvres", "Paris", "Zurich"]
+    );
 }
 
 // PMV-034 — each row is expressed in its OWN account's currency, never converted.
