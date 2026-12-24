@@ -290,7 +290,7 @@ impl<'a> Book<'a> {
                 from_chrono(date),
                 units(quantity),
                 micros(price_on(asset, date)),
-                RATE_ONE,
+                Some(RATE_ONE),
                 micros(FEES),
                 None,
                 None,
@@ -327,7 +327,7 @@ impl<'a> Book<'a> {
                 from_chrono(date),
                 units(quantity),
                 micros(price_on(asset, date)),
-                RATE_ONE,
+                Some(RATE_ONE),
                 micros(FEES),
                 None,
                 None,
@@ -351,7 +351,7 @@ impl<'a> Book<'a> {
                 self.id_of(asset)?,
                 from_chrono(date),
                 micros(amount),
-                RATE_ONE,
+                Some(RATE_ONE),
                 None,
             )
             .await

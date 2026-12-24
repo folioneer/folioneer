@@ -1,7 +1,7 @@
 //! The rate a transaction is recorded at, checked against its asset's and its account's
 //! currencies (TRX-014, TRX-015, DIV-022A).
 
-use crate::context::account::{AccountError, AccountService, TransactionType, RATE_OF_ONE};
+use crate::context::account::{Account, AccountError, AccountService, CorrectedRate, RATE_OF_ONE};
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
 
@@ -29,14 +29,35 @@ pub async fn exchange_rate_for(
     }
 }
 
-/// The rate a correction of `transaction_id` takes: the one `given`, else the recorded one.
-/// An opening balance's and a dividend's are checked as recording them would be (TRX-051,
-/// DIV-040).
+/// TRX-066 — the rate an opening balance of `figures`, its quantity and its total cost, is
+/// recorded or corrected at: one not given is refused before the figures, one refused comes
+/// after them.
+pub(crate) async fn opening_exchange_rate(
+    account_service: &AccountService,
+    asset_service: &dyn AssetServiceContract,
+    account_id: &str,
+    asset_id: &str,
+    figures: (i64, i64),
+    given: Option<i64>,
+) -> Result<i64, AccountError> {
+    let rate = exchange_rate_for(account_service, asset_service, account_id, asset_id, given).await;
+    if let Err(missing @ AccountError::ExchangeRateMissing { .. }) = rate {
+        return Err(missing);
+    }
+    let (quantity, total_cost) = figures;
+    let entered = given.unwrap_or(RATE_OF_ONE);
+    Account::ensure_opening_figures(asset_id, quantity, total_cost, entered)?;
+    rate
+}
+
+/// The rate a correction of `transaction_id` takes, from the figures it is corrected to — its
+/// quantity, its total and the rate given: that rate, else the recorded one. It is checked as recording it would be (TRX-051, DIV-040), but a
+/// purchase and a sale keep the recorded one, whatever it is (TRX-014).
 pub async fn corrected_exchange_rate(
     account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     transaction_id: &str,
-    given: Option<i64>,
+    (quantity, total, given): (i64, Option<i64>, Option<i64>),
 ) -> Result<i64, AccountError> {
     let Some(stored) = account_service
         .get_transaction_by_id(transaction_id)
@@ -44,19 +65,23 @@ pub async fn corrected_exchange_rate(
     else {
         return Ok(given.unwrap_or(RATE_OF_ONE));
     };
-    let given = given.or(stored.rate_kept());
-    if !matches!(
-        stored.transaction_type,
-        TransactionType::OpeningBalance | TransactionType::Dividend
-    ) {
-        return Ok(given.unwrap_or(stored.exchange_rate));
+    let (account_id, asset_id) = (&stored.account_id, &stored.asset_id);
+    match stored.corrected_rate(given) {
+        CorrectedRate::Kept(rate) => Ok(rate),
+        CorrectedRate::Checked(rate) => {
+            exchange_rate_for(account_service, asset_service, account_id, asset_id, rate).await
+        }
+        CorrectedRate::CheckedAfterFigures(rate) => {
+            let figures = (quantity, total.unwrap_or(stored.total_amount));
+            opening_exchange_rate(
+                account_service,
+                asset_service,
+                account_id,
+                asset_id,
+                figures,
+                rate,
+            )
+            .await
+        }
     }
-    exchange_rate_for(
-        account_service,
-        asset_service,
-        &stored.account_id,
-        &stored.asset_id,
-        given,
-    )
-    .await
 }

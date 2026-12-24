@@ -300,13 +300,14 @@ async fn trx_066_the_draft_says_the_first_problem() {
     );
 }
 
-// TRX-066 — recording refuses in the draft's order: a rate other than one in the account's
-// currency after a quantity of 0.
+// TRX-066 — recording and correcting refuse in the draft's order: a rate other than one in the
+// account's currency after a quantity of 0.
 #[tokio::test]
-async fn trx_066_recording_refuses_what_the_draft_refuses_first() {
+async fn trx_066_recording_and_correcting_refuse_what_the_draft_refuses_first() {
     let mut held = Held::none_yet().await;
     held.ardent = held.p.stock("LOCAL", "EUR").await;
     let trade = held.p.trade();
+    let stored = held.entered(None).await.expect("opened");
     for (quantity, rate, refusal) in [
         (0, 900_000, "QuantityNotPositive"),
         (1, 0, "ExchangeRateNotPositive"),
@@ -332,6 +333,22 @@ async fn trx_066_recording_refuses_what_the_draft_refuses_first() {
             )
             .await;
         assert_eq!(code_of(&recorded.expect_err("refused")), refusal);
+        let corrected = held
+            .p
+            .recording()
+            .correct_transaction(
+                &held.account,
+                &stored.id,
+                stored.date,
+                quantity,
+                0,
+                Some(rate),
+                0,
+                None,
+                None,
+            )
+            .await;
+        assert_eq!(code_of(&corrected.expect_err("refused")), refusal);
     }
 }
 

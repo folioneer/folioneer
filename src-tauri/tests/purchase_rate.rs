@@ -49,7 +49,7 @@ async fn bought(p: &Portfolio, account: &str, asset: &str, date: &str, units: i6
             date,
             from_surface(units * 1_000_000),
             100_000_000,
-            rate,
+            Some(rate),
             0,
             None,
             None,

@@ -231,7 +231,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     "account": { "type": "string", "description": "The account's name, as list_accounts gives it." },
                     "asset": { "type": "string", "description": "The paying asset's name, reference or ISIN, or REFERENCE@EXCHANGE when a reference is shared." },
                     "amount": { "type": ["string", "number"], "description": "The total net amount received, in the asset's currency." },
-                    "rate": { "type": ["string", "number"], "description": "Exchange rate from the asset's currency to the account's. Default: 1." },
+                    "rate": { "type": ["string", "number"], "description": "Exchange rate from the asset's currency to the account's, needed when they differ; 1 when the amount is already in the account's currency." },
                     "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
                     "note": { "type": "string", "description": "A note kept with the transaction." }
                 },

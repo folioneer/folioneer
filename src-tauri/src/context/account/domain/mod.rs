@@ -30,6 +30,7 @@ pub use account::*;
 pub use cost_basis::CarriedLot;
 pub use country::{rules_of, CostBasisMethod, CountryRules, COUNTRY_RULES};
 pub use fraction::*;
+pub(crate) use given_rate::CorrectedRate;
 pub use holding::*;
 pub use holding_note::*;
 pub use journal::*;

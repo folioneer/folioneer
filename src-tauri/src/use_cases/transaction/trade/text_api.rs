@@ -44,8 +44,8 @@ pub struct Trade {
     pub amount: TradeAmount,
     /// Fees in the account's currency (micro-units).
     pub fees: i64,
-    /// Exchange rate (micro-units).
-    pub rate: i64,
+    /// Exchange rate (micro-units), as given (TRX-014).
+    pub rate: Option<i64>,
     /// Optional note.
     pub note: Option<String>,
 }
@@ -199,11 +199,15 @@ pub async fn preview_named_trade(
             .await
             .map_err(|error| refusal_from_open(&error))?,
         TradeAsked::Buy(trade) => uc
-            .preview_buy(&account.id, trade_op(&trade, found.asset_id, account.date))
+            .preview_buy(&account.id, &found.asset_id, trade.rate, |rate| {
+                trade_op(&trade, &found.asset_id, account.date, rate)
+            })
             .await
             .map_err(|error| refusal_from_account(&error))?,
         TradeAsked::Sell(trade) => uc
-            .preview_sell(&account.id, trade_op(&trade, found.asset_id, account.date))
+            .preview_sell(&account.id, &found.asset_id, trade.rate, |rate| {
+                trade_op(&trade, &found.asset_id, account.date, rate)
+            })
             .await
             .map_err(|error| refusal_from_account(&error))?,
     };
@@ -212,15 +216,16 @@ pub async fn preview_named_trade(
         .await?)
 }
 
-/// A purchase or a sale as the account records it, at `date` on `asset_id`.
-fn trade_op(trade: &Trade, asset_id: String, date: Date) -> TradeOp {
+/// A purchase or a sale as the account records it, at `date` on `asset_id` and at the rate
+/// checked.
+fn trade_op(trade: &Trade, asset_id: &str, date: Date, exchange_rate: i64) -> TradeOp {
     let (unit_price, total_amount) = split(trade);
     TradeOp {
-        asset_id,
+        asset_id: asset_id.to_string(),
         date,
         quantity: trade.target.quantity,
         unit_price,
-        exchange_rate: trade.rate,
+        exchange_rate,
         fees: trade.fees,
         total_amount,
         note: trade.note.clone(),

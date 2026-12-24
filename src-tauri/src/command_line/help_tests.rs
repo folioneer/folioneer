@@ -58,9 +58,9 @@ Required:
   --total <amount>      or, in place of --price: total paid, fees included
 
 Options:
-  --fees <amount>       Fees            [default: 0]
-  --rate <rate>         Exchange rate   [default: 1]
-  --date <YYYY-MM-DD>   Date            [default: today]
+  --fees <amount>       Fees   [default: 0]
+  --rate <rate>         Exchange rate, needed when the asset is in another currency
+  --date <YYYY-MM-DD>   Date   [default: today]
   --note <text>         Note
   --json                Print the result as JSON
   -h, --help            Show this help
@@ -105,7 +105,7 @@ Exit codes: 0 recorded, 1 refused, 2 wrong usage."
     assert!(dividend.contains(
         "\n  --amount <amount>     Total net amount received, in the asset's currency\n"
     ));
-    assert!(dividend.contains("\n  --rate <rate>         Exchange rate   [default: 1]\n"));
+    assert!(dividend.contains("\n  --rate <rate>         Exchange rate, needed when the asset is in another currency; 1 when the amount is already in the account's\n"));
     assert!(!dividend.contains("--quantity"));
     assert_eq!(
         HelpTopic::of(Some("account"), Some("withdraw")),

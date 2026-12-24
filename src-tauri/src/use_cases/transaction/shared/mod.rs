@@ -28,7 +28,7 @@ mod told;
 pub use cash_line::{ensure_account, ensure_cash_for, seed_cash_for};
 pub use draft_error::{TransactionDraftError, TransactionDraftTask};
 pub use ensure_cash_asset::ensure_cash_asset;
-pub(crate) use exchange_rate::{corrected_exchange_rate, exchange_rate_for};
+pub(crate) use exchange_rate::{corrected_exchange_rate, exchange_rate_for, opening_exchange_rate};
 pub(crate) use held_asset::{ensure_held_asset, HeldAsset};
 pub(crate) use holding::holds;
 pub use recorded::Recorded;

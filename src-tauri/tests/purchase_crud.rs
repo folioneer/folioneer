@@ -111,7 +111,7 @@ async fn buy(
             day("2024-02-01"),
             from_surface(micro(10)),
             if total.is_some() { 0 } else { micro(50) },
-            rate,
+            Some(rate),
             0,
             total,
             None,

@@ -55,7 +55,7 @@ fn agt_048_a_small_number_in_exponent_form_is_read_as_its_decimal() {
 }
 
 // AGT-048 / AGT-044 — a purchase or a sale takes a unit price or a total, never both and never
-// neither; fees default to 0 and the rate to 1.
+// neither; fees default to 0, and a rate not given stays so (TRX-014).
 #[test]
 fn agt_044_a_trade_takes_a_price_or_a_total_and_its_defaults() {
     let base = |extra: Value| {
@@ -68,14 +68,14 @@ fn agt_044_a_trade_takes_a_price_or_a_total_and_its_defaults() {
 
     let priced = trade::trade(&base(json!({ "price": "100.5" }))).expect("priced");
     assert_eq!(priced.amount, TradeAmount::Price(100_500_000));
-    assert_eq!((priced.fees, priced.rate), (0, M));
+    assert_eq!((priced.fees, priced.rate), (0, None));
     assert_eq!(priced.target.date, None);
     assert_eq!(priced.note, None);
     let total = trade::trade(&base(json!({ "total": 201, "fees": "1.99", "rate": 1.1,
             "date": "2019-12-31", "note": "from a statement" })))
     .expect("total");
     assert_eq!(total.amount, TradeAmount::Total(201 * M));
-    assert_eq!((total.fees, total.rate), (1_990_000, 1_100_000));
+    assert_eq!((total.fees, total.rate), (1_990_000, Some(1_100_000)));
     assert_eq!(total.target.date, Some(day("2019-12-31")));
     assert_eq!(total.note.as_deref(), Some("from a statement"));
 

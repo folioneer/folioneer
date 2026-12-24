@@ -63,7 +63,7 @@ fn trade_definition(
                 "price": { "type": ["string", "number"], "description": "Unit price, in the asset's currency. Not with total." },
                 "total": { "type": ["string", "number"], "description": "The broker's all-in amount, in the account's currency. Not with price." },
                 "fees": { "type": ["string", "number"], "description": "Fees, in the account's currency. Default: 0." },
-                "rate": { "type": ["string", "number"], "description": "Exchange rate from the asset's currency to the account's. Default: 1." },
+                "rate": { "type": ["string", "number"], "description": "Exchange rate from the asset's currency to the account's, needed when they differ." },
                 "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
                 "note": { "type": "string", "description": "A note kept with the transaction." }
             },

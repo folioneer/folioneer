@@ -107,7 +107,7 @@ impl Portfolio {
                 date.parse().expect("a date written YYYY-MM-DD"),
                 from_surface(units * 1_000_000),
                 price * 1_000_000,
-                1_000_000,
+                Some(1_000_000),
                 0,
                 None,
                 None,

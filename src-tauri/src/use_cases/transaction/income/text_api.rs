@@ -11,8 +11,6 @@ use crate::use_cases::transaction::shared::{
     code_of, refusal_from_account, Previewed, Recorded, Refusal,
 };
 
-const MICRO: i64 = 1_000_000;
-
 /// A dividend as typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DividendAmount {
@@ -24,8 +22,8 @@ pub struct DividendAmount {
     pub date: Option<Date>,
     /// The amount received, in the asset's currency (micro-units).
     pub amount: i64,
-    /// Exchange rate from the asset's currency to the account's (micro-units), or `None`
-    /// for 1 (CLI-014).
+    /// Exchange rate from the asset's currency to the account's (micro-units), as given
+    /// (TRX-014).
     pub rate: Option<i64>,
     /// Optional note.
     pub note: Option<String>,
@@ -66,7 +64,7 @@ pub async fn record_named_dividend(
             found.asset_id,
             found.account.date,
             dividend.amount,
-            dividend.rate.unwrap_or(MICRO),
+            dividend.rate,
             dividend.note,
         )
         .await
@@ -97,7 +95,7 @@ pub async fn preview_named_dividend(
             found.asset_id,
             account.date,
             dividend.amount,
-            dividend.rate.unwrap_or(MICRO),
+            dividend.rate,
             dividend.note,
         )
         .await

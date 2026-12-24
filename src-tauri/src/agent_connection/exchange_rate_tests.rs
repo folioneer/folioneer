@@ -133,3 +133,137 @@ async fn agt_087_a_change_to_an_opening_balance_takes_its_exchange_rate() {
     assert_eq!(shown.becomes.exchange_rate, 900_000);
     assert_eq!(shown.becomes.amount, 800_000_000);
 }
+
+/// The stock in dollars the account in euros holds: ten shares, entered with their rate.
+async fn with_ardent_held(bench: &Workbench, granted: &Granted) {
+    let add = json!({ "name": "Ardent", "reference": "ARD", "currency": "USD", "kind": "Crypto" });
+    for (tool, arguments) in [
+        ("add_asset", add),
+        ("record_opening_balance", opening(Some("0.9"))),
+    ] {
+        let done = call(bench, granted, tool, arguments).await;
+        done.unwrap_or_else(|refusal| panic!("{tool}: {refusal:?}"));
+    }
+}
+
+async fn transactions(bench: &Workbench) -> usize {
+    let account = bench.accounts.get_all().await.expect("accounts").remove(0);
+    let all = bench
+        .accounts
+        .get_all_transactions_for_account(&account.id)
+        .await;
+    all.expect("transactions").len()
+}
+
+// AGT-S31 / AGT-044 / TRX-014 — a purchase previewed, then a purchase, a sale, a dividend and an
+// older position without their rate: nothing is recorded, and the agent is told to give it.
+#[tokio::test]
+async fn agt_s31_an_agent_is_told_to_give_the_rate_each_time() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    with_ardent_held(&bench, &granted).await;
+    let before = transactions(&bench).await;
+
+    let trade = json!({ "account": "PEA", "asset": "ARD", "quantity": 5, "price": 100, "date": "2026-03-02" });
+    let dividend = json!({ "account": "PEA", "asset": "ARD", "amount": 45, "date": "2026-03-02" });
+    for (tool, arguments) in [
+        ("record_purchase", trade.clone()),
+        ("record_sale", trade),
+        ("record_dividend", dividend),
+        ("record_opening_balance", opening(None)),
+    ] {
+        let previewing = json!({ "tool": tool, "arguments": arguments });
+        for (called, arguments) in [("preview_recording", previewing), (tool, arguments)] {
+            let refused = call(&bench, &granted, called, arguments).await;
+            let refused = refused.expect_err(tool);
+            assert_eq!(refused.code, "ExchangeRateMissing", "{called} {tool}");
+            assert!(refused.message.contains("give the USD to EUR rate"));
+        }
+    }
+    assert_eq!(transactions(&bench).await, before);
+}
+
+// AGT-S32 / DIV-029 — a dividend paid in the account's currency is said with a rate of one.
+#[tokio::test]
+async fn agt_s32_a_dividend_paid_in_euros_is_credited_as_it_is() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    with_ardent_held(&bench, &granted).await;
+    let paid = json!({ "account": "PEA", "asset": "ARD", "amount": "45.00", "rate": 1, "date": "2026-03-02" });
+    let previewing = json!({ "tool": "record_dividend", "arguments": paid });
+    let preview = call(&bench, &granted, "preview_recording", previewing).await;
+    let preview = preview.expect("previewed");
+    let cash = |side: &str| {
+        let held = preview[side]["cash"].as_str().expect("cash");
+        held.parse::<f64>().expect("a figure")
+    };
+    assert!((cash("after") - cash("before") - 45.0).abs() < 1e-9);
+    let paid = call(&bench, &granted, "record_dividend", paid).await;
+    let paid = paid.expect("paid");
+    assert_eq!(paid["transaction"]["total_amount"], "45");
+    let read = call(
+        &bench,
+        &granted,
+        "list_holdings",
+        json!({ "account": "PEA" }),
+    )
+    .await;
+    let read = read.expect("holdings").to_string();
+    let after = preview["after"]["cash"].as_str().expect("cash");
+    assert!(read.contains(&format!("\"{after}\"")), "{after}: {read}");
+}
+
+// AGT-055 / TRX-026 — a purchase corrected to a new rate follows its unit price.
+#[tokio::test]
+async fn agt_055_a_purchase_corrected_to_a_new_rate_follows_its_price() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    with_ardent_held(&bench, &granted).await;
+    let bought = json!({ "account": "PEA", "asset": "ARD", "quantity": 5, "price": 100, "date": "2026-03-02", "rate": "0.9" });
+    let bought = call(&bench, &granted, "record_purchase", bought).await;
+    let id = bought.expect("bought")["transaction"]["id"].clone();
+    let corrected = json!({ "transaction": id, "rate": "0.8" });
+    let corrected = call(&bench, &granted, "correct_recording", corrected).await;
+    let corrected = corrected.expect("corrected");
+    assert_eq!(corrected["transaction"]["total_amount"], "400");
+}
+
+// AGT-S33 / TRX-015 — in the account's currency a purchase needs no rate.
+#[tokio::test]
+async fn agt_s33_a_purchase_in_the_accounts_currency_needs_no_rate() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let bought = json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": "50.00", "date": "2026-03-02" });
+    let bought = call(&bench, &granted, "record_purchase", bought).await;
+    let bought = bought.expect("bought");
+    assert_eq!(bought["transaction"]["total_amount"], "500");
+    assert_eq!(bought["transaction"]["exchange_rate"], "1");
+}
+
+// AGT-S34 / TRX-015 — another rate than one is refused there, never replaced; a correction
+// refuses it too.
+#[tokio::test]
+async fn agt_s34_a_rate_where_none_applies_is_refused() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let mut asked = json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": "50.00", "date": "2026-03-02", "rate": "0.90" });
+    let before = transactions(&bench).await;
+    let refused = call(&bench, &granted, "record_purchase", asked.clone()).await;
+    let refused = refused.expect_err("the rate is one");
+    assert_eq!(refused.code, "ExchangeRateNotOne");
+    assert!(refused.message.contains("the rate is 1"));
+    assert_eq!(transactions(&bench).await, before);
+
+    asked["rate"] = json!(1);
+    let bought = call(&bench, &granted, "record_purchase", asked).await;
+    let id = bought.expect("bought")["transaction"]["id"].clone();
+    let corrected = json!({ "transaction": id, "rate": "0.90" });
+    let refused = call(&bench, &granted, "correct_recording", corrected).await;
+    let refused = refused.expect_err("the rate is one");
+    assert_eq!(refused.code, "ExchangeRateNotOne");
+}

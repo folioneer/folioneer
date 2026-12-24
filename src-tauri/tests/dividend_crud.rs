@@ -154,7 +154,7 @@ async fn record_dividend_end_to_end_persists_correct_fields() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -169,7 +169,7 @@ async fn record_dividend_end_to_end_persists_correct_fields() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200), // 200 USD dividend
-            micro(1),   // exchange_rate = 1 (same currency)
+            None,       // the rate is 1 (same currency)
             Some("Q2".to_string()),
         )
         .await
@@ -219,7 +219,7 @@ async fn record_dividend_leaves_paying_asset_holding_unchanged() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -246,7 +246,7 @@ async fn record_dividend_leaves_paying_asset_holding_unchanged() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -307,7 +307,7 @@ async fn record_dividend_does_not_create_asset_price_row() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -321,7 +321,7 @@ async fn record_dividend_does_not_create_asset_price_row() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -355,7 +355,7 @@ async fn record_dividend_account_not_found_propagates() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(100),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -399,7 +399,7 @@ async fn record_dividend_asset_not_held_propagates() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(100),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -485,7 +485,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -501,7 +501,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -555,7 +555,7 @@ async fn dividends_received_is_zero_when_no_dividend() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -611,7 +611,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -626,7 +626,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
             asset.id.clone(),
             day("2024-03-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -637,7 +637,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(150),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -697,7 +697,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -711,7 +711,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
             day("2024-01-16"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             micro(100),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -726,7 +726,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
             asset_a.id.clone(),
             day("2024-06-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -784,7 +784,7 @@ async fn total_return_pct_is_none_when_no_price_recorded() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -797,7 +797,7 @@ async fn total_return_pct_is_none_when_no_price_recorded() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -859,7 +859,7 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -880,7 +880,7 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -981,7 +981,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -995,7 +995,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
             day("2024-01-16"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             micro(100),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -1010,7 +1010,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
             asset_a.id.clone(),
             day("2024-06-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -1022,7 +1022,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
             asset_b.id.clone(),
             day("2024-06-20"),
             micro(75),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -1057,7 +1057,7 @@ async fn trade(ctx: &Ctx, account_id: &str, asset_id: &str, date: &str, buy: boo
                 day(&date),
                 quantity,
                 micro(100),
-                micro(1),
+                Some(micro(1)),
                 0,
                 None,
                 None,
@@ -1071,7 +1071,7 @@ async fn trade(ctx: &Ctx, account_id: &str, asset_id: &str, date: &str, buy: boo
                 day(&date),
                 quantity,
                 micro(100),
-                micro(1),
+                Some(micro(1)),
                 0,
                 None,
                 None,
@@ -1144,7 +1144,7 @@ async fn div_040_a_dividend_follows_the_first_holding_not_the_position() {
             asset.id.clone(),
             day("2024-05-15"),
             micro(2),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -1190,7 +1190,7 @@ async fn div_040_another_transaction_s_change_never_leaves_a_dividend_before_any
             asset.id.clone(),
             day("2024-04-01"),
             micro(2),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -1259,7 +1259,7 @@ async fn account_with_a_dividend(ctx: &Ctx) -> (String, String) {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
@@ -1273,7 +1273,7 @@ async fn account_with_a_dividend(ctx: &Ctx) -> (String, String) {
             asset.id,
             day("2024-06-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await

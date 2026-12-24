@@ -1,6 +1,8 @@
 use super::*;
 use crate::shared::domain::iso_date::day;
 
+const MICRO: i64 = 1_000_000;
+
 fn args(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_string).collect()
 }
@@ -119,8 +121,8 @@ fn cli_027_reads_a_deposit_and_a_withdrawal() {
     );
 }
 
-// `command-line.md § holding dividend` — a dividend reads its account, its asset and its amount; the rate defaults
-// to 1.
+// `command-line.md § holding dividend` — a dividend reads its account, its asset and its amount; a rate
+// not given stays so (CLI-014).
 #[test]
 fn cli_028_reads_a_dividend() {
     assert_eq!(
@@ -158,7 +160,7 @@ fn cli_010_reads_a_purchase_and_a_sale() {
         panic!("buy");
     };
     assert_eq!(buy.amount, TradeAmount::Price(495_100_000));
-    assert_eq!((buy.fees, buy.rate, buy.note), (0, MICRO, None));
+    assert_eq!((buy.fees, buy.rate, buy.note), (0, None, None));
 
     let TradeAsked::Sell(sell) = run(
         "holding sell --account PEA --asset CW8 --quantity 1 --total 980 --fees 1.99 --rate 1.1 --date 2026-09-28 --note x --json",
@@ -166,7 +168,7 @@ fn cli_010_reads_a_purchase_and_a_sale() {
         panic!("sell");
     };
     assert_eq!(sell.amount, TradeAmount::Total(980 * MICRO));
-    assert_eq!((sell.fees, sell.rate), (1_990_000, 1_100_000));
+    assert_eq!((sell.fees, sell.rate), (1_990_000, Some(1_100_000)));
     assert_eq!(sell.target.date, Some(day("2026-09-28")));
     assert_eq!(sell.note.as_deref(), Some("x"));
     assert!(matches!(

@@ -5,9 +5,7 @@ use super::TradeUseCase;
 use crate::context::account::{
     date_entered, Account, EnteredAmount, RecordingOp, TradeOp, TransactionType,
 };
-use crate::use_cases::transaction::shared::{
-    exchange_rate_for, TransactionDraftError, TransactionDraftTask,
-};
+use crate::use_cases::transaction::shared::{TransactionDraftError, TransactionDraftTask};
 
 /// What a transaction draft is (TRX-062): a purchase, a sale, or a dividend being corrected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, specta::Type)]
@@ -78,27 +76,14 @@ impl TradeUseCase {
             DraftKind::Sell => TransactionType::Sell,
             // DIV-040 — a corrected dividend totals its amount at the exchange rate.
             DraftKind::Dividend => {
-                let (unit_price, exchange_rate, fees) = match draft.entered {
-                    EnteredAmount::UnitPrice {
-                        unit_price,
-                        exchange_rate,
-                        fees,
-                    } => (unit_price, exchange_rate, fees),
-                    EnteredAmount::Total {
-                        exchange_rate,
-                        fees,
-                        ..
-                    } => (0, exchange_rate, fees),
+                let (exchange_rate, fees) = draft.entered.rate_and_fees();
+                let unit_price = match draft.entered {
+                    EnteredAmount::UnitPrice { unit_price, .. } => unit_price,
+                    EnteredAmount::Total { .. } => 0,
                 };
                 // DIV-022A — what the correction would refuse, the draft reports.
-                exchange_rate_for(
-                    &self.account_service,
-                    &*self.asset_service,
-                    &draft.account_id,
-                    &draft.asset_id,
-                    Some(exchange_rate),
-                )
-                .await?;
+                self.exchange_rate_for(&draft.account_id, &draft.asset_id, Some(exchange_rate))
+                    .await?;
                 let total_amount = Account::preview_dividend_correction(
                     date_entered(&draft.date)?,
                     draft.quantity,
@@ -116,23 +101,21 @@ impl TradeUseCase {
         // CSH-062 — recording would refuse the cash line; so does the draft.
         Account::ensure_tradable(&draft.asset_id)?;
         let date = date_entered(&draft.date)?;
+        let (exchange_rate, fees) = draft.entered.rate_and_fees_checked(date, draft.quantity)?;
+        if draft.correcting.is_none() {
+            // TRX-015 — a correction keeps the rate recorded, whatever it is.
+            self.exchange_rate_for(&draft.account_id, &draft.asset_id, Some(exchange_rate))
+                .await?;
+        }
         let (unit_price, total_amount) =
             Account::preview_trade(transaction_type, date, draft.quantity, draft.entered)?;
         let mut realized_pnl = None;
         if draft.kind == DraftKind::Sell && draft.correcting.is_none() {
             // SEL-012 / SEL-021 / SEL-032 — the account's own recording, in memory: refused
             // as recording refuses, and the gain it would realize (TDI-030).
-            let (exchange_rate, fees, typed_total) = match draft.entered {
-                EnteredAmount::UnitPrice {
-                    exchange_rate,
-                    fees,
-                    ..
-                } => (exchange_rate, fees, None),
-                EnteredAmount::Total {
-                    total,
-                    exchange_rate,
-                    fees,
-                } => (exchange_rate, fees, Some(total)),
+            let typed_total = match draft.entered {
+                EnteredAmount::UnitPrice { .. } => None,
+                EnteredAmount::Total { total, .. } => Some(total),
             };
             let recorded = self
                 .account_service
