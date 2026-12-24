@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { CurrencyRate } from "@/bindings";
 import {
   decimalToDisplayed,
@@ -39,6 +40,7 @@ export function useRecordRate({
   initialRate,
   onSuccess,
 }: UseRecordRateArgs): UseRecordRateResult {
+  const { t } = useTranslation();
   const showSnackbar = useSnackbar();
   const isEditMode = initialRate !== undefined;
   const [date, setDateText] = useState(initialRate?.date ?? "");
@@ -82,7 +84,7 @@ export function useRecordRate({
         : await recordCurrencyRate(fromCurrency, toCurrency, date, rateValue);
 
     if (result.status === "ok") {
-      showSnackbar(isEditMode ? "currency.rate_updated" : "currency.rate_recorded", "success");
+      showSnackbar(t(isEditMode ? "currency.rate_updated" : "currency.rate_recorded"), "success");
       onSuccess();
     } else {
       setError(currencyErrorToI18n(result.error));
@@ -99,6 +101,7 @@ export function useRecordRate({
     onSuccess,
     showSnackbar,
     clearRefusal,
+    t,
   ]);
 
   return { date, rate, setDate, setRate, isSubmitting, error, errorField, isEditMode, submit };
