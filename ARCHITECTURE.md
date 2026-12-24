@@ -49,7 +49,7 @@ core/                legacy shared bucket: db.rs, portfolio_copy.rs (the copy at
                      (the versions left, the failed update and the restore still to tell),
                      event_bus/ (Event enum), logger.rs, log_lines.rs (the log a problem report reads),
                      specta_builder.rs (the command registry), cash.rs
-shared/              gold shared code: domain/ (amount.rs, quantity.rs; name.rs, whether two names are one; profile_id.rs, the default profile's),
+shared/              gold shared code: domain/ (amount.rs, quantity.rs; name.rs, whether two names are one, and their order; profile_id.rs, the default profile's),
                      infrastructure/ (app_directories, container, e2e_run, http, link_opener, program_path, scheduler/, uow,
                      window_lock)
 lib.rs               the crate root: modules, the headless entry, tracing — the application core

@@ -7,6 +7,7 @@
 use crate::context::account::{Account, Holding};
 use crate::context::asset::AssetPrice;
 use crate::core::event_bus::{PriceMovementReport, PriceMovementRow};
+use crate::shared::domain::name::order_of;
 use std::collections::{HashMap, HashSet};
 
 use crate::use_cases::shared::global_value::{account_global_value, ValuationSnapshot};
@@ -93,7 +94,7 @@ pub fn build_report(
 
     // PMV-033 — account name ascending, the accounts list's own default (ACC-007).
     let mut accounts = accounts;
-    accounts.sort_by(|left, right| left.name.cmp(&right.name));
+    accounts.sort_by_cached_key(|account| order_of(&account.name));
 
     let mut rows = Vec::with_capacity(accounts.len());
     let mut unchanged_accounts: u32 = 0;

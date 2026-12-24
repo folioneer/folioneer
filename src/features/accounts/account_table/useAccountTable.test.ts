@@ -55,6 +55,25 @@ function makeMouseEvent(): React.MouseEvent {
 }
 
 describe("useAccountTable", () => {
+  // ACC-007 — by name, the case ignored and an accented letter with its plain one: the order
+  // the price movement report takes in the core (PMV-033, `price_movement_tests.rs`).
+  it("sorts by name, ignoring case and accents, by default", () => {
+    const mixed = ["Zeta", "Épargne", "savings", "Factory", "epargne", "Depot"].map((name) =>
+      makeAccount(name, name),
+    );
+    const { result } = renderHook(() =>
+      useAccountTable(mixed, "", noopDelete, noopSummary, noopAccountClick),
+    );
+    expect(result.current.sortedAndFilteredAccounts.map(({ name }) => name)).toEqual([
+      "Depot",
+      "epargne",
+      "Épargne",
+      "Factory",
+      "savings",
+      "Zeta",
+    ]);
+  });
+
   // R10 — search active with no match → hasNoSearchResults true
   it("sets hasNoSearchResults when filter is active but no match", () => {
     const { result } = renderHook(() =>
