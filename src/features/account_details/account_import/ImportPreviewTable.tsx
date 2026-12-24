@@ -67,7 +67,9 @@ export function ImportPreviewTable({ rows, currency, onUnknown }: ImportPreviewT
                   {row.quantity !== null ? microToFormattedQuantity(row.quantity) : ""}
                 </td>
                 <td className="m3-td whitespace-nowrap text-right">
-                  {row.amount !== null ? moneyOf(row.amount, currency, i18n.language) : ""}
+                  {row.amount !== null
+                    ? moneyOf(row.amount, row.amountCurrency ?? currency, i18n.language)
+                    : ""}
                 </td>
               </tr>
               {note && (

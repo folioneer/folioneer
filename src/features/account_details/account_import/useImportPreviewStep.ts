@@ -4,7 +4,7 @@ import type { AssetRead, CsvImportError, ImportMapperDraft, ImportPreview } from
 import { useAssetCreationRequest } from "@/lib/assetCreationRequest";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { accountImportGateway } from "./gateway";
-import { assetPrefillOf, rowViewOf } from "./previewPresenter";
+import { assetPrefillOf, rowViewsOf } from "./previewPresenter";
 
 interface UseImportPreviewStepArgs {
   accountId: string;
@@ -39,7 +39,7 @@ export function useImportPreviewStep({
   const [addDeposits, setAddDeposits] = useState(true);
   const [focusedLine, setFocusedLine] = useState<number | null>(null);
 
-  const rows = useMemo(() => preview?.rows.map(rowViewOf) ?? [], [preview]);
+  const rows = useMemo(() => (preview ? rowViewsOf(preview.rows) : []), [preview]);
   // IMP-067 — the unknown asset a row belongs to, and its rows.
   const focused = useMemo(
     () => preview?.unknown_assets.find((group) => group.lines.includes(focusedLine ?? -1)) ?? null,

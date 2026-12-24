@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { OperationRead, PreviewRow } from "@/bindings";
 import { ImportPreviewTable } from "./ImportPreviewTable";
@@ -75,6 +75,37 @@ describe("ImportPreviewTable", () => {
     expect(note(7)).toContain("1,300.00");
     expect(note(3)).toBeTruthy();
     expect(note(9)).toBe("account_import.note_not_imported");
+  });
+
+  // IMP-030, IMP-037 — an amount is shown in the currency it is known to be in.
+  describe("the currency of an amount", () => {
+    const shows = (amount: string, currency: string | null, status: "Ready" | "OtherCurrency") => {
+      const operation = { ...buy, currency };
+      const row: PreviewRow = {
+        line: 4,
+        amount: 360_000,
+        status:
+          status === "Ready"
+            ? { status, asset_id: "a", funding: null, operation }
+            : { status: "Rejected", reason: { code: status }, operation },
+      };
+      const { unmount } = render(<ImportPreviewTable rows={[rowViewOf(row)]} currency="EUR" />);
+      expect(screen.getByText(amount)).toBeInTheDocument();
+      unmount();
+    };
+
+    it("is the row's own when the file names it", () => {
+      shows("$0.36", "USD", "OtherCurrency");
+      shows("€0.36", "eur", "Ready");
+    });
+
+    it("is the account's when the file names none", () => {
+      shows("€0.36", null, "Ready");
+    });
+
+    it("is not said when the asset is in another currency and the file names none", () => {
+      shows("0.36", null, "OtherCurrency");
+    });
   });
 
   // IMP-036B — the transfer a row already is gives its date when it is not the row's.
