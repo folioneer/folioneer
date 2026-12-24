@@ -3,7 +3,7 @@
 //! group removed as one.
 //!
 //! Exercises the full stack through the public `folioneer_lib` API:
-//! `HoldingTransactionUseCase` → `AccountService` / `AssetService` → real
+//! `FractionUseCase` → `AccountService` / `AssetService` → real
 //! in-memory SQLite. No mocks — per test-rules.md Tier 3 constraint.
 
 #[path = "common/day.rs"]
@@ -21,7 +21,7 @@ use folioneer_lib::context::asset::{
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::fraction::FractionUseCase;
 use folioneer_lib::use_cases::transaction::split::{FreeSharesError, SplitError, SplitUseCase};
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
@@ -50,7 +50,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 }
 
 struct Ctx {
-    recording: HoldingTransactionUseCase,
+    fractions: FractionUseCase,
     splits: SplitUseCase,
     trade: TradeUseCase,
     cash: CashUseCase,
@@ -80,7 +80,7 @@ async fn build_ctx() -> Ctx {
     );
     Ctx {
         trade: TradeUseCase::new(account_service.clone(), asset_service.clone()),
-        recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        fractions: FractionUseCase::new(account_service.clone(), asset_service.clone()),
         splits: SplitUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         account_service,
@@ -196,7 +196,7 @@ async fn fraction(
         operation_group_id: group.map(str::to_string),
         ..entry(asset, date, quantity, cash)
     };
-    ctx.recording.record_fraction(account, entry).await
+    ctx.fractions.record_fraction(account, entry).await
 }
 
 /// A Fraction of half a share for 30, recorded alone, that names `operation` (FRA-013A).
@@ -390,7 +390,7 @@ async fn fra_041_a_group_is_removed_as_one() {
     .await
     .expect("alone");
 
-    ctx.recording
+    ctx.fractions
         .remove_operation_group(&account, "g")
         .await
         .expect("removed");
@@ -400,7 +400,7 @@ async fn fra_041_a_group_is_removed_as_one() {
         units(10) - half() / 2,
         "only the line outside the group stays"
     );
-    let again = ctx.recording.remove_operation_group(&account, "g").await;
+    let again = ctx.fractions.remove_operation_group(&account, "g").await;
     assert!(
         matches!(again, Err(AccountError::OperationGroupNotFound)),
         "{again:?}"
@@ -498,7 +498,7 @@ async fn fra_041_a_refused_group_removal_removes_nothing() {
         .await
         .expect("all the cash withdrawn");
 
-    let refused = ctx.recording.remove_operation_group(&account, "g").await;
+    let refused = ctx.fractions.remove_operation_group(&account, "g").await;
 
     assert!(
         matches!(refused, Err(AccountError::InsufficientCash { .. })),
@@ -817,7 +817,7 @@ async fn fra_024_the_group_is_written() {
         .await
         .expect("recorded");
     let group = lines[0].operation_group_id.clone().expect("a group");
-    ctx.recording
+    ctx.fractions
         .remove_operation_group(&account, &group)
         .await
         .expect("removed");
@@ -929,7 +929,7 @@ async fn fra_013b_a_fraction_that_names_its_split_gives_both_one_group() {
     let mut rx = ctx.bus.subscribe();
 
     let sold = ctx
-        .recording
+        .fractions
         .record_fraction(&account, naming(&a, "2024-06-18", &split.id))
         .await
         .expect("recorded");
@@ -947,7 +947,7 @@ async fn fra_013b_a_fraction_that_names_its_split_gives_both_one_group() {
         .count();
     assert_eq!(updated, 1, "once for the Fraction and the line it groups");
 
-    ctx.recording
+    ctx.fractions
         .remove_operation_group(&account, &group)
         .await
         .expect("removed as one");
@@ -979,7 +979,7 @@ async fn fra_013b_a_fraction_takes_the_group_its_operation_carries() {
     let before = lines(&ctx, &account, &a).await.len();
 
     let sold = ctx
-        .recording
+        .fractions
         .record_fraction(&account, naming(&a, "2024-06-18", &split.id))
         .await
         .expect("recorded");
@@ -1011,7 +1011,7 @@ async fn fra_013a_a_fraction_dated_before_the_operation_it_names_is_recorded() {
     let split = split(&ctx, &account, &a).await;
 
     let sold = ctx
-        .recording
+        .fractions
         .record_fraction(&account, naming(&a, "2024-05-20", &split.id))
         .await
         .expect("recorded");
@@ -1053,14 +1053,14 @@ async fn fra_013a_an_operation_that_cannot_be_named_is_refused() {
             operation_group_id: Some(group.to_string()),
             ..naming(&a, "2024-06-18", &split_a.id)
         };
-        let refused = ctx.recording.record_fraction(&account, both).await;
+        let refused = ctx.fractions.record_fraction(&account, both).await;
         assert!(
             matches!(refused, Err(AccountError::FractionGroupAndOperation)),
             "{refused:?}"
         );
     }
     let unknown = ctx
-        .recording
+        .fractions
         .record_fraction(&account, naming(&a, "2024-06-18", "no-such-line"))
         .await;
     assert!(
@@ -1068,7 +1068,7 @@ async fn fra_013a_an_operation_that_cannot_be_named_is_refused() {
         "{unknown:?}"
     );
     let another_account = ctx
-        .recording
+        .fractions
         .record_fraction(&account, naming(&a, "2024-06-18", &elsewhere.id))
         .await;
     assert!(
@@ -1079,7 +1079,7 @@ async fn fra_013a_an_operation_that_cannot_be_named_is_refused() {
         "{another_account:?}"
     );
     let another_asset = ctx
-        .recording
+        .fractions
         .record_fraction(&account, naming(&a, "2024-06-18", &split_b.id))
         .await;
     assert!(
@@ -1090,7 +1090,7 @@ async fn fra_013a_an_operation_that_cannot_be_named_is_refused() {
         "{another_asset:?}"
     );
     let no_operation = ctx
-        .recording
+        .fractions
         .record_fraction(&account, naming(&a, "2024-06-18", &purchase.id))
         .await;
     assert!(
@@ -1106,7 +1106,7 @@ async fn fra_013a_an_operation_that_cannot_be_named_is_refused() {
         quantity: units(1),
         ..naming(&a, "2024-06-18", &split_a.id)
     };
-    let refused = ctx.recording.record_fraction(&account, whole).await;
+    let refused = ctx.fractions.record_fraction(&account, whole).await;
     assert!(
         matches!(refused, Err(AccountError::FractionNotBelowOneShare)),
         "{refused:?}"
@@ -1126,7 +1126,7 @@ async fn fra_025a_a_fraction_alone_is_previewed_and_writes_nothing() {
     let mut rx = ctx.bus.subscribe();
 
     let preview = ctx
-        .recording
+        .fractions
         .preview_fraction(&account, naming(&a, "2024-06-18", &split.id))
         .await
         .expect("previewed");
@@ -1142,7 +1142,7 @@ async fn fra_025a_a_fraction_alone_is_previewed_and_writes_nothing() {
     assert_eq!(group_of(&written, &split.id), None);
 
     let refused = ctx
-        .recording
+        .fractions
         .preview_fraction(&account, naming(&a, "2024-06-18", "no-such-line"))
         .await;
     assert!(
@@ -1199,7 +1199,7 @@ async fn fra_024a_a_loose_group_of_another_asset_brings_nothing_in() {
     let mut loose = entry(&a, "2024-06-18", half(), micro(30));
     loose.operation_group_id = Some(group);
     let preview = ctx
-        .recording
+        .fractions
         .preview_fraction(&account, loose)
         .await
         .expect("previewed");
@@ -1223,7 +1223,7 @@ async fn fra_013a_the_operations_a_fraction_may_name_are_listed() {
         .expect("free shares");
 
     let listed: Vec<String> = ctx
-        .recording
+        .fractions
         .fraction_operations(&account, &a)
         .await
         .expect("listed")

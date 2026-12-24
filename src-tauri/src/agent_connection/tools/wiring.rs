@@ -27,6 +27,10 @@ impl AgentTools {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),
+            fraction: Arc::new(FractionUseCase::new(
+                Arc::clone(&account_service),
+                Arc::clone(&asset_service),
+            )),
             split: Arc::new(SplitUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

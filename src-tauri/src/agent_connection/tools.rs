@@ -25,6 +25,7 @@ use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable};
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
+use crate::use_cases::transaction::fraction::FractionUseCase;
 use crate::use_cases::transaction::holding_transaction::{
     figures_as_text, Change, Correction, HoldingTransactionUseCase, PriceAt, RecordedBy,
     TransactionsAsked, TypedTransaction,
@@ -157,6 +158,8 @@ pub struct AgentTools {
     by_name: Arc<ByName>,
     /// AGT-044 — the opening balance, the purchase and the sale.
     trade: Arc<TradeUseCase>,
+    /// AGT-065D — the Fraction recorded alone.
+    fraction: Arc<FractionUseCase>,
     /// AGT-063 — the split and the free shares.
     split: Arc<SplitUseCase>,
     /// AGT-060 — the deposit and the withdrawal.

@@ -34,6 +34,7 @@ use folioneer_lib::use_cases::shared::performance::{
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
 use folioneer_lib::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
+use folioneer_lib::use_cases::transaction::fraction::FractionUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::management_fee::ManagementFeeUseCase;
@@ -62,6 +63,7 @@ struct Ctx {
     services: AppContainer,
     accounts: Arc<AccountService>,
     recording: HoldingTransactionUseCase,
+    fractions: FractionUseCase,
     splits: SplitUseCase,
     trade: TradeUseCase,
     income: IncomeUseCase,
@@ -109,6 +111,7 @@ async fn ctx() -> Ctx {
     Ctx {
         trade: TradeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        fractions: FractionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         splits: SplitUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         income: IncomeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         write_off: WriteOffUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
@@ -738,7 +741,10 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
                 None
             )),
         ),
-        ("fraction", said!(uc.record_fraction(&old, fraction_alone))),
+        (
+            "fraction",
+            said!(ctx.fractions.record_fraction(&old, fraction_alone)),
+        ),
         (
             "free shares with a fraction",
             said!(ctx.splits.record_free_shares_with_fraction(
@@ -774,7 +780,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ("removal", said!(uc.cancel_transaction(&old, "no-such-id"))),
         (
             "group removal",
-            said!(uc.remove_operation_group(&old, "no-such-group")),
+            said!(ctx.fractions.remove_operation_group(&old, "no-such-group")),
         ),
         (
             "fee schedule",

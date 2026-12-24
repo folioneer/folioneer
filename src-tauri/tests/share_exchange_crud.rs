@@ -23,6 +23,7 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::fraction::FractionUseCase;
 use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::share_exchange::{
@@ -58,6 +59,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 struct Ctx {
     exchange: ShareExchangeUseCase,
     recording: HoldingTransactionUseCase,
+    fractions: FractionUseCase,
     trade: TradeUseCase,
     income: IncomeUseCase,
     cash: CashUseCase,
@@ -97,6 +99,7 @@ async fn build_ctx() -> Ctx {
         ),
         trade: TradeUseCase::new(account_service.clone(), asset_service.clone()),
         recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        fractions: FractionUseCase::new(account_service.clone(), asset_service.clone()),
         income: IncomeUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         account_service,
@@ -1871,7 +1874,7 @@ async fn fra_013b_a_fraction_gives_every_part_of_its_exchange_one_group() {
 
     // FRA-013A — the list offers the received side for its asset, never the given side.
     let offered: Vec<String> = ctx
-        .recording
+        .fractions
         .fraction_operations(&account, &b)
         .await
         .expect("listed")
@@ -1880,14 +1883,14 @@ async fn fra_013b_a_fraction_gives_every_part_of_its_exchange_one_group() {
         .collect();
     assert_eq!(offered, vec![id_of(TransactionType::ShareExchangeReceived)]);
     let of_the_given = ctx
-        .recording
+        .fractions
         .fraction_operations(&account, &a)
         .await
         .expect("listed");
     assert!(of_the_given.is_empty(), "{of_the_given:?}");
 
     let given = ctx
-        .recording
+        .fractions
         .record_fraction(&account, naming(id_of(TransactionType::ShareExchangeGiven)))
         .await;
     assert!(
@@ -1896,7 +1899,7 @@ async fn fra_013b_a_fraction_gives_every_part_of_its_exchange_one_group() {
     );
 
     let sold = ctx
-        .recording
+        .fractions
         .record_fraction(
             &account,
             naming(id_of(TransactionType::ShareExchangeReceived)),
