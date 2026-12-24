@@ -1014,7 +1014,7 @@ fn session_limit_reached() -> Refusal {
     Refusal {
         code: "SessionLimitReached".to_string(),
         message: format!(
-            "this session has recorded or added {MAX_RECORDINGS} transactions, prices and assets, its limit: the owner disconnects and allows a new session to go on"
+            "this session has recorded or added {MAX_RECORDINGS} transactions, prices, exchange rates, accounts and assets, its limit: the owner disconnects and allows a new session to go on"
         ),
     }
 }
