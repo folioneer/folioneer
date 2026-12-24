@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT account_id, asset_id, last_applied_period\n               FROM fee_catch_up_positions WHERE account_id = ?",
+  "query": "SELECT account_id, asset_id, last_applied_period FROM fee_catch_up_positions",
   "describe": {
     "columns": [
       {
@@ -38,7 +38,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "a5b0e311812d40c8d0ad13b1baba513922eb4c16b59c495d1983394d71c2e3f4"
+  "hash": "536bbb66090ba3f27432cbd467ebabf98eb148020ceb28371681491d23646071"
 }

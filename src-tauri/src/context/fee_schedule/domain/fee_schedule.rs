@@ -257,8 +257,6 @@ pub trait FeeScheduleRepository: Send + Sync {
     async fn get_all_active(&self) -> Result<Vec<FeeSchedule>>;
     /// Fetches the active fee schedules of one account.
     async fn get_active_by_account(&self, account_id: &str) -> Result<Vec<FeeSchedule>>;
-    /// Fetches every fee schedule of one account, active or not.
-    async fn get_by_account(&self, account_id: &str) -> Result<Vec<FeeSchedule>>;
     /// Inserts a new fee schedule.
     async fn insert(&self, schedule: &FeeSchedule) -> Result<()>;
     /// Updates an existing fee schedule in place.
@@ -288,22 +286,11 @@ pub struct FeeCatchUpPosition {
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait FeeCatchUpRepository: Send + Sync {
-    /// Fetches the catch-up position for a given (account, asset) pair, if generation has
-    /// ever run for that holding.
-    async fn get_by_account_asset(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-    ) -> Result<Option<FeeCatchUpPosition>>;
-    /// Fetches every catch-up position of one account.
-    async fn get_by_account(&self, account_id: &str) -> Result<Vec<FeeCatchUpPosition>>;
     /// Moves the stored position to `incoming` (FEE-043): `last_applied_period` becomes the
     /// later of the two, never moving backwards.
     async fn upsert(&self, incoming: FeeCatchUpPosition) -> Result<FeeCatchUpPosition>;
     /// `upsert` inside `unit`, committed with it (ADR-006).
     async fn upsert_in(&self, unit: &mut UnitOfWork, incoming: FeeCatchUpPosition) -> Result<()>;
-    /// Deletes the catch-up position of one (account, asset) pair. No-op if absent.
-    async fn delete_by_account_asset(&self, account_id: &str, asset_id: &str) -> Result<()>;
     /// Deletes every one of the account's catch-up positions inside `unit` (ADR-006).
     async fn delete_all_of_account_in(&self, unit: &mut UnitOfWork, account_id: &str)
         -> Result<()>;
