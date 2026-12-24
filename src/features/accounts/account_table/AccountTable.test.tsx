@@ -120,9 +120,8 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
     expect(screen.getByText("account.column_global_value")).toBeInTheDocument();
   });
 
-  // AGT-069 — an account an agent created carries a robot mark after its name, its hint
-  // naming the agent and the session; the owner's carries none.
-  it("marks the account an agent created, and only it", () => {
+  // ACC-008 / #1380 — the name stands alone: who created the account is on its page.
+  it("shows no mark on an account an agent created", () => {
     mockSummaries.mockReturnValue([
       makeSummary({
         id: "a",
@@ -133,7 +132,6 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
           session_started_at: "2026-10-24T10:12:00+02:00",
         },
       }),
-      makeSummary({ id: "b", name: "PEA" }),
     ]);
     render(
       <AccountTable
@@ -143,13 +141,9 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
         onHoldingOpen={vi.fn()}
       />,
     );
-    const mark = document.getElementById("account-created-by-a");
-    expect(mark).not.toBeNull();
-    const hint = mark?.getAttribute("title") ?? "";
-    expect(hint).toMatch(/^account\.created_by_agent /);
-    expect(hint).toContain('"agent":"claude-code"');
-    expect(mark).toHaveAccessibleName(hint);
-    expect(document.getElementById("account-created-by-b")).toBeNull();
+    const row = document.getElementById("account-row-a");
+    expect(row?.textContent).toContain("Hardware wallet");
+    expect(row?.outerHTML).not.toMatch(/created_by|claude-code/);
   });
 
   // ACC-004 / ACC-008 — the table has no Frequency column

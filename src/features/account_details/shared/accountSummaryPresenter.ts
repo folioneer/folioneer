@@ -1,4 +1,4 @@
-import type { AccountDetailsResponse } from "@/bindings";
+import type { AccountDetailsResponse, AgentRecording } from "@/bindings";
 import { isCashAsset } from "@/lib/cashAsset";
 import { isPositiveQuantity, microToFormatted } from "@/lib/microUnits";
 
@@ -18,6 +18,8 @@ export interface AccountSummaryViewModel {
   hasCashHolding: boolean;
   /** MKT-208 — how many active holdings have an outdated price (MKT-206). */
   outdatedPriceCount: number;
+  /** AGT-069 — the AI agent and the session that created the account; null for the owner's. */
+  createdBy: AgentRecording | null;
 }
 
 export function toAccountSummary(response: AccountDetailsResponse): AccountSummaryViewModel {
@@ -41,5 +43,6 @@ export function toAccountSummary(response: AccountDetailsResponse): AccountSumma
     totalGlobalValueRaw: response.total_global_value,
     hasCashHolding,
     outdatedPriceCount: response.outdated_price_count,
+    createdBy: response.created_by,
   };
 }

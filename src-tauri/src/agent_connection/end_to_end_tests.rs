@@ -3463,6 +3463,37 @@ async fn agt_069_an_account_an_agent_created_is_marked() {
         .into_iter()
         .find(|account| account.name == "Hardware wallet")
         .expect("created");
+
+    // The account's details carry the mark too, today's and a past date's (#1380).
+    let details = crate::use_cases::portfolio::account_details::AccountDetailsUseCase::new(
+        Arc::clone(&container.account_service),
+        Arc::clone(&container.asset_service) as _,
+        Arc::clone(&container.currency_service),
+    );
+    for as_of in [None, Some(day("2024-01-02"))] {
+        let read = details.get_account_details(&account.id, as_of).await;
+        let read = read.expect("the details");
+        assert_eq!(read.created_by.as_ref(), Some(&mark), "{as_of:?}");
+        // AGT-040 — an agent reads them without it.
+        let read = bench
+            .tools
+            .call(
+                &granted,
+                "list_holdings",
+                &json!({ "account": "Hardware wallet", "as_of": as_of }),
+            )
+            .await
+            .expect("the holdings");
+        assert_eq!(read["account_name"], "Hardware wallet");
+        assert_eq!(read.get("created_by"), None, "{as_of:?}");
+    }
+    let owner = bench.accounts.get_all().await.expect("accounts");
+    let owner = owner.iter().find(|account| account.name == "PEA");
+    let owner = &owner.expect("the owner's").id;
+    let read = details.get_account_details(owner, None).await;
+    let created_by = read.expect("the details").created_by;
+    assert_eq!(created_by, None);
+
     crate::use_cases::portfolio::account_deletion::AccountDeletionUseCase::new(
         Arc::clone(&bench.accounts) as _,
         Arc::clone(&bench.transactions),

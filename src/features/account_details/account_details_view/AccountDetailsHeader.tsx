@@ -19,6 +19,7 @@ import { IconButton } from "@/ui/components/button/IconButton";
 import { WarningChip } from "@/ui/components/chip/WarningChip";
 import { CompactSelect } from "@/ui/components/field/CompactSelect";
 import { DateField } from "@/ui/components/field/DateField";
+import { formatIsoDateTime } from "@/ui/format/date";
 import { useUnarchiveAccount } from "../archiving/useUnarchiveAccount";
 import { useRefreshAccountPrices } from "../refresh_prices/useRefreshAccountPrices";
 import type { useAccountDetailsView } from "./useAccountDetailsView";
@@ -30,7 +31,7 @@ interface AccountDetailsHeaderProps {
 
 /** The account page's header: its date, its total and its actions, and what it is read as. */
 export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   // MKT-212 — without an External provider nothing here may start a fetch.
   const hasExternalProvider = useAppStore(selectHasExternalProvider);
@@ -225,6 +226,18 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
                 </>
               )}
             </div>
+            {/* AGT-069 — which AI agent created the account, and in which session */}
+            {view.summary.createdBy && (
+              <p
+                id="account-details-created-by"
+                className="basis-full text-xs text-m3-on-surface-variant"
+              >
+                {t("account_details.created_by_agent", {
+                  agent: view.summary.createdBy.agent,
+                  when: formatIsoDateTime(view.summary.createdBy.session_started_at, i18n.language),
+                })}
+              </p>
+            )}
           </div>
         ) : null}
       </div>

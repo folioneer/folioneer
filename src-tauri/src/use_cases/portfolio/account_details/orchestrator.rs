@@ -1,6 +1,6 @@
 use super::unrecorded_split::{unrecorded_splits, UnrecordedSplit};
 use crate::context::account::{
-    Account, AccountError, AccountService, HoldingNoteService, PeriodWindowStarts,
+    Account, AccountError, AccountService, AgentRecording, HoldingNoteService, PeriodWindowStarts,
     SplitMarkService, ThresholdDirection, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::asset::{is_price_outdated, AssetPriceSource, AssetServiceContract};
@@ -211,6 +211,8 @@ pub struct AccountDetailsResponse {
     /// MKT-206 — how many active holdings have an outdated price (MKT-205); 0 in the
     /// read-only view of a past date.
     pub outdated_price_count: i64,
+    /// AGT-069 — the agent and the session that created the account; none for the owner's.
+    pub created_by: Option<AgentRecording>,
 }
 
 /// MKT-143 — current price × quantity in the asset's own currency; None without a price.
@@ -300,6 +302,15 @@ impl AccountDetailsUseCase {
             None => self.get_account_details_live(account_id).await,
             Some(date) => self.get_account_details_as_of(account_id, date).await,
         }
+    }
+
+    /// AGT-069 — the mark of the account, when an agent created it.
+    async fn creator_of(
+        &self,
+        account_id: &str,
+    ) -> StdResult<Option<AgentRecording>, AccountError> {
+        let mut creations = self.account_service.agent_creations().await?;
+        Ok(creations.remove(account_id))
     }
 
     /// Live view: holdings as they stand today, read from the stored Holding
@@ -704,6 +715,7 @@ impl AccountDetailsUseCase {
             total_net_cash_input,  // ACD-053
             total_capital_brought_in: total_net_cash_input.saturating_add(positions_brought_in), // ACD-058
             outdated_price_count, // MKT-206
+            created_by: self.creator_of(account_id).await?,
         })
     }
 
@@ -1060,6 +1072,7 @@ impl AccountDetailsUseCase {
             total_net_cash_input,  // ACD-053
             total_capital_brought_in: total_net_cash_input.saturating_add(positions_brought_in), // ACD-058
             outdated_price_count: 0, // MKT-206
+            created_by: self.creator_of(account_id).await?,
         })
     }
 }

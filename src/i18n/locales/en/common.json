@@ -152,7 +152,6 @@
     "delete_confirm_message": "Delete account \"{{name}}\"? All associated holdings and transactions will be permanently deleted.",
     "delete_confirm_message_non_empty": "Account \"{{name}}\" contains {{holdingCount}} active holding(s) and {{transactionCount}} transaction(s). All data will be permanently deleted.",
     "open_account": "Open account {{name}}",
-    "created_by_agent": "Created by {{agent}} · session of {{when}}",
     "form_country_label": "Country",
     "form_country_portfolio": "{{country}} (the portfolio's)",
     "form_wrapper_label": "Wrapper",
@@ -743,6 +742,7 @@
     "type_spinoffreceived": "Spin-off (received)"
   },
   "account_details": {
+    "created_by_agent": "Created by {{agent}} · session of {{when}}",
     "title": "Account Details",
     "back": "Back to accounts",
     "column_asset": "Asset",

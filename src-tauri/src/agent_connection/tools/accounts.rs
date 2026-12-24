@@ -53,15 +53,19 @@ impl AccountRow {
     }
 }
 
-/// AGT-040 — the account summaries as an agent reads them: the mark of an account an agent
-/// created (AGT-069) is the window's, and names a session's key no agent is given.
-pub(super) fn without_creators(mut summaries: Value) -> Value {
-    if let Some(rows) = summaries.get_mut("summaries").and_then(Value::as_array_mut) {
+/// AGT-040 — the account summaries, or an account's details, as an agent reads them: the mark
+/// of an account an agent created (AGT-069) is the window's, and names a session's key no agent
+/// is given.
+pub(super) fn without_creators(mut read: Value) -> Value {
+    if let Some(details) = read.as_object_mut() {
+        details.remove("created_by");
+    }
+    if let Some(rows) = read.get_mut("summaries").and_then(Value::as_array_mut) {
         for row in rows.iter_mut().filter_map(Value::as_object_mut) {
             row.remove("created_by");
         }
     }
-    summaries
+    read
 }
 
 impl AgentTools {

@@ -2036,7 +2036,11 @@ total_capital_brought_in: number;
  * MKT-206 — how many active holdings have an outdated price (MKT-205); 0 in the
  * read-only view of a past date.
  */
-outdated_price_count: number }
+outdated_price_count: number; 
+/**
+ * AGT-069 — the agent and the session that created the account; none for the owner's.
+ */
+created_by: AgentRecording | null }
 /**
  * Single flat error enum for the `account` bounded context (gold error model).
  * 
