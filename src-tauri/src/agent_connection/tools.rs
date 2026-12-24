@@ -258,7 +258,7 @@ impl AgentTools {
                 .await
                 .map_err(|error| unreadable("portfolio_summary", &error))
                 .and_then(|summaries| as_json(&summaries))
-                .map(without_creators),
+                .map(accounts::without_creators),
             "list_accounts" => self.list_accounts().await,
             "list_assets" => {
                 let archived = arguments
@@ -1275,17 +1275,6 @@ fn kept_text(arguments: &Value, name: &str, longest: usize) -> Result<String, Re
         });
     }
     Ok(typed.to_string())
-}
-
-/// AGT-040 — the account summaries as an agent reads them: the mark of an account an agent
-/// created (AGT-069) is the window's, and names a session's key no agent is given.
-fn without_creators(mut summaries: Value) -> Value {
-    if let Some(rows) = summaries.get_mut("summaries").and_then(Value::as_array_mut) {
-        for row in rows.iter_mut().filter_map(Value::as_object_mut) {
-            row.remove("created_by");
-        }
-    }
-    summaries
 }
 
 /// AGT-068 — an optional text an agent wrote that the portfolio keeps and the window shows,
