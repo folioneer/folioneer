@@ -931,7 +931,9 @@
     "total": "Total",
     "incomplete_marker": "partial",
     "nothing_moved": "No account's value changed.",
-    "nothing_moved_incomplete": "No account's value changed, and some holdings could not be read at their current price."
+    "nothing_moved_incomplete": "No account's value changed, and some holdings could not be read at their current price.",
+    "unchanged_accounts_one": "The total includes {{count}} other account that did not change.",
+    "unchanged_accounts_other": "The total includes {{count}} other accounts that did not change."
   },
   "whats_new": {
     "title": "What's new ({{version}})",

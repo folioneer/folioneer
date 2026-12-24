@@ -368,6 +368,7 @@ describe("accountGateway — subscribeToPriceFetchCompleted (PMV-016)", () => {
     total_movement_amount: null,
     observed_from: null,
     observed_to: null,
+    unchanged_accounts: 0,
     incomplete: false,
   });
 

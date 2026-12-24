@@ -96,6 +96,7 @@ describe("AccountManager — price movement dialog (PMV-013/018)", () => {
     total_movement_amount: null,
     observed_from: null,
     observed_to: null,
+    unchanged_accounts: 0,
     incomplete: false,
   });
 

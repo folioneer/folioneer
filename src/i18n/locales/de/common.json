@@ -931,7 +931,9 @@
     "total": "Gesamt",
     "incomplete_marker": "unvollständig",
     "nothing_moved": "Der Wert keines Kontos hat sich verändert.",
-    "nothing_moved_incomplete": "Der Wert keines Kontos hat sich verändert, und einige Positionen konnten nicht zu ihrem aktuellen Kurs gelesen werden."
+    "nothing_moved_incomplete": "Der Wert keines Kontos hat sich verändert, und einige Positionen konnten nicht zu ihrem aktuellen Kurs gelesen werden.",
+    "unchanged_accounts_one": "Die Summe enthält {{count}} weiteres Konto, das sich nicht verändert hat.",
+    "unchanged_accounts_other": "Die Summe enthält {{count}} weitere Konten, die sich nicht verändert haben."
   },
   "whats_new": {
     "title": "Neuigkeiten ({{version}})",

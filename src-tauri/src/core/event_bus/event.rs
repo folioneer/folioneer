@@ -103,7 +103,7 @@ pub struct UnpricedAsset {
 /// carried in `AssetPriceFetchCompleted`.
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, specta::Type)]
 pub struct PriceMovementReport {
-    /// One entry per account, by account name ascending (PMV-030/033).
+    /// One entry per account that moved or is incomplete, by account name ascending (PMV-030/033).
     pub rows: Vec<PriceMovementRow>,
     /// Portfolio value before the fetch, reference-currency micros (PMV-040, GPF-011, ADR-001).
     pub total_before: i64,
@@ -125,12 +125,15 @@ pub struct PriceMovementReport {
     /// none later than `observed_from` (PMV-051); still carried even when
     /// `observed_from` is absent (PMV-052).
     pub observed_to: Option<String>,
+    /// How many accounts have no entry: their value did not change and their reading is
+    /// complete (PMV-030). The totals count them (PMV-040).
+    pub unchanged_accounts: u32,
     /// Whether any row's reading is incomplete (PMV-043).
     pub incomplete: bool,
 }
 
-/// PMV-030 — one account's share of the report. Present for every account,
-/// including those that did not move and those holding no priced asset.
+/// PMV-030 — one account's share of the report: an account whose value moved, by any amount,
+/// or whose reading is incomplete.
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, specta::Type)]
 pub struct PriceMovementRow {
     /// The account this entry describes.
@@ -191,12 +194,13 @@ mod tests {
             total_movement_amount: None,
             observed_from: None,
             observed_to: None,
+            unchanged_accounts: 2,
             incomplete: false,
         }
     }
 
-    // PMV-060 — the report states no count and no "moved" flag of its own; the
-    // wire shape carries exactly the contract's nine fields, nothing more.
+    // PMV-060 — the report states no count of assets and no "moved" flag of its own; the
+    // wire shape carries exactly the contract's ten fields, nothing more.
     // The frontend derives "nothing moved" from `rows` itself.
     #[test]
     fn price_movement_report_serializes_with_exactly_the_contract_fields() {
@@ -220,6 +224,7 @@ mod tests {
                 "total_currency",
                 "total_movement_amount",
                 "total_movement_pct",
+                "unchanged_accounts",
             ]
         );
     }

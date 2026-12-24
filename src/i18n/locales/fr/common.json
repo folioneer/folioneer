@@ -931,7 +931,9 @@
     "total": "Total",
     "incomplete_marker": "partiel",
     "nothing_moved": "Aucune valeur de compte n'a changé.",
-    "nothing_moved_incomplete": "Aucune valeur de compte n'a changé, et certaines lignes n'ont pas pu être lues à leur cours actuel."
+    "nothing_moved_incomplete": "Aucune valeur de compte n'a changé, et certaines lignes n'ont pas pu être lues à leur cours actuel.",
+    "unchanged_accounts_one": "Le total comprend {{count}} autre compte qui n'a pas changé.",
+    "unchanged_accounts_other": "Le total comprend {{count}} autres comptes qui n'ont pas changé."
   },
   "whats_new": {
     "title": "Nouveautés ({{version}})",

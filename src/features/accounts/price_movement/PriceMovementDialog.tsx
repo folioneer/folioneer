@@ -27,7 +27,7 @@ function movementColour(signedMovement: number | null): string {
 }
 
 /**
- * PMV-013/017/027/028/030–034/043/046/050–052/060 — what the last Global refresh did to each
+ * PMV-013/017/027/028/030–034/040/043/046/050–052/060 — what the last Global refresh did to each
  * account's value, as a dialog the user reads once and closes.
  *
  * It waits for the unupdated-prices modal rather than stacking over it
@@ -66,18 +66,21 @@ export function PriceMovementDialog({ report, isOpen, onDismiss }: PriceMovement
  */
 export function PriceMovementReportBody({ report }: { report: PriceMovementReport }) {
   const { t, i18n } = useTranslation();
-  // PMV-060 — decided by the values alone, never by the dates.
+  // PMV-060 — decided by the values alone, never by the dates: the entries left are then the
+  // incomplete accounts, listed under the sentence (PMV-030).
   const nothingMoved = report.rows.every((row) => row.before === row.after);
 
   return (
     <>
       <p className="text-xs text-m3-on-surface-variant">{t("pmv.subtitle_frozen")}</p>
 
-      {nothingMoved ? (
+      {nothingMoved && (
         <p className="mt-4 text-sm text-m3-on-surface">
           {report.incomplete ? t("pmv.nothing_moved_incomplete") : t("pmv.nothing_moved")}
         </p>
-      ) : (
+      )}
+
+      {report.rows.length > 0 && (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -158,6 +161,11 @@ export function PriceMovementReportBody({ report }: { report: PriceMovementRepor
               </tr>
             </tbody>
           </table>
+          {report.unchanged_accounts > 0 && (
+            <p id="price-movement-unmoved" className="mt-3 text-xs text-m3-on-surface-variant">
+              {t("pmv.unchanged_accounts", { count: report.unchanged_accounts })}
+            </p>
+          )}
         </div>
       )}
     </>

@@ -2072,6 +2072,7 @@
     "total_before": 31482526217,
     "total_currency": "EUR",
     "total_movement_amount": -5001900,
-    "total_movement_pct": -15887
+    "total_movement_pct": -15887,
+    "unchanged_accounts": 0
   }
 }

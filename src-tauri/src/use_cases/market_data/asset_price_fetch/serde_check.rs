@@ -72,6 +72,7 @@ mod tests {
                 total_movement_amount: None,
                 observed_from: None,
                 observed_to: None,
+                unchanged_accounts: 0,
                 incomplete: false,
             }),
         })
