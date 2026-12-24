@@ -82,14 +82,18 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
   // commit its response, so an older in-flight read never clobbers a newer one.
   const requestSeqRef = useRef(0);
 
+  // F29 — the loading state shows for the first load and a change of key only, from the
+  // change itself, not from the read that follows it.
   // Changing the account scope resets the asset scope — the previous asset may
   // not exist in the new scope's selectable set.
   const setSelectedAccountId = useCallback((accountId: string | null) => {
     setScope({ accountId, assetId: null });
+    setIsLoading(true);
   }, []);
 
   const setSelectedAssetId = useCallback((assetId: string | null) => {
     setScope((previous) => ({ accountId: previous.accountId, assetId }));
+    setIsLoading(true);
   }, []);
 
   const fetchPerformance = useCallback(async () => {
@@ -122,13 +126,10 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
         setIsLoading(false);
       }
     }
-  }, [scope.accountId, scope.assetId]);
+  }, [scope]);
 
   // Fetch on mount and on every scope change (GPF-010).
   useEffect(() => {
-    // F29 — the loading state shows for the first load and a change of key only;
-    // a re-fetch after a change keeps the current rows on screen.
-    setIsLoading(true);
     fetchPerformance();
   }, [fetchPerformance]);
 

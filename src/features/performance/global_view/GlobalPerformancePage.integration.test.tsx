@@ -206,6 +206,8 @@ describe("GlobalPerformancePage", () => {
     render(<GlobalPerformancePage />);
 
     expect(screen.getByTestId("global-performance-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("global-performance-account-selector")).toBeInTheDocument();
+    expect(screen.getByTestId("global-performance-asset-selector")).toBeInTheDocument();
   });
 
   // GPF-015 — empty portfolio state with Add Transaction affordance
@@ -219,6 +221,9 @@ describe("GlobalPerformancePage", () => {
 
     expect(await screen.findByTestId("global-performance-empty")).toBeInTheDocument();
     expect(screen.getByTestId("global-performance-add-transaction")).toBeInTheDocument();
+    // Every choice would be empty: none is offered.
+    expect(screen.queryByTestId("global-performance-account-selector")).toBeNull();
+    expect(screen.queryByTestId("global-performance-asset-selector")).toBeNull();
   });
 
   // ACC-061 — nothing to add to an archived account: its empty page offers nothing
@@ -254,6 +259,102 @@ describe("GlobalPerformancePage", () => {
     await userEvent.click(screen.getByTestId("global-performance-retry"));
 
     expect(gateway.globalPerformanceGateway.getGlobalPerformance).toHaveBeenCalledTimes(2);
+  });
+
+  // GPF-010 / GPF-015 — a choice without data leaves both selectors, and another one is read
+  it("keeps both selectors on a choice without data and reads the next one (GPF-010)", async () => {
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockImplementation(
+      async (accountId) => ({
+        status: "ok",
+        data:
+          accountId === "account-1" ? makeResponse({ yearly: [], monthly: [] }) : makeResponse(),
+      }),
+    );
+    render(<GlobalPerformancePage />);
+    await userEvent.selectOptions(
+      await screen.findByTestId("global-performance-account-selector"),
+      "account-1",
+    );
+    await screen.findByTestId("global-performance-empty");
+
+    expect(screen.getByTestId("global-performance-asset-selector")).toBeInTheDocument();
+    expect(screen.queryByTestId("global-performance-year-selector")).toBeNull();
+    await userEvent.selectOptions(
+      screen.getByTestId("global-performance-account-selector"),
+      "account-2",
+    );
+
+    expect(await screen.findByTestId("global-performance-table")).toBeInTheDocument();
+    expect(gateway.globalPerformanceGateway.getGlobalPerformance).toHaveBeenLastCalledWith(
+      "account-2",
+      null,
+    );
+  });
+
+  it("keeps the same selector in place on the way back to every account (GPF-010)", async () => {
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockImplementation(
+      async (accountId) => ({
+        status: "ok",
+        data:
+          accountId === "account-1" ? makeResponse({ yearly: [], monthly: [] }) : makeResponse(),
+      }),
+    );
+    render(<GlobalPerformancePage />);
+    const selector = await screen.findByTestId("global-performance-account-selector");
+    await userEvent.selectOptions(selector, "account-1");
+    await screen.findByTestId("global-performance-empty");
+
+    await userEvent.selectOptions(selector, "");
+
+    expect(await screen.findByTestId("global-performance-table")).toBeInTheDocument();
+    expect(selector).toBeInTheDocument();
+    expect(selector).toHaveFocus();
+  });
+
+  it("keeps both selectors on an asset without data and reads the next one (GPF-010)", async () => {
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockImplementation(
+      async (_accountId, assetId) => ({
+        status: "ok",
+        data: assetId === "asset-2" ? makeResponse({ yearly: [], monthly: [] }) : makeResponse(),
+      }),
+    );
+    render(<GlobalPerformancePage />);
+    const selector = await screen.findByTestId("global-performance-asset-selector");
+    await userEvent.selectOptions(selector, "asset-2");
+    await screen.findByTestId("global-performance-empty");
+
+    expect(screen.getByTestId("global-performance-account-selector")).toBeInTheDocument();
+    await userEvent.selectOptions(selector, "");
+
+    expect(await screen.findByTestId("global-performance-table")).toBeInTheDocument();
+    expect(selector).toHaveFocus();
+  });
+
+  it("keeps both selectors when the figures cannot be read and reads the next choice (GPF-010)", async () => {
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockImplementation(
+      async (_accountId, assetId) =>
+        assetId === "asset-2"
+          ? { status: "error", error: { code: "DatabaseError" } }
+          : { status: "ok", data: makeResponse() },
+    );
+    render(<GlobalPerformancePage />);
+    await userEvent.selectOptions(
+      await screen.findByTestId("global-performance-asset-selector"),
+      "asset-2",
+    );
+    await screen.findByTestId("global-performance-error");
+
+    expect(screen.getByTestId("global-performance-account-selector")).toBeInTheDocument();
+    await userEvent.selectOptions(
+      screen.getByTestId("global-performance-asset-selector"),
+      "asset-1",
+    );
+
+    expect(await screen.findByTestId("global-performance-table")).toBeInTheDocument();
+    expect(gateway.globalPerformanceGateway.getGlobalPerformance).toHaveBeenLastCalledWith(
+      null,
+      "asset-1",
+    );
   });
 
   it("renders the back navigation to the accounts overview", async () => {

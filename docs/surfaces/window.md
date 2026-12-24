@@ -96,6 +96,13 @@ time its session started, on a past date too; the owner's accounts have none.
   empty, it offers no transaction to add, nor does the portfolio's page with that account chosen.
 - Rules: PRF-010 to PRF-016, PRF-036 to PRF-053, PRF-060, PRF-072 to PRF-075, PRF-088.
 
+## global-performance
+
+No E2E screenshot yet: the performance of the whole portfolio, or of a chosen account or asset.
+
+- Mocks: #1407 `1407/` (the selectors on a choice without data).
+- Rules: GPF-010, GPF-011, GPF-014 to GPF-016.
+
 ## account-import-pick-file
 
 - Mocks: #503 `503/` (pick a file, a new mapper, a mismatch, a mapper file refused).
