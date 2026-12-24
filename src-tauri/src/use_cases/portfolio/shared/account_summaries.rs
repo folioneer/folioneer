@@ -6,6 +6,7 @@ use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::iso_date::from_chrono;
+use crate::shared::domain::name::order_of;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use std::collections::HashMap;
 
@@ -204,12 +205,12 @@ impl SummaryReader {
         }
         let total = portfolio_total(&summaries, &rates, &reference);
         // ACC-051 — each holder once, case ignored, as the first account naming it writes it,
-        // the accounts taken by name with case ignored; ordered by name with case ignored.
+        // the accounts taken by name; ordered by name, as in the window (ACC-007).
         let mut named: Vec<(&AccountSummary, &String)> = summaries
             .iter()
             .filter_map(|summary| summary.holder.as_ref().map(|holder| (summary, holder)))
             .collect();
-        named.sort_by_cached_key(|(summary, _)| (summary.name.to_lowercase(), summary.id.clone()));
+        named.sort_by_cached_key(|(summary, _)| (order_of(&summary.name), summary.id.clone()));
         let mut holders: Vec<String> = Vec::new();
         for (_, holder) in named {
             if !holders
@@ -219,7 +220,7 @@ impl SummaryReader {
                 holders.push(holder.clone());
             }
         }
-        holders.sort_by_cached_key(|holder| holder.to_lowercase());
+        holders.sort_by_cached_key(|holder| order_of(holder));
         oldest_first(&mut outdated_prices);
         Ok(AccountSummaries {
             summaries,

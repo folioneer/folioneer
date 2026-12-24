@@ -13,6 +13,7 @@ use crate::context::account::{Account, AccountError};
 use crate::context::asset::is_price_outdated;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::iso_date::{from_chrono, stored_date, to_chrono};
+use crate::shared::domain::name::order_of;
 use crate::shared::domain::quantity::worth;
 use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::convert_at_rate;
@@ -38,13 +39,14 @@ pub struct OutdatedHoldingPrice {
     pub price_date: Date,
 }
 
-/// MKT-209 — the oldest price first, then by account name and asset name, case ignored.
+/// MKT-209 — the oldest price first, then by account name and asset name, ordered
+/// as in the window (ACC-007).
 pub(super) fn oldest_first(prices: &mut [OutdatedHoldingPrice]) {
     prices.sort_by_cached_key(|price| {
         (
             price.price_date,
-            price.account_name.to_lowercase(),
-            price.asset_name.to_lowercase(),
+            order_of(&price.account_name),
+            order_of(&price.asset_name),
             price.account_id.clone(),
             price.asset_id.clone(),
         )

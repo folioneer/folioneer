@@ -20,28 +20,27 @@ pub(crate) fn folded(text: &str) -> String {
         .collect()
 }
 
-/// What names sort by (PMV-033, ACC-007): the case ignored, an accented letter with its plain
-/// one and after it when nothing else tells two names apart. No collation of a language: `œ`
-/// and `ø` come after `z`, and punctuation in the order of its codes, unlike in the window.
+/// What names sort by (ACC-007, ACC-051, PMV-033), as the window's lists do: the case ignored,
+/// an accented letter with its plain one, `œ`, `æ`, `ß`, `ø`, `đ` and `ł` with the letters they
+/// are written for, and after them when nothing else tells two names apart. No collation of a
+/// language: a rarer letter comes after `z`, and punctuation in the order of its codes, unlike
+/// in the window.
 pub(crate) fn order_of(name: &str) -> (String, String) {
-    (folded(name), name.to_lowercase())
+    let mut plain = String::with_capacity(name.len());
+    for letter in folded(name).chars() {
+        match letter {
+            'œ' => plain.push_str("oe"),
+            'æ' => plain.push_str("ae"),
+            'ß' => plain.push_str("ss"),
+            'ø' => plain.push('o'),
+            'đ' => plain.push('d'),
+            'ł' => plain.push('l'),
+            other => plain.push(other),
+        }
+    }
+    (plain, name.to_lowercase())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::same_name;
-
-    #[test]
-    fn the_case_is_ignored_for_every_letter() {
-        assert!(same_name("Épargne", "éPARGNE"));
-        assert!(same_name("Alpha", "ALPHA"));
-        assert!(!same_name("Epargne", "Épargne"));
-    }
-
-    // ACC-003 — compared letter by letter as typed.
-    #[test]
-    fn two_letters_for_one_and_a_combining_accent_are_other_names() {
-        assert!(!same_name("Straße", "STRASSE"));
-        assert!(!same_name("\u{c9}pargne", "E\u{301}pargne"));
-    }
-}
+#[path = "name_tests.rs"]
+mod tests;
