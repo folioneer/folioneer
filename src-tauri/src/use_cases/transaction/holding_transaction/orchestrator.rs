@@ -306,7 +306,7 @@ impl HoldingTransactionUseCase {
             &self.account_service,
             &*self.asset_service,
             transaction_id,
-            exchange_rate,
+            (quantity, total_amount, exchange_rate),
         )
         .await?;
         self.ensure_cash_for(account_id, "correct_transaction")

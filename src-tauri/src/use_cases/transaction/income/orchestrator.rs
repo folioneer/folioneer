@@ -6,7 +6,8 @@ use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::core::cash::system_cash_asset_id;
 use crate::core::logger::BACKEND;
 use crate::use_cases::transaction::shared::{
-    ensure_cash_asset, ensure_cash_for, ensure_held_asset, holds, told, HeldAsset, Previewed,
+    ensure_cash_asset, ensure_cash_for, ensure_held_asset, exchange_rate_for, holds, told,
+    HeldAsset, Previewed,
 };
 use jiff::civil::Date;
 use std::sync::Arc;
@@ -33,8 +34,8 @@ impl IncomeUseCase {
     /// Records a cash Dividend attributed to the paying asset (DIV-023).
     ///
     /// Cross-BC guards (DIV-011): rejects if account is unknown, asset is unknown, asset
-    /// was not held on the dividend's date or before it, or asset is a Cash Asset; and a rate
-    /// other than one between the same currency (DIV-022A).
+    /// was not held on the dividend's date or before it, or asset is a Cash Asset; a rate not
+    /// given between two currencies (TRX-014), and one other than one within one (DIV-022A).
     /// Seeds the system Cash Asset (CSH-010) before delegating; the aggregate
     /// credits the Cash Holding by `total_amount = amount_micros × exchange_rate`
     /// (account currency), lazy-creating it if absent (CSH-012/CSH-050).
@@ -47,10 +48,10 @@ impl IncomeUseCase {
         asset_id: String,
         date: Date,
         amount_micros: i64,
-        exchange_rate: i64,
+        exchange_rate: Option<i64>,
         note: Option<String>,
     ) -> Result<Transaction, DividendError> {
-        let account = self
+        let (account, exchange_rate) = self
             .ensure_payable(account_id, &asset_id, date, exchange_rate)
             .await?;
 
@@ -84,10 +85,11 @@ impl IncomeUseCase {
         asset_id: String,
         date: Date,
         amount: i64,
-        exchange_rate: i64,
+        exchange_rate: Option<i64>,
         note: Option<String>,
     ) -> Result<RecordingPreview, DividendError> {
-        self.ensure_payable(account_id, &asset_id, date, exchange_rate)
+        let (_, exchange_rate) = self
+            .ensure_payable(account_id, &asset_id, date, exchange_rate)
             .await?;
         let op = RecordingOp::Dividend {
             asset_id,
@@ -190,17 +192,25 @@ impl IncomeUseCase {
     }
 
     /// DIV-011 — the account exists, the paying asset exists, is not the cash line and was
-    /// held on the dividend's date or before it. DIV-022A — within one currency, the rate is
-    /// one. The account is returned.
+    /// held on the dividend's date or before it. The rate is judged before what is held
+    /// (TRX-014, DIV-022A). The account and the rate are returned.
     async fn ensure_payable(
         &self,
         account_id: &str,
         asset_id: &str,
         date: Date,
-        exchange_rate: i64,
-    ) -> Result<Account, DividendError> {
+        given: Option<i64>,
+    ) -> Result<(Account, i64), DividendError> {
         self.account_service.ensure_not_archived(account_id).await?;
-        let (account, asset_currency) = ensure_held_asset(
+        let exchange_rate = exchange_rate_for(
+            &self.account_service,
+            &*self.asset_service,
+            account_id,
+            asset_id,
+            given,
+        )
+        .await?;
+        let account = ensure_held_asset(
             &self.account_service,
             &*self.asset_service,
             account_id,
@@ -216,8 +226,7 @@ impl IncomeUseCase {
                 HeldAsset::NotHeld => DividendTask::AssetNotHeld.into(),
             }
         })?;
-        account.exchange_rate_for(&asset_currency, Some(exchange_rate))?;
-        Ok(account)
+        Ok((account, exchange_rate))
     }
 
     /// AGT-072 — `previewed` as it is told: the account on the evening of `date`, without the

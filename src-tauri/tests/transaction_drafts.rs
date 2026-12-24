@@ -61,7 +61,17 @@ async fn desk(entries: &[(&str, i64, i64)]) -> Desk {
         } else {
             let sold = from_surface(-units);
             checks
-                .sell_holding(&account, asset.clone(), date, sold, price, M, 0, None, None)
+                .sell_holding(
+                    &account,
+                    asset.clone(),
+                    date,
+                    sold,
+                    price,
+                    Some(M),
+                    0,
+                    None,
+                    None,
+                )
                 .await
                 .expect("sale");
         }
@@ -659,4 +669,42 @@ async fn trx_062_a_rejected_figure_keeps_the_recording_code() {
     let mut d = draft(DraftKind::Purchase);
     d.quantity = 0;
     assert_eq!(code(desk(&[]).await.check(d).await), "QuantityNotPositive");
+}
+
+// TRX-062 / TRX-015 — in the account's currency a new trade's rate other than one is refused
+// after its quantity, its fees and a rate of 0, and before its total; a correction keeps the
+// rate recorded.
+#[tokio::test]
+async fn trx_062_a_new_trade_in_the_accounts_currency_takes_a_rate_of_one() {
+    let desk = desk(&[]).await;
+    let typed = |quantity, exchange_rate, fees| TransactionDraft {
+        asset_id: EURO_ASSET.to_string(),
+        quantity: from_surface(quantity),
+        entered: EnteredAmount::Total {
+            total: 0,
+            exchange_rate,
+            fees,
+        },
+        ..draft(DraftKind::Purchase)
+    };
+    for (draft, refusal) in [
+        (typed(0, 900_000, -1), "QuantityNotPositive"),
+        (typed(M, 900_000, -1), "FeesNegative"),
+        (typed(M, 0, 0), "ExchangeRateNotPositive"),
+        (typed(M, 900_000, 0), "ExchangeRateNotOne"),
+        (typed(M, M, 0), "TotalAmountNotPositive"),
+    ] {
+        assert_eq!(code(desk.check(draft).await), refusal);
+    }
+    let corrected = TransactionDraft {
+        entered: EnteredAmount::UnitPrice {
+            unit_price: 100 * M,
+            exchange_rate: 900_000,
+            fees: 0,
+        },
+        correcting: Some("tx".to_string()),
+        ..typed(M, 0, 0)
+    };
+    let preview = desk.check(corrected).await.expect("previewed");
+    assert_eq!(preview.total_amount, 90 * M);
 }

@@ -36,7 +36,7 @@ pub async fn record_dividend(
         dto.asset_id,
         date_entered(&dto.date)?,
         dto.amount_micros,
-        dto.exchange_rate,
+        Some(dto.exchange_rate),
         dto.note,
     )
     .await

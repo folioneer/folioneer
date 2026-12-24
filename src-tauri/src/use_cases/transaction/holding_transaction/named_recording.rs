@@ -342,7 +342,7 @@ impl HoldingTransactionUseCase {
             &self.account_service,
             &*self.asset_service,
             &stored.id,
-            fields.exchange_rate,
+            (fields.quantity, fields.total, fields.exchange_rate),
         )
         .await
         .map_err(|error| refusal_from_account(&error))?;
@@ -498,7 +498,7 @@ impl HoldingTransactionUseCase {
             &self.account_service,
             &*self.asset_service,
             &recorded.id,
-            fields.exchange_rate,
+            (fields.quantity, fields.total, fields.exchange_rate),
         )
         .await
         .map_err(|error| refusal_from_account(&error))?;

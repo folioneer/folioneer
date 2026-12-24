@@ -156,7 +156,7 @@ pub fn help(program: &str, topic: HelpTopic) -> String {
                 ("--amount <amount>", "Total net amount received, in the asset's currency"),
             ],
             &[
-                ("--rate <rate>", "Exchange rate", Some("1")),
+                DIVIDEND_RATE,
                 ("--date <YYYY-MM-DD>", "Date", Some("today")),
                 ("--note <text>", "Note", None),
             ],
@@ -250,9 +250,16 @@ const RATE: (&str, &str, Option<&str>) = (
     None,
 );
 
+/// DIV-029 — a dividend already paid in the account's currency is said with a rate of one.
+const DIVIDEND_RATE: (&str, &str, Option<&str>) = (
+    "--rate <rate>",
+    "Exchange rate, needed when the asset is in another currency; 1 when the amount is already in the account's",
+    None,
+);
+
 const TRADE_OPTIONS: [(&str, &str, Option<&str>); 4] = [
     ("--fees <amount>", "Fees", Some("0")),
-    ("--rate <rate>", "Exchange rate", Some("1")),
+    RATE,
     ("--date <YYYY-MM-DD>", "Date", Some("today")),
     ("--note <text>", "Note", None),
 ];

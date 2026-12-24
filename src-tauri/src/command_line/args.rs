@@ -14,8 +14,6 @@ use crate::use_cases::transaction::trade::{Target, Trade, TradeAmount, TradeAske
 
 use super::help::{closest, commands, HelpTopic};
 
-const MICRO: i64 = 1_000_000;
-
 /// A command that lists what the others can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Listed {
@@ -274,7 +272,7 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
                 target,
                 amount,
                 fees: options.amount_or("--fees", 0)?,
-                rate: options.amount_or("--rate", MICRO)?,
+                rate: options.rate()?,
                 note: options.get("--note").map(str::to_string),
             };
             if verb == "buy" {

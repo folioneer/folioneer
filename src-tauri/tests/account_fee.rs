@@ -391,7 +391,7 @@ async fn afe_s5_a_fee_typed_as_a_withdrawal_before() {
             day("2024-01-10"),
             from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,

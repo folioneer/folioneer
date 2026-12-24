@@ -185,7 +185,7 @@ impl Ctx {
                 day(date),
                 units(quantity),
                 micro(price),
-                micro(1),
+                Some(micro(1)),
                 0,
                 None,
                 None,
@@ -203,7 +203,7 @@ impl Ctx {
                 day(date),
                 units(quantity),
                 micro(price),
-                micro(1),
+                Some(micro(1)),
                 0,
                 None,
                 None,
@@ -400,7 +400,7 @@ async fn acc_s3_a_forgotten_dividend() {
             ctx.share.clone(),
             day("2017-06-01"),
             micro(25),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -610,12 +610,12 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
     let uc = &ctx.recording;
     let nowhere = || NOWHERE.to_string();
     let never = || day("1800-01-01");
-    let trade = || TradeOp {
+    let trade = |exchange_rate: i64| TradeOp {
         asset_id: nowhere(),
         date: never(),
         quantity: 0,
         unit_price: 0,
-        exchange_rate: 0,
+        exchange_rate,
         fees: 0,
         total_amount: None,
         note: None,
@@ -669,19 +669,22 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             "purchase",
             said!(ctx
                 .trade
-                .buy_holding(&old, nowhere(), never(), 0, 0, 0, 0, None, None)),
+                .buy_holding(&old, nowhere(), never(), 0, 0, Some(0), 0, None, None)),
         ),
         (
             "purchase preview",
-            said!(ctx.trade.preview_buy(&old, trade())),
+            said!(ctx.trade.preview_buy(&old, NOWHERE, None, trade)),
         ),
         (
             "sale",
             said!(ctx
                 .trade
-                .sell_holding(&old, nowhere(), never(), 0, 0, 0, 0, None, None)),
+                .sell_holding(&old, nowhere(), never(), 0, 0, Some(0), 0, None, None)),
         ),
-        ("sale preview", said!(ctx.trade.preview_sell(&old, trade()))),
+        (
+            "sale preview",
+            said!(ctx.trade.preview_sell(&old, NOWHERE, None, trade)),
+        ),
         (
             "opening balance",
             said!(ctx
@@ -692,7 +695,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             "dividend",
             said!(ctx
                 .income
-                .record_dividend(&old, nowhere(), never(), 0, 0, None)),
+                .record_dividend(&old, nowhere(), never(), 0, Some(0), None)),
         ),
         (
             "interest",
@@ -982,7 +985,7 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
             day("2019-03-01"),
             units(10),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,

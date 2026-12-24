@@ -3,7 +3,7 @@ use crate::context::account::{
 };
 use crate::context::asset::AssetServiceContract;
 use crate::use_cases::transaction::shared::{
-    ensure_account, ensure_cash_for, ensure_sellable, told, Previewed,
+    ensure_account, ensure_cash_for, ensure_sellable, exchange_rate_for, told, Previewed,
 };
 use jiff::civil::Date;
 use std::sync::Arc;
@@ -38,16 +38,22 @@ impl TradeUseCase {
         }
     }
 
-    /// AGT-072 — what recording a purchase would do, nothing written. The cash line it moves
-    /// is not seeded: the account is not written.
+    /// AGT-072 — what recording a purchase would do, nothing written: `trade` at the rate the
+    /// recording would take (TRX-014). The cash line it moves is not seeded: the account is not
+    /// written.
     pub async fn preview_buy(
         &self,
         account_id: &str,
-        trade: TradeOp,
+        asset_id: &str,
+        exchange_rate: Option<i64>,
+        trade: impl FnOnce(i64) -> TradeOp,
     ) -> Result<RecordingPreview, AccountError> {
         self.ensure_account(account_id).await?;
+        let rate = self
+            .exchange_rate_for(account_id, asset_id, exchange_rate)
+            .await?;
         self.account_service
-            .preview_recording(account_id, RecordingOp::Buy(trade))
+            .preview_recording(account_id, RecordingOp::Buy(trade(rate)))
             .await
     }
 
@@ -55,12 +61,17 @@ impl TradeUseCase {
     pub async fn preview_sell(
         &self,
         account_id: &str,
-        trade: TradeOp,
+        asset_id: &str,
+        exchange_rate: Option<i64>,
+        trade: impl FnOnce(i64) -> TradeOp,
     ) -> Result<RecordingPreview, AccountError> {
-        self.ensure_sellable(account_id, &trade.asset_id).await?;
+        self.ensure_sellable(account_id, asset_id).await?;
         self.ensure_account(account_id).await?;
+        let rate = self
+            .exchange_rate_for(account_id, asset_id, exchange_rate)
+            .await?;
         self.account_service
-            .preview_recording(account_id, RecordingOp::Sell(trade))
+            .preview_recording(account_id, RecordingOp::Sell(trade(rate)))
             .await
     }
 
@@ -78,11 +89,15 @@ impl TradeUseCase {
         date: Date,
         quantity: i64,
         unit_price: i64,
-        exchange_rate: i64,
+        exchange_rate: Option<i64>,
         fees: i64,
         total_amount: Option<i64>,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
+        self.ensure_account(account_id).await?;
+        let exchange_rate = self
+            .exchange_rate_for(account_id, &asset_id, exchange_rate)
+            .await?;
         self.ensure_cash_for(account_id, "buy_holding").await?;
         self.account_service
             .buy_holding(
@@ -113,12 +128,15 @@ impl TradeUseCase {
         date: Date,
         quantity: i64,
         unit_price: i64,
-        exchange_rate: i64,
+        exchange_rate: Option<i64>,
         fees: i64,
         total_amount: Option<i64>,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         self.ensure_sellable(account_id, &asset_id).await?;
+        let exchange_rate = self
+            .exchange_rate_for(account_id, &asset_id, exchange_rate)
+            .await?;
         self.ensure_cash_for(account_id, "sell_holding").await?;
         self.account_service
             .sell_holding(
@@ -142,6 +160,24 @@ impl TradeUseCase {
             &*self.asset_service,
             account_id,
             asset_id,
+        )
+        .await
+    }
+
+    /// TRX-014 / TRX-015 — the rate a trade is recorded at, judged before what the account
+    /// holds (`shared::exchange_rate_for`).
+    async fn exchange_rate_for(
+        &self,
+        account_id: &str,
+        asset_id: &str,
+        given: Option<i64>,
+    ) -> Result<i64, AccountError> {
+        exchange_rate_for(
+            &self.account_service,
+            &*self.asset_service,
+            account_id,
+            asset_id,
+            given,
         )
         .await
     }

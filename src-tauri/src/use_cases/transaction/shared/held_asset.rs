@@ -20,15 +20,14 @@ pub enum HeldAsset {
 
 /// DIV-011 / FSD-011 — what a dividend and free shares both check: the account exists,
 /// the asset exists, is not the cash line and is held — on `held_on` or before it when
-/// given (a dividend's date), today otherwise. The account and the asset's currency are
-/// returned.
+/// given (a dividend's date), today otherwise. The account is returned.
 pub async fn ensure_held_asset(
     account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account_id: &str,
     asset_id: &str,
     held_on: Option<Date>,
-) -> Result<(Account, String), HeldAsset> {
+) -> Result<Account, HeldAsset> {
     let account = account_service
         .get_by_id(account_id)
         .await
@@ -45,11 +44,11 @@ pub async fn ensure_held_asset(
             tracing::error!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, err = ?e, "held asset: get_asset_by_id failed");
             HeldAsset::Refused(AccountError::DatabaseError)
         })?;
-    let asset_currency = match asset {
+    match asset {
         None => return Err(HeldAsset::NotFound),
         Some(a) if a.class == AssetClass::Cash => return Err(HeldAsset::Cash),
-        Some(a) => a.currency,
-    };
+        Some(_) => {}
+    }
     let held = match held_on {
         Some(date) => {
             // DIV-011 — a dividend is paid after the date that gave the right to it, so a
@@ -63,5 +62,5 @@ pub async fn ensure_held_asset(
     if !held.map_err(HeldAsset::Refused)? {
         return Err(HeldAsset::NotHeld);
     }
-    Ok((account, asset_currency))
+    Ok(account)
 }

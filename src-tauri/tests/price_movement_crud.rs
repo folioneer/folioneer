@@ -509,7 +509,7 @@ async fn fxr_s1_a_first_price_is_converted_at_the_purchase_rate() {
             day("2026-09-01"),
             from_surface(10_000_000),
             100_000_000,
-            900_000,
+            Some(900_000),
             0,
             None,
             None,

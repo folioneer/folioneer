@@ -108,9 +108,11 @@ account (TRF-075A). `cancel_recording` on either side removes both, refused with
 
 AGT-060. Input: `account` and `asset`, named as AGT-044 says, and `amount`, the total net
 amount received in the asset's currency; `rate`, the exchange rate to the account's
-currency, `date` and `note`, each optional. The refusals are the recording's, among them
-`AssetNotHeld` (DIV-011), and `ExchangeRateNotOne` (DIV-022A) for a rate other than 1 while the asset and the account share a currency. Answer: as a
-recording's (AGT-044). `correct_recording` and `cancel_recording` answer
+currency, needed when they differ, and 1 when the amount is already in the account's (DIV-029);
+`date` and `note`, each optional. The refusals are the recording's, among them `AssetNotHeld`
+(DIV-011), `ExchangeRateMissing` (TRX-014) for no rate between two currencies, and
+`ExchangeRateNotOne` (DIV-022A) for a rate other than 1 while the asset and the account share a
+currency. Answer: as a recording's (AGT-044). `correct_recording` and `cancel_recording` answer
 `DividendBeforeHolding` for the refusals of DIV-040 and DIV-045.
 
 ## record_split, record_free_shares — with a fraction

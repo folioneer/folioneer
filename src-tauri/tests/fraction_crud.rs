@@ -139,7 +139,7 @@ async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, p
             day(date),
             units(quantity),
             micro(price),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,

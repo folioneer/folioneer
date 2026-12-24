@@ -3,13 +3,11 @@
 use jiff::civil::Date;
 
 use super::TradeUseCase;
-use crate::context::account::{
-    date_entered, Account, AccountError, RecordingPreview, Transaction, RATE_OF_ONE,
-};
+use crate::context::account::{date_entered, Account, AccountError, RecordingPreview, Transaction};
 use crate::context::asset::AssetClass;
 use crate::core::logger::BACKEND;
 use crate::use_cases::transaction::shared::{
-    exchange_rate_for, TransactionDraftError, TransactionDraftTask,
+    opening_exchange_rate, TransactionDraftError, TransactionDraftTask,
 };
 use crate::use_cases::transaction::trade::error::{OpenHoldingError, OpenHoldingTask};
 
@@ -59,15 +57,15 @@ impl TradeUseCase {
         let Some(total_cost) = draft.total_cost else {
             return Err(TransactionDraftTask::TotalCostMissing.into());
         };
-        let rate = self
-            .rate_after_figures(
-                &draft.account_id,
-                &draft.asset_id,
-                draft.quantity,
-                total_cost,
-                draft.exchange_rate,
-            )
-            .await?;
+        let rate = opening_exchange_rate(
+            &self.account_service,
+            &*self.asset_service,
+            &draft.account_id,
+            &draft.asset_id,
+            (draft.quantity, total_cost),
+            draft.exchange_rate,
+        )
+        .await?;
         let notice = Account::preview_opening_balance(
             &draft.asset_id,
             date_entered(&draft.date)?,
@@ -78,32 +76,6 @@ impl TradeUseCase {
         Ok(OpeningBalancePreview {
             zero_cost: notice.zero_cost,
         })
-    }
-
-    /// TRX-014 / TRX-015 / TRX-066 — the rate an opening balance is recorded at: one not given
-    /// is refused before the figures, one refused comes after them.
-    async fn rate_after_figures(
-        &self,
-        account_id: &str,
-        asset_id: &str,
-        quantity: i64,
-        total_cost: i64,
-        given: Option<i64>,
-    ) -> Result<i64, AccountError> {
-        let rate = exchange_rate_for(
-            &self.account_service,
-            &*self.asset_service,
-            account_id,
-            asset_id,
-            given,
-        )
-        .await;
-        if let Err(missing @ AccountError::ExchangeRateMissing { .. }) = rate {
-            return Err(missing);
-        }
-        let entered = given.unwrap_or(RATE_OF_ONE);
-        Account::ensure_opening_figures(asset_id, quantity, total_cost, entered)?;
-        rate
     }
 
     /// Seeds a holding from a known quantity and total cost (TRX-042).
@@ -167,9 +139,15 @@ impl TradeUseCase {
             Some(a) if a.class == AssetClass::Cash => {
                 Err(OpenHoldingTask::OpeningBalanceOnCashAsset.into())
             }
-            Some(_) => Ok(self
-                .rate_after_figures(account_id, asset_id, quantity, total_cost, given)
-                .await?),
+            Some(_) => Ok(opening_exchange_rate(
+                &self.account_service,
+                &*self.asset_service,
+                account_id,
+                asset_id,
+                (quantity, total_cost),
+                given,
+            )
+            .await?),
         }
     }
 

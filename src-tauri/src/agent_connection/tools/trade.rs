@@ -57,7 +57,7 @@ pub(in crate::agent_connection) fn trade(arguments: &Value) -> Result<Trade, Ref
         target: target(arguments)?,
         amount,
         fees: figure(arguments, "fees")?.unwrap_or(0),
-        rate: figure(arguments, "rate")?.unwrap_or(1_000_000),
+        rate: figure(arguments, "rate")?,
         note: note(arguments)?,
     })
 }

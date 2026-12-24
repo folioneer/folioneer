@@ -2573,6 +2573,9 @@ impl Account {
     ) -> StdResult<i64, AccountError> {
         use super::share_exchange::RATE_OF_ONE;
         match given {
+            Some(rate) if rate <= 0 && self.currency == asset_currency => {
+                Err(AccountError::ExchangeRateNotPositive)
+            }
             Some(rate) if rate != RATE_OF_ONE && self.currency == asset_currency => {
                 Err(AccountError::ExchangeRateNotOne)
             }
@@ -2635,32 +2638,11 @@ impl Account {
         quantity: i64,
         entered: EnteredAmount,
     ) -> StdResult<(i64, i64), AccountError> {
-        Transaction::validate_date(date)?;
-        if quantity <= 0 {
-            return Err(AccountError::QuantityNotPositive);
-        }
+        let (exchange_rate, fees) = entered.rate_and_fees_checked(date, quantity)?;
         let sell = matches!(
             transaction_type,
             TransactionType::Sell | TransactionType::Fraction
         );
-        let (exchange_rate, fees) = match entered {
-            EnteredAmount::UnitPrice {
-                exchange_rate,
-                fees,
-                ..
-            }
-            | EnteredAmount::Total {
-                exchange_rate,
-                fees,
-                ..
-            } => (exchange_rate, fees),
-        };
-        if fees < 0 {
-            return Err(AccountError::FeesNegative);
-        }
-        if exchange_rate <= 0 {
-            return Err(AccountError::ExchangeRateNotPositive);
-        }
         let (unit_price, total_amount) = match (entered, sell) {
             (EnteredAmount::UnitPrice { unit_price, .. }, false) => (
                 unit_price,

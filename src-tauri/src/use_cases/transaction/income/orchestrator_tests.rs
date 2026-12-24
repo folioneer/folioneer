@@ -135,7 +135,7 @@ async fn record_dividend_happy_path() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200), // 200 USD dividend
-            micro(1),   // exchange_rate = 1 (same currency)
+            None,       // the rate is 1 (same currency)
             None,
         )
         .await
@@ -212,7 +212,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200),
-            stale,
+            Some(stale),
             None,
         )
         .await
@@ -224,7 +224,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200),
-            stale,
+            Some(stale),
             None,
         )
         .await
@@ -236,7 +236,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(200),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -281,7 +281,7 @@ async fn div_029_a_rate_of_one_between_two_currencies_credits_the_amount_as_it_i
             asset.id,
             day("2024-06-15"),
             micro(185),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -303,7 +303,7 @@ async fn record_dividend_rejects_unknown_account() {
             asset.id,
             day("2024-06-15"),
             micro(100),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -336,7 +336,7 @@ async fn record_dividend_rejects_unknown_asset() {
             "nonexistent-asset".to_string(),
             day("2024-06-15"),
             micro(100),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -365,7 +365,7 @@ async fn record_dividend_rejects_asset_not_held() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(100),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -437,7 +437,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
             asset_id.to_string(),
             day("2024-03-01"),
             micro(2),
-            micro(1),
+            Some(micro(1)),
             None,
         )
     };
@@ -449,7 +449,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
         closed.id.clone(),
         day("2024-05-15"),
         micro(2),
-        micro(1),
+        Some(micro(1)),
         None,
     )
     .await
@@ -513,7 +513,7 @@ async fn record_dividend_refuses_only_a_date_before_the_first_holding() {
             asset.id.clone(),
             day(date),
             micro(2),
-            micro(1),
+            Some(micro(1)),
             None,
         )
     };
@@ -545,7 +545,7 @@ async fn record_dividend_rejects_cash_asset() {
             cash_asset.id.clone(),
             day("2024-06-15"),
             micro(100),
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -595,7 +595,7 @@ async fn record_dividend_rejects_zero_amount() {
             asset.id.clone(),
             day("2024-06-15"),
             0,
-            micro(1),
+            Some(micro(1)),
             None,
         )
         .await
@@ -645,7 +645,7 @@ async fn record_dividend_rejects_zero_exchange_rate() {
             asset.id.clone(),
             day("2024-06-15"),
             micro(100),
-            0, // invalid
+            Some(0), // invalid
             None,
         )
         .await
@@ -696,7 +696,7 @@ async fn record_dividend_does_not_create_asset_price() {
         asset.id.clone(),
         day("2024-06-15"),
         micro(200),
-        micro(1),
+        Some(micro(1)),
         None,
     )
     .await
@@ -751,7 +751,7 @@ async fn record_dividend_converts_amount_at_exchange_rate() {
             asset.id.clone(),
             day("2024-06-15"),
             amount_micros,
-            exchange_rate,
+            Some(exchange_rate),
             None,
         )
         .await

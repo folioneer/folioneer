@@ -117,7 +117,7 @@ async fn seed_held_position(ctx: &Ctx) -> (String, String) {
             day("2024-01-15"),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
-            micro(1),
+            Some(micro(1)),
             0,
             None,
             None,
