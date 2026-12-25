@@ -36,7 +36,7 @@ pub struct LoweredLot {
 
 /// ROC-010 — what a return of capital is recorded or corrected with: its date, the total
 /// received, the rate from that total's currency to the account's, and its note.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReturnOfCapitalTerms {
     pub(crate) date: Date,
     pub(crate) received_amount: i64,

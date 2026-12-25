@@ -37,6 +37,7 @@ use crate::use_cases::transaction::fraction::FractionUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::listing::{ListingUseCase, RecordedBy, TransactionsAsked};
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
+use crate::use_cases::transaction::return_of_capital::ReturnOfCapitalUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::shared::figures_as_text;
 use crate::use_cases::transaction::shared::{code_of, refusal_from_asset, refusal_from_lookup};
@@ -81,6 +82,8 @@ mod prices;
 mod rates;
 /// AGT-090 — the replacement of four transactions the owner typed with a transfer.
 mod replacement;
+/// AGT-065I — the return of capital an agent records.
+mod return_of_capital;
 /// AGT-100 — the profile a session works in.
 mod session_profile;
 /// AGT-065B — a share exchange an agent records.
@@ -185,6 +188,8 @@ pub struct AgentTools {
     cash: Arc<CashUseCase>,
     /// AGT-063, AGT-066 — the dividend and the interest.
     income: Arc<IncomeUseCase>,
+    /// AGT-065I — the return of capital.
+    return_of_capital: Arc<ReturnOfCapitalUseCase>,
     /// AGT-065 — the write-off.
     write_off: Arc<WriteOffUseCase>,
     /// AGT-060 — the Account Fee.
@@ -269,6 +274,7 @@ impl AgentTools {
             "record_fraction" => self.record_fraction(granted, arguments).await,
             "record_write_off" => self.record_write_off(granted, arguments).await,
             "record_dividend" => self.record_dividend(granted, arguments).await,
+            "record_return_of_capital" => self.record_return_of_capital(granted, arguments).await,
             "record_interest" => self.record_interest(granted, arguments).await,
             "record_management_fee" => self.record_management_fee(granted, arguments).await,
             "record_transfer" => self.record_transfer(granted, arguments).await,

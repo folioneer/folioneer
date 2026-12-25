@@ -7283,7 +7283,7 @@ async fn agt_036_the_owners_removal_reaches_the_window() {
 
 /// What a write would change: the rows of every table a recording, a holding or an asset
 /// seeded touches.
-async fn written_rows(bench: &Workbench) -> Vec<i64> {
+pub(super) async fn written_rows(bench: &Workbench) -> Vec<i64> {
     let mut sizes = Vec::new();
     for table in ["transactions", "holdings", "assets", "agent_recordings"] {
         let rows: i64 =

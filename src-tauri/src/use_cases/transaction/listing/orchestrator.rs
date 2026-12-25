@@ -9,7 +9,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::context::account::{
-    AccountService, AgentRecording, HoldingLots, JournalFilter, TransactionType, TransactionView,
+    AccountService, AgentRecording, HoldingLots, JournalFilter, ReturnOfCapitalFigures,
+    TransactionType, TransactionView,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::core::BACKEND;
@@ -59,6 +60,9 @@ pub struct ListedTransaction {
     pub asset_reference: Option<String>,
     /// The agent session that recorded it; `None` for one the owner typed (AGT-045).
     pub recorded_by: Option<AgentRecording>,
+    /// ROC-050 — what the replay computes at a return of capital's place; `None` for any
+    /// other type.
+    pub return_of_capital: Option<ReturnOfCapitalFigures>,
 }
 
 /// One page of the transactions of an account.
@@ -196,6 +200,7 @@ impl ListingUseCase {
                 asset_reference: references.get(&row.transaction.asset_id).cloned(),
                 transaction: row.transaction,
                 recorded_by: row.recorded_by,
+                return_of_capital: row.return_of_capital,
             })
             .collect();
         let total = kept.len();

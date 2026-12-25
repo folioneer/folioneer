@@ -91,6 +91,7 @@ fn agt_010_the_program_started_with_mcp_lists_its_tools() {
             "record_transfer",
             "record_cash_transfer",
             "record_fraction",
+            "record_return_of_capital",
             "record_share_exchange",
             "record_interest",
             "record_management_fee",

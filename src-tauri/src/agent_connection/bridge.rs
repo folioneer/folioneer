@@ -359,6 +359,7 @@ mod tests {
                 "record_transfer",
                 "record_cash_transfer",
                 "record_fraction",
+                "record_return_of_capital",
                 "record_share_exchange",
                 "record_interest",
                 "record_management_fee",

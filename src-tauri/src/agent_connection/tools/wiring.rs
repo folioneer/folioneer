@@ -56,6 +56,10 @@ impl AgentTools {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),
+            return_of_capital: Arc::new(ReturnOfCapitalUseCase::new(
+                Arc::clone(&account_service),
+                Arc::clone(&asset_service),
+            )),
             write_off: Arc::new(WriteOffUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

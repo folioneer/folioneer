@@ -63,6 +63,18 @@ impl AgentTools {
                         "session_started_at": mark.session_started_at,
                     }),
                 };
+                // ROC-050 — a return of capital's raw values: what it stores beside its
+                // figures, and what the replay computes at its place.
+                let return_of_capital = row.return_of_capital.map(|computed| {
+                    serde_json::json!({
+                        "received_currency": transaction.received_currency,
+                        "return_beyond_cost": transaction.realized_pnl.unwrap_or(0),
+                        "quantity_held": computed.quantity_held,
+                        "cost_before": computed.cost_before,
+                        "cost_lowered": computed.cost_lowered,
+                        "lots": computed.lots,
+                    })
+                });
                 serde_json::json!({
                     "id": transaction.id,
                     "date": transaction.date,
@@ -76,6 +88,7 @@ impl AgentTools {
                     "note": transaction.note,
                     "write_off_reason": transaction.write_off_reason,
                     "operation_group_id": transaction.operation_group_id,
+                    "return_of_capital": return_of_capital,
                     "recorded_by": recorded_by,
                 })
             })

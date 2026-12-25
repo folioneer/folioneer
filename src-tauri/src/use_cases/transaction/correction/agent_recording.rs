@@ -150,18 +150,7 @@ impl CorrectionUseCase {
         .await
         .map_err(|error| refusal_from_account(&error))?;
         let mut previewed = self
-            .account_service
-            .preview_correction(
-                &recorded.account_id,
-                &recorded.id,
-                fields.date,
-                fields.quantity,
-                fields.unit_price,
-                exchange_rate,
-                fields.fees,
-                fields.total,
-                fields.note,
-            )
+            .preview_corrected(&recorded.account_id, &recorded.id, fields, exchange_rate)
             .await
             .map_err(|error| refusal_from_account(&error))?;
         // WOF-030 — the reason moves no figure: the write-off shows the one it would carry.

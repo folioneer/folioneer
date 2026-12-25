@@ -35,7 +35,8 @@ pub struct Change {
     /// What a purchase, a sale, an opening balance, free shares, a fee or interest changes,
     /// as `Correction` gives it: its date, quantity, price, total, fees, rate and note.
     pub correction: Correction,
-    /// The amount of a deposit, a withdrawal, an Account Fee or a dividend (micro-units).
+    /// The amount of a deposit, a withdrawal, an Account Fee, a dividend or a return of
+    /// capital (micro-units).
     pub amount: Option<i64>,
     /// A split's shares after, for `old` before.
     pub new: Option<i64>,
@@ -48,7 +49,8 @@ pub struct Change {
 pub struct CorrectionFields {
     /// The date.
     pub date: Date,
-    /// The quantity (micro-units): a split's factor, a deposit's or a dividend's amount.
+    /// The quantity (micro-units): a split's factor, a deposit's or a dividend's amount, a
+    /// return of capital's total received.
     pub quantity: i64,
     /// The unit price (micro-units).
     pub unit_price: i64,

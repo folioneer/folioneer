@@ -218,17 +218,11 @@ impl CorrectionUseCase {
         .await
         .map_err(|error| refusal_from_account(&error))?;
         let becomes = self
-            .account_service
-            .preview_correction(
+            .preview_corrected(
                 &stored.account_id,
                 &stored.id,
-                fields.date,
-                fields.quantity,
-                fields.unit_price,
+                fields.clone(),
                 exchange_rate,
-                fields.fees,
-                fields.total,
-                fields.note.clone(),
             )
             .await
             .map_err(|error| refusal_from_account(&error))?;

@@ -1,6 +1,7 @@
+use super::change::CorrectionFields;
 use crate::context::account::{
-    AccountError, AccountService, ReturnOfCapitalTerms, Transaction, TransactionType,
-    WriteOffReason,
+    AccountError, AccountService, RecordingPreview, ReturnOfCapitalTerms, Transaction,
+    TransactionType, WriteOffReason,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
@@ -135,6 +136,44 @@ impl CorrectionUseCase {
         self.seed_cash_for(account_id, "cancel_transaction").await?;
         self.account_service
             .cancel_transaction(account_id, transaction_id)
+            .await
+    }
+
+    /// AGT-073 / AGT-087 — what the correction `fields` make of `transaction_id` would do,
+    /// nothing written: a return of capital previewed by its own correction, as
+    /// `correct_transaction` corrects it (ROC-030).
+    pub(super) async fn preview_corrected(
+        &self,
+        account_id: &str,
+        transaction_id: &str,
+        fields: CorrectionFields,
+        exchange_rate: i64,
+    ) -> Result<RecordingPreview, AccountError> {
+        if let Some(asset_currency) = self.currency_paid_back_in(transaction_id).await? {
+            let terms =
+                ReturnOfCapitalTerms::new(fields.date, fields.quantity, exchange_rate, fields.note);
+            return self
+                .account_service
+                .preview_return_of_capital_correction(
+                    account_id,
+                    transaction_id,
+                    &asset_currency,
+                    terms,
+                )
+                .await;
+        }
+        self.account_service
+            .preview_correction(
+                account_id,
+                transaction_id,
+                fields.date,
+                fields.quantity,
+                fields.unit_price,
+                exchange_rate,
+                fields.fees,
+                fields.total,
+                fields.note,
+            )
             .await
     }
 
