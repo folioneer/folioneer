@@ -289,8 +289,8 @@ impl Account {
         Ok(())
     }
 
-    /// The cash a transaction moves on the account's cash line: Deposit / Sell / Dividend
-    /// bring in their total, Withdrawal / Account Fee / Purchase take out theirs, a cash transfer's sides
+    /// The cash a transaction moves on the account's cash line: Deposit / Sell / Dividend /
+    /// a return of capital (ROC-020) bring in their total, Withdrawal / Account Fee / Purchase take out theirs, a cash transfer's sides
     /// bring in and take out theirs (TRF-073), interest on the cash line brings in its
     /// quantity (INT-023); every other type moves no cash (SPL-010).
     pub(crate) fn cash_effect(transaction: &Transaction) -> CashEffect {
@@ -300,6 +300,7 @@ impl Account {
             | TransactionType::Sell
             | TransactionType::Fraction
             | TransactionType::Dividend
+            | TransactionType::ReturnOfCapital
             | TransactionType::ShareExchangeCash => CashEffect::In(transaction.total_amount),
             TransactionType::Withdrawal
             | TransactionType::AccountFee

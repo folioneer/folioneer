@@ -36,6 +36,8 @@ pub(crate) fn external_cash_flows(transactions: &[Transaction]) -> Vec<DatedFlow
             | TransactionType::AccountFee
             | TransactionType::Sell | TransactionType::Fraction
             | TransactionType::Dividend
+            // ROC-024 — a return of capital moves value from the holding to the cash.
+            | TransactionType::ReturnOfCapital
             | TransactionType::FreeShares
             | TransactionType::ManagementFee
             | TransactionType::Interest
@@ -81,6 +83,8 @@ pub(crate) fn external_cash_flows_windowed(
             | TransactionType::AccountFee
             | TransactionType::Sell | TransactionType::Fraction
             | TransactionType::Dividend
+            // ROC-024 — a return of capital moves value from the holding to the cash.
+            | TransactionType::ReturnOfCapital
             | TransactionType::FreeShares
             | TransactionType::ManagementFee
             | TransactionType::Interest
@@ -188,11 +192,13 @@ pub(crate) fn position_flows(asset_transactions: &[&Transaction]) -> PositionFlo
                 date,
                 amount: share_exchange_flow_value(transaction),
             }),
+            // PRF-083 — a return of capital is an outflow of its position at the cash credited.
             TransactionType::Sell
             | TransactionType::Fraction
             | TransactionType::TransferOut
             | TransactionType::ShareExchangeGiven
-            | TransactionType::ShareExchangeCash => trades.push(DatedFlow {
+            | TransactionType::ShareExchangeCash
+            | TransactionType::ReturnOfCapital => trades.push(DatedFlow {
                 date,
                 amount: -transaction.total_amount,
             }),
@@ -263,10 +269,12 @@ pub(crate) fn position_flows_windowed(
                     account_currency,
                 ),
             }),
+            // PRF-083 — a return of capital is an outflow of its position at the cash credited.
             TransactionType::Sell
             | TransactionType::Fraction
             | TransactionType::ShareExchangeGiven
-            | TransactionType::ShareExchangeCash => trades.push(DatedFlow {
+            | TransactionType::ShareExchangeCash
+            | TransactionType::ReturnOfCapital => trades.push(DatedFlow {
                 date,
                 amount: -transaction.total_amount,
             }),

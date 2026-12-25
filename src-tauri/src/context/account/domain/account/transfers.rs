@@ -98,7 +98,7 @@ impl Account {
             .retain(|t| t.transfer_id.as_deref() != Some(transfer_id));
         self.transactions.extend(parts);
         // DIV-045 — a transfer in moved after a dividend of its asset is refused.
-        if let Err(e) = self.ensure_dividends_follow_holding(asset_id, &unheld_dividends) {
+        if let Err(e) = self.ensure_paid_after_holding(asset_id, &unheld_dividends) {
             self.transactions = before;
             return Err(e.into());
         }
@@ -191,7 +191,7 @@ impl Account {
             .retain(|t| t.transfer_id.as_deref() != Some(transfer_id));
         // DIV-045 — removing the transfer in that first brought the asset in is refused
         // while a dividend of it is dated after.
-        if let Err(e) = self.ensure_dividends_follow_holding(&asset_id, &unheld_dividends) {
+        if let Err(e) = self.ensure_paid_after_holding(&asset_id, &unheld_dividends) {
             self.transactions = before;
             return Err(e.into());
         }

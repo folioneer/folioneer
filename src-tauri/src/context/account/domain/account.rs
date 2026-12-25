@@ -37,6 +37,8 @@ mod percentage;
 mod reference_cost;
 /// A holding's transactions replayed: what it holds, its average price and what it realized.
 mod replay;
+/// A return of capital: applied, corrected, held on its date or before it (ROC).
+mod return_of_capital;
 /// The sides of transfers: placed, removed and re-costed (TRF).
 mod transfers;
 
@@ -107,19 +109,22 @@ pub struct HoldingLot {
     pub free: bool,
 }
 
-/// EXP-026 — one lot a removal took: the removal, the lot's acquisition date, the units taken
-/// and their cost, and whether the lot came at no cost.
+/// EXP-026 — one lot a removal took, or a return of capital lowered: the transaction, the
+/// lot's acquisition date, the units taken and their cost, and whether the lot came at no
+/// cost.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemovalLot {
-    /// The sale, write-off or transfer out.
+    /// The sale, write-off, transfer out or return of capital.
     pub transaction_id: String,
     /// Its asset.
     pub asset_id: String,
     /// The lot's acquisition date (`YYYY-MM-DD`).
     pub acquired_on: Date,
-    /// The units taken from the lot, in stored quantity units (TRX-024).
+    /// The units taken from the lot, in stored quantity units (TRX-024); none by a return of
+    /// capital.
     pub quantity: i64,
-    /// Their cost, in the account's currency (micro-units).
+    /// Their cost, or the cost a return of capital took (ROC-022), in the account's currency
+    /// (micro-units).
     pub cost: i64,
     /// Whether the lot came from free shares or interest (CBM-020).
     pub free: bool,
@@ -904,8 +909,10 @@ impl Account {
                 (TransactionType::Dividend, _) => {
                     (unit_price, Self::dividend_total(quantity, exchange_rate))
                 }
-                // Never reached — FreeShares / ManagementFee / Interest / Split
-                // take the dedicated branches above.
+                // FreeShares / ManagementFee / Interest / Split take the dedicated branches
+                // above. ROC-030 — a return of capital is corrected by
+                // `correct_return_of_capital`, where the correction use case sends it
+                // (TRX-061): here it carries no total, which the validation below refuses.
                 (
                     TransactionType::FreeShares
                     | TransactionType::ManagementFee
@@ -916,7 +923,8 @@ impl Account {
                     | TransactionType::TransferIn
                     | TransactionType::ShareExchangeGiven
                     | TransactionType::ShareExchangeReceived
-                    | TransactionType::ShareExchangeCash,
+                    | TransactionType::ShareExchangeCash
+                    | TransactionType::ReturnOfCapital,
                     _,
                 ) => (unit_price, 0),
             };
@@ -983,7 +991,7 @@ impl Account {
 
         // DIV-040 — a dividend moved before the asset was first held, or a purchase moved
         // after one of its dividends, is refused.
-        if let Err(e) = self.ensure_dividends_follow_holding(&asset_id, &unheld_dividends) {
+        if let Err(e) = self.ensure_paid_after_holding(&asset_id, &unheld_dividends) {
             if let Some(slot) = self.transactions.iter_mut().find(|t| t.id == tx_id) {
                 *slot = original_tx;
             }
@@ -1012,18 +1020,16 @@ impl Account {
             }
         };
 
-        // Attach updated realized_pnl to every sale and write-off of the pair, the corrected
-        // one included (WOF-030); the corrected transaction is recorded once, below.
+        // Attach updated realized_pnl to every sale, write-off and return of capital of the pair,
+        // the corrected one included (WOF-030, ROC-030); the corrected transaction is recorded
+        // once, below.
         if let Some((_, pnl_map)) = &recalculated {
             for tx in self
                 .transactions
                 .iter_mut()
                 .filter(|t| t.asset_id == asset_id)
             {
-                if matches!(
-                    tx.transaction_type,
-                    TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff
-                ) {
+                if tx.transaction_type.realizes_at_its_place() {
                     tx.realized_pnl = pnl_map.get(&tx.id).copied();
                     if tx.id != tx_id {
                         self.pending_changes
@@ -1095,7 +1101,7 @@ impl Account {
         let removed = self.transactions.remove(pos);
         // DIV-040 — removing what first brought the asset in is refused while a dividend
         // of it is dated after.
-        if let Err(e) = self.ensure_dividends_follow_holding(&asset_id, &unheld_dividends) {
+        if let Err(e) = self.ensure_paid_after_holding(&asset_id, &unheld_dividends) {
             self.transactions.insert(pos, removed);
             return Err(e.into());
         }
@@ -1121,17 +1127,13 @@ impl Account {
                 asset_id,
             });
         } else {
-            // SEL-033 — full recalculation updates realized_pnl on remaining sells
+            // SEL-033 / ROC-040 — the recalculation updates what the remaining ones realized
             let (holding, pnl_map) = self.recalculate_holding(&asset_id, &remaining)?;
-            for tx in self.transactions.iter_mut().filter(|t| {
-                t.asset_id == asset_id
-                    && matches!(
-                        t.transaction_type,
-                        TransactionType::Sell
-                            | TransactionType::Fraction
-                            | TransactionType::WriteOff
-                    )
-            }) {
+            for tx in self
+                .transactions
+                .iter_mut()
+                .filter(|t| t.asset_id == asset_id && t.transaction_type.realizes_at_its_place())
+            {
                 tx.realized_pnl = pnl_map.get(&tx.id).copied();
                 self.pending_changes
                     .push(AccountChange::TransactionUpdated(tx.clone()));
@@ -1347,8 +1349,8 @@ impl Account {
             .collect()
     }
 
-    /// The realized P&L of the asset's sales and write-offs, as the replay `pnl_map` gives
-    /// them, for every one outside `transfer_id` whose figure moved (SEL-033).
+    /// The realized P&L of the asset's sales, write-offs and returns of capital, as the replay
+    /// `pnl_map` gives them, for every one outside `transfer_id` whose figure moved (SEL-033).
     fn refresh_leaving(
         &mut self,
         asset_id: &str,
@@ -1361,7 +1363,7 @@ impl Account {
             .filter(|t| t.asset_id == asset_id && t.transfer_id.as_deref() != Some(transfer_id))
         {
             let changed = match tx.transaction_type {
-                TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff => {
+                kind if kind.realizes_at_its_place() => {
                     let pnl = pnl_map.get(&tx.id).copied();
                     let changed = tx.realized_pnl != pnl;
                     tx.realized_pnl = pnl;
@@ -1452,8 +1454,8 @@ impl Account {
         self.transactions.extend(parts);
         let placed = (|| -> Result<Vec<Transaction>> {
             // DIV-045 — a dividend of either asset left before any holding refuses it.
-            self.ensure_dividends_follow_holding(&given.asset_id, &unheld_given)?;
-            self.ensure_dividends_follow_holding(&received_asset, &unheld_received)?;
+            self.ensure_paid_after_holding(&given.asset_id, &unheld_given)?;
+            self.ensure_paid_after_holding(&received_asset, &unheld_received)?;
             self.settle_share_exchange(share_exchange_id, Invariants::Enforced)?;
             self.replay_cash_holding()?;
             Ok(self
@@ -1515,7 +1517,7 @@ impl Account {
         let settled = (|| -> Result<Vec<Holding>> {
             let mut holdings = Vec::new();
             for (asset, already) in &unheld {
-                self.ensure_dividends_follow_holding(asset, already)?;
+                self.ensure_paid_after_holding(asset, already)?;
                 let pair_txs: Vec<&Transaction> = self
                     .transactions
                     .iter()
@@ -1635,7 +1637,7 @@ impl Account {
         let settled = (|| -> Result<Vec<Holding>> {
             let mut holdings = Vec::new();
             for (asset, already) in &unheld {
-                self.ensure_dividends_follow_holding(asset, already)?;
+                self.ensure_paid_after_holding(asset, already)?;
                 let pair_txs: Vec<&Transaction> = self
                     .transactions
                     .iter()
@@ -2068,7 +2070,7 @@ impl Account {
     }
 
     /// EXP-026 — for every sale, write-off and transfer out among an account's `transactions`,
-    /// under its `method`, the lots it took,
+    /// under its `method`, the lots it took, and for every return of capital those it lowered,
     /// oldest first; none under the weighted average. Nothing is refused.
     pub fn removal_lots_in(
         transactions: &[Transaction],

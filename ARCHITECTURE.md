@@ -21,7 +21,7 @@ context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, 
                      the cursor of those already charged) (gold layout: application/, domain/, infrastructure/) — each with
                      api.rs (its Tauri commands), error.rs, mod.rs (its public surface)
 context/account/     service.rs (what the service is built from, its saves and its events) and service/, one file
-                     for each part it serves: account_life, queries, trade, income, split, write_off, fraction,
+                     for each part it serves: account_life, queries, trade, income, return_of_capital, split, write_off, fraction,
                      share_exchange, management_fee, account_fee, cash_recording, transfer, cash_transfer,
                      transfer_replacement, correction, recording_batch, agent_marks, account_archiving,
                      profile_access; beside it, holding_note_service.rs and split_mark_service.rs;
@@ -29,7 +29,7 @@ context/account/     service.rs (what the service is built from, its saves and i
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
 use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds cash/ (deposit and withdrawal),
-                     income/ (a dividend, interest), write_off/ (a quantity lost without proceeds),
+                     income/ (a dividend, interest), return_of_capital/ (capital an asset pays back, recorded and corrected), write_off/ (a quantity lost without proceeds),
                      management_fee/ (a one-off fee taken in units), fee_schedule/ (a holding's schedule, once
                      its account allows it), fee_generation/ (the fees a schedule owes), account_fee/, transfer/, share_exchange/,
                      trade/ (an opening balance, a purchase, a sale), split/ (a stock split, free shares), fraction/ (a fraction sold for cash, alone), correction/ (a recorded transaction corrected or removed, whoever asks), listing/ (the transactions and the lots read by name) and shared/ (the refusals, the figures as decimal text,

@@ -95,6 +95,20 @@ fn acc_027c_only_a_removal_at_cost_takes_a_share_of_it() {
     assert_eq!(held(&rows), (400, false));
 }
 
+// ACC-027C — a return of capital takes from the cost in the reference currency the share it
+// takes from the cost (ROC-021, ROC-022).
+#[test]
+fn acc_027c_a_return_of_capital_takes_its_share_of_the_cost() {
+    for method in [CostBasisMethod::WeightedAverage, CostBasisMethod::Fifo] {
+        let rows = vec![
+            bought(AT_80, 10, 1_000),
+            row("ARD", TransactionType::ReturnOfCapital, AT_90, 0, 250),
+        ];
+        let ledger = [(account("broker", "USD", method), rows)];
+        assert_eq!(cost(&ledger, "broker", "ARD"), (600, false), "{method:?}");
+    }
+}
+
 // ACC-027F — an unrated cost sold whole is gone, whatever the average price rounds, and shares
 // bought again at a recorded rate are not partly unrated.
 #[test]

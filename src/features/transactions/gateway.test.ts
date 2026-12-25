@@ -47,6 +47,8 @@ const makeTx = (): Transaction => ({
   value_received: null,
   spin_off_percentage: null,
   operation_group_id: null,
+  received_amount: null,
+  received_currency: null,
 });
 
 const buyDto: BuyHoldingDTO = {

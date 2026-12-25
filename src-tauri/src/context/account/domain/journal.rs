@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::{HashMap, HashSet};
 
-use super::{Account, AgentRecording, Transaction, TransactionType, TransactionView};
+use super::{
+    Account, AgentRecording, ReturnOfCapitalFigures, Transaction, TransactionType, TransactionView,
+};
 
 /// The cash a transaction moves on the account's cash line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +76,9 @@ pub struct JournalRow {
     /// FRA-052 — for a line whose operation group holds several lines of the account, that
     /// operation; none otherwise.
     pub operation: Option<JournalOperation>,
+    /// ROC-050 — for a return of capital, what the replay computes at its place; none
+    /// otherwise.
+    pub return_of_capital: Option<ReturnOfCapitalFigures>,
 }
 
 /// FRA-052 — the operation a journal line shares with other lines of its account.
@@ -191,6 +196,7 @@ impl AccountJournal {
                     i64::MAX
                 }),
                 recorded_by: None,
+                return_of_capital: None,
                 transfer_account_id: None,
                 share_exchange_spin_off: spin_off_part(&transaction),
                 share_exchange_asset_id: transaction

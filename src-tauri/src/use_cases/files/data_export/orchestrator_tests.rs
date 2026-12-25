@@ -1,5 +1,6 @@
 use super::*;
 use crate::shared::domain::iso_date::day;
+use std::collections::HashMap;
 
 use crate::context::account::WriteOffReason;
 use crate::shared::domain::quantity::from_surface;
@@ -111,6 +112,7 @@ fn an_unknown_moment_sorts_first_and_is_written_empty() {
         prices: Vec::new(),
         rates: Vec::new(),
         lots: Vec::new(),
+        paid_back: HashMap::new(),
     };
     let table = &tables(&snapshot)[2];
     let total = |row: &Vec<Cell>| row[14].clone();

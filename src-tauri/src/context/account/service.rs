@@ -47,6 +47,8 @@ mod profile_access;
 mod queries;
 /// AGT-072, IMP-050 — one recording previewed, and several recorded at once.
 mod recording_batch;
+/// ROC — a return of capital.
+mod return_of_capital;
 /// SHX — a share exchange, its parts handled as one.
 mod share_exchange;
 /// SPL — a stock split.

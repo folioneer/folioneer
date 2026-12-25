@@ -74,10 +74,10 @@ impl AccountService {
             .map_err(to_holding_tx_error)?;
         staged
             .sending
-            .ensure_dividends_follow_holding(&asset_id, &unheld.0)?;
+            .ensure_paid_after_holding(&asset_id, &unheld.0)?;
         staged
             .receiving
-            .ensure_dividends_follow_holding(&asset_id, &unheld.1)?;
+            .ensure_paid_after_holding(&asset_id, &unheld.1)?;
         staged.sending_before = sending_before;
         staged.receiving_before = receiving_before;
         Ok((staged, stored))

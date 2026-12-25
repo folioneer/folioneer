@@ -1,5 +1,9 @@
-use crate::context::account::{AccountError, AccountService, Transaction, WriteOffReason};
+use crate::context::account::{
+    AccountError, AccountService, ReturnOfCapitalTerms, Transaction, TransactionType,
+    WriteOffReason,
+};
 use crate::context::asset::AssetServiceContract;
+use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
 use crate::use_cases::transaction::shared::{
     corrected_exchange_rate, ensure_cash_for, seed_cash_for,
@@ -76,6 +80,15 @@ impl CorrectionUseCase {
         .await?;
         self.ensure_cash_for(account_id, "correct_transaction")
             .await?;
+        // TRX-061 / ROC-030 — a return of capital is recomputed by its own correction, its
+        // quantity the total received and its rate giving its currency.
+        if let Some(asset_currency) = self.currency_paid_back_in(transaction_id).await? {
+            let terms = ReturnOfCapitalTerms::new(date, quantity, exchange_rate, note);
+            return self
+                .account_service
+                .correct_return_of_capital(account_id, transaction_id, &asset_currency, terms)
+                .await;
+        }
         self.account_service
             .correct_transaction(
                 account_id,
@@ -123,6 +136,37 @@ impl CorrectionUseCase {
         self.account_service
             .cancel_transaction(account_id, transaction_id)
             .await
+    }
+
+    /// The currency of the asset `transaction_id` paid back, when it is a return of capital.
+    async fn currency_paid_back_in(
+        &self,
+        transaction_id: &str,
+    ) -> Result<Option<String>, AccountError> {
+        let stored = self
+            .account_service
+            .get_transaction_by_id(transaction_id)
+            .await?;
+        let Some(paid_back) =
+            stored.filter(|t| t.transaction_type == TransactionType::ReturnOfCapital)
+        else {
+            return Ok(None);
+        };
+        let asset = self
+            .asset_service
+            .get_asset_by_id(&paid_back.asset_id)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, transaction = %transaction_id, err = ?e, "correcting a return of capital: get_asset_by_id failed");
+                AccountError::DatabaseError
+            })?;
+        // A stored transaction's asset is always there: one without is a portfolio that
+        // cannot be read as written.
+        let asset = asset.ok_or_else(|| {
+            tracing::error!(target: BACKEND, transaction = %transaction_id, "correcting a return of capital: its asset is missing");
+            AccountError::DatabaseError
+        })?;
+        Ok(Some(asset.currency))
     }
 
     /// The account is there and its cash line seeded (`shared::ensure_cash_for`).

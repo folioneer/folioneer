@@ -39,6 +39,8 @@ const openingBalanceTx = {
   value_received: null,
   spin_off_percentage: null,
   operation_group_id: null,
+  received_amount: null,
+  received_currency: null,
 };
 
 describe("toTransactionRow — OpeningBalance", () => {
@@ -86,6 +88,8 @@ describe("toTransactionRow — cash transactions (CSH-101)", () => {
     value_received: null,
     spin_off_percentage: null,
     operation_group_id: null,
+    received_amount: null,
+    received_currency: null,
   };
   const withdrawalTx = { ...depositTx, transaction_type: "Withdrawal" as const, id: "tx-wd" };
 
@@ -134,6 +138,8 @@ describe("toTransactionRow — FreeShares (FSD-022/050)", () => {
     value_received: null,
     spin_off_percentage: null,
     operation_group_id: null,
+    received_amount: null,
+    received_currency: null,
   };
 
   // FSD-050 — type field carries "FreeShares" so the component can build the i18n key
@@ -190,6 +196,8 @@ describe("toTransactionRow — WriteOff (WOF-057)", () => {
         value_received: null,
         spin_off_percentage: null,
         operation_group_id: null,
+        received_amount: null,
+        received_currency: null,
       },
       "Bitcoin",
       "Wallet",
@@ -223,6 +231,8 @@ describe("toTransactionRow — WriteOff (WOF-057)", () => {
         value_received: null,
         spin_off_percentage: null,
         operation_group_id: null,
+        received_amount: null,
+        received_currency: null,
       },
       "Apple",
       "Wallet",
@@ -256,6 +266,8 @@ const splitTx = (factorMicros: number) => ({
   value_received: null,
   spin_off_percentage: null,
   operation_group_id: null,
+  received_amount: null,
+  received_currency: null,
 });
 
 describe("toTransactionRow — a quantity's decimals (TXL-025)", () => {
@@ -307,6 +319,8 @@ describe("toTransactionRow — Dividend (DIV-023)", () => {
       value_received: null,
       spin_off_percentage: null,
       operation_group_id: null,
+      received_amount: null,
+      received_currency: null,
     };
     expect(toTransactionRow(dividend, "Asset", "Account").quantity).toBe("2,500");
   });
@@ -323,11 +337,41 @@ describe("toTransactionRow — Dividend (DIV-023)", () => {
       value_received: null,
       spin_off_percentage: null,
       operation_group_id: null,
+      received_amount: null,
+      received_currency: null,
       realized_pnl: null,
     };
     const row = toTransactionRow(dividend, "Asset", "Account");
     expect(row.type).toBe("Dividend");
     expect(row.realizedPnl).toBeNull();
+  });
+});
+
+describe("toTransactionRow — a return of capital (#848's mock)", () => {
+  const returnOfCapital = (beyondCost: number) => ({
+    ...splitTx(0),
+    transaction_type: "ReturnOfCapital" as const,
+    split_factor: null,
+    quantity: "500.123456",
+    unit_price: 0,
+    total_amount: 460_000_000,
+    received_amount: 500_123_456,
+    received_currency: "USD",
+    realized_pnl: beyondCost,
+  });
+
+  it("reads as a dividend's row: the amount received in the quantity column", () => {
+    const row = toTransactionRow(returnOfCapital(0), "Borealis", "Broker");
+    // Money, at three decimals: a quantity of an asset would show all six.
+    expect(row.quantity).toBe("500,123");
+    expect(row.totalAmount).toBe("460,000");
+    expect(transactionTypeKey(row)).toBe("transaction.type_returnofcapital");
+  });
+
+  it("shows what went beyond cost as its realized result", () => {
+    const row = toTransactionRow(returnOfCapital(120_000_000), "Borealis", "Broker");
+    expect(row.realizedPnl).toBe("120,000");
+    expect(row.realizedPnlRaw).toBe(120_000_000);
   });
 });
 
@@ -365,6 +409,7 @@ describe("transactionMutationErrorToI18n", () => {
     "ClosedPosition",
     "CascadingOversell",
     "DividendBeforeHolding",
+    "ReturnOfCapitalBeforeHolding",
     "TransactionNotFound",
     "AccountNotFound",
     "NameAlreadyExists",
@@ -572,6 +617,8 @@ describe("toTransactionRow — a share exchange's parts", () => {
         value_received: 250 * MICRO,
         spin_off_percentage: null,
         operation_group_id: null,
+        received_amount: null,
+        received_currency: null,
       }),
       "New Co",
       "Depot",

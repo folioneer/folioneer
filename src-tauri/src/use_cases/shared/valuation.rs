@@ -404,6 +404,7 @@ pub(crate) fn end_value_as_of(
             | TransactionType::Withdrawal
             | TransactionType::AccountFee
             | TransactionType::Dividend
+            | TransactionType::ReturnOfCapital
             | TransactionType::ShareExchangeCash => {}
         }
     }

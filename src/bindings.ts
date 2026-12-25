@@ -973,6 +973,28 @@ async recordDividend(dto: DividendDTO) : Promise<Result<Transaction, DividendErr
 }
 },
 /**
+ * Records a return of capital: the cash credited, the holding's cost lowered (ROC-020).
+ */
+async recordReturnOfCapital(dto: ReturnOfCapitalDTO) : Promise<Result<Transaction, ReturnOfCapitalError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("record_return_of_capital", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Corrects a return of capital's date, total received, rate and note (ROC-030).
+ */
+async correctReturnOfCapital(dto: CorrectReturnOfCapitalDTO) : Promise<Result<Transaction, ReturnOfCapitalError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("correct_return_of_capital", { dto }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Records a zero-cost free-share distribution attributed to a held asset (FSD-022).
  */
 async recordFreeShares(dto: FreeSharesDTO) : Promise<Result<Transaction, FreeSharesError>> {
@@ -2117,6 +2139,11 @@ export type AccountError =
  * first held its asset.
  */
 { code: "DividendBeforeHolding" } | 
+/**
+ * ROC-011 / ROC-031 — a return of capital is dated, or would be left dated, before the
+ * account first held its asset.
+ */
+{ code: "ReturnOfCapitalBeforeHolding" } | 
 /**
  * A stored write-off has no reason, and its correction names none (WOF-033).
  */
@@ -3645,6 +3672,34 @@ amount_micros: number;
 exchange_rate: number | null; 
 /**
  * Corrected note.
+ */
+note: string | null }
+/**
+ * What correcting a return of capital takes (ROC-030).
+ */
+export type CorrectReturnOfCapitalDTO = { 
+/**
+ * The account it is recorded in.
+ */
+account_id: string; 
+/**
+ * The return of capital corrected.
+ */
+transaction_id: string; 
+/**
+ * The day it was paid (YYYY-MM-DD).
+ */
+date: string; 
+/**
+ * The total received (micro-units, strictly positive).
+ */
+amount_micros: number; 
+/**
+ * The rate to the account's currency (micro-units); 1_000_000 for a total in it.
+ */
+exchange_rate: number; 
+/**
+ * Optional note.
  */
 note: string | null }
 /**
@@ -5594,7 +5649,12 @@ share_exchange_spin_off: boolean;
  * FRA-052 — for a line whose operation group holds several lines of the account, that
  * operation; none otherwise.
  */
-operation: JournalOperation | null }
+operation: JournalOperation | null; 
+/**
+ * ROC-050 — for a return of capital, what the replay computes at its place; none
+ * otherwise.
+ */
+return_of_capital: ReturnOfCapitalFigures | null }
 /**
  * BAK-030 — a copy of the portfolio kept on this computer.
  */
@@ -5711,6 +5771,18 @@ export type LookupMode =
  * Keyword path: normalize diacritics (WEB-015) then call `/v3/search`.
  */
 "Keyword"
+/**
+ * ROC-022 — a lot a return of capital lowered.
+ */
+export type LoweredLot = { 
+/**
+ * The date the lot was acquired on.
+ */
+acquired_on: string; 
+/**
+ * The cost the return of capital took from it (micro-units).
+ */
+cost_lowered: number }
 /**
  * Parameters for recording a one-off management fee on a held asset (FEE-020).
  * The fee is either a percentage of the holding or the quantity the holding should
@@ -7027,6 +7099,83 @@ version_left: string | null;
  */
 version_reached: string }
 /**
+ * What recording a return of capital takes (ROC-010).
+ */
+export type ReturnOfCapitalDTO = { 
+/**
+ * The account credited.
+ */
+account_id: string; 
+/**
+ * The asset that paid it back; not a Cash Asset.
+ */
+asset_id: string; 
+/**
+ * The day it was paid (YYYY-MM-DD).
+ */
+date: string; 
+/**
+ * The total received (micro-units, strictly positive): in the asset's currency, or in
+ * the account's at a rate of one.
+ */
+amount_micros: number; 
+/**
+ * The rate to the account's currency (micro-units); 1_000_000 for a total in it.
+ */
+exchange_rate: number; 
+/**
+ * Optional note.
+ */
+note: string | null }
+/**
+ * What recording or correcting a return of capital can fail with: the account's refusals
+ * (its dates, figures, rate, ROC-011's holding check, the cash), then the use case's own.
+ */
+export type ReturnOfCapitalError = 
+/**
+ * A refusal of the account.
+ */
+AccountError | 
+/**
+ * A refusal of the use case.
+ */
+ReturnOfCapitalTask
+/**
+ * ROC-050 — what the replay computes at a return of capital's place: with what the
+ * transaction stores, its raw values.
+ */
+export type ReturnOfCapitalFigures = { 
+/**
+ * The quantity held at its place, as decimal text.
+ */
+quantity_held: string; 
+/**
+ * The holding's cost just before it, in the account's currency (micro-units).
+ */
+cost_before: number; 
+/**
+ * The cost it took (micro-units).
+ */
+cost_lowered: number; 
+/**
+ * ROC-022 — under FIFO, each lot it lowered, oldest first; none under the weighted
+ * average.
+ */
+lots: LoweredLot[] }
+/**
+ * What the return of capital's use case refuses of the asset it names (ROC-010), before the
+ * account is asked.
+ */
+export type ReturnOfCapitalTask = 
+/**
+ * No asset has this id.
+ */
+{ code: "AssetNotFound" } | 
+/**
+ * The asset is a Cash Asset: cash pays no capital back.
+ */
+{ code: "ReturnOfCapitalOnCashAsset" }
+/**
  * IMP-031 — a row's figures for its type, in micro-units, signs ignored.
  */
 export type RowFigures = 
@@ -7740,6 +7889,14 @@ split_factor: number | null;
  */
 dividend_amount: number | null; 
 /**
+ * ROC-010 — a return of capital's total received (micro-units).
+ */
+received_amount: number | null; 
+/**
+ * ROC-010 — the currency a return of capital's total was entered in.
+ */
+received_currency: string | null; 
+/**
  * SHX-050 — the share exchange this transaction is a part of (SHX entity).
  */
 share_exchange_id: string | null; 
@@ -7988,7 +8145,12 @@ export type TransactionType =
  * A charge the bank debits from the account's cash, tied to no asset: a cost, no money
  * taken out (AFE-020, AFE-050).
  */
-"AccountFee"
+"AccountFee" | 
+/**
+ * Capital an asset pays back: cash credited, the quantity unchanged, the holding's cost
+ * lowered by it, what the cost cannot absorb realized (ROC-020, ROC-021).
+ */
+"ReturnOfCapital"
 /**
  * Parameters for recording a transfer (TRF-011).
  */

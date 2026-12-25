@@ -14,7 +14,9 @@ use tables::tables;
 
 use super::error::DataExportError;
 use super::format::{account_file_names, csv, format_file, import_mapper_file, json, Cell, Table};
-use crate::context::account::{Account, AccountService, RemovalLot, Transaction, TransactionType};
+use crate::context::account::{
+    Account, AccountService, RemovalLot, ReturnOfCapitalFigures, Transaction, TransactionType,
+};
 use crate::context::asset::{Asset, AssetPrice, AssetServiceContract};
 use crate::context::currency::{CurrencyRate, CurrencyService};
 use crate::context::profile::across_profiles;
@@ -93,6 +95,11 @@ const TRANSACTION_COLUMNS: &[&str] = &[
     "split_factor",
     "dividend_amount",
     "dividend_currency",
+    "received_amount",
+    "received_currency",
+    "quantity_held",
+    "cost_before",
+    "cost_lowered",
     "write_off_reason",
     "transfer_id",
     "share_exchange_id",
@@ -142,6 +149,8 @@ struct Snapshot {
     rates: Vec<CurrencyRate>,
     /// EXP-026 — the lots each removal took, with its account's identifier.
     lots: Vec<(String, RemovalLot)>,
+    /// ROC-050 — what the replay computes at each return of capital's place, by transaction.
+    paid_back: HashMap<String, ReturnOfCapitalFigures>,
 }
 
 /// EXP — reads every account, asset, transaction, price and currency rate, and writes them.
@@ -231,6 +240,7 @@ impl DataExportUseCase {
             .map_err(|e| database(&e, "accounts"))?;
         let mut transactions = Vec::new();
         let mut lots = Vec::new();
+        let mut paid_back = HashMap::new();
         for account in &accounts {
             let own = self
                 .account_service
@@ -243,6 +253,10 @@ impl DataExportUseCase {
                     .into_iter()
                     .map(|lot| (account.id.clone(), lot)),
             );
+            paid_back.extend(Account::return_of_capital_figures_in(
+                &own,
+                account.cost_basis_method,
+            ));
             transactions.extend(own);
         }
         let assets = self
@@ -287,6 +301,7 @@ impl DataExportUseCase {
             prices,
             rates,
             lots,
+            paid_back,
         })
     }
 }

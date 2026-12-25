@@ -86,6 +86,7 @@ fn period_bridge(
             // SPL-050 — a split is not a flow.
             // SHX-026 — an exchange moves value between two holdings of the account.
             // AFE-050 — an account fee is a cost, no flow: it lowers the residual pnl.
+            // PRF-073 — a return of capital moves value from the holding to the cash.
             TransactionType::Purchase
             | TransactionType::AccountFee
             | TransactionType::Sell
@@ -97,7 +98,8 @@ fn period_bridge(
             | TransactionType::WriteOff
             | TransactionType::ShareExchangeGiven
             | TransactionType::ShareExchangeReceived
-            | TransactionType::ShareExchangeCash => {}
+            | TransactionType::ShareExchangeCash
+            | TransactionType::ReturnOfCapital => {}
         }
     }
 
@@ -208,9 +210,10 @@ fn holding_period_bridge(
                     account_currency,
                 ) as i128;
             }
-            TransactionType::Sell | TransactionType::Fraction => {
-                cash_flow -= transaction.total_amount as i128
-            }
+            // PRF-084 — a return of capital is cash out of the position, as a sale's proceeds.
+            TransactionType::Sell
+            | TransactionType::Fraction
+            | TransactionType::ReturnOfCapital => cash_flow -= transaction.total_amount as i128,
             // SHX-027 — a share exchange's parts are flows of their positions at the value of
             // the shares received (the given side valued by `position_transactions`), and the
             // cash part at the cash credited, as a sale's proceeds.

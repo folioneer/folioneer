@@ -79,7 +79,10 @@ impl Transaction {
             TransactionType::Purchase | TransactionType::Sell if asked != self.exchange_rate => {
                 CorrectedRate::Checked(given)
             }
-            TransactionType::Dividend => CorrectedRate::Checked(Some(asked)),
+            // DIV-040 / ROC-030 — what an asset pays is checked as a recording of it is.
+            TransactionType::Dividend | TransactionType::ReturnOfCapital => {
+                CorrectedRate::Checked(Some(asked))
+            }
             _ => CorrectedRate::Kept(asked),
         }
     }

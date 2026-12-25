@@ -82,6 +82,8 @@ const baseTransaction: Transaction = {
   value_received: null,
   spin_off_percentage: null,
   operation_group_id: null,
+  received_amount: null,
+  received_currency: null,
 };
 
 // unit_price=0, fees=5 → totalMicro=5*MICRO > 0, passes validation; used for MKT-061

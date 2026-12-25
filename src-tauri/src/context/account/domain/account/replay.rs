@@ -1,7 +1,7 @@
 //! A holding's transactions replayed in chronological order: what it holds, its average price,
 //! what it realized and the day it closed (SEL-024, TRX-036, CBM).
 
-use super::super::cost_basis::{CostBasis, LotTake};
+use super::super::cost_basis::{CostBasis, LotTake, PaidBack};
 use super::*;
 use jiff::civil::Date;
 
@@ -25,13 +25,16 @@ pub(super) struct ReplayedPair {
     pub(super) average_price: i64,
     pub(super) total_realized_pnl: i64,
     pub(super) last_sold_date: Option<Date>,
-    /// A sale's or write-off's realized P&L, a transfer out's cost, by transaction id.
+    /// A sale's or write-off's realized P&L, a return of capital beyond cost, a transfer
+    /// out's cost, by transaction id.
     pub(super) pnl_map: std::collections::HashMap<String, i64>,
     /// The cost basis as the replay left it: its lots are read only when shown (CBM-034).
     pub(super) basis: CostBasis,
-    /// EXP-026 — what each removal took, lot by lot, by transaction id; none under the
-    /// weighted average.
+    /// EXP-026 — what each removal took, and each return of capital lowered, lot by lot, by
+    /// transaction id; none under the weighted average.
     pub(super) takes: std::collections::HashMap<String, Vec<LotTake>>,
+    /// ROC-050 — what each return of capital found and took at its place, by transaction id.
+    pub(super) paid_back: std::collections::HashMap<String, PaidBack>,
     /// CBM-024 — the lots each transfer out carries, by transaction id; none under the
     /// weighted average.
     pub(super) carried: CarriedByTransfer,
@@ -132,10 +135,10 @@ impl Account {
 
     /// One (account, asset) pair replayed in chronological order (SEL-024, TRX-036) under
     /// `method` (CBM): its quantity, average price, realized P&L and closing date, and for
-    /// each sale and write-off its realized P&L and for each transfer out the cost it moved, by
-    /// id (TRF-020/023). `enforced`, a sale, a fee or a transfer beyond the position, a split on
-    /// a closed position or one that collapses it is refused (SEL-030/031, FEE-027,
-    /// SPL-012/021); otherwise the arithmetic stands.
+    /// each sale, write-off and return of capital its realized P&L and for each transfer out
+    /// the cost it moved, by id (TRF-020/023). `enforced`, a sale, a fee or a transfer beyond
+    /// the position, a split on a closed position or one that collapses it is refused
+    /// (SEL-030/031, FEE-027, SPL-012/021); otherwise the arithmetic stands.
     pub(super) fn replay_pair(
         transactions: &[&Transaction],
         method: CostBasisMethod,
@@ -149,6 +152,7 @@ impl Account {
         // EXP-026 — what each removal took, lot by lot, under FIFO.
         let mut takes = std::collections::HashMap::new();
         let mut carried = std::collections::HashMap::new();
+        let mut paid_back = std::collections::HashMap::new();
         let mut total_realized_pnl: i64 = 0;
         let mut last_sold_date: Option<Date> = None;
         let beyond =
@@ -236,6 +240,25 @@ impl Account {
                     // The replay runs in date order: the sale at hand is the latest so far.
                     last_sold_date = Some(t.date);
                 }
+                // ROC-021 / ROC-022 — a return of capital lowers the cost by the cash credited
+                // and realizes what the cost could not absorb; no unit moves, and it closes
+                // nothing (ROC-023).
+                TransactionType::ReturnOfCapital => {
+                    let found = basis.pay_back(t.total_amount);
+                    // EXP-026 — the export's lots: those it lowered, no units taken.
+                    let lowered: Vec<LotTake> = basis
+                        .last_takes()
+                        .iter()
+                        .filter(|take| take.cost > 0)
+                        .cloned()
+                        .collect();
+                    if !lowered.is_empty() {
+                        takes.insert(t.id.clone(), lowered);
+                    }
+                    pnl_map.insert(t.id.clone(), found.beyond_cost);
+                    total_realized_pnl = total_realized_pnl.saturating_add(found.beyond_cost);
+                    paid_back.insert(t.id.clone(), found);
+                }
                 // The cash line is replayed on its own (CSH-013); a Dividend never affects
                 // the paying asset's holding (DIV-024).
                 TransactionType::Deposit
@@ -288,6 +311,7 @@ impl Account {
             basis,
             takes,
             carried,
+            paid_back,
         })
     }
 }
