@@ -1,7 +1,8 @@
 use crate::context::currency::error::CurrencyError;
-use crate::shared::domain::iso_date::to_chrono;
+use crate::shared::domain::iso_date::{iso_text, to_chrono};
 use anyhow::Result;
 use async_trait::async_trait;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::result::Result as StdResult;
@@ -80,6 +81,14 @@ impl CurrencyRate {
             source,
         }
     }
+}
+
+/// FXR-035 — the latest of a pair's `rates`, given the latest first (FXR-050), recorded on or
+/// before `date`.
+pub(crate) fn latest_on_or_before(rates: &[CurrencyRate], date: Date) -> Option<i64> {
+    let day = iso_text(date);
+    let at = rates.partition_point(|one| one.date > day);
+    rates.get(at).map(|one| one.rate)
 }
 
 /// Provenance qualifier for a CurrencyRate record (FXR-100).
@@ -336,5 +345,19 @@ mod tests {
         )
         .unwrap();
         assert_eq!(rate.source, CurrencyRateSource::Ecb);
+    }
+
+    // FXR-035 — the date's own rate, else the last before it; none before the first.
+    #[test]
+    fn fxr_035_the_latest_rate_on_or_before_a_date() {
+        let rate = |date: &str, rate| {
+            let source = CurrencyRateSource::Manual;
+            CurrencyRate::from_storage("USD".into(), "EUR".into(), date.into(), rate, source)
+        };
+        let rates = [rate("2024-07-01", 900_000), rate("2024-01-02", 800_000)];
+        let on = |date: &str| latest_on_or_before(&rates, date.parse().expect("a date"));
+        assert_eq!(on("2024-07-01"), Some(900_000));
+        assert_eq!(on("2024-06-30"), Some(800_000));
+        assert_eq!(on("2024-01-01"), None);
     }
 }

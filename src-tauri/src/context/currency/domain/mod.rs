@@ -10,6 +10,7 @@ pub mod portfolio_setting;
 pub mod rate_provider;
 
 pub use currency_pair::{CurrencyPair, CurrencyPairRepository, CurrencyPairSummary};
+pub(crate) use currency_rate::latest_on_or_before;
 pub use currency_rate::{CurrencyRate, CurrencyRateRepository, CurrencyRateSource};
 pub use portfolio_setting::{
     country_well_formed, currency_codes, PortfolioSetting, PortfolioSettingRepository,

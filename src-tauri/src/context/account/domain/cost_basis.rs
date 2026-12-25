@@ -10,9 +10,10 @@ use serde::{Deserialize, Serialize};
 /// A split's factor is in millionths.
 pub(crate) const MICRO: i128 = 1_000_000;
 
-/// `value × numerator / denominator`, rounded down, for `0 ≤ numerator ≤ denominator`,
-/// without the product overflowing: a lot's cost runs to 10²⁶ and its units to 10¹⁹.
-fn share_of(value: i128, numerator: i128, denominator: i128) -> i128 {
+/// `value × numerator / denominator`, rounded down, for figures of 0 or more, the numerator and
+/// the denominator each within a stored amount or quantity: the product then never overflows,
+/// a lot's cost running to 10²⁶ and its units to 10¹⁹.
+pub(super) fn share_of(value: i128, numerator: i128, denominator: i128) -> i128 {
     let (whole, rest) = (value / denominator, value % denominator);
     whole * numerator + rest * numerator / denominator
 }
@@ -345,8 +346,12 @@ impl CostBasis {
         }
     }
 
+    /// The cost of what is held, in money micro-units × `QUANTITY_UNIT`.
+    pub(super) fn cost(&self) -> i128 {
+        self.cost
+    }
+
     /// The lots held, oldest first; empty under the weighted average.
-    #[cfg(test)]
     pub(crate) fn lots(&self) -> &[Lot] {
         &self.lots
     }

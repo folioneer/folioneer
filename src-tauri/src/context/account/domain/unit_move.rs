@@ -56,4 +56,14 @@ impl TransactionType {
     pub fn is_transfer(self) -> bool {
         matches!(self, Self::TransferIn | Self::TransferOut)
     }
+
+    /// Whether this is the side of a transfer or a share exchange that gives its cost up.
+    pub(crate) fn is_given_side(self) -> bool {
+        matches!(self, Self::TransferOut | Self::ShareExchangeGiven)
+    }
+
+    /// Whether this is the side of a transfer or a share exchange that takes the cost given up.
+    pub(crate) fn is_received_side(self) -> bool {
+        matches!(self, Self::TransferIn | Self::ShareExchangeReceived)
+    }
 }

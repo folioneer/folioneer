@@ -1,9 +1,11 @@
 //! Orchestrates the user-triggered historical exchange-rate backfill
-//! (FXR-110–114): anchors the range at the earliest transaction date across
+//! (FXR-110–114): anchors the range seven days before the earliest transaction date across
 //! all accounts (FXR-111) and delegates the dated-series fetch/write to the
 //! currency service.
 
 use crate::shared::domain::iso_date::iso_text;
+use jiff::civil::Date;
+use jiff::ToSpan;
 use std::sync::Arc;
 
 use crate::context::account::AccountService;
@@ -37,8 +39,8 @@ impl RateHistoryBackfillUseCase {
     }
 
     /// Follows the pairs of active foreign holdings, then backfills dated daily rates
-    /// for every persisted pair from the earliest transaction date across every
-    /// profile's accounts (PFL-051C) through today (FXR-111/112).
+    /// for every persisted pair from seven days before the earliest transaction date across
+    /// every profile's accounts (PFL-051C) through today (FXR-111/112).
     /// Returns the number of rate rows written; zero when there is nothing to
     /// anchor the range on (FXR-111).
     pub async fn backfill(&self) -> Result<u32, RateHistoryBackfillError> {
@@ -51,7 +53,7 @@ impl RateHistoryBackfillUseCase {
             RateHistoryBackfillError::DatabaseError
         })?;
 
-        let mut earliest_date: Option<String> = None;
+        let mut earliest: Option<Date> = None;
         for account in accounts {
             let transactions = self
                 .account_service
@@ -61,18 +63,21 @@ impl RateHistoryBackfillUseCase {
                     tracing::error!(target: BACKEND, err = ?error, "rate backfill: transaction listing failed");
                     RateHistoryBackfillError::DatabaseError
                 })?;
-            for transaction in transactions {
-                // ISO dates order lexically, so a plain min works.
-                earliest_date = Some(match earliest_date {
-                    Some(current) => current.min(iso_text(transaction.date)),
-                    None => iso_text(transaction.date),
-                });
-            }
+            let first = transactions
+                .iter()
+                .map(|transaction| transaction.date)
+                .min();
+            earliest = match (earliest, first) {
+                (Some(one), Some(other)) => Some(one.min(other)),
+                (one, other) => one.or(other),
+            };
         }
 
-        let Some(from) = earliest_date else {
+        let Some(earliest) = earliest else {
             return Ok(0);
         };
+        // FXR-111 — a first transaction dated on a day without a rate takes the last before it.
+        let from = iso_text(earliest.saturating_sub(7_i64.days()));
         let to = chrono::Local::now().date_naive().to_string();
         // FXR-112 — follow the pairs of active foreign holdings before fetching.
         let reference = self.currency_service.reference_currency().await.map_err(|error| {

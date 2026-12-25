@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::ReferencePnl;
 use crate::context::account::{
     AccountService, Holding, HoldingRepository, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
@@ -1074,12 +1075,40 @@ fn portfolio_total_converts_every_account_to_the_reference_currency() {
         ("USD".to_string(), Some(900_000)),
     ]);
 
-    let total = portfolio_total(&summaries, &rates, "EUR");
+    let pnls = HashMap::from([(
+        summaries[1].id.clone(),
+        ReferencePnl {
+            amount: -12_000_000,
+            partly_unrated: false,
+        },
+    )]);
+
+    let total = portfolio_total(&summaries, &rates, &pnls, "EUR");
 
     assert_eq!(total.total_global_value, 280_000_000);
-    assert_eq!(total.total_unrealized_pnl, Some(-8_000_000));
+    assert_eq!(total.total_unrealized_pnl, Some(-2_000_000));
     assert_eq!(total.currency, "EUR");
     assert!(!total.incomplete);
+}
+
+// ACC-027F / PFL-055 — a cost with no rate on its date makes the total incomplete, never the
+// value a profile shows.
+#[test]
+fn a_cost_with_no_rate_leaves_the_value_complete() {
+    let summaries = vec![summary("USD", 200_000_000, Some(-20_000_000))];
+    let rates = HashMap::from([("USD".to_string(), Some(900_000))]);
+    let pnls = HashMap::from([(
+        summaries[0].id.clone(),
+        ReferencePnl {
+            amount: -18_000_000,
+            partly_unrated: true,
+        },
+    )]);
+
+    let total = portfolio_total(&summaries, &rates, &pnls, "EUR");
+
+    assert!(total.incomplete);
+    assert!(!total.value_incomplete);
 }
 
 // ACC-028 — an account with no usable rate contributes zero and, holding a figure, marks the total incomplete.
@@ -1094,11 +1123,12 @@ fn portfolio_total_leaves_out_an_unconvertible_account_and_is_incomplete() {
         ("GBP".to_string(), None),
     ]);
 
-    let total = portfolio_total(&summaries, &rates, "EUR");
+    let total = portfolio_total(&summaries, &rates, &HashMap::new(), "EUR");
 
     assert_eq!(total.total_global_value, 100_000_000);
     assert_eq!(total.total_unrealized_pnl, Some(10_000_000));
     assert!(total.incomplete);
+    assert!(total.value_incomplete);
 }
 
 // ACC-029 — the total P&L is absent when no account carries one.
@@ -1113,7 +1143,7 @@ fn portfolio_total_unrealized_pnl_is_absent_when_no_account_carries_one() {
         ("USD".to_string(), Some(900_000)),
     ]);
 
-    let total = portfolio_total(&summaries, &rates, "EUR");
+    let total = portfolio_total(&summaries, &rates, &HashMap::new(), "EUR");
 
     assert_eq!(total.total_global_value, 145_000_000);
     assert_eq!(total.total_unrealized_pnl, None);
@@ -1123,7 +1153,7 @@ fn portfolio_total_unrealized_pnl_is_absent_when_no_account_carries_one() {
 // ACC-027 — no account: a zero, complete total with no P&L.
 #[test]
 fn portfolio_total_of_no_account_is_zero_and_complete() {
-    let total = portfolio_total(&[], &HashMap::new(), "EUR");
+    let total = portfolio_total(&[], &HashMap::new(), &HashMap::new(), "EUR");
 
     assert_eq!(total.total_global_value, 0);
     assert_eq!(total.total_unrealized_pnl, None);
@@ -1170,6 +1200,7 @@ fn portfolio_total_is_incomplete_only_when_an_unconvertible_account_hides_a_figu
     let with_empty = portfolio_total(
         &[summary("EUR", 100_000_000, None), summary("USD", 0, None)],
         &rates,
+        &HashMap::new(),
         "EUR",
     );
     assert!(!with_empty.incomplete);
@@ -1182,6 +1213,7 @@ fn portfolio_total_is_incomplete_only_when_an_unconvertible_account_hides_a_figu
             summary("USD", 0, Some(-5_000_000)),
         ],
         &rates,
+        &HashMap::new(),
         "EUR",
     );
     assert!(with_hidden_pnl.incomplete);

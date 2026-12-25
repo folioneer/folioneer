@@ -1478,8 +1478,8 @@ async getScheduledFetchStatus() : Promise<Result<ScheduledFetchStatus, Scheduled
 },
 /**
  * "Update rates": follows the pairs of active foreign holdings, then backfills
- * the historical exchange-rate series for every persisted pair, from the
- * earliest transaction date across all accounts through today (FXR-110–114).
+ * the historical exchange-rate series for every persisted pair, from seven days before
+ * the earliest transaction date across all accounts through today (FXR-110–114).
  * Returns the number of rate rows written.
  */
 async backfillCurrencyRateHistory() : Promise<Result<number, RateHistoryBackfillError>> {
@@ -6244,8 +6244,8 @@ export type PortfolioTotal = {
  */
 total_global_value: number; 
 /**
- * Σ every account's Unrealized P&L, converted the same way; `None` when no
- * account carries one.
+ * Σ every account's Unrealized P&L in the reference currency, what the exchange rates
+ * brought included (ACC-027A); `None` when no account carries one.
  */
 total_unrealized_pnl: number | null; 
 /**
@@ -6255,7 +6255,7 @@ currency: string;
 /**
  * An account whose currency has no usable rate to the reference currency
  * (FXR-034) held a non-zero Global Value or Unrealized P&L, which the total
- * therefore leaves out (ACC-028).
+ * therefore leaves out (ACC-028), or a cost had no rate on its date (ACC-027F).
  */
 incomplete: boolean; 
 /**
