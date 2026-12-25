@@ -1,10 +1,11 @@
 use super::error::{ReturnOfCapitalError, ReturnOfCapitalTask};
 use crate::context::account::{
-    AccountError, AccountService, ReturnOfCapitalTerms, Transaction, TransactionType,
+    AccountError, AccountService, RecordingOp, RecordingPreview, ReturnOfCapitalTerms, Transaction,
+    TransactionType,
 };
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
-use crate::use_cases::transaction::shared::ensure_cash_asset;
+use crate::use_cases::transaction::shared::{seed_cash_for, told, Previewed};
 use jiff::civil::Date;
 use std::sync::Arc;
 
@@ -40,6 +41,8 @@ impl ReturnOfCapitalUseCase {
     ) -> Result<Transaction, ReturnOfCapitalError> {
         let (asset_currency, exchange_rate) =
             self.payable(account_id, &asset_id, exchange_rate).await?;
+        self.seed_cash(account_id, "record_return_of_capital")
+            .await?;
         Ok(self
             .account_service
             .record_return_of_capital(
@@ -49,6 +52,50 @@ impl ReturnOfCapitalUseCase {
                 ReturnOfCapitalTerms::new(date, received_amount, exchange_rate, note),
             )
             .await?)
+    }
+
+    /// AGT-072 — what recording a return of capital would do, nothing written, with its
+    /// checks.
+    pub async fn preview_return_of_capital(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: Date,
+        received_amount: i64,
+        exchange_rate: Option<i64>,
+        note: Option<String>,
+    ) -> Result<RecordingPreview, ReturnOfCapitalError> {
+        let (asset_currency, exchange_rate) =
+            self.payable(account_id, &asset_id, exchange_rate).await?;
+        let op = RecordingOp::ReturnOfCapital {
+            asset_id,
+            asset_currency,
+            terms: ReturnOfCapitalTerms::new(date, received_amount, exchange_rate, note),
+        };
+        Ok(self
+            .account_service
+            .preview_recording(account_id, op)
+            .await?)
+    }
+
+    /// AGT-072 — `previewed` as it is told: the account on the evening of `date`, without the
+    /// recording and with it.
+    pub(super) async fn told(
+        &self,
+        previewed: RecordingPreview,
+        account_name: String,
+        currency: String,
+        date: Date,
+    ) -> Result<Previewed, AccountError> {
+        told(
+            &self.account_service,
+            &*self.asset_service,
+            previewed,
+            account_name,
+            currency,
+            date,
+        )
+        .await
     }
 
     /// ROC-030 — corrects a return of capital's date, total received, rate and note, checked
@@ -71,6 +118,8 @@ impl ReturnOfCapitalUseCase {
         let (asset_currency, exchange_rate) = self
             .payable(account_id, &stored.asset_id, exchange_rate)
             .await?;
+        self.seed_cash(account_id, "correct_return_of_capital")
+            .await?;
         Ok(self
             .account_service
             .correct_return_of_capital(
@@ -82,9 +131,15 @@ impl ReturnOfCapitalUseCase {
             .await?)
     }
 
-    /// ROC-010 — the account is there and written to, its cash line seeded (CSH-010), the
-    /// asset is there and no Cash Asset, and the rate `given` is the one a transaction between
-    /// their currencies takes (TRX-014). Returns the asset's currency and the rate.
+    /// CSH-010 — the account's cash line is there before a return of capital is written: a
+    /// preview seeds nothing (AGT-072).
+    async fn seed_cash(&self, account_id: &str, op: &str) -> Result<(), AccountError> {
+        seed_cash_for(&self.account_service, &*self.asset_service, account_id, op).await
+    }
+
+    /// ROC-010 — the account is there and written to, the asset is there and no Cash Asset,
+    /// and the rate `given` is the one a transaction between their currencies takes (TRX-014).
+    /// Returns the asset's currency and the rate.
     async fn payable(
         &self,
         account_id: &str,
@@ -112,12 +167,6 @@ impl ReturnOfCapitalUseCase {
             return Err(ReturnOfCapitalTask::ReturnOfCapitalOnCashAsset.into());
         }
         let exchange_rate = account.exchange_rate_for(&asset.currency, given)?;
-        ensure_cash_asset(&*self.asset_service, &account.currency)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, account_id = %account_id, err = ?e, "return of capital: ensure_cash_asset failed");
-                AccountError::DatabaseError
-            })?;
         Ok((asset.currency, exchange_rate))
     }
 }

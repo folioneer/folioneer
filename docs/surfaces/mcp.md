@@ -115,6 +115,25 @@ currency, needed when they differ, and 1 when the amount is already in the accou
 currency. Answer: as a recording's (AGT-044). `correct_recording` and `cancel_recording` answer
 `DividendBeforeHolding` for the refusals of DIV-040 and DIV-045.
 
+## record_return_of_capital
+
+AGT-065I. Input: `account` and `asset`, named as AGT-044 says, and `amount`, the total
+received in the asset's currency; `rate`, the exchange rate to the account's currency, needed
+when they differ, and 1 when the amount is already in the account's (DIV-029); `date` and
+`note`, each optional. The refusals are the recording's, among them
+`ReturnOfCapitalBeforeHolding` (ROC-011) for an asset never held on its date or before,
+`ExchangeRateMissing` (TRX-014) for no rate between two currencies, and `ExchangeRateNotOne`
+for a rate other than 1 while the asset and the account share a currency (ROC-010). Answer: as
+a recording's (AGT-044), its `quantity` the total received. `preview_recording` previews it as
+a dividend (AGT-072). `correct_recording` takes its `date`, `note`, `amount` and `rate`
+(ROC-030); it and `cancel_recording` answer `ReturnOfCapitalBeforeHolding` for the refusals of
+ROC-030 and ROC-031.
+
+`list_transactions` gives each return of capital its raw values under `return_of_capital`,
+`null` for any other type (AGT-070, ROC-050): `received_currency`, `return_beyond_cost`,
+`quantity_held`, `cost_before`, `cost_lowered` and `lots`, each lot with `acquired_on` and
+`cost_lowered`.
+
 ## record_split, record_free_shares — with a fraction
 
 AGT-063A. Input, beside the tool's own: `fraction`, `{"quantity", "cash", "date"}`, a fraction

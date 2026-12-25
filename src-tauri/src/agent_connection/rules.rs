@@ -147,6 +147,26 @@ fn rules() -> Vec<Value> {
             ], "/transaction/total_amount", "9"),
         }),
         json!({
+            "rules": ["ROC-021", "ROC-022", "ROC-023"],
+            "topic": "A return of capital",
+            "statement": "A return of capital credits the cash and lowers the holding's cost by as much, the quantity unchanged, so the average price falls. The cost never falls below 0: what goes beyond it is realized, as a sale's result is, and so is all of it once no unit is held. Under FIFO it is spread over the lots held by their units and each lot's cost stops at 0: what a lot cannot absorb is realized, even while other lots still hold cost. It is no dividend and no income.",
+            "example": example("FR", "EUR", vec![
+                trade("record_purchase", "2024-02-01", "10", "100"),
+                call("record_return_of_capital", json!({ "account": "Example", "asset": "ACME", "date": "2024-03-01", "amount": "1200" })),
+            ], "/transaction/realized_pnl", "200"),
+        }),
+        json!({
+            "rules": ["ROC-024"],
+            "topic": "A return of capital in a return",
+            "statement": "A return of capital brings no money into the account and takes none out: the cash it credits stays in the account, so it is part of the period's gain, never a deposit and never a dividend. In the return of one asset's position it is money that left the position, at the cash credited. The example's account starts, like every example's, with 100000 deposited on 2024-01-02.",
+            "example": example("FR", "EUR", vec![
+                trade("record_purchase", "2024-02-01", "10", "100"),
+                call("record_return_of_capital", json!({ "account": "Example", "asset": "ACME", "date": "2024-03-01", "amount": "200" })),
+                call("record_price", json!({ "asset": "ACME", "date": "2024-12-31", "price": "110" })),
+                call("get_performance", json!({ "account": "Example", "year": 2024 })),
+            ], "/yearly/0/since_inception/pct", "0.3"),
+        }),
+        json!({
             "rules": ["INT-023", "PRF-076"],
             "topic": "Interest on cash, and what is earned",
             "statement": "Interest on the account's cash is credited to cash, as its quantity: no deposit is recorded. What the account earns in kind or as interest — free shares, interest — is no money brought in: performance counts it as a gain, never as a contribution.",

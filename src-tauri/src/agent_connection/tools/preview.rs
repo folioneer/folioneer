@@ -11,7 +11,7 @@ use super::{
 };
 
 /// AGT-072 — the calls `preview_recording` previews.
-const PREVIEWED: [&str; 16] = [
+const PREVIEWED: [&str; 17] = [
     "record_purchase",
     "record_sale",
     "record_opening_balance",
@@ -20,6 +20,7 @@ const PREVIEWED: [&str; 16] = [
     "record_withdrawal",
     "record_account_fee",
     "record_dividend",
+    "record_return_of_capital",
     "record_free_shares",
     "record_write_off",
     "record_transfer",
@@ -102,6 +103,8 @@ impl AgentTools {
             (self.preview_account_fee(inner).await?, false)
         } else if tool == "record_dividend" {
             (self.preview_dividend(inner).await?, false)
+        } else if tool == "record_return_of_capital" {
+            (self.preview_return_of_capital(inner).await?, false)
         } else if tool == "record_write_off" {
             (self.preview_write_off(inner).await?, false)
         } else {

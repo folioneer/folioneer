@@ -41,4 +41,6 @@ mod holding_note_tests;
 #[cfg(all(test, any(unix, windows)))]
 mod outdated_price_tests;
 #[cfg(all(test, any(unix, windows)))]
+mod return_of_capital_tests;
+#[cfg(all(test, any(unix, windows)))]
 mod session_end_tests;

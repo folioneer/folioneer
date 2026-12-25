@@ -3,7 +3,7 @@
 
 use jiff::civil::Date;
 
-use crate::context::account::domain::{Account, Transaction, WriteOffReason};
+use crate::context::account::domain::{Account, ReturnOfCapitalTerms, Transaction, WriteOffReason};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 
 /// A purchase or a sale as recording takes it (TRX-027, SEL-012).
@@ -74,6 +74,15 @@ pub enum RecordingOp {
         /// The note.
         note: Option<String>,
     },
+    /// A return of capital of `asset_id` (ROC-020).
+    ReturnOfCapital {
+        /// The asset that paid it back.
+        asset_id: String,
+        /// The asset's currency, which the rate reads the total received against (ROC-010).
+        asset_currency: String,
+        /// Its date, total received, rate and note.
+        terms: ReturnOfCapitalTerms,
+    },
     /// Free shares of `asset_id` received (FSD-022).
     FreeShares {
         /// The distributing asset.
@@ -123,6 +132,7 @@ impl RecordingOp {
             | Self::FreeShares { date, .. }
             | Self::Split { date, .. }
             | Self::WriteOff { date, .. } => *date,
+            Self::ReturnOfCapital { terms, .. } => terms.date,
         }
     }
 
@@ -203,6 +213,13 @@ impl RecordingOp {
                 )?;
                 Ok(account.apply_dividend(tx)?)
             }
+            Self::ReturnOfCapital {
+                asset_id,
+                asset_currency,
+                terms,
+            } => account
+                .record_return_of_capital(asset_id, &asset_currency, terms)
+                .map_err(to_holding_tx_error),
             Self::FreeShares {
                 asset_id,
                 date,
