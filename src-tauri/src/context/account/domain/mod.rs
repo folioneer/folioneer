@@ -20,6 +20,8 @@ mod share_exchange;
 mod split_mark;
 mod transaction;
 mod transaction_date;
+/// The type of a transaction, and why a write-off's quantity left.
+mod transaction_type;
 mod transfer;
 /// What each type of transaction does to the units held.
 mod unit_move;
