@@ -8,7 +8,7 @@ use tokio::sync::watch;
 
 use crate::context::account::AccountService;
 use crate::core::BACKEND;
-use crate::use_cases::transaction::holding_transaction::{AsShown, HoldingTransactionUseCase};
+use crate::use_cases::transaction::correction::{AsShown, CorrectionUseCase};
 use crate::use_cases::transaction::shared::{refusal_from_account, Refusal};
 use crate::use_cases::transaction::transfer::TransferUseCase;
 
@@ -36,11 +36,11 @@ pub enum AnswerRefused {
 }
 
 /// AGT-081 — the owner's answer to a removal request, over the connections and the
-/// recorder: removing the transaction through the deletion of the window, or refusing. The
-/// agent that asked is told what became of it.
+/// correction use case: removing the transaction through the deletion of the window, or
+/// refusing. The agent that asked is told what became of it.
 pub async fn answer_removal(
     connections: &AgentConnections,
-    recorder: &HoldingTransactionUseCase,
+    correction: &CorrectionUseCase,
     request_id: u32,
     remove: bool,
 ) -> Result<(), AnswerRefused> {
@@ -53,7 +53,7 @@ pub async fn answer_removal(
         answered.tell(RemovalAnswer::Refused);
         return Ok(());
     }
-    match recorder
+    match correction
         .remove_typed_by_owner(&transaction, &as_shown(&answered.request.transaction))
         .await
     {
@@ -74,12 +74,12 @@ pub async fn answer_removal(
     }
 }
 
-/// AGT-088 — the owner's answer to a change request, over the connections and the recorder:
-/// changing the transaction through the correction of the window, or refusing. The agent
-/// that asked is told what became of it.
+/// AGT-088 — the owner's answer to a change request, over the connections and the
+/// correction use case: changing the transaction through the correction of the window, or
+/// refusing. The agent that asked is told what became of it.
 pub async fn answer_change(
     connections: &AgentConnections,
-    recorder: &HoldingTransactionUseCase,
+    correction: &CorrectionUseCase,
     request_id: u32,
     change: bool,
 ) -> Result<(), AnswerRefused> {
@@ -92,7 +92,7 @@ pub async fn answer_change(
         answered.tell(ChangeAnswer::Refused);
         return Ok(());
     }
-    match recorder
+    match correction
         .change_typed_by_owner(
             &transaction,
             &as_shown(&answered.request.transaction),

@@ -2,7 +2,7 @@
 //! in, and what it costs in the account's currency.
 //!
 //! Exercises the full stack through the public `folioneer_lib` API — `AccountService`,
-//! `HoldingTransactionUseCase` — over real in-memory SQLite. No mocks (test-rules.md Tier 3).
+//! `CorrectionUseCase` — over real in-memory SQLite. No mocks (test-rules.md Tier 3).
 //! The portfolio is invented data.
 
 #[path = "common/day.rs"]
@@ -22,14 +22,14 @@ use folioneer_lib::context::asset::{
 };
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
 struct Ctx {
     accounts: Arc<AccountService>,
     assets: Arc<AssetService>,
-    recording: HoldingTransactionUseCase,
+    recording: CorrectionUseCase,
     trade: TradeUseCase,
     cash: CashUseCase,
 }
@@ -56,7 +56,7 @@ async fn ctx() -> Ctx {
     ));
     Ctx {
         trade: TradeUseCase::new(accounts.clone(), assets.clone()),
-        recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
+        recording: CorrectionUseCase::new(accounts.clone(), assets.clone()),
         cash: CashUseCase::new(accounts.clone(), assets.clone()),
         accounts,
         assets,

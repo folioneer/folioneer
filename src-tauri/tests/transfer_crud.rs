@@ -25,7 +25,7 @@ use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
 use folioneer_lib::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::transfer::{
@@ -53,7 +53,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 struct Ctx {
     transfer: TransferUseCase,
     deletion: AccountDeletionUseCase,
-    recording: HoldingTransactionUseCase,
+    recording: CorrectionUseCase,
     trade: TradeUseCase,
     income: IncomeUseCase,
     cash: CashUseCase,
@@ -99,7 +99,7 @@ async fn build_ctx() -> Ctx {
             currency_service.clone(),
         ),
         trade: TradeUseCase::new(account_service.clone(), asset_service.clone()),
-        recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        recording: CorrectionUseCase::new(account_service.clone(), asset_service.clone()),
         income: IncomeUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         deletion: AccountDeletionUseCase::new(

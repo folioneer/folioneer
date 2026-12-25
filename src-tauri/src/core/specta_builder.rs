@@ -17,8 +17,8 @@ use crate::{
         },
         problem_report,
         transaction::{
-            self, account_fee, cash, fee_generation, fraction, holding_transaction, income,
-            management_fee, share_exchange, split, trade, transfer, write_off,
+            self, account_fee, cash, correction, fee_generation, fraction, income, management_fee,
+            share_exchange, split, trade, transfer, write_off,
         },
         update_checker,
     },
@@ -146,7 +146,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<delete_asset::DeleteAssetError>()
         .typ::<trade::BuyHoldingDTO>()
         .typ::<trade::SellHoldingDTO>()
-        .typ::<holding_transaction::CorrectTransactionDTO>()
+        .typ::<correction::CorrectTransactionDTO>()
         .typ::<trade::OpenHoldingDTO>()
         .typ::<trade::OpenHoldingError>()
         .typ::<trade::OpenHoldingTask>()
@@ -274,14 +274,14 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             trade::validate_transaction_draft,
             trade::validate_opening_balance_draft,
             split::validate_stock_split_draft,
-            holding_transaction::correct_transaction,
-            holding_transaction::cancel_transaction,
+            correction::correct_transaction,
+            correction::cancel_transaction,
             cash::record_deposit,
             cash::record_withdrawal,
             income::record_dividend,
             split::record_free_shares,
             write_off::record_write_off,
-            write_off::correct_write_off,
+            correction::correct_write_off,
             transfer::record_transfer,
             transfer::correct_transfer,
             transfer::record_cash_transfer,

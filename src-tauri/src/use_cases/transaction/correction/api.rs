@@ -1,8 +1,9 @@
 // Allow unreachable lint as tauri::command and specta::specta macros generate false positives
 #![allow(clippy::unreachable)]
 
-use super::HoldingTransactionUseCase;
-use crate::context::account::{date_entered, AccountError, TransactionView};
+use super::CorrectionUseCase;
+use crate::context::account::{date_entered, AccountError, TransactionView, WriteOffReason};
+use crate::shared::domain::quantity::stored_non_cash_quantity;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
@@ -38,11 +39,30 @@ pub struct CorrectTransactionDTO {
 
 /// Parameters for cancelling an existing transaction.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
 pub struct CancelTransactionDTO {
     /// Account that owns the transaction being cancelled.
     pub account_id: String,
     /// Identifier of the transaction being cancelled.
     pub transaction_id: String,
+}
+
+/// Parameters for correcting a write-off (WOF-030, WOF-058); the asset is fixed.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct CorrectWriteOffDTO {
+    /// Account owning the write-off.
+    pub account_id: String,
+    /// The write-off corrected.
+    pub transaction_id: String,
+    /// Corrected business date (YYYY-MM-DD, WOF-011).
+    pub date: String,
+    /// Corrected quantity (decimal text, strictly positive, WOF-011).
+    pub quantity: String,
+    /// Corrected reason (WOF entity).
+    pub reason: WriteOffReason,
+    /// Corrected note.
+    pub note: Option<String>,
 }
 
 // =============================================================================
@@ -54,7 +74,7 @@ pub struct CancelTransactionDTO {
 #[tauri::command]
 #[specta::specta]
 pub async fn correct_transaction(
-    uc: State<'_, HoldingTransactionUseCase>,
+    uc: State<'_, CorrectionUseCase>,
     dto: CorrectTransactionDTO,
 ) -> Result<TransactionView, AccountError> {
     let quantity = uc
@@ -79,9 +99,28 @@ pub async fn correct_transaction(
 #[tauri::command]
 #[specta::specta]
 pub async fn cancel_transaction(
-    uc: State<'_, HoldingTransactionUseCase>,
+    uc: State<'_, CorrectionUseCase>,
     dto: CancelTransactionDTO,
 ) -> Result<(), AccountError> {
     uc.cancel_transaction(&dto.account_id, &dto.transaction_id)
         .await
+}
+
+/// Corrects a write-off's date, quantity, reason and note, the holding replayed (WOF-030).
+#[tauri::command]
+#[specta::specta]
+pub async fn correct_write_off(
+    uc: State<'_, CorrectionUseCase>,
+    dto: CorrectWriteOffDTO,
+) -> Result<TransactionView, AccountError> {
+    uc.correct_write_off(
+        &dto.account_id,
+        &dto.transaction_id,
+        date_entered(&dto.date)?,
+        stored_non_cash_quantity(&dto.quantity).map_err(AccountError::from)?,
+        dto.reason,
+        dto.note,
+    )
+    .await
+    .map(|transaction| TransactionView::from(&transaction))
 }

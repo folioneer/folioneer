@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, Transaction, TransactionType};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::holding_transaction::TypedTransaction;
+use crate::use_cases::transaction::correction::TypedTransaction;
 use crate::use_cases::transaction::transfer::{
     AskedReplacement, CashReplacement, Replacement, ReplacementError, MOST_DAYS_APART,
     RATE_TOLERANCE_PERCENT,
@@ -46,7 +46,7 @@ impl AgentTools {
         let mut typed = Vec::with_capacity(ids.len());
         for id in &ids {
             typed.push(
-                self.recorder
+                self.correction
                     .typed_by_owner(id)
                     .await
                     .map_err(|refusal| Refusal {
@@ -104,7 +104,7 @@ impl AgentTools {
         let mut recorded = Vec::with_capacity(ids.len());
         for id in &ids {
             recorded.push(
-                self.recorder
+                self.correction
                     .recorded_by_an_agent(id)
                     .await
                     .map_err(|refusal| Refusal {

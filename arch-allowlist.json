@@ -31,12 +31,12 @@
     "src-tauri/src/use_cases/files/data_export/format.rs": 1,
     "src-tauri/src/use_cases/files/data_export/orchestrator.rs": 1,
     "src-tauri/src/use_cases/market_data/asset_price_fetch/dispatcher.rs": 1,
+    "src-tauri/src/use_cases/market_data/named_price/orchestrator.rs": 1,
     "src-tauri/src/use_cases/market_data/price_freshness/orchestrator.rs": 1,
     "src-tauri/src/use_cases/market_data/scheduled_fetch/repository.rs": 4,
     "src-tauri/src/use_cases/market_data/shared/price_movement.rs": 1,
     "src-tauri/src/use_cases/portfolio/account_details/unrecorded_split.rs": 1,
     "src-tauri/src/use_cases/shared/performance.rs": 1,
-    "src-tauri/src/use_cases/transaction/holding_transaction/named_listing.rs": 1,
     "src-tauri/src/use_cases/transaction/shared/fraction_part.rs": 1,
     "src-tauri/src/use_cases/transaction/split/orchestrator.rs": 1,
     "src-tauri/src/use_cases/transaction/trade/orchestrator/draft.rs": 1,
@@ -60,7 +60,7 @@
     "src-tauri/src/use_cases/shared/performance_periods.rs": 2,
     "src-tauri/src/use_cases/shared/valuation.rs": 1,
     "src-tauri/src/use_cases/shared/valuation/position.rs": 2,
-    "src-tauri/src/use_cases/transaction/holding_transaction/orchestrator.rs": 1,
+    "src-tauri/src/use_cases/transaction/correction/orchestrator.rs": 1,
     "src-tauri/src/use_cases/transaction/split/orchestrator.rs": 2,
     "src-tauri/src/use_cases/transaction/trade/orchestrator.rs": 2
   }

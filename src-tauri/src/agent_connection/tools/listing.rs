@@ -7,7 +7,7 @@ impl AgentTools {
     /// AGT-076 — the lots of the account named's holding of the asset named.
     pub(super) async fn list_lots(&self, arguments: &Value) -> Result<Value, Refusal> {
         let read = self
-            .recorder
+            .listing
             .lots_named(text(arguments, "account")?, text(arguments, "asset")?)
             .await
             .map_err(Refusal::from)?;
@@ -44,7 +44,7 @@ impl AgentTools {
             page: page(arguments)?,
         };
         let listed = self
-            .recorder
+            .listing
             .list_named(asked)
             .await
             .map_err(Refusal::from)?;

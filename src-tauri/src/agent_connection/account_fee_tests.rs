@@ -69,7 +69,7 @@ async fn agt_087_an_agent_reads_a_fee_and_asks_to_change_its_amount() {
     };
     let request = change_waiting(&bench.connections).await;
     assert_eq!(request.becomes.amount, 48 * M);
-    answer_change(&bench.connections, &bench.recorder, request.id, true)
+    answer_change(&bench.connections, &bench.correction, request.id, true)
         .await
         .expect("changed");
     asked.await.expect("asked").expect("changed");

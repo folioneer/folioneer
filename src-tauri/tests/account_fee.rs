@@ -21,7 +21,7 @@ use folioneer_lib::use_cases::portfolio::account_details::{
 use folioneer_lib::use_cases::shared::performance::PerformancePeriod;
 use folioneer_lib::use_cases::transaction::account_fee::AccountFeeUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use jiff::civil::Date;
 use std::sync::Arc;
@@ -37,7 +37,7 @@ fn day(text: &str) -> Date {
 struct Ctx {
     services: AppContainer,
     accounts: Arc<AccountService>,
-    recording: HoldingTransactionUseCase,
+    recording: CorrectionUseCase,
     trade: TradeUseCase,
     cash: CashUseCase,
     fees: AccountFeeUseCase,
@@ -78,7 +78,7 @@ async fn broker_in(currency: &str, cash: i64) -> Ctx {
         .id;
     let ctx = Ctx {
         trade: TradeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
-        recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        recording: CorrectionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         cash: CashUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         fees: AccountFeeUseCase::new(Arc::clone(&accounts), assets),
         accounts,

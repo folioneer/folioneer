@@ -4,7 +4,7 @@ use crate::agent_connection::requests::{
     TransactionShown, MAX_REQUESTS,
 };
 use crate::shared::domain::iso_date::day;
-use crate::use_cases::transaction::holding_transaction::CorrectionFields;
+use crate::use_cases::transaction::correction::CorrectionFields;
 use std::time::Duration;
 use tokio::sync::oneshot;
 

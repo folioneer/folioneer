@@ -64,7 +64,7 @@ impl AgentTools {
         }
         if tool == "record_price" {
             let previewed = self
-                .recorder
+                .prices
                 .preview_price_named(price_of(inner)?, today())
                 .await
                 .map_err(Refusal::from)?;
@@ -89,7 +89,7 @@ impl AgentTools {
                     .await;
             }
             let previewed = self
-                .recorder
+                .correction
                 .preview_correction_by_agent(&transaction_id, change, reason)
                 .await
                 .map_err(Refusal::from)?;

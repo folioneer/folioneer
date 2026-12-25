@@ -23,8 +23,8 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::fraction::FractionUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
@@ -58,7 +58,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     exchange: ShareExchangeUseCase,
-    recording: HoldingTransactionUseCase,
+    recording: CorrectionUseCase,
     fractions: FractionUseCase,
     trade: TradeUseCase,
     income: IncomeUseCase,
@@ -98,7 +98,7 @@ async fn build_ctx() -> Ctx {
             currency_service,
         ),
         trade: TradeUseCase::new(account_service.clone(), asset_service.clone()),
-        recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        recording: CorrectionUseCase::new(account_service.clone(), asset_service.clone()),
         fractions: FractionUseCase::new(account_service.clone(), asset_service.clone()),
         income: IncomeUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),

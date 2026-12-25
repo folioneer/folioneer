@@ -37,7 +37,7 @@ use folioneer_lib::use_cases::files::csv_import::{
     RowStatus,
 };
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::io::Write;
 use std::sync::Arc;
@@ -51,7 +51,7 @@ struct Ctx {
     import: CsvImportUseCase,
     mappers: Arc<AccountImportService>,
     mappers_dir: tempfile::TempDir,
-    recording: HoldingTransactionUseCase,
+    recording: CorrectionUseCase,
     trade: TradeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
@@ -110,7 +110,7 @@ async fn build_ctx() -> Ctx {
         profiles,
         mappers_dir,
         trade: TradeUseCase::new(account_service.clone(), asset_service.clone()),
-        recording: HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone()),
+        recording: CorrectionUseCase::new(account_service.clone(), asset_service.clone()),
         cash: CashUseCase::new(account_service.clone(), asset_service.clone()),
         account_service,
         asset_service,

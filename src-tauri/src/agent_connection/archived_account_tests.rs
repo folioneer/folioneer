@@ -403,7 +403,7 @@ async fn agt_s25_what_a_session_recorded_in_an_account_archived_since() {
     bench.accounts.archive(&old).await.expect("archived");
 
     let removal = bench
-        .recorder
+        .correction
         .remove_recorded_in_session(&granted.key)
         .await
         .expect("removed");

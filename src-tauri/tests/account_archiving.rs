@@ -32,10 +32,10 @@ use folioneer_lib::use_cases::shared::performance::{
     AccountPerformanceResponse, PerformancePeriod,
 };
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
 use folioneer_lib::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
 use folioneer_lib::use_cases::transaction::fraction::FractionUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use folioneer_lib::use_cases::transaction::share_exchange::{
@@ -62,7 +62,7 @@ fn units(v: i64) -> i64 {
 struct Ctx {
     services: AppContainer,
     accounts: Arc<AccountService>,
-    recording: HoldingTransactionUseCase,
+    recording: CorrectionUseCase,
     fractions: FractionUseCase,
     splits: SplitUseCase,
     trade: TradeUseCase,
@@ -110,7 +110,7 @@ async fn ctx() -> Ctx {
         .id;
     Ctx {
         trade: TradeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
-        recording: HoldingTransactionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
+        recording: CorrectionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         fractions: FractionUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         splits: SplitUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
         income: IncomeUseCase::new(Arc::clone(&accounts), Arc::clone(&assets)),
@@ -732,7 +732,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "write-off correction",
-            said!(ctx.write_off.correct_write_off(
+            said!(ctx.recording.correct_write_off(
                 &old,
                 &bought,
                 never(),

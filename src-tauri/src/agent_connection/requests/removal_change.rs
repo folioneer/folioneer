@@ -8,7 +8,7 @@ use tokio::sync::oneshot;
 use super::{RequestWithdrawal, ShownValue, TransactionShown, Waiting};
 use crate::agent_connection::sessions::{AgentConnections, Granted, State};
 use crate::context::account::Transaction;
-use crate::use_cases::transaction::holding_transaction::CorrectionFields;
+use crate::use_cases::transaction::correction::CorrectionFields;
 
 /// An agent asking the owner to remove a transaction the owner typed (AGT-080).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]

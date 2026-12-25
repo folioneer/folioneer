@@ -23,10 +23,15 @@ impl AgentTools {
                 Arc::clone(&asset_service),
                 transactions,
             )),
-            recorder: Arc::new(HoldingTransactionUseCase::new(
+            correction: Arc::new(CorrectionUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),
+            listing: Arc::new(ListingUseCase::new(
+                Arc::clone(&account_service),
+                Arc::clone(&asset_service),
+            )),
+            prices: Arc::new(NamedPriceUseCase::new(Arc::clone(&asset_service))),
             fraction: Arc::new(FractionUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

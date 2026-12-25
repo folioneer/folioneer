@@ -9,6 +9,8 @@ mod draft_error;
 mod ensure_cash_asset;
 /// The rate a transaction is recorded at (TRX-014, TRX-015).
 mod exchange_rate;
+/// Every figure as decimal text, and a figure read from it (AGT-014, CLI-021).
+mod figures_as_text;
 /// The fraction sent with a split, free shares or a share exchange (FRA-024), read by
 /// `split` and `share_exchange`.
 pub mod fraction_part;
@@ -31,11 +33,14 @@ pub use cash_line::{ensure_account, ensure_cash_for, seed_cash_for};
 pub use draft_error::{TransactionDraftError, TransactionDraftTask};
 pub use ensure_cash_asset::ensure_cash_asset;
 pub(crate) use exchange_rate::{corrected_exchange_rate, exchange_rate_for, opening_exchange_rate};
+pub use figures_as_text::{decimal, decimal_to_micro, figures_as_text, WHOLE_NUMBERS};
 pub(crate) use held_asset::{ensure_held_asset, HeldAsset};
 pub(crate) use holding::holds;
 pub use recorded::Recorded;
 pub(crate) use refusal::not_recorded;
-pub use refusal::{code_of, refusal_from_account, refusal_from_lookup, Refusal};
+pub use refusal::{
+    code_of, refusal_from_account, refusal_from_asset, refusal_from_lookup, Refusal,
+};
 pub(crate) use sellable_asset::ensure_sellable;
 pub use split_size::SplitSize;
 pub(crate) use split_size::{rounded, MICRO_WIDE};

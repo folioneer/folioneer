@@ -23,7 +23,7 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
@@ -46,7 +46,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 }
 
 struct Ctx {
-    use_case: HoldingTransactionUseCase,
+    use_case: CorrectionUseCase,
     trade: TradeUseCase,
     income: IncomeUseCase,
     cash: CashUseCase,
@@ -80,7 +80,7 @@ async fn build_ctx() -> Ctx {
         Box::new(SqliteCurrencyPairRepository::new(pool.clone())),
         Box::new(SqliteCurrencyRateRepository::new(pool.clone())),
     ));
-    let use_case = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let use_case = CorrectionUseCase::new(account_service.clone(), asset_service.clone());
     let trade = TradeUseCase::new(account_service.clone(), asset_service.clone());
     let income = IncomeUseCase::new(account_service.clone(), asset_service.clone());
     let cash = CashUseCase::new(account_service.clone(), asset_service.clone());

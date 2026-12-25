@@ -1,29 +1,24 @@
 //! Reading by what a person named, and writing nothing. The transactions of the account
 //! named (AGT-070): the rows a filter keeps of the account journal the window reads
 //! (TXL-060), oldest first and one page at a time, each with the reference of its asset and
-//! the mark of the agent session that recorded it. The price of the asset named at a date
-//! (AGT-071), and its prices over a period, one page at a time (AGT-075). The lots of the
-//! holding named (AGT-076).
+//! the mark of the agent session that recorded it. The lots of the holding named (AGT-076).
 
-use crate::shared::domain::iso_date::iso_text;
 use crate::shared::domain::iso_date::stored_date;
 use jiff::civil::Date;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::context::account::{
-    AgentRecording, HoldingLots, JournalFilter, TransactionType, TransactionView,
+    AccountService, AgentRecording, HoldingLots, JournalFilter, TransactionType, TransactionView,
 };
-use crate::context::asset::{Asset, AssetPrice};
+use crate::context::asset::AssetServiceContract;
 use crate::core::BACKEND;
 
-use super::orchestrator::HoldingTransactionUseCase;
+use crate::use_cases::shared::name_lookup::{find_account_by_name, find_asset_by_name};
 use crate::use_cases::transaction::shared::{refusal_from_lookup, Refusal};
 
 /// AGT-070 — how many transactions one page of a listing holds.
 pub const TRANSACTIONS_PER_PAGE: usize = 100;
-
-/// AGT-075 — how many prices one page of a price history holds.
-pub const PRICES_PER_PAGE: usize = 100;
 
 /// Who recorded the transactions a listing keeps.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,33 +78,6 @@ pub struct ListedTransactions {
     pub transactions: Vec<ListedTransaction>,
 }
 
-/// The price of an asset at a date, as read (AGT-071).
-#[derive(Debug, Clone)]
-pub struct PriceRead {
-    /// The asset named.
-    pub asset: Asset,
-    /// The date the price was asked for.
-    pub date: Date,
-    /// The price on that date or the closest earlier one; `None` when the asset has no
-    /// price up to that date.
-    pub price: Option<AssetPrice>,
-}
-
-/// One page of an asset's prices over a period (AGT-075).
-#[derive(Debug, Clone)]
-pub struct ListedPrices {
-    /// The asset named.
-    pub asset: Asset,
-    /// How many prices the dates keep, over every page.
-    pub total: usize,
-    /// The page given, from 1.
-    pub page: usize,
-    /// How many pages the kept prices make.
-    pub pages: usize,
-    /// The prices of the page, oldest first.
-    pub prices: Vec<AssetPrice>,
-}
-
 /// AGT-076 — the lots of the holding named, with the names it was asked by.
 #[derive(Debug, Clone)]
 pub struct NamedLots {
@@ -121,16 +89,31 @@ pub struct NamedLots {
     pub lots: HoldingLots,
 }
 
-impl HoldingTransactionUseCase {
+/// Lists the transactions and the lots of what a person named.
+pub struct ListingUseCase {
+    account_service: Arc<AccountService>,
+    asset_service: Arc<dyn AssetServiceContract>,
+}
+
+impl ListingUseCase {
+    /// Creates a new ListingUseCase.
+    pub fn new(
+        account_service: Arc<AccountService>,
+        asset_service: Arc<dyn AssetServiceContract>,
+    ) -> Self {
+        Self {
+            account_service,
+            asset_service,
+        }
+    }
+
     /// AGT-076 — the lots of the account named's holding of the asset named (CBM-034),
     /// refused as a listing refuses a name it cannot read (AGT-070).
     pub async fn lots_named(&self, account: &str, asset: &str) -> Result<NamedLots, Refusal> {
-        let account = self
-            .find_account_by_name(account)
+        let account = find_account_by_name(&self.account_service, account)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
-        let asset = self
-            .find_asset_by_name(asset)
+        let asset = find_asset_by_name(&*self.asset_service, asset)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
         let lots = self
@@ -156,14 +139,13 @@ impl HoldingTransactionUseCase {
     ) -> Result<ListedTransactions, Refusal> {
         let from = bound(asked.from.as_deref(), "from")?;
         let to = bound(asked.to.as_deref(), "to")?;
-        let account = self
-            .find_account_by_name(&asked.account)
+        let account = find_account_by_name(&self.account_service, &asked.account)
             .await
             .map_err(|error| refusal_from_lookup(&error))?;
         let asset_id = match &asked.asset {
             None => None,
             Some(typed) => Some(
-                self.find_asset_by_name(typed)
+                find_asset_by_name(&*self.asset_service, typed)
                     .await
                     .map_err(|error| refusal_from_lookup(&error))?
                     .id,
@@ -228,89 +210,6 @@ impl HoldingTransactionUseCase {
                 .into_iter()
                 .skip((page - 1).saturating_mul(TRANSACTIONS_PER_PAGE))
                 .take(TRANSACTIONS_PER_PAGE)
-                .collect(),
-        })
-    }
-
-    /// AGT-106 — the one asset `typed` names, as a recording names it (AGT-044), refused as a
-    /// read refuses a name.
-    pub async fn asset_named(&self, typed: &str) -> Result<Asset, Refusal> {
-        self.find_asset_by_name(typed)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))
-    }
-
-    /// AGT-071 — the price the asset named has on `date`, today when none is given, or the
-    /// closest earlier one. A date in the future is refused: no price is of it yet.
-    pub async fn price_named(
-        &self,
-        asset: &str,
-        date: Option<&str>,
-        today: Date,
-    ) -> Result<PriceRead, Refusal> {
-        let date = bound(date, "date")?.unwrap_or(today);
-        if date > today {
-            return Err(Refusal {
-                code: "InvalidDate".to_string(),
-                message: "date is in the future".to_string(),
-            });
-        }
-        let asset = self
-            .find_asset_by_name(asset)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let price = self
-            .asset_service
-            .price_as_of(&asset.id, &iso_text(date))
-            .await
-            .map_err(|error| {
-                tracing::error!(target: BACKEND, err = ?error, "price_named: the prices could not be read");
-                unreadable()
-            })?;
-        Ok(PriceRead { asset, date, price })
-    }
-
-    /// AGT-075 — the prices of the asset named whose dates `from` and `to` keep, both
-    /// included, oldest first: the page asked for, with how many there are in all.
-    pub async fn prices_listed(
-        &self,
-        asset: &str,
-        from: Option<&str>,
-        to: Option<&str>,
-        page: usize,
-    ) -> Result<ListedPrices, Refusal> {
-        let from = bound(from, "from")?.map(iso_text);
-        let to = bound(to, "to")?.map(iso_text);
-        let asset = self
-            .find_asset_by_name(asset)
-            .await
-            .map_err(|error| refusal_from_lookup(&error))?;
-        let mut kept: Vec<AssetPrice> = self
-            .asset_service
-            .get_asset_prices(&asset.id)
-            .await
-            .map_err(|error| {
-                tracing::error!(target: BACKEND, err = ?error, "prices_listed: the prices could not be read");
-                unreadable()
-            })?
-            .into_iter()
-            .filter(|price| {
-                from.as_deref().is_none_or(|from| price.date.as_str() >= from)
-                    && to.as_deref().is_none_or(|to| price.date.as_str() <= to)
-            })
-            .collect();
-        kept.sort_by(|a, b| a.date.cmp(&b.date));
-        let total = kept.len();
-        let page = page.max(1);
-        Ok(ListedPrices {
-            asset,
-            total,
-            page,
-            pages: total.div_ceil(PRICES_PER_PAGE),
-            prices: kept
-                .into_iter()
-                .skip((page - 1).saturating_mul(PRICES_PER_PAGE))
-                .take(PRICES_PER_PAGE)
                 .collect(),
         })
     }

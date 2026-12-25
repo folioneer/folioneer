@@ -22,7 +22,7 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::split::{FreeSharesError, FreeSharesTask, SplitUseCase};
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
@@ -46,7 +46,7 @@ async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
 
 struct Ctx {
     use_case: SplitUseCase,
-    recording: HoldingTransactionUseCase,
+    recording: CorrectionUseCase,
     trade: TradeUseCase,
     cash: CashUseCase,
     account_service: Arc<AccountService>,
@@ -75,7 +75,7 @@ async fn build_ctx() -> Ctx {
     );
 
     let use_case = SplitUseCase::new(account_service.clone(), asset_service.clone());
-    let recording = HoldingTransactionUseCase::new(account_service.clone(), asset_service.clone());
+    let recording = CorrectionUseCase::new(account_service.clone(), asset_service.clone());
 
     let trade = TradeUseCase::new(account_service.clone(), asset_service.clone());
 

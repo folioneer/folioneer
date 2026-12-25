@@ -36,8 +36,8 @@ use folioneer_lib::use_cases::portfolio::account_creation::AccountCreationUseCas
 use folioneer_lib::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use folioneer_lib::use_cases::portfolio::profile_move::{ProfileMoveError, ProfileMoveUseCase};
 use folioneer_lib::use_cases::portfolio::profile_overview::ProfileOverviewUseCase;
+use folioneer_lib::use_cases::shared::name_lookup::find_account_by_name;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, TransferError, TransferFigures, TransferUseCase,
@@ -57,7 +57,6 @@ struct Ctx {
     profiles: Arc<ProfileService>,
     moving: ProfileMoveUseCase,
     assets: Arc<AssetService>,
-    recording: HoldingTransactionUseCase,
     trade: TradeUseCase,
     cash: CashUseCase,
     transfer: TransferUseCase,
@@ -108,7 +107,6 @@ async fn ctx() -> Ctx {
         profiles: profiles.clone(),
         moving: ProfileMoveUseCase::new(profiles, accounts.clone()),
         trade: TradeUseCase::new(accounts.clone(), assets.clone()),
-        recording: HoldingTransactionUseCase::new(accounts.clone(), assets.clone()),
         cash: CashUseCase::new(accounts.clone(), assets.clone()),
         transfer: TransferUseCase::new(accounts.clone(), assets.clone(), currencies.clone()),
         currencies,
@@ -536,9 +534,7 @@ async fn pfl_051_lists_and_lookups_read_the_profile_in_use() {
         .map(|a| a.id)
         .collect();
     assert_eq!(listed, std::slice::from_ref(&theirs));
-    let found = ctx
-        .recording
-        .find_account_by_name("pea")
+    let found = find_account_by_name(&ctx.accounts, "pea")
         .await
         .expect("found in the profile in use");
     assert_eq!(found.id, theirs);
@@ -825,7 +821,7 @@ async fn agt_100_scoped_work_reads_its_profile_not_the_windows() {
             .into_iter()
             .map(|a| a.id)
             .collect();
-        let found = ctx.recording.find_account_by_name("PEA").await.is_ok();
+        let found = find_account_by_name(&ctx.accounts, "PEA").await.is_ok();
         let created = ctx
             .creation
             .create_with_method(
