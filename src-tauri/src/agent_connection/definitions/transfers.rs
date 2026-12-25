@@ -33,7 +33,7 @@ pub(super) fn record_cash_transfer() -> ToolDefinition {
         name: "record_cash_transfer",
         title: "Record a cash transfer",
         only_reads: false,
-        description: "Record cash moved from one account of the portfolio to another: the amount leaves the sending account's cash and reaches the receiving one's, converted at the rate between their currencies. It is no money brought into the portfolio or taken out of it: record it rather than a withdrawal and a deposit. A bank's fee is a withdrawal of its own. Its two sides are marked as recorded by this agent; correct_recording and cancel_recording on either change or remove both.",
+        description: "Record cash moved from one account of the portfolio to another: the amount leaves the sending account's cash and reaches the receiving one's, converted at the rate between their currencies. It is no money brought into the portfolio or taken out of it: record it rather than a withdrawal and a deposit. A bank's fee is an Account Fee of its own: record it with record_account_fee, in the account it was taken from. When less arrives than was sent, give as amount what arrived, in the sending account's currency, and record what is missing as an Account Fee of the sending account. Its two sides are marked as recorded by this agent; correct_recording and cancel_recording on either change or remove both.",
         input_schema: json!({
             "type": "object",
             "properties": {

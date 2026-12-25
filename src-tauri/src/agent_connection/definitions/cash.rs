@@ -25,7 +25,7 @@ pub(super) fn record_account_fee() -> ToolDefinition {
     cash_definition(
         "record_account_fee",
         "Record an account fee",
-        "Record a charge the bank took from an account's cash for the account itself — custody, account keeping, a platform, an inactivity: it counts as a cost and not as money taken out, so record it rather than a withdrawal. The account must hold that cash on the date. A trade's own fees go with the trade, and a fee taken in shares is record_management_fee. The recording follows the application's rules and is marked as recorded by this agent.",
+        "Record a charge the bank took from an account's cash for the account itself — custody, account keeping, a platform, an inactivity — or for moving its cash to another account: it counts as a cost and not as money taken out, so record it rather than a withdrawal. The account must hold that cash on the date. A trade's own fees go with the trade, and a fee taken in shares is record_management_fee. The recording follows the application's rules and is marked as recorded by this agent.",
     )
 }
 

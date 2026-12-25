@@ -1957,6 +1957,72 @@ async fn trf_075a_an_account_removed_leaves_the_other_side() {
     assert_eq!(cash(&ctx, &to).await, micro(10_000));
 }
 
+/// The row of March or April 2024 in the performance of `account`, or of the portfolio.
+async fn month_of(
+    ctx: &Ctx,
+    account: Option<&str>,
+    month: u8,
+) -> folioneer_lib::use_cases::shared::performance::PerformancePeriod {
+    GlobalPerformanceUseCase::new(
+        ctx.account_service.clone(),
+        ctx.asset_service.clone(),
+        ctx.currency_service.clone(),
+    )
+    .get_global_performance(account, None)
+    .await
+    .unwrap()
+    .monthly
+    .into_iter()
+    .find(|row| row.year == 2024 && row.month == Some(month))
+    .expect("the month's row")
+}
+
+// TRF-S1 (TRF-070, TRF-072, TRF-076B, AFE-020, AFE-050) — the bank charges the transfer: the
+// fee is an Account Fee of the sending account, a cost of the portfolio and no money taken out.
+#[tokio::test]
+async fn trf_s1_the_banks_fee_on_a_cash_transfer_is_a_cost_and_no_money_taken_out() {
+    let ctx = build_ctx().await;
+    let (bank, broker) = cash_accounts(&ctx, "EUR").await;
+
+    ctx.transfer
+        .record_cash_transfer(&bank, &broker, cash_entry("2024-03-11", micro(1_000), None))
+        .await
+        .unwrap();
+    ctx.account_service
+        .record_account_fee(&bank, day("2024-03-11"), micro(3), None)
+        .await
+        .unwrap();
+
+    assert_eq!(cash(&ctx, &bank).await, micro(10_000 - 1_003));
+    assert_eq!(cash(&ctx, &broker).await, micro(10_000 + 1_000));
+    let march = month_of(&ctx, None, 3).await;
+    assert_eq!(march.pnl, -micro(3));
+    assert_eq!((march.cash_flow, march.asset_flow), (0, 0));
+}
+
+// TRF-S2 (TRF-070, TRF-072, AFE-020, AFE-050) — less arrives than was sent: the transfer is
+// recorded at what arrived, and what was kept on the way is an Account Fee of the sending
+// account, a cost of its month.
+#[tokio::test]
+async fn trf_s2_what_a_cash_transfer_lost_on_the_way_is_a_cost_of_the_sending_account() {
+    let ctx = build_ctx().await;
+    let (bank, broker) = cash_accounts(&ctx, "EUR").await;
+
+    ctx.transfer
+        .record_cash_transfer(&bank, &broker, cash_entry("2024-04-08", micro(997), None))
+        .await
+        .unwrap();
+    ctx.account_service
+        .record_account_fee(&bank, day("2024-04-08"), micro(3), None)
+        .await
+        .unwrap();
+
+    assert_eq!(cash(&ctx, &bank).await, micro(10_000 - 1_000));
+    assert_eq!(cash(&ctx, &broker).await, micro(10_000 + 997));
+    let april = month_of(&ctx, Some(&bank), 4).await;
+    assert_eq!(april.pnl, -micro(3));
+}
+
 // TRF-077 — a cash transfer is read as a transfer: its accounts, the sending side's Cash
 // Asset, the cash sent — its quantity and its cost —, the cash received, its date, rate and
 // note; in the journals each side names the other account and moves its cash (TXL-060).
