@@ -24,10 +24,10 @@ pub enum FetchTrigger {
 mod tests {
     use super::*;
 
-    // PMV-015 — the wire deserialization shape matches the contract's bare
+    // PMV-015 — the wire deserialization shape is the bare
     // string variants ("Launch" | "Manual"), not a tagged object.
     #[test]
-    fn deserializes_from_the_contract_string_variants() {
+    fn pmv_015_deserializes_from_the_bare_string_variants() {
         let launch: FetchTrigger = serde_json::from_value(serde_json::json!("Launch")).unwrap();
         let manual: FetchTrigger = serde_json::from_value(serde_json::json!("Manual")).unwrap();
         assert_eq!(launch, FetchTrigger::Launch);

@@ -2,8 +2,6 @@
  * E2E tests — Unupdated-Price Manual Fill (MKT-170–179)
  *
  * Spec:     docs/spec/market-price.md (MKT-170–179)
- * Contract: docs/contracts/asset-contract.md § "Asset Price Fetch Tasks",
- *           § "Asset Prices", § UnpricedAsset
  *
  * Spec rules exercised by this file:
  *   MKT-170/171 — completion signal carries the unpriced list

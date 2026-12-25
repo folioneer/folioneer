@@ -302,7 +302,7 @@ async fn fetch_all_with_launch_trigger_publishes_no_price_movement_report() {
 /// PMV-010 — an Account refresh never reports movement, whatever its outcome.
 /// It shares the dispatcher with the Global refresh, so this is the limb that
 /// would silently start reporting if the trigger ever stopped gating it. Also
-/// closes the contract's "absent on every account-scoped fetch" clause.
+/// shows it absent on an account-scoped fetch.
 #[tokio::test]
 async fn fetch_for_account_publishes_no_price_movement_report() {
     let ctx = build_ctx().await;

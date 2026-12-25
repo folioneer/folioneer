@@ -2,9 +2,6 @@
  * E2E tests — Price Movement (PMV)
  *
  * Spec:     docs/spec/price-movement.md (PMV-010–061)
- * Contract: docs/contracts/asset-contract.md § "Asset Price Fetch Tasks",
- *           § Shared Types PriceMovementReport / PriceMovementRow,
- *           § Events AssetPriceFetchCompleted
  *
  * Spec rules exercised by this file:
  *   PMV-010/015 — a Global refresh (trigger="Manual") is the only fetch path

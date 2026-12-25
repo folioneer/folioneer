@@ -1,7 +1,6 @@
 /**
  * E2E tests — Account management (CRUD)
  *
- * Contract: docs/contracts/account-contract.md
  * Spec rules covered:
  *   ACC-016 — create account → appears in account list
  *   ACC-017 — edit account name → list reflects update

@@ -4,7 +4,7 @@ import { dividendDraftMessage, dividendErrorToI18n, interestErrorToI18n } from "
 
 // ---------------------------------------------------------------------------
 // dividendErrorToI18n — F27 presenter for record_dividend error surface (DIV)
-// Reachable codes per contract: AccountNotFound, DatabaseError (AccountError);
+// Reachable codes: AccountNotFound, DatabaseError (AccountError);
 // AssetNotFound, AssetNotHeld, DividendOnCashAsset (DividendTask);
 // AmountNotPositive, ExchangeRateNotPositive, DateInFuture, DateTooOld, InvalidDate,
 // TotalAmountNotPositive, QuantityOutOfRange, AmountOutOfRange (AccountError). Unknown codes

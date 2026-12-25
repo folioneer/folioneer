@@ -96,8 +96,6 @@ The pieces only this repository has: the tools of its build.
   last ten kept. Never: replaces the log of an earlier run.
 - `scripts/verdict.sh` — runs a command, keeps its output in a log and prints its
   verdict in one line. Never: reads the verdict from the output instead of the exit code.
-- `scripts/contract-check.py` — reports where a contract and the generated bindings
-  differ. Never: edits either.
 - `scripts/licence-check.py` — refuses a shipped dependency under a licence outside
   `licence-allowlist.json`. Never: extends the allowlist.
 - `scripts/publish-release.sh` — the owner publishes the newest draft release, after

@@ -2,7 +2,6 @@
  * E2E tests — Problem report (REP)
  *
  * Spec:     docs/spec/problem-report.md
- * Contract: docs/contracts/problem-report-contract.md
  *
  * Spec rules covered by this file:
  *   REP-S1  — after a refused withdrawal, the report says what was done and why it was refused,

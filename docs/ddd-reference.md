@@ -292,6 +292,6 @@ pub enum ProcessOrderError {
 }
 ```
 
-At the wire, `ProcessOrderError` serializes as `{ code: "...", ...payload }` — wrappers disappear, every variant is reachable as a flat `code` discriminator. The UI narrows on `code` (see [`error-model.md`](error-model.md) § Frontend handling). Use-case composite types are an upper bound on per-command reachable codes; the contract narrows further to what's actually returnable.
+At the wire, `ProcessOrderError` serializes as `{ code: "...", ...payload }` — wrappers disappear, every variant is reachable as a flat `code` discriminator. The UI narrows on `code` (see [`error-model.md`](error-model.md) § Frontend handling). Use-case composite types are an upper bound on per-command reachable codes.
 
 Bare unit variants directly on the `untagged` composite would serialize to `null` (serde has no content to emit) and collapse together on the wire — that's why use-case guards live inside a `#[serde(tag = "code")]` sub-enum rather than as direct composite variants. See [`error-model.md`](error-model.md) § Anti-patterns.

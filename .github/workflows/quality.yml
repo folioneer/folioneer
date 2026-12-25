@@ -64,10 +64,8 @@ jobs:
           fi
       # The shared jobs below skip a pull request that changes only documents: the checks
       # that read documents run here, on every pull request.
-      - name: Assert each rule has one home and each contract matches the bindings
-        run: |
-          python3 scripts/rule-homes.py
-          python3 scripts/contract-check.py
+      - name: Assert each rule has one home
+        run: python3 scripts/rule-homes.py
       - uses: phileggel/tauri-ci/actions/setup-node@d4e24aee4aa2877db7b14c2e4fec1143846d6241 # v0.7.1
       - name: Assert the documents are formatted
         # The command of scripts/check.py.

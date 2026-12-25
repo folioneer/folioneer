@@ -58,8 +58,8 @@ export function assetPriceMutationErrorToI18n(err: AssetError): I18nMessage {
 
 /**
  * F27 — Maps the AssetError variants reachable by the typed-by-hand toggle
- * toggle commands (MKT-156) to an i18n key. The reachable codes per the asset
- * contract are `AssetNotFound`, `CashAssetNotEditable`, `DatabaseError`; other
+ * commands (MKT-156) to an i18n key. The reachable codes
+ * are `AssetNotFound`, `CashAssetNotEditable`, `DatabaseError`; other
  * `AssetError` variants cannot be produced by `block_asset_price_refresh` /
  * `unblock_asset_price_refresh` so they map to a generic key.
  */

@@ -2,7 +2,6 @@
  * E2E tests — Stock Split recording flow (SPL)
  *
  * Spec:     docs/spec/stock-split.md
- * Contract: docs/contracts/account-contract.md § record_split
  *
  * Spec rules covered by this file:
  *   SPL-061 — "Split" holding-row action opens the split modal (ratio pair, date)

@@ -12,7 +12,7 @@ The authoritative dictionary of domain terms for this project.
 - The AI agent MUST NOT invent or assume domain terms — propose and wait for confirmation.
 - Terms marked `proposed` await the user's validation; `confirmed` terms are validated.
 - Once confirmed, the term MUST be used consistently everywhere (code, comments, specs, logs).
-- An entry is a business noun: a thing, a state or an event of the user's world, which the code, its methods and the contracts derive their names from (owner, 2026-12-06).
+- An entry is a business noun: a thing, a state or an event of the user's world, which the code and its methods derive their names from (owner, 2026-12-06).
 - Not an entry: a method, command, operation or event name of the code, built from confirmed terms; a plain combination of confirmed terms; a sentence or a word a screen shows, which belongs to its mocks and the locale files — a translation key may derive from a term (owner, 2026-11-29, 2026-12-06).
 - An agent proposes an entry only for a new business noun.
 

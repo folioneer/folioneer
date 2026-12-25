@@ -10,8 +10,6 @@ Reference for handling errors in this codebase. Directive, not historical. Conce
 
 **One composite per use case (`{UseCase}Error`).** Wraps the BC enums the use case touches via `#[from]`, plus a `{UseCase}Task` sub-enum (`#[serde(tag = "code")]`) carrying use-case-specific codes (cross-BC guards, in-flight checks, catch-alls) — wired in via `#[from]` too. The composite itself is `#[serde(untagged)]` so the wrappers disappear on the wire and every variant emits `{ "code": "..." }`.
 
-**Contracts describe the wire shape only.** `docs/contracts/{bc}-contract.md` lists per-command wire-visible variant codes; Rust-internal type names (BC enums, composite enums) are not exposed in contracts.
-
 ---
 
 ## Decision tree
@@ -203,22 +201,10 @@ if (result.status === "error") {
 
 ---
 
-## Contract presentation
-
-`docs/contracts/{bc}-contract.md` describes the wire shape only.
-
-- Per-command "Errors" column lists wire-visible variant codes (e.g. `ProcessAlreadyRunning (ORD-113)`).
-- No `*ApplicationError`, `*DomainError`, composite type names — Rust internals are out of scope.
-- Spec rule tags (`(ORD-043)`, `(B18)`) and short contextual prose (`(when reference missing)`) are encouraged; they help the FE author and don't leak Rust.
-- No `## Changelog` section; git history is the changelog.
-
----
-
 ## Anti-patterns
 
 - ❌ Per-BC `*ApplicationError` / `*DomainError` split — collapse into a single `{BC}Error`.
 - ❌ **Bare unit variants directly on a `#[serde(untagged)]` composite** — they have no content for serde to serialize and all collapse to `null` on the wire, becoming indistinguishable. Put use-case-specific guards and the catch-all in a `#[serde(tag = "code")]`-tagged `{UseCase}Task` sub-enum and wire it into the composite via `#[from]` instead.
-- ❌ Documenting Rust-internal type names in the contract — wire shape only.
 - ❌ Returning `anyhow::Result<T>` from a service or use-case method that surfaces to a Tauri command.
 - ❌ Adding a `Database` / `Infrastructure` / `Unknown` variant carrying a `String` hint to the FE.
 - ❌ `format!("{e:#}")` into a wire-visible payload.
@@ -237,7 +223,6 @@ if (result.status === "error") {
 | Per-BC flat enum (`{BC}Error`)           | `src-tauri/src/context/{bc}/error.rs`           |
 | Use-case composite + flat guards         | `src-tauri/src/use_cases/{name}/error.rs`       |
 | All composites + BC enums on the FE wire | `src/bindings.ts` (auto-generated; do not edit) |
-| Per-command wire variants                | `docs/contracts/{bc}-contract.md`               |
 
 Related convention docs:
 

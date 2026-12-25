@@ -114,7 +114,7 @@ impl AppContainer {
 
         let currency_service = Arc::new(currency_service);
         // ACC-041A — the account context reads the portfolio's country from the settings the
-        // currency context keeps (the currency contract, § Portfolio Country).
+        // currency context keeps.
         let profile_service = Arc::new(profile_service);
         let account_service = account_service
             .with_portfolio_country(Arc::new(PortfolioCountryFromSettings(Arc::clone(
@@ -150,7 +150,7 @@ impl AppContainer {
 }
 
 /// ACC-041A — the account context's port on the portfolio's country, answered by the portfolio
-/// settings the currency context keeps (the currency contract, § Portfolio Country).
+/// settings the currency context keeps.
 pub struct PortfolioCountryFromSettings(pub Arc<CurrencyService>);
 
 #[async_trait::async_trait]

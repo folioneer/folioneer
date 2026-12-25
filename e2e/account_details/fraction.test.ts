@@ -2,8 +2,6 @@
  * E2E tests — a fraction sold for cash, recorded on its own from its holding (FRA)
  *
  * Spec:     docs/spec/fraction.md
- * Contract: docs/contracts/account-contract.md § record_fraction, preview_fraction,
- *           get_fraction_operations
  *
  * Spec rules covered by this file:
  *   Design: #993's mock — the row's action opens the form

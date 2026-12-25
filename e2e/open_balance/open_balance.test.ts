@@ -1,7 +1,6 @@
 /**
  * E2E tests — Opening Balance (open_holding)
  *
- * Contract: docs/contracts/account-contract.md (open_holding command)
  * Spec rules covered:
  *   Design: #864's mock — the modal opens from the Account Details header (#add-menu-open-balance)
  *   TRX-042 — form exposes date, quantity and total-cost; the exchange rate only once an asset in another currency is chosen (TRX-014)

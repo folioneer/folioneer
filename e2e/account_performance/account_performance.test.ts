@@ -1,7 +1,6 @@
 /**
  * E2E tests — Account Performance page (PRF)
  *
- * Contract: docs/contracts/account-contract.md § "Account Performance"
  * Spec rules covered:
  *   PRF-010 — entry point: "Performance" button in AccountDetailsView header navigates to the page
  *   PRF-013 — the month view is offered for every account

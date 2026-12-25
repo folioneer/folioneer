@@ -2,7 +2,6 @@
  * E2E tests — Management Fee recording and schedule creation (FEE)
  *
  * Spec:     docs/spec/management-fee-deduction.md
- * Contract: docs/contracts/account-contract.md § Management Fee
  *
  * Spec rules covered by this file:
  *   Design: #864's mock — "Management Fee" item in the header action row opens the modal

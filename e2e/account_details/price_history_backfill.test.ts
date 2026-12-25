@@ -2,7 +2,6 @@
  * E2E tests — Price history backfill (MKT-190–199)
  *
  * Spec:     docs/spec/market-price.md (MKT-190–199)
- * Contract: docs/contracts/asset-contract.md § "Price History Backfill"
  *
  * Spec rules exercised by this file:
  *   MKT-190 — the active holding row carries the backfill action

@@ -131,7 +131,6 @@ ci-backend: _core-without-tauri
     python3 scripts/check.py --backend --skip-tests
     python3 scripts/arch-check.py
     python3 scripts/rule-homes.py
-    python3 scripts/contract-check.py
     python3 scripts/licence-check.py
     python3 -m unittest discover -s scripts/tests -p "test_*.py"
 

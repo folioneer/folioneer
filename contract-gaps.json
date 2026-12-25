@@ -1,4 +1,0 @@
-{
-  "about": "Where a contract and the generated bindings differed when scripts/contract-check.py arrived (FLOW-024). The check fails on a gap outside this list and on a line that is no longer a gap, so the list only shrinks (`python3 scripts/contract-check.py --shrink`). It is empty: every gap is a failure.",
-  "gaps": []
-}

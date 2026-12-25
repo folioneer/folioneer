@@ -200,10 +200,10 @@ mod tests {
     }
 
     // PMV-060 — the report states no count of assets and no "moved" flag of its own; the
-    // wire shape carries exactly the contract's ten fields, nothing more.
+    // wire shape carries exactly its ten fields, nothing more.
     // The frontend derives "nothing moved" from `rows` itself.
     #[test]
-    fn price_movement_report_serializes_with_exactly_the_contract_fields() {
+    fn pmv_060_price_movement_report_serializes_with_exactly_its_ten_fields() {
         let value = serde_json::to_value(sample_report()).unwrap();
         let mut keys: Vec<&str> = value
             .as_object()
