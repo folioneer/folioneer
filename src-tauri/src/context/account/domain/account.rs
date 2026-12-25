@@ -5,7 +5,7 @@ use super::holding::{Holding, HoldingAsOfReconstruction, HoldingSnapshot, StockS
 use super::transaction::{
     AgentRecording, EnteredAmount, Transaction, TransactionType, WriteOffReason,
 };
-use super::wrapper::{all_wrappers, country_well_formed, wrapper_known};
+use super::wrapper::{country_well_formed, wrapper_known};
 use crate::context::account::error::AccountError;
 use crate::shared::domain::profile_id::default_profile_id;
 use crate::shared::domain::quantity::{quantity_text, QUANTITY_UNIT};
@@ -25,6 +25,8 @@ use uuid::Uuid;
 mod archiving;
 /// The account's cash line and what moves it (CSH).
 mod cash;
+/// The method an account's cost follows: the one its country implies, or the one chosen (CBM).
+mod cost_basis_method;
 /// What an account already held, entered as an opening balance (TRX-042 to TRX-066).
 mod opening_balance;
 /// What a management fee takes from a holding, and what an interest adds to it (FEE, INT).
@@ -36,6 +38,7 @@ mod transfers;
 
 pub use archiving::TransferEnd;
 pub use cash::{CashRuling, DayDebit};
+pub use cost_basis_method::{implied_cost_basis, ImpliedCostBasis};
 pub use opening_balance::OpeningBalanceNotice;
 pub use percentage::{InterestAmount, ManagementFeeRemoval, Percentage};
 use replay::Invariants;
@@ -80,39 +83,6 @@ struct RecordingMark {
     transactions: usize,
     pending_changes: usize,
     holdings: Vec<Holding>,
-}
-
-/// CBM-014 — the method a country implies, with the country it comes from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct ImpliedCostBasis {
-    /// The method (CBM-011).
-    pub method: CostBasisMethod,
-    /// The country it comes from (ISO 3166-1 alpha-2): the wrapper's, else the account's,
-    /// else the portfolio's.
-    pub country: String,
-}
-
-/// CBM-011 / CBM-014 — the method an account of `country` (none: the portfolio's) in
-/// `wrapper` starts with: its wrapper's country's when the wrapper belongs to a country's
-/// list, otherwise its own country's; the weighted average where the country sets none.
-pub fn implied_cost_basis(
-    country: Option<&str>,
-    wrapper: Option<&str>,
-    portfolio_country: &str,
-) -> ImpliedCostBasis {
-    let wrapper_country = wrapper.and_then(|id| {
-        all_wrappers()
-            .iter()
-            .find(|candidate| candidate.id == id)
-            .and_then(|candidate| candidate.country)
-    });
-    let country = wrapper_country
-        .or(country.filter(|country| !country.is_empty()))
-        .unwrap_or(portfolio_country);
-    ImpliedCostBasis {
-        method: CostBasisMethod::implied_by(country),
-        country: country.to_string(),
-    }
 }
 
 /// CBM-034 — one lot of a holding as it is shown: when it came in, what it brought and cost,
@@ -369,23 +339,6 @@ impl Account {
         Ok(self)
     }
 
-    /// CBM-011 — the method the account's country implies: its wrapper's country when the
-    /// wrapper belongs to a country's list, otherwise its own country, else the portfolio's.
-    pub fn implied_cost_basis(&self, portfolio_country: &str) -> CostBasisMethod {
-        implied_cost_basis(
-            self.country.as_deref(),
-            self.wrapper.as_deref(),
-            portfolio_country,
-        )
-        .method
-    }
-
-    /// CBM-011 — a new account on the method its country implies.
-    pub fn with_implied_cost_basis(mut self, portfolio_country: &str) -> Self {
-        self.cost_basis_method = self.implied_cost_basis(portfolio_country);
-        self
-    }
-
     /// PFL-010 — the account in `profile_id`.
     pub fn with_profile(mut self, profile_id: String) -> Self {
         self.profile_id = profile_id;
@@ -406,12 +359,6 @@ impl Account {
         self.holder = holder
             .map(|holder| holder.trim().to_string())
             .filter(|holder| !holder.is_empty());
-        self
-    }
-
-    /// The account with the method storage holds (CBM-010).
-    pub fn with_cost_basis_method(mut self, method: CostBasisMethod) -> Self {
-        self.cost_basis_method = method;
         self
     }
 
@@ -1405,35 +1352,6 @@ impl Account {
     /// later debit left short refuses it (CSH-080).
     pub fn settle_cash(&mut self) -> Result<()> {
         Ok(self.replay_cash_holding()?)
-    }
-
-    /// CBM-030 — the account on `method`: every holding replayed under it and every sale's
-    /// and write-off's realized P&L refreshed; the transfers out are re-costed by
-    /// `restate_transfers_out`, which the caller follows (TRF-025). The replay tolerates a
-    /// ledger already inconsistent: the quantities do not move (CBM-026).
-    /// The method it has already changes nothing (CBM-031).
-    pub fn change_cost_basis_method(&mut self, method: CostBasisMethod) -> Result<()> {
-        if self.cost_basis_method == method {
-            return Ok(());
-        }
-        self.cost_basis_method = method;
-        self.pending_changes
-            .push(AccountChange::MethodChanged(method));
-        for asset_id in self.non_cash_assets() {
-            let pair_txs: Vec<&Transaction> = self
-                .transactions
-                .iter()
-                .filter(|t| t.asset_id == asset_id)
-                .collect();
-            let (holding, pnl_map) =
-                self.replay_holding(&asset_id, &pair_txs, Invariants::Tolerated)?;
-            // No transfer is left out: every sale and write-off follows the new method.
-            self.refresh_leaving(&asset_id, &pnl_map, "");
-            self.pending_changes
-                .push(AccountChange::HoldingUpserted(holding.clone()));
-            self.upsert_holding_in_memory(holding);
-        }
-        Ok(())
     }
 
     /// The assets of the account's non-cash holdings, in a stable order.
