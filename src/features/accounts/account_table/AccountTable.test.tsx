@@ -193,38 +193,6 @@ describe("AccountTable — Global Value column (ACC-021)", () => {
     expect(screen.getAllByText("USD")).not.toHaveLength(0);
   });
 
-  it("sorts rows by total_global_value when the header is clicked, toggling asc/desc", () => {
-    mockSummaries.mockReturnValue([
-      makeSummary({ id: "a", name: "Big", total_global_value: 9_000_000_000 }),
-      makeSummary({ id: "b", name: "Small", total_global_value: 1_000_000 }),
-    ]);
-    render(
-      <AccountTable
-        searchTerm=""
-        showArchived={false}
-        onAccountClick={vi.fn()}
-        onHoldingOpen={vi.fn()}
-      />,
-    );
-
-    // Default sort is by name asc → "Big" first.
-    const firstBodyRow = () => screen.getAllByRole("row")[1] as HTMLElement;
-    const valueHeader = () =>
-      screen.getByText("account.column_global_value").closest("th") as HTMLElement;
-    expect(firstBodyRow().textContent).toContain("Big");
-    expect(valueHeader().getAttribute("aria-sort")).toBe("none");
-
-    // First click → ascending by value → "Small" first; aria-sort="ascending".
-    fireEvent.click(screen.getByText("account.column_global_value"));
-    expect(firstBodyRow().textContent).toContain("Small");
-    expect(valueHeader().getAttribute("aria-sort")).toBe("ascending");
-
-    // Second click flips to descending → "Big" first again; aria-sort="descending".
-    fireEvent.click(screen.getByText("account.column_global_value"));
-    expect(firstBodyRow().textContent).toContain("Big");
-    expect(valueHeader().getAttribute("aria-sort")).toBe("descending");
-  });
-
   it("renders 0 as the value when an account has no holdings", () => {
     mockSummaries.mockReturnValue([
       makeSummary({ id: "empty", name: "Empty", currency: "JPY", total_global_value: 0 }),
@@ -310,27 +278,6 @@ describe("AccountTable — Bank column (ACC-026)", () => {
 
     expect(screen.getByTestId("account-bank-name-b")).toHaveTextContent("—");
   });
-
-  it("Bank column header is sortable (aria-sort changes on click)", () => {
-    mockSummaries.mockReturnValue([makeSummary()]);
-    render(
-      <AccountTable
-        searchTerm=""
-        showArchived={false}
-        onAccountClick={vi.fn()}
-        onHoldingOpen={vi.fn()}
-      />,
-    );
-
-    const header = screen.getByText("account.column_bank_name").closest("th") as HTMLElement;
-    expect(header.getAttribute("aria-sort")).toBe("none");
-
-    fireEvent.click(screen.getByText("account.column_bank_name"));
-    expect(header.getAttribute("aria-sort")).toBe("ascending");
-
-    fireEvent.click(screen.getByText("account.column_bank_name"));
-    expect(header.getAttribute("aria-sort")).toBe("descending");
-  });
 });
 
 // ACC-023 — Unrealized P&L column (after Global Value)
@@ -381,27 +328,6 @@ describe("AccountTable — Unrealized P&L column (ACC-023)", () => {
       />,
     );
     expect(screen.getByTestId("account-unrealized-pnl-b")).toHaveTextContent("—");
-  });
-
-  it("P&L column header is sortable (aria-sort changes on click)", () => {
-    mockSummaries.mockReturnValue([makeSummary()]);
-    render(
-      <AccountTable
-        searchTerm=""
-        showArchived={false}
-        onAccountClick={vi.fn()}
-        onHoldingOpen={vi.fn()}
-      />,
-    );
-
-    const header = screen.getByText("account.column_unrealized_pnl").closest("th") as HTMLElement;
-    expect(header.getAttribute("aria-sort")).toBe("none");
-
-    fireEvent.click(screen.getByText("account.column_unrealized_pnl"));
-    expect(header.getAttribute("aria-sort")).toBe("ascending");
-
-    fireEvent.click(screen.getByText("account.column_unrealized_pnl"));
-    expect(header.getAttribute("aria-sort")).toBe("descending");
   });
 });
 
@@ -465,27 +391,6 @@ describe("AccountTable — YTD Performance column (ACC-024)", () => {
       />,
     );
     expect(screen.getByTestId("account-ytd-pct-c")).toHaveTextContent("—");
-  });
-
-  it("YTD column header is sortable (aria-sort changes on click)", () => {
-    mockSummaries.mockReturnValue([makeSummary()]);
-    render(
-      <AccountTable
-        searchTerm=""
-        showArchived={false}
-        onAccountClick={vi.fn()}
-        onHoldingOpen={vi.fn()}
-      />,
-    );
-
-    const header = screen.getByText("account.column_ytd_performance").closest("th") as HTMLElement;
-    expect(header.getAttribute("aria-sort")).toBe("none");
-
-    fireEvent.click(screen.getByText("account.column_ytd_performance"));
-    expect(header.getAttribute("aria-sort")).toBe("ascending");
-
-    fireEvent.click(screen.getByText("account.column_ytd_performance"));
-    expect(header.getAttribute("aria-sort")).toBe("descending");
   });
 });
 
@@ -626,7 +531,7 @@ describe("AccountTable — portfolio total row (ACC-027–032)", () => {
     expect(screen.queryByTestId("account-portfolio-total")).not.toBeInTheDocument();
   });
 
-  it("keeps the total row below the accounts, outside the sortable rows", () => {
+  it("keeps the total row below the accounts, outside their rows", () => {
     mockSummaries.mockReturnValue([
       makeSummary({ id: "a", name: "Big", total_global_value: 9_000_000_000 }),
       makeSummary({ id: "b", name: "Small", total_global_value: 1_000_000 }),
@@ -639,16 +544,11 @@ describe("AccountTable — portfolio total row (ACC-027–032)", () => {
         onHoldingOpen={vi.fn()}
       />,
     );
-    const valueHeader = () => screen.getByText("account.column_global_value");
-    // ACC-031 — last in both sort directions, and never a focusable account row.
-    for (const direction of ["ascending", "descending"]) {
-      fireEvent.click(valueHeader());
-      expect(valueHeader().closest("th")?.getAttribute("aria-sort")).toBe(direction);
-      const total = screen.getByTestId("account-portfolio-total");
-      expect(total.closest("tfoot")).not.toBeNull();
-      expect(total.closest("tbody")).toBeNull();
-      expect(total).not.toHaveAttribute("tabindex");
-    }
+    // ACC-031 — never a focusable account row.
+    const total = screen.getByTestId("account-portfolio-total");
+    expect(total.closest("tfoot")).not.toBeNull();
+    expect(total.closest("tbody")).toBeNull();
+    expect(total).not.toHaveAttribute("tabindex");
   });
 });
 

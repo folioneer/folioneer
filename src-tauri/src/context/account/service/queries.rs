@@ -21,8 +21,7 @@ pub struct HoldingLots {
 }
 
 impl AccountService {
-    /// CLI-018 / PFL-051 — the accounts of the profile in use, ordered by name as in the
-    /// window (ACC-007).
+    /// CLI-018 / PFL-051 — the accounts of the profile in use, ordered by name.
     pub async fn get_all_by_name(&self) -> Result<Vec<Account>, AccountError> {
         let mut accounts = self.accounts_in_use().await?;
         accounts.sort_by_cached_key(|account| order_of(&account.name));

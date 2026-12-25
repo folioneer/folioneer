@@ -18,13 +18,17 @@ remembered on this computer): dimmed, with its chip, its edit and deletion disab
 action that unarchives it in place of the one that archives. When every account is archived and
 hidden, the list says so.
 
+The user orders the accounts: a row is dragged by its handle, or the selected one moves by one
+place with Alt and the up or down arrow. Escape cancels a drag. No heading sorts. Nothing moves, and no
+handle shows, while a search or a holder filters the list, nor in the demo.
+
 The total's count of outdated prices ("1 outdated price" / "N outdated prices") is a button,
 absent at zero and, with the total, while a search filters the list. It opens the list of those
 prices: each one's account, asset, value in the account's currency (its cost when no rate
 converts it), date and age in days. A line, by a click or the keyboard, opens its account's page
 on the holding.
 
-- Mocks: #1335 `1335/` (the outdated prices' chip and list), #1223 `1223/` (the archived accounts, the dialog and its refusal), #769 `769/` (holder column), #767 `767/` (one profile, the switcher), #405
+- Mocks: #1389 `1389/` (the handles, an account being moved, no sort), #1335 `1335/` (the outdated prices' chip and list), #1223 `1223/` (the archived accounts, the dialog and its refusal), #769 `769/` (holder column), #767 `767/` (one profile, the switcher), #405
   `405/` (no update frequency), #386 `386/` (an account an AI agent created, its robot since gone), #1380 `1380/` (no mark
   after the name).
 - Rules: ACC-007 to ACC-014, ACC-023, ACC-024, ACC-030 to ACC-033, ACC-046; the core's

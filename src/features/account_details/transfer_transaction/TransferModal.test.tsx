@@ -75,7 +75,7 @@ describe("TransferModal (TRF-051 to TRF-055)", () => {
   beforeEach(() => mockUseTransfer.mockReset());
 
   // TRF-051 — the other accounts to choose from, an empty choice first while none is chosen;
-  // #1074 — by name (F34).
+  // #1074, ACC-S19 — by name (F34), whatever order the user gives the accounts list.
   it("offers the other accounts by name, none chosen by default", () => {
     mockUseTransfer.mockReturnValue(
       hookReturn({

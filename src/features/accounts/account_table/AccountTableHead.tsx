@@ -1,110 +1,38 @@
-import type { KeyboardEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { SortIcon } from "@/ui/components/SortIcon";
-import type { SortConfig, useAccountSort } from "./useAccountSort";
 
-interface SortableHeadingProps {
-  id: string;
-  sortKey: SortConfig["key"];
-  sortConfig: SortConfig;
-  onSort: (key: SortConfig["key"]) => void;
-  onKeyDown: (e: KeyboardEvent) => void;
-  /** Whether the column holds figures, aligned to the right. */
-  numeric?: boolean;
-  children: ReactNode;
-}
-
-function SortableHeading({
-  id,
-  sortKey,
-  sortConfig,
-  onSort,
-  onKeyDown,
-  numeric = false,
-  children,
-}: SortableHeadingProps) {
-  const active = sortConfig.key === sortKey;
-  const sorted = sortConfig.direction === "asc" ? "ascending" : "descending";
-  return (
-    <th
-      id={id}
-      className={`m3-th cursor-pointer${numeric ? " text-right" : ""}`}
-      tabIndex={0}
-      scope="col"
-      aria-sort={active ? sorted : "none"}
-      onClick={() => onSort(sortKey)}
-      onKeyDown={onKeyDown}
-    >
-      <div className={`flex items-center${numeric ? " justify-end" : ""}`}>
-        {children}
-        <SortIcon active={active} direction={active ? sortConfig.direction : null} />
-      </div>
-    </th>
-  );
-}
-
-interface AccountTableHeadProps {
-  sort: ReturnType<typeof useAccountSort>;
-  readOnly: boolean;
-}
-
-/** The headings of the accounts table; five of them sort it (ACC-008). */
-export function AccountTableHead({ sort, readOnly }: AccountTableHeadProps) {
+/** The headings of the accounts table (ACC-008); none sorts it. */
+export function AccountTableHead({ readOnly }: { readOnly: boolean }) {
   const { t } = useTranslation();
-  const shared = { sortConfig: sort.sortConfig, onSort: sort.handleSort };
+  const heading = "m3-th cursor-default hover:bg-m3-surface-container-low";
   return (
     <thead className="sticky top-0 bg-m3-surface-container z-10">
       <tr>
-        <SortableHeading
-          {...shared}
-          id="account-column-name"
-          sortKey="name"
-          onKeyDown={sort.handleNameKeyDown}
-        >
+        <th className={heading} scope="col">
           {t("account.column_name")}
-        </SortableHeading>
-        <SortableHeading
-          {...shared}
-          id="account-column-bank"
-          sortKey="bank_name"
-          onKeyDown={sort.handleBankNameKeyDown}
-        >
+        </th>
+        <th id="account-column-bank" className={heading} scope="col">
           {t("account.column_bank_name")}
-        </SortableHeading>
-        <th className="m3-th" scope="col">
+        </th>
+        <th className={heading} scope="col">
           {t("account.column_wrapper")}
         </th>
-        <th className="m3-th" scope="col">
+        <th className={heading} scope="col">
           {t("account.column_holder")}
         </th>
-        <SortableHeading
-          {...shared}
-          id="account-column-global-value"
-          sortKey="total_global_value"
-          onKeyDown={sort.handleGlobalValueKeyDown}
-          numeric
-        >
+        <th id="account-column-global-value" className={`${heading} text-right`} scope="col">
           {t("account.column_global_value")}
-        </SortableHeading>
-        <SortableHeading
-          {...shared}
-          id="account-column-unrealized-pnl"
-          sortKey="total_unrealized_pnl"
-          onKeyDown={sort.handleUnrealizedPnlKeyDown}
-          numeric
-        >
+        </th>
+        <th id="account-column-unrealized-pnl" className={`${heading} text-right`} scope="col">
           {t("account.column_unrealized_pnl")}
-        </SortableHeading>
-        <SortableHeading
-          {...shared}
-          id="account-column-ytd-pct"
-          sortKey="ytd_performance_pct"
-          onKeyDown={sort.handleYtdPctKeyDown}
-          numeric
-        >
+        </th>
+        <th id="account-column-ytd-pct" className={`${heading} text-right`} scope="col">
           {t("account.column_ytd_performance")}
-        </SortableHeading>
-        {!readOnly && <th className="m3-th text-right">{t("account.column_actions")}</th>}
+        </th>
+        {!readOnly && (
+          <th className={`${heading} text-right`} scope="col">
+            {t("account.column_actions")}
+          </th>
+        )}
       </tr>
     </thead>
   );

@@ -101,7 +101,7 @@ pub fn build_report(
         rates: snapshot.rates,
     };
 
-    // PMV-033 — account name ascending, the accounts list's own default (ACC-007).
+    // PMV-033 — account name ascending, whatever order the user gives the accounts list.
     let mut accounts = accounts;
     accounts.sort_by_cached_key(|account| order_of(&account.name));
 

@@ -39,8 +39,7 @@ pub struct OutdatedHoldingPrice {
     pub price_date: Date,
 }
 
-/// MKT-209 — the oldest price first, then by account name and asset name, ordered
-/// as in the window (ACC-007).
+/// MKT-209 — the oldest price first, then by account name and asset name.
 pub(super) fn oldest_first(prices: &mut [OutdatedHoldingPrice]) {
     prices.sort_by_cached_key(|price| {
         (
