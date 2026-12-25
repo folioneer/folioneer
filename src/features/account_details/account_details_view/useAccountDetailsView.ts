@@ -30,6 +30,7 @@ import type {
 } from "../shared/types";
 import { useAccountDetails } from "./useAccountDetails";
 import { useCashActions } from "./useCashActions";
+import { useHoldingPayments } from "./useHoldingPayments";
 import { usePriceActions } from "./usePriceActions";
 import { useSplitActions } from "./useSplitActions";
 
@@ -93,7 +94,6 @@ export function useAccountDetailsView(accountId: string) {
   const [historyTarget, setHistoryTarget] = useState<HoldingDetail | null>(null);
   const [openBalanceOpen, setOpenBalanceOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [dividendOpen, setDividendOpen] = useState(false);
   const [freeSharesOpen, setFreeSharesOpen] = useState(false);
   const [managementFeeOpen, setManagementFeeOpen] = useState(false);
   const [interestOpen, setInterestOpen] = useState(false);
@@ -176,21 +176,6 @@ export function useAccountDetailsView(accountId: string) {
   useOpenOnModalParam("account-import", handleImportOpen);
 
   const cashActions = useCashActions({ isClosedToRecording, retry: data.retry });
-
-  // #864's mock — dividend modal state (entered from the header)
-  const handleDividendOpen = useCallback(() => {
-    if (isClosedToRecording) return;
-    setDividendOpen(true);
-  }, [isClosedToRecording]);
-  const handleDividendClose = useCallback(() => setDividendOpen(false), []);
-  const handleDividendSuccess = useCallback(() => {
-    setDividendOpen(false);
-    data.retry();
-  }, [data]);
-  // #734's mock — "add another" refreshes the data but keeps the modal open.
-  const handleDividendRecorded = useCallback(() => {
-    data.retry();
-  }, [data]);
 
   // #864's mock — free-shares modal state (entered from the header).
   const handleFreeSharesOpen = useCallback(() => {
@@ -396,17 +381,13 @@ export function useAccountDetailsView(accountId: string) {
         })),
     [data.holdingDetails],
   );
-  // #734's mock / DIV-011 — the dividend modal's candidates: the open positions, then the closed
-  // ones, since a dividend counts what was held on its date. A closed position's currency
-  // comes from the cached asset catalog; one the catalog does not know is left out.
-  const dividendPayingAssets = useMemo(() => {
-    const currencyByAssetId = new Map(cachedAssets.map((asset) => [asset.id, asset.currency]));
-    const closed = data.closedHoldings.flatMap((h) => {
-      const assetCurrency = currencyByAssetId.get(h.assetId);
-      return assetCurrency ? [{ assetId: h.assetId, assetName: h.assetName, assetCurrency }] : [];
-    });
-    return [...activeNonCashHoldings, ...closed];
-  }, [activeNonCashHoldings, data.closedHoldings, cachedAssets]);
+  const holdingPayments = useHoldingPayments({
+    isClosedToRecording,
+    retry: data.retry,
+    activeNonCashHoldings,
+    closedHoldings: data.closedHoldings,
+    cachedAssets,
+  });
   // INT-020/023 — candidate assets for the interest modal: the account's cash
   // line (always a valid interest target, even at a zero balance) plus the
   // active non-cash holdings whose asset carries the `interest_bearing` flag
@@ -462,7 +443,6 @@ export function useAccountDetailsView(accountId: string) {
     hasNonCashActiveHoldings,
     hasClosedHoldings,
     activeNonCashHoldings,
-    dividendPayingAssets,
     interestEligibleHoldings,
     priceableAssets,
     // Modal targets / flags
@@ -471,7 +451,6 @@ export function useAccountDetailsView(accountId: string) {
     historyTarget,
     openBalanceOpen,
     importOpen,
-    dividendOpen,
     freeSharesOpen,
     managementFeeOpen,
     interestOpen,
@@ -487,6 +466,8 @@ export function useAccountDetailsView(accountId: string) {
     showsLots,
     // Deposit, withdrawal and account fee forms
     ...cashActions,
+    // What a holding pays: the dividend's form and its candidates
+    ...holdingPayments,
     // Handlers
     handleAddTransaction,
     handleBuyOpen,
@@ -502,10 +483,6 @@ export function useAccountDetailsView(accountId: string) {
     handleImportClose,
     handleOpenBalanceClose,
     handleOpenBalanceSuccess,
-    handleDividendOpen,
-    handleDividendClose,
-    handleDividendSuccess,
-    handleDividendRecorded,
     handleFreeSharesOpen,
     handleFreeSharesClose,
     handleFreeSharesSuccess,
