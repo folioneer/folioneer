@@ -171,6 +171,41 @@ fn acc_027e_the_other_side_gone_each_lot_takes_the_rate_of_its_day() {
     assert_eq!(cost(&ledger, "bank", "ARD"), (900, false));
 }
 
+// ACC-027E — an average holds no lot: whatever lots the transfer brought, its own date gives the
+// rate.
+#[test]
+fn acc_027e_the_other_side_gone_an_average_takes_the_rate_of_the_transfers_day() {
+    let received = side(TransactionType::TransferIn, LATER, 20, 2_000)
+        .with_carried_lots(vec![lot(AT_80, 10, 1_000), lot(AT_90, 10, 1_000)]);
+    let bank = account("bank", "USD", CostBasisMethod::WeightedAverage);
+    let ledger = [(bank, vec![received])];
+    assert_eq!(cost(&ledger, "bank", "ARD"), (1_800, false));
+}
+
+// ACC-027C — the share that leaves is right up to the largest amount recorded, under both
+// methods, and nothing is left once everything is sold.
+#[test]
+fn acc_027c_a_large_cost_leaves_by_the_same_share_as_a_small_one() {
+    const LARGEST: i64 = i64::MAX / 1_000_000 / 10 * 10;
+    for method in [CostBasisMethod::WeightedAverage, CostBasisMethod::Fifo] {
+        for total in [200_000, 3_000_000, LARGEST] {
+            let held = |sales: &[Transaction]| {
+                let mut rows = vec![bought(AT_90, 10, total)];
+                rows.extend_from_slice(sales);
+                cost(&[(account("broker", "USD", method), rows)], "broker", "ARD")
+            };
+            let whole = total / 10 * 9;
+            assert_eq!(held(&[]), (whole, false), "{method:?} {total}");
+            let part = sold(LATER, 4);
+            let left = held(std::slice::from_ref(&part)).0;
+            let expected = whole / 10 * 6;
+            assert!((left - expected).abs() <= 10, "{method:?} {total}: {left}");
+            let rest = sold("2024-10-01", 6);
+            assert_eq!(held(&[part, rest]), (0, false), "{method:?} {total}");
+        }
+    }
+}
+
 // ACC-027F — an unrated cost moved to an account in another currency stays unrated, in that
 // currency.
 #[test]
