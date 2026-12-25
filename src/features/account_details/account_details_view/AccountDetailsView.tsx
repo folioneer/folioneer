@@ -8,7 +8,6 @@ import { Button } from "@/ui/components/button/Button";
 import { FAB } from "@/ui/components/fab/FAB";
 import { AccountImportModal } from "../account_import/AccountImportModal";
 import { BuyTransactionModal } from "../buy_transaction/BuyTransactionModal";
-import { DividendTransactionModal } from "../dividend_transaction/DividendTransactionModal";
 import { FreeSharesModal } from "../free_shares_transaction/FreeSharesModal";
 import { InterestModal } from "../interest_transaction/InterestModal";
 import { ManagementFeeModal } from "../management_fee_transaction/ManagementFeeModal";
@@ -21,6 +20,7 @@ import { AccountDetailsHeader } from "./AccountDetailsHeader";
 import { CashActionForms } from "./CashActionForms";
 import { ClosedHoldingRow } from "./ClosedHoldingRow";
 import { HoldingActionForms } from "./HoldingActionForms";
+import { HoldingPaymentForms } from "./HoldingPaymentForms";
 import { HoldingRow } from "./HoldingRow";
 import { useAccountDetailsView } from "./useAccountDetailsView";
 import { useClosedSection } from "./useClosedSection";
@@ -342,18 +342,7 @@ export function AccountDetailsView() {
 
       <CashActionForms accountId={accountId} view={view} />
 
-      {/* #864's mock, #734's mock — Dividend modal (paying asset chosen inside) */}
-      {view.dividendOpen && (
-        <DividendTransactionModal
-          isOpen
-          onClose={view.handleDividendClose}
-          accountId={accountId}
-          accountCurrency={view.accountCurrency}
-          heldAssets={view.dividendPayingAssets}
-          onSubmitSuccess={view.handleDividendSuccess}
-          onRecorded={view.handleDividendRecorded}
-        />
-      )}
+      <HoldingPaymentForms accountId={accountId} view={view} />
 
       {/* #864's mock, FSD-020 — Free-shares modal (distributing asset chosen inside) */}
       {view.freeSharesOpen && (
