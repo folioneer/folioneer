@@ -54,11 +54,7 @@
       "infra": ["docs/workflow.md"]
     },
     "lanes": {
-      "infra": [
-        "^contract-gaps\\.json$",
-        "^licence-allowlist\\.json$",
-        "^src-tauri/\\.cargo/audit\\.toml$"
-      ]
+      "infra": ["^licence-allowlist\\.json$", "^src-tauri/\\.cargo/audit\\.toml$"]
     }
   },
   "run-entry": {

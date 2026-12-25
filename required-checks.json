@@ -10,7 +10,6 @@
     "reviewer-sql",
     "reviewer-infra",
     "reviewer-security",
-    "reviewer-e2e",
-    "reviewer-contract"
+    "reviewer-e2e"
   ]
 }

@@ -321,8 +321,9 @@ impl AgentGate {
     }
 
     /// AGT-022 — the owner switches the setting: on opens the channel; off closes it,
-    /// refuses who waits and ends who is connected (AGT-035). Must be called from within
-    /// the application's async runtime.
+    /// refuses who waits and ends who is connected (AGT-035). A switch on that fails leaves
+    /// the setting off; a switch off that fails has still closed the channel and ended every
+    /// session. Must be called from within the application's async runtime.
     pub fn allow(&self, allowed: bool) -> Result<(), GateError> {
         if !allowed {
             let removed = match std::fs::remove_file(self.allowed_file()) {

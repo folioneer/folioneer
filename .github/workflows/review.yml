@@ -76,26 +76,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [backend, arch, frontend, sql, infra, security, e2e, contract]
+        lane: [backend, arch, frontend, sql, infra, security, e2e]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
         with:
           fetch-depth: 0
           # The session gets a broad shell over the pull request's content.
-          persist-credentials: false
-
-      - name: Check the spec out at its folder
-        # The spec is a repository of its own, private (`spec-proposal.repo`), read with a
-        # read-only deploy key. The review action copies it beside the files under review
-        # and removes its `.git`, and tells the contract lane it is ahead of the code. The
-        # contract lane alone reads it.
-        if: matrix.lane == 'contract' && fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: folioneer/folioneer-spec
-          ssh-key: ${{ secrets.SPEC_REPO_KEY }}
-          path: docs/spec
           persist-credentials: false
 
       - uses: phileggel/daneel/plugins/app/actions/review@7cbffc4362346ae59d2a299f4fe46da9f0341344  # app--v0.30.0

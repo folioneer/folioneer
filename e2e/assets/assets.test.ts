@@ -1,7 +1,6 @@
 /**
  * E2E tests — Asset lifecycle (create, archive, unarchive)
  *
- * Contract: docs/contracts/asset-contract.md
  * Spec rules covered:
  *   AST-001 — create asset → appears in asset table
  *   AST-002 — archive asset → moves to archived state

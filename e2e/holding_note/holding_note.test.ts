@@ -2,7 +2,6 @@
  * E2E tests — Holding Note flow (HNO)
  *
  * Spec:     docs/spec/holding-note.md
- * Contract: docs/contracts/account-contract.md § upsert_holding_note / delete_holding_note
  *
  * Spec rules covered by this file:
  *   HNO-042 — "Note" holding-row action opens the note modal (textarea + alarm)

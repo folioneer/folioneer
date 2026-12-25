@@ -2,7 +2,6 @@
  * E2E tests — Scheduled Price Fetch (SPF) Settings flow
  *
  * Spec:     docs/spec/scheduled-price-fetch.md
- * Contract: docs/contracts/scheduled-fetch-contract.md § configure_scheduled_fetch / get_scheduled_fetch_status
  *
  * Spec rules covered by this file:
  *   SPF-010 — Settings section: toggle off by default, time field hidden while disabled
@@ -34,13 +33,13 @@
  *     harness's NoopScheduler never fails registration — this error is only
  *     reachable by mocking the scheduler port, which happens at the BE Tier 1
  *     (mockall) and FE Vitest (mocked gateway) tiers.
- *   - InvalidTriggerTime: per the contract, "the frontend's time field
- *     constrains input so the case is unreachable from the UI" — a native
+ *   - InvalidTriggerTime: the frontend's time field constrains input, so the
+ *     case is unreachable from the UI — a native
  *     `<input type="time">` cannot produce a malformed HH:MM value. Covered by
  *     BE Tier 1/2 domain-validation tests.
  *   - A run actually executing (SPF-020 through SPF-053): the scheduled run is
- *     a separate, invisible process execution with no frontend caller per the
- *     contract ("internal-only — no frontend caller, so no commands"); no UI
+ *     a separate, invisible process execution with no frontend caller, so
+ *     with no command; no UI
  *     surface exists to drive it from E2E. Covered by BE Tier 3 integration
  *     tests in src-tauri/tests/.
  *

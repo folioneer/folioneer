@@ -194,7 +194,8 @@ impl ProblemReportUseCase {
         Ok(body(request, &self.report(request).await))
     }
 
-    /// REP-030 to REP-036 — opens the message, ready to be sent, in `place`.
+    /// REP-030 to REP-036 — opens the message, ready to be sent, in `place`. `Ok` says that
+    /// the computer answered it opened, not that the email shows.
     pub async fn send(
         &self,
         request: &ReportRequest,

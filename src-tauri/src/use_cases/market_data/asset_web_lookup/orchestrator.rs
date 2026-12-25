@@ -17,7 +17,7 @@ use crate::context::asset::isin::validate_isin;
 use crate::core::logger::BACKEND;
 
 // ---------------------------------------------------------------------------
-// LookupMode — explicit path selector (WEB-014, contract § LookupMode)
+// LookupMode — explicit path selector (WEB-014)
 // ---------------------------------------------------------------------------
 
 /// Explicit lookup path selector passed by the frontend (WEB-014).

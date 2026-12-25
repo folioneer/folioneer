@@ -87,7 +87,6 @@ class SharedCi(unittest.TestCase):
         for check in (
             'npx prettier --check "**/*.md" --ignore-path .gitignore',
             "python3 scripts/rule-homes.py",
-            "python3 scripts/contract-check.py",
         ):
             self.assertIn(check, steps)
 

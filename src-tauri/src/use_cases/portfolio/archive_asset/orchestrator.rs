@@ -23,6 +23,8 @@ impl ArchiveAssetUseCase {
     }
 
     /// Archives an asset, rejecting the request if any account holds an active position (OQ-6).
+    /// The accounts are asked first: a Cash Asset that is held answers `ActiveHoldings`, not
+    /// `CashAssetNotEditable`.
     pub async fn archive_asset(&self, asset_id: &str) -> StdResult<(), ArchiveAssetError> {
         if self
             .account_service

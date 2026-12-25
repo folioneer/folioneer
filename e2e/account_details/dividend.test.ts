@@ -2,7 +2,6 @@
  * E2E tests — Cash dividend recording flow (DIV)
  *
  * Spec: docs/spec/cash-dividend.md
- * Contract: docs/contracts/account-contract.md § Dividend
  * Spec rules covered:
  *   DIV-023    — recording credits the account's Cash Holding (cash row present after)
  *   DIV-072    — paying asset's holding row stays intact and its dividends-received

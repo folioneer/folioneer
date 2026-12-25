@@ -1,7 +1,6 @@
 /**
  * E2E tests — Asset exchange field (AST-021, AST-022)
  *
- * Contract: docs/contracts/asset-contract.md
  * Spec rules covered:
  *   AST-021 — add_asset carries exchange: Option<Exchange>; user picks from MIC list
  *   AST-022 — update_asset: user can freely set, change, or clear exchange

@@ -1,8 +1,6 @@
 /**
  * E2E tests — MKT auto-fetch surface (PR 3 of 3: E2E + closure)
  *
- * Contract: docs/contracts/asset-contract.md § "Asset Price Fetch Tasks"
- *
  * Spec rules covered:
  *   MKT-111 + MKT-131 — AccountDetailsView "Refresh prices" on cash-only account → NoFetchableHoldings snackbar
  *   MKT-120            — Settings auto-fetch toggle persists value to localStorage

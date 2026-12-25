@@ -23,7 +23,9 @@ impl DeleteAssetUseCase {
         }
     }
 
-    /// Deletes an asset, rejecting the request if any transaction references it.
+    /// Deletes an asset, rejecting the request if any transaction references it. The accounts
+    /// are asked first: a Cash Asset with a transaction answers `ExistingTransactions`, not
+    /// `CashAssetNotEditable`.
     pub async fn delete_asset(&self, asset_id: &str) -> StdResult<(), DeleteAssetError> {
         if self
             .account_service

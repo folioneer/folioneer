@@ -1,7 +1,6 @@
 /**
  * E2E tests — Currency Rates manual-lifecycle flow
  *
- * Contract: docs/contracts/currency-contract.md
  * Spec rules covered:
  *   FXR-050 — get_currency_rates: rate list rendered in drill-in panel
  *   FXR-051 — get_currency_pairs: pair list rendered on Currency Rates view
@@ -108,10 +107,10 @@ describe("currency_rates", () => {
   // FXR-054 + FXR-051 — declare pair via UI → pair row appears in list
   //
   // Critical path: the UI path to declare_currency_pair (the only FE-facing
-  // pair-creation command per the contract Notes). After submit the pair list
+  // pair-creation command). After submit the pair list
   // re-fetches (onSuccess → refetch()) and the new pair row must be visible.
-  // Idempotent: repeating the submit returns the existing pair (contract FXR-054
-  // "existing pair is returned, not duplicated"), so the test is re-run-safe.
+  // Idempotent: repeating the submit returns the existing pair, not a
+  // second one (FXR-054), so the test is re-run-safe.
   // -------------------------------------------------------------------------
   it("FXR-054+FXR-051: declaring a pair via the UI adds it to the pair list", async () => {
     const addPairBtn = await $("#action-add-pair");

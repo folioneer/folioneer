@@ -1,7 +1,6 @@
 /**
  * E2E tests — Asset Web Lookup (lookup_asset)
  *
- * Contract: docs/contracts/asset-contract.md
  * Spec:     docs/spec/asset-web-lookup.md
  *
  * Network-independent tests (WEB-010, WEB-040) run in any environment.

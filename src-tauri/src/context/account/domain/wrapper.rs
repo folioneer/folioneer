@@ -9,7 +9,7 @@ use super::country::COUNTRY_RULES;
 use specta::Type;
 
 /// ACC-041A — where the account context reads the portfolio's country, a portfolio setting
-/// another context keeps (the currency contract, § Portfolio Country); an account without a
+/// another context keeps; an account without a
 /// country of its own takes it.
 #[async_trait::async_trait]
 pub trait PortfolioCountrySource: Send + Sync {

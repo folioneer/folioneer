@@ -2,7 +2,6 @@
  * E2E tests — Free Share Distribution recording flow (FSD)
  *
  * Spec:     docs/spec/free-share-distribution.md
- * Contract: docs/contracts/account-contract.md § record_free_shares
  *
  * Spec rules covered by this file:
  *   Design: #864's mock — "Free shares" item in the header opens the modal

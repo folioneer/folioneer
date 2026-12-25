@@ -43,11 +43,11 @@ mod tests {
     }
 
     // PMV-010/011/014 — the `AssetPriceFetchCompleted.movement` field serializes
-    // as the contract declares: absent (null) when no report was produced, a
+    // as the window reads it: absent (null) when no report was produced, a
     // present object for a captured Manual-trigger report. Field-shape coverage
     // for `PriceMovementReport` itself lives in `core::event_bus::event`.
     #[test]
-    fn asset_price_fetch_completed_movement_matches_the_contract_shape() {
+    fn pmv_010_asset_price_fetch_completed_movement_matches_the_shape_the_window_reads() {
         use crate::core::event_bus::{Event, PriceMovementReport};
 
         let absent = serde_json::to_value(Event::AssetPriceFetchCompleted {

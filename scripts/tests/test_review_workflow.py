@@ -1,7 +1,7 @@
-"""Tests on the review workflow (DEBT-082, #704, #998) — run with `just test-scripts`.
+"""Tests on the review workflow (DEBT-082, #704) — run with `just test-scripts`.
 
 The lanes, the session and its report are daneel's actions at one pinned release; what
-this file checks is what the project adds: the pin, its own grants and the spec checkout.
+this file checks is what the project adds: the pin and its own grants.
 """
 
 import re
@@ -91,18 +91,6 @@ class PinnedRelease(unittest.TestCase):
     def test_the_lane_job_carries_the_release_s_timeout(self):
         review_job = WORKFLOW.read_text().split("\n  review:\n", 1)[1]
         self.assertRegex(review_job, r"(?m)^    timeout-minutes: 15$")
-
-    # #998 — the spec lives in its own repository: it is checked out at its folder before
-    # the review action prepares the checkout, without leaving its credential behind.
-    def test_the_spec_is_checked_out_before_the_review_action(self):
-        workflow = WORKFLOW.read_text()
-        spec = re.search(
-            r"repository: folioneer/folioneer-spec\n\s+ssh-key: \$\{\{ secrets\.SPEC_REPO_KEY \}\}\n"
-            r"\s+path: docs/spec\n\s+persist-credentials: false",
-            workflow,
-        )
-        self.assertIsNotNone(spec)
-        self.assertLess(spec.start(), workflow.index("uses: phileggel/daneel/plugins/app/actions/review@"))
 
 
 if __name__ == "__main__":
