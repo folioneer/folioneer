@@ -141,7 +141,8 @@ impl Followed<'_> {
         };
         let mut left = Vec::with_capacity(taken.len());
         for (part, (taken, before)) in self.parts.iter_mut().zip(taken) {
-            let share = part.share(taken, before);
+            // Two costs in money micro-units: their finer unit would overflow the product.
+            let share = part.share(taken / QUANTITY_UNIT, before / QUANTITY_UNIT);
             *part = part.less(share);
             left.push(share);
         }
@@ -247,10 +248,13 @@ fn step(
             };
             let costs = match given_up {
                 Some(given_up) => brought(given_up, t, &lots),
-                // ACC-027E — the other side is gone.
+                // ACC-027E — the other side is gone: only FIFO holds the lots' own dates.
                 None => lots
                     .iter()
-                    .map(|lot| convert(lot.cost, lot.acquired_on))
+                    .map(|lot| {
+                        let is_fifo = holding.is_fifo();
+                        convert(lot.cost, if is_fifo { lot.acquired_on } else { t.date })
+                    })
                     .collect(),
             };
             holding.enter(&lots, &costs);
