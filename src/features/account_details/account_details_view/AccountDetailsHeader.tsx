@@ -1,16 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import {
-  Coins,
-  FileUp,
-  Gift,
-  Percent,
-  PlusCircle,
-  RefreshCw,
-  RotateCcw,
-  ScrollText,
-  Sprout,
-  TrendingUp,
-} from "lucide-react";
+import { RefreshCw, RotateCcw, ScrollText, TrendingUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PERF_PERIODS, type StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import { selectDemoOpen, selectHasExternalProvider, useAppStore } from "@/lib/store";
@@ -22,6 +11,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { formatIsoDateTime } from "@/ui/format/date";
 import { useUnarchiveAccount } from "../archiving/useUnarchiveAccount";
 import { useRefreshAccountPrices } from "../refresh_prices/useRefreshAccountPrices";
+import { HeaderRecordActions } from "./HeaderRecordActions";
 import type { useAccountDetailsView } from "./useAccountDetailsView";
 
 interface AccountDetailsHeaderProps {
@@ -148,83 +138,8 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
                   title={t("account_details.action_refresh_prices")}
                 />
               )}
-              {/* #864's mock — Record actions, big square buttons. Cash Deposit/Withdraw
-                    are NOT here — they live on the always-present cash row (CSH-019).
-                    Hidden in read-only as-of (#864's mock). */}
-              {!view.readOnly && (
-                <>
-                  {/* #864's mock — Open balance ("Add a position") */}
-                  <IconButton
-                    id="add-menu-open-balance"
-                    shape="square"
-                    size="lg"
-                    variant="tonal"
-                    icon={<PlusCircle size={20} />}
-                    onClick={view.handleOpenBalanceOpen}
-                    aria-label={t("account_details.action_open_balance")}
-                    title={t("account_details.action_open_balance")}
-                  />
-                  {/* IMP — Import a file into this account */}
-                  <IconButton
-                    id="add-menu-import"
-                    shape="square"
-                    size="lg"
-                    variant="tonal"
-                    icon={<FileUp size={20} />}
-                    onClick={view.handleImportOpen}
-                    aria-label={t("account_details.action_import")}
-                    title={t("account_details.action_import")}
-                  />
-                  {/* #864's mock — Record dividend */}
-                  <IconButton
-                    id="add-menu-dividend"
-                    shape="square"
-                    size="lg"
-                    variant="tonal"
-                    icon={<Coins size={20} />}
-                    onClick={view.handleDividendOpen}
-                    aria-label={t("account_details.action_record_dividend")}
-                    title={t("account_details.action_record_dividend")}
-                  />
-                  {/* #864's mock — Record free shares */}
-                  <IconButton
-                    id="add-menu-free-shares"
-                    shape="square"
-                    size="lg"
-                    variant="tonal"
-                    icon={<Gift size={20} />}
-                    onClick={view.handleFreeSharesOpen}
-                    aria-label={t("account_details.action_record_free_shares")}
-                    title={t("account_details.action_record_free_shares")}
-                  />
-                  {/* #864's mock — Record one-off management fee; hidden when the
-                        account has the mechanism disabled (FEE-076) */}
-                  {view.managementFeesEnabled && (
-                    <IconButton
-                      id="add-menu-management-fee"
-                      shape="square"
-                      size="lg"
-                      variant="tonal"
-                      icon={<Percent size={20} />}
-                      onClick={view.handleManagementFeeOpen}
-                      aria-label={t("account_details.action_record_management_fee")}
-                      title={t("account_details.action_record_management_fee")}
-                    />
-                  )}
-                  {/* #864's mock — Record interest; NOT gated by the management-fees
-                        account parameter (INT-050) */}
-                  <IconButton
-                    id="add-menu-interest"
-                    shape="square"
-                    size="lg"
-                    variant="tonal"
-                    icon={<Sprout size={20} />}
-                    onClick={view.handleInterestOpen}
-                    aria-label={t("account_details.action_record_interest")}
-                    title={t("account_details.action_record_interest")}
-                  />
-                </>
-              )}
+              {/* #864's mock — Record actions; hidden in read-only as-of. */}
+              {!view.readOnly && <HeaderRecordActions view={view} />}
             </div>
             {/* AGT-069 — which AI agent created the account, and in which session */}
             {view.summary.createdBy && (
