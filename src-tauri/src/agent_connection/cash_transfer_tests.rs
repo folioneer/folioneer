@@ -509,3 +509,25 @@ async fn agt_065f_a_cash_transfer_that_cannot_be_marked_is_not_recorded() {
     );
     assert_eq!(moving.sides_recorded().await, 0);
 }
+
+// TRF-070 — what an agent reads of a cash transfer sends the bank's fee to an Account Fee,
+// naming the tool that records one, and no longer to a withdrawal; it says what to record
+// when less arrives than was sent, and the Account Fee's own text names the fee of a transfer.
+#[test]
+fn trf_070_the_text_of_a_cash_transfer_sends_the_banks_fee_to_the_account_fee_tool() {
+    let definitions = super::definitions::definitions();
+    let text_of = |name: &str| {
+        let tool = definitions.iter().find(|tool| tool.name == name);
+        tool.expect("the tool").description
+    };
+
+    let transfer = text_of("record_cash_transfer");
+    assert!(transfer.contains("record_account_fee"), "{transfer}");
+    assert!(!transfer.contains("fee is a withdrawal"), "{transfer}");
+    assert!(
+        transfer.contains("When less arrives than was sent"),
+        "{transfer}"
+    );
+    let fee = text_of("record_account_fee");
+    assert!(fee.contains("moving its cash to another account"), "{fee}");
+}
