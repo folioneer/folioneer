@@ -436,7 +436,7 @@ async fn afe_s7_the_fee_in_the_export() {
 
     let written = std::fs::read_to_string(report.written_to).expect("the file");
     let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
-    assert_eq!(value["version"], 9);
+    assert_eq!(value["version"], 10);
     let fee = &value["transactions"][1];
     assert_eq!(fee["type"], "AccountFee");
     assert_eq!(fee["total_amount"], "48");

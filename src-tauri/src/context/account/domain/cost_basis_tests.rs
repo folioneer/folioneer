@@ -320,3 +320,128 @@ fn the_quantity_does_not_depend_on_the_method() {
     };
     assert_eq!(run(Fifo), run(WeightedAverage));
 }
+
+fn costs_of(basis: &CostBasis) -> Vec<i128> {
+    basis
+        .lots()
+        .iter()
+        .map(|lot| lot.cost / QUANTITY_UNIT)
+        .collect()
+}
+
+// ROC-021 — under the weighted average the cost falls by the cash credited and every unit
+// stays.
+#[test]
+fn roc_021_the_average_cost_falls_by_the_cash_credited() {
+    let mut basis = CostBasis::new(WeightedAverage);
+    basis.acquire(day("2024-01-01"), units(100), money(2_000));
+    let found = basis.pay_back(money(30));
+    assert_eq!(
+        found,
+        PaidBack {
+            quantity_held: units(100) as i128,
+            cost_before: money(2_000),
+            cost_lowered: money(30),
+            beyond_cost: 0,
+        }
+    );
+    assert_eq!(basis.quantity(), units(100) as i128);
+    assert_eq!(basis.average_price(), Some(19_700_000));
+}
+
+// ROC-021 — a cost that would fall below 0 stops at 0: the rest is beyond cost.
+#[test]
+fn roc_021_a_cost_wholly_paid_back_stops_at_zero() {
+    let mut basis = CostBasis::new(WeightedAverage);
+    basis.acquire(day("2024-01-01"), units(200), money(380));
+    let found = basis.pay_back(money(500));
+    assert_eq!(found.cost_lowered, money(380));
+    assert_eq!(found.beyond_cost, money(120));
+    assert_eq!(basis.average_price(), Some(0));
+    assert_eq!(basis.cost(), 0);
+}
+
+// ROC-021 / CBM-028 — with no unit held the cost stays, and all the cash is beyond cost.
+#[test]
+fn roc_021_with_no_unit_held_the_cost_stays_and_all_is_beyond_cost() {
+    for method in [WeightedAverage, Fifo] {
+        let mut basis = CostBasis::new(method);
+        basis.acquire(day("2024-01-01"), units(10), money(100));
+        basis.shrink(units(10));
+        let found = basis.pay_back(money(5));
+        assert_eq!(
+            found,
+            PaidBack {
+                quantity_held: 0,
+                cost_before: money(100),
+                cost_lowered: 0,
+                beyond_cost: money(5),
+            }
+        );
+        assert_eq!(basis.cost(), money(100) as i128 * QUANTITY_UNIT);
+        assert!(basis.last_takes().is_empty());
+    }
+}
+
+// ROC-022 — under FIFO the cash is spread over the lots by their units; a lot's cost stops at
+// 0 and what it could not absorb is beyond cost.
+#[test]
+fn roc_022_each_lot_falls_by_its_units_and_stops_at_zero() {
+    let mut basis = CostBasis::new(Fifo);
+    basis.acquire(day("2024-01-01"), units(100), money(150));
+    basis.acquire(day("2024-02-01"), units(50), money(900));
+    let found = basis.pay_back(money(300));
+    assert_eq!(costs_of(&basis), vec![0, money(800) as i128]);
+    assert_eq!(found.cost_before, money(1_050));
+    assert_eq!(found.cost_lowered, money(250));
+    assert_eq!(found.beyond_cost, money(50));
+    let gave: Vec<(i128, i128)> = basis
+        .last_takes()
+        .iter()
+        .map(|take| (take.quantity, take.cost / QUANTITY_UNIT))
+        .collect();
+    assert_eq!(gave, vec![(0, money(150) as i128), (0, money(100) as i128)]);
+    assert_eq!(basis.quantity(), units(150) as i128);
+    // CBM-034 — each lot shows the cost it now carries.
+    let shown: Vec<i128> = basis
+        .history()
+        .iter()
+        .map(|lot| lot.acquired_cost / QUANTITY_UNIT)
+        .collect();
+    assert_eq!(shown, vec![0, money(800) as i128]);
+}
+
+// ROC-022 — what the roundings leave over goes to the most recent lot that holds units.
+#[test]
+fn roc_022_the_leftover_goes_to_the_most_recent_lot_holding_units() {
+    let mut basis = CostBasis::new(Fifo);
+    for date in ["2024-01-01", "2024-02-01", "2024-03-01"] {
+        basis.acquire(day(date), units(1), money(10));
+    }
+    let found = basis.pay_back(10);
+    assert_eq!(found.cost_lowered, 10);
+    assert_eq!(found.beyond_cost, 0);
+    assert_eq!(
+        costs_of(&basis),
+        vec![
+            money(10) as i128 - 3,
+            money(10) as i128 - 3,
+            money(10) as i128 - 4
+        ]
+    );
+}
+
+// ROC-022 / CBM-028 — a lot left with no units keeps its cost.
+#[test]
+fn roc_022_a_lot_with_no_units_keeps_its_cost() {
+    let mut basis = CostBasis::new(Fifo);
+    basis.acquire(day("2024-01-01"), 1, money(7));
+    basis.acquire(day("2024-02-01"), 1_000, money(100));
+    // The fee's rounding leaves the first lot with no unit, and its cost.
+    basis.shrink(500);
+    assert_eq!(basis.lots()[0].quantity, 0);
+    let found = basis.pay_back(money(40));
+    assert_eq!(costs_of(&basis), vec![money(7) as i128, money(60) as i128]);
+    assert_eq!(found.cost_lowered, money(40));
+    assert_eq!(found.beyond_cost, 0);
+}

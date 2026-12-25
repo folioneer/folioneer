@@ -122,6 +122,9 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         AccountError::DividendBeforeHolding => {
             "this would date a dividend before the asset was first held".to_string()
         }
+        AccountError::ReturnOfCapitalBeforeHolding => {
+            "this would date a return of capital before the asset was first held".to_string()
+        }
         AccountError::WriteOffWithoutReason => {
             "this write-off has no reason: correct it with one".to_string()
         }

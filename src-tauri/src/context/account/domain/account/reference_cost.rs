@@ -278,6 +278,13 @@ fn step(
                 basis.take(t.quantity);
             });
         }
+        // ACC-027C — a return of capital takes the same share of the cost in the reference
+        // currency; with no unit held the cost stays (ROC-021).
+        TransactionType::ReturnOfCapital if holding.basis.quantity() > 0 => {
+            holding.leave(|basis| {
+                basis.pay_back(t.total_amount);
+            });
+        }
         TransactionType::ManagementFee => {
             holding.basis.shrink(t.quantity);
         }
@@ -286,6 +293,7 @@ fn step(
         | TransactionType::Withdrawal
         | TransactionType::AccountFee
         | TransactionType::Dividend
+        | TransactionType::ReturnOfCapital
         | TransactionType::ShareExchangeCash => {}
     }
     None

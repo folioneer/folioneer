@@ -10,8 +10,9 @@ mod day;
 
 use day::day;
 use folioneer_lib::context::account::{
-    AccountError, AccountService, Holding, SqliteAccountRepository, SqliteHoldingRepository,
-    SqliteTransactionRepository, Transaction, TransactionType, WriteOffReason,
+    AccountError, AccountService, Holding, ReturnOfCapitalTerms, SqliteAccountRepository,
+    SqliteHoldingRepository, SqliteTransactionRepository, Transaction, TransactionType,
+    WriteOffReason,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
@@ -1202,6 +1203,55 @@ async fn trf_062_the_journal_names_the_other_account() {
     assert!(others(to)
         .await
         .contains(&(TransactionType::TransferIn, None)));
+}
+
+// ROC-031 (TRF-030, TRF-040) — nor after a return of capital of that asset, nor cancelled
+// while one is dated after it.
+#[tokio::test]
+async fn roc_031_a_transfer_never_leaves_a_return_of_capital_before_any_holding() {
+    let ctx = build_ctx().await;
+    let (from, to, asset) = seed(&ctx, "EUR").await;
+    let parts = ctx
+        .transfer
+        .record_transfer(&from, &to, asset.clone(), figures(micro(4), micro(4), None))
+        .await
+        .unwrap();
+    let transfer_id = parts[0].transfer_id.clone().unwrap();
+    ctx.account_service
+        .record_return_of_capital(
+            &to,
+            asset.clone(),
+            "EUR",
+            ReturnOfCapitalTerms::new(day("2024-04-01"), micro(2), micro(1), None),
+        )
+        .await
+        .expect("held since the transfer");
+
+    let later = TransferFigures {
+        date: day("2024-05-01"),
+        ..figures(micro(4), micro(4), None)
+    };
+    let moved = ctx
+        .transfer
+        .correct_transfer(&transfer_id, later)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            moved,
+            TransferError::Account(AccountError::ReturnOfCapitalBeforeHolding)
+        ),
+        "{moved:?}"
+    );
+    let cancelled = ctx
+        .account_service
+        .cancel_transfer(&transfer_id)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(cancelled, AccountError::ReturnOfCapitalBeforeHolding),
+        "{cancelled:?}"
+    );
 }
 
 // DIV-045 (#774) — a transfer in that first brought an asset in is not moved after a dividend

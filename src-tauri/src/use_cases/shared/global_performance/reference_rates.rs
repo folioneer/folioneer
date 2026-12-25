@@ -22,9 +22,11 @@ pub(crate) fn reference_rate_dates(
         .iter()
         .filter(|transaction| match transaction.transaction_type {
             TransactionType::Deposit | TransactionType::Withdrawal => asset_scope.is_none(),
-            TransactionType::Purchase | TransactionType::Sell | TransactionType::Fraction => {
-                asset_scope.is_some()
-            }
+            // GPF-040 — a return of capital is a flow of its position only.
+            TransactionType::Purchase
+            | TransactionType::Sell
+            | TransactionType::Fraction
+            | TransactionType::ReturnOfCapital => asset_scope.is_some(),
             TransactionType::OpeningBalance | TransactionType::Dividend => true,
             // PRF-076 — free shares and interest are earned, no flow.
             // SPL-050 — a split is not a flow and needs no rate.

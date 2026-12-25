@@ -19,6 +19,8 @@ pub mod income;
 pub mod listing;
 /// Management fee: a one-off fee taken in units (FEE-020).
 pub mod management_fee;
+/// Return of capital: capital an asset pays back, its holding's cost lowered (ROC).
+pub mod return_of_capital;
 /// Share exchange: one asset given for another within an account, its cost moved (SHX spec).
 pub mod share_exchange;
 /// What the theme's use cases share.

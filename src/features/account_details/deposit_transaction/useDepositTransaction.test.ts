@@ -153,6 +153,8 @@ const editDeposit = {
   value_received: null,
   spin_off_percentage: null,
   operation_group_id: null,
+  received_amount: null,
+  received_currency: null,
 } as const;
 
 describe("useDepositTransaction — edit mode (CSH-111)", () => {

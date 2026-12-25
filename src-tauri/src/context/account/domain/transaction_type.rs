@@ -70,6 +70,9 @@ pub enum TransactionType {
     /// A charge the bank debits from the account's cash, tied to no asset: a cost, no money
     /// taken out (AFE-020, AFE-050).
     AccountFee,
+    /// Capital an asset pays back: cash credited, the quantity unchanged, the holding's cost
+    /// lowered by it, what the cost cannot absorb realized (ROC-020, ROC-021).
+    ReturnOfCapital,
 }
 
 /// Why a write-off's quantity left the holding (WOF entity).
@@ -101,6 +104,27 @@ impl TransactionType {
     pub fn named(typed: &str) -> Option<Self> {
         use strum::IntoEnumIterator;
         Self::iter().find(|kind| kind.to_string().eq_ignore_ascii_case(typed.trim()))
+    }
+
+    /// Whether it is cash an asset pays its holder, entered as an amount: a dividend or a
+    /// return of capital (DIV-023, ROC-010).
+    pub fn is_paid_by_an_asset(self) -> bool {
+        matches!(self, Self::Dividend | Self::ReturnOfCapital)
+    }
+
+    /// Whether its figure is held in a field of its own and its quantity left at 0: a split's
+    /// factor, a dividend's amount, a return of capital's total received (TRX-024A).
+    pub fn holds_its_own_figure(self) -> bool {
+        self == Self::Split || self.is_paid_by_an_asset()
+    }
+
+    /// Whether the replay gives it a realized result: a sale, a Fraction, a write-off, and a
+    /// return of capital for what goes beyond cost (SEL-024, WOF-021, ROC-021).
+    pub fn realizes_at_its_place(self) -> bool {
+        matches!(
+            self,
+            Self::Sell | Self::Fraction | Self::WriteOff | Self::ReturnOfCapital
+        )
     }
 
     /// The name of every type, as a transaction carries it.

@@ -3,7 +3,7 @@
 use super::AccountService;
 use crate::context::account::domain::{
     Account, AccountJournal, AgentRecording, CostBasisMethod, Holding, HoldingLot, HoldingSnapshot,
-    JournalFilter, Transaction,
+    JournalFilter, Transaction, TransactionType,
 };
 use crate::context::account::error::AccountError;
 use crate::core::logger::BACKEND;
@@ -177,9 +177,22 @@ impl AccountService {
         filter: &JournalFilter,
     ) -> Result<AccountJournal, AccountError> {
         let transactions = self.get_all_transactions_for_account(account_id).await?;
+        // ROC-050 — a return of capital's row carries what the replay computes at its place.
+        let mut paid_back = if transactions
+            .iter()
+            .any(|t| t.transaction_type == TransactionType::ReturnOfCapital)
+        {
+            let method = self.cost_basis_method(account_id).await?;
+            Account::return_of_capital_figures_in(&transactions, method)
+        } else {
+            HashMap::new()
+        };
         let mut journal = AccountJournal::from_transactions(transactions, filter);
         if journal.rows.is_empty() {
             return Ok(journal);
+        }
+        for row in &mut journal.rows {
+            row.return_of_capital = paid_back.remove(&row.transaction.id);
         }
         // AGT-045 — each row says which agent session recorded it, if one did.
         let mut marks: HashMap<String, AgentRecording> = self

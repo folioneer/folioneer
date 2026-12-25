@@ -6,7 +6,9 @@ use super::{
     Snapshot, ACCOUNT_COLUMNS, ASSET_COLUMNS, LOT_COLUMNS, PRICE_COLUMNS, RATE_COLUMNS, RATE_ONE,
     TRANSACTION_COLUMNS, UNKNOWN_MOMENT,
 };
-use crate::context::account::{Account, RemovalLot, Transaction, TransactionType};
+use crate::context::account::{
+    Account, RemovalLot, ReturnOfCapitalFigures, Transaction, TransactionType,
+};
 use crate::context::asset::{Asset, AssetPrice};
 use crate::context::currency::CurrencyRate;
 use crate::core::cash::is_cash_asset;
@@ -62,6 +64,7 @@ pub(super) fn tables(snapshot: &Snapshot) -> Vec<Table> {
                             account,
                             transaction,
                             assets.get(transaction.asset_id.as_str()).copied(),
+                            snapshot.paid_back.get(&transaction.id),
                         )
                     })
                     .collect()
@@ -116,7 +119,7 @@ pub(super) fn tables(snapshot: &Snapshot) -> Vec<Table> {
     ]
 }
 
-/// EXP-026 — one lot a removal took.
+/// EXP-026 — one lot a removal took, or a return of capital lowered.
 fn lot_row(account_id: &str, lot: &RemovalLot) -> Vec<Cell> {
     vec![
         text(&lot.transaction_id),
@@ -234,6 +237,7 @@ fn transaction_row(
     account: &Account,
     transaction: &Transaction,
     asset: Option<&Asset>,
+    paid_back: Option<&ReturnOfCapitalFigures>,
 ) -> Vec<Cell> {
     use TransactionType::*;
     let kind = transaction.transaction_type;
@@ -241,9 +245,10 @@ fn transaction_row(
     let on_cash = is_cash_asset(&transaction.asset_id);
     let fill = |fills: bool, value: i64| -> Option<String> { fills.then(|| money(value)) };
     let is_transfer = matches!(kind, TransferOut | TransferIn);
-    let quantity_text = match kind {
-        Split | Dividend => "0".to_string(),
-        _ => quantity(&transaction.asset_id, transaction.quantity),
+    let quantity_text = if kind.holds_its_own_figure() {
+        "0".to_string()
+    } else {
+        quantity(&transaction.asset_id, transaction.quantity)
     };
     let asset_currency = asset.map_or(account.currency.as_str(), |asset| asset.currency.as_str());
     let one_between_two =
@@ -297,6 +302,18 @@ fn transaction_row(
                 .map(money),
         ),
         Cell::Text(dividend_currency),
+        // ROC-050 — a return of capital's total received, then what the replay computes at
+        // its place.
+        figure(
+            transaction
+                .received_amount
+                .filter(|_| kind == ReturnOfCapital)
+                .map(money),
+        ),
+        Cell::Text(transaction.received_currency.clone()),
+        figure(paid_back.map(|found| found.quantity_held.clone())),
+        figure(paid_back.map(|found| money(found.cost_before))),
+        figure(paid_back.map(|found| money(found.cost_lowered))),
         Cell::Text(
             transaction
                 .write_off_reason

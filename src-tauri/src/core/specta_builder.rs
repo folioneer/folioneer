@@ -18,7 +18,7 @@ use crate::{
         problem_report,
         transaction::{
             self, account_fee, cash, correction, fee_generation, fraction, income, management_fee,
-            share_exchange, split, trade, transfer, write_off,
+            return_of_capital, share_exchange, split, trade, transfer, write_off,
         },
         update_checker,
     },
@@ -155,6 +155,10 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<income::DividendDTO>()
         .typ::<income::DividendError>()
         .typ::<income::DividendTask>()
+        .typ::<return_of_capital::ReturnOfCapitalDTO>()
+        .typ::<return_of_capital::CorrectReturnOfCapitalDTO>()
+        .typ::<return_of_capital::ReturnOfCapitalError>()
+        .typ::<return_of_capital::ReturnOfCapitalTask>()
         .typ::<account_details::HoldingDetail>()
         .typ::<account_details::ClosedHoldingDetail>()
         .typ::<account_details::AccountDetailsResponse>()
@@ -279,6 +283,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             cash::record_deposit,
             cash::record_withdrawal,
             income::record_dividend,
+            return_of_capital::record_return_of_capital,
+            return_of_capital::correct_return_of_capital,
             split::record_free_shares,
             write_off::record_write_off,
             correction::correct_write_off,

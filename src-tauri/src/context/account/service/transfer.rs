@@ -500,12 +500,15 @@ pub(super) async fn follow_transfers(
         let mut moved = Vec::new();
         // SHX-025 — an account's share exchanges follow its holdings first, so a transfer out
         // of an asset received follows them in turn.
+        // ROC-031 — its returns of capital follow them too.
         for account in accounts.iter_mut() {
             account.restate_share_exchanges();
+            account.restate_returns_of_capital();
             moved.extend(account.restate_transfers_out());
         }
         for account in followers.iter_mut() {
             account.restate_share_exchanges();
+            account.restate_returns_of_capital();
             moved.extend(account.restate_transfers_out());
         }
         moved.retain(|(transfer_id, _, _)| !left_without_lots.contains(transfer_id));

@@ -116,6 +116,19 @@ pub(crate) struct Taken {
     pub cost: i64,
 }
 
+/// ROC-050 — what a return of capital found and took at its place in the replay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PaidBack {
+    /// The quantity held at its place, in quantity units.
+    pub quantity_held: i128,
+    /// The holding's cost just before it, in money micro-units.
+    pub cost_before: i64,
+    /// The cost it took, in money micro-units.
+    pub cost_lowered: i64,
+    /// ROC-021 — what the cost could not absorb, in money micro-units.
+    pub beyond_cost: i64,
+}
+
 /// A holding's cost as its transactions are replayed: the quantity and its cost, and under
 /// FIFO the lots that make them up.
 #[derive(Debug, Clone)]
@@ -344,6 +357,68 @@ impl CostBasis {
             average_before,
             cost: saturate(moved),
         }
+    }
+
+    /// ROC-021 / ROC-022 — a return of capital of `cash`: no unit leaves and the cost falls by
+    /// it, never below 0. Under FIFO each lot holding units gives `floor(cash × its units ÷
+    /// quantity held)`, what the roundings leave over asked of the most recent one, a lot's
+    /// cost stopping at 0; `last_takes` holds each lot, in order, with the cost it gave. With
+    /// no unit held nothing moves, and all of `cash` is beyond cost.
+    pub(crate) fn pay_back(&mut self, cash: i64) -> PaidBack {
+        let cost_before = saturate(self.cost / QUANTITY_UNIT);
+        self.last_takes.clear();
+        let cash = cash.max(0);
+        let lowered = if self.quantity <= 0 {
+            0
+        } else if self.fifo() {
+            self.pay_back_by_lot(cash as i128)
+        } else {
+            (cash as i128).min(cost_before as i128)
+        };
+        // Under the weighted average a cost wholly paid back leaves nothing, not even what
+        // the average price rounded.
+        self.cost = if !self.fifo() && self.quantity > 0 && cash as i128 > lowered {
+            0
+        } else {
+            self.cost - lowered * QUANTITY_UNIT
+        };
+        PaidBack {
+            quantity_held: self.quantity.max(0),
+            cost_before,
+            cost_lowered: saturate(lowered),
+            beyond_cost: saturate(cash as i128 - lowered),
+        }
+    }
+
+    /// ROC-022 — `cash` spread over the lots holding units, by their units; returns what
+    /// their costs took, in money micro-units.
+    fn pay_back_by_lot(&mut self, cash: i128) -> i128 {
+        let held = self.quantity;
+        let mut asked: Vec<i128> = self
+            .lots
+            .iter()
+            .map(|lot| share_of(cash, lot.quantity.max(0), held))
+            .collect();
+        let left_over = cash - asked.iter().sum::<i128>();
+        let most_recent = self.lots.iter().rposition(|lot| lot.quantity > 0);
+        if let Some(asked) = most_recent.and_then(|at| asked.get_mut(at)) {
+            *asked += left_over;
+        }
+        let mut lowered = 0;
+        for (lot, asked) in self.lots.iter_mut().zip(asked) {
+            let gives = asked.min(lot.cost / QUANTITY_UNIT).max(0);
+            lot.cost -= gives * QUANTITY_UNIT;
+            // CBM-034 — the lot shows the cost it now carries.
+            lot.acquired_cost = (lot.acquired_cost - gives * QUANTITY_UNIT).max(0);
+            self.last_takes.push(LotTake {
+                acquired_on: lot.acquired_on,
+                quantity: 0,
+                cost: gives * QUANTITY_UNIT,
+                free: lot.free,
+            });
+            lowered += gives;
+        }
+        lowered
     }
 
     /// The cost of what is held, in money micro-units × `QUANTITY_UNIT`.

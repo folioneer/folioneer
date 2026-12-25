@@ -139,7 +139,9 @@ impl ConvertedAccount {
                     // SHX-028 — an exchange is no flow of the portfolio.
                     | TransactionType::ShareExchangeGiven
                     | TransactionType::ShareExchangeReceived
-                    | TransactionType::ShareExchangeCash => {}
+                    | TransactionType::ShareExchangeCash
+                    // GPF-030 — a return of capital moves value from the holding to the cash.
+                    | TransactionType::ReturnOfCapital => {}
                 },
                 Some(_) => match transaction.transaction_type {
                     TransactionType::Purchase => {
@@ -159,7 +161,10 @@ impl ConvertedAccount {
                             transaction_date_rate,
                         );
                     }
-                    TransactionType::Sell | TransactionType::Fraction => {
+                    // GPF-040 — a return of capital is cash out of the position.
+                    TransactionType::Sell
+                    | TransactionType::Fraction
+                    | TransactionType::ReturnOfCapital => {
                         cash_flow -=
                             convert_or_zero(transaction.total_amount, transaction_date_rate);
                     }

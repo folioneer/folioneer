@@ -91,10 +91,14 @@ function formatSplitFactorLabel(factorMicros: number): string {
 }
 
 /**
- * TRX-024I — a journal row's quantity: three decimals for money, a dividend's amount and a
- * Cash Asset's, at least three and up to eight for a quantity of an asset.
+ * TRX-024I — a journal row's quantity: three decimals for money, a dividend's amount, a
+ * return of capital's and a Cash Asset's, at least three and up to eight for a quantity of
+ * an asset.
  */
 function journalQuantity(tx: Transaction): string {
+  if (tx.transaction_type === "ReturnOfCapital") {
+    return microToFormatted(tx.received_amount ?? decimalToMicro(tx.quantity));
+  }
   if (tx.transaction_type === "Dividend" || isCashAsset(tx.asset_id)) {
     return microToFormatted(tx.dividend_amount ?? decimalToMicro(tx.quantity));
   }

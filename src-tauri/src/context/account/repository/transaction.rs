@@ -30,6 +30,9 @@ struct TransactionRow {
     added_deposit: bool,
     split_factor: Option<i64>,
     dividend_amount: Option<i64>,
+    /// ROC-010 — a return of capital's total received and the currency it was entered in.
+    received_amount: Option<i64>,
+    received_currency: Option<String>,
     /// CBM-024 — the lots a transfer's side carries, as JSON; none when it carries none.
     carried_lots: Option<String>,
     /// SHX entity — the share exchange a part belongs to, and a received side's value.
@@ -93,6 +96,7 @@ impl TryFrom<TransactionRow> for Transaction {
         .with_transfer_id(row.transfer_id)
         .with_added_deposit(row.added_deposit)
         .with_own_figures(row.split_factor, row.dividend_amount)
+        .with_received(row.received_amount, row.received_currency)
         .with_carried_lots(carried_lots_of(row.carried_lots.as_deref())?)
         .with_share_exchange(row.share_exchange_id, row.value_received)
         .with_spin_off_percentage(row.spin_off_percentage)
@@ -143,7 +147,7 @@ impl TransactionRepository for SqliteTransactionRepository {
     async fn get_by_id(&self, id: &str) -> Result<Option<Transaction>> {
         let row = sqlx::query_as!(
             TransactionRow,
-            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id FROM transactions WHERE id = ?"#,
+            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, received_amount, received_currency, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id FROM transactions WHERE id = ?"#,
             id
         )
         .fetch_optional(&self.pool)
@@ -160,7 +164,7 @@ impl TransactionRepository for SqliteTransactionRepository {
     ) -> Result<Vec<Transaction>> {
         let rows = sqlx::query_as!(
             TransactionRow,
-            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
+            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, received_amount, received_currency, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
                FROM transactions
                WHERE account_id = ? AND asset_id = ?
                ORDER BY date ASC, created_at ASC, id ASC"#,
@@ -184,7 +188,7 @@ impl TransactionRepository for SqliteTransactionRepository {
     async fn get_all_for_account(&self, account_id: &str) -> Result<Vec<Transaction>> {
         let rows = sqlx::query_as!(
             TransactionRow,
-            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
+            r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id, added_deposit AS "added_deposit: bool", split_factor, dividend_amount, received_amount, received_currency, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
                FROM transactions
                WHERE account_id = ?
                ORDER BY date ASC, created_at ASC, id ASC"#,
@@ -358,8 +362,9 @@ pub(super) async fn insert_transaction(
         r#"INSERT INTO transactions (id, account_id, asset_id, transaction_type, date, quantity,
                unit_price, exchange_rate, fees, total_amount, note, realized_pnl, created_at,
                write_off_reason, transfer_id, added_deposit, split_factor, dividend_amount,
-               carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
+               received_amount, received_currency, carried_lots, share_exchange_id,
+               value_received, spin_off_percentage, operation_group_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
         tx.id,
         tx.account_id,
         tx.asset_id,
@@ -378,6 +383,8 @@ pub(super) async fn insert_transaction(
         tx.added_deposit,
         tx.split_factor,
         tx.dividend_amount,
+        tx.received_amount,
+        tx.received_currency,
         carried_lots,
         tx.share_exchange_id,
         tx.value_received,
@@ -405,8 +412,9 @@ pub(super) async fn update_transaction(
                date = ?, quantity = ?, unit_price = ?, exchange_rate = ?, fees = ?,
                total_amount = ?, note = ?, realized_pnl = ?, write_off_reason = ?,
                transfer_id = ?, added_deposit = ?, split_factor = ?,
-               dividend_amount = ?, carried_lots = ?, share_exchange_id = ?,
-               value_received = ?, spin_off_percentage = ?, operation_group_id = ?
+               dividend_amount = ?, received_amount = ?, received_currency = ?,
+               carried_lots = ?, share_exchange_id = ?, value_received = ?,
+               spin_off_percentage = ?, operation_group_id = ?
            WHERE id = ?"#,
         tx.account_id,
         tx.asset_id,
@@ -424,6 +432,8 @@ pub(super) async fn update_transaction(
         tx.added_deposit,
         tx.split_factor,
         tx.dividend_amount,
+        tx.received_amount,
+        tx.received_currency,
         carried_lots,
         tx.share_exchange_id,
         tx.value_received,
@@ -446,7 +456,7 @@ pub(super) async fn transactions_of(
         TransactionRow,
         r#"SELECT id, account_id, asset_id, transaction_type, date, quantity, unit_price,
                   exchange_rate, fees, total_amount, note, realized_pnl, created_at, write_off_reason, transfer_id,
-                  added_deposit AS "added_deposit: bool", split_factor, dividend_amount, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
+                  added_deposit AS "added_deposit: bool", split_factor, dividend_amount, received_amount, received_currency, carried_lots, share_exchange_id, value_received, spin_off_percentage, operation_group_id
            FROM transactions WHERE account_id = ?
            ORDER BY date ASC, created_at ASC, id ASC"#,
         id

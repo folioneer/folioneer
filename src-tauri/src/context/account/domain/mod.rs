@@ -16,6 +16,8 @@ mod period_window;
 mod profile_source;
 mod recording;
 mod replay_order;
+/// A return of capital and what the replay computes at its place (ROC).
+mod return_of_capital;
 mod share_exchange;
 mod split_mark;
 mod transaction;
@@ -41,6 +43,7 @@ pub use period_window::*;
 pub use profile_source::MockProfileSource;
 pub use profile_source::ProfileSource;
 pub use recording::*;
+pub use return_of_capital::{LoweredLot, ReturnOfCapitalFigures, ReturnOfCapitalTerms};
 pub use share_exchange::*;
 pub use split_mark::*;
 pub use transaction::*;

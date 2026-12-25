@@ -197,6 +197,13 @@ operation of several lines deleted alone or with its whole operation.
 - Mocks: #525 `525/` (the journal, the delete confirmation).
 - Rules: FRA-020 (the cash it brings in), FRA-030, FRA-040, FRA-041, FRA-052.
 
+## return-of-capital-in-the-journal
+
+No E2E screenshot yet: a return of capital in the journals.
+
+- Mocks: #848 `848/` (the journal, an asset's transactions).
+- Rules: ROC-050 (its row).
+
 ## write-off-form
 
 No E2E screenshot yet: a removal without proceeds.

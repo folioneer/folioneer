@@ -28,8 +28,9 @@ pub struct Transaction {
     pub transaction_type: TransactionType,
     /// Date when the transaction was executed (ISO 8601, "YYYY-MM-DD").
     pub date: Date,
-    /// Number of units traded (micro-units: value × 10^6). Must be > 0, except on a split and
-    /// a dividend, which hold their figure in a field of its own and leave this 0.
+    /// Number of units traded (micro-units: value × 10^6). Must be > 0, except on a split, a
+    /// dividend and a return of capital, which hold their figure in a field of its own and
+    /// leave this 0.
     pub quantity: i64,
     /// Price per unit in asset's native currency (micro-units). Can be 0 (gifted assets).
     pub unit_price: i64,
@@ -42,7 +43,8 @@ pub struct Transaction {
     pub total_amount: i64,
     /// Optional user comment.
     pub note: Option<String>,
-    /// Realized P&L for Sell transactions (micro-units, SEL-024). NULL for Purchase.
+    /// Realized P&L for Sell transactions (micro-units, SEL-024), and a return of capital
+    /// beyond cost (ROC-021). NULL for Purchase.
     pub realized_pnl: Option<i64>,
     /// ISO 8601 timestamp of record creation — used for same-date tie-breaking (SEL-024).
     pub created_at: String,
@@ -59,6 +61,12 @@ pub struct Transaction {
     /// DIV-023 — a dividend's net amount, in the currency it was entered in (micro-units);
     /// `None` on every other type.
     pub dividend_amount: Option<i64>,
+    /// ROC-010 — a return of capital's total received, in `received_currency` (micro-units);
+    /// `None` on every other type.
+    pub received_amount: Option<i64>,
+    /// ROC-010 — the currency a return of capital's total was entered in: the asset's or the
+    /// account's; `None` on every other type.
+    pub received_currency: Option<String>,
     /// CBM-024 — the lots a transfer's side moved, oldest first: under FIFO in the sending
     /// account; none on every other transaction and from an account under the weighted average.
     pub carried_lots: Vec<CarriedLot>,
@@ -120,6 +128,10 @@ pub struct TransactionView {
     pub split_factor: Option<i64>,
     /// DIV-023 — a dividend's net amount (micro-units).
     pub dividend_amount: Option<i64>,
+    /// ROC-010 — a return of capital's total received (micro-units).
+    pub received_amount: Option<i64>,
+    /// ROC-010 — the currency a return of capital's total was entered in.
+    pub received_currency: Option<String>,
     /// SHX-050 — the share exchange this transaction is a part of (SHX entity).
     pub share_exchange_id: Option<String>,
     /// SHX-011 — on a received side, the value of one share received (micro-units).
@@ -152,6 +164,8 @@ impl From<&Transaction> for TransactionView {
             added_deposit: transaction.added_deposit,
             split_factor: transaction.split_factor,
             dividend_amount: transaction.dividend_amount,
+            received_amount: transaction.received_amount,
+            received_currency: transaction.received_currency.clone(),
             share_exchange_id: transaction.share_exchange_id.clone(),
             value_received: transaction.value_received,
             spin_off_percentage: transaction.spin_off_percentage,
@@ -212,6 +226,8 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            received_amount: None,
+            received_currency: None,
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
@@ -267,6 +283,8 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            received_amount: None,
+            received_currency: None,
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
@@ -360,6 +378,8 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            received_amount: None,
+            received_currency: None,
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
@@ -437,6 +457,8 @@ impl Transaction {
             added_deposit: false,
             split_factor: Some(factor),
             dividend_amount: None,
+            received_amount: None,
+            received_currency: None,
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
@@ -504,6 +526,8 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            received_amount: None,
+            received_currency: None,
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
@@ -588,6 +612,8 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            received_amount: None,
+            received_currency: None,
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
@@ -649,6 +675,8 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            received_amount: None,
+            received_currency: None,
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
@@ -704,6 +732,8 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            received_amount: None,
+            received_currency: None,
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
@@ -879,8 +909,9 @@ impl Transaction {
         self
     }
 
-    /// SPL-010 / DIV-023 — a split's factor and a dividend's amount, in their fields, as
-    /// recording carries them in `quantity`. Any other type, and a record already in its fields, is left as it is.
+    /// SPL-010 / DIV-023 / ROC-010 — a split's factor, a dividend's amount and a return of
+    /// capital's total received, in their fields, as recording carries them in `quantity`. Any
+    /// other type, and a record already in its fields, is left as it is.
     pub fn with_figure_in_its_field(mut self) -> Self {
         match self.transaction_type {
             TransactionType::Split if self.split_factor.is_none() => {
@@ -889,6 +920,10 @@ impl Transaction {
             }
             TransactionType::Dividend if self.dividend_amount.is_none() => {
                 self.dividend_amount = Some(self.quantity);
+                self.quantity = 0;
+            }
+            TransactionType::ReturnOfCapital if self.received_amount.is_none() => {
+                self.received_amount = Some(self.quantity);
                 self.quantity = 0;
             }
             _ => {}
@@ -913,32 +948,36 @@ impl Transaction {
     }
 
     /// TRX-024A — what a surface gives as this transaction's quantity, as decimal text: a
-    /// split's factor, a dividend's amount, otherwise its quantity on its own scale.
+    /// split's factor, a dividend's amount, a return of capital's total received, otherwise
+    /// its quantity on its own scale.
     pub fn shown_quantity(&self) -> String {
-        match self.transaction_type {
-            TransactionType::Split | TransactionType::Dividend => {
-                scaled_text(self.quantity_figure(), MONEY_DECIMALS)
-            }
-            _ => quantity_text(&self.asset_id, self.quantity),
+        if self.transaction_type.holds_its_own_figure() {
+            scaled_text(self.quantity_figure(), MONEY_DECIMALS)
+        } else {
+            quantity_text(&self.asset_id, self.quantity)
         }
     }
 
     /// What a correction leaves as this transaction's quantity figure when none is given: a
-    /// split's factor, a dividend's amount, otherwise its quantity, each on its own scale.
+    /// split's factor, a dividend's amount, a return of capital's total received, otherwise
+    /// its quantity, each on its own scale.
     pub fn quantity_figure(&self) -> i64 {
         match self.transaction_type {
             TransactionType::Split => self.factor(),
             TransactionType::Dividend => self.dividend_amount.unwrap_or(self.quantity),
+            TransactionType::ReturnOfCapital => self.received_amount.unwrap_or(self.quantity),
             _ => self.quantity,
         }
     }
 
     /// TRX-024B — a quantity a surface sent as decimal text to correct this transaction, as
-    /// stored: a split's factor and a dividend's amount are money's six decimals.
+    /// stored: a split's factor, a dividend's amount and a return of capital's total received
+    /// are money's six decimals.
     pub fn stored_correction_quantity(&self, text: &str) -> Result<i64, FigureTextError> {
-        match self.transaction_type {
-            TransactionType::Split | TransactionType::Dividend => read_scaled(text, MONEY_DECIMALS),
-            _ => stored_quantity(&self.asset_id, text),
+        if self.transaction_type.holds_its_own_figure() {
+            read_scaled(text, MONEY_DECIMALS)
+        } else {
+            stored_quantity(&self.asset_id, text)
         }
     }
 
@@ -978,6 +1017,8 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            received_amount: None,
+            received_currency: None,
             carried_lots: Vec::new(),
             share_exchange_id: None,
             value_received: None,
@@ -1000,8 +1041,9 @@ impl Transaction {
     ) -> StdResult<(), AccountError> {
         Self::validate_date(date)?;
 
-        // TRX-020 — a dividend's amount, carried here, is money: held to that limit.
-        if *transaction_type == TransactionType::Dividend {
+        // TRX-020 — a dividend's amount and a return of capital's total received, carried
+        // here, are money: held to that limit.
+        if transaction_type.is_paid_by_an_asset() {
             if quantity <= 0 {
                 return Err(AccountError::QuantityNotPositive);
             }

@@ -66,18 +66,18 @@ impl Account {
             .collect()
     }
 
-    /// DIV-040 — a change is refused when it leaves a dividend of `asset_id` dated before
-    /// the asset was first held; one `already` so before the change does not refuse it.
-    pub(crate) fn ensure_dividends_follow_holding(
+    /// DIV-040 / ROC-031 — a change is refused when it leaves a dividend or a return of capital
+    /// of `asset_id` dated before the asset was first held; a dividend `already` so before the
+    /// change does not refuse it, a return of capital never stands there.
+    pub(crate) fn ensure_paid_after_holding(
         &self,
         asset_id: &str,
         already: &std::collections::BTreeSet<String>,
     ) -> StdResult<(), AccountError> {
-        if self.dividends_before_holding(asset_id).is_subset(already) {
-            Ok(())
-        } else {
-            Err(AccountError::DividendBeforeHolding)
+        if !self.dividends_before_holding(asset_id).is_subset(already) {
+            return Err(AccountError::DividendBeforeHolding);
         }
+        self.ensure_returns_of_capital_follow_holding(asset_id)
     }
 
     /// DIV-040 — a dividend's total in account currency: its amount at the exchange rate,

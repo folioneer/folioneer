@@ -12,7 +12,8 @@ mod day;
 use day::day;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CostBasisMethod, FractionEntry, FractionPart,
-    SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository, TransactionType,
+    ReturnOfCapitalTerms, SqliteAccountRepository, SqliteHoldingRepository,
+    SqliteTransactionRepository, TransactionType,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
@@ -652,6 +653,49 @@ async fn shx_029_an_exchange_is_announced_once() {
         .await
         .expect("cancelled");
     assert_eq!(updated(rx.drain()), 1, "cancelled");
+}
+
+// ROC-031 (SHX-030, SHX-040) — a correction or a cancellation that leaves a return of capital
+// of the asset received before any holding is refused.
+#[tokio::test]
+async fn roc_031_an_exchange_never_leaves_a_return_of_capital_before_any_holding() {
+    let ctx = build_ctx().await;
+    let (account, a, b) = seed(&ctx).await;
+    let parts = ctx
+        .exchange
+        .record_share_exchange(&account, request(&a, &b, 10, 5))
+        .await
+        .expect("recorded");
+    let id = parts[0].share_exchange_id.clone().expect("linked");
+    ctx.account_service
+        .record_return_of_capital(
+            &account,
+            b.clone(),
+            "EUR",
+            ReturnOfCapitalTerms::new(day("2024-07-01"), micro(10), micro(1), None),
+        )
+        .await
+        .expect("a return of capital");
+
+    let later = ShareExchangeCorrection {
+        date: day("2024-08-01"),
+        ..correction(10, 5)
+    };
+    let moved = ctx.exchange.correct_share_exchange(&id, later).await;
+    assert!(
+        matches!(
+            moved,
+            Err(ShareExchangeError::Account(
+                AccountError::ReturnOfCapitalBeforeHolding
+            ))
+        ),
+        "{moved:?}"
+    );
+    let cancelled = ctx.account_service.cancel_share_exchange(&id).await;
+    assert!(
+        matches!(cancelled, Err(AccountError::ReturnOfCapitalBeforeHolding)),
+        "{cancelled:?}"
+    );
 }
 
 // SHX-040 — a cancellation that leaves a dividend of the asset received before any holding,

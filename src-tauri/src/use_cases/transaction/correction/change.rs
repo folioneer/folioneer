@@ -121,7 +121,7 @@ fn changes_taken(kind: TransactionType) -> &'static [&'static str] {
         TransactionType::Deposit | TransactionType::Withdrawal | TransactionType::AccountFee => {
             &["amount"]
         }
-        TransactionType::Dividend => &["amount", "rate"],
+        TransactionType::Dividend | TransactionType::ReturnOfCapital => &["amount", "rate"],
         TransactionType::Split => &["new", "old"],
         TransactionType::FreeShares
         | TransactionType::ManagementFee
@@ -184,7 +184,8 @@ pub(super) fn change_fields(
         TransactionType::Deposit
         | TransactionType::Withdrawal
         | TransactionType::AccountFee
-        | TransactionType::Dividend => change.amount.unwrap_or(stored.quantity_figure()),
+        | TransactionType::Dividend
+        | TransactionType::ReturnOfCapital => change.amount.unwrap_or(stored.quantity_figure()),
         TransactionType::Split => match (change.new, change.old) {
             (None, None) => stored.quantity_figure(),
             (Some(new), Some(old)) => SplitSize::Ratio {

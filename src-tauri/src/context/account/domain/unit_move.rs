@@ -33,7 +33,7 @@ impl TransactionType {
             | Self::Withdrawal
             | Self::AccountFee => UnitMove::TakenOut,
             Self::Split => UnitMove::Rescaled,
-            Self::Dividend | Self::ShareExchangeCash => UnitMove::Unmoved,
+            Self::Dividend | Self::ShareExchangeCash | Self::ReturnOfCapital => UnitMove::Unmoved,
         }
     }
 
