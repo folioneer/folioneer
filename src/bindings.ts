@@ -4452,7 +4452,8 @@ export type DividendTask =
  */
 { code: "DividendOnCashAsset" }
 /**
- * What a transaction draft is (TRX-062): a purchase, a sale, or a dividend being corrected.
+ * What a transaction draft is (TRX-062): a purchase, a sale, or a dividend or a return of
+ * capital being corrected.
  */
 export type DraftKind = 
 /**
@@ -4467,7 +4468,12 @@ export type DraftKind =
  * A recorded dividend being corrected (DIV-040): the quantity carries its amount, and
  * what was entered is a unit price with its rate — a dividend has no typed total.
  */
-"Dividend"
+"Dividend" | 
+/**
+ * A recorded return of capital being corrected (ROC-030): the quantity carries its total
+ * received, and what was entered gives its rate — it has no price, no fees, no typed total.
+ */
+"ReturnOfCapital"
 /**
  * REP-036 — where the user reads their email.
  */
@@ -7915,11 +7921,12 @@ spin_off_percentage: number | null;
 operation_group_id: string | null }
 /**
  * A transaction draft as the window sends it: the quantity as decimal text (TRX-024B); a
- * dividend's draft carries its amount there, which is money (TRX-062).
+ * dividend's draft carries its amount there, a return of capital's its total received, which
+ * are money (TRX-062).
  */
 export type TransactionDraft = { 
 /**
- * Purchase, sale or dividend.
+ * What is drafted.
  */
 kind: DraftKind; 
 /**

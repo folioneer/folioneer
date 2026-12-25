@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Asset } from "@/bindings";
-import type { DividendPayingAsset } from "../dividend_transaction/useDividendTransaction";
 import type { ClosedHoldingRowViewModel } from "../shared/presenter";
+import type { PayingAsset } from "../shared/types";
 
 interface HoldingPaymentsInput {
   /** A past date, or an archived account: no form opens. */
@@ -9,7 +9,7 @@ interface HoldingPaymentsInput {
   /** Reads the account's details again. */
   retry: () => void;
   /** The open, non-cash positions. */
-  activeNonCashHoldings: DividendPayingAsset[];
+  activeNonCashHoldings: PayingAsset[];
   closedHoldings: ClosedHoldingRowViewModel[];
   /** The asset catalog, for a closed position's currency. */
   cachedAssets: Asset[];
@@ -24,6 +24,7 @@ export function useHoldingPayments({
   cachedAssets,
 }: HoldingPaymentsInput) {
   const [dividendOpen, setDividendOpen] = useState(false);
+  const [returnOfCapitalOpen, setReturnOfCapitalOpen] = useState(false);
 
   // #864's mock — dividend modal state (entered from the header)
   const handleDividendOpen = useCallback(() => {
@@ -40,10 +41,21 @@ export function useHoldingPayments({
     retry();
   }, [retry]);
 
-  // #734's mock / DIV-011 — the dividend modal's candidates: the open positions, then the closed
-  // ones, since a dividend counts what was held on its date. A closed position's currency
-  // comes from the cached asset catalog; one the catalog does not know is left out.
-  const dividendPayingAssets = useMemo(() => {
+  // #554's mock — the return of capital's form, entered from the header as the dividend's.
+  const handleReturnOfCapitalOpen = useCallback(() => {
+    if (isClosedToRecording) return;
+    setReturnOfCapitalOpen(true);
+  }, [isClosedToRecording]);
+  const handleReturnOfCapitalClose = useCallback(() => setReturnOfCapitalOpen(false), []);
+  const handleReturnOfCapitalSuccess = useCallback(() => {
+    setReturnOfCapitalOpen(false);
+    retry();
+  }, [retry]);
+
+  // #734's mock / DIV-011 / ROC-011 — the two forms' candidates: the open positions, then the
+  // closed ones, since each is judged on what was held on its date. A closed position's
+  // currency comes from the cached asset catalog; one the catalog does not know is left out.
+  const payingAssets = useMemo(() => {
     const currencyByAssetId = new Map(cachedAssets.map((asset) => [asset.id, asset.currency]));
     const closed = closedHoldings.flatMap((h) => {
       const assetCurrency = currencyByAssetId.get(h.assetId);
@@ -54,10 +66,14 @@ export function useHoldingPayments({
 
   return {
     dividendOpen,
-    dividendPayingAssets,
+    returnOfCapitalOpen,
+    payingAssets,
     handleDividendOpen,
     handleDividendClose,
     handleDividendSuccess,
     handleDividendRecorded,
+    handleReturnOfCapitalOpen,
+    handleReturnOfCapitalClose,
+    handleReturnOfCapitalSuccess,
   };
 }

@@ -3,9 +3,9 @@ import { patchModalSearch } from "@/lib/modalSearch";
 
 /**
  * Routes a transaction edit to the correct surface (TRX-036). Cash Deposit/Withdrawal,
- * AccountFee, FreeShares, ManagementFee, Split, Interest, Dividend and WriteOff corrections open their dedicated
+ * AccountFee, FreeShares, ManagementFee, Split, Interest, Dividend, ReturnOfCapital and WriteOff corrections open their dedicated
  * modals via the URL-driven modal mount (the generic modal is cash-excluded,
- * CSH-018 / AFE-030 / FSD-040 / FEE-063 / SPL-030 / INT-040 / DIV-040 / WOF-058); everything else opens the generic
+ * CSH-018 / AFE-030 / FSD-040 / FEE-063 / SPL-030 / INT-040 / DIV-040 / ROC-030 / WOF-058); everything else opens the generic
  * edit modal through `openGenericModal`.
  * Any part of a transfer, its fee in kind included, opens the transfer form for the whole
  * transfer (TRF-057); any part of a share exchange, its form for the whole exchange (SHX-030).
@@ -87,6 +87,14 @@ export function routeEditTransaction(
     case "Dividend":
       patchModalSearch(navigate, {
         modal: "edit-dividend",
+        editTxId: raw.id,
+        editTxAccountId: raw.account_id,
+        editTxAssetId: raw.asset_id,
+      });
+      break;
+    case "ReturnOfCapital":
+      patchModalSearch(navigate, {
+        modal: "edit-return-of-capital",
         editTxId: raw.id,
         editTxAccountId: raw.account_id,
         editTxAssetId: raw.asset_id,

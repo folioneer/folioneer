@@ -178,7 +178,10 @@ export function microToFormattedQuantity(micros: number): string {
 /** TRX-024B — the decimals a quantity of a non-cash asset carries. */
 const QUANTITY_DECIMALS = 8;
 
-/** TRX-024B — the decimals of a quantity of a Cash Asset, a split's factor, a dividend's amount. */
+/**
+ * TRX-024B — the decimals of a quantity of a Cash Asset, a split's factor, a dividend's amount
+ * and a return of capital's total received.
+ */
 export const MONEY_DECIMALS = 6;
 
 /** TRX-024B — the decimals a quantity of `assetId` carries. */

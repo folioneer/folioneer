@@ -248,6 +248,24 @@ describe("useAccountDetailsView — dividend modal state (#864's mock)", () => {
   });
 });
 
+// #554's mock — the header's Return of capital action opens its form, as the dividend's.
+describe("useAccountDetailsView — return of capital form state (#554's mock)", () => {
+  it("opens from the header, and closes on success", () => {
+    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+    expect(result.current.returnOfCapitalOpen).toBe(false);
+
+    act(() => result.current.handleReturnOfCapitalOpen());
+    expect(result.current.returnOfCapitalOpen).toBe(true);
+
+    act(() => result.current.handleReturnOfCapitalSuccess());
+    expect(result.current.returnOfCapitalOpen).toBe(false);
+
+    act(() => result.current.handleReturnOfCapitalOpen());
+    act(() => result.current.handleReturnOfCapitalClose());
+    expect(result.current.returnOfCapitalOpen).toBe(false);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // #864's mock — the header's Record free shares action: free-shares modal state in useAccountDetailsView.
 // Mirrors the dividend pattern: freeSharesOpen starts false, flips
@@ -465,7 +483,7 @@ describe("useAccountDetailsView — activeNonCashHoldings filter (DIV-011, #734'
   // #734's mock / DIV-011 — the dividend candidates are the open positions, then the closed
   // ones, so a dividend dated while a position sold since was held can be recorded; a closed
   // position takes its currency from the asset catalog.
-  it("dividendPayingAssets lists the open positions, then the closed ones", async () => {
+  it("payingAssets lists the open positions, then the closed ones", async () => {
     useAppStore.setState({
       assets: [{ id: "asset-closed", currency: "USD" }] as never,
     });
@@ -499,7 +517,7 @@ describe("useAccountDetailsView — activeNonCashHoldings filter (DIV-011, #734'
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
     await act(async () => {});
 
-    expect(result.current.dividendPayingAssets).toEqual([
+    expect(result.current.payingAssets).toEqual([
       { assetId: "asset-active", assetName: "Active Co", assetCurrency: "EUR" },
       { assetId: "asset-closed", assetName: "Closed Co", assetCurrency: "USD" },
     ]);
@@ -628,6 +646,7 @@ describe("useAccountDetailsView — as-of read-only mode", () => {
     expect(result.current.isAsOf).toBe(true);
 
     act(() => result.current.handleDividendOpen());
+    act(() => result.current.handleReturnOfCapitalOpen());
     act(() => result.current.handleFreeSharesOpen());
     act(() => result.current.handleDepositOpen());
     act(() => result.current.handleWithdrawalOpen());
@@ -656,6 +675,7 @@ describe("useAccountDetailsView — as-of read-only mode", () => {
     );
 
     expect(result.current.dividendOpen).toBe(false);
+    expect(result.current.returnOfCapitalOpen).toBe(false);
     expect(result.current.freeSharesOpen).toBe(false);
     expect(result.current.depositOpen).toBe(false);
     expect(result.current.withdrawalOpen).toBe(false);

@@ -46,6 +46,13 @@ export type HoldingNoteTarget = {
   } | null;
 };
 
+/** An asset that can have paid into the account: a position held, or a closed one. */
+export interface PayingAsset {
+  assetId: string;
+  assetName: string;
+  assetCurrency: string;
+}
+
 /** A holding a price can be recorded against — active, non-cash (MKT-010/011). */
 export interface PriceableAsset {
   assetId: string;

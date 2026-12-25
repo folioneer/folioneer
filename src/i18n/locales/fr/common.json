@@ -791,6 +791,7 @@
     "column_total_return_pct": "Rendement total",
     "column_total_revenues": "Revenus totaux",
     "action_record_dividend": "Dividende",
+    "action_record_return_of_capital": "Remboursement de capital",
     "action_record_free_shares": "Actions gratuites",
     "action_record_management_fee": "Frais de gestion",
     "action_record_interest": "Enregistrer des intérêts",
@@ -1012,6 +1013,23 @@
     "edit_locked_note": "{{account}} ({{currency}}) — le compte et l'actif payeur ne peuvent pas être modifiés ; supprimez le dividende et enregistrez-le à nouveau pour le déplacer.",
     "edit_total_label": "Total crédité sur le compte",
     "updated": "Dividende mis à jour."
+  },
+  "return_of_capital": {
+    "modal_title": "Enregistrer un remboursement de capital",
+    "form_explanation": "Un remboursement de capital n'est pas un revenu : l'argent entre, les titres restent, et le coût de la position baisse du montant reçu.",
+    "form_asset_label": "Actif payeur",
+    "form_select_asset": "Sélectionner un actif…",
+    "form_amount_label": "Montant reçu",
+    "form_amount_placeholder": "0.00",
+    "form_account_currency_mode": "Saisir le montant en {{currency}} (ce que le compte a réellement reçu)",
+    "action_record": "Enregistrer le remboursement de capital",
+    "action_record_and_add_another": "Enregistrer et en ajouter un autre",
+    "recorded": "Remboursement de capital enregistré.",
+    "error_not_held_on_date": "Cet actif n'était pas détenu dans ce compte à cette date ni avant.",
+    "edit_modal_title": "Modifier le remboursement de capital",
+    "edit_locked_note": "{{account}} ({{currency}}) — le compte et l'actif payeur ne peuvent pas être modifiés ; supprimez le remboursement de capital et enregistrez-le à nouveau pour le déplacer.",
+    "edit_total_label": "Total crédité sur le compte",
+    "updated": "Remboursement de capital mis à jour."
   },
   "free_shares": {
     "modal_title": "Enregistrer des actions gratuites",

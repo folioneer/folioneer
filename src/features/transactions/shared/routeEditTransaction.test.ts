@@ -133,6 +133,16 @@ describe("routeEditTransaction", () => {
     );
   });
 
+  it("routes ReturnOfCapital to its own edit dialog (ROC-030)", () => {
+    routeEditTransaction(navigate, tx("ReturnOfCapital"), vi.fn());
+    expect(patchModalSearch).toHaveBeenCalledWith(navigate, {
+      modal: "edit-return-of-capital",
+      editTxId: "tx-1",
+      editTxAccountId: "acc-1",
+      editTxAssetId: "asset-1",
+    });
+  });
+
   it("opens the generic modal for a Purchase (default branch)", () => {
     const openGeneric = vi.fn();
     const purchase = tx("Purchase");

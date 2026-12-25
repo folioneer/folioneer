@@ -1,4 +1,5 @@
 import { DividendTransactionModal } from "../dividend_transaction/DividendTransactionModal";
+import { ReturnOfCapitalModal } from "../return_of_capital_transaction/ReturnOfCapitalModal";
 import type { useAccountDetailsView } from "./useAccountDetailsView";
 
 interface HoldingPaymentFormsProps {
@@ -17,9 +18,21 @@ export function HoldingPaymentForms({ accountId, view }: HoldingPaymentFormsProp
           onClose={view.handleDividendClose}
           accountId={accountId}
           accountCurrency={view.accountCurrency}
-          heldAssets={view.dividendPayingAssets}
+          heldAssets={view.payingAssets}
           onSubmitSuccess={view.handleDividendSuccess}
           onRecorded={view.handleDividendRecorded}
+        />
+      )}
+
+      {/* #554's mock — Return of capital modal, mounted only while open as the dividend's */}
+      {view.returnOfCapitalOpen && (
+        <ReturnOfCapitalModal
+          onClose={view.handleReturnOfCapitalClose}
+          accountId={accountId}
+          accountCurrency={view.accountCurrency}
+          heldAssets={view.payingAssets}
+          onSubmitSuccess={view.handleReturnOfCapitalSuccess}
+          onRecorded={view.retry}
         />
       )}
     </>

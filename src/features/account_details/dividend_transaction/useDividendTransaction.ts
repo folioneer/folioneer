@@ -7,19 +7,13 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
 import { dividendErrorToI18n } from "../shared/incomeErrors";
+import type { PayingAsset } from "../shared/types";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
-
-/** A holding the dividend can be attributed to — active, non-cash (DIV-011, #734's mock). */
-export interface DividendPayingAsset {
-  assetId: string;
-  assetName: string;
-  assetCurrency: string;
-}
 
 interface UseDividendTransactionProps {
   accountId: string;
   accountCurrency: string;
-  heldAssets: DividendPayingAsset[];
+  heldAssets: PayingAsset[];
   /** Called after a successful record via the primary button (caller closes + refreshes). */
   onSubmitSuccess?: () => void;
   /** Called after a successful record via "add another" (caller refreshes, modal stays open). */
