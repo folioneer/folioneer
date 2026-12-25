@@ -23,9 +23,7 @@ use super::requests::{
 use super::sessions::AgentSession;
 use crate::core::BACKEND;
 use crate::shared::infrastructure::program_path::program_path;
-use crate::use_cases::transaction::holding_transaction::{
-    HoldingTransactionUseCase, SessionRemoval,
-};
+use crate::use_cases::transaction::correction::{CorrectionUseCase, SessionRemoval};
 use crate::use_cases::transaction::transfer::TransferUseCase;
 use crate::AppState;
 
@@ -242,11 +240,11 @@ pub fn answer_agent_connection(
 #[specta::specta]
 pub async fn answer_removal_request(
     gate: State<'_, Arc<AgentGate>>,
-    recorder: State<'_, HoldingTransactionUseCase>,
+    correction: State<'_, CorrectionUseCase>,
     request_id: u32,
     remove: bool,
 ) -> Result<(), AgentConnectionError> {
-    answer_removal(gate.connections(), &recorder, request_id, remove)
+    answer_removal(gate.connections(), &correction, request_id, remove)
         .await
         .map_err(AgentConnectionError::of_removal)
 }
@@ -257,11 +255,11 @@ pub async fn answer_removal_request(
 #[specta::specta]
 pub async fn answer_change_request(
     gate: State<'_, Arc<AgentGate>>,
-    recorder: State<'_, HoldingTransactionUseCase>,
+    correction: State<'_, CorrectionUseCase>,
     request_id: u32,
     change: bool,
 ) -> Result<(), AgentConnectionError> {
-    answer_change(gate.connections(), &recorder, request_id, change)
+    answer_change(gate.connections(), &correction, request_id, change)
         .await
         .map_err(AgentConnectionError::of_change)
 }
@@ -322,16 +320,16 @@ pub fn disconnect_agent(
 #[specta::specta]
 pub async fn remove_agent_recordings(
     gate: State<'_, Arc<AgentGate>>,
-    recorder: State<'_, HoldingTransactionUseCase>,
+    correction: State<'_, CorrectionUseCase>,
     session_id: u32,
 ) -> Result<SessionRemoval, AgentConnectionError> {
     let session = gate
         .connections()
         .key_of(session_id)
         .ok_or(AgentConnectionError::SessionAlreadyEnded)?;
-    let removal = recorder.remove_recorded_in_session(&session).await;
+    let removal = correction.remove_recorded_in_session(&session).await;
     // Whatever became of the removal, the window is told what is left.
-    match recorder.recorded_in_session(&session).await {
+    match correction.recorded_in_session(&session).await {
         Ok(left) => gate.connections().recordings_are(
             session_id,
             left.count,

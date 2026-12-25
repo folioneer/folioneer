@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::Refusal;
 use crate::shared::domain::quantity::{stored_non_cash_quantity, FigureTextError};
-use crate::use_cases::transaction::holding_transaction::decimal_to_micro;
+use crate::use_cases::transaction::shared::decimal_to_micro;
 
 /// AGT-048 — what an agent sent as `name`: as it was typed, and as a plain decimal.
 fn written(arguments: &Value, name: &str) -> Option<(String, String)> {

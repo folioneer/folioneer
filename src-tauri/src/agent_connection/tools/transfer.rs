@@ -11,7 +11,7 @@ use crate::core::BACKEND;
 use crate::use_cases::shared::name_lookup::NamedTarget;
 use crate::use_cases::transaction::shared::{account_as_of, code_of, refusal_from_account};
 use crate::use_cases::transaction::transfer::{
-    AgentTransferError, TransferError, TransferFigures, TransferTask,
+    find_transfer_by_name, AgentTransferError, TransferError, TransferFigures, TransferTask,
 };
 
 use super::{
@@ -126,10 +126,14 @@ impl AgentTools {
         &self,
         typed: TypedTransfer,
     ) -> Result<(NamedTarget, NamedTarget, TransferFigures), Refusal> {
-        let (sending, receiving) = self
-            .recorder
-            .find_transfer_by_name(&typed.from, &typed.to, &typed.asset)
-            .await?;
+        let (sending, receiving) = find_transfer_by_name(
+            &self.account_service,
+            &*self.asset_service,
+            &typed.from,
+            &typed.to,
+            &typed.asset,
+        )
+        .await?;
         let figures = TransferFigures {
             date: typed.date.unwrap_or_else(today),
             quantity_sent: typed.quantity,

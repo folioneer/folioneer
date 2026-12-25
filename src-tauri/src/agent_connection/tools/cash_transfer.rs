@@ -7,8 +7,8 @@ use serde_json::{json, Value};
 
 use crate::context::account::{Account, Transaction, TransactionView, WriteOffReason};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::holding_transaction::{ensure_taken, Change};
-use crate::use_cases::transaction::transfer::CashTransferEntry;
+use crate::use_cases::transaction::correction::{ensure_taken, Change};
+use crate::use_cases::transaction::transfer::{find_accounts_by_name, CashTransferEntry};
 
 use super::transfer::{marked_by, previewed_on_both, refusal_from_agent_transfer, Side};
 use super::{
@@ -173,7 +173,7 @@ impl AgentTools {
             exchange_rate: figure(arguments, "rate")?,
             note: note(arguments)?,
         };
-        let (sending, receiving) = self.recorder.find_accounts_by_name(from, to).await?;
+        let (sending, receiving) = find_accounts_by_name(&self.account_service, from, to).await?;
         Ok((sending.into(), receiving.into(), entry))
     }
 }

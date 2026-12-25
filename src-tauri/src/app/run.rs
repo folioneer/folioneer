@@ -49,10 +49,10 @@ use crate::use_cases::portfolio::profile_in_use::ProfileInUseUseCase;
 use crate::use_cases::problem_report;
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
+use crate::use_cases::transaction::correction::CorrectionUseCase;
 use crate::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
 use crate::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
 use crate::use_cases::transaction::fraction::FractionUseCase;
-use crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
@@ -258,7 +258,7 @@ pub fn run() {
                     Arc::clone(&transactions),
                 );
 
-                let holding_transaction_uc = HoldingTransactionUseCase::new(
+                let correction_uc = CorrectionUseCase::new(
                     account_service.clone(),
                     asset_service.clone(),
                 );
@@ -338,7 +338,7 @@ pub fn run() {
                 app_handle.manage(delete_asset_uc);
                 app_handle.manage(account_deletion_uc);
                 app_handle.manage(account_creation_uc);
-                app_handle.manage(holding_transaction_uc);
+                app_handle.manage(correction_uc);
                 app_handle.manage(fraction_uc);
                 app_handle.manage(split_uc);
                 app_handle.manage(trade_uc);

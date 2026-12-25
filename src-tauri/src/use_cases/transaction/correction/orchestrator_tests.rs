@@ -11,7 +11,7 @@ use crate::shared::domain::quantity::from_surface;
 use sqlx::sqlite::SqlitePoolOptions;
 
 /// Seeds an account's cash through the services the use case holds.
-struct CashSeed<'a>(&'a HoldingTransactionUseCase);
+struct CashSeed<'a>(&'a CorrectionUseCase);
 
 impl CashSeed<'_> {
     async fn record_deposit(
@@ -29,7 +29,7 @@ impl CashSeed<'_> {
     }
 }
 
-fn cash_of(uc: &HoldingTransactionUseCase) -> CashSeed<'_> {
+fn cash_of(uc: &CorrectionUseCase) -> CashSeed<'_> {
     CashSeed(uc)
 }
 
@@ -88,7 +88,7 @@ async fn trx_024_a_correction_from_a_surface_reads_in_the_scale_of_what_it_corre
         .create("Acc".to_string(), String::new(), "EUR".to_string(), false)
         .await
         .unwrap();
-    let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
+    let uc = CorrectionUseCase::new(account_svc.clone(), asset_svc);
     let opening = uc
         .account_service
         .open_holding(
@@ -128,7 +128,7 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
         .create("Acc".to_string(), String::new(), "USD".to_string(), false)
         .await
         .unwrap();
-    let uc = HoldingTransactionUseCase::new(account_svc.clone(), asset_svc);
+    let uc = CorrectionUseCase::new(account_svc.clone(), asset_svc);
     cash_of(&uc)
         .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
         .await
@@ -182,4 +182,83 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
         .unwrap()
         .unwrap();
     assert_eq!(stored.total_amount, micro(200), "nothing was written");
+}
+
+// WOF-030 / WOF-056 — the window corrects a write-off's quantity and reason through
+// the use case, the holding replayed.
+#[tokio::test]
+async fn wof_056_a_write_off_is_corrected_with_its_reason() {
+    let pool = setup_pool().await;
+    let (account_svc, asset_svc) = make_services(&pool);
+    let asset = asset_svc.create_asset(base_asset_dto()).await.unwrap();
+    let account = account_svc
+        .create("Acc".to_string(), String::new(), "USD".to_string(), false)
+        .await
+        .unwrap();
+    let uc = CorrectionUseCase::new(account_svc, asset_svc);
+    uc.account_service
+        .open_holding(
+            &account.id,
+            asset.id.clone(),
+            day("2024-01-10"),
+            from_surface(micro(10)),
+            micro(1000),
+            1_000_000,
+        )
+        .await
+        .unwrap();
+    let written_off = uc
+        .account_service
+        .record_write_off(
+            &account.id,
+            asset.id.clone(),
+            day("2024-06-15"),
+            from_surface(micro(1)),
+            WriteOffReason::Dust,
+            None,
+        )
+        .await
+        .unwrap();
+
+    let corrected = uc
+        .correct_write_off(
+            &account.id,
+            &written_off.id,
+            day("2024-06-16"),
+            from_surface(micro(2)),
+            WriteOffReason::Lost,
+            Some("seed lost".to_string()),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(corrected.id, written_off.id);
+    assert_eq!(
+        corrected.quantity,
+        crate::shared::domain::quantity::from_surface(micro(2))
+    );
+    assert_eq!(corrected.write_off_reason, Some(WriteOffReason::Lost));
+    assert_eq!(corrected.realized_pnl, Some(-micro(200)));
+    let refused = uc
+        .correct_write_off(
+            &account.id,
+            &written_off.id,
+            day("2024-06-16"),
+            from_surface(micro(11)),
+            WriteOffReason::Lost,
+            None,
+        )
+        .await
+        .unwrap_err();
+    // WOF-030 — refused as recording refuses, naming what was held then (#607).
+    assert!(
+        matches!(
+            refused,
+            AccountError::Oversell {
+                available: 1_000_000_000,
+                requested: 1_100_000_000
+            }
+        ),
+        "expected Oversell of the 10 held, got: {refused:?}"
+    );
 }

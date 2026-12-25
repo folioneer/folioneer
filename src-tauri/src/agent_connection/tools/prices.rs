@@ -16,9 +16,9 @@ impl AgentTools {
             return Err(session_limit_reached());
         }
         // As a recording (AGT-049, AGT-086): once started, the write runs to its end.
-        let recorder = Arc::clone(&self.recorder);
+        let prices = Arc::clone(&self.prices);
         let recorded = spawn_until_recorded(async move {
-            recorder.record_price_named_by_agent(typed, today()).await
+            prices.record_price_named_by_agent(typed, today()).await
         })
         .await
         .map_err(|error| {
@@ -47,7 +47,7 @@ impl AgentTools {
             message: "date is not a date written YYYY-MM-DD".to_string(),
         })?;
         let read = self
-            .recorder
+            .prices
             .price_named(asset, date.as_deref(), today())
             .await
             .map_err(Refusal::from)?;
@@ -87,7 +87,7 @@ impl AgentTools {
             })
         };
         let listed = self
-            .recorder
+            .prices
             .prices_listed(
                 asset,
                 date("from")?.as_deref(),
@@ -119,4 +119,35 @@ pub(super) fn price_of(arguments: &Value) -> Result<PriceAt, Refusal> {
         date: optional_date(arguments, "date")?,
         price: amount(arguments, "price")?,
     })
+}
+
+/// AGT-044 — why a price was not recorded or previewed, in the words an agent reads.
+impl From<NamedPriceError> for Refusal {
+    fn from(error: NamedPriceError) -> Self {
+        match error {
+            NamedPriceError::Name(error) => refusal_from_lookup(&error).into(),
+            NamedPriceError::Asset(error) => refusal_from_asset(&error).into(),
+        }
+    }
+}
+
+/// AGT-071, AGT-075 — why a price was not read, in the words an agent reads.
+impl From<PriceReadError> for Refusal {
+    fn from(error: PriceReadError) -> Self {
+        match error {
+            PriceReadError::Name(error) => refusal_from_lookup(&error).into(),
+            PriceReadError::NotADate { argument } => Refusal {
+                code: "InvalidDate".to_string(),
+                message: format!("{argument} is not a date written YYYY-MM-DD"),
+            },
+            PriceReadError::DateInFuture => Refusal {
+                code: "InvalidDate".to_string(),
+                message: "date is in the future".to_string(),
+            },
+            PriceReadError::Unreadable => Refusal {
+                code: "DatabaseError".to_string(),
+                message: "the portfolio could not be read".to_string(),
+            },
+        }
+    }
 }

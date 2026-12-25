@@ -415,7 +415,7 @@ async fn agt_065f_each_side_counts_as_a_recording() {
 
     let removal = moving
         .bench
-        .recorder
+        .correction
         .remove_recorded_in_session(&moving.granted.key)
         .await
         .expect("removed");

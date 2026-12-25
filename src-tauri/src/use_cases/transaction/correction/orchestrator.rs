@@ -1,27 +1,28 @@
-use crate::context::account::{Account, AccountError, AccountService, Transaction};
-use crate::context::asset::{Asset, AssetServiceContract};
+use crate::context::account::{AccountError, AccountService, Transaction, WriteOffReason};
+use crate::context::asset::AssetServiceContract;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
-use crate::use_cases::shared::name_lookup::{self, find_by_name, NameLookupError, NamedTarget};
 use crate::use_cases::transaction::shared::{
     corrected_exchange_rate, ensure_cash_for, seed_cash_for,
 };
 use jiff::civil::Date;
 use std::sync::Arc;
 
-/// The orchestrator of the operations that mutate a `Holding` through a `Transaction` and have
-/// no use case of their own: correct and cancel.
-///
-/// Injects `Arc<AccountService>` + `Arc<AssetService>` and shares them across its methods.
+/// The longest id a transaction carries: a generated deduction's (`fee-` and 32 digits) and
+/// a uuid are both shorter.
+pub(super) const TRANSACTION_ID_LENGTH: usize = 64;
+
+/// Corrects and removes a recorded transaction, whoever asks: the window, an AI agent on what
+/// an agent recorded, the owner answering an AI agent.
 ///
 /// `asset_service` answers what each operation checks of its asset and seeds the system Cash
 /// Asset before a cash-affecting operation (CSH-010).
-pub struct HoldingTransactionUseCase {
+pub struct CorrectionUseCase {
     pub(super) account_service: Arc<AccountService>,
     pub(super) asset_service: Arc<dyn AssetServiceContract>,
 }
 
-impl HoldingTransactionUseCase {
-    /// Creates a new HoldingTransactionUseCase.
+impl CorrectionUseCase {
+    /// Creates a new CorrectionUseCase.
     pub fn new(
         account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
@@ -30,25 +31,6 @@ impl HoldingTransactionUseCase {
             account_service,
             asset_service,
         }
-    }
-
-    /// CLI-011 — the one account and the one asset named (`name_lookup::find_by_name`).
-    pub async fn find_by_name(
-        &self,
-        account: &str,
-        asset: &str,
-    ) -> Result<NamedTarget, NameLookupError> {
-        find_by_name(&self.account_service, &*self.asset_service, account, asset).await
-    }
-
-    /// CLI-011 — the one asset `typed` names (`name_lookup::find_asset_by_name`).
-    pub async fn find_asset_by_name(&self, typed: &str) -> Result<Asset, NameLookupError> {
-        name_lookup::find_asset_by_name(&*self.asset_service, typed).await
-    }
-
-    /// CLI-011 — the one account with this name (`name_lookup::find_account_by_name`).
-    pub async fn find_account_by_name(&self, typed: &str) -> Result<Account, NameLookupError> {
-        name_lookup::find_account_by_name(&self.account_service, typed).await
     }
 
     /// TRX-024B — a quantity a surface sent as decimal text to correct `transaction_id`, as
@@ -106,6 +88,25 @@ impl HoldingTransactionUseCase {
                 total_amount,
                 note,
             )
+            .await
+    }
+
+    /// Corrects a write-off's date, quantity, reason and note (WOF-030); seeds the system
+    /// Cash Asset, as `correct_transaction` does, since the replay re-evaluates the cash
+    /// holding; the account BC checks the corrected history again.
+    pub async fn correct_write_off(
+        &self,
+        account_id: &str,
+        transaction_id: &str,
+        date: Date,
+        quantity: i64,
+        reason: WriteOffReason,
+        note: Option<String>,
+    ) -> Result<Transaction, AccountError> {
+        self.ensure_cash_for(account_id, "correct_write_off")
+            .await?;
+        self.account_service
+            .correct_write_off(account_id, transaction_id, date, quantity, reason, note)
             .await
     }
 

@@ -4,11 +4,11 @@ use crate::context::account::{
 };
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
-use crate::use_cases::transaction::shared::{ensure_account, ensure_cash_for, told, Previewed};
+use crate::use_cases::transaction::shared::{ensure_account, told, Previewed};
 use jiff::civil::Date;
 use std::sync::Arc;
 
-/// Records and corrects a write-off: a quantity that leaves a holding without proceeds.
+/// Records a write-off: a quantity that leaves a holding without proceeds.
 pub struct WriteOffUseCase {
     account_service: Arc<AccountService>,
     asset_service: Arc<dyn AssetServiceContract>,
@@ -44,30 +44,6 @@ impl WriteOffUseCase {
             .record_write_off(account_id, asset_id, date, quantity, reason, note)
             .await
             .map_err(WriteOffError::Account)
-    }
-
-    /// Corrects a write-off's date, quantity, reason and note (WOF-030); seeds the system
-    /// Cash Asset, as `correct_transaction` does, since the replay re-evaluates the cash
-    /// holding; the account BC checks the corrected history again.
-    pub async fn correct_write_off(
-        &self,
-        account_id: &str,
-        transaction_id: &str,
-        date: Date,
-        quantity: i64,
-        reason: WriteOffReason,
-        note: Option<String>,
-    ) -> Result<Transaction, AccountError> {
-        ensure_cash_for(
-            &self.account_service,
-            &*self.asset_service,
-            account_id,
-            "correct_write_off",
-        )
-        .await?;
-        self.account_service
-            .correct_write_off(account_id, transaction_id, date, quantity, reason, note)
-            .await
     }
 
     /// AGT-072 — what recording a write-off would do, nothing written, with its checks.

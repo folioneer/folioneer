@@ -9,7 +9,7 @@ use folioneer_lib::context::currency::{RateHistoryProvider, RateProvider};
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
-use folioneer_lib::use_cases::transaction::holding_transaction::HoldingTransactionUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::split::SplitUseCase;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 
@@ -134,8 +134,8 @@ impl Portfolio {
     }
 
     /// The use case a person corrects a transaction through.
-    pub fn recording(&self) -> HoldingTransactionUseCase {
-        HoldingTransactionUseCase::new(
+    pub fn recording(&self) -> CorrectionUseCase {
+        CorrectionUseCase::new(
             Arc::clone(&self.services.account_service),
             Arc::clone(&self.services.asset_service) as _,
         )

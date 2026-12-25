@@ -1,11 +1,31 @@
 //! What an agent changes of a transaction: the arguments its type takes, and what the
 //! window's correction is given for them (AGT-050, AGT-087).
 
-use super::named_recording::{Correction, TypedTransaction};
-use super::named_transfer::ensure_taken;
+use super::owner_request::TypedTransaction;
 use crate::context::account::{Transaction, TransactionType, WriteOffReason};
 use crate::use_cases::transaction::shared::{refusal_from_account, Refusal, SplitSize};
 use jiff::civil::Date;
+
+/// What an agent changes of a transaction it recorded (AGT-050): what is given replaces what
+/// was recorded, the rest stays as it was.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Correction {
+    /// The new date.
+    pub date: Option<Date>,
+    /// The new quantity, as decimal text (TRX-024B).
+    pub quantity: Option<String>,
+    /// The new unit price in the asset's currency (micro-units); never with `total`.
+    pub price: Option<i64>,
+    /// The new all-in total in the account's currency — for an opening balance, its total
+    /// cost (micro-units); never with `price`.
+    pub total: Option<i64>,
+    /// The new fees (micro-units).
+    pub fees: Option<i64>,
+    /// The new exchange rate (micro-units).
+    pub rate: Option<i64>,
+    /// The new note.
+    pub note: Option<String>,
+}
 
 /// What an agent asks to change of a transaction the owner typed (AGT-087): what is given
 /// replaces what is stored, the rest stays. Which of these a transaction takes depends on its
@@ -52,6 +72,40 @@ pub struct ChangeAsked {
     pub becomes: Transaction,
     /// What the correction is given when the owner says yes.
     pub fields: CorrectionFields,
+}
+
+/// AGT-055 — refuses a change given an argument its transaction does not take: `taken`, beyond
+/// its date and its note.
+pub fn ensure_taken(
+    change: &Change,
+    reason: Option<WriteOffReason>,
+    taken: &[&str],
+) -> Result<(), Refusal> {
+    let c = &change.correction;
+    let given = [
+        ("quantity", c.quantity.is_some()),
+        ("price", c.price.is_some()),
+        ("total", c.total.is_some()),
+        ("fees", c.fees.is_some()),
+        ("rate", c.rate.is_some()),
+        ("amount", change.amount.is_some()),
+        ("new", change.new.is_some()),
+        ("old", change.old.is_some()),
+        ("reason", reason.is_some()),
+    ];
+    if given
+        .iter()
+        .any(|(name, is_given)| *is_given && !taken.contains(name))
+    {
+        return Err(Refusal {
+            code: "InvalidArguments".to_string(),
+            message: format!(
+                "this transaction takes date, note, {} and nothing else",
+                taken.join(", ")
+            ),
+        });
+    }
+    Ok(())
 }
 
 /// AGT-087 — the arguments a type of transaction takes beyond its date and note, as the

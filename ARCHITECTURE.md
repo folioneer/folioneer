@@ -32,9 +32,9 @@ use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds 
                      income/ (a dividend, interest), write_off/ (a quantity lost without proceeds),
                      management_fee/ (a one-off fee taken in units), fee_schedule/ (a holding's schedule, once
                      its account allows it), fee_generation/ (the fees a schedule owes), account_fee/, transfer/, share_exchange/,
-                     trade/ (an opening balance, a purchase, a sale), split/ (a stock split, free shares), fraction/ (a fraction sold for cash, alone), holding_transaction/ (the correction and the cancellation) and shared/ (the refusals,
+                     trade/ (an opening balance, a purchase, a sale), split/ (a stock split, free shares), fraction/ (a fraction sold for cash, alone), correction/ (a recorded transaction corrected or removed, whoever asks), listing/ (the transactions and the lots read by name) and shared/ (the refusals, the figures as decimal text,
                      the preview's account as of a date, the agent's mark, the fraction sent with an operation);
-                     market_data/ holds the price and rate fetches, backfills and readings, and shared/
+                     market_data/ holds the price and rate fetches, backfills and readings, named_price/ (a price recorded and read by its asset's name), and shared/
                      (price movement, fetch scope, the chosen External provider, the fetch log and failures);
                      portfolio/ holds the accounts, assets and profiles created, chosen, read, archived and
                      deleted, the first steps, and shared/ (the account summaries,

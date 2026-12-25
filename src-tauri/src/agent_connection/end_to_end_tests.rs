@@ -129,8 +129,7 @@ async fn application_on_bus(data_dir: &Path) -> (Arc<AgentGate>, EventReceiver) 
 struct OnBus {
     gate: Arc<AgentGate>,
     window: EventReceiver,
-    pub(super) recorder:
-        crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase,
+    pub(super) correction: crate::use_cases::transaction::correction::CorrectionUseCase,
     pool: sqlx::SqlitePool,
 }
 
@@ -163,11 +162,10 @@ async fn owner_on_bus(data_dir: &Path) -> OnBus {
     OnBus {
         gate,
         window,
-        recorder:
-            crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase::new(
-                Arc::clone(&container.account_service),
-                Arc::clone(&container.asset_service) as _,
-            ),
+        correction: crate::use_cases::transaction::correction::CorrectionUseCase::new(
+            Arc::clone(&container.account_service),
+            Arc::clone(&container.asset_service) as _,
+        ),
         pool,
     }
 }
@@ -1045,8 +1043,7 @@ pub(super) struct Workbench {
     pub(super) connections: Arc<AgentConnections>,
     pub(super) accounts: Arc<crate::context::account::AccountService>,
     pub(super) assets: Arc<crate::context::asset::AssetService>,
-    pub(super) recorder:
-        crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase,
+    pub(super) correction: crate::use_cases::transaction::correction::CorrectionUseCase,
     /// The window's Fraction recorded alone.
     pub(super) fractions: crate::use_cases::transaction::fraction::FractionUseCase,
     /// The window's split and free shares.
@@ -1101,10 +1098,9 @@ pub(super) async fn workbench(data_dir: &Path) -> Workbench {
             Arc::clone(&accounts),
             Arc::clone(&assets),
         ),
-        recorder:
-            crate::use_cases::transaction::holding_transaction::HoldingTransactionUseCase::new(
-                accounts, assets,
-            ),
+        correction: crate::use_cases::transaction::correction::CorrectionUseCase::new(
+            accounts, assets,
+        ),
         pool,
         transactions: container.transactions,
         fee_schedules: container.fee_schedules,
@@ -1904,7 +1900,7 @@ async fn agt_053_the_owner_removes_everything_a_session_recorded() {
         .expect("the owner's sale");
 
     let removal = bench
-        .recorder
+        .correction
         .remove_recorded_in_session(&key)
         .await
         .expect("removed");
@@ -1922,7 +1918,7 @@ async fn agt_053_the_owner_removes_everything_a_session_recorded() {
         "the purchase the owner's sale depends on"
     );
     let left_of_it = bench
-        .recorder
+        .correction
         .recorded_in_session(&key)
         .await
         .expect("counted");
@@ -4077,7 +4073,7 @@ async fn agt_053_an_exchange_and_its_fraction_count_as_removed() {
     .expect("recorded");
 
     let removal = bench
-        .recorder
+        .correction
         .remove_recorded_in_session(&granted.key)
         .await
         .expect("removed");
@@ -5169,7 +5165,7 @@ async fn agt_071_a_session_reads_the_price_of_an_asset_at_a_date() {
 // is an empty page, an unknown one is refused, and each answer is a read.
 #[tokio::test]
 async fn agt_075_an_agent_lists_an_assets_prices_over_a_period() {
-    use crate::use_cases::transaction::holding_transaction::PRICES_PER_PAGE;
+    use crate::use_cases::market_data::named_price::PRICES_PER_PAGE;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
@@ -5462,7 +5458,7 @@ async fn agt_080_an_agent_asks_and_the_owner_answers_each_removal() {
     assert!(!asked.is_finished());
 
     // Refused: the agent is given nothing, and nothing is removed.
-    answer_removal(&bench.connections, &bench.recorder, request.id, false)
+    answer_removal(&bench.connections, &bench.correction, request.id, false)
         .await
         .expect("answered");
     let refused = asked.await.expect("asked").expect_err("refused");
@@ -5476,14 +5472,14 @@ async fn agt_080_an_agent_asks_and_the_owner_answers_each_removal() {
         .is_some());
     // The request is gone once answered.
     assert_eq!(
-        answer_removal(&bench.connections, &bench.recorder, request.id, true).await,
+        answer_removal(&bench.connections, &bench.correction, request.id, true).await,
         Err(AnswerRefused::Gone)
     );
 
     // Nothing of the refusal is kept: the same transaction is asked again, and removed.
     let asked = ask(granted.clone());
     let request = removal_waiting(&bench.connections).await;
-    answer_removal(&bench.connections, &bench.recorder, request.id, true)
+    answer_removal(&bench.connections, &bench.correction, request.id, true)
         .await
         .expect("removed");
     let removed = asked.await.expect("asked").expect("removed");
@@ -5604,7 +5600,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
     );
     assert_eq!(request.transaction.asset_reference.as_deref(), Some("CW8"));
     assert_eq!(request.transaction.quantity, "10");
-    let answered = answer_removal(&bench.connections, &bench.recorder, request.id, true).await;
+    let answered = answer_removal(&bench.connections, &bench.correction, request.id, true).await;
     let Err(AnswerRefused::NotDone { reason }) = answered else {
         panic!("the deletion refused: {answered:?}");
     };
@@ -5647,7 +5643,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
     let asked = ask(sold.id.clone());
     let request = removal_waiting(&bench.connections).await;
     bench
-        .recorder
+        .correction
         .correct_transaction(
             &sold.account_id,
             &sold.id,
@@ -5662,7 +5658,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
         .await
         .expect("corrected in the journal");
     assert_eq!(
-        answer_removal(&bench.connections, &bench.recorder, request.id, true).await,
+        answer_removal(&bench.connections, &bench.correction, request.id, true).await,
         Err(AnswerRefused::NotDone {
             reason: "TransactionChanged".to_string()
         })
@@ -5676,12 +5672,12 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
     let asked = ask(sold.id.clone());
     let request = removal_waiting(&bench.connections).await;
     bench
-        .recorder
+        .correction
         .cancel_transaction(&sold.account_id, &sold.id)
         .await
         .expect("deleted in the journal");
     assert_eq!(
-        answer_removal(&bench.connections, &bench.recorder, request.id, true).await,
+        answer_removal(&bench.connections, &bench.correction, request.id, true).await,
         Err(AnswerRefused::NotDone {
             reason: "TransactionNotFound".to_string()
         })
@@ -5976,7 +5972,7 @@ async fn agt_064_the_edges_of_an_addition() {
         "NotYourRecording"
     );
     bench
-        .recorder
+        .correction
         .remove_recorded_in_session(&granted.key)
         .await
         .expect("removed");
@@ -6146,7 +6142,7 @@ async fn agt_063_the_edges_of_a_split_and_free_shares() {
 
     // Removed with the session's recordings, the split with them.
     let removal = bench
-        .recorder
+        .correction
         .remove_recorded_in_session(&granted.key)
         .await
         .expect("removed");
@@ -6498,7 +6494,7 @@ async fn agt_087_an_agent_asks_and_the_owner_answers_each_change() {
     assert!(!asked.is_finished());
 
     // Refused: the agent is given nothing, and nothing is changed.
-    answer_change(&bench.connections, &bench.recorder, request.id, false)
+    answer_change(&bench.connections, &bench.correction, request.id, false)
         .await
         .expect("answered");
     let refused = asked.await.expect("asked").expect_err("refused");
@@ -6512,14 +6508,14 @@ async fn agt_087_an_agent_asks_and_the_owner_answers_each_change() {
         .expect("kept");
     assert_eq!(stored.total_amount, 5_000 * M);
     assert_eq!(
-        answer_change(&bench.connections, &bench.recorder, request.id, true).await,
+        answer_change(&bench.connections, &bench.correction, request.id, true).await,
         Err(AnswerRefused::Gone)
     );
 
     // Nothing of the refusal is kept: the same change is asked again, and made.
     let asked = ask(granted.clone());
     let request = change_waiting(&bench.connections).await;
-    answer_change(&bench.connections, &bench.recorder, request.id, true)
+    answer_change(&bench.connections, &bench.correction, request.id, true)
         .await
         .expect("changed");
     let changed = asked.await.expect("asked").expect("changed");
@@ -6715,7 +6711,7 @@ async fn agt_087_each_type_takes_what_its_correction_takes() {
     let request = change_waiting(&bench.connections).await;
     assert_eq!(request.transaction.quantity, "2");
     assert_eq!(request.becomes.quantity, "3");
-    answer_change(&bench.connections, &bench.recorder, request.id, false)
+    answer_change(&bench.connections, &bench.correction, request.id, false)
         .await
         .expect("answered");
     asked.await.expect("asked").expect_err("refused");
@@ -6736,7 +6732,7 @@ async fn agt_087_each_type_takes_what_its_correction_takes() {
     assert_eq!(request.transaction.amount, 400 * M);
     assert_eq!(request.becomes.quantity, "5");
     assert_eq!(request.becomes.amount, 500 * M);
-    answer_change(&bench.connections, &bench.recorder, request.id, true)
+    answer_change(&bench.connections, &bench.correction, request.id, true)
         .await
         .expect("changed");
     asked.await.expect("asked").expect("changed");
@@ -6770,7 +6766,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
     let asked = ask(granted.clone());
     let request = change_waiting(&bench.connections).await;
     bench
-        .recorder
+        .correction
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
@@ -6785,7 +6781,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
         .await
         .expect("corrected in the journal");
     assert_eq!(
-        answer_change(&bench.connections, &bench.recorder, request.id, true).await,
+        answer_change(&bench.connections, &bench.correction, request.id, true).await,
         Err(AnswerRefused::NotDone {
             reason: "TransactionChanged".to_string()
         })
@@ -6807,7 +6803,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
     let asked = ask(granted.clone());
     let request = change_waiting(&bench.connections).await;
     bench
-        .recorder
+        .correction
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
@@ -6822,7 +6818,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
         .await
         .expect("noted in the journal");
     assert_eq!(
-        answer_change(&bench.connections, &bench.recorder, request.id, true).await,
+        answer_change(&bench.connections, &bench.correction, request.id, true).await,
         Err(AnswerRefused::NotDone {
             reason: "TransactionChanged".to_string()
         })
@@ -6901,7 +6897,7 @@ async fn agt_080_a_portfolio_that_cannot_be_read_is_a_database_error() {
     }
 
     assert_eq!(
-        answer_removal(&bench.connections, &bench.recorder, request.id, true).await,
+        answer_removal(&bench.connections, &bench.correction, request.id, true).await,
         Err(AnswerRefused::Unreadable)
     );
     assert_eq!(
@@ -6992,12 +6988,12 @@ async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
     assert_eq!(requests[0].session, first.session_id);
     assert_eq!(requests[0].transaction.quantity, "3", "a split's factor");
 
-    answer_removal(&bench.connections, &bench.recorder, requests[0].id, true)
+    answer_removal(&bench.connections, &bench.correction, requests[0].id, true)
         .await
         .expect("removed");
     by_first.await.expect("asked").expect("removed");
     assert_eq!(
-        answer_removal(&bench.connections, &bench.recorder, requests[1].id, true).await,
+        answer_removal(&bench.connections, &bench.correction, requests[1].id, true).await,
         Err(AnswerRefused::NotDone {
             reason: "TransactionNotFound".to_string()
         })
@@ -7035,7 +7031,7 @@ async fn agt_052_a_deletion_in_the_journal_is_told_at_the_next_write() {
         .expect("read")
         .expect("recorded");
     bench
-        .recorder
+        .correction
         .cancel_transaction(&deleted.account_id, &deleted.id)
         .await
         .expect("deleted in the journal");
@@ -7273,7 +7269,7 @@ async fn agt_036_the_owners_removal_reaches_the_window() {
     );
     answer_removal(
         on_bus.gate.connections(),
-        &on_bus.recorder,
+        &on_bus.correction,
         request.id,
         true,
     )
@@ -8031,7 +8027,7 @@ async fn agt_065a_a_session_records_a_transfer() {
         .await
         .expect("recorded");
     let removal = bench
-        .recorder
+        .correction
         .remove_recorded_in_session(&granted.key)
         .await
         .expect("removed");
@@ -9263,7 +9259,7 @@ fn assert_no_figure_is_a_number(value: &Value, tool: &str) {
             for (name, field) in fields {
                 assert!(
                     !field.is_number()
-                        || crate::use_cases::transaction::holding_transaction::WHOLE_NUMBERS
+                        || crate::use_cases::transaction::shared::WHOLE_NUMBERS
                             .contains(&name.as_str()),
                     "{tool} answers {name} as a number: {field}"
                 );
@@ -9789,7 +9785,7 @@ async fn agt_105_an_agent_lists_a_pairs_rates_over_a_period() {
 #[tokio::test]
 async fn agt_106_an_agent_reads_the_performance_the_window_shows() {
     use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
-    use crate::use_cases::transaction::holding_transaction::figures_as_text;
+    use crate::use_cases::transaction::shared::figures_as_text;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;

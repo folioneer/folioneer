@@ -18,22 +18,28 @@ use crate::context::asset::{
 };
 use crate::context::currency::{CurrencyError, CurrencyRate, CurrencyService};
 use crate::core::BACKEND;
+use crate::use_cases::market_data::named_price::{
+    NamedPriceError, NamedPriceUseCase, PriceAt, PriceReadError,
+};
 use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
-use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable};
+use crate::use_cases::shared::{
+    by_name::ByName, name_lookup::find_asset_by_name, performance::LifetimeUnavailable,
+};
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
-use crate::use_cases::transaction::fraction::FractionUseCase;
-use crate::use_cases::transaction::holding_transaction::{
-    figures_as_text, Change, Correction, HoldingTransactionUseCase, PriceAt, RecordedBy,
-    TransactionsAsked, TypedTransaction,
+use crate::use_cases::transaction::correction::{
+    Change, Correction, CorrectionUseCase, TypedTransaction,
 };
+use crate::use_cases::transaction::fraction::FractionUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
+use crate::use_cases::transaction::listing::{ListingUseCase, RecordedBy, TransactionsAsked};
 use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
-use crate::use_cases::transaction::shared::code_of;
+use crate::use_cases::transaction::shared::figures_as_text;
+use crate::use_cases::transaction::shared::{code_of, refusal_from_asset, refusal_from_lookup};
 use crate::use_cases::transaction::split::SplitUseCase;
 use crate::use_cases::transaction::trade::TradeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
@@ -159,7 +165,11 @@ pub fn last_recording(
 
 /// Runs the tools in the running application, through the queries the window uses.
 pub struct AgentTools {
-    recorder: Arc<HoldingTransactionUseCase>,
+    correction: Arc<CorrectionUseCase>,
+    /// AGT-070, AGT-076 — the transactions and the lots listed.
+    listing: Arc<ListingUseCase>,
+    /// AGT-062, AGT-071 — a price by its asset's name.
+    prices: Arc<NamedPriceUseCase>,
     by_name: Arc<ByName>,
     /// AGT-044 — the opening balance, the purchase and the sale.
     trade: Arc<TradeUseCase>,
@@ -440,10 +450,9 @@ impl AgentTools {
         };
         let asset = match &asset {
             Some(name) => Some(
-                self.recorder
-                    .asset_named(name)
+                find_asset_by_name(&*self.asset_service, name)
                     .await
-                    .map_err(Refusal::from)?,
+                    .map_err(|error| Refusal::from(refusal_from_lookup(&error)))?,
             ),
             None => None,
         };
@@ -577,7 +586,7 @@ impl AgentTools {
     /// AGT-052 — reads what the session recorded and that still exists, for the window. A
     /// read that fails leaves what the window was last told.
     async fn tell_recordings(&self, granted: &Granted) {
-        match self.recorder.recorded_in_session(&granted.key).await {
+        match self.correction.recorded_in_session(&granted.key).await {
             Ok(recordings) => {
                 granted.recordings_are(recordings.count, recordings.last.map(last_recording));
             }
@@ -590,10 +599,10 @@ impl AgentTools {
     /// AGT-050 — the session cancels a transaction an agent recorded.
     async fn cancel(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
         let transaction_id = text(arguments, "transaction")?.to_string();
-        let recorder = Arc::clone(&self.recorder);
+        let correction = Arc::clone(&self.correction);
         // As a recording (AGT-049): once started, the cancelling runs to its end.
         let cancelled = spawn_until_recorded(async move {
-            recorder
+            correction
                 .cancel_recorded_by_agent(&transaction_id)
                 .await
         })
@@ -617,7 +626,7 @@ impl AgentTools {
     ) -> Result<Value, Refusal> {
         let transaction_id = text(arguments, "transaction")?;
         let typed = self
-            .recorder
+            .correction
             .removable_by_owner(transaction_id)
             .await
             .map_err(Refusal::from)?;
@@ -641,7 +650,7 @@ impl AgentTools {
         let transaction_id = text(arguments, "transaction")?;
         let change = change_of(arguments)?;
         let asked = self
-            .recorder
+            .correction
             .ask_change_of_typed(transaction_id, change)
             .await
             .map_err(|refusal| {
@@ -684,9 +693,9 @@ impl AgentTools {
                 .correct_cash_transfer(granted, transfer_id, change, reason)
                 .await;
         }
-        let recorder = Arc::clone(&self.recorder);
+        let correction = Arc::clone(&self.correction);
         let corrected = spawn_until_recorded(async move {
-            recorder
+            correction
                 .correct_recorded_by_agent(&transaction_id, change, reason)
                 .await
         })
@@ -742,7 +751,8 @@ fn session_limit_reached() -> Refusal {
 }
 
 /// AGT-050 / AGT-087 — what a correction or a change request gives, as the window's
-/// correction of each type takes it; what a type does not take is refused by the recorder.
+/// correction of each type takes it; what a type does not take is refused by the correction
+/// use case.
 fn change_of(arguments: &Value) -> Result<Change, Refusal> {
     Ok(Change {
         correction: Correction {
@@ -776,7 +786,7 @@ fn pair_of(arguments: &Value) -> Result<(String, String), Refusal> {
 fn rate_row(rate: &CurrencyRate) -> Value {
     serde_json::json!({
         "date": rate.date,
-        "rate": crate::use_cases::transaction::holding_transaction::decimal(rate.rate),
+        "rate": crate::use_cases::transaction::shared::decimal(rate.rate),
         "source": rate.source,
     })
 }

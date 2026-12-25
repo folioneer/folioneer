@@ -9,11 +9,13 @@ use serde_json::Value;
 use crate::context::account::{AgentRecording, FractionPart, FractionView, TransactionView};
 use crate::core::BACKEND;
 use crate::use_cases::shared::name_lookup::NamedTarget;
-use crate::use_cases::transaction::holding_transaction::decimal;
 use crate::use_cases::transaction::share_exchange::{
-    AgentShareExchangeError, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
+    find_share_exchange_by_name, AgentShareExchangeError, ShareExchangeError, ShareExchangeRequest,
+    ShareExchangeTask,
 };
-use crate::use_cases::transaction::shared::{account_as_of, code_of, refusal_from_account};
+use crate::use_cases::transaction::shared::{
+    account_as_of, code_of, decimal, refusal_from_account,
+};
 
 use super::transfer::leave_out_ids;
 use super::{
@@ -140,14 +142,14 @@ impl AgentTools {
         &self,
         typed: TypedShareExchange,
     ) -> Result<(NamedTarget, NamedTarget, ShareExchangeRequest), Refusal> {
-        let (given, received) = self
-            .recorder
-            .find_share_exchange_by_name(&typed.account, &typed.given, &typed.received)
-            .await
-            .map_err(|refusal| Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            })?;
+        let (given, received) = find_share_exchange_by_name(
+            &self.account_service,
+            &*self.asset_service,
+            &typed.account,
+            &typed.given,
+            &typed.received,
+        )
+        .await?;
         let request = ShareExchangeRequest {
             asset_given_id: given.asset_id.clone(),
             asset_received_id: received.asset_id.clone(),
