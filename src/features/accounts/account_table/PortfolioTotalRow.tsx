@@ -23,7 +23,7 @@ export function PortfolioTotalRow({ total, readOnly, onOpenOutdated }: Portfolio
       >
         <td className="m3-td" colSpan={4}>
           <span className="font-semibold text-m3-on-surface">{t("account.total")}</span>
-          {/* ACC-028 — an unconvertible account hides a figure from the total */}
+          {/* ACC-028 / ACC-027F — an account left out, or a cost with no rate on its date */}
           {total.incomplete && (
             <span
               id="account-portfolio-total-incomplete"

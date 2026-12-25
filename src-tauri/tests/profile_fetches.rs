@@ -291,7 +291,8 @@ async fn pfl_051c_a_rate_refresh_serves_every_profile() {
     assert_eq!(ctx.pairs().await, ["USD/EUR"]);
 }
 
-// PFL-051C / FXR-111 — the rate history starts at the earliest transaction of any profile.
+// PFL-051C / FXR-111 — the rate history starts a week before the earliest transaction of any
+// profile.
 #[tokio::test]
 async fn pfl_051c_the_rate_history_serves_every_profile() {
     let ctx = Ctx::new().await;
@@ -307,5 +308,5 @@ async fn pfl_051c_the_rate_history_serves_every_profile() {
         .fetch_one(&ctx.pool)
         .await
         .expect("a rate");
-    assert_eq!(first.0, "2024-01-02");
+    assert_eq!(first.0, "2023-12-26");
 }

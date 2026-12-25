@@ -444,12 +444,6 @@ The currency an account is kept in, chosen when the account is created: its hold
 
 > Status: confirmed
 
-### Portfolio total
-
-The total row of the accounts list: the global value and unrealized P&L of every account of the profile in use (PFL-050) converted to the reference currency and summed (ACC-027 to ACC-030), marked incomplete — shown as "partial" — when an account cannot be converted (ACC-028). In French: "total du portefeuille" (owner, 2026-10-18).
-
-> Status: confirmed
-
 ### Reference currency
 
 The currency every figure spanning accounts is reported in — the portfolio total, the global performance, the price movement total (GPF-011): a setting of the portfolio, EUR until one is chosen (FXR-120 to FXR-123). Distinct from an account's own currency, the "account currency". In French: "devise de référence" (owner, 2026-10-17).

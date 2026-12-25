@@ -860,9 +860,9 @@ struct OutdatedHoldingPrice {
 // Portfolio total over every account of the profile in use (ACC-027/028/029, PFL-050)
 struct PortfolioTotal {
     total_global_value: i64,                   // micros, reference currency: Σ account Global Value converted at the read date's rate
-    total_unrealized_pnl: Option<i64>,         // micros, reference currency: Σ account Unrealized P&L converted; None when no convertible account carries one (ACC-029)
+    total_unrealized_pnl: Option<i64>,         // micros, reference currency: Σ account Unrealized P&L, what the exchange rates brought included (ACC-027A); None when no convertible account carries one (ACC-029)
     currency: String,                          // the reference currency (GPF-011)
-    incomplete: bool,                          // an account with no usable rate to the reference currency held a non-zero Global Value or Unrealized P&L, which the total leaves out (ACC-028)
+    incomplete: bool,                          // an account with no usable rate to the reference currency held a non-zero Global Value or Unrealized P&L, which the total leaves out (ACC-028), or a cost it counts had no rate on its date (ACC-027F)
     outdated_price_count: i64,                 // active holdings whose price is outdated, over every account of the profile in use (MKT-206, PFL-050)
 }
 ```
@@ -1054,22 +1054,24 @@ struct AccountJournal {
 
 ### Subscribed (frontend re-fetch triggers)
 
-| Event                 | Payload | Rule                                                                                 |
-| --------------------- | ------- | ------------------------------------------------------------------------------------ |
-| `AccountUpdated`      | —       | ACC-021, PRF-060                                                                     |
-| `ProfileUpdated`      | —       | PFL-034, PFL-050 (`profile`'s)                                                       |
-| `TransactionUpdated`  | —       | ACD-039, ACC-021, PRF-060, FEE-026                                                   |
-| `AssetUpdated`        | —       | ACD-040                                                                              |
-| `AssetPriceUpdated`   | —       | MKT-036, PRF-060                                                                     |
-| `CurrencyRateUpdated` | —       | FXR-037, ACC-033                                                                     |
-| `FeeScheduleUpdated`  | —       | FEE-064 (`fee_schedule`'s; Account Details re-fetch)                                 |
-| `HoldingNoteUpdated`  | —       | HNO-043 (Account Details re-fetch)                                                   |
-| `CurrencyPairUpdated` | —       | FXR-056 (Account Details re-fetch — a removed pair takes its rates with it), ACC-033 |
+| Event                      | Payload | Rule                                                                                 |
+| -------------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `AccountUpdated`           | —       | ACC-021, PRF-060                                                                     |
+| `ProfileUpdated`           | —       | PFL-034, PFL-050 (`profile`'s)                                                       |
+| `TransactionUpdated`       | —       | ACD-039, ACC-021, PRF-060, FEE-026                                                   |
+| `AssetUpdated`             | —       | ACD-040                                                                              |
+| `AssetPriceUpdated`        | —       | MKT-036, PRF-060                                                                     |
+| `CurrencyRateUpdated`      | —       | FXR-037, ACC-033                                                                     |
+| `FeeScheduleUpdated`       | —       | FEE-064 (`fee_schedule`'s; Account Details re-fetch)                                 |
+| `HoldingNoteUpdated`       | —       | HNO-043 (Account Details re-fetch)                                                   |
+| `CurrencyPairUpdated`      | —       | FXR-056 (Account Details re-fetch — a removed pair takes its rates with it), ACC-033 |
+| `ReferenceCurrencyUpdated` | —       | FXR-126                                                                              |
 
 ---
 
 ## Changelog
 
+- 2026-12-25 — #1413 (ACC-027A to ACC-027F): the `total_unrealized_pnl` of `PortfolioTotal` counts what the exchange rates brought, and `incomplete` says too that a cost had no rate on its date. No signature changed.
 - 2026-12-24 — #1392 (TRX-014, TRX-015, TRX-062): `buy_holding`, `sell_holding` and a new trade's `validate_transaction_draft` refuse a rate other than 1 in the account's currency with `ExchangeRateNotOne`, and `correct_transaction` one that is not the rate recorded. `BuyHoldingDTO`, `SellHoldingDTO` and `DividendDTO` always carry a rate, so these commands never return `ExchangeRateMissing`; the AI agent's tools and the command line do, for a purchase, a sale or a dividend given none. No type changed.
 - 2026-12-24 — #1391 (TRX-014, TRX-047, TRX-051, TRX-066, FXR-034): `OpenHoldingDTO`, `OpeningBalanceDraft` and `CorrectTransactionDTO` take `exchange_rate: Option<i64>`; `AccountError` gains `ExchangeRateMissing { from_currency, to_currency }` and `DividendRateNotOne` becomes `ExchangeRateNotOne`; `HoldingDetail.market_value` and `OutdatedHoldingPrice.value` are always given, the cost basis without a usable rate.
 - 2026-12-24 — #1380 (AGT-069): `AccountDetailsResponse` gains `created_by: Option<AgentRecording>`, live and as of a date. No command or error changed.

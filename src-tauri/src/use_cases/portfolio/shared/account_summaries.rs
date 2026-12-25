@@ -11,6 +11,8 @@ use crate::shared::domain::quantity::QUANTITY_UNIT;
 use std::collections::HashMap;
 
 use super::outdated_prices::{oldest_first, OutdatedHoldingPrice};
+use super::reference_cost::UnrealizedPnl;
+use crate::context::account::ReferencePnl;
 use crate::use_cases::shared::global_value::{
     account_global_value, AssetValuationFacts, ValuationSnapshot,
 };
@@ -71,15 +73,18 @@ pub struct PortfolioTotal {
     /// Σ every account's Global Value, converted at the read date's rate, in
     /// reference-currency micros (ADR-001).
     pub total_global_value: i64,
-    /// Σ every account's Unrealized P&L, converted the same way; `None` when no
-    /// account carries one.
+    /// Σ every account's Unrealized P&L in the reference currency, what the exchange rates
+    /// brought included (ACC-027A); `None` when no account carries one.
     pub total_unrealized_pnl: Option<i64>,
     /// The reference currency both figures are expressed in (GPF-011).
     pub currency: String,
     /// An account whose currency has no usable rate to the reference currency
     /// (FXR-034) held a non-zero Global Value or Unrealized P&L, which the total
-    /// therefore leaves out (ACC-028).
+    /// therefore leaves out (ACC-028), or a cost had no rate on its date (ACC-027F).
     pub incomplete: bool,
+    /// PFL-055 — the same for ACC-028 alone, which leaves the Global Value short.
+    #[serde(skip)]
+    pub value_incomplete: bool,
     /// MKT-206 — how many holdings have an outdated price, over the accounts of the profile in
     /// use (PFL-050).
     pub outdated_price_count: i64,
@@ -132,6 +137,8 @@ impl SummaryReader {
         let mut creators = self.account_service.agent_creations().await?;
         let mut summaries = Vec::with_capacity(accounts.len());
         let mut outdated_prices = Vec::new();
+        let mut read = Vec::with_capacity(accounts.len());
+        let mut unrealized = HashMap::new();
         let today = crate::core::today();
         let usable_rates = UsableRates::new(
             &self.account_service,
@@ -142,7 +149,7 @@ impl SummaryReader {
             let total_global_value = self.compute_global_value(&usable_rates, &account).await?;
             // ACC-023 — account-wide unrealized P&L, mirroring the MKT-040/FXR-040
             // valuation pass over the account's active non-cash holdings.
-            let total_unrealized_pnl = self
+            let unrealized_pnl = self
                 .compute_total_unrealized_pnl(&usable_rates, &account, today)
                 .await?;
             // ACC-024 — current calendar-year YTD performance, reusing the
@@ -166,6 +173,11 @@ impl SummaryReader {
             let outdated_price_count = outdated.len() as i64;
             outdated_prices.extend(outdated);
             let created_by = creators.remove(&account.id);
+            let total_unrealized_pnl = unrealized_pnl.as_ref().map(|pnl| pnl.amount);
+            if let Some(pnl) = unrealized_pnl {
+                unrealized.insert(account.id.clone(), pnl);
+            }
+            read.push((account.clone(), transactions));
             summaries.push(AccountSummary {
                 id: account.id,
                 name: account.name,
@@ -203,7 +215,10 @@ impl SummaryReader {
                 })?;
             rates.insert(summary.currency.clone(), rate);
         }
-        let total = portfolio_total(&summaries, &rates, &reference);
+        let pnls = self
+            .reference_pnls(read, &unrealized, &rates, &reference)
+            .await?;
+        let total = portfolio_total(&summaries, &rates, &pnls, &reference);
         // ACC-051 — each holder once, case ignored, as the first account naming it writes it,
         // the accounts taken by name; ordered by name, as in the window (ACC-007).
         let mut named: Vec<(&AccountSummary, &String)> = summaries
@@ -242,7 +257,7 @@ impl SummaryReader {
         usable_rates: &UsableRates<'_>,
         account: &Account,
         today: chrono::NaiveDate,
-    ) -> StdResult<Option<i64>, AccountError> {
+    ) -> StdResult<Option<UnrealizedPnl>, AccountError> {
         let holdings = self
             .account_service
             .get_holdings_for_account(&account.id)
@@ -251,8 +266,11 @@ impl SummaryReader {
         // future-dated rates are forbidden (FXR-022), so the latest rate on or
         // before today is the latest rate.
         let today = from_chrono(today);
-        let mut total: i64 = 0;
-        let mut any_qualified = false;
+        let mut total = UnrealizedPnl {
+            amount: 0,
+            value: 0,
+            asset_ids: Vec::new(),
+        };
         for holding in holdings.into_iter().filter(|holding| holding.is_active()) {
             let asset = self
                 .asset_service
@@ -295,10 +313,12 @@ impl SummaryReader {
             let unrealized_pnl = ((converted_price as i128 - holding.average_price as i128)
                 * holding.quantity as i128
                 / QUANTITY_UNIT) as i64;
-            total = total.saturating_add(unrealized_pnl);
-            any_qualified = true;
+            let value = (converted_price as i128 * holding.quantity as i128 / QUANTITY_UNIT) as i64;
+            total.amount = total.amount.saturating_add(unrealized_pnl);
+            total.value = total.value.saturating_add(value);
+            total.asset_ids.push(holding.asset_id);
         }
-        Ok(any_qualified.then_some(total))
+        Ok((!total.asset_ids.is_empty()).then_some(total))
     }
 
     /// CSH-094 — per-account economic value in account currency. Mirrors the
@@ -379,15 +399,18 @@ impl SummaryReader {
 /// ACC-027/028/029 — sums every account's Global Value and Unrealized P&L in the
 /// reference currency. `rate_to_reference` maps an account currency to its rate
 /// micros, `None` when no usable rate exists: that account contributes zero, and
-/// the total is incomplete when that zero hides a non-zero figure.
+/// the total is incomplete when that zero hides a non-zero figure. `reference_pnls` holds, by
+/// account, the Unrealized P&L of those in another currency (ACC-027A).
 pub(crate) fn portfolio_total(
     summaries: &[AccountSummary],
     rate_to_reference: &HashMap<String, Option<i64>>,
+    reference_pnls: &HashMap<String, ReferencePnl>,
     reference_currency: &str,
 ) -> PortfolioTotal {
     let mut total_global_value: i64 = 0;
     let mut total_unrealized_pnl: Option<i64> = None;
-    let mut incomplete = false;
+    let mut value_incomplete = false;
+    let mut partly_unrated = false;
     // MKT-206 — a count needs no conversion: every account's adds up.
     let outdated_price_count = summaries
         .iter()
@@ -400,25 +423,30 @@ pub(crate) fn portfolio_total(
             if summary.total_global_value != 0
                 || summary.total_unrealized_pnl.is_some_and(|pnl| pnl != 0)
             {
-                incomplete = true;
+                value_incomplete = true;
             }
             continue;
         };
         total_global_value =
             total_global_value.saturating_add(convert_at_rate(summary.total_global_value, rate));
-        if let Some(pnl) = summary.total_unrealized_pnl {
-            total_unrealized_pnl = Some(
-                total_unrealized_pnl
-                    .unwrap_or(0)
-                    .saturating_add(convert_at_rate(pnl, rate)),
-            );
+        // ACC-027A — an account in the reference currency adds its own.
+        let pnl = if summary.currency == reference_currency {
+            summary.total_unrealized_pnl
+        } else {
+            let pnl = reference_pnls.get(&summary.id);
+            partly_unrated |= pnl.is_some_and(|pnl| pnl.partly_unrated);
+            pnl.map(|pnl| pnl.amount)
+        };
+        if let Some(pnl) = pnl {
+            total_unrealized_pnl = Some(total_unrealized_pnl.unwrap_or(0).saturating_add(pnl));
         }
     }
     PortfolioTotal {
         total_global_value,
         total_unrealized_pnl,
         currency: reference_currency.to_string(),
-        incomplete,
+        incomplete: value_incomplete || partly_unrated,
+        value_incomplete,
         outdated_price_count,
     }
 }

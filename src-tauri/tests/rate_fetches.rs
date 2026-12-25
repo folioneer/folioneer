@@ -13,6 +13,7 @@ use folioneer_lib::use_cases::market_data::rate_history_backfill::{
     RateHistoryBackfillError, RateHistoryBackfillUseCase,
 };
 use folioneer_lib::use_cases::market_data::rate_refresh::{RateRefreshError, RateRefreshUseCase};
+use folioneer_lib::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use portfolio::{Outside, Portfolio};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -183,11 +184,11 @@ async fn fxr_111_without_any_transaction_nothing_is_asked() {
     assert_eq!(rates.ranges(), []);
 }
 
-// FXR-111 — the history starts at the earliest transaction of all accounts and runs through
-// today. FXR-112 — the pair of a foreign holding is followed first, so an asset bought since
+// FXR-111 — the history starts seven days before the earliest transaction of all
+// accounts, so one dated on a day without a rate has one, and runs through today. FXR-112 — the pair of a foreign holding is followed first, so an asset bought since
 // the last launch is covered at once.
 #[tokio::test]
-async fn fxr_111_the_history_starts_at_the_earliest_transaction_of_all_accounts() {
+async fn fxr_111_the_history_starts_a_week_before_the_earliest_transaction_of_all_accounts() {
     let rates = Arc::new(Rates::default());
     let p = portfolio(&rates).await;
     let (first, second) = (
@@ -208,8 +209,50 @@ async fn fxr_111_the_history_starts_at_the_earliest_transaction_of_all_accounts(
 
     let ranges = rates.ranges();
     assert_eq!(ranges.len(), 1);
-    assert_eq!(ranges[0].0, "2026-03-05");
+    assert_eq!(ranges[0].0, "2026-02-26");
     // The day may change while the test runs.
     assert!([before, today()].contains(&ranges[0].1), "{ranges:?}");
-    assert_eq!(pairs(&p).await, dollar_rate_of(Some("2026-03-05")));
+    assert_eq!(pairs(&p).await, dollar_rate_of(Some("2026-02-26")));
+}
+
+/// A provider with no rate on 1 January 2024: the last before it is of 29 December 2023.
+struct Holiday;
+
+#[async_trait::async_trait]
+impl RateHistoryProvider for Holiday {
+    async fn fetch_eur_range(&self, from: &str, _to: &str) -> anyhow::Result<Vec<EurSnapshot>> {
+        let published = ["2023-12-28", "2023-12-29", "2024-01-02", "2024-01-03"];
+        let days = published.into_iter().filter(|day| *day >= from);
+        days.map(|day| Rates::default().answer(day)).collect()
+    }
+}
+
+#[tokio::test]
+async fn fxr_s10_a_first_operation_on_a_holiday() {
+    let p = Portfolio::reaching(Outside {
+        rate_history: Some(Arc::new(Holiday)),
+        ..Outside::default()
+    })
+    .await;
+    let account = p.account("Broker", "USD").await;
+    let stock = p.stock("ARD", "USD").await;
+    p.opened(&account, &stock, "2024-01-01", 10, 100).await;
+    p.priced(&stock, "2024-01-03", 110.0).await;
+
+    backfill(&p).await.expect("backfill");
+
+    let rates = p
+        .services
+        .currency_service
+        .list_currency_rates("USD".into(), "EUR".into());
+    let first = rates.await.expect("rates").pop().expect("a first rate");
+    assert_eq!(first.date, "2023-12-28");
+    let summaries = AccountSummaryUseCase::new(
+        Arc::clone(&p.services.account_service),
+        Arc::clone(&p.services.asset_service) as _,
+        Arc::clone(&p.services.currency_service),
+    );
+    let total = summaries.get_account_summaries().await.expect("read").total;
+    assert!(total.total_unrealized_pnl.is_some());
+    assert!(!total.incomplete);
 }

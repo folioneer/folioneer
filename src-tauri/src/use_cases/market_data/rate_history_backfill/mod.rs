@@ -1,6 +1,6 @@
 //! Historical exchange-rate backfill (FXR-110–114): a user-triggered download
-//! of the dated daily rate series for every persisted pair, anchored at the
-//! earliest transaction date, so historical valuations (yearly performance,
+//! of the dated daily rate series for every persisted pair, anchored seven days before
+//! the earliest transaction date, so historical valuations (yearly performance,
 //! as-of views) can resolve rates instead of valuing foreign holdings at 0.
 
 /// Tauri command handler (`backfill_currency_rate_history`).

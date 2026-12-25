@@ -31,6 +31,8 @@ mod cost_basis_method;
 mod opening_balance;
 /// What a management fee takes from a holding, and what an interest adds to it (FEE, INT).
 mod percentage;
+/// The cost of each holding followed in the reference currency (ACC-027B to ACC-027F).
+mod reference_cost;
 /// A holding's transactions replayed: what it holds, its average price and what it realized.
 mod replay;
 /// The sides of transfers: placed, removed and re-costed (TRF).
@@ -41,6 +43,7 @@ pub use cash::{CashRuling, DayDebit};
 pub use cost_basis_method::{implied_cost_basis, ImpliedCostBasis};
 pub use opening_balance::OpeningBalanceNotice;
 pub use percentage::{InterestAmount, ManagementFeeRemoval, Percentage};
+pub(crate) use reference_cost::{reference_costs, ReferencePnl};
 use replay::Invariants;
 
 /// A single change produced by an aggregate operation, applied atomically by the repository.

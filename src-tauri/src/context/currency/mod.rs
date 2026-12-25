@@ -18,6 +18,7 @@ pub mod infrastructure;
 #[cfg(feature = "app")]
 pub use api::*;
 pub use application::{CurrencyService, ResolvedRate};
+pub(crate) use domain::latest_on_or_before;
 pub use domain::{
     CurrencyPair, CurrencyPairRepository, CurrencyPairSummary, CurrencyRate,
     CurrencyRateRepository, CurrencyRateSource, EurSnapshot, PortfolioSetting,

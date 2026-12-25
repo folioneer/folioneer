@@ -105,7 +105,7 @@ impl ProfileOverviewUseCase {
                 profile: summary.profile,
                 account_count: summary.account_count,
                 value: totals.total_global_value,
-                value_incomplete: totals.incomplete,
+                value_incomplete: totals.value_incomplete,
                 ytd_performance_pct,
             });
         }
