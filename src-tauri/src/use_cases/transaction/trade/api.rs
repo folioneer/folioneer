@@ -156,12 +156,13 @@ pub async fn sell_holding(
 }
 
 /// A transaction draft as the window sends it: the quantity as decimal text (TRX-024B); a
-/// dividend's draft carries its amount there, which is money (TRX-062).
+/// dividend's draft carries its amount there, a return of capital's its total received, which
+/// are money (TRX-062).
 #[derive(Debug, Clone, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 #[specta(rename = "TransactionDraft")]
 pub struct TransactionDraftDTO {
-    /// Purchase, sale or dividend.
+    /// What is drafted.
     pub kind: DraftKind,
     /// The account, empty until chosen.
     pub account_id: String,
@@ -179,9 +180,10 @@ pub struct TransactionDraftDTO {
 
 impl TransactionDraftDTO {
     fn into_draft(self) -> Result<TransactionDraft, AccountError> {
-        let quantity = match self.kind {
-            DraftKind::Dividend => read_scaled(&self.quantity, MONEY_DECIMALS)?,
-            DraftKind::Purchase | DraftKind::Sell => stored_non_cash_quantity(&self.quantity)?,
+        let quantity = if self.kind.quantity_is_money() {
+            read_scaled(&self.quantity, MONEY_DECIMALS)?
+        } else {
+            stored_non_cash_quantity(&self.quantity)?
         };
         Ok(TransactionDraft {
             kind: self.kind,
@@ -245,3 +247,7 @@ pub async fn validate_opening_balance_draft(
     })
     .await
 }
+
+#[cfg(test)]
+#[path = "api_tests.rs"]
+mod tests;

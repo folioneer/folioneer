@@ -1,13 +1,15 @@
-//! A purchase, a sale or a corrected dividend checked as it is entered, nothing written
-//! (TRX-062).
+//! A purchase, a sale, or a corrected dividend or return of capital checked as it is entered,
+//! nothing written (TRX-062).
 
 use super::TradeUseCase;
 use crate::context::account::{
-    date_entered, Account, EnteredAmount, RecordingOp, TradeOp, TransactionType,
+    date_entered, Account, EnteredAmount, RecordingOp, ReturnOfCapitalTerms, TradeOp,
+    TransactionType,
 };
 use crate::use_cases::transaction::shared::{TransactionDraftError, TransactionDraftTask};
 
-/// What a transaction draft is (TRX-062): a purchase, a sale, or a dividend being corrected.
+/// What a transaction draft is (TRX-062): a purchase, a sale, or a dividend or a return of
+/// capital being corrected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, specta::Type)]
 pub enum DraftKind {
     /// A purchase.
@@ -17,13 +19,25 @@ pub enum DraftKind {
     /// A recorded dividend being corrected (DIV-040): the quantity carries its amount, and
     /// what was entered is a unit price with its rate — a dividend has no typed total.
     Dividend,
+    /// A recorded return of capital being corrected (ROC-030): the quantity carries its total
+    /// received, and what was entered gives its rate — it has no price, no fees, no typed total.
+    ReturnOfCapital,
 }
 
-/// A transaction draft: a purchase or sale as the user is still entering it (TRX-062).
+impl DraftKind {
+    /// TRX-024B — the draft's quantity is money, read at six decimals: a dividend's amount,
+    /// a return of capital's total received. A trade's is a quantity of a non-cash asset.
+    pub fn quantity_is_money(self) -> bool {
+        matches!(self, Self::Dividend | Self::ReturnOfCapital)
+    }
+}
+
+/// A transaction draft: a purchase or a sale as the user is still entering it, or a dividend
+/// or a return of capital being corrected (TRX-062).
 /// Empty strings are fields not filled yet; amounts are in micros.
 #[derive(Debug, Clone)]
 pub struct TransactionDraft {
-    /// Purchase or sale.
+    /// What is drafted.
     pub kind: DraftKind,
     /// The account, empty until chosen.
     pub account_id: String,
@@ -93,6 +107,24 @@ impl TradeUseCase {
                 )?;
                 return Ok(TransactionPreview {
                     unit_price,
+                    total_amount,
+                    realized_pnl: None,
+                });
+            }
+            // ROC-030 — a corrected return of capital credits its total received at its rate.
+            DraftKind::ReturnOfCapital => {
+                let (exchange_rate, _) = draft.entered.rate_and_fees();
+                // TRX-015 — what the correction would refuse of the rate, the draft reports.
+                self.exchange_rate_for(&draft.account_id, &draft.asset_id, Some(exchange_rate))
+                    .await?;
+                let total_amount = Account::preview_return_of_capital(ReturnOfCapitalTerms::new(
+                    date_entered(&draft.date)?,
+                    draft.quantity,
+                    exchange_rate,
+                    None,
+                ))?;
+                return Ok(TransactionPreview {
+                    unit_price: 0,
                     total_amount,
                     realized_pnl: None,
                 });

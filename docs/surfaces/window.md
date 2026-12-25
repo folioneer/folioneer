@@ -197,6 +197,15 @@ operation of several lines deleted alone or with its whole operation.
 - Mocks: #525 `525/` (the journal, the delete confirmation).
 - Rules: FRA-020 (the cash it brings in), FRA-030, FRA-040, FRA-041, FRA-052.
 
+## account-details-return-of-capital
+
+No E2E screenshot yet: a return of capital recorded from the account's header, and
+corrected from the journal's pencil.
+
+- Mocks: #554 `554/` (the header's button, the form: same currency, foreign, a refusal; the
+  correction).
+- Rules: ROC-010, ROC-030; TRX-062, TRX-063 (the correction follows the draft check).
+
 ## return-of-capital-in-the-journal
 
 No E2E screenshot yet: a return of capital in the journals.

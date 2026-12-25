@@ -1,4 +1,4 @@
-import { Coins, FileUp, Gift, Percent, PlusCircle, Sprout } from "lucide-react";
+import { Coins, FileUp, Gift, Percent, PlusCircle, Sprout, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@/ui/components/button/IconButton";
 import type { useAccountDetailsView } from "./useAccountDetailsView";
@@ -47,6 +47,17 @@ export function HeaderRecordActions({ view }: HeaderRecordActionsProps) {
         onClick={view.handleDividendOpen}
         aria-label={t("account_details.action_record_dividend")}
         title={t("account_details.action_record_dividend")}
+      />
+      {/* #554's mock — Record a return of capital */}
+      <IconButton
+        id="add-menu-return-of-capital"
+        shape="square"
+        size="lg"
+        variant="tonal"
+        icon={<Undo2 size={20} />}
+        onClick={view.handleReturnOfCapitalOpen}
+        aria-label={t("account_details.action_record_return_of_capital")}
+        title={t("account_details.action_record_return_of_capital")}
       />
       {/* #864's mock — Record free shares */}
       <IconButton

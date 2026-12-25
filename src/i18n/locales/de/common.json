@@ -791,6 +791,7 @@
     "column_total_return_pct": "Gesamtrendite",
     "column_total_revenues": "Erträge gesamt",
     "action_record_dividend": "Dividende",
+    "action_record_return_of_capital": "Kapitalrückzahlung",
     "action_record_free_shares": "Gratisaktien",
     "action_record_management_fee": "Verwaltungsgebühr",
     "action_record_interest": "Zinsen erfassen",
@@ -1012,6 +1013,23 @@
     "edit_locked_note": "{{account}} ({{currency}}) — das Konto und die ausschüttende Anlage können nicht geändert werden; löschen Sie die Dividende und erfassen Sie sie erneut, um sie zu verschieben.",
     "edit_total_label": "Dem Konto gutgeschriebener Gesamtbetrag",
     "updated": "Dividende aktualisiert."
+  },
+  "return_of_capital": {
+    "modal_title": "Kapitalrückzahlung erfassen",
+    "form_explanation": "Eine Kapitalrückzahlung ist kein Ertrag: Das Geld geht ein, die Anteile bleiben, und die Anschaffungskosten der Position sinken um den erhaltenen Betrag.",
+    "form_asset_label": "Zahlende Anlage",
+    "form_select_asset": "Anlage auswählen…",
+    "form_amount_label": "Erhaltener Betrag",
+    "form_amount_placeholder": "0,00",
+    "form_account_currency_mode": "Betrag in {{currency}} eingeben (was dem Konto tatsächlich gutgeschrieben wurde)",
+    "action_record": "Kapitalrückzahlung erfassen",
+    "action_record_and_add_another": "Erfassen & weitere hinzufügen",
+    "recorded": "Kapitalrückzahlung erfasst.",
+    "error_not_held_on_date": "Diese Anlage wurde an diesem Datum oder davor nicht in diesem Konto gehalten.",
+    "edit_modal_title": "Kapitalrückzahlung bearbeiten",
+    "edit_locked_note": "{{account}} ({{currency}}) — das Konto und die zahlende Anlage können nicht geändert werden; löschen Sie die Kapitalrückzahlung und erfassen Sie sie erneut, um sie zu verschieben.",
+    "edit_total_label": "Dem Konto gutgeschriebener Gesamtbetrag",
+    "updated": "Kapitalrückzahlung aktualisiert."
   },
   "free_shares": {
     "modal_title": "Gratisaktien erfassen",

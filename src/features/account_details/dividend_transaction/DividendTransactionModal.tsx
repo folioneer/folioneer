@@ -8,7 +8,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { sortedByName } from "@/ui/format/choiceOptions";
-import type { DividendPayingAsset } from "./useDividendTransaction";
+import type { PayingAsset } from "../shared/types";
 import { useDividendTransaction } from "./useDividendTransaction";
 
 interface DividendTransactionModalProps {
@@ -17,7 +17,7 @@ interface DividendTransactionModalProps {
   accountId: string;
   accountCurrency: string;
   /** Open, then closed, non-cash positions the dividend can be attributed to (DIV-011, #734's mock). */
-  heldAssets: DividendPayingAsset[];
+  heldAssets: PayingAsset[];
   onSubmitSuccess: () => void;
   /** Refresh-only callback for "Record & add another" — keeps the modal open (#734's mock). */
   onRecorded: () => void;
@@ -62,7 +62,12 @@ export function DividendTransactionModal({
   const footer = useMemo(
     () => (
       <div className="flex items-center justify-end gap-2">
-        <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+        <Button
+          id="dividend-trx-cancel"
+          variant="secondary"
+          onClick={onClose}
+          disabled={isSubmitting}
+        >
           {t("action.cancel")}
         </Button>
         <Button

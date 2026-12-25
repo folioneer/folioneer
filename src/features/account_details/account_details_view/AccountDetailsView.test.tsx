@@ -50,6 +50,10 @@ vi.mock("../withdrawal_transaction/WithdrawalTransactionModal", () => ({
 }));
 vi.mock("../open_balance/OpenBalanceModal", () => ({ OpenBalanceModal: () => null }));
 vi.mock("../price_history/PriceHistoryModal", () => ({ PriceHistoryModal: () => null }));
+vi.mock("../return_of_capital_transaction/ReturnOfCapitalModal", () => ({
+  ReturnOfCapitalModal: () => <div data-testid="return-of-capital-modal-mounted" />,
+}));
+
 vi.mock("../dividend_transaction/DividendTransactionModal", () => ({
   DividendTransactionModal: () => <div data-testid="dividend-modal-mounted" />,
 }));
@@ -86,6 +90,7 @@ const handlers = {
   handleWithdrawalOpen: vi.fn(),
   handleOpenBalanceOpen: vi.fn(),
   handleDividendOpen: vi.fn(),
+  handleReturnOfCapitalOpen: vi.fn(),
   handleFreeSharesOpen: vi.fn(),
   handleManagementFeeOpen: vi.fn(),
   handleInterestOpen: vi.fn(),
@@ -131,7 +136,7 @@ const makeView = (overrides: Record<string, unknown> = {}) => ({
   hasNonCashActiveHoldings: false,
   hasClosedHoldings: false,
   activeNonCashHoldings: [],
-  dividendPayingAssets: [],
+  payingAssets: [],
   interestEligibleHoldings: [],
   buyTarget: null,
   sellTarget: null,
@@ -140,6 +145,7 @@ const makeView = (overrides: Record<string, unknown> = {}) => ({
   depositOpen: false,
   withdrawalOpen: false,
   dividendOpen: false,
+  returnOfCapitalOpen: false,
   managementFeeOpen: false,
   interestOpen: false,
   feeScheduleTarget: null,
@@ -211,6 +217,24 @@ describe("AccountDetailsView — header actions (#864's mock)", () => {
     render(<AccountDetailsView />);
     fireEvent.click(document.querySelector("#add-menu-dividend")!);
     expect(handlers.handleDividendOpen).toHaveBeenCalledTimes(1);
+  });
+
+  // #554's mock — the return of capital's button, right after the dividend's.
+  it("routes the Return of capital button, the dividend's neighbour, to its handler", () => {
+    render(<AccountDetailsView />);
+    const button = document.querySelector("#add-menu-return-of-capital");
+    expect(document.querySelector("#add-menu-dividend")?.nextElementSibling).toBe(button);
+    fireEvent.click(button as Element);
+    expect(handlers.handleReturnOfCapitalOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("mounts the return of capital's form only while it is open (#554's mock)", () => {
+    const { rerender } = render(<AccountDetailsView />);
+    expect(screen.queryByTestId("return-of-capital-modal-mounted")).toBeNull();
+
+    mockUseAccountDetailsView.mockReturnValue(makeView({ returnOfCapitalOpen: true }));
+    rerender(<AccountDetailsView />);
+    expect(screen.getByTestId("return-of-capital-modal-mounted")).toBeInTheDocument();
   });
 
   it("routes the Open balance button to its handler", () => {
@@ -483,6 +507,7 @@ describe("AccountDetailsView — read-only as-of view", () => {
     expect(document.querySelector("#add-menu-open-balance")).toBeNull();
     expect(document.querySelector("#add-menu-import")).toBeNull();
     expect(document.querySelector("#add-menu-dividend")).toBeNull();
+    expect(document.querySelector("#add-menu-return-of-capital")).toBeNull();
     expect(document.querySelector("#add-menu-free-shares")).toBeNull();
     expect(document.querySelector("#account-details-add-transaction-fab")).toBeNull();
   });

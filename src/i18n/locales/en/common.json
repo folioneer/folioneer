@@ -791,6 +791,7 @@
     "column_total_return_pct": "Total Return",
     "column_total_revenues": "Total Revenues",
     "action_record_dividend": "Dividend",
+    "action_record_return_of_capital": "Return of capital",
     "action_record_free_shares": "Free shares",
     "action_record_management_fee": "Management fee",
     "action_record_interest": "Record interest",
@@ -1012,6 +1013,23 @@
     "edit_locked_note": "{{account}} ({{currency}}) — the account and the paying asset cannot be changed; delete the dividend and record it again to move it.",
     "edit_total_label": "Total credited to the account",
     "updated": "Dividend updated."
+  },
+  "return_of_capital": {
+    "modal_title": "Record a return of capital",
+    "form_explanation": "A return of capital is no income: the cash comes in, the shares stay, and what the holding cost falls by the amount received.",
+    "form_asset_label": "Paying asset",
+    "form_select_asset": "Select an asset…",
+    "form_amount_label": "Amount received",
+    "form_amount_placeholder": "0.00",
+    "form_account_currency_mode": "Enter the amount in {{currency}} (what the account actually received)",
+    "action_record": "Record return of capital",
+    "action_record_and_add_another": "Record & add another",
+    "recorded": "Return of capital recorded.",
+    "error_not_held_on_date": "This asset was not held in this account on that date or before it.",
+    "edit_modal_title": "Edit return of capital",
+    "edit_locked_note": "{{account}} ({{currency}}) — the account and the paying asset cannot be changed; delete the return of capital and record it again to move it.",
+    "edit_total_label": "Total credited to the account",
+    "updated": "Return of capital updated."
   },
   "free_shares": {
     "modal_title": "Record free shares",

@@ -565,6 +565,55 @@ async fn div_040_a_dividend_correction_draft_totals_amount_times_rate() {
     );
 }
 
+// TRX-062 / ROC-030 — a corrected return of capital's draft gives the cash it would credit,
+// its total received at its rate, rounded down, and is refused as recording refuses it.
+#[tokio::test]
+async fn roc_030_a_return_of_capital_correction_draft_gives_the_cash_credited() {
+    let paid_back = |quantity: i64, exchange_rate: i64| {
+        let mut d = draft(DraftKind::ReturnOfCapital);
+        d.quantity = quantity;
+        d.entered = EnteredAmount::UnitPrice {
+            unit_price: 0,
+            exchange_rate,
+            fees: 0,
+        };
+        d
+    };
+    let checked = |d: TransactionDraft| async move { desk(&[]).await.check(d).await };
+
+    let credited = checked(paid_back(45 * M, 920_000)).await;
+    assert_eq!(
+        credited.map(|preview| preview.total_amount).ok(),
+        Some(41_400_000)
+    );
+    // 3.333333 × 1.1 = 3.6666663: the seventh decimal is dropped.
+    let rounded = checked(paid_back(3_333_333, 1_100_000)).await;
+    assert_eq!(
+        rounded.map(|preview| preview.total_amount).ok(),
+        Some(3_666_666)
+    );
+    for (d, refused) in [
+        (paid_back(0, 920_000), "AmountNotPositive"),
+        (paid_back(45 * M, 0), "ExchangeRateNotPositive"),
+        (paid_back(i64::MAX, 920_000), "AmountOutOfRange"),
+    ] {
+        assert_eq!(code(checked(d).await), refused);
+    }
+    let mut future = paid_back(45 * M, 920_000);
+    future.date = "2999-01-01".into();
+    assert_eq!(code(checked(future).await), "DateInFuture");
+    // ROC-010 — between two currencies a rate of one is a total in the account's currency.
+    let in_the_accounts = checked(paid_back(45 * M, M)).await;
+    assert_eq!(
+        in_the_accounts.map(|preview| preview.total_amount).ok(),
+        Some(45 * M)
+    );
+    // TRX-015 — within one currency the rate is one.
+    let mut one_currency = paid_back(45 * M, 920_000);
+    one_currency.asset_id = EURO_ASSET.into();
+    assert_eq!(code(checked(one_currency).await), "ExchangeRateNotOne");
+}
+
 // TRX-062 / DIV-040 — a corrected dividend is refused as recording it would be, the
 // first problem in recording's order: date, amount, unit price, fees, rate, total.
 #[tokio::test]

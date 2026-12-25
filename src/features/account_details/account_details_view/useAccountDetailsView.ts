@@ -466,7 +466,7 @@ export function useAccountDetailsView(accountId: string) {
     showsLots,
     // Deposit, withdrawal and account fee forms
     ...cashActions,
-    // What a holding pays: the dividend's form and its candidates
+    // What a holding pays: the dividend's and the return of capital's forms, their candidates
     ...holdingPayments,
     // Handlers
     handleAddTransaction,

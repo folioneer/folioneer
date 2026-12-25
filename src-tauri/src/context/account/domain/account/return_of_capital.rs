@@ -75,6 +75,14 @@ impl Account {
         self.splice_correction(tx_id, corrected).cloned()
     }
 
+    /// TRX-062 / ROC-030 — the cash a return of capital of `terms` would credit, checked as
+    /// recording it checks them; nothing is written.
+    pub fn preview_return_of_capital(terms: ReturnOfCapitalTerms) -> StdResult<i64, AccountError> {
+        let previewed =
+            Transaction::return_of_capital(String::new(), String::new(), String::new(), terms)?;
+        Ok(previewed.total_amount)
+    }
+
     /// ROC-010 — the currency a total received at `exchange_rate` is in: the account's at a
     /// rate of exactly one, the asset's otherwise.
     fn received_currency(&self, exchange_rate: i64, asset_currency: &str) -> String {
