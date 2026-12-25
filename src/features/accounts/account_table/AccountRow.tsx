@@ -1,5 +1,5 @@
-import { Archive, ArchiveRestore, ChevronRight, Edit2, Trash2 } from "lucide-react";
-import type { KeyboardEvent, MouseEvent } from "react";
+import { Archive, ArchiveRestore, ChevronRight, Edit2, GripVertical, Trash2 } from "lucide-react";
+import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountSummary } from "@/bindings";
 import { microToFormatted } from "@/lib/microUnits";
@@ -17,6 +17,12 @@ interface AccountRowProps {
   readOnly: boolean;
   /** Its deletion summary is being read. */
   isDeleteOpening: boolean;
+  /** ACC-007 — it is being dragged. */
+  isDragged: boolean;
+  /** ACC-007 — the side a dragged account would land on; none when it lands elsewhere. */
+  landing: "above" | "below" | null;
+  /** ACC-007 — starts a drag by the handle; none where the accounts are not moved. */
+  onHandlePress: ((id: string, e: PointerEvent<HTMLElement>) => void) | null;
   onOpen: (accountId: string) => void;
   onKeyDown: (e: KeyboardEvent, accountId: string) => void;
   onEdit: (e: MouseEvent, account: AccountSummary) => void;
@@ -25,12 +31,21 @@ interface AccountRowProps {
   onUnarchive: (e: MouseEvent, account: AccountSummary) => void;
 }
 
+/** The line that shows where a dragged account lands. */
+const LANDING = {
+  above: "[&>td]:border-t-2 [&>td]:border-m3-primary",
+  below: "[&>td]:border-b-2 [&>td]:border-m3-primary",
+};
+
 /** A row of the accounts table. */
 export function AccountRow({
   account,
   wrapper,
   readOnly,
   isDeleteOpening,
+  isDragged,
+  landing,
+  onHandlePress,
   onOpen,
   onKeyDown,
   onEdit,
@@ -42,14 +57,27 @@ export function AccountRow({
   return (
     <tr
       id={`account-row-${account.id}`}
-      className={`m3-tr cursor-pointer group hover:bg-m3-primary/5 ${account.archived ? "opacity-50" : ""}`}
+      data-drag-id={account.id}
+      className={`m3-tr cursor-pointer group hover:bg-m3-primary/5 ${account.archived || isDragged ? "opacity-50" : ""} ${landing ? LANDING[landing] : ""}`}
       tabIndex={0}
       aria-label={t("account.open_account", { name: account.name })}
+      aria-keyshortcuts={onHandlePress ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
       onClick={() => onOpen(account.id)}
       onKeyDown={(e) => onKeyDown(e, account.id)}
     >
       <td className="m3-td">
         <div className="flex items-center gap-2">
+          {onHandlePress && (
+            // The keyboard moves the row itself (Alt and an arrow).
+            <span
+              id={`account-handle-${account.id}`}
+              aria-hidden="true"
+              className="-ml-2 mr-1 cursor-grab touch-none select-none text-m3-on-surface-variant"
+              onPointerDown={(e) => onHandlePress(account.id, e)}
+            >
+              <GripVertical size={16} />
+            </span>
+          )}
           <span className="font-medium text-m3-on-surface">{account.name}</span>
           {account.archived && (
             <span

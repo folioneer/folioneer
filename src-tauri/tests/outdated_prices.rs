@@ -70,9 +70,9 @@ fn lines(read: &AccountSummaries) -> Vec<(&str, &str, i64, String)> {
         .collect()
 }
 
-// MKT-209 / ACC-007 — at one date, the accounts' names come in the order of the window's list.
+// MKT-209 — at one date, the accounts come by name.
 #[tokio::test]
-async fn mkt_209_the_accounts_come_in_the_windows_order() {
+async fn mkt_209_the_accounts_come_by_name() {
     let p = Portfolio::new().await;
     let coin = crypto(&p, "Coin", "EUR").await;
     p.priced(&coin, OLD, 10.0).await;

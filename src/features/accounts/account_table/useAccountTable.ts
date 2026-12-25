@@ -4,7 +4,6 @@ import type { Account, AccountDeletionSummary, AccountSummary } from "@/bindings
 import { logger } from "@/lib/logger";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
-import { sortAccounts, useAccountSort } from "./useAccountSort";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 
@@ -23,8 +22,6 @@ export function useAccountTable(
     () => (showArchived ? summaries : summaries.filter((a) => !a.archived)),
     [summaries, showArchived],
   );
-  const sort = useAccountSort();
-  const { sortConfig } = sort;
   const [deleteData, setDeleteData] = useState<{
     id: string;
     name: string;
@@ -131,14 +128,12 @@ export function useAccountTable(
     }
   }, [deleteData, deleteAccount]);
 
-  const sortedAndFilteredAccounts = useMemo(() => {
+  const filteredAccounts = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    const filtered = accounts
+    return accounts
       .filter((a) => a.name.toLowerCase().includes(term))
       .map((a) => ({ ...a, bank_name: bankNameByAccountId.get(a.id) ?? "" }));
-
-    return sortAccounts(filtered, sortConfig);
-  }, [accounts, searchTerm, sortConfig, bankNameByAccountId]);
+  }, [accounts, searchTerm, bankNameByAccountId]);
 
   // ACC-018 / ACC-019 — an account with a transaction, every position closed included,
   // gets the reinforced dialog; one never used, the standard one.
@@ -156,11 +151,10 @@ export function useAccountTable(
   const isAllArchived = !isEmpty && accounts.length === 0 && searchTerm.trim().length === 0;
 
   // ACC-011 — search is active but no results match
-  const hasNoSearchResults = searchTerm.trim().length > 0 && sortedAndFilteredAccounts.length === 0;
+  const hasNoSearchResults = searchTerm.trim().length > 0 && filteredAccounts.length === 0;
 
   return {
-    sortedAndFilteredAccounts,
-    ...sort,
+    filteredAccounts,
     handleRowKeyDown,
     handleEditClick,
     handleEditClose,

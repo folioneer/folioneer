@@ -220,7 +220,7 @@ impl SummaryReader {
             .await?;
         let total = portfolio_total(&summaries, &rates, &pnls, &reference);
         // ACC-051 — each holder once, case ignored, as the first account naming it writes it,
-        // the accounts taken by name; ordered by name, as in the window (ACC-007).
+        // the accounts taken by name; ordered by name.
         let mut named: Vec<(&AccountSummary, &String)> = summaries
             .iter()
             .filter_map(|summary| summary.holder.as_ref().map(|holder| (summary, holder)))

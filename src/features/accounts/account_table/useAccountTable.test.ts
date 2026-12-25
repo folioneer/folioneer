@@ -55,25 +55,6 @@ function makeMouseEvent(): React.MouseEvent {
 }
 
 describe("useAccountTable", () => {
-  // ACC-007 — by name, the case ignored and an accented letter with its plain one: the order
-  // the price movement report takes in the core (PMV-033, `price_movement_tests.rs`).
-  it("sorts by name, ignoring case and accents, by default", () => {
-    const mixed = ["Zeta", "Épargne", "savings", "Factory", "epargne", "Depot"].map((name) =>
-      makeAccount(name, name),
-    );
-    const { result } = renderHook(() =>
-      useAccountTable(mixed, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    expect(result.current.sortedAndFilteredAccounts.map(({ name }) => name)).toEqual([
-      "Depot",
-      "epargne",
-      "Épargne",
-      "Factory",
-      "savings",
-      "Zeta",
-    ]);
-  });
-
   // R10 — search active with no match → hasNoSearchResults true
   it("sets hasNoSearchResults when filter is active but no match", () => {
     const { result } = renderHook(() =>
@@ -99,59 +80,6 @@ describe("useAccountTable", () => {
     );
     expect(result.current.hasNoSearchResults).toBe(true);
     expect(result.current.isEmpty).toBe(false);
-  });
-
-  // ACC-008 / ACC-021 — sort by total_global_value ascending then descending (numeric, not string)
-  it("sorts total_global_value numerically ascending then descending", () => {
-    const valued: AccountSummary[] = [
-      makeAccount("a", "A", 500_000_000), // 500
-      makeAccount("b", "B", 100_000_000), // 100
-      makeAccount("c", "C", 9_000_000_000), // 9000 — would sort wrong as string
-    ];
-    const { result } = renderHook(() =>
-      useAccountTable(valued, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    act(() => result.current.handleSort("total_global_value"));
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["b", "a", "c"]);
-    act(() => result.current.handleSort("total_global_value"));
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["c", "a", "b"]);
-  });
-
-  // handleGlobalValueKeyDown — Enter triggers sort, Space triggers sort, other keys are ignored
-  it("handleGlobalValueKeyDown triggers total_global_value sort on Enter and Space", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    expect(result.current.sortConfig.key).toBe("name");
-
-    act(() => result.current.handleGlobalValueKeyDown(makeKeyEvent("Enter")));
-    expect(result.current.sortConfig.key).toBe("total_global_value");
-    expect(result.current.sortConfig.direction).toBe("asc");
-
-    act(() => result.current.handleGlobalValueKeyDown(makeKeyEvent(" ")));
-    expect(result.current.sortConfig.direction).toBe("desc");
-
-    // Any other key is a noop — sort remains where it was.
-    act(() => result.current.handleGlobalValueKeyDown(makeKeyEvent("Tab")));
-    expect(result.current.sortConfig.direction).toBe("desc");
-  });
-
-  // ACC-008 — ties broken by name asc to keep ordering stable
-  it("breaks total_global_value ties by name ascending", () => {
-    const tied: AccountSummary[] = [
-      makeAccount("1", "Beta", 100_000_000),
-      makeAccount("2", "Alpha", 100_000_000),
-      makeAccount("3", "Gamma", 100_000_000),
-    ];
-    const { result } = renderHook(() =>
-      useAccountTable(tied, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    act(() => result.current.handleSort("total_global_value"));
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.name)).toEqual([
-      "Alpha",
-      "Beta",
-      "Gamma",
-    ]);
   });
 
   it("handleRowKeyDown calls onAccountClick on Enter", () => {
@@ -255,11 +183,11 @@ describe("useAccountTable", () => {
       ({ term }) => useAccountTable(accounts, term, noopDelete, noopSummary, noopAccountClick),
       { initialProps: { term: "   " } },
     );
-    expect(result.current.sortedAndFilteredAccounts).toHaveLength(accounts.length);
+    expect(result.current.filteredAccounts).toHaveLength(accounts.length);
     expect(result.current.hasNoSearchResults).toBe(false);
 
     rerender({ term: " beta " });
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.name)).toEqual(["Beta"]);
+    expect(result.current.filteredAccounts.map((a) => a.name)).toEqual(["Beta"]);
   });
 
   // ACC-018 — empty account: handleDeleteClick fetches summary and opens standard dialog
@@ -388,93 +316,8 @@ describe("useAccountTable", () => {
   });
 });
 
-// ACC-023 / ACC-024 / ACC-008 — new sort keys: total_unrealized_pnl and ytd_performance_pct
-// Both must sort numerically and place nulls LAST in both directions.
-describe("useAccountTable — sort by total_unrealized_pnl (ACC-023, ACC-008)", () => {
-  // Accounts: one with a positive P&L, one negative, one null
-  const pnlAccounts: AccountSummary[] = [
-    makeAccount("a", "Alpha", 0, 5_000_000, null), // pnl=5, ytd=null
-    makeAccount("b", "Beta", 0, -2_000_000, null), // pnl=-2, ytd=null
-    makeAccount("c", "Gamma", 0, null, null), // pnl=null → sorts last
-  ];
-
-  it("sorts total_unrealized_pnl ascending, nulls last", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(pnlAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-
-    act(() => result.current.handleSort("total_unrealized_pnl"));
-
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["b", "a", "c"]);
-  });
-
-  it("sorts total_unrealized_pnl descending, nulls last", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(pnlAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-
-    act(() => result.current.handleSort("total_unrealized_pnl"));
-    act(() => result.current.handleSort("total_unrealized_pnl"));
-
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["a", "b", "c"]);
-  });
-
-  it("exposes handleUnrealizedPnlKeyDown that triggers sort on Enter", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(pnlAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    expect(result.current.sortConfig.key).toBe("name");
-
-    act(() => result.current.handleUnrealizedPnlKeyDown(makeKeyEvent("Enter")));
-
-    expect(result.current.sortConfig.key).toBe("total_unrealized_pnl");
-    expect(result.current.sortConfig.direction).toBe("asc");
-  });
-
-  // ACC-008 — when both compared values are null, they order among themselves by name.
-  it("orders null total_unrealized_pnl rows among themselves by name", () => {
-    const bothNull: AccountSummary[] = [
-      makeAccount("z", "Zeta", 0, null, null),
-      makeAccount("a", "Alpha", 0, null, null),
-      makeAccount("b", "Beta", 0, 5_000_000, null),
-    ];
-    const { result } = renderHook(() =>
-      useAccountTable(bothNull, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    act(() => result.current.handleSort("total_unrealized_pnl"));
-    // Beta (non-null) first; the two nulls sort last, ordered by name (Alpha < Zeta).
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["b", "a", "z"]);
-  });
-
-  // ACC-008 — equal non-null metrics break ties by name ascending.
-  it("breaks equal total_unrealized_pnl ties by name ascending", () => {
-    const tied: AccountSummary[] = [
-      makeAccount("z", "Zeta", 0, 5_000_000, null),
-      makeAccount("a", "Alpha", 0, 5_000_000, null),
-    ];
-    const { result } = renderHook(() =>
-      useAccountTable(tied, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    act(() => result.current.handleSort("total_unrealized_pnl"));
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["a", "z"]);
-  });
-
-  it("handleUnrealizedPnlKeyDown triggers sort on Space and ignores other keys", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(pnlAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    act(() => result.current.handleUnrealizedPnlKeyDown(makeKeyEvent(" ")));
-    expect(result.current.sortConfig.key).toBe("total_unrealized_pnl");
-    expect(result.current.sortConfig.direction).toBe("asc");
-
-    // Tab is ignored — direction stays asc (a second sort on the same key would flip it).
-    act(() => result.current.handleUnrealizedPnlKeyDown(makeKeyEvent("Tab")));
-    expect(result.current.sortConfig.direction).toBe("asc");
-  });
-});
-
 // ACC-026 — bank name resolved from the account catalog; empty string means
-// unset and sorts last in both directions (empty-string-as-null semantics).
+// unset (empty-string-as-null semantics).
 describe("useAccountTable — bank name column (ACC-026, ACC-008)", () => {
   function makeCatalogAccount(id: string, name: string, bank_name: string): Account {
     return {
@@ -514,7 +357,7 @@ describe("useAccountTable — bank name column (ACC-026, ACC-008)", () => {
     );
 
     const bankNamesByAccountId = Object.fromEntries(
-      result.current.sortedAndFilteredAccounts.map((a) => [a.id, a.bank_name]),
+      result.current.filteredAccounts.map((a) => [a.id, a.bank_name]),
     );
     expect(bankNamesByAccountId).toEqual({ a: "Fortuneo", b: "Boursorama", c: "" });
   });
@@ -525,116 +368,6 @@ describe("useAccountTable — bank name column (ACC-026, ACC-008)", () => {
       useAccountTable(bankAccounts, "", noopDelete, noopSummary, noopAccountClick),
     );
 
-    expect(result.current.sortedAndFilteredAccounts.every((a) => a.bank_name === "")).toBe(true);
-  });
-
-  it("sorts bank_name ascending with empty bank names last", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(bankAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-
-    act(() => result.current.handleSort("bank_name"));
-
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["b", "a", "c"]);
-  });
-
-  it("sorts bank_name descending with empty bank names still last", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(bankAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-
-    act(() => result.current.handleSort("bank_name"));
-    act(() => result.current.handleSort("bank_name"));
-
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["a", "b", "c"]);
-  });
-
-  it("orders rows with empty bank names among themselves by account name", () => {
-    useAppStore.setState({
-      accounts: [
-        makeCatalogAccount("a", "Alpha", ""),
-        makeCatalogAccount("b", "Beta", "Boursorama"),
-        makeCatalogAccount("c", "Gamma", ""),
-      ],
-    });
-    const { result } = renderHook(() =>
-      useAccountTable(bankAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-
-    act(() => result.current.handleSort("bank_name"));
-
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["b", "a", "c"]);
-  });
-
-  it("handleBankNameKeyDown triggers sort on Enter and Space and ignores other keys", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(bankAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    expect(result.current.sortConfig.key).toBe("name");
-
-    act(() => result.current.handleBankNameKeyDown(makeKeyEvent("Enter")));
-    expect(result.current.sortConfig.key).toBe("bank_name");
-    expect(result.current.sortConfig.direction).toBe("asc");
-
-    act(() => result.current.handleBankNameKeyDown(makeKeyEvent(" ")));
-    expect(result.current.sortConfig.direction).toBe("desc");
-
-    act(() => result.current.handleBankNameKeyDown(makeKeyEvent("Tab")));
-    expect(result.current.sortConfig.direction).toBe("desc");
-  });
-});
-
-describe("useAccountTable — sort by ytd_performance_pct (ACC-024, ACC-008)", () => {
-  // Accounts: one positive YTD, one negative YTD, one null
-  const ytdAccounts: AccountSummary[] = [
-    makeAccount("a", "Alpha", 0, null, 8_000_000), // ytd=+8%, pnl=null
-    makeAccount("b", "Beta", 0, null, -3_700_000), // ytd=-3.7%, pnl=null
-    makeAccount("c", "Gamma", 0, null, null), // ytd=null → sorts last
-  ];
-
-  it("sorts ytd_performance_pct ascending, nulls last", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(ytdAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-
-    act(() => result.current.handleSort("ytd_performance_pct"));
-
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["b", "a", "c"]);
-  });
-
-  it("sorts ytd_performance_pct descending, nulls last", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(ytdAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-
-    act(() => result.current.handleSort("ytd_performance_pct"));
-    act(() => result.current.handleSort("ytd_performance_pct"));
-
-    expect(result.current.sortedAndFilteredAccounts.map((a) => a.id)).toEqual(["a", "b", "c"]);
-  });
-
-  it("exposes handleYtdPctKeyDown that triggers sort on Enter", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(ytdAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    expect(result.current.sortConfig.key).toBe("name");
-
-    act(() => result.current.handleYtdPctKeyDown(makeKeyEvent("Enter")));
-
-    expect(result.current.sortConfig.key).toBe("ytd_performance_pct");
-    expect(result.current.sortConfig.direction).toBe("asc");
-  });
-
-  it("handleYtdPctKeyDown triggers sort on Space and ignores other keys", () => {
-    const { result } = renderHook(() =>
-      useAccountTable(ytdAccounts, "", noopDelete, noopSummary, noopAccountClick),
-    );
-    act(() => result.current.handleYtdPctKeyDown(makeKeyEvent(" ")));
-    expect(result.current.sortConfig.key).toBe("ytd_performance_pct");
-    expect(result.current.sortConfig.direction).toBe("asc");
-
-    // Tab is ignored — direction stays asc (a second sort on the same key would flip it).
-    act(() => result.current.handleYtdPctKeyDown(makeKeyEvent("Tab")));
-    expect(result.current.sortConfig.direction).toBe("asc");
+    expect(result.current.filteredAccounts.every((a) => a.bank_name === "")).toBe(true);
   });
 });

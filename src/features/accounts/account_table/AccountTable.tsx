@@ -13,9 +13,12 @@ import { AccountHolderFilter } from "./AccountHolderFilter";
 import { AccountRow } from "./AccountRow";
 import { AccountTableDialogs } from "./AccountTableDialogs";
 import { AccountTableHead } from "./AccountTableHead";
+import { DraggedAccount } from "./DraggedAccount";
 import { OutdatedPricesDialog } from "./OutdatedPricesDialog";
 import { PortfolioTotalRow } from "./PortfolioTotalRow";
 import { useAccountArchiving } from "./useAccountArchiving";
+import { useAccountMoves } from "./useAccountMoves";
+import { useAccountOrder } from "./useAccountOrder";
 import { useAccountTable } from "./useAccountTable";
 import { useOutdatedPrices } from "./useOutdatedPrices";
 
@@ -64,8 +67,9 @@ export function AccountTable({
     logger.info("[AccountTable] mounted");
   }, []);
 
+  const { ordered, move, canMove } = useAccountOrder(summaries);
   const table = useAccountTable(
-    summaries,
+    ordered,
     searchTerm,
     deleteAccount,
     getAccountDeletionSummary,
@@ -73,7 +77,7 @@ export function AccountTable({
     showArchived,
   );
   const {
-    sortedAndFilteredAccounts,
+    filteredAccounts,
     handleRowKeyDown,
     handleEditClick,
     handleEditClose,
@@ -87,6 +91,10 @@ export function AccountTable({
     setActionError,
     readOnly,
   } = table;
+  // ACC-007 (#1389, the validated mock) — nothing moves while only some accounts are shown.
+  const isMovable = canMove && !readOnly && holder === null && searchTerm.trim().length === 0;
+  const moves = useAccountMoves(filteredAccounts, isMovable, move);
+  const dragged = filteredAccounts.find(({ id }) => id === moves.drag?.id);
   const archiving = useAccountArchiving(setActionError);
   const outdated = useOutdatedPrices(outdatedPrices);
 
@@ -120,8 +128,8 @@ export function AccountTable({
       )}
       <AccountHolderFilter holders={holders} holder={holder} onChoose={setHolder} />
       <table className="w-full border-collapse">
-        <AccountTableHead sort={table} readOnly={readOnly} />
-        <tbody>
+        <AccountTableHead readOnly={readOnly} />
+        <tbody ref={moves.rows}>
           {loading ? (
             <tr>
               <td colSpan={columns} className="m3-td text-center py-12">
@@ -172,15 +180,20 @@ export function AccountTable({
               </td>
             </tr>
           ) : (
-            sortedAndFilteredAccounts.map((account) => (
+            filteredAccounts.map((account) => (
               <AccountRow
                 key={account.id}
                 account={account}
                 wrapper={labelOf(account.wrapper)}
                 readOnly={readOnly}
                 isDeleteOpening={fetchingSummaryFor === account.id}
+                isDragged={dragged?.id === account.id}
+                landing={moves.landingOn(account.id)}
+                onHandlePress={moves.onHandlePress}
                 onOpen={onAccountClick}
-                onKeyDown={handleRowKeyDown}
+                onKeyDown={(e, id) => {
+                  if (!moves.moveByKey(e, id)) handleRowKeyDown(e, id);
+                }}
                 onEdit={handleEditClick}
                 onDelete={handleDeleteClick}
                 onArchive={archiving.ask}
@@ -197,6 +210,8 @@ export function AccountTable({
           />
         )}
       </table>
+
+      {moves.drag && dragged && <DraggedAccount drag={moves.drag} name={dragged.name} />}
 
       <OutdatedPricesDialog
         isOpen={outdated.isOpen}

@@ -1,4 +1,4 @@
-//! ACC-007 / #1384 — the accounts come in one order, whoever lists them: the accounts list's.
+//! #1384 — the accounts come in one order by name, whoever lists them.
 
 #[path = "common/portfolio.rs"]
 mod portfolio;
@@ -8,7 +8,7 @@ use std::sync::Arc;
 use folioneer_lib::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use portfolio::Portfolio;
 
-/// Names in the order the window's list gives them.
+/// Names in their order: the case ignored, an accented letter with its plain one.
 const IN_ORDER: [&str; 6] = ["Assurance", "Épargne", "Nord", "Œuvres", "Paris", "zurich"];
 
 /// The same, recorded in another order.
@@ -16,7 +16,7 @@ const RECORDED: [&str; 6] = ["zurich", "Œuvres", "Nord", "Épargne", "Paris", "
 
 // CLI-018 — the accounts listed to the command line and to an AI agent.
 #[tokio::test]
-async fn acc_007_the_accounts_come_in_the_windows_order() {
+async fn cli_018_the_accounts_come_by_name() {
     let p = Portfolio::new().await;
     for name in RECORDED {
         p.account(name, "EUR").await;

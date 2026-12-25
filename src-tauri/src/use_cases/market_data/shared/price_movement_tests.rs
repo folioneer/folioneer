@@ -845,10 +845,9 @@ fn pmv_033_rows_are_sorted_by_name_ascending() {
     assert_eq!(names, vec!["Alpha", "Mid", "Zeta"]);
 }
 
-// PMV-033 / ACC-007 — the accounts list's order: the case ignored, an accented letter with its
-// plain one.
+// PMV-033 — by name: the case ignored, an accented letter with its plain one.
 #[test]
-fn pmv_033_rows_come_in_the_accounts_lists_order() {
+fn pmv_033_rows_come_by_name_case_and_accents_ignored() {
     let names_of = |names: &[&str]| -> Vec<String> {
         let baseline = PriceMovementBaseline {
             accounts: names
