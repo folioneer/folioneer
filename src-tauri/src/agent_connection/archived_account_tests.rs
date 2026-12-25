@@ -7,8 +7,10 @@ use std::time::Duration;
 use crate::shared::domain::iso_date::day;
 use serde_json::{json, Value};
 
-use super::end_to_end_tests::{account_in, owner, session, typed, workbench, Workbench};
-use super::gate::{answer_archiving, AnswerRefused};
+use super::end_to_end_tests::{
+    account_in, owner, removal_waiting, session, typed, workbench, Workbench,
+};
+use super::gate::{answer_archiving, answer_removal, AnswerRefused};
 use super::requests::ArchivingRequest;
 use super::sessions::Granted;
 use super::tools::Refusal;
@@ -583,4 +585,143 @@ async fn agt_087_a_cost_moved_in_an_archived_account_is_refused_before_asking() 
     let stored = accounts.get_transaction_by_id(&purchase.id).await;
     let stored = stored.expect("read").expect("kept");
     assert_eq!(stored.total_amount, purchase.total_amount);
+}
+
+// AGT-S38 (AGT-080, ACC-061) — a removal asked in an archived account: the request is refused
+// as the deletion would refuse it, and the owner is asked nothing.
+#[tokio::test]
+async fn agt_s38_a_removal_asked_in_an_archived_account_is_refused_unasked() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let old = account_in(&bench, "Old Broker", "EUR").await;
+    typed(&bench, owner::deposit("Old Broker", "2019-01-15", 2000)).await;
+    // An account is archived only when empty (ACC-060): the withdrawal empties it.
+    let withdrawal = typed(&bench, owner::withdraw("Old Broker", "2019-02-01", 2000)).await;
+    bench.accounts.archive(&old).await.expect("archived");
+    let granted = session(&bench.connections).await;
+
+    // A request not refused waits for the owner's answer: the bound keeps that a failure.
+    let refusal = tokio::time::timeout(
+        Duration::from_secs(5),
+        bench.tools.call(
+            &granted,
+            "request_removal",
+            &json!({ "transaction": withdrawal.id }),
+        ),
+    )
+    .await
+    .expect("the owner was asked nothing")
+    .expect_err("refused");
+
+    assert_eq!(refusal.code, "ArchivedAccount");
+    assert!(bench.connections.removals().is_empty(), "nothing was asked");
+    let kept = bench.accounts.get_transaction_by_id(&withdrawal.id).await;
+    let kept = kept.expect("read");
+    assert!(kept.is_some());
+}
+
+// AGT-S39 (AGT-080, AGT-081, AGT-111, ACC-061) — an account archived before the answer: one
+// agent asks to archive it, a second to remove a withdrawal typed there; a yes to each, in the
+// order asked, archives the account and removes nothing, the archived account the reason given.
+#[tokio::test]
+async fn agt_s39_a_yes_after_the_account_was_archived_removes_nothing() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    let old = account_in(&bench, "Old Broker", "EUR").await;
+    typed(&bench, owner::deposit("Old Broker", "2019-01-15", 2000)).await;
+    // An account is archived only when empty (ACC-060): the withdrawal empties it.
+    let withdrawal = typed(&bench, owner::withdraw("Old Broker", "2019-02-01", 2000)).await;
+    let first = session(&bench.connections).await;
+    let second = session(&bench.connections).await;
+    let archiving_asked = asks(&bench, &first, "request_archive_account", "Old Broker");
+    let archiving = shown(&bench).await;
+    let (tools, id) = (Arc::clone(&bench), withdrawal.id.clone());
+    let removal_asked = tokio::spawn(async move {
+        tools
+            .tools
+            .call(&second, "request_removal", &json!({ "transaction": id }))
+            .await
+    });
+    let removal = removal_waiting(&bench.connections).await;
+    assert!(archiving.id < removal.id, "the archiving is shown first");
+
+    let archived_answer = answers(&bench, archiving.id, true).await;
+    let answered = answer_removal(&bench.connections, &bench.correction, removal.id, true).await;
+
+    assert_eq!(archived_answer, Ok(()));
+    archiving_asked.await.expect("asked").expect("archived");
+    assert!(archived(&bench, &old).await);
+    assert_eq!(
+        answered,
+        Err(AnswerRefused::NotDone {
+            reason: "ArchivedAccount".to_string()
+        })
+    );
+    let refused = removal_asked
+        .await
+        .expect("asked")
+        .expect_err("not removed");
+    assert_eq!(refused.code, "ArchivedAccount");
+    let kept = bench.accounts.get_transaction_by_id(&withdrawal.id).await;
+    let kept = kept.expect("read");
+    assert!(kept.is_some());
+}
+
+// AGT-S40 (AGT-080, AGT-081, ACC-061B) — a purchase whose shares went to an archived account:
+// the owner is asked, and a yes removes nothing, the archived account the reason given.
+#[tokio::test]
+async fn agt_s40_a_removal_that_would_change_an_archived_account_removes_nothing() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = Arc::new(workbench(data_dir.path()).await);
+    let accounts = &bench.accounts;
+    let a2 = account_in(&bench, "A2", "EUR").await;
+    let old = account_in(&bench, "Old Broker", "EUR").await;
+    typed(&bench, owner::deposit("A2", "2019-02-01", 2000)).await;
+    let first = typed(&bench, owner::buy("A2", "2019-02-02", 4, 150)).await;
+    typed(&bench, owner::buy("A2", "2019-02-03", 4, 100)).await;
+    let four = first.quantity;
+    accounts
+        .record_transfer(
+            &a2,
+            &old,
+            first.asset_id.clone(),
+            day("2019-03-01"),
+            four,
+            four,
+            EURO,
+            None,
+        )
+        .await
+        .expect("transfer");
+    typed(&bench, owner::sell("Old Broker", "2019-04-01", 4, 150)).await;
+    typed(&bench, owner::withdraw("Old Broker", "2019-04-02", 600)).await;
+    accounts.archive(&old).await.expect("archived");
+    let granted = session(&bench.connections).await;
+    let (tools, id) = (Arc::clone(&bench), first.id.clone());
+    let asked = tokio::spawn(async move {
+        tools
+            .tools
+            .call(&granted, "request_removal", &json!({ "transaction": id }))
+            .await
+    });
+    let request = removal_waiting(&bench.connections).await;
+
+    let answered = answer_removal(&bench.connections, &bench.correction, request.id, true).await;
+
+    assert_eq!(
+        answered,
+        Err(AnswerRefused::NotDone {
+            reason: "ArchivedAccount".to_string()
+        })
+    );
+    let refused = asked.await.expect("asked").expect_err("not removed");
+    assert_eq!(refused.code, "ArchivedAccount");
+    assert!(
+        refused.message.contains("Old Broker"),
+        "the archived account is named: {}",
+        refused.message
+    );
+    let kept = accounts.get_transaction_by_id(&first.id).await;
+    let kept = kept.expect("read");
+    assert!(kept.is_some());
 }

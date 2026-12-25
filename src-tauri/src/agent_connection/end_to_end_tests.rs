@@ -5399,7 +5399,9 @@ fn paris_listing() -> Value {
 }
 
 /// The owner answers the next removal request of `connections`.
-async fn removal_waiting(connections: &AgentConnections) -> super::requests::RemovalRequest {
+pub(super) async fn removal_waiting(
+    connections: &AgentConnections,
+) -> super::requests::RemovalRequest {
     for _ in 0..400 {
         if let Some(request) = connections.removals().into_iter().next() {
             return request;

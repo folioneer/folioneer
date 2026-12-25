@@ -359,6 +359,8 @@ describe("useAgentConnections", () => {
     for (const [error, sentence] of [
       [{ code: "TransactionNotRemoved", reason: "TransactionChanged" }, "agent.removal_changed"],
       [{ code: "TransactionNotRemoved", reason: "TransactionNotFound" }, "agent.removal_gone"],
+      // AGT-S39 / AGT-S40 — the removal would change an archived account (ACC-061, ACC-061B).
+      [{ code: "TransactionNotRemoved", reason: "ArchivedAccount" }, "agent.removal_archived"],
       [
         { code: "TransactionNotRemoved", reason: "CascadingOversell" },
         "error.TransactionNotRemoved",
