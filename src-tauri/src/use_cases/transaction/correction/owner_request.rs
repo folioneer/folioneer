@@ -149,13 +149,19 @@ impl CorrectionUseCase {
     }
 
     /// AGT-080 — the transaction the owner typed that an agent may ask to remove: refused as
-    /// `typed_by_owner` refuses, and with `PartOfTransfer` for a part of a transfer, whose
-    /// deletion would remove the whole transfer, more than the owner is shown (TRF-040).
+    /// `typed_by_owner` refuses, as the deletion refuses one of an archived account (ACC-061),
+    /// and with `PartOfTransfer` for a part of a transfer, whose deletion would remove the
+    /// whole transfer, more than the owner is shown (TRF-040), or `PartOfShareExchange` for a
+    /// part of a share exchange (SHX-040).
     pub async fn removable_by_owner(
         &self,
         transaction_id: &str,
     ) -> Result<TypedTransaction, Refusal> {
         let typed = self.typed_by_owner(transaction_id).await?;
+        self.account_service
+            .ensure_not_archived(&typed.transaction.account_id)
+            .await
+            .map_err(|error| refusal_from_account(&error))?;
         if typed.transaction.is_transfer_part() {
             return Err(refusal_from_account(&AccountError::PartOfTransfer));
         }

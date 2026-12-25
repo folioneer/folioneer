@@ -510,6 +510,7 @@
     "removal_remove": "Diese Transaktion entfernen",
     "removal_refuse": "Ablehnen",
     "removal_changed": "Die Transaktion hat sich geändert, seit der KI-Agent gefragt hat: Nichts wurde entfernt.",
+    "removal_archived": "Das würde ein archiviertes Konto ändern: Nichts wurde entfernt.",
     "removal_gone": "Die Transaktion existiert nicht mehr: Nichts wurde entfernt.",
     "change_title": "{{client}} bittet darum, eine von Ihnen eingegebene Transaktion zu ändern",
     "change_as_it_is": "Wie sie ist",

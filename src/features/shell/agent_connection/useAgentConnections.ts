@@ -70,6 +70,9 @@ function refusalKey(error: { code: string; reason?: string }): string {
   const ask = ASK_OF[error.code] ?? "removal";
   if (error.reason === "TransactionChanged") return `agent.${ask}_changed`;
   if (error.reason === "TransactionNotFound") return `agent.${ask}_gone`;
+  // ACC-061 / ACC-061B — the removal would change an archived account: the transaction's own,
+  // archived while the request waited, or one a transfer carries its cost to.
+  if (ask === "removal" && error.reason === "ArchivedAccount") return "agent.removal_archived";
   return `error.${error.code}`;
 }
 

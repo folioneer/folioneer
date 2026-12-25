@@ -510,6 +510,7 @@
     "removal_remove": "Supprimer cette transaction",
     "removal_refuse": "Refuser",
     "removal_changed": "La transaction a changé depuis la demande de l'agent IA : rien n'a été supprimé.",
+    "removal_archived": "Cela modifierait un compte clôturé : rien n'a été supprimé.",
     "removal_gone": "La transaction n'existe plus : rien n'a été supprimé.",
     "change_title": "{{client}} demande à modifier une transaction que vous avez saisie",
     "change_as_it_is": "Telle qu'elle est",
