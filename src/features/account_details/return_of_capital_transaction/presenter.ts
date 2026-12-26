@@ -1,5 +1,5 @@
 import type { ReturnOfCapitalError, Transaction } from "@/bindings";
-import { microToExactDecimal } from "@/lib/microUnits";
+import { microToFieldDecimal } from "@/lib/microUnits";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { insufficientCashMessage } from "../shared/incomeErrors";
@@ -69,8 +69,8 @@ export function toEditedReturnOfCapital(
     amount:
       transaction.received_amount === null
         ? transaction.quantity
-        : microToExactDecimal(transaction.received_amount),
-    exchangeRate: sameCurrency ? "1" : microToExactDecimal(transaction.exchange_rate),
+        : microToFieldDecimal(transaction.received_amount),
+    exchangeRate: sameCurrency ? "1" : microToFieldDecimal(transaction.exchange_rate),
     note: transaction.note ?? "",
     amountInAccountCurrency: !sameCurrency && transaction.received_currency === accountCurrency,
   };

@@ -107,9 +107,9 @@ describe("DividendEditModalMount (DIV-040)", () => {
     expect(mockGetTransactions).toHaveBeenCalledWith("acc-1", "asset-1");
     const modal = await screen.findByTestId("edit-dividend-modal");
     // DIV-044 — the amount and the rate as recorded, to their last decimal: saving without typing
-    // must change neither.
+    // must change neither; a round one with three decimals (TRX-024).
     expect(modal).toHaveTextContent(
-      "tx-div-1|18.6|0.9214|1000000|PEA|EUR|Microsoft|USD|asset-currency",
+      "tx-div-1|18.600|0.9214|1000000|PEA|EUR|Microsoft|USD|asset-currency",
     );
   });
 
@@ -141,7 +141,7 @@ describe("DividendEditModalMount (DIV-040)", () => {
     mockUseSearch.mockReturnValue(params("tx-div-1"));
     mockGetTransactions.mockResolvedValue({ status: "ok", data: [dividendTx] });
     render(<DividendEditModalMount />);
-    expect(await screen.findByTestId("edit-dividend-modal")).toHaveTextContent("|18.6|1|");
+    expect(await screen.findByTestId("edit-dividend-modal")).toHaveTextContent("|18.600|1|");
   });
 
   // Without the account or the asset the dialog could not state them nor know whether a

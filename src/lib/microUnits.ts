@@ -37,7 +37,7 @@ export function decimalToMicro(value: string): number {
 /**
  * Converts a micro-unit value to the decimal string that reads back to the same value:
  * every decimal it carries, none it does not (921_400 → "0.9214", 18_600_000 → "18.6").
- * Use to pre-fill a field from a recorded figure, so saving without typing changes nothing.
+ * Use for a figure that is sent; a form's field is filled with `microToFieldDecimal`.
  */
 export function microToExactDecimal(micros: number): string {
   const text = (micros / MICRO).toFixed(6);

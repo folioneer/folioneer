@@ -74,6 +74,15 @@ describe("toEditedReturnOfCapital (ROC-030)", () => {
     });
   });
 
+  // TRX-024 — a round figure is filled with three decimals, as in every form.
+  it("opens with at least three decimals on the total and the rate (TRX-024)", () => {
+    const stored = recorded({ received_amount: 45_000_000, exchange_rate: 920_000 });
+    expect(toEditedReturnOfCapital(stored, "USD", "EUR")).toMatchObject({
+      amount: "45.000",
+      exchangeRate: "0.920",
+    });
+  });
+
   // ROC-010 — a total recorded in the account's currency keeps its mode.
   it("recognises a total received in the account's currency", () => {
     const stored = recorded({ received_currency: "EUR", exchange_rate: 1_000_000 });
