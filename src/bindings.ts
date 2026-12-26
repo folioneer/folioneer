@@ -2606,7 +2606,7 @@ yearly: PerformancePeriod[];
 monthly: PerformancePeriod[]; 
 /**
  * Why the lifetime metrics cannot be computed, when a row's since-inception
- * percentage is absent (PRF-087); None otherwise.
+ * percentage is absent for a cause (PRF-087, PRF-089); None otherwise.
  */
 lifetime_unavailable: LifetimeUnavailable | null }
 /**
@@ -6288,6 +6288,13 @@ year_to_date: PerformanceMetric | null;
  * Performance from inception to this period end, vs net invested (PRF-035).
  */
 since_inception: PerformanceMetric | null; 
+/**
+ * Whether the since-inception percentage is absent for the cause `lifetime_unavailable`
+ * names (PRF-088). False when it is present, and on the first day, which has no
+ * percentage yet, unless an opening balance at a total cost of 0 that day explains it
+ * (PRF-089).
+ */
+since_inception_explained: boolean; 
 /**
  * Annualized cumulative since-inception return (CAGR) — populated only for
  * year rows; None for month rows. `pct` is the annualized rate; `gain`

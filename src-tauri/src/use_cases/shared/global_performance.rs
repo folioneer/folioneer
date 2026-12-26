@@ -9,7 +9,7 @@ use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::iso_date::to_chrono;
 use crate::use_cases::shared::performance::{
-    annualized_yield_metric, lifetime_unavailable, AccountPerformanceResponse, PerformancePeriod,
+    annualized_yield_metric, explain_lifetime, AccountPerformanceResponse, PerformancePeriod,
 };
 use crate::use_cases::shared::performance_bridge::{residual_pnl, PeriodBridge};
 use crate::use_cases::shared::usable_rate::UsableRates;
@@ -142,7 +142,7 @@ impl PerformanceAggregator {
         let position =
             asset_scope.map(|asset_id| ScopedPosition::new(asset_id, &converted_accounts));
 
-        let yearly = build_yearly_aggregated(
+        let mut yearly = build_yearly_aggregated(
             &converted_accounts,
             &flows,
             position.as_ref(),
@@ -150,7 +150,7 @@ impl PerformanceAggregator {
             earliest_date,
             today,
         );
-        let monthly = build_monthly_aggregated(
+        let mut monthly = build_monthly_aggregated(
             &converted_accounts,
             &flows,
             position.as_ref(),
@@ -164,8 +164,12 @@ impl PerformanceAggregator {
             .iter()
             .flat_map(|account| account.transactions.iter().cloned())
             .collect();
-        let lifetime_unavailable =
-            lifetime_unavailable(yearly.iter().chain(&monthly), &all_transactions);
+        let lifetime_unavailable = explain_lifetime(
+            [&mut yearly, &mut monthly],
+            &all_transactions,
+            earliest_date,
+            today,
+        );
         Ok(AccountPerformanceResponse {
             account_name: String::new(),
             currency: reference,
@@ -404,6 +408,8 @@ fn build_yearly_aggregated(
             // PRF-037 — year_to_date is omitted on year rows.
             year_to_date: None,
             since_inception,
+            // PRF-088 — said once every row is known.
+            since_inception_explained: false,
             annualized_yield,
         });
         previous_end_value = end_value;
@@ -493,6 +499,8 @@ fn build_monthly_aggregated(
             period_over_period,
             year_to_date,
             since_inception,
+            // PRF-088 — said once every row is known.
+            since_inception_explained: false,
             // Annualized yield is a year-row concept only.
             annualized_yield: None,
         });

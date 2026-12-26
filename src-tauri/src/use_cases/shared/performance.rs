@@ -8,14 +8,14 @@ use crate::context::account::{
 };
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
-use crate::shared::domain::iso_date::{iso_text, to_chrono};
+use crate::shared::domain::iso_date::{from_chrono, iso_text, to_chrono};
 use crate::use_cases::shared::performance_periods::{build_monthly, build_yearly, keep_rows_until};
 use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::{
     end_value_as_of, holding_close_date_as_of, holding_end_value_as_of,
     holding_performance_for_span, holding_performance_for_span_windowed, load_priced_assets,
-    load_rate_map, metric_for_span, metric_for_span_windowed, position_held_as_of,
-    position_transactions, PerformanceMetric, PricedAsset, RateMap, PERCENT_SCALE,
+    load_rate_map, metric_for_span, metric_for_span_windowed, month_periods, position_held_as_of,
+    position_transactions, year_periods, PerformanceMetric, PricedAsset, RateMap, PERCENT_SCALE,
 };
 use chrono::NaiveDate;
 use serde::Serialize;
@@ -58,6 +58,11 @@ pub struct PerformancePeriod {
     pub year_to_date: Option<PerformanceMetric>,
     /// Performance from inception to this period end, vs net invested (PRF-035).
     pub since_inception: Option<PerformanceMetric>,
+    /// Whether the since-inception percentage is absent for the cause `lifetime_unavailable`
+    /// names (PRF-088). False when it is present, and on the first day, which has no
+    /// percentage yet, unless an opening balance at a total cost of 0 that day explains it
+    /// (PRF-089).
+    pub since_inception_explained: bool,
     /// Annualized cumulative since-inception return (CAGR) — populated only for
     /// year rows; None for month rows. `pct` is the annualized rate; `gain`
     /// reuses the cumulative since-inception gain. None when the since-inception
@@ -100,7 +105,7 @@ pub struct AccountPerformanceResponse {
     /// One row per month over the full span, most-recent first (PRF-013, PRF-015).
     pub monthly: Vec<PerformancePeriod>,
     /// Why the lifetime metrics cannot be computed, when a row's since-inception
-    /// percentage is absent (PRF-087); None otherwise.
+    /// percentage is absent for a cause (PRF-087, PRF-089); None otherwise.
     pub lifetime_unavailable: Option<LifetimeUnavailable>,
 }
 
@@ -194,7 +199,12 @@ pub(crate) async fn account_performance_series(
         }
     }
 
-    let lifetime_unavailable = lifetime_unavailable(yearly.iter().chain(&monthly), &transactions);
+    let lifetime_unavailable = explain_lifetime(
+        [&mut yearly, &mut monthly],
+        &transactions,
+        earliest_date,
+        today,
+    );
     Ok(AccountPerformanceResponse {
         account_name: account.name,
         currency: account.currency,
@@ -204,20 +214,17 @@ pub(crate) async fn account_performance_series(
     })
 }
 
-/// PRF-087 — why the lifetime metrics are absent, when a row's since-inception percentage
-/// is: the earliest zero-cost opening balance in scope, or no invested capital at all.
-pub(crate) fn lifetime_unavailable<'a>(
-    rows: impl IntoIterator<Item = &'a PerformancePeriod>,
+/// PRF-087 / PRF-089 — why the lifetime metrics are absent, when a row's since-inception
+/// percentage is: the earliest zero-cost opening balance in scope, or no invested capital at
+/// all. Each row the cause explains is marked. A row that ends on `earliest_date`, the first
+/// transaction's day, has no day to weigh: only a zero-cost opening balance of that day
+/// explains it.
+pub(crate) fn explain_lifetime(
+    [yearly, monthly]: [&mut [PerformancePeriod]; 2],
     transactions: &[Transaction],
+    earliest_date: NaiveDate,
+    today: NaiveDate,
 ) -> Option<LifetimeUnavailable> {
-    let suppressed = rows.into_iter().any(|row| {
-        row.since_inception
-            .as_ref()
-            .is_some_and(|metric| metric.pct.is_none())
-    });
-    if !suppressed {
-        return None;
-    }
     let zero_cost = transactions
         .iter()
         .filter(|transaction| {
@@ -225,7 +232,32 @@ pub(crate) fn lifetime_unavailable<'a>(
                 && transaction.total_amount == 0
         })
         .min_by(|a, b| a.replay_order(b));
-    Some(match zero_cost {
+    let first_day_explained =
+        zero_cost.is_some_and(|transaction| transaction.date == from_chrono(earliest_date));
+    let year_ends_that_day = year_periods(earliest_date, today)
+        .first()
+        .is_some_and(|period| period.period_end == earliest_date);
+    let month_ends_that_day = month_periods(earliest_date, today)
+        .first()
+        .is_some_and(|period| period.period_end == earliest_date);
+
+    let mut explained = false;
+    for (rows, first_ends_that_day) in
+        [(yearly, year_ends_that_day), (monthly, month_ends_that_day)]
+    {
+        // The rows are most-recent first (PRF-041): the last one holds the first transaction.
+        let first = rows.len().saturating_sub(1);
+        for (index, row) in rows.iter_mut().enumerate() {
+            let absent = row
+                .since_inception
+                .as_ref()
+                .is_some_and(|metric| metric.pct.is_none());
+            let first_day = index == first && first_ends_that_day;
+            row.since_inception_explained = absent && (!first_day || first_day_explained);
+            explained |= row.since_inception_explained;
+        }
+    }
+    explained.then(|| match zero_cost {
         Some(transaction) => LifetimeUnavailable::ZeroCostOpeningBalance {
             account_id: transaction.account_id.clone(),
             asset_id: transaction.asset_id.clone(),

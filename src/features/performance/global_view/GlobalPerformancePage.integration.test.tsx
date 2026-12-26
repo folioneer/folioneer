@@ -56,6 +56,7 @@ const makeYearRow = (overrides: Partial<PerformancePeriod> = {}): PerformancePer
   period_over_period: makeMetric(),
   year_to_date: null,
   since_inception: makeMetric(2_000_000_000, 20_000_000),
+  since_inception_explained: false,
   annualized_yield: makeMetric(2_000_000_000, 10_000_000),
   ...overrides,
 });
@@ -71,6 +72,7 @@ const makeMonthRow = (
   period_over_period: makeMetric(),
   year_to_date: makeMetric(350_000_000, 3_500_000),
   since_inception: makeMetric(2_000_000_000, 20_000_000),
+  since_inception_explained: false,
   annualized_yield: null,
   ...overrides,
 });
@@ -477,6 +479,38 @@ describe("GlobalPerformancePage", () => {
     expect(screen.queryByTestId("global-performance-year-selector")).not.toBeInTheDocument();
     expect(screen.queryByTestId("global-performance-col-ytd")).not.toBeInTheDocument();
     expect(screen.getByTestId("global-performance-col-annualized")).toBeInTheDocument();
+  });
+
+  // PRF-S12, PRF-088 — the cause the core names stays above the table in both views, and each
+  // percentage it explains carries its mark.
+  it("names why the lifetime percentages are absent, in both views (PRF-088)", async () => {
+    const absent = {
+      since_inception: makeMetric(2_000_000_000, null),
+      since_inception_explained: true,
+    };
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse({
+        lifetime_unavailable: { reason: "NoInvestedCapital" },
+        yearly: [makeYearRow(absent)],
+        monthly: [makeMonthRow(5, absent)],
+      }),
+    });
+
+    render(<GlobalPerformancePage />);
+
+    const note = "account_performance.lifetime_unavailable_no_invested_capital";
+    expect(await screen.findByRole("note")).toHaveTextContent(note);
+    expect(
+      screen.getByTestId("global-performance-since-pct-2025-5").querySelector("svg"),
+    ).not.toBeNull();
+
+    await userEvent.click(screen.getByTestId("global-performance-view-toggle-year"));
+
+    expect(screen.getByRole("note")).toHaveTextContent(note);
+    expect(
+      screen.getByTestId("global-performance-since-pct-2025").querySelector("svg"),
+    ).not.toBeNull();
   });
 
   // The year selector filters the month rows to the selected year

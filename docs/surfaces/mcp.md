@@ -265,8 +265,9 @@ fails. Answer: `{ "status": "read", "account", "asset", "currency", "yearly", "m
 reference, or `null`; the currency the figures are in; the rows newest first, from the current
 period or, for an archived account, the one of its latest transaction (PRF-040A), each
 `{ "year", "month", "end_value", "previous_value", "cash_flow", "asset_flow", "dividends",
-"pnl", "period_over_period", "year_to_date", "since_inception", "annualized_yield" }` —
-`month` `null` on a year row; each performance `{ "pct", "gain" }`, or `null` where it has no place or no
+"pnl", "period_over_period", "year_to_date", "since_inception", "since_inception_explained", "annualized_yield" }` —
+`month` `null` on a year row; `since_inception_explained`, whether its absent percentage has
+the cause `lifetime_unavailable` names (PRF-088, PRF-089); each performance `{ "pct", "gain" }`, or `null` where it has no place or no
 baseline — `year_to_date` on a year row, `annualized_yield` on a month row or when PRF-038
 leaves it absent, a first period's `period_over_period`, a scoped window with nothing held
 (PRF-034, PRF-037, PRF-038, PRF-042, PRF-083) — and `pct` alone `null` when it cannot be

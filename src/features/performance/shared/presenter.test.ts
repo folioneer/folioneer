@@ -45,6 +45,7 @@ const makeYearRow = (overrides: Partial<PerformancePeriod> = {}): PerformancePer
   period_over_period: makeMetric(),
   year_to_date: null, // always null for year rows (PRF-037)
   since_inception: makeMetric({ gain: 2_000_000_000, pct: 20_000_000 }),
+  since_inception_explained: false,
   annualized_yield: makeMetric({ gain: 2_000_000_000, pct: 10_000_000 }),
   ...overrides,
 });
@@ -57,6 +58,7 @@ const makeMonthRow = (overrides: Partial<PerformancePeriod> = {}): PerformancePe
   period_over_period: makeMetric(),
   year_to_date: makeMetric({ gain: 350_000_000, pct: 3_500_000 }),
   since_inception: makeMetric({ gain: 2_000_000_000, pct: 20_000_000 }),
+  since_inception_explained: false,
   annualized_yield: null, // year-row concept only
   ...overrides,
 });
@@ -493,12 +495,13 @@ describe("presentLifetimeUnavailable", () => {
     });
   });
 
-  // PRF-088 — a suppressed since-inception percentage is flagged; a present one is not.
-  it("flags a suppressed since-inception percentage", () => {
-    const suppressed = presentPeriodRow(
-      makeYearRow({ since_inception: makeMetric({ pct: null }) }),
-    );
-    expect(suppressed.sinceInception.pctSuppressed).toBe(true);
-    expect(presentPeriodRow(makeYearRow()).sinceInception.pctSuppressed).toBe(false);
+  // PRF-088 — an absent since-inception percentage is flagged when the core gives its cause.
+  it("flags a since-inception percentage whose absence has a cause", () => {
+    const explained = (since_inception_explained: boolean) =>
+      presentPeriodRow(
+        makeYearRow({ since_inception: makeMetric({ pct: null }), since_inception_explained }),
+      ).sinceInceptionExplained;
+    expect(explained(true)).toBe(true);
+    expect(explained(false)).toBe(false);
   });
 });
