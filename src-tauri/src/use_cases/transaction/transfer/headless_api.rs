@@ -4,10 +4,12 @@
 use jiff::civil::Date;
 
 use super::{
-    AgentTransferError, CashTransferEntry, TransferError, TransferFigures, TransferTask,
-    TransferUseCase,
+    AgentTransferError, AskedReplacement, CashReplacement, CashTransferEntry, Replacement,
+    ReplacementError, TransferError, TransferFigures, TransferTask, TransferUseCase,
 };
-use crate::context::account::{Account, AgentRecording, Transaction, TransferPreview};
+use crate::context::account::{
+    Account, AgentRecording, Transaction, TransferPreview, TransferView,
+};
 use crate::use_cases::shared::by_name::ByName;
 use crate::use_cases::shared::name_lookup::NamedTarget;
 use crate::use_cases::transaction::shared::{code_of, refusal_from_account, Refusal};
@@ -196,6 +198,60 @@ pub async fn preview_named_cash_transfer(
         asset_reference: None,
         date,
     })
+}
+
+/// AGT-065G — the transfer recorded, both its sides.
+pub async fn recorded_transfer(
+    uc: &TransferUseCase,
+    transfer_id: &str,
+) -> Result<TransferView, TransferError> {
+    uc.get_transfer(transfer_id).await
+}
+
+/// AGT-065G — corrects both sides of a cash transfer (TRF-074).
+pub async fn correct_recorded_cash_transfer(
+    uc: &TransferUseCase,
+    transfer_id: &str,
+    entry: CashTransferEntry,
+) -> Result<Vec<Transaction>, TransferError> {
+    uc.correct_cash_transfer(transfer_id, entry).await
+}
+
+/// AGT-065H — what `correct_recorded_cash_transfer` would do, nothing written.
+pub async fn preview_recorded_cash_transfer(
+    uc: &TransferUseCase,
+    transfer_id: &str,
+    entry: CashTransferEntry,
+) -> Result<TransferPreview, TransferError> {
+    uc.preview_cash_transfer_correction_on_accounts(transfer_id, entry)
+        .await
+}
+
+/// AGT-090 — the transfer four transactions stand for, checked, nothing written.
+pub async fn transfer_in_place_of(
+    uc: &TransferUseCase,
+    four: Vec<Transaction>,
+    rate: Option<i64>,
+) -> Result<Replacement, ReplacementError> {
+    uc.ask_replacement(four, rate).await
+}
+
+/// AGT-096 — the cash transfer a withdrawal and a deposit stand for, checked, nothing written.
+pub async fn cash_transfer_in_place_of(
+    uc: &TransferUseCase,
+    two: Vec<Transaction>,
+) -> Result<CashReplacement, ReplacementError> {
+    uc.ask_cash_replacement(two).await
+}
+
+/// AGT-091, AGT-093 — writes the transfer in place of the transactions `asked` names, marked
+/// when an agent replaces its own; `None` when one of them changed since.
+pub async fn replace_with_asked(
+    uc: &TransferUseCase,
+    asked: &AskedReplacement,
+    mark: Option<&AgentRecording>,
+) -> Result<Option<Vec<Transaction>>, TransferError> {
+    uc.replace_asked(asked, mark).await
 }
 
 /// AGT-065A — the sending account with the asset, the receiving account, and the figures the

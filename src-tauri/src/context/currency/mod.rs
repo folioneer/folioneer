@@ -7,6 +7,8 @@ pub mod application;
 pub mod domain;
 /// Flat BC error enum (`CurrencyError`).
 pub mod error;
+/// The free functions the agent calls (AGT-103 to AGT-105).
+mod headless_api;
 /// Data persistence implementations.
 pub mod infrastructure;
 
@@ -26,6 +28,7 @@ pub use domain::{
     DEFAULT_PORTFOLIO_COUNTRY, DEFAULT_REFERENCE_CURRENCY, REFERENCE_CURRENCY_SETTING,
 };
 pub use error::CurrencyError;
+pub use headless_api::{rate_on, rates_of_period, record_rate_by_agent};
 pub use infrastructure::{
     ChainedRateProvider, ReqwestEcbClient, ReqwestFrankfurterClient, SqliteCurrencyPairRepository,
     SqliteCurrencyRateRepository, SqlitePortfolioSettingRepository,

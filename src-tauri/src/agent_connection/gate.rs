@@ -6,11 +6,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::sync::watch;
 
-use crate::context::account::AccountService;
+use crate::context::account::{archive_or_unarchive, AccountService};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::correction::{AsShown, CorrectionUseCase};
+use crate::use_cases::transaction::correction::{
+    change_as_shown, remove_as_shown, AsShown, CorrectionUseCase,
+};
 use crate::use_cases::transaction::shared::{refusal_from_account, Refusal};
-use crate::use_cases::transaction::transfer::{refusal_from_transfer, TransferUseCase};
+use crate::use_cases::transaction::transfer::{
+    recorded_transfer, refusal_from_transfer, replace_with_asked, TransferUseCase,
+};
 
 use super::channel;
 use super::requests::{
@@ -52,9 +56,12 @@ pub async fn answer_removal(
         answered.tell(RemovalAnswer::Refused);
         return Ok(());
     }
-    match correction
-        .remove_typed_by_owner(&transaction, &as_shown(&answered.request.transaction))
-        .await
+    match remove_as_shown(
+        correction,
+        &transaction,
+        &as_shown(&answered.request.transaction),
+    )
+    .await
     {
         Ok(_) => {
             tracing::info!(target: BACKEND, session = answered.request.session, transaction = %transaction, "the owner removed a transaction an agent asked to remove");
@@ -91,13 +98,13 @@ pub async fn answer_change(
         answered.tell(ChangeAnswer::Refused);
         return Ok(());
     }
-    match correction
-        .change_typed_by_owner(
-            &transaction,
-            &as_shown(&answered.request.transaction),
-            answered.held.clone(),
-        )
-        .await
+    match change_as_shown(
+        correction,
+        &transaction,
+        &as_shown(&answered.request.transaction),
+        answered.held.clone(),
+    )
+    .await
     {
         Ok(changed) => {
             tracing::info!(target: BACKEND, session = answered.request.session, transaction = %transaction, "the owner changed a transaction an agent asked to change");
@@ -134,13 +141,12 @@ pub async fn answer_replacement(
         answered.tell(ReplacementAnswer::Refused);
         return Ok(());
     }
-    let refusal = match transfers.replace_asked(&answered.held, None).await {
+    let refusal = match replace_with_asked(transfers, &answered.held, None).await {
         Ok(Some(parts)) => {
             tracing::info!(target: BACKEND, session, "the owner replaced transactions with a transfer");
             let transfer_id = parts.first().and_then(|part| part.transfer_id.clone());
             let view = match transfer_id {
-                Some(transfer_id) => transfers
-                    .get_transfer(&transfer_id)
+                Some(transfer_id) => recorded_transfer(transfers, &transfer_id)
                     .await
                     .inspect_err(|err| tracing::error!(target: BACKEND, session, err = ?err, "answer_replacement_request: the transfer recorded could not be read"))
                     .ok(),
@@ -195,12 +201,7 @@ pub async fn answer_archiving(
         answered.tell(ArchivingAnswer::Refused);
         return Ok(());
     }
-    let done = if archive {
-        accounts.archive(&account_id).await
-    } else {
-        accounts.unarchive(&account_id).await
-    };
-    match done {
+    match archive_or_unarchive(accounts, &account_id, archive).await {
         Ok(_) => {
             tracing::info!(target: BACKEND, session, account = %account_id, archive, "the owner accepted an archiving request");
             answered.tell(ArchivingAnswer::Done);

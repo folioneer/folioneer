@@ -12,9 +12,12 @@ use super::{
 use crate::agent_connection::requests::{AccountShown, ArchivingAnswer};
 use crate::agent_connection::sessions::Granted;
 use crate::agent_connection::under_way::spawn_until_recorded;
-use crate::context::account::{Account, AccountError, AgentRecording, CostBasisMethod};
+use crate::context::account::{
+    accounts_by_name, country_of_the_portfolio, ensure_account_archivable, latest_transaction_date,
+    Account, AccountError, AgentRecording, CostBasisMethod,
+};
 use crate::core::BACKEND;
-use crate::use_cases::portfolio::account_creation::AccountAskedByAgent;
+use crate::use_cases::portfolio::account_creation::{create_account_by_agent, AccountAskedByAgent};
 use crate::use_cases::shared::name_lookup::find_account_by_name;
 use crate::use_cases::transaction::shared::{refusal_from_account, refusal_from_lookup};
 
@@ -71,14 +74,10 @@ pub(super) fn without_creators(mut read: Value) -> Value {
 impl AgentTools {
     /// AGT-040 — the accounts by name, archived or not.
     pub(super) async fn list_accounts(&self) -> Result<Value, Refusal> {
-        let accounts = self
-            .account_service
-            .get_all_by_name()
+        let accounts = accounts_by_name(&self.account_service)
             .await
             .map_err(|error| unreadable("list_accounts", &error))?;
-        let portfolio_country = self
-            .account_service
-            .portfolio_country()
+        let portfolio_country = country_of_the_portfolio(&self.account_service)
             .await
             .map_err(|error| unreadable("list_accounts", &error))?;
         let rows: Vec<AccountRow> = accounts
@@ -106,9 +105,7 @@ impl AgentTools {
             return Err(session_limit_reached());
         }
         // ACC-041 — read before the creation, so a created account is never answered as refused.
-        let portfolio_country = self
-            .account_service
-            .portfolio_country()
+        let portfolio_country = country_of_the_portfolio(&self.account_service)
             .await
             .map_err(|error| unreadable("add_account", &error))?;
         let mark = AgentRecording {
@@ -119,8 +116,8 @@ impl AgentTools {
         // As a recording (AGT-049, AGT-086): once started, the creation runs to its end.
         let creation = Arc::clone(&self.creation);
         let created = spawn_until_recorded(async move {
-            creation
-                .create_by_agent(
+            create_account_by_agent(
+                    &creation,
                     AccountAskedByAgent {
                         name,
                         bank_name: bank_name.unwrap_or_default(),
@@ -222,8 +219,7 @@ impl AgentTools {
     ) -> Result<AccountShown, Refusal> {
         let account_id = account.id.clone();
         if archive {
-            self.account_service
-                .ensure_archivable(&account_id)
+            ensure_account_archivable(&self.account_service, &account_id)
                 .await
                 .map_err(|error| Refusal::from(refusal_from_account(&error)))?;
         }
@@ -232,14 +228,9 @@ impl AgentTools {
         } else {
             "request_unarchive_account"
         };
-        let latest_transaction = self
-            .account_service
-            .get_all_transactions_for_account(&account_id)
+        let latest_transaction = latest_transaction_date(&self.account_service, &account_id)
             .await
-            .map_err(|error| unreadable(tool, &error))?
-            .iter()
-            .map(|transaction| transaction.date)
-            .max();
+            .map_err(|error| unreadable(tool, &error))?;
         Ok(AccountShown {
             name: account.name,
             bank: Some(account.bank_name).filter(|bank| !bank.trim().is_empty()),

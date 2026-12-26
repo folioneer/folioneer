@@ -5,12 +5,13 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::context::account::{Transaction, TransactionView, WriteOffReason};
+use crate::context::account::{account_by_id, Transaction, TransactionView, WriteOffReason};
 use crate::core::BACKEND;
 use crate::use_cases::transaction::correction::{ensure_taken, Change};
 use crate::use_cases::transaction::transfer::{
-    preview_named_cash_transfer, record_named_cash_transfer, refusal_from_transfer,
-    CashTransferByName, CashTransferEntry, NamedTransfer, TransferSide,
+    correct_recorded_cash_transfer, preview_named_cash_transfer, preview_recorded_cash_transfer,
+    record_named_cash_transfer, recorded_transfer, refusal_from_transfer, CashTransferByName,
+    CashTransferEntry, NamedTransfer, TransferSide,
 };
 
 use super::transfer::{marked_by, previewed_on_both};
@@ -84,7 +85,7 @@ impl AgentTools {
         let (_, _, entry) = self.changed(&transfer_id, change, reason).await?;
         let transfer = Arc::clone(&self.transfer);
         let sides = spawn_until_recorded(async move {
-            transfer.correct_cash_transfer(&transfer_id, entry).await
+            correct_recorded_cash_transfer(&transfer, &transfer_id, entry).await
         })
         .await
         .map_err(|error| {
@@ -108,9 +109,7 @@ impl AgentTools {
         let (from_id, to_id, entry) = self.changed(transfer_id, change, reason).await?;
         let (sending, receiving) = (self.side(&from_id).await?, self.side(&to_id).await?);
         let date = entry.date;
-        let previewed = self
-            .transfer
-            .preview_cash_transfer_correction_on_accounts(transfer_id, entry)
+        let previewed = preview_recorded_cash_transfer(&self.transfer, transfer_id, entry)
             .await
             .map_err(|error| refusal_from_transfer(&error))?;
         let previewed = NamedTransfer {
@@ -132,9 +131,7 @@ impl AgentTools {
         reason: Option<WriteOffReason>,
     ) -> Result<(String, String, CashTransferEntry), Refusal> {
         ensure_taken(&change, reason, &["amount", "rate"])?;
-        let recorded = self
-            .transfer
-            .get_transfer(transfer_id)
+        let recorded = recorded_transfer(&self.transfer, transfer_id)
             .await
             .map_err(|error| refusal_from_transfer(&error))?;
         let entry = CashTransferEntry {
@@ -148,7 +145,7 @@ impl AgentTools {
 
     /// The account `account_id` as a preview names it.
     async fn side(&self, account_id: &str) -> Result<TransferSide, Refusal> {
-        match self.account_service.get_by_id(account_id).await {
+        match account_by_id(&self.account_service, account_id).await {
             Ok(Some(account)) => Ok(account.into()),
             unread => {
                 tracing::error!(target: BACKEND, account_id = %account_id, err = ?unread.err(), "cash transfer preview: the account could not be read");

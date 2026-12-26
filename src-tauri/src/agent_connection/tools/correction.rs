@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 use crate::context::account::WriteOffReason;
-use crate::use_cases::transaction::correction::Change;
+use crate::use_cases::transaction::correction::{agent_recording, Change};
 
 use super::{change_of, text, write_off_reason, AgentTools, Refusal};
 
@@ -31,10 +31,7 @@ impl AgentTools {
             None | Some(Value::Null) => None,
             Some(_) => Some(write_off_reason(arguments)?),
         };
-        let recorded = self
-            .correction
-            .recorded_by_an_agent(&transaction_id)
-            .await?;
+        let recorded = agent_recording(&self.correction, &transaction_id).await?;
         if change == Change::default() && reason.is_none() {
             return Err(Refusal {
                 code: "MissingArgument".to_string(),

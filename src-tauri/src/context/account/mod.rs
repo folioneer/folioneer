@@ -5,6 +5,8 @@ mod api;
 mod domain;
 /// Flat BC error enum (`AccountError`).
 mod error;
+/// The free functions the agent and the command line call (AGT-040, CLI-018).
+mod headless_api;
 /// HNO — the holding notes.
 mod holding_note_service;
 /// Account repository implementations.
@@ -18,6 +20,7 @@ mod split_mark_service;
 pub use api::*;
 pub use domain::*;
 pub use error::AccountError;
+pub use headless_api::*;
 pub use holding_note_service::HoldingNoteService;
 pub use repository::*;
 pub use service::*;

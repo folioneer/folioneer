@@ -1,4 +1,5 @@
-//! A price of an asset for the AI agent and the command line, the asset by its name: recorded
+//! The assets and their prices for the AI agent and the command line: an asset added by name and
+//! listed (CLI-019, CLI-026, AGT-064), and a price, the asset by its name: recorded
 //! as the owner's (CLI-029) or with the source `Agent` (AGT-062), previewed (AGT-072), read at
 //! a date (AGT-071) and over a period, one page at a time (AGT-075). What `api.rs` is to the
 //! window.
@@ -6,8 +7,8 @@
 use jiff::civil::Date;
 
 use super::{
-    asset_named, date_to_read, price_page, Asset, AssetError, AssetNameError, AssetPrice,
-    AssetServiceContract, PricePage,
+    asset_named, date_to_read, price_page, AddedAsset, Asset, AssetError, AssetNameError,
+    AssetPrice, AssetServiceContract, NamedAsset, PricePage, ReportedSplit,
 };
 use crate::core::BACKEND;
 use crate::shared::domain::iso_date::iso_text;
@@ -121,6 +122,38 @@ pub async fn find_asset_by_name(
         AssetLookupError::Unreadable
     })?;
     Ok(asset_named(&known, typed)?.clone())
+}
+
+/// CLI-026, AGT-064 — adds an asset described by name; the core decides what was left out.
+pub async fn add_asset_by_name(
+    assets: &dyn AssetServiceContract,
+    named: NamedAsset,
+) -> Result<AddedAsset, AssetError> {
+    assets.add_named_asset(named).await
+}
+
+/// AGT-041, CLI-019 — the assets but cash by name, the archived ones with `archived`.
+pub async fn assets_by_name(
+    assets: &dyn AssetServiceContract,
+    archived: bool,
+) -> Result<Vec<Asset>, AssetError> {
+    assets.get_non_cash_assets_by_name(archived).await
+}
+
+/// The asset of this id, or none.
+pub async fn asset_by_id(
+    assets: &dyn AssetServiceContract,
+    asset_id: &str,
+) -> Result<Option<Asset>, AssetError> {
+    assets.get_asset_by_id(asset_id).await
+}
+
+/// AGT-071 — every split a provider reported for the asset (MKT-230).
+pub async fn splits_reported(
+    assets: &dyn AssetServiceContract,
+    asset_id: &str,
+) -> Result<Vec<ReportedSplit>, AssetError> {
+    assets.reported_splits(asset_id).await
 }
 
 /// CLI-029 — records the price the owner typed for the asset named: it replaces a price
