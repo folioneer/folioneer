@@ -529,6 +529,11 @@ async fn agt_072_a_missing_tool_is_refused_naming_the_seventeen_calls() {
             missing.message
         );
     }
+    // AGT-048A — a text too long is refused as any other argument's.
+    let long = json!({ "tool": "x".repeat(5_000), "arguments": {} });
+    let refused = refusal_of(long).await.expect_err("too long");
+    assert_eq!(refused.code, "InvalidArguments");
+    assert!(refused.message.contains("longer"), "{}", refused.message);
 }
 
 // AGT-077 — the description of `describe_rules` names the return of capital among the rules its

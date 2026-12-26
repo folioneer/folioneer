@@ -9,7 +9,7 @@ use crate::use_cases::transaction::correction::preview_agent_correction;
 
 use super::correction::CorrectionAsked;
 use super::{
-    as_json, cash, portfolio_unreadable, price_of, split, today, trade, AgentTools, Refusal,
+    as_json, cash, portfolio_unreadable, price_of, split, text, today, trade, AgentTools, Refusal,
 };
 
 /// AGT-072 — the calls `preview_recording` previews.
@@ -43,14 +43,10 @@ impl AgentTools {
             code: "InvalidArguments".to_string(),
             message: previews(),
         };
-        let tool = arguments
-            .get("tool")
-            .and_then(Value::as_str)
-            .filter(|tool| !tool.trim().is_empty())
-            .ok_or_else(|| Refusal {
-                code: "MissingArgument".to_string(),
-                message: format!("tool is missing: {}", previews()),
-            })?;
+        let tool = text(arguments, "tool").map_err(|refusal| Refusal {
+            message: format!("{}: {}", refusal.message, previews()),
+            ..refusal
+        })?;
         if !PREVIEWED.contains(&tool) {
             return Err(not_previewed());
         }
