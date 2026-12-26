@@ -86,17 +86,22 @@ pub fn refusal_from_asset(error: &AssetError) -> Refusal {
     }
 }
 
-/// The code a rejection carries on the wire: its serde tag (CLI-021).
-pub fn code_of(error: &impl Serialize) -> String {
-    serde_json::to_value(error)
+/// The code a rejection carries on the wire: its serde tag (CLI-021); `Unknown`, told in the log,
+/// when it has none.
+pub fn code_of(error: &(impl Serialize + std::fmt::Debug)) -> String {
+    let written = serde_json::to_value(error);
+    let code = written
+        .as_ref()
         .ok()
-        .and_then(|value| {
-            value
-                .get("code")
-                .and_then(|code| code.as_str())
-                .map(str::to_string)
-        })
-        .unwrap_or_else(|| "Unknown".to_string())
+        .and_then(|value| value.get("code"))
+        .and_then(|code| code.as_str());
+    match code {
+        Some(code) => code.to_string(),
+        None => {
+            tracing::error!(target: BACKEND, err = ?error, written = ?written, "a refusal without a code");
+            "Unknown".to_string()
+        }
+    }
 }
 
 /// CLI-021 — a recording rejection keeps its code; the sentence is the command line's. Every

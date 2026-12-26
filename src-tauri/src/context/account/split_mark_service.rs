@@ -34,17 +34,23 @@ impl SplitMarkService {
 
     /// MKT-235 — keeps the mark; one already kept stays as it is.
     pub async fn keep(&self, mark: &SplitMark) -> Result<(), AccountError> {
+        self.marks
+            .keep(mark)
+            .await
+            .map_err(|e| database("keep", e))?;
         tracing::info!(target: BACKEND, account_id = %mark.account_id(), asset_id = %mark.asset_id(), date = %mark.date(), "split mark kept");
-        self.marks.keep(mark).await.map_err(|e| database("keep", e))
+        Ok(())
     }
 
     /// MKT-236 — removes the mark; whether one was kept.
     pub async fn remove(&self, mark: &SplitMark) -> Result<bool, AccountError> {
-        tracing::info!(target: BACKEND, account_id = %mark.account_id(), asset_id = %mark.asset_id(), date = %mark.date(), "split mark removed");
-        self.marks
+        let was_kept = self
+            .marks
             .remove(mark)
             .await
-            .map_err(|e| database("remove", e))
+            .map_err(|e| database("remove", e))?;
+        tracing::info!(target: BACKEND, account_id = %mark.account_id(), asset_id = %mark.asset_id(), date = %mark.date(), was_kept, "split mark removed");
+        Ok(was_kept)
     }
 
     /// ACC-006A — deletes every split mark of the account inside `unit`.
@@ -59,3 +65,7 @@ impl SplitMarkService {
             .map_err(|e| database("delete_all_of_account_in", e))
     }
 }
+
+#[cfg(test)]
+#[path = "split_mark_service_tests.rs"]
+mod tests;
