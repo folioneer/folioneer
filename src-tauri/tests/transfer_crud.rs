@@ -611,6 +611,64 @@ async fn trf_030_a_transfer_is_corrected_together() {
     ));
 }
 
+// TRF-S3 — the transfer of an asset archived since is not corrected until the asset is
+// unarchived (TRF-030, TRF-010).
+#[tokio::test]
+async fn trf_s3_an_archived_assets_transfer_is_corrected_once_it_is_unarchived() {
+    let ctx = build_ctx().await;
+    let (bank, broker, ardent) = seed(&ctx, "EUR").await;
+    let parts = ctx
+        .transfer
+        .record_transfer(
+            &bank,
+            &broker,
+            ardent.clone(),
+            figures(micro(10), micro(10), None),
+        )
+        .await
+        .unwrap();
+    let transfer_id = parts[0].transfer_id.clone().unwrap();
+    ctx.trade
+        .sell_holding(
+            &broker,
+            ardent.clone(),
+            EntryDate::on_the_day(day("2024-09-02")),
+            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+            micro(60),
+            Some(micro(1)),
+            0,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    ctx.asset_service.archive_asset(&ardent).await.unwrap();
+    let in_february = || TransferFigures {
+        date: EntryDate::on_the_day(day("2024-02-01")),
+        ..figures(micro(10), micro(10), None)
+    };
+
+    let refused = ctx
+        .transfer
+        .correct_transfer(&transfer_id, in_february())
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        refused,
+        TransferError::UseCase(TransferTask::ArchivedAsset)
+    ));
+    let kept = ctx.transfer.get_transfer(&transfer_id).await.unwrap();
+    assert_eq!(kept.date, day("2024-03-01"), "nothing changes");
+
+    ctx.asset_service.unarchive_asset(&ardent).await.unwrap();
+    ctx.transfer
+        .correct_transfer(&transfer_id, in_february())
+        .await
+        .unwrap();
+    let corrected = ctx.transfer.get_transfer(&transfer_id).await.unwrap();
+    assert_eq!(corrected.date, day("2024-02-01"));
+}
+
 // TRF-030, TRF-040 — the receiving account's later sale must stay covered: a correction or
 // a removal that would leave it short is refused, the transfer left as it was.
 #[tokio::test]
