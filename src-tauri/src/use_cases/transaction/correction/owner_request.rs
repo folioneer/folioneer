@@ -152,11 +152,22 @@ impl CorrectionUseCase {
     /// `typed_by_owner` refuses, as the deletion refuses one of an archived account (ACC-061),
     /// and with `PartOfTransfer` for a part of a transfer, whose deletion would remove the
     /// whole transfer, more than the owner is shown (TRF-040), or `PartOfShareExchange` for a
-    /// part of a share exchange (SHX-040).
+    /// part of a share exchange (SHX-040); then with each refusal the deletion gives, checked
+    /// on the account as it stands, nothing written.
     pub async fn removable_by_owner(
         &self,
         transaction_id: &str,
     ) -> Result<TypedTransaction, Refusal> {
+        let typed = self.typed_alone(transaction_id).await?;
+        self.account_service
+            .check_cancellation(&typed.transaction.account_id, transaction_id)
+            .await
+            .map_err(|error| refusal_from_account(&error))?;
+        Ok(typed)
+    }
+
+    /// The transaction the owner typed, in an account not archived, and a part of nothing.
+    async fn typed_alone(&self, transaction_id: &str) -> Result<TypedTransaction, Refusal> {
         let typed = self.typed_by_owner(transaction_id).await?;
         self.account_service
             .ensure_not_archived(&typed.transaction.account_id)
@@ -173,7 +184,7 @@ impl CorrectionUseCase {
     }
 
     /// AGT-080 — removes a transaction the owner typed, on the owner's answer, through the
-    /// deletion of the window (TRX-034): refused as `removable_by_owner` refuses, with
+    /// deletion of the window (TRX-034): refused as `typed_alone` refuses, with
     /// `TransactionChanged` when it no longer stands as the owner was shown it, or as the
     /// deletion refuses.
     pub async fn remove_typed_by_owner(
@@ -181,7 +192,7 @@ impl CorrectionUseCase {
         transaction_id: &str,
         shown: &AsShown,
     ) -> Result<Transaction, Refusal> {
-        let typed = self.removable_by_owner(transaction_id).await?;
+        let typed = self.typed_alone(transaction_id).await?;
         if !shown.stands(&typed.transaction) {
             return Err(transaction_changed());
         }
@@ -207,6 +218,11 @@ impl CorrectionUseCase {
         }
         let typed = self.typed_by_owner(transaction_id).await?;
         let stored = &typed.transaction;
+        // ACC-061 — an archived account refuses before anything the change asks.
+        self.account_service
+            .ensure_not_archived(&stored.account_id)
+            .await
+            .map_err(|error| refusal_from_account(&error))?;
         let fields = change_fields(stored, &change, None, false)?;
         // TRX-014 / TRX-015 — asked as the correction would refuse it.
         let exchange_rate = corrected_exchange_rate(

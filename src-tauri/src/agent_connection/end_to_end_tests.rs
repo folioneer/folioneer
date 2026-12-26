@@ -5529,9 +5529,10 @@ async fn agt_080_an_agent_asks_and_the_owner_answers_each_removal() {
     assert!(bench.connections.removals().is_empty());
 }
 
-// AGT-080 — what is refused before anything is asked, and a deletion the window refuses.
+// AGT-080 / AGT-081 — what is refused before anything is asked, and a yes to a transaction that
+// changed while its request waited.
 #[tokio::test]
-async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
+async fn agt_080_a_removal_is_refused_before_asking_or_once_the_transaction_changed() {
     use super::gate::{answer_removal, AnswerRefused};
     use crate::use_cases::transaction::trade::{Target, Trade, TradeAmount, TradeAsked};
 
@@ -5590,38 +5591,6 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
     )
     .await
     .expect("sold");
-    let tools = Arc::clone(&bench);
-    let id = opened.transaction.id.clone();
-    let waiting_granted = granted.clone();
-    let asked = tokio::spawn(async move {
-        tools
-            .tools
-            .call(
-                &waiting_granted,
-                "request_removal",
-                &json!({ "transaction": id }),
-            )
-            .await
-    });
-    let request = removal_waiting(&bench.connections).await;
-    assert_eq!(
-        request.transaction.asset_name.as_deref(),
-        Some("Amundi MSCI World")
-    );
-    assert_eq!(request.transaction.asset_reference.as_deref(), Some("CW8"));
-    assert_eq!(request.transaction.quantity, "10");
-    let answered = answer_removal(&bench.connections, &bench.correction, request.id, true).await;
-    let Err(AnswerRefused::NotDone { reason }) = answered else {
-        panic!("the deletion refused: {answered:?}");
-    };
-    let refused = asked.await.expect("asked").expect_err("not removed");
-    assert_eq!(refused.code, reason);
-    assert!(bench
-        .accounts
-        .get_transaction_by_id(&opened.transaction.id)
-        .await
-        .expect("read")
-        .is_some());
 
     // AGT-081 — a transaction that changed while its request waited is not removed: the
     // owner answered what was shown.
