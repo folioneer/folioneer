@@ -2,7 +2,7 @@
 //! from the window, previewed by its resulting quantity, and checked across the account and
 //! the asset first (FEE-012).
 
-use jiff::civil::Date;
+use crate::context::account::EntryDate;
 use std::sync::Arc;
 
 use super::error::{AgentManagementFeeError, ManagementFeeError, ManagementFeeTask};
@@ -41,7 +41,7 @@ impl ManagementFeeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         percent_micros: Option<i64>,
         resulting_quantity_micros: Option<i64>,
         note: Option<String>,
@@ -67,7 +67,7 @@ impl ManagementFeeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         resulting_quantity_micros: i64,
     ) -> Result<ManagementFeeRemoval, ManagementFeeError> {
         self.ensure_management_fee_target(account_id, &asset_id)
@@ -122,7 +122,7 @@ impl ManagementFeeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         percent_micros: Option<i64>,
         resulting_quantity_micros: Option<i64>,
         note: Option<String>,
@@ -152,11 +152,11 @@ impl ManagementFeeUseCase {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: Date,
+        date: EntryDate,
     ) -> Result<bool, AccountError> {
         let deduction = self
             .fee_schedules
-            .deduction_id_on(account_id, asset_id, date)
+            .deduction_id_on(account_id, asset_id, date.date())
             .await
             // Its only failure here is the database's, already logged.
             .map_err(|_| AccountError::DatabaseError)?;

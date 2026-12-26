@@ -1,6 +1,7 @@
 //! The share exchange for the AI agent (AGT-065B, AGT-072): what `api.rs` is to the window, with
 //! the account and the two assets by their names.
 
+use crate::context::account::EntryDate;
 use jiff::civil::Date;
 
 use super::{
@@ -76,7 +77,7 @@ pub async fn record_named_share_exchange(
         outcome,
         given,
         received,
-        date,
+        date: date.date(),
     })
 }
 
@@ -98,7 +99,7 @@ pub async fn preview_named_share_exchange(
         outcome,
         given,
         received,
-        date,
+        date: date.date(),
     })
 }
 
@@ -115,7 +116,7 @@ async fn named(
     let request = ShareExchangeRequest {
         asset_given_id: given.asset_id.clone(),
         asset_received_id: received.asset_id.clone(),
-        date: asked.date.unwrap_or(today),
+        date: EntryDate::new(asked.date.unwrap_or(today), today),
         quantity_given: asked.quantity_given,
         quantity_received: asked.quantity_received,
         cash_paid: asked.cash,

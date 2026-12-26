@@ -1,5 +1,5 @@
 use super::*;
-use crate::shared::domain::iso_date::day;
+use crate::context::account::domain::{entered, entered_the_day_before};
 
 const M: i64 = 1_000_000;
 
@@ -28,11 +28,23 @@ fn trx_024c_a_holding_past_what_storage_holds_is_refused() {
     const A_BILLION: i64 = crate::shared::domain::quantity::LARGEST_QUANTITY;
     for _ in 0..92 {
         account
-            .open_holding("asset".into(), day("2026-01-02"), A_BILLION, M, 1_000_000)
+            .open_holding(
+                "asset".into(),
+                entered("2026-01-02"),
+                A_BILLION,
+                M,
+                1_000_000,
+            )
             .expect("ninety-two billion units fit");
     }
     let refused = account
-        .open_holding("asset".into(), day("2026-01-02"), A_BILLION, M, 1_000_000)
+        .open_holding(
+            "asset".into(),
+            entered("2026-01-02"),
+            A_BILLION,
+            M,
+            1_000_000,
+        )
         .expect_err("ninety-three billion do not");
     assert!(matches!(
         refused.downcast_ref::<AccountError>(),
@@ -47,7 +59,7 @@ fn trx_024_a_satoshi_survives_recording_replay_and_sale() {
         Account::new("Account".into(), String::new(), "EUR".into(), false).expect("account");
     // Fifty thousand euros a unit: one satoshi is worth half a millionth of a thousand.
     account
-        .open_holding("btc".into(), day("2026-01-02"), 300, 150_000, 1_000_000)
+        .open_holding("btc".into(), entered("2026-01-02"), 300, 150_000, 1_000_000)
         .expect("three satoshis");
     assert_eq!(account.holding_quantity("btc"), 300);
 
@@ -59,7 +71,7 @@ fn trx_024_a_satoshi_survives_recording_replay_and_sale() {
     account
         .sell_holding(
             "btc".into(),
-            day("2026-01-03"),
+            entered("2026-01-03"),
             1,
             50_000 * M,
             M,
@@ -104,7 +116,7 @@ fn trx_024b_an_oversell_reads_as_decimal_text() {
 fn trx_062_a_purchase_by_unit_price_previews_its_total() {
     let preview = Account::preview_trade(
         TransactionType::Purchase,
-        day("2026-01-02"),
+        entered("2026-01-02"),
         crate::shared::domain::quantity::from_surface(2 * M),
         by_price(50 * M, M, 3 * M),
     );
@@ -117,7 +129,7 @@ fn trx_062_a_purchase_by_unit_price_previews_its_total() {
 fn trx_062_a_sale_by_unit_price_previews_its_net_total() {
     let preview = Account::preview_trade(
         TransactionType::Sell,
-        day("2026-01-02"),
+        entered("2026-01-02"),
         crate::shared::domain::quantity::from_surface(2 * M),
         by_price(50 * M, M, 3 * M),
     );
@@ -130,7 +142,7 @@ fn trx_062_a_sale_by_unit_price_previews_its_net_total() {
 fn trx_062_a_purchase_by_total_derives_the_unit_price() {
     let preview = Account::preview_trade(
         TransactionType::Purchase,
-        day("2026-01-02"),
+        entered("2026-01-02"),
         crate::shared::domain::quantity::from_surface(2 * M),
         by_total(103 * M, M, 3 * M),
     );
@@ -152,7 +164,7 @@ fn trx_062_the_recording_rejections_apply_to_a_draft() {
     assert!(matches!(
         preview(
             TransactionType::Purchase,
-            day("2026-01-02"),
+            entered("2026-01-02"),
             0,
             by_price(50 * M, M, 0)
         ),
@@ -161,7 +173,7 @@ fn trx_062_the_recording_rejections_apply_to_a_draft() {
     assert!(matches!(
         preview(
             TransactionType::Purchase,
-            day("2026-01-02"),
+            entered("2026-01-02"),
             M,
             by_price(50 * M, 0, 0)
         ),
@@ -170,7 +182,7 @@ fn trx_062_the_recording_rejections_apply_to_a_draft() {
     assert!(matches!(
         preview(
             TransactionType::Purchase,
-            day("2999-01-01"),
+            entered_the_day_before("2999-01-01"),
             M,
             by_price(50 * M, M, 0)
         ),
@@ -179,7 +191,7 @@ fn trx_062_the_recording_rejections_apply_to_a_draft() {
     assert!(matches!(
         preview(
             TransactionType::Purchase,
-            day("2026-01-02"),
+            entered("2026-01-02"),
             M,
             by_total(2 * M, M, 3 * M)
         ),
@@ -188,7 +200,7 @@ fn trx_062_the_recording_rejections_apply_to_a_draft() {
     assert!(matches!(
         preview(
             TransactionType::Sell,
-            day("2026-01-02"),
+            entered("2026-01-02"),
             M,
             by_total(0, M, 0)
         ),
@@ -199,7 +211,7 @@ fn trx_062_the_recording_rejections_apply_to_a_draft() {
     assert!(matches!(
         preview(
             TransactionType::Sell,
-            day("2026-01-02"),
+            entered("2026-01-02"),
             M,
             by_price(M, M, M)
         ),
@@ -208,7 +220,7 @@ fn trx_062_the_recording_rejections_apply_to_a_draft() {
     assert!(matches!(
         preview(
             TransactionType::Purchase,
-            day("2026-01-02"),
+            entered("2026-01-02"),
             M,
             by_price(M, M, -1)
         ),
@@ -217,7 +229,7 @@ fn trx_062_the_recording_rejections_apply_to_a_draft() {
     assert!(matches!(
         preview(
             TransactionType::Purchase,
-            day("2026-01-02"),
+            entered("2026-01-02"),
             1,
             by_total(i64::MAX, 1, 0)
         ),
@@ -238,19 +250,19 @@ fn trx_062_the_first_problem_follows_the_listed_order() {
         )
     };
     assert!(matches!(
-        first(day("2999-01-01"), 0, -1, 0),
+        first(entered_the_day_before("2999-01-01"), 0, -1, 0),
         Err(AccountError::DateInFuture)
     ));
     assert!(matches!(
-        first(day("2026-01-02"), 0, -1, 0),
+        first(entered("2026-01-02"), 0, -1, 0),
         Err(AccountError::QuantityNotPositive)
     ));
     assert!(matches!(
-        first(day("2026-01-02"), M, -1, 0),
+        first(entered("2026-01-02"), M, -1, 0),
         Err(AccountError::FeesNegative)
     ));
     assert!(matches!(
-        first(day("2026-01-02"), M, 0, 0),
+        first(entered("2026-01-02"), M, 0, 0),
         Err(AccountError::ExchangeRateNotPositive)
     ));
 }

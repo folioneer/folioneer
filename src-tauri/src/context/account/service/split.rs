@@ -1,10 +1,10 @@
 //! A stock split (SPL).
 
 use super::{save_account, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{RecordingOp, StockSplitPosition, Transaction};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 
 impl AccountService {
@@ -18,7 +18,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         factor: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -43,7 +43,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: Date,
+        date: EntryDate,
         factor: i64,
     ) -> Result<StockSplitPosition, AccountError> {
         self.loaded(account_id)

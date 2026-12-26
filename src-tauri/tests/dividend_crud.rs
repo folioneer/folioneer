@@ -9,6 +9,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
     TransactionType,
@@ -144,14 +145,19 @@ async fn record_dividend_end_to_end_persists_correct_fields() {
 
     // Seed cash and buy to establish the holding.
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -167,7 +173,7 @@ async fn record_dividend_end_to_end_persists_correct_fields() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(200), // 200 USD dividend
             None,       // the rate is 1 (same currency)
             Some("Q2".to_string()),
@@ -209,14 +215,19 @@ async fn record_dividend_leaves_paying_asset_holding_unchanged() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -244,7 +255,7 @@ async fn record_dividend_leaves_paying_asset_holding_unchanged() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(200),
             Some(micro(1)),
             None,
@@ -297,14 +308,19 @@ async fn record_dividend_does_not_create_asset_price_row() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -319,7 +335,7 @@ async fn record_dividend_does_not_create_asset_price_row() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(200),
             Some(micro(1)),
             None,
@@ -353,7 +369,7 @@ async fn record_dividend_account_not_found_propagates() {
         .record_dividend(
             "nonexistent-account",
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(100),
             Some(micro(1)),
             None,
@@ -397,7 +413,7 @@ async fn record_dividend_asset_not_held_propagates() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(100),
             Some(micro(1)),
             None,
@@ -472,9 +488,14 @@ async fn record_dividend_publishes_transaction_updated_event() {
     // Drain AccountUpdated.
     rx.drain();
 
-    cash.record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
-        .await
-        .unwrap();
+    cash.record_deposit(
+        &account.id,
+        EntryDate::on_the_day(day("2024-01-01")),
+        micro(1_000),
+        None,
+    )
+    .await
+    .unwrap();
     // Drain TransactionUpdated from deposit.
     rx.drain();
 
@@ -482,7 +503,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -499,7 +520,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(200),
             Some(micro(1)),
             None,
@@ -545,14 +566,19 @@ async fn dividends_received_is_zero_when_no_dividend() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -601,14 +627,19 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(2_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(2_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -624,7 +655,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-03-15"),
+            EntryDate::on_the_day(day("2024-03-15")),
             micro(200),
             Some(micro(1)),
             None,
@@ -635,7 +666,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(150),
             Some(micro(1)),
             None,
@@ -687,14 +718,19 @@ async fn dividends_received_scoped_to_account_asset_pair() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(5_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(5_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset_a.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -708,7 +744,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
         .buy_holding(
             &account.id,
             asset_b.id.clone(),
-            day("2024-01-16"),
+            EntryDate::on_the_day(day("2024-01-16")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             micro(100),
             Some(micro(1)),
@@ -724,7 +760,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
         .record_dividend(
             &account.id,
             asset_a.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(200),
             Some(micro(1)),
             None,
@@ -774,14 +810,19 @@ async fn total_return_pct_is_none_when_no_price_recorded() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -795,7 +836,7 @@ async fn total_return_pct_is_none_when_no_price_recorded() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(200),
             Some(micro(1)),
             None,
@@ -849,14 +890,19 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -878,7 +924,7 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(200),
             Some(micro(1)),
             None,
@@ -971,14 +1017,19 @@ async fn total_dividends_received_sums_all_account_dividends() {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(10_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset_a.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -992,7 +1043,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
         .buy_holding(
             &account.id,
             asset_b.id.clone(),
-            day("2024-01-16"),
+            EntryDate::on_the_day(day("2024-01-16")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
             micro(100),
             Some(micro(1)),
@@ -1008,7 +1059,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
         .record_dividend(
             &account.id,
             asset_a.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(200),
             Some(micro(1)),
             None,
@@ -1020,7 +1071,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
         .record_dividend(
             &account.id,
             asset_b.id.clone(),
-            day("2024-06-20"),
+            EntryDate::on_the_day(day("2024-06-20")),
             micro(75),
             Some(micro(1)),
             None,
@@ -1054,7 +1105,7 @@ async fn trade(ctx: &Ctx, account_id: &str, asset_id: &str, date: &str, buy: boo
             .buy_holding(
                 account_id,
                 id,
-                day(&date),
+                EntryDate::on_the_day(day(&date)),
                 quantity,
                 micro(100),
                 Some(micro(1)),
@@ -1068,7 +1119,7 @@ async fn trade(ctx: &Ctx, account_id: &str, asset_id: &str, date: &str, buy: boo
             .sell_holding(
                 account_id,
                 id,
-                day(&date),
+                EntryDate::on_the_day(day(&date)),
                 quantity,
                 micro(100),
                 Some(micro(1)),
@@ -1101,7 +1152,7 @@ async fn move_to(
         .correct_transaction(
             account_id,
             transaction_id,
-            day(date),
+            EntryDate::on_the_day(day(date)),
             quantity,
             unit_price,
             Some(micro(1)),
@@ -1131,7 +1182,12 @@ async fn div_040_a_dividend_follows_the_first_holding_not_the_position() {
         .await
         .unwrap();
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     trade(&ctx, &account.id, &asset.id, "2024-02-01", true).await;
@@ -1142,7 +1198,7 @@ async fn div_040_a_dividend_follows_the_first_holding_not_the_position() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-05-15"),
+            EntryDate::on_the_day(day("2024-05-15")),
             micro(2),
             Some(micro(1)),
             None,
@@ -1179,7 +1235,12 @@ async fn div_040_another_transaction_s_change_never_leaves_a_dividend_before_any
         .await
         .unwrap();
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     let purchase = trade(&ctx, &account.id, &asset.id, "2024-02-01", true).await;
@@ -1188,7 +1249,7 @@ async fn div_040_another_transaction_s_change_never_leaves_a_dividend_before_any
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-04-01"),
+            EntryDate::on_the_day(day("2024-04-01")),
             micro(2),
             Some(micro(1)),
             None,
@@ -1249,14 +1310,19 @@ async fn account_with_a_dividend(ctx: &Ctx) -> (String, String) {
         .await
         .unwrap();
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(600), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(600),
+            None,
+        )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -1271,7 +1337,7 @@ async fn account_with_a_dividend(ctx: &Ctx) -> (String, String) {
         .record_dividend(
             &account.id,
             asset.id,
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             micro(200),
             Some(micro(1)),
             None,
@@ -1315,7 +1381,12 @@ async fn div_041_a_dividend_whose_cash_was_spent_cannot_be_deleted() {
     let (account_id, dividend_id) = account_with_a_dividend(&ctx).await;
     let withdrawal = ctx
         .cash
-        .record_withdrawal(&account_id, day("2024-07-01"), micro(250), None)
+        .record_withdrawal(
+            &account_id,
+            EntryDate::on_the_day(day("2024-07-01")),
+            micro(250),
+            None,
+        )
         .await
         .expect("100 of cash and 200 of dividend");
 

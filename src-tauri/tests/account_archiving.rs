@@ -8,6 +8,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     Account, AccountError, AccountService, CostBasisMethod, EnteredAmount, FractionEntry,
     FractionPart, TradeOp, TransactionType, TransferEnd, WriteOffReason,
@@ -171,14 +172,14 @@ impl Ctx {
 
     async fn deposit(&self, account_id: &str, date: &str, amount: i64) {
         self.cash
-            .record_deposit(account_id, day(date), amount, None)
+            .record_deposit(account_id, EntryDate::on_the_day(day(date)), amount, None)
             .await
             .expect("deposit");
     }
 
     async fn withdraw(&self, account_id: &str, date: &str, amount: i64) {
         self.cash
-            .record_withdrawal(account_id, day(date), amount, None)
+            .record_withdrawal(account_id, EntryDate::on_the_day(day(date)), amount, None)
             .await
             .expect("withdrawal");
     }
@@ -188,7 +189,7 @@ impl Ctx {
             .buy_holding(
                 account_id,
                 self.share.clone(),
-                day(date),
+                EntryDate::on_the_day(day(date)),
                 units(quantity),
                 micro(price),
                 Some(micro(1)),
@@ -206,7 +207,7 @@ impl Ctx {
             .sell_holding(
                 account_id,
                 self.share.clone(),
-                day(date),
+                EntryDate::on_the_day(day(date)),
                 units(quantity),
                 micro(price),
                 Some(micro(1)),
@@ -296,7 +297,7 @@ impl Ctx {
 
 fn sent(date: &str) -> TransferFigures {
     TransferFigures {
-        date: day(date),
+        date: EntryDate::on_the_day(day(date)),
         quantity_sent: units(10),
         quantity_received: units(10),
         exchange_rate: None,
@@ -306,7 +307,7 @@ fn sent(date: &str) -> TransferFigures {
 
 fn cash(date: &str, amount: i64) -> CashTransferEntry {
     CashTransferEntry {
-        date: day(date),
+        date: EntryDate::on_the_day(day(date)),
         amount,
         exchange_rate: None,
         note: None,
@@ -404,7 +405,7 @@ async fn acc_s3_a_forgotten_dividend() {
         .record_dividend(
             &old,
             ctx.share.clone(),
-            day("2017-06-01"),
+            EntryDate::on_the_day(day("2017-06-01")),
             micro(25),
             Some(micro(1)),
             None,
@@ -506,7 +507,7 @@ async fn acc_s6_a_purchase_whose_shares_went_to_an_archived_account() {
         ctx.recording.correct_transaction(
             &bank,
             &purchase,
-            day("2019-01-03"),
+            EntryDate::on_the_day(day("2019-01-03")),
             units(10),
             micro(price),
             Some(micro(1)),
@@ -554,7 +555,7 @@ async fn acc_061b_a_cost_that_follows_two_transfers_is_refused() {
         .correct_transaction(
             &bank,
             &purchase,
-            day("2019-01-03"),
+            EntryDate::on_the_day(day("2019-01-03")),
             units(10),
             micro(55),
             Some(micro(1)),
@@ -618,7 +619,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
     let never = || day("1800-01-01");
     let trade = |exchange_rate: i64| TradeOp {
         asset_id: nowhere(),
-        date: never(),
+        date: EntryDate::on_the_day(never()),
         quantity: 0,
         unit_price: 0,
         exchange_rate,
@@ -633,7 +634,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
     };
     let fraction_alone = FractionEntry {
         asset_id: nowhere(),
-        date: never(),
+        date: EntryDate::on_the_day(never()),
         quantity: 0,
         cash: 0,
         operation_group_id: None,
@@ -665,17 +666,29 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
     let writes = [
         (
             "deposit",
-            said!(ctx.cash.record_deposit(&old, never(), 0, None)),
+            said!(ctx
+                .cash
+                .record_deposit(&old, EntryDate::on_the_day(never()), 0, None)),
         ),
         (
             "withdrawal",
-            said!(ctx.cash.record_withdrawal(&old, never(), 0, None)),
+            said!(ctx
+                .cash
+                .record_withdrawal(&old, EntryDate::on_the_day(never()), 0, None)),
         ),
         (
             "purchase",
-            said!(ctx
-                .trade
-                .buy_holding(&old, nowhere(), never(), 0, 0, Some(0), 0, None, None)),
+            said!(ctx.trade.buy_holding(
+                &old,
+                nowhere(),
+                EntryDate::on_the_day(never()),
+                0,
+                0,
+                Some(0),
+                0,
+                None,
+                None
+            )),
         ),
         (
             "purchase preview",
@@ -683,9 +696,17 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "sale",
-            said!(ctx
-                .trade
-                .sell_holding(&old, nowhere(), never(), 0, 0, Some(0), 0, None, None)),
+            said!(ctx.trade.sell_holding(
+                &old,
+                nowhere(),
+                EntryDate::on_the_day(never()),
+                0,
+                0,
+                Some(0),
+                0,
+                None,
+                None
+            )),
         ),
         (
             "sale preview",
@@ -693,38 +714,63 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "opening balance",
-            said!(ctx
-                .trade
-                .open_holding(&old, nowhere(), never(), 0, 0, Some(1_000_000))),
+            said!(ctx.trade.open_holding(
+                &old,
+                nowhere(),
+                EntryDate::on_the_day(never()),
+                0,
+                0,
+                Some(1_000_000)
+            )),
         ),
         (
             "dividend",
-            said!(ctx
-                .income
-                .record_dividend(&old, nowhere(), never(), 0, Some(0), None)),
+            said!(ctx.income.record_dividend(
+                &old,
+                nowhere(),
+                EntryDate::on_the_day(never()),
+                0,
+                Some(0),
+                None
+            )),
         ),
         (
             "interest",
-            said!(ctx
-                .income
-                .record_interest(&old, nowhere(), never(), None, None, None)),
+            said!(ctx.income.record_interest(
+                &old,
+                nowhere(),
+                EntryDate::on_the_day(never()),
+                None,
+                None,
+                None
+            )),
         ),
         (
             "free shares",
-            said!(ctx
-                .splits
-                .record_free_shares(&old, nowhere(), never(), 0, None)),
+            said!(ctx.splits.record_free_shares(
+                &old,
+                nowhere(),
+                EntryDate::on_the_day(never()),
+                0,
+                None
+            )),
         ),
         (
             "split",
-            said!(ctx.splits.record_split(&old, nowhere(), never(), 0, None)),
+            said!(ctx.splits.record_split(
+                &old,
+                nowhere(),
+                EntryDate::on_the_day(never()),
+                0,
+                None
+            )),
         ),
         (
             "write-off",
             said!(ctx.write_off.record_write_off(
                 &old,
                 nowhere(),
-                never(),
+                EntryDate::on_the_day(never()),
                 0,
                 WriteOffReason::NetworkFee,
                 None
@@ -735,7 +781,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             said!(ctx.recording.correct_write_off(
                 &old,
                 &bought,
-                never(),
+                EntryDate::on_the_day(never()),
                 0,
                 WriteOffReason::NetworkFee,
                 None
@@ -750,7 +796,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             said!(ctx.splits.record_free_shares_with_fraction(
                 &old,
                 nowhere(),
-                never(),
+                EntryDate::on_the_day(never()),
                 0,
                 None,
                 fraction()
@@ -761,7 +807,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             said!(ctx.splits.record_split_with_fraction(
                 &old,
                 nowhere(),
-                never(),
+                EntryDate::on_the_day(never()),
                 0,
                 None,
                 fraction()
@@ -769,13 +815,28 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
         ),
         (
             "management fee",
-            said!(ctx
-                .fees
-                .record_management_fee_entry(&old, nowhere(), never(), None, None, None)),
+            said!(ctx.fees.record_management_fee_entry(
+                &old,
+                nowhere(),
+                EntryDate::on_the_day(never()),
+                None,
+                None,
+                None
+            )),
         ),
         (
             "correction",
-            said!(uc.correct_transaction(&old, &bought, never(), 0, 0, Some(0), 0, None, None)),
+            said!(uc.correct_transaction(
+                &old,
+                &bought,
+                EntryDate::on_the_day(never()),
+                0,
+                0,
+                Some(0),
+                0,
+                None,
+                None
+            )),
         ),
         ("removal", said!(uc.cancel_transaction(&old, "no-such-id"))),
         (
@@ -924,7 +985,7 @@ async fn acc_061_a_share_exchange_in_an_archived_account_is_refused() {
             ShareExchangeRequest {
                 asset_given_id: NOWHERE.to_string(),
                 asset_received_id: NOWHERE.to_string(),
-                date: day("1800-01-01"),
+                date: EntryDate::on_the_day(day("1800-01-01")),
                 quantity_given: 0,
                 quantity_received: 0,
                 cash_paid: None,
@@ -980,7 +1041,7 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
             ShareExchangeRequest {
                 asset_given_id: ctx.share.clone(),
                 asset_received_id: received.clone(),
-                date: day("2019-02-01"),
+                date: EntryDate::on_the_day(day("2019-02-01")),
                 quantity_given: units(10),
                 quantity_received: units(10),
                 cash_paid: None,
@@ -1000,7 +1061,7 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
         .sell_holding(
             &old,
             received,
-            day("2019-03-01"),
+            EntryDate::on_the_day(day("2019-03-01")),
             units(10),
             micro(50),
             Some(micro(1)),
@@ -1017,7 +1078,7 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
         .correct_share_exchange(
             &exchange_id,
             ShareExchangeCorrection {
-                date: day("2019-02-02"),
+                date: EntryDate::on_the_day(day("2019-02-02")),
                 quantity_given: units(10),
                 quantity_received: units(10),
                 cash_paid: None,

@@ -1,11 +1,11 @@
 use super::super::tests::{
     make_pool, micro, seed_cash_for_account, setup, setup_service, SimulatedSaveError,
 };
+use crate::context::account::domain::entered;
 use crate::context::account::{
     Account, AccountError, AccountService, MockAccountRepository, MockHoldingRepository,
     MockTransactionRepository,
 };
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 // TRX-026 / TRX-030 — buy_holding persists transaction and updates holding VWAP
@@ -22,7 +22,7 @@ async fn test_buy_holding_persists_transaction_and_holding() {
         .buy_holding(
             &account.id,
             asset_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -59,7 +59,7 @@ async fn test_sell_holding_rejects_oversell() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -73,7 +73,7 @@ async fn test_sell_holding_rejects_oversell() {
         .sell_holding(
             &account.id,
             asset_id,
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -102,7 +102,7 @@ async fn test_full_sell_retains_holding_at_zero_with_last_vwap() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -115,7 +115,7 @@ async fn test_full_sell_retains_holding_at_zero_with_last_vwap() {
     svc.sell_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(2)),
         micro(120),
         micro(1),
@@ -145,7 +145,7 @@ async fn test_buy_holding_returns_error_when_save_fails() {
             let mut acc =
                 Account::new("Test".to_string(), String::new(), "EUR".to_string(), false).unwrap();
             // Seed enough cash so CSH-041 doesn't short-circuit before save() is called.
-            acc.record_deposit(day("2020-01-01"), 1_000_000_000_000, None)
+            acc.record_deposit(entered("2020-01-01"), 1_000_000_000_000, None)
                 .unwrap();
             acc.pending_changes.clear();
             Ok(Some(acc))
@@ -165,7 +165,7 @@ async fn test_buy_holding_returns_error_when_save_fails() {
         .buy_holding(
             "any-account-id",
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -214,7 +214,7 @@ async fn test_open_holding_returns_database_error_when_save_fails() {
         .open_holding(
             "any-account-id",
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             1_000_000,
@@ -250,7 +250,7 @@ async fn test_open_holding_returns_database_error_when_load_fails() {
         .open_holding(
             "any-account-id",
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             1_000_000,
@@ -272,7 +272,7 @@ async fn test_open_holding_returns_account_not_found() {
         .open_holding(
             "nonexistent-account-id",
             "some-asset-id".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             1_000_000,
@@ -299,7 +299,7 @@ async fn test_open_holding_propagates_quantity_not_positive() {
         .open_holding(
             &account.id,
             asset_id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             0, // quantity ≤ 0
             micro(100),
             1_000_000,
@@ -329,7 +329,7 @@ async fn open_holding_rejects_cash_line_through_the_service() {
         .open_holding(
             &account.id,
             crate::core::cash::system_cash_asset_id("EUR"),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             micro(1),
             micro(100),
             1_000_000,
@@ -358,7 +358,7 @@ async fn test_open_holding_propagates_invalid_total_cost() {
         .open_holding(
             &account.id,
             asset_id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             micro(1),
             -1, // negative total_cost (zero is now valid, TRX-045)
             1_000_000,
@@ -386,7 +386,7 @@ async fn test_open_holding_persists_transaction_and_holding() {
         .open_holding(
             &account.id,
             asset_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
             1_000_000,
@@ -430,7 +430,7 @@ async fn test_open_holding_participates_in_vwap_alongside_purchase() {
     svc.open_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         micro(200),
         1_000_000,
@@ -442,7 +442,7 @@ async fn test_open_holding_participates_in_vwap_alongside_purchase() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-02-01"),
+        entered("2024-02-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -483,7 +483,7 @@ async fn test_open_holding_allows_multiple_for_same_pair() {
     svc.open_holding(
         &account.id,
         asset_id.clone(),
-        day("2023-01-01"),
+        entered("2023-01-01"),
         from_surface(micro(1)),
         micro(100),
         1_000_000,
@@ -493,7 +493,7 @@ async fn test_open_holding_allows_multiple_for_same_pair() {
     svc.open_holding(
         &account.id,
         asset_id.clone(),
-        day("2023-06-01"),
+        entered("2023-06-01"),
         from_surface(micro(2)),
         micro(200),
         1_000_000,

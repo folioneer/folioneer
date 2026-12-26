@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::EntryDate;
 use crate::context::account::Transaction;
 use crate::context::asset::AssetPriceSource;
 use crate::shared::domain::iso_date::day as iso_day;
@@ -25,7 +26,7 @@ fn trade_in(
         account.to_string(),
         "ardent".to_string(),
         kind,
-        iso_day(date),
+        EntryDate::on_the_day(iso_day(date)),
         units,
         unit_price,
         MICRO as i64,

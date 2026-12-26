@@ -5,6 +5,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::EntryDate;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -70,7 +71,12 @@ impl Held {
         self.p
             .services
             .account_service
-            .record_deposit(&self.account, day(date), euros * EURO, None)
+            .record_deposit(
+                &self.account,
+                EntryDate::on_the_day(day(date)),
+                euros * EURO,
+                None,
+            )
             .await
             .expect("a deposit");
     }
@@ -82,7 +88,7 @@ impl Held {
             .buy_holding(
                 &self.account,
                 self.asset.clone(),
-                day(date),
+                EntryDate::on_the_day(day(date)),
                 from_surface(shares * EURO),
                 0,
                 Some(RATE_OF_ONE),
@@ -100,7 +106,7 @@ impl Held {
             .sell_holding(
                 &self.account,
                 self.asset.clone(),
-                day(date),
+                EntryDate::on_the_day(day(date)),
                 from_surface(shares * EURO),
                 0,
                 Some(RATE_OF_ONE),
@@ -129,7 +135,7 @@ impl Held {
             .record_return_of_capital(
                 &self.account,
                 self.asset.clone(),
-                day(date),
+                EntryDate::on_the_day(day(date)),
                 amount,
                 Some(RATE_OF_ONE),
                 None,
@@ -227,7 +233,7 @@ async fn roc_s1_a_company_pays_back_part_of_its_capital() {
     .record_dividend(
         &maud.account,
         maud.asset.clone(),
-        day("2026-02-02"),
+        EntryDate::on_the_day(day("2026-02-02")),
         50 * EURO,
         Some(RATE_OF_ONE),
         None,
@@ -347,7 +353,7 @@ async fn roc_s7_paid_in_dollars() {
         .buy_holding(
             &hector.account,
             hector.asset.clone(),
-            day("2026-01-12"),
+            EntryDate::on_the_day(day("2026-01-12")),
             from_surface(10 * EURO),
             0,
             Some(800_000),
@@ -364,7 +370,7 @@ async fn roc_s7_paid_in_dollars() {
         .record_return_of_capital(
             &hector.account,
             hector.asset.clone(),
-            day("2026-03-02"),
+            EntryDate::on_the_day(day("2026-03-02")),
             45 * EURO,
             Some(920_000),
             None,
@@ -394,7 +400,7 @@ async fn roc_s8_a_wrong_amount() {
         .correct_return_of_capital(
             &irene.account,
             &recorded.id,
-            day("2026-03-02"),
+            EntryDate::on_the_day(day("2026-03-02")),
             30 * EURO,
             Some(RATE_OF_ONE),
             None,
@@ -448,7 +454,7 @@ async fn roc_s10_the_purchase_moved_after_it() {
         .correct_transaction(
             &katia.account,
             &purchase.id,
-            day("2026-06-01"),
+            EntryDate::on_the_day(day("2026-06-01")),
             from_surface(100 * EURO),
             0,
             Some(RATE_OF_ONE),
@@ -611,7 +617,7 @@ async fn roc_s13_a_payment_on_a_holding_its_fees_emptied() {
     .record_management_fee_entry(
         &sabine.account,
         sabine.asset.clone(),
-        day("2026-06-30"),
+        EntryDate::on_the_day(day("2026-06-30")),
         None,
         Some(0),
         None,
@@ -747,7 +753,14 @@ async fn roc_010_what_it_names_is_refused_with_a_specific_error() {
         let returns = held.returns();
         async move {
             returns
-                .record_return_of_capital(&account, asset, day("2026-03-02"), 30 * EURO, rate, None)
+                .record_return_of_capital(
+                    &account,
+                    asset,
+                    EntryDate::on_the_day(day("2026-03-02")),
+                    30 * EURO,
+                    rate,
+                    None,
+                )
                 .await
                 .expect_err("a refusal")
         }
@@ -806,7 +819,7 @@ async fn roc_030_a_correction_of_what_is_no_return_of_capital_is_refused() {
                 .correct_return_of_capital(
                     &account,
                     &id,
-                    day("2026-03-02"),
+                    EntryDate::on_the_day(day("2026-03-02")),
                     30 * EURO,
                     Some(RATE_OF_ONE),
                     None,
@@ -853,7 +866,7 @@ async fn trx_061_the_generic_correction_recomputes_a_return_of_capital() {
         .correct_transaction(
             &hector.account,
             &recorded.id,
-            day("2026-03-03"),
+            EntryDate::on_the_day(day("2026-03-03")),
             45 * EURO,
             0,
             Some(920_000),

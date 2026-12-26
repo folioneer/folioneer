@@ -4,6 +4,7 @@
 #[path = "common/day.rs"]
 mod day;
 
+use folioneer_lib::context::account::EntryDate;
 use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
@@ -79,7 +80,12 @@ async fn account(portfolio: &Portfolio, cash: i64) -> String {
         .id;
     portfolio
         .cash
-        .record_deposit(&id, day("2026-01-01"), cash * EURO, None)
+        .record_deposit(
+            &id,
+            EntryDate::on_the_day(day("2026-01-01")),
+            cash * EURO,
+            None,
+        )
         .await
         .expect("deposit");
     id
@@ -88,7 +94,12 @@ async fn account(portfolio: &Portfolio, cash: i64) -> String {
 async fn fee(portfolio: &Portfolio, account: &str, date: &str, amount: i64) {
     portfolio
         .fees
-        .record_account_fee(account, day(date), amount * EURO, None)
+        .record_account_fee(
+            account,
+            EntryDate::on_the_day(day(date)),
+            amount * EURO,
+            None,
+        )
         .await
         .expect("fee");
 }
@@ -96,7 +107,12 @@ async fn fee(portfolio: &Portfolio, account: &str, date: &str, amount: i64) {
 async fn withdrawal(portfolio: &Portfolio, account: &str, date: &str, amount: i64) {
     portfolio
         .cash
-        .record_withdrawal(account, day(date), amount * EURO, None)
+        .record_withdrawal(
+            account,
+            EntryDate::on_the_day(day(date)),
+            amount * EURO,
+            None,
+        )
         .await
         .expect("withdrawal");
 }
@@ -315,7 +331,7 @@ async fn imp_s16_the_fees_of_an_export_read_back() {
     p.fees
         .record_account_fee(
             &broker,
-            day("2026-02-02"),
+            EntryDate::on_the_day(day("2026-02-02")),
             48 * EURO,
             Some("Custody fees 2026".to_string()),
         )

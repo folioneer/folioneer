@@ -3,10 +3,10 @@
 
 use super::error::ShareExchangeError;
 use super::orchestrator::{ShareExchangeCorrection, ShareExchangeRequest, ShareExchangeUseCase};
-use crate::context::account::date_entered;
 use crate::context::account::{AccountError, ShareExchangeView, TransactionView};
 use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
+use crate::use_cases::shared::entered_today::entered_today;
 use crate::use_cases::transaction::shared::fraction_part::FractionPartDTO;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -102,7 +102,7 @@ fn request_of(dto: ShareExchangeDTO) -> Result<(String, ShareExchangeRequest), S
     let request = ShareExchangeRequest {
         asset_given_id: dto.asset_given_id,
         asset_received_id: dto.asset_received_id,
-        date: date_entered(&dto.date)?,
+        date: entered_today(&dto.date)?,
         quantity_given: given_quantity(dto.spin_off, &dto.quantity_given)?,
         quantity_received: read_quantity(&dto.quantity_received)?,
         cash_paid: dto.cash_paid,
@@ -140,7 +140,7 @@ async fn correct(
     dto: CorrectShareExchangeDTO,
 ) -> Result<Vec<TransactionView>, ShareExchangeError> {
     let correction = ShareExchangeCorrection {
-        date: date_entered(&dto.date)?,
+        date: entered_today(&dto.date)?,
         quantity_given: given_quantity(dto.spin_off, &dto.quantity_given)?,
         quantity_received: read_quantity(&dto.quantity_received)?,
         cash_paid: dto.cash_paid,

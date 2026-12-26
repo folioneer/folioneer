@@ -9,6 +9,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CostBasisMethod, SqliteAccountRepository,
     SqliteHoldingRepository, SqliteTransactionRepository, Transaction, TransactionType,
@@ -122,7 +123,12 @@ async fn account(ctx: &Ctx, name: &str, country: Option<&str>, wrapper: Option<&
         .await
         .expect("account");
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(100_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(100_000),
+            None,
+        )
         .await
         .expect("deposit");
     account.id
@@ -133,7 +139,7 @@ async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, u
         .buy_holding(
             account,
             asset.into(),
-            day(date),
+            EntryDate::on_the_day(day(date)),
             units(quantity),
             micro(unit_price),
             Some(micro(1)),
@@ -157,7 +163,7 @@ async fn sell(
         .sell_holding(
             account,
             asset.into(),
-            day(date),
+            EntryDate::on_the_day(day(date)),
             units(quantity),
             micro(unit_price),
             Some(micro(1)),
@@ -248,11 +254,23 @@ async fn cbm_020_free_shares_and_a_split_keep_their_lots() {
     let fifo = account(&ctx, "Depot", Some("DE"), None).await;
     buy(&ctx, &fifo, &acme, "2024-02-01", 10, 100).await;
     ctx.splits
-        .record_free_shares(&fifo, acme.clone(), day("2024-03-01"), units(10), None)
+        .record_free_shares(
+            &fifo,
+            acme.clone(),
+            EntryDate::on_the_day(day("2024-03-01")),
+            units(10),
+            None,
+        )
         .await
         .expect("free shares");
     ctx.splits
-        .record_split(&fifo, acme.clone(), day("2024-04-01"), micro(2), None)
+        .record_split(
+            &fifo,
+            acme.clone(),
+            EntryDate::on_the_day(day("2024-04-01")),
+            micro(2),
+            None,
+        )
         .await
         .expect("split");
     // 40 units: the first 20 cost 1000, the 20 free ones nothing.
@@ -276,7 +294,7 @@ async fn transfer(
             to,
             asset.into(),
             TransferFigures {
-                date: day(date),
+                date: EntryDate::on_the_day(day(date)),
                 quantity_sent: units(quantity),
                 quantity_received: units(quantity),
                 exchange_rate: rate,
@@ -330,7 +348,13 @@ async fn cbm_024_a_transfer_carries_its_lots() {
     let to = account(&ctx, "Depot 2", Some("DE"), None).await;
     two_lots(&ctx, &from, &acme).await;
     ctx.splits
-        .record_free_shares(&from, acme.clone(), day("2024-03-15"), units(2), None)
+        .record_free_shares(
+            &from,
+            acme.clone(),
+            EntryDate::on_the_day(day("2024-03-15")),
+            units(2),
+            None,
+        )
         .await
         .expect("free shares");
     buy(&ctx, &to, &acme, "2024-02-15", 5, 300).await;
@@ -378,7 +402,7 @@ async fn cbm_024_a_fee_in_kind_leaves_before_the_lots_carried() {
             &to,
             acme.clone(),
             TransferFigures {
-                date: day("2024-04-01"),
+                date: EntryDate::on_the_day(day("2024-04-01")),
                 quantity_sent: units(11),
                 quantity_received: units(10),
                 exchange_rate: None,
@@ -510,7 +534,7 @@ async fn cbm_030_a_change_of_method_recomputes_the_history() {
             &to,
             acme.clone(),
             TransferFigures {
-                date: day("2024-05-01"),
+                date: EntryDate::on_the_day(day("2024-05-01")),
                 quantity_sent: units(15),
                 quantity_received: units(15),
                 exchange_rate: None,
@@ -706,7 +730,13 @@ async fn cbm_034_a_holdings_lots_are_read() {
     for account in [&fifo, &average] {
         two_lots(&ctx, account, &acme).await;
         ctx.splits
-            .record_free_shares(account, acme.clone(), day("2024-03-15"), units(2), None)
+            .record_free_shares(
+                account,
+                acme.clone(),
+                EntryDate::on_the_day(day("2024-03-15")),
+                units(2),
+                None,
+            )
             .await
             .expect("free shares");
         sell(&ctx, account, &acme, "2024-04-01", 12, 200).await;

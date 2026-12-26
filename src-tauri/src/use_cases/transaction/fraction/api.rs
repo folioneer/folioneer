@@ -2,11 +2,10 @@
 #![allow(clippy::unreachable)]
 
 use super::orchestrator::FractionUseCase;
-use crate::context::account::{
-    date_entered, AccountError, FractionEntry, FractionView, TransactionView,
-};
+use crate::context::account::{AccountError, FractionEntry, FractionView, TransactionView};
 use crate::demo::PortfolioSwitch;
 use crate::shared::domain::quantity::stored_quantity;
+use crate::use_cases::shared::entered_today::entered_today;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::Arc;
@@ -41,7 +40,7 @@ impl FractionDTO {
             self.account_id,
             FractionEntry {
                 asset_id: self.asset_id,
-                date: date_entered(&self.date)?,
+                date: entered_today(&self.date)?,
                 quantity,
                 cash: self.cash,
                 operation_group_id: self.operation_group_id,

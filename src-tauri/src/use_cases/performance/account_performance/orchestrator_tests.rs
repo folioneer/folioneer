@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::entered;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -6,7 +7,6 @@ use crate::context::asset::{
     AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
     SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use chrono::Datelike;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -97,7 +97,7 @@ async fn every_account_has_its_monthly_series() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-15"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-15"), 1_000_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -129,7 +129,7 @@ async fn deposit_only_period_end_value_equals_deposit_amount() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     // Deposit 1 000.00 EUR on a known historical date
     account_svc
-        .record_deposit(&account.id, day("2024-03-15"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-15"), 1_000_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -167,12 +167,12 @@ async fn yearly_rows_span_from_first_transaction_year_to_current_year() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     // Earliest transaction in 2022
     account_svc
-        .record_deposit(&account.id, day("2022-06-01"), 500_000_000, None)
+        .record_deposit(&account.id, entered("2022-06-01"), 500_000_000, None)
         .await
         .unwrap();
     // Another transaction in 2024
     account_svc
-        .record_deposit(&account.id, day("2024-01-10"), 300_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-10"), 300_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -209,11 +209,11 @@ async fn yearly_rows_ordered_most_recent_first() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2022-01-01"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2022-01-01"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-06-01"), 200_000_000, None)
+        .record_deposit(&account.id, entered("2024-06-01"), 200_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -247,11 +247,11 @@ async fn monthly_rows_ordered_most_recent_first() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-10"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-10"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-03-10"), 200_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-10"), 200_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -295,7 +295,7 @@ async fn year_rows_have_no_year_to_date() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-06-01"), 500_000_000, None)
+        .record_deposit(&account.id, entered("2024-06-01"), 500_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -333,7 +333,7 @@ async fn trf_076_a_cash_transfer_is_an_asset_flow_of_each_account() {
     }
     let (sending, receiving) = (ids[0].clone(), ids[1].clone());
     account_svc
-        .record_deposit(&sending, day("2024-02-01"), 1_000_000_000, None)
+        .record_deposit(&sending, entered("2024-02-01"), 1_000_000_000, None)
         .await
         .unwrap();
     account_svc
@@ -341,7 +341,7 @@ async fn trf_076_a_cash_transfer_is_an_asset_flow_of_each_account() {
             &sending,
             &receiving,
             CashTransferFigures {
-                date: day("2024-07-01"),
+                date: entered("2024-07-01"),
                 amount: 300_000_000,
                 exchange_rate: 1_000_000,
                 note: None,
@@ -368,7 +368,7 @@ async fn trf_076_a_cash_transfer_is_an_asset_flow_of_each_account() {
         .buy_holding(
             &receiving,
             stock.id.clone(),
-            day("2024-08-01"),
+            entered("2024-08-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -431,7 +431,7 @@ async fn trf_076_a_cash_transfer_is_an_asset_flow_of_each_account() {
             &receiving,
             &sending,
             CashTransferFigures {
-                date: day("2025-03-10"),
+                date: entered("2025-03-10"),
                 amount: 50_000_000,
                 exchange_rate: 1_000_000,
                 note: None,
@@ -484,7 +484,7 @@ async fn gain_is_zero_when_end_value_equals_deposit_and_no_prior_period() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-06-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-06-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -527,7 +527,7 @@ async fn simple_dietz_pct_is_some_when_value_appreciates() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     // Deposit 12_500 EUR on 2024-03-01 (first day of a 31-day March)
     account_svc
-        .record_deposit(&account.id, day("2024-03-01"), 12_500_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-01"), 12_500_000_000, None)
         .await
         .unwrap();
     // Record a EUR-denominated stock so we can give it a price that makes end_value = 13_500 EUR.
@@ -551,7 +551,7 @@ async fn simple_dietz_pct_is_some_when_value_appreciates() {
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(10_000_000), // 10 units
             1_000_000_000,            // 1000 EUR unit price
             1_000_000,                // exchange_rate 1:1
@@ -629,7 +629,7 @@ async fn simple_dietz_pct_is_none_when_denominator_is_zero() {
     // Deposit date is Jan 31 → days_remaining = 0 (end of month → same day as period end).
     // denom = 0 + deposit × 0/31 = 0 → pct = None.
     account_svc
-        .record_deposit(&account.id, day("2024-01-31"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-31"), 1_000_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -669,7 +669,7 @@ async fn first_period_has_no_period_over_period() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-06-01"), 500_000_000, None)
+        .record_deposit(&account.id, entered("2024-06-01"), 500_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -702,11 +702,11 @@ async fn second_period_has_period_over_period() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2023-06-01"), 500_000_000, None)
+        .record_deposit(&account.id, entered("2023-06-01"), 500_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-06-01"), 200_000_000, None)
+        .record_deposit(&account.id, entered("2024-06-01"), 200_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -743,7 +743,7 @@ async fn january_row_ytd_has_prior_dec_as_baseline() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-15"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-15"), 1_000_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -782,7 +782,7 @@ async fn since_inception_always_present() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-05-10"), 800_000_000, None)
+        .record_deposit(&account.id, entered("2024-05-10"), 800_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -821,7 +821,7 @@ async fn bridge_terms_on_the_active_year_row() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-03-01"), 12_500_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-01"), 12_500_000_000, None)
         .await
         .unwrap();
     let stock = asset_svc
@@ -843,7 +843,7 @@ async fn bridge_terms_on_the_active_year_row() {
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -861,7 +861,7 @@ async fn bridge_terms_on_the_active_year_row() {
         .record_dividend(
             &account.id,
             stock.id.clone(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             200_000_000,
             1_000_000,
             None,
@@ -872,7 +872,7 @@ async fn bridge_terms_on_the_active_year_row() {
         .sell_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-09-01"),
+            entered("2024-09-01"),
             from_surface(4_000_000),
             1_400_000_000,
             1_000_000,
@@ -930,11 +930,11 @@ async fn cash_flow_is_per_period_not_cumulative() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2023-06-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2023-06-01"), 1_000_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-06-01"), 500_000_000, None)
+        .record_deposit(&account.id, entered("2024-06-01"), 500_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -989,7 +989,7 @@ async fn asset_flow_captures_opening_balance() {
         .open_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(5_000_000),
             5_000_000_000,
             1_000_000,
@@ -1063,7 +1063,7 @@ async fn opening_balance_is_windowed_neutral_but_keeps_lifetime_gain() {
         .open_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(5_000_000),
             1_000_000_000,
             1_000_000,
@@ -1149,7 +1149,7 @@ async fn split_is_performance_neutral() {
         .open_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(5_000_000),
             1_000_000_000,
             1_000_000,
@@ -1160,7 +1160,7 @@ async fn split_is_performance_neutral() {
         .record_split(
             &account.id,
             stock.id.clone(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             2_000_000,
             None,
         )
@@ -1257,7 +1257,7 @@ async fn opening_balance_latent_pnl_after_entry_counts_in_performance() {
         .open_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(5_000_000),
             1_000_000_000,
             1_000_000,
@@ -1330,7 +1330,7 @@ async fn opening_balance_without_entry_price_falls_back_to_cost() {
         .open_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(5_000_000),
             2_000_000_000,
             1_000_000,
@@ -1390,14 +1390,14 @@ async fn free_shares_are_a_gain_not_an_in_out_flow() {
     // Fund + buy 5 units @ 1000 (cost 5_000), then receive 2 free shares; the
     // price is 1 200 at period end, which values all 7 units.
     account_svc
-        .record_deposit(&account.id, day("2024-01-10"), 10_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-10"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(5_000_000),
             1_000_000_000,
             1_000_000,
@@ -1415,7 +1415,7 @@ async fn free_shares_are_a_gain_not_an_in_out_flow() {
         .record_free_shares(
             &account.id,
             stock.id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(2_000_000),
             None,
         )
@@ -1482,14 +1482,14 @@ async fn cash_interest_is_a_gain_not_an_in_out_flow() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-10"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-10"), 1_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .record_interest(
             &account.id,
             crate::core::cash::system_cash_asset_id("EUR"),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             None,
             Some(25_000_000),
             None,
@@ -1558,14 +1558,14 @@ async fn an_unpriced_holding_is_worth_its_cost() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-06-01"), 2_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-06-01"), 2_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-06-10"),
+            entered("2024-06-10"),
             from_surface(1_000_000), // 1 unit
             1_000_000_000,           // 1000 EUR
             1_000_000,
@@ -1625,14 +1625,14 @@ async fn fxr_034_foreign_currency_holding_without_rate_contributes_its_cost_to_e
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-03-01"), 2_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-01"), 2_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             usd_stock.id.clone(),
-            day("2024-03-10"),
+            entered("2024-03-10"),
             from_surface(1_000_000),
             1_000_000_000,
             1_000_000,
@@ -1700,14 +1700,14 @@ async fn purchase_and_sell_excluded_from_net_external_flow() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-05"), 2_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-05"), 2_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-01-10"),
+            entered("2024-01-10"),
             from_surface(1_000_000),
             1_000_000_000,
             1_000_000,
@@ -1721,7 +1721,7 @@ async fn purchase_and_sell_excluded_from_net_external_flow() {
         .sell_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-01-20"),
+            entered("2024-01-20"),
             from_surface(1_000_000),
             1_200_000_000,
             1_000_000,
@@ -1787,14 +1787,14 @@ async fn dividend_credits_end_value_but_excluded_from_net_external_flow() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-05"), 2_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-05"), 2_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-01-10"),
+            entered("2024-01-10"),
             from_surface(1_000_000),
             1_000_000_000,
             1_000_000,
@@ -1809,7 +1809,7 @@ async fn dividend_credits_end_value_but_excluded_from_net_external_flow() {
         .record_dividend(
             &account.id,
             stock.id.clone(),
-            day("2024-01-20"),
+            entered("2024-01-20"),
             100_000_000,
             1_000_000,
             None,
@@ -1875,7 +1875,7 @@ async fn free_shares_excluded_from_net_flow_but_units_enter_valuation() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-03-01"), 2_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-01"), 2_000_000_000, None)
         .await
         .unwrap();
     // Buy 1 unit at 1000 EUR → cash 2000 − 1000 = 1000 EUR; holding = 1 unit.
@@ -1883,7 +1883,7 @@ async fn free_shares_excluded_from_net_flow_but_units_enter_valuation() {
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-03-10"),
+            entered("2024-03-10"),
             from_surface(1_000_000),
             1_000_000_000,
             1_000_000,
@@ -1898,7 +1898,7 @@ async fn free_shares_excluded_from_net_flow_but_units_enter_valuation() {
         .record_free_shares(
             &account.id,
             stock.id.clone(),
-            day("2024-03-15"),
+            entered("2024-03-15"),
             from_surface(2_000_000),
             None,
         )
@@ -1971,7 +1971,7 @@ async fn opening_balance_included_in_net_external_flow() {
         .open_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             2_000_000,     // 2 units
             1_000_000_000, // total cost 1000 EUR
             1_000_000,
@@ -2034,14 +2034,14 @@ async fn carry_forward_price_used_when_no_price_in_period() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-03-01"), 2_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-01"), 2_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-03-10"),
+            entered("2024-03-10"),
             from_surface(1_000_000),
             1_000_000_000,
             1_000_000,
@@ -2057,7 +2057,7 @@ async fn carry_forward_price_used_when_no_price_in_period() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-04-05"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2024-04-05"), 100_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -2112,14 +2112,14 @@ async fn intermediate_months_included_in_monthly_span() {
     // Buy stock at the start of January; price only recorded for January.
     // February has no new transactions and no price recorded after Jan.
     account_svc
-        .record_deposit(&account.id, day("2023-01-02"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2023-01-02"), 1_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2023-01-05"),
+            entered("2023-01-05"),
             from_surface(1_000_000),
             1_000_000_000,
             1_000_000,
@@ -2174,12 +2174,12 @@ async fn future_transactions_excluded_from_as_of_replay() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     // Deposit in January
     account_svc
-        .record_deposit(&account.id, day("2024-01-10"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-10"), 1_000_000_000, None)
         .await
         .unwrap();
     // Another deposit in February (should NOT appear in January end_value)
     account_svc
-        .record_deposit(&account.id, day("2024-02-10"), 500_000_000, None)
+        .record_deposit(&account.id, entered("2024-02-10"), 500_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -2215,7 +2215,7 @@ async fn yearly_vec_always_built() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-06-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-06-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -2246,7 +2246,7 @@ async fn month_field_is_some_for_monthly_rows_and_none_for_yearly_rows() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-05-01"), 500_000_000, None)
+        .record_deposit(&account.id, entered("2024-05-01"), 500_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -2375,7 +2375,7 @@ async fn foreign_holding_contributes_converted_market_value_to_period_end_value(
 
     // Deposit 100 EUR as the cash component of the purchase
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -2400,7 +2400,7 @@ async fn foreign_holding_contributes_converted_market_value_to_period_end_value(
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-01-10"),
+            entered("2024-01-10"),
             from_surface(1_000_000), // 1 unit
             100_000_000,             // 100.00 USD unit price
             1_000_000,               // exchange_rate 1:1
@@ -2459,7 +2459,7 @@ async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_period_end
     asset_svc.seed_cash_asset("EUR").await.unwrap();
 
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -2483,7 +2483,7 @@ async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_period_end
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-01-10"),
+            entered("2024-01-10"),
             from_surface(1_000_000),
             100_000_000,
             1_000_000,
@@ -2553,7 +2553,7 @@ async fn setup_single_stock_account(
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day(inception), deposit_micros, None)
+        .record_deposit(&account.id, entered(inception), deposit_micros, None)
         .await
         .unwrap();
     // Buy 1 unit at the deposit price so all cash converts to the holding.
@@ -2561,7 +2561,7 @@ async fn setup_single_stock_account(
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day(inception),
+            entered(inception),
             from_surface(1_000_000), // 1 unit
             (unit_price_eur * 1_000_000.0) as i64,
             1_000_000, // exchange_rate 1:1
@@ -2729,7 +2729,7 @@ async fn annualized_yield_none_when_since_inception_pct_absent() {
     // Deposit on the very last day of a past year → the 2024 row's since-inception
     // span has 0 days, so the Dietz denominator is 0 and pct is None.
     account_svc
-        .record_deposit(&account.id, day("2024-12-31"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-12-31"), 1_000_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -2791,14 +2791,14 @@ async fn annualized_yield_none_on_total_loss() {
     // Deposit 100, buy a stock and write the whole of it off → end_value 0, net invested
     // 100. since-inception gain = −100, denominator = 100 → pct = −100% (base 1 + (−1) = 0).
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(1_000_000),
             100_000_000,
             1_000_000,
@@ -2812,7 +2812,7 @@ async fn annualized_yield_none_on_total_loss() {
         .record_write_off(
             &account.id,
             stock.id.clone(),
-            day("2024-01-02"),
+            entered("2024-01-02"),
             from_surface(1_000_000),
             crate::context::account::WriteOffReason::Lost,
             None,
@@ -2891,14 +2891,14 @@ async fn setup_two_stock_account() -> (
     }
     let (stock_a, stock_b) = (stock_ids[0].clone(), stock_ids[1].clone());
     account_svc
-        .record_deposit(&account.id, day("2023-01-10"), 10_000_000_000, None)
+        .record_deposit(&account.id, entered("2023-01-10"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock_a.clone(),
-            day("2023-02-01"),
+            entered("2023-02-01"),
             from_surface(10_000_000),
             100_000_000,
             1_000_000,
@@ -2912,7 +2912,7 @@ async fn setup_two_stock_account() -> (
         .buy_holding(
             &account.id,
             stock_b.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(5_000_000),
             200_000_000,
             1_000_000,
@@ -2967,7 +2967,7 @@ async fn closed_position_cumulative_metrics_freeze_at_the_close_date() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2023-01-10"), 20_000_000_000, None)
+        .record_deposit(&account.id, entered("2023-01-10"), 20_000_000_000, None)
         .await
         .unwrap();
     // Buy 10 × 1 000 EUR on 2023-06-01; sell all 10 × 1 200 EUR on 2024-06-01.
@@ -2975,7 +2975,7 @@ async fn closed_position_cumulative_metrics_freeze_at_the_close_date() {
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2023-06-01"),
+            entered("2023-06-01"),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -2993,7 +2993,7 @@ async fn closed_position_cumulative_metrics_freeze_at_the_close_date() {
         .sell_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(10_000_000),
             1_200_000_000,
             1_000_000,
@@ -3086,14 +3086,14 @@ async fn rebuy_after_close_resumes_period_end_metrics() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2023-01-10"), 20_000_000_000, None)
+        .record_deposit(&account.id, entered("2023-01-10"), 20_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2023-06-01"),
+            entered("2023-06-01"),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -3107,7 +3107,7 @@ async fn rebuy_after_close_resumes_period_end_metrics() {
         .sell_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(10_000_000),
             1_200_000_000,
             1_000_000,
@@ -3122,7 +3122,7 @@ async fn rebuy_after_close_resumes_period_end_metrics() {
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2025-03-01"),
+            entered("2025-03-01"),
             from_surface(5_000_000),
             1_100_000_000,
             1_000_000,
@@ -3324,7 +3324,7 @@ async fn scoped_year_reopened_after_a_full_sale_has_no_year_over_year_figure() {
         .sell_holding(
             &account_id,
             stock_b.clone(),
-            day("2024-06-03"),
+            entered("2024-06-03"),
             from_surface(5_000_000),
             220_000_000,
             1_000_000,
@@ -3338,7 +3338,7 @@ async fn scoped_year_reopened_after_a_full_sale_has_no_year_over_year_figure() {
         .buy_holding(
             &account_id,
             stock_b.clone(),
-            day("2025-04-01"),
+            entered("2025-04-01"),
             from_surface(2_000_000),
             230_000_000,
             1_000_000,
@@ -3423,7 +3423,7 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
     }
     let (stock_a, stock_b) = (stock_ids[0].clone(), stock_ids[1].clone());
     account_svc
-        .record_deposit(&account.id, day("2024-01-05"), 5_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-05"), 5_000_000_000, None)
         .await
         .unwrap();
     // Buy 10 units of A at 100 EUR and 1 unit of B at 500 EUR on 2024-01-10.
@@ -3431,7 +3431,7 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
         .buy_holding(
             &account.id,
             stock_a.clone(),
-            day("2024-01-10"),
+            entered("2024-01-10"),
             from_surface(10_000_000),
             100_000_000,
             1_000_000,
@@ -3445,7 +3445,7 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
         .buy_holding(
             &account.id,
             stock_b.clone(),
-            day("2024-01-10"),
+            entered("2024-01-10"),
             from_surface(1_000_000),
             500_000_000,
             1_000_000,
@@ -3468,7 +3468,7 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
         .record_dividend(
             &account.id,
             stock_a.clone(),
-            day("2024-05-10"),
+            entered("2024-05-10"),
             100_000_000,
             1_000_000,
             None,
@@ -3479,7 +3479,7 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
         .record_dividend(
             &account.id,
             stock_b.clone(),
-            day("2024-05-15"),
+            entered("2024-05-15"),
             999_000_000,
             1_000_000,
             None,
@@ -3561,14 +3561,14 @@ async fn scoped_free_shares_are_a_gain_of_the_position() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-05"), 5_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-05"), 5_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(5_000_000),
             1_000_000_000,
             1_000_000,
@@ -3586,7 +3586,7 @@ async fn scoped_free_shares_are_a_gain_of_the_position() {
         .record_free_shares(
             &account.id,
             stock.id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(2_000_000),
             None,
         )
@@ -3659,14 +3659,14 @@ async fn credit_disposed_within_period_carries_no_phantom_pnl() {
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-05"), 5_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-05"), 5_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(5_000_000),
             1_000_000_000,
             1_000_000,
@@ -3684,7 +3684,7 @@ async fn credit_disposed_within_period_carries_no_phantom_pnl() {
         .record_free_shares(
             &account.id,
             stock.id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(2_000_000),
             None,
         )
@@ -3696,7 +3696,7 @@ async fn credit_disposed_within_period_carries_no_phantom_pnl() {
         .sell_holding(
             &account.id,
             stock.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             from_surface(7_000_000),
             1_200_000_000,
             1_000_000,
@@ -3802,7 +3802,7 @@ async fn scoped_cash_line_produces_zero_end_values() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-06-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-06-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(

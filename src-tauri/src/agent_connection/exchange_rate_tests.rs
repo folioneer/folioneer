@@ -1,11 +1,11 @@
 //! The exchange rate an agent gives, from end to end: the tools over a real portfolio.
 
+use crate::context::account::entered;
 use serde_json::{json, Value};
 
 use super::end_to_end_tests::{change_waiting, session, workbench, Workbench};
 use super::sessions::Granted;
 use super::tools::Refusal;
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 const OPENED: &str = "2026-02-02";
@@ -111,7 +111,7 @@ async fn agt_087_a_change_to_an_opening_balance_takes_its_exchange_rate() {
         .open_holding(
             &account.id,
             ardent.expect("the asset").id,
-            day(OPENED),
+            entered(OPENED),
             from_surface(10_000_000),
             800_000_000,
             1_000_000,

@@ -12,6 +12,7 @@ mod day;
 mod portfolio;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -150,7 +151,7 @@ where
         .open_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-01"),
+            EntryDate::on_the_day(day("2024-01-01")),
             folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
             100_000_000,
             1_000_000,
@@ -499,14 +500,19 @@ async fn fxr_s1_a_first_price_is_converted_at_the_purchase_rate() {
         Arc::clone(&p.services.account_service),
         Arc::clone(&p.services.asset_service) as _,
     )
-    .record_deposit(&broker, day("2026-09-01"), 900_000_000, None)
+    .record_deposit(
+        &broker,
+        EntryDate::on_the_day(day("2026-09-01")),
+        900_000_000,
+        None,
+    )
     .await
     .expect("deposit");
     p.trade()
         .buy_holding(
             &broker,
             stock.clone(),
-            day("2026-09-01"),
+            EntryDate::on_the_day(day("2026-09-01")),
             from_surface(10_000_000),
             100_000_000,
             Some(900_000),

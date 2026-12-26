@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use crate::context::account::EntryDate;
 use async_trait::async_trait;
 use jiff::civil::Date;
 
@@ -69,7 +70,7 @@ pub struct AccountAsked {
     /// The account's currency.
     pub currency: String,
     /// The date typed, or today.
-    pub date: Date,
+    pub date: EntryDate,
 }
 
 /// An asset asked by its name in an account asked by its own, on a date.
@@ -116,7 +117,7 @@ impl ByName {
             id: account.id,
             name: account.name,
             currency: account.currency,
-            date: date.unwrap_or(today),
+            date: EntryDate::new(date.unwrap_or(today), today),
         })
     }
 
@@ -134,7 +135,7 @@ impl ByName {
                 id: found.account_id,
                 name: found.account_name,
                 currency: found.currency,
-                date: date.unwrap_or(today),
+                date: EntryDate::new(date.unwrap_or(today), today),
             },
             asset_id: found.asset_id,
             asset_reference: found.asset_reference,

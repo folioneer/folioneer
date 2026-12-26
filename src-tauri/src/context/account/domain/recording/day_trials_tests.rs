@@ -1,6 +1,6 @@
 use super::*;
+use crate::context::account::domain::entered;
 use crate::context::account::domain::RecordingOp;
-use crate::shared::domain::iso_date::day;
 
 const READY: RecordingJudgment = RecordingJudgment::Ready { funding: None };
 
@@ -9,7 +9,7 @@ fn day_of(steps: i64) -> Vec<RecordingStep> {
     (0..steps)
         .map(|place| RecordingStep {
             op: RecordingOp::Deposit {
-                date: day("2024-03-01"),
+                date: entered("2024-03-01"),
                 amount: place,
                 note: None,
             },

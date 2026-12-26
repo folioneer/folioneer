@@ -8,6 +8,7 @@
 #[path = "common/day.rs"]
 mod day;
 
+use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
 use day::day;
@@ -115,14 +116,19 @@ impl Ctx {
         .expect("account")
         .id;
         self.cash()
-            .record_deposit(&id, day("2024-01-02"), micro(1_000), None)
+            .record_deposit(
+                &id,
+                EntryDate::on_the_day(day("2024-01-02")),
+                micro(1_000),
+                None,
+            )
             .await
             .expect("deposit");
         accounts
             .open_holding(
                 &id,
                 self.fund.clone(),
-                day("2024-01-02"),
+                EntryDate::on_the_day(day("2024-01-02")),
                 from_surface(micro(10)),
                 micro(100),
                 1_000_000,
@@ -139,7 +145,7 @@ impl Ctx {
             .record_free_shares(
                 account_id,
                 self.fund.clone(),
-                day("2024-06-01"),
+                EntryDate::on_the_day(day("2024-06-01")),
                 from_surface(micro(1)),
                 None,
             )
@@ -196,7 +202,7 @@ impl Ctx {
 fn naming(fund: &str, operation: &str) -> FractionEntry {
     FractionEntry {
         asset_id: fund.to_string(),
-        date: day("2024-06-18"),
+        date: EntryDate::on_the_day(day("2024-06-18")),
         quantity: from_surface(500_000),
         cash: micro(5),
         operation_group_id: None,
@@ -321,14 +327,19 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
     // Written.
     let deposit = ctx
         .cash()
-        .record_deposit(&broker, day("2024-02-01"), micro(1), None)
+        .record_deposit(
+            &broker,
+            EntryDate::on_the_day(day("2024-02-01")),
+            micro(1),
+            None,
+        )
         .await;
     assert!(deposit.is_err());
     let opened = accounts
         .open_holding(
             &broker,
             fund.into(),
-            day("2024-02-01"),
+            EntryDate::on_the_day(day("2024-02-01")),
             from_surface(micro(1)),
             micro(100),
             1_000_000,
@@ -412,7 +423,7 @@ async fn pfl_051b_a_transfer_of_another_profile_does_not_exist() {
         &from,
         &to,
         CashTransferEntry {
-            date: day("2024-02-01"),
+            date: EntryDate::on_the_day(day("2024-02-01")),
             amount: micro(100),
             exchange_rate: None,
             note: None,

@@ -4,6 +4,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{AccountError, Transaction};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
@@ -36,7 +37,7 @@ async fn trx_014_a_missing_rate_is_refused_before_what_the_account_holds() {
     let sold = trade.sell_holding(
         &account,
         ardent.clone(),
-        day(),
+        EntryDate::on_the_day(day()),
         one,
         EURO,
         None,
@@ -49,7 +50,7 @@ async fn trx_014_a_missing_rate_is_refused_before_what_the_account_holds() {
     let bought = trade.buy_holding(
         &account,
         ardent.clone(),
-        day(),
+        EntryDate::on_the_day(day()),
         one,
         EURO,
         None,
@@ -59,7 +60,14 @@ async fn trx_014_a_missing_rate_is_refused_before_what_the_account_holds() {
     );
     let bought = bought.await.expect_err("purchase");
     assert_eq!(code_of(&bought), "ExchangeRateMissing");
-    let paid = income.record_dividend(&account, ardent, day(), EURO, None, None);
+    let paid = income.record_dividend(
+        &account,
+        ardent,
+        EntryDate::on_the_day(day()),
+        EURO,
+        None,
+        None,
+    );
     let paid = paid.await.expect_err("dividend");
     assert_eq!(code_of(&paid), "ExchangeRateMissing");
 
@@ -83,7 +91,7 @@ async fn trx_014_a_corrected_purchase_keeps_the_rate_recorded() {
         .await
         .expect("the cash line");
     accounts
-        .record_deposit(&account, day(), 1_000 * EURO, None)
+        .record_deposit(&account, EntryDate::on_the_day(day()), 1_000 * EURO, None)
         .await
         .expect("deposit");
     let ten = from_surface(10 * EURO);
@@ -91,7 +99,7 @@ async fn trx_014_a_corrected_purchase_keeps_the_rate_recorded() {
         .buy_holding(
             &account,
             local,
-            day(),
+            EntryDate::on_the_day(day()),
             ten,
             50 * EURO,
             900_000,
@@ -109,7 +117,7 @@ async fn trx_014_a_corrected_purchase_keeps_the_rate_recorded() {
                 .correct_transaction(
                     account,
                     &bought.id,
-                    bought.date,
+                    EntryDate::on_the_day(bought.date),
                     from_surface(4 * EURO),
                     50 * EURO,
                     rate,
@@ -148,7 +156,7 @@ async fn trx_015_recording_refuses_a_rate_as_the_draft_does() {
         let bought = trade.buy_holding(
             &account,
             local.clone(),
-            day(),
+            EntryDate::on_the_day(day()),
             one,
             EURO,
             Some(rate),

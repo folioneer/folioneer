@@ -1,11 +1,11 @@
 use super::super::tests::{make_pool, micro, seed_cash_for_account, SimulatedSaveError};
+use crate::context::account::domain::entered;
 use crate::context::account::{
     Account, AccountError, AccountService, Holding, MockAccountRepository, MockHoldingRepository,
     MockTransactionRepository, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository, Transaction,
 };
 use crate::core::{Event, SideEffectEventBus};
-use crate::shared::domain::iso_date::day;
 use std::sync::Arc;
 
 // Note: pure delegate methods — read-side (get_all, get_by_id,
@@ -39,7 +39,7 @@ async fn csh_100_record_deposit_publishes_transaction_updated_event() {
 
     // Subscribe AFTER setup — `changed()` fires only on the next publish.
     let mut rx = bus.subscribe();
-    svc.record_deposit(&account.id, day("2020-02-01"), 50_000_000, None)
+    svc.record_deposit(&account.id, entered("2020-02-01"), 50_000_000, None)
         .await
         .unwrap();
     let event = rx
@@ -67,7 +67,7 @@ async fn csh_100_record_withdrawal_publishes_transaction_updated_event() {
 
     // Subscribe AFTER setup so we only observe the withdrawal's event.
     let mut rx = bus.subscribe();
-    svc.record_withdrawal(&account.id, day("2020-02-01"), 100_000_000, None)
+    svc.record_withdrawal(&account.id, entered("2020-02-01"), 100_000_000, None)
         .await
         .unwrap();
     let event = rx
@@ -100,7 +100,7 @@ async fn record_deposit_returns_amount_not_positive_on_zero() {
         });
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_deposit("acc", day("2020-01-01"), 0, None)
+        .record_deposit("acc", entered("2020-01-01"), 0, None)
         .await
         .unwrap_err();
     assert!(
@@ -119,7 +119,7 @@ async fn record_deposit_returns_account_not_found_when_repo_returns_none() {
         .returning(|_| Ok(None));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_deposit("missing", day("2020-01-01"), 100, None)
+        .record_deposit("missing", entered("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     match err {
@@ -140,7 +140,7 @@ async fn record_deposit_returns_infrastructure_when_load_fails() {
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_deposit("acc", day("2020-01-01"), 100, None)
+        .record_deposit("acc", entered("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
@@ -164,7 +164,7 @@ async fn record_deposit_returns_infrastructure_when_save_fails() {
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_deposit("acc", day("2020-01-01"), 100, None)
+        .record_deposit("acc", entered("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
@@ -185,7 +185,7 @@ async fn record_withdrawal_returns_amount_not_positive_on_zero() {
         });
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_withdrawal("acc", day("2020-01-01"), 0, None)
+        .record_withdrawal("acc", entered("2020-01-01"), 0, None)
         .await
         .unwrap_err();
     assert!(
@@ -204,7 +204,7 @@ async fn record_withdrawal_returns_account_not_found_when_repo_returns_none() {
         .returning(|_| Ok(None));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_withdrawal("missing", day("2020-01-01"), 100, None)
+        .record_withdrawal("missing", entered("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     match err {
@@ -225,7 +225,7 @@ async fn record_withdrawal_returns_infrastructure_when_load_fails() {
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_withdrawal("acc", day("2020-01-01"), 100, None)
+        .record_withdrawal("acc", entered("2020-01-01"), 100, None)
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
@@ -260,7 +260,7 @@ async fn record_withdrawal_returns_infrastructure_when_save_fails() {
             let seed_deposit = Transaction::new_deposit(
                 acc.id.clone(),
                 acc.cash_asset_id(),
-                day("2020-01-01"),
+                entered("2020-01-01"),
                 micro(1_000),
                 None,
             )
@@ -281,7 +281,7 @@ async fn record_withdrawal_returns_infrastructure_when_save_fails() {
         .returning(|_| Err(SimulatedSaveError.into()));
     let svc = mock_cash_svc(mock_ar);
     let err = svc
-        .record_withdrawal("acc", day("2020-02-01"), micro(100), None)
+        .record_withdrawal("acc", entered("2020-02-01"), micro(100), None)
         .await
         .unwrap_err();
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");

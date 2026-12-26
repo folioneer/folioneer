@@ -1,4 +1,6 @@
 use super::*;
+use crate::context::account::entered;
+use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -25,7 +27,7 @@ impl CashSeed<'_> {
         let uc = self.0;
         ensure_cash_for(&uc.account_service, &*uc.asset_service, account_id, "test").await?;
         uc.account_service
-            .record_deposit(account_id, date, amount, note)
+            .record_deposit(account_id, EntryDate::on_the_day(date), amount, note)
             .await
     }
 }
@@ -96,7 +98,7 @@ async fn open_holding_rejects_unknown_asset() {
         .open_holding(
             &account.id,
             "nonexistent-asset".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             Some(1_000_000),
@@ -130,7 +132,7 @@ async fn open_holding_rejects_archived_asset() {
         .open_holding(
             &account.id,
             asset.id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             Some(1_000_000),
@@ -161,7 +163,7 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
     let uc = TradeUseCase::new(account_svc.clone(), asset_svc.clone());
     uc.ensure_cash_for(&account.id, "test").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
+        .record_deposit(&account.id, entered("2024-01-01"), micro(10_000), None)
         .await
         .unwrap();
     asset_svc.archive_asset(&asset.id).await.unwrap();
@@ -170,7 +172,7 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-02"),
+            entered("2024-01-02"),
             from_surface(micro(10)),
             micro(100),
             Some(micro(1)),
@@ -191,7 +193,7 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
         .sell_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-03"),
+            entered("2024-01-03"),
             from_surface(micro(1)),
             micro(100),
             Some(micro(1)),
@@ -210,7 +212,7 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
     uc.sell_holding(
         &account.id,
         asset.id.clone(),
-        day("2024-01-03"),
+        entered("2024-01-03"),
         from_surface(micro(1)),
         micro(100),
         Some(micro(1)),
@@ -239,7 +241,7 @@ async fn open_holding_rejects_cash_asset() {
         .open_holding(
             &account.id,
             cash_asset.id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             micro(1),
             micro(100),
             Some(1_000_000),
@@ -274,7 +276,7 @@ async fn open_holding_happy_path() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
             Some(1_000_000),
@@ -325,7 +327,7 @@ async fn buy_holding_orchestrator_happy_path() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(2)),
             micro(100),
             Some(micro(1)),
@@ -354,7 +356,7 @@ async fn buy_holding_orchestrator_unknown_account_returns_application() {
         .buy_holding(
             "nonexistent-account-id",
             "irrelevant-asset".to_string(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(1)),
             micro(100),
             Some(micro(1)),

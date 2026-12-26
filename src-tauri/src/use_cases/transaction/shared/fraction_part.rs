@@ -1,8 +1,9 @@
 //! FRA-024 — the fraction a surface sends with a split, free shares or a share exchange, read
 //! by the `split` and `share_exchange` use cases alike.
 
-use crate::context::account::{date_entered, AccountError, FractionPart};
+use crate::context::account::{AccountError, FractionPart};
 use crate::shared::domain::quantity::stored_quantity;
+use crate::use_cases::shared::entered_today::entered_today;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -24,7 +25,7 @@ impl FractionPartDTO {
         Ok(FractionPart {
             quantity: stored_quantity(asset_id, &self.quantity)?,
             cash: self.cash,
-            date: self.date.as_deref().map(date_entered).transpose()?,
+            date: self.date.as_deref().map(entered_today).transpose()?,
         })
     }
 }

@@ -1,6 +1,7 @@
 //! An Account Fee and an agent, from end to end: the tools over a real portfolio.
 
-use crate::shared::domain::iso_date::day;
+use crate::context::account::entered;
+use crate::context::account::EntryDate;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -19,13 +20,18 @@ async fn agt_087_an_agent_reads_a_fee_and_asks_to_change_its_amount() {
     let broker = account_in(&bench, "Broker", "EUR").await;
     bench
         .accounts
-        .record_deposit(&broker, day("2026-01-05"), 500 * M, None)
+        .record_deposit(&broker, entered("2026-01-05"), 500 * M, None)
         .await
         .expect("deposit");
     let note = Some("Custody fees".to_string());
     let fee = bench
         .accounts
-        .record_account_fee(&broker, jiff::civil::date(2026, 2, 2), 84 * M, note)
+        .record_account_fee(
+            &broker,
+            EntryDate::on_the_day(jiff::civil::date(2026, 2, 2)),
+            84 * M,
+            note,
+        )
         .await
         .expect("fee");
     let granted = session(&bench.connections).await;
@@ -93,7 +99,7 @@ async fn agt_060_an_agent_records_a_fee_and_corrects_its_amount() {
     let broker = account_in(&bench, "Broker", "EUR").await;
     bench
         .accounts
-        .record_deposit(&broker, day("2025-11-03"), 500 * M, None)
+        .record_deposit(&broker, entered("2025-11-03"), 500 * M, None)
         .await
         .expect("deposit");
     let granted = session(&bench.connections).await;
@@ -170,12 +176,12 @@ async fn agt_060_a_fee_and_its_preview_are_refused_as_a_withdrawal_is() {
     let broker = account_in(&bench, "Broker", "EUR").await;
     bench
         .accounts
-        .record_deposit(&broker, day("2025-01-06"), 32 * M, None)
+        .record_deposit(&broker, entered("2025-01-06"), 32 * M, None)
         .await
         .expect("deposit");
     bench
         .accounts
-        .record_account_fee(&broker, day("2025-12-15"), 12 * M, None)
+        .record_account_fee(&broker, entered("2025-12-15"), 12 * M, None)
         .await
         .expect("last year's fee");
     let granted = session(&bench.connections).await;

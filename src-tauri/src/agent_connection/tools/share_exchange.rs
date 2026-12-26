@@ -1,6 +1,7 @@
 //! AGT-065B — a share exchange an agent records: a merger or an acquisition giving one asset
 //! for another within an account, the cost moved (SHX), marked part by part.
 
+use crate::context::account::EntryDate;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -155,7 +156,8 @@ pub(super) fn fraction_of(arguments: &Value) -> Result<Option<FractionPart>, Ref
                 .map_err(|refusal| within_fraction(refusal, "quantity"))?,
             cash: amount(fraction, "cash").map_err(|refusal| within_fraction(refusal, "cash"))?,
             date: optional_date(fraction, "date")
-                .map_err(|refusal| within_fraction(refusal, "date"))?,
+                .map_err(|refusal| within_fraction(refusal, "date"))?
+                .map(|paid_on| EntryDate::new(paid_on, today())),
         })),
         Some(_) => Err(Refusal {
             code: "InvalidArguments".to_string(),

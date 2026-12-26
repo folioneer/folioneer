@@ -1,10 +1,10 @@
+use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountError, AccountService, RecordingOp, RecordingPreview, Transaction,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
 use crate::use_cases::transaction::shared::{ensure_account, told, Previewed};
-use jiff::civil::Date;
 use std::sync::Arc;
 
 /// Records an Account Fee: the Cash Asset kept in the asset context, the transaction placed in
@@ -31,7 +31,7 @@ impl AccountFeeUseCase {
     pub async fn record_account_fee(
         &self,
         account_id: &str,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -60,7 +60,7 @@ impl AccountFeeUseCase {
     pub async fn preview_account_fee(
         &self,
         account_id: &str,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> Result<RecordingPreview, AccountError> {
@@ -77,7 +77,7 @@ impl AccountFeeUseCase {
         previewed: RecordingPreview,
         account_name: String,
         currency: String,
-        date: Date,
+        date: EntryDate,
     ) -> Result<Previewed, AccountError> {
         told(
             &self.account_service,
@@ -85,7 +85,7 @@ impl AccountFeeUseCase {
             previewed,
             account_name,
             currency,
-            date,
+            date.date(),
         )
         .await
     }

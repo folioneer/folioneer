@@ -2,6 +2,7 @@
 //! AGT-044, AGT-072): what `api.rs` is to the window, with the account and the asset by their
 //! names.
 
+use crate::context::account::EntryDate;
 use jiff::civil::Date;
 
 use super::error::{OpenHoldingError, OpenHoldingTask};
@@ -102,7 +103,7 @@ pub async fn record_named_trade(
             .validate_opening_balance_draft(&OpeningBalanceDraft {
                 account_id: account.id.clone(),
                 asset_id: found.asset_id.clone(),
-                date: iso_text(account.date),
+                date: iso_text(account.date.date()),
                 quantity: target.quantity,
                 total_cost: Some(*total_cost),
                 exchange_rate: *rate,
@@ -218,7 +219,7 @@ pub async fn preview_named_trade(
 
 /// A purchase or a sale as the account records it, at `date` on `asset_id` and at the rate
 /// checked.
-fn trade_op(trade: &Trade, asset_id: &str, date: Date, exchange_rate: i64) -> TradeOp {
+fn trade_op(trade: &Trade, asset_id: &str, date: EntryDate, exchange_rate: i64) -> TradeOp {
     let (unit_price, total_amount) = split(trade);
     TradeOp {
         asset_id: asset_id.to_string(),

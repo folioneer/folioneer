@@ -2,6 +2,7 @@ use super::cash_replacement::CashReplacement;
 use super::error::TransferError;
 use super::orchestrator::{TransferFigures, TransferUseCase};
 use crate::context::account::{AgentRecording, Transaction, TransactionType, TransferPreview};
+use crate::use_cases::shared::entered_today::kept_today;
 
 /// AGT-090 / AGT-093 — four transactions that record a transfer the four-step way, in the
 /// order the owner is shown them.
@@ -218,7 +219,7 @@ fn sides(steps: &FourSteps) -> (String, String, String) {
 /// AGT-090 — the figures of the transfer `steps` stand for, with no note.
 fn figures_of(steps: &FourSteps, exchange_rate: Option<i64>) -> TransferFigures {
     TransferFigures {
-        date: steps.sale.date,
+        date: kept_today(steps.sale.date),
         quantity_sent: steps.sale.quantity,
         quantity_received: steps.purchase.quantity,
         exchange_rate,

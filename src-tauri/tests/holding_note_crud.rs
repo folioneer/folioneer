@@ -10,6 +10,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, HoldingNoteService, ThresholdDirection,
 };
@@ -107,14 +108,19 @@ async fn seed_held_position(ctx: &Ctx) -> (String, String) {
         .unwrap();
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.use_case
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),

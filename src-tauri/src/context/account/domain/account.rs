@@ -6,7 +6,7 @@ use super::transaction::{
     AgentRecording, EnteredAmount, Transaction, TransactionType, WriteOffReason,
 };
 use super::wrapper::{country_well_formed, wrapper_known};
-use crate::context::account::error::AccountError;
+use crate::context::account::{domain::EntryDate, error::AccountError};
 use crate::shared::domain::profile_id::default_profile_id;
 use crate::shared::domain::quantity::{quantity_text, QUANTITY_UNIT};
 use crate::shared::infrastructure::uow::UnitOfWork;
@@ -445,7 +445,7 @@ impl Account {
     pub fn buy_holding(
         &mut self,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -514,7 +514,7 @@ impl Account {
     pub fn sell_holding(
         &mut self,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -525,7 +525,7 @@ impl Account {
         Self::ensure_tradable(&asset_id)?;
         // SEL-012 / SEL-021 — what was held on the sale's date; the replay below refuses a
         // backdated sale that leaves a later one short (SEL-032).
-        let held = Self::quantity_held_as_of(&self.transactions, &asset_id, date);
+        let held = Self::quantity_held_as_of(&self.transactions, &asset_id, date.date());
         Self::ensure_held(held, quantity)?;
 
         let (unit_price, total_amount) = match total_amount {
@@ -558,12 +558,12 @@ impl Account {
     pub fn record_fraction_of_operation(
         &mut self,
         asset_id: String,
-        operation_date: Date,
+        operation_date: EntryDate,
         fraction: FractionPart,
         operation_group_id: &str,
     ) -> Result<&Transaction> {
         let paid_on = fraction.date.unwrap_or(operation_date);
-        if paid_on < operation_date {
+        if paid_on.date() < operation_date.date() {
             return Err(AccountError::FractionBeforeItsOperation.into());
         }
         self.record_fraction(
@@ -620,7 +620,7 @@ impl Account {
     pub fn record_fraction(
         &mut self,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         cash: i64,
         operation_group_id: Option<String>,
@@ -633,7 +633,7 @@ impl Account {
         if quantity >= QUANTITY_UNIT as i64 {
             return Err(AccountError::FractionNotBelowOneShare.into());
         }
-        let held = Self::quantity_held_as_of(&self.transactions, &asset_id, date);
+        let held = Self::quantity_held_as_of(&self.transactions, &asset_id, date.date());
         Self::ensure_held(held, quantity)?;
         let (unit_price, total_amount) =
             Self::derive_sell_from_total(cash, quantity, super::share_exchange::RATE_OF_ONE, 0)?;
@@ -766,7 +766,7 @@ impl Account {
     pub fn correct_transaction(
         &mut self,
         tx_id: &str,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -1290,7 +1290,7 @@ impl Account {
     pub fn correct_write_off(
         &mut self,
         tx_id: &str,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -2176,7 +2176,7 @@ impl Account {
     /// SEL-023, SEL-050). Returns `(unit_price, total_amount)`; nothing is written.
     pub fn preview_trade(
         transaction_type: TransactionType,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         entered: EnteredAmount,
     ) -> StdResult<(i64, i64), AccountError> {
@@ -2322,14 +2322,14 @@ impl Account {
     pub fn preview_split(
         &self,
         asset_id: &str,
-        date: Date,
+        date: EntryDate,
         factor: i64,
     ) -> Result<StockSplitPosition> {
         let split = Transaction::split(self.id.clone(), asset_id.to_string(), date, factor, None)?;
         let before = Self::holding_snapshot_as_of(
             &self.transactions,
             asset_id,
-            date,
+            date.date(),
             self.cost_basis_method,
         );
         let mut replayed = self.clone();
@@ -2339,7 +2339,7 @@ impl Account {
         let after = Self::holding_snapshot_as_of(
             &replayed.transactions,
             asset_id,
-            date,
+            date.date(),
             self.cost_basis_method,
         );
         Ok(StockSplitPosition {

@@ -1,6 +1,7 @@
 //! AGT-065E to AGT-065H — a cash transfer an agent records, previews and corrects: cash moved
 //! from one account's cash to another's (TRF-070), its two sides as one.
 
+use crate::context::account::EntryDate;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -117,7 +118,7 @@ impl AgentTools {
             sending,
             receiving,
             asset_reference: None,
-            date,
+            date: date.date(),
         };
         previewed_on_both(self, previewed, true).await
     }
@@ -135,7 +136,7 @@ impl AgentTools {
             .await
             .map_err(|error| refusal_from_transfer(&error))?;
         let entry = CashTransferEntry {
-            date: change.correction.date.unwrap_or(recorded.date),
+            date: EntryDate::new(change.correction.date.unwrap_or(recorded.date), today()),
             amount: change.amount.unwrap_or(recorded.quantity_sent),
             exchange_rate: Some(change.correction.rate.unwrap_or(recorded.exchange_rate)),
             note: change.correction.note.or(recorded.note),

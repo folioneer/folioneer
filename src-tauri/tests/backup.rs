@@ -10,6 +10,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -99,7 +100,12 @@ impl Computer {
     async fn deposit(&self, account: &str, date: &str) {
         self.services
             .account_service
-            .record_deposit(account, day(date), 1_000_000_000, None)
+            .record_deposit(
+                account,
+                EntryDate::on_the_day(day(date)),
+                1_000_000_000,
+                None,
+            )
             .await
             .expect("deposit");
     }
@@ -473,7 +479,7 @@ async fn bak_s7_a_new_computer_gets_the_whole_portfolio() {
         .buy_holding(
             &account,
             etf,
-            day("2026-03-03"),
+            EntryDate::on_the_day(day("2026-03-03")),
             from_surface(3_000_000),
             42_500_000,
             1_000_000,

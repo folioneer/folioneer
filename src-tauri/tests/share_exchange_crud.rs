@@ -10,6 +10,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CostBasisMethod, FractionEntry, FractionPart,
     ReturnOfCapitalTerms, SqliteAccountRepository, SqliteHoldingRepository,
@@ -140,7 +141,12 @@ async fn account(ctx: &Ctx, method: CostBasisMethod) -> String {
         .await
         .unwrap();
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(10_000),
+            None,
+        )
         .await
         .unwrap();
     if method == CostBasisMethod::Fifo {
@@ -157,7 +163,7 @@ async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, p
         .buy_holding(
             account,
             asset.to_string(),
-            day(date),
+            EntryDate::on_the_day(day(date)),
             units(quantity),
             micro(price),
             Some(micro(1)),
@@ -178,7 +184,7 @@ fn request(
     ShareExchangeRequest {
         asset_given_id: given.to_string(),
         asset_received_id: received.to_string(),
-        date: day("2024-06-01"),
+        date: EntryDate::on_the_day(day("2024-06-01")),
         quantity_given: units(quantity_given),
         quantity_received: units(quantity_received),
         cash_paid: None,
@@ -220,7 +226,12 @@ async fn trx_020_a_unit_cost_past_the_limit_is_refused() {
     let b = asset(&ctx, "BBB").await;
     let account = account(&ctx, CostBasisMethod::WeightedAverage).await;
     ctx.cash
-        .record_deposit(&account, day("2024-01-02"), micro(10_000), None)
+        .record_deposit(
+            &account,
+            EntryDate::on_the_day(day("2024-01-02")),
+            micro(10_000),
+            None,
+        )
         .await
         .unwrap();
     buy(&ctx, &account, &a, "2024-01-15", 10, 2_000).await;
@@ -391,7 +402,7 @@ async fn shx_012_the_quantity_given_is_held_and_stays_held() {
         .sell_holding(
             &account,
             a.clone(),
-            day("2024-03-01"),
+            EntryDate::on_the_day(day("2024-03-01")),
             units(1),
             micro(60),
             Some(micro(1)),
@@ -437,7 +448,7 @@ async fn shx_040_an_exchange_is_read_and_cancelled_as_one() {
         .sell_holding(
             &account,
             b.clone(),
-            day("2024-07-01"),
+            EntryDate::on_the_day(day("2024-07-01")),
             units(5),
             micro(120),
             Some(micro(1)),
@@ -606,7 +617,7 @@ async fn shx_031_a_part_is_not_corrected_alone() {
         .correct_transaction(
             &account,
             &received.id,
-            day("2024-06-01"),
+            EntryDate::on_the_day(day("2024-06-01")),
             units(6),
             micro(100),
             Some(micro(1)),
@@ -672,13 +683,18 @@ async fn roc_031_an_exchange_never_leaves_a_return_of_capital_before_any_holding
             &account,
             b.clone(),
             "EUR",
-            ReturnOfCapitalTerms::new(day("2024-07-01"), micro(10), micro(1), None),
+            ReturnOfCapitalTerms::new(
+                EntryDate::on_the_day(day("2024-07-01")),
+                micro(10),
+                micro(1),
+                None,
+            ),
         )
         .await
         .expect("a return of capital");
 
     let later = ShareExchangeCorrection {
-        date: day("2024-08-01"),
+        date: EntryDate::on_the_day(day("2024-08-01")),
         ..correction(10, 5)
     };
     let moved = ctx.exchange.correct_share_exchange(&id, later).await;
@@ -714,7 +730,7 @@ async fn shx_040_a_cancellation_leaving_a_dividend_or_a_debit_short_is_refused()
         .record_dividend(
             &account,
             b.clone(),
-            day("2024-07-01"),
+            EntryDate::on_the_day(day("2024-07-01")),
             micro(10),
             Some(micro(1)),
             None,
@@ -742,7 +758,12 @@ async fn shx_040_a_cancellation_leaving_a_dividend_or_a_debit_short_is_refused()
     let id = parts[0].share_exchange_id.clone().expect("linked");
     let balance = holding(&ctx, &account, CASH).await.0;
     ctx.cash
-        .record_withdrawal(&account, day("2024-07-01"), balance, None)
+        .record_withdrawal(
+            &account,
+            EntryDate::on_the_day(day("2024-07-01")),
+            balance,
+            None,
+        )
         .await
         .expect("everything withdrawn");
     let short = ctx.account_service.cancel_share_exchange(&id).await;
@@ -816,7 +837,7 @@ async fn shx_025_a_chain_of_exchanges_follows_to_its_end() {
         .record_share_exchange(
             &account,
             ShareExchangeRequest {
-                date: day("2024-08-01"),
+                date: EntryDate::on_the_day(day("2024-08-01")),
                 ..request(&b, &c, 5, 20)
             },
         )
@@ -994,7 +1015,7 @@ async fn shx_011a_a_default_price_without_its_rate_leaves_no_value() {
 
 fn correction(quantity_given: i64, quantity_received: i64) -> ShareExchangeCorrection {
     ShareExchangeCorrection {
-        date: day("2024-06-01"),
+        date: EntryDate::on_the_day(day("2024-06-01")),
         quantity_given: units(quantity_given),
         quantity_received: units(quantity_received),
         cash_paid: None,
@@ -1077,7 +1098,7 @@ async fn shx_030_a_correction_leaving_a_later_sale_short_is_refused() {
         .sell_holding(
             &account,
             b.clone(),
-            day("2024-07-01"),
+            EntryDate::on_the_day(day("2024-07-01")),
             units(5),
             micro(120),
             Some(micro(1)),
@@ -1133,7 +1154,7 @@ async fn shx_030_a_date_moved_reads_the_price_of_the_new_date() {
         .correct_share_exchange(
             &id,
             ShareExchangeCorrection {
-                date: day("2024-06-03"),
+                date: EntryDate::on_the_day(day("2024-06-03")),
                 cash_paid: Some(micro(100)),
                 ..correction(10, 4)
             },
@@ -1200,7 +1221,12 @@ async fn shx_030_what_a_correction_refuses_and_announces() {
 
     let balance = holding(&ctx, &account, CASH).await.0;
     ctx.cash
-        .record_withdrawal(&account, day("2024-07-01"), balance, None)
+        .record_withdrawal(
+            &account,
+            EntryDate::on_the_day(day("2024-07-01")),
+            balance,
+            None,
+        )
         .await
         .expect("everything withdrawn");
     let short = ctx
@@ -1420,7 +1446,7 @@ async fn shx_012a_the_original_stays_held_on_a_spin_offs_date() {
         .record_share_exchange(
             &account,
             ShareExchangeRequest {
-                date: day("2024-01-10"),
+                date: EntryDate::on_the_day(day("2024-01-10")),
                 ..spin_off(&a, &b, 4, Some(25))
             },
         )
@@ -1442,7 +1468,7 @@ async fn shx_012a_the_original_stays_held_on_a_spin_offs_date() {
         .sell_holding(
             &account,
             a.clone(),
-            day("2024-03-01"),
+            EntryDate::on_the_day(day("2024-03-01")),
             units(10),
             micro(60),
             Some(micro(1)),
@@ -1716,7 +1742,7 @@ async fn shx_052a_a_spin_off_previews_as_one() {
         .preview_share_exchange_view(
             &account,
             ShareExchangeRequest {
-                date: day("2024-01-10"),
+                date: EntryDate::on_the_day(day("2024-01-10")),
                 ..spin_off(&a, &b, 4, Some(25))
             },
         )
@@ -1813,7 +1839,7 @@ async fn fra_024_an_exchange_is_recorded_with_its_fraction() {
         .correct_share_exchange(
             lines[0].share_exchange_id.as_deref().expect("an exchange"),
             ShareExchangeCorrection {
-                date: day("2024-06-01"),
+                date: EntryDate::on_the_day(day("2024-06-01")),
                 quantity_given: units(10),
                 quantity_received: units(5),
                 cash_paid: Some(micro(20)),
@@ -1844,7 +1870,7 @@ async fn fra_024b_an_exchange_s_fraction_on_its_bounds() {
     before.fraction = Some(FractionPart {
         quantity: units(1) / 2,
         cash: micro(40),
-        date: Some(day("2024-05-31")),
+        date: Some(EntryDate::on_the_day(day("2024-05-31"))),
     });
     let refused = ctx.exchange.record_share_exchange(&account, before).await;
     assert!(
@@ -1908,7 +1934,7 @@ async fn fra_013b_a_fraction_gives_every_part_of_its_exchange_one_group() {
     };
     let naming = |operation: String| FractionEntry {
         asset_id: b.clone(),
-        date: day("2024-06-18"),
+        date: EntryDate::on_the_day(day("2024-06-18")),
         quantity: units(1) / 2,
         cash: micro(40),
         operation_group_id: None,

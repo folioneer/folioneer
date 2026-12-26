@@ -2,6 +2,7 @@
 //! in-memory database, and the data a person would have recorded through them.
 #![allow(dead_code)] // each test binary compiles this file and uses its own part of it
 
+use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
 use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
@@ -90,7 +91,7 @@ impl Portfolio {
             .open_holding(
                 account,
                 asset.into(),
-                date.parse().expect("a date written YYYY-MM-DD"),
+                EntryDate::on_the_day(date.parse().expect("a date written YYYY-MM-DD")),
                 from_surface(units * 1_000_000),
                 units * price * 1_000_000,
                 1_000_000,
@@ -105,7 +106,7 @@ impl Portfolio {
             .sell_holding(
                 account,
                 asset.into(),
-                date.parse().expect("a date written YYYY-MM-DD"),
+                EntryDate::on_the_day(date.parse().expect("a date written YYYY-MM-DD")),
                 from_surface(units * 1_000_000),
                 price * 1_000_000,
                 Some(1_000_000),

@@ -1,6 +1,7 @@
 //! Two operations of one date and one recorded moment, through the account: they replay by
 //! their identifiers, as the ledger is read (TRX-036).
 
+use crate::context::account::domain::entered;
 use crate::context::account::domain::{
     Account, CostBasisMethod, Transaction, TransactionType, WriteOffReason,
 };
@@ -47,7 +48,7 @@ fn account(lines: Vec<Transaction>) -> Account {
     )
     .with_cost_basis_method(CostBasisMethod::Fifo);
     account
-        .record_deposit(day("2020-01-01"), micro(1_000_000), None)
+        .record_deposit(entered("2020-01-01"), micro(1_000_000), None)
         .unwrap();
     account
 }
@@ -56,7 +57,7 @@ fn correct_sale(account: &mut Account, units: i64) -> anyhow::Result<Transaction
     account
         .correct_transaction(
             "c-sale",
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(micro(units)),
             micro(300),
             micro(1),
@@ -131,7 +132,7 @@ fn trx_036_a_corrected_write_off_counts_a_purchase_of_its_moment() {
     let written_off = account
         .correct_write_off(
             "c-write-off",
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(micro(5)),
             WriteOffReason::Lost,
             None,

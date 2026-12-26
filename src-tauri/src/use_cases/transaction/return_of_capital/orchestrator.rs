@@ -1,4 +1,5 @@
 use super::error::{ReturnOfCapitalError, ReturnOfCapitalTask};
+use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountError, AccountService, RecordingOp, RecordingPreview, ReturnOfCapitalTerms, Transaction,
     TransactionType,
@@ -6,7 +7,6 @@ use crate::context::account::{
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
 use crate::use_cases::transaction::shared::{seed_cash_for, told, Previewed};
-use jiff::civil::Date;
 use std::sync::Arc;
 
 /// Records and corrects a return of capital: the cash credited, the holding's cost lowered.
@@ -34,7 +34,7 @@ impl ReturnOfCapitalUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         received_amount: i64,
         exchange_rate: Option<i64>,
         note: Option<String>,
@@ -60,7 +60,7 @@ impl ReturnOfCapitalUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         received_amount: i64,
         exchange_rate: Option<i64>,
         note: Option<String>,
@@ -85,7 +85,7 @@ impl ReturnOfCapitalUseCase {
         previewed: RecordingPreview,
         account_name: String,
         currency: String,
-        date: Date,
+        date: EntryDate,
     ) -> Result<Previewed, AccountError> {
         told(
             &self.account_service,
@@ -93,7 +93,7 @@ impl ReturnOfCapitalUseCase {
             previewed,
             account_name,
             currency,
-            date,
+            date.date(),
         )
         .await
     }
@@ -104,7 +104,7 @@ impl ReturnOfCapitalUseCase {
         &self,
         account_id: &str,
         transaction_id: &str,
-        date: Date,
+        date: EntryDate,
         received_amount: i64,
         exchange_rate: Option<i64>,
         note: Option<String>,

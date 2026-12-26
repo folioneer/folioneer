@@ -3,8 +3,9 @@
 
 use super::error::WriteOffError;
 use super::orchestrator::WriteOffUseCase;
-use crate::context::account::{date_entered, AccountError, TransactionView, WriteOffReason};
+use crate::context::account::{AccountError, TransactionView, WriteOffReason};
 use crate::shared::domain::quantity::stored_quantity;
+use crate::use_cases::shared::entered_today::entered_today;
 use tauri::State;
 
 /// Parameters for recording a write-off: a quantity that leaves a holding without
@@ -36,7 +37,7 @@ pub async fn record_write_off(
     uc.record_write_off(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         quantity,
         dto.reason,
         dto.note,

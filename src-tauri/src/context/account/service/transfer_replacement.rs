@@ -5,10 +5,10 @@ use super::transfer::StagedTransfer;
 use super::transfer::TransferPreview;
 use super::transfer::{stage_on, TransferFigures};
 use super::{save_accounts_marked, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{AgentRecording, Transaction, TransactionType};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 use uuid::Uuid;
 
@@ -92,7 +92,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -126,7 +126,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,

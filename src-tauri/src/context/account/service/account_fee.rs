@@ -1,10 +1,10 @@
 //! An Account Fee: a charge the bank takes from the account's cash (AFE).
 
 use super::{save_account, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{RecordingOp, Transaction};
 use crate::context::account::error::AccountError;
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 
 impl AccountService {
@@ -13,7 +13,7 @@ impl AccountService {
     pub async fn record_account_fee(
         &self,
         account_id: &str,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {

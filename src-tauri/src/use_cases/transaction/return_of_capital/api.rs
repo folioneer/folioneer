@@ -3,7 +3,8 @@
 
 use super::error::ReturnOfCapitalError;
 use super::orchestrator::ReturnOfCapitalUseCase;
-use crate::context::account::{date_entered, TransactionView};
+use crate::context::account::TransactionView;
+use crate::use_cases::shared::entered_today::entered_today;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
@@ -37,7 +38,7 @@ pub async fn record_return_of_capital(
     uc.record_return_of_capital(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         dto.amount_micros,
         Some(dto.exchange_rate),
         dto.note,
@@ -74,7 +75,7 @@ pub async fn correct_return_of_capital(
     uc.correct_return_of_capital(
         &dto.account_id,
         &dto.transaction_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         dto.amount_micros,
         Some(dto.exchange_rate),
         dto.note,

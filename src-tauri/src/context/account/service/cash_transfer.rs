@@ -4,12 +4,12 @@
 use super::transfer::StagedTransfer;
 use super::transfer::TransferPreview;
 use super::{save_accounts_marked, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{
     converted_cost, Account, AgentRecording, Transaction, TransactionType,
 };
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 use uuid::Uuid;
 
@@ -17,7 +17,7 @@ use uuid::Uuid;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CashTransferFigures {
     /// The day of the transfer.
-    pub date: Date,
+    pub date: EntryDate,
     /// The amount sent, in the sending account's currency (micro-units).
     pub amount: i64,
     /// The rate from the sending account's currency to the receiving one's (micro-units);

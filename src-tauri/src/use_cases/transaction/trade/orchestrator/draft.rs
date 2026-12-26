@@ -3,9 +3,9 @@
 
 use super::TradeUseCase;
 use crate::context::account::{
-    date_entered, Account, EnteredAmount, RecordingOp, ReturnOfCapitalTerms, TradeOp,
-    TransactionType,
+    Account, EnteredAmount, RecordingOp, ReturnOfCapitalTerms, TradeOp, TransactionType,
 };
+use crate::use_cases::shared::entered_today::entered_today;
 use crate::use_cases::transaction::shared::{TransactionDraftError, TransactionDraftTask};
 
 /// What a transaction draft is (TRX-062): a purchase, a sale, or a dividend or a return of
@@ -99,7 +99,7 @@ impl TradeUseCase {
                 self.exchange_rate_for(&draft.account_id, &draft.asset_id, Some(exchange_rate))
                     .await?;
                 let total_amount = Account::preview_dividend_correction(
-                    date_entered(&draft.date)?,
+                    entered_today(&draft.date)?,
                     draft.quantity,
                     unit_price,
                     exchange_rate,
@@ -118,7 +118,7 @@ impl TradeUseCase {
                 self.exchange_rate_for(&draft.account_id, &draft.asset_id, Some(exchange_rate))
                     .await?;
                 let total_amount = Account::preview_return_of_capital(ReturnOfCapitalTerms::new(
-                    date_entered(&draft.date)?,
+                    entered_today(&draft.date)?,
                     draft.quantity,
                     exchange_rate,
                     None,
@@ -132,7 +132,7 @@ impl TradeUseCase {
         };
         // CSH-062 — recording would refuse the cash line; so does the draft.
         Account::ensure_tradable(&draft.asset_id)?;
-        let date = date_entered(&draft.date)?;
+        let date = entered_today(&draft.date)?;
         let (exchange_rate, fees) = draft.entered.rate_and_fees_checked(date, draft.quantity)?;
         if draft.correcting.is_none() {
             // TRX-015 — a correction keeps the rate recorded, whatever it is.

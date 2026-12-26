@@ -1,7 +1,7 @@
 //! What recording takes, and how it applies to an account: one operation, entered in the window,
 //! by name or from a file, or previewed (AGT-072).
 
-use jiff::civil::Date;
+use crate::context::account::domain::EntryDate;
 
 use crate::context::account::domain::{Account, ReturnOfCapitalTerms, Transaction, WriteOffReason};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
@@ -12,7 +12,7 @@ pub struct TradeOp {
     /// The asset traded.
     pub asset_id: String,
     /// The date (YYYY-MM-DD).
-    pub date: Date,
+    pub date: EntryDate,
     /// The quantity (micro-units).
     pub quantity: i64,
     /// The unit price (micro-units).
@@ -37,7 +37,7 @@ pub enum RecordingOp {
     /// A deposit of `amount` into the account's cash (CSH-022).
     Deposit {
         /// The date.
-        date: Date,
+        date: EntryDate,
         /// The amount (micro-units).
         amount: i64,
         /// The note.
@@ -46,7 +46,7 @@ pub enum RecordingOp {
     /// A withdrawal of `amount` from the account's cash (CSH-032).
     Withdrawal {
         /// The date.
-        date: Date,
+        date: EntryDate,
         /// The amount (micro-units).
         amount: i64,
         /// The note.
@@ -55,7 +55,7 @@ pub enum RecordingOp {
     /// An Account Fee of `amount`, debited from the account's cash (AFE-020).
     AccountFee {
         /// The date.
-        date: Date,
+        date: EntryDate,
         /// The amount (micro-units).
         amount: i64,
         /// The note.
@@ -66,7 +66,7 @@ pub enum RecordingOp {
         /// The paying asset.
         asset_id: String,
         /// The date.
-        date: Date,
+        date: EntryDate,
         /// The amount in the asset's currency (micro-units).
         amount: i64,
         /// The exchange rate to the account's currency (micro-units).
@@ -88,7 +88,7 @@ pub enum RecordingOp {
         /// The distributing asset.
         asset_id: String,
         /// The date.
-        date: Date,
+        date: EntryDate,
         /// The quantity received (micro-units).
         quantity: i64,
         /// The note.
@@ -99,7 +99,7 @@ pub enum RecordingOp {
         /// The asset split.
         asset_id: String,
         /// The date.
-        date: Date,
+        date: EntryDate,
         /// The factor (micro-units).
         factor: i64,
         /// The note.
@@ -110,7 +110,7 @@ pub enum RecordingOp {
         /// The asset written off.
         asset_id: String,
         /// The date.
-        date: Date,
+        date: EntryDate,
         /// The quantity written off (micro-units).
         quantity: i64,
         /// Why it left.
@@ -122,7 +122,7 @@ pub enum RecordingOp {
 
 impl RecordingOp {
     /// The date the recording is made on.
-    pub fn date(&self) -> Date {
+    pub fn date(&self) -> EntryDate {
         match self {
             Self::Buy(trade) | Self::Sell(trade) => trade.date,
             Self::Deposit { date, .. }

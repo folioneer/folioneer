@@ -9,6 +9,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 mod common;
 
 use common::micro;
@@ -90,7 +91,12 @@ async fn dollar_account(ctx: &Ctx, name: &str) -> String {
         .await
         .expect("account");
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(10_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(10_000),
+            None,
+        )
         .await
         .expect("deposit");
     account.id
@@ -108,7 +114,7 @@ async fn buy(
         .buy_holding(
             account,
             asset.into(),
-            day("2024-02-01"),
+            EntryDate::on_the_day(day("2024-02-01")),
             from_surface(micro(10)),
             if total.is_some() { 0 } else { micro(50) },
             Some(rate),

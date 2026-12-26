@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::domain::entered;
 use crate::shared::domain::iso_date::day;
 
 // FRA-052 — a line whose group holds several lines names that operation from its first
@@ -10,7 +11,7 @@ fn fra_052_a_line_names_the_operation_it_shares() {
             "acc".into(),
             "dlt".into(),
             kind,
-            day(date),
+            entered(date),
             40_000_000,
             45_500_000,
             1_000_000,
@@ -80,7 +81,7 @@ fn fra_052_a_spin_offs_operation_says_so() {
             asset_received_id: "new".into(),
             given_currency: "EUR".into(),
             received_currency: "EUR".into(),
-            date: day("2024-06-01"),
+            date: entered("2024-06-01"),
             quantity_given: if spin_off { 0 } else { 1_000_000_000 },
             quantity_received: 400_000_000,
             cash_paid: None,
@@ -115,7 +116,7 @@ fn shx_052a_a_spin_offs_parts_say_so() {
         asset_received_id: "new".into(),
         given_currency: "EUR".into(),
         received_currency: "EUR".into(),
-        date: day("2024-06-01"),
+        date: entered("2024-06-01"),
         quantity_given: if spin_off { 0 } else { 1_000_000_000 },
         quantity_received: 400_000_000,
         cash_paid: None,
@@ -145,7 +146,7 @@ fn shx_050_a_part_names_the_asset_on_its_other_side() {
         asset_received_id: "new".into(),
         given_currency: "EUR".into(),
         received_currency: "EUR".into(),
-        date: day("2024-06-01"),
+        date: entered("2024-06-01"),
         quantity_given: 1_000_000_000,
         quantity_received: 400_000_000,
         cash_paid: Some((100_000_000, 1_000_000)),

@@ -1,6 +1,7 @@
 //! What a management fee takes from a holding and what an interest adds to it (FEE-021 to
 //! FEE-029, INT-021, INT-022): a percentage of what is held on the day, or a quantity.
 
+use crate::context::account::domain::EntryDate;
 use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
@@ -98,14 +99,14 @@ impl Account {
     pub fn management_fee_removal(
         &self,
         asset_id: &str,
-        date: Date,
+        date: EntryDate,
         resulting_quantity: i64,
     ) -> Result<ManagementFeeRemoval, AccountError> {
         Transaction::validate_date(date)?;
         if resulting_quantity < 0 {
             return Err(AccountError::ResultingQuantityNegative);
         }
-        let held_quantity = self.holding_quantity_as_of(asset_id, date);
+        let held_quantity = self.holding_quantity_as_of(asset_id, date.date());
         if resulting_quantity >= held_quantity {
             return Err(AccountError::ResultingQuantityNotBelowHeld { held_quantity });
         }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::entered;
 use crate::context::account::{
     AccountService, HoldingNote, HoldingNoteRepository, SqliteAccountRepository,
     SqliteHoldingNoteRepository, SqliteHoldingRepository, SqliteTransactionRepository,
@@ -99,7 +100,7 @@ async fn funded_account(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2020-01-01"), 1_000_000, None)
+        .record_deposit(&account.id, entered("2020-01-01"), 1_000_000, None)
         .await
         .unwrap();
     (account_svc, account.id)
@@ -280,14 +281,14 @@ async fn test_get_summary_one_buy_returns_one_holding_one_transaction() {
     // Cash is now a Holding (CSH-090): seed it before any purchase so CSH-041 holds.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2020-01-01"), 1_000_000_000_000, None)
+        .record_deposit(&account.id, entered("2020-01-01"), 1_000_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2026-01-01"),
+            entered("2026-01-01"),
             from_surface(1_000_000),
             10_000_000,
             1_000_000,
@@ -326,14 +327,14 @@ async fn test_get_summary_closed_holding_not_counted_as_active() {
     // Cash is now a Holding (CSH-090): seed it before any purchase so CSH-041 holds.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2020-01-01"), 1_000_000_000_000, None)
+        .record_deposit(&account.id, entered("2020-01-01"), 1_000_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2026-01-01"),
+            entered("2026-01-01"),
             from_surface(1_000_000),
             10_000_000,
             1_000_000,
@@ -347,7 +348,7 @@ async fn test_get_summary_closed_holding_not_counted_as_active() {
         .sell_holding(
             &account.id,
             asset.id.clone(),
-            day("2026-01-02"),
+            entered("2026-01-02"),
             from_surface(1_000_000),
             12_000_000,
             1_000_000,

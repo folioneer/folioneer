@@ -3,8 +3,9 @@
 
 use super::error::{DividendError, InterestError};
 use super::orchestrator::IncomeUseCase;
-use crate::context::account::{date_entered, AccountError, TransactionView};
+use crate::context::account::{AccountError, TransactionView};
 use crate::shared::domain::quantity::stored_quantity;
+use crate::use_cases::shared::entered_today::entered_today;
 use tauri::State;
 
 /// Parameters for recording a cash dividend attributed to a held asset (DIV-011, DIV-023).
@@ -34,7 +35,7 @@ pub async fn record_dividend(
     uc.record_dividend(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         dto.amount_micros,
         Some(dto.exchange_rate),
         dto.note,
@@ -81,7 +82,7 @@ pub async fn record_interest(
     uc.record_interest(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         dto.percent_micros,
         credited,
         dto.note,

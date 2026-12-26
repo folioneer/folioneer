@@ -2,7 +2,8 @@
 #![allow(clippy::unreachable)]
 
 use super::orchestrator::AccountFeeUseCase;
-use crate::context::account::{date_entered, AccountError, TransactionView};
+use crate::context::account::{AccountError, TransactionView};
+use crate::use_cases::shared::entered_today::entered_today;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
@@ -27,7 +28,7 @@ pub async fn record_account_fee(
     uc: State<'_, AccountFeeUseCase>,
     dto: AccountFeeDTO,
 ) -> Result<TransactionView, AccountError> {
-    let date = date_entered(&dto.date)?;
+    let date = entered_today(&dto.date)?;
     uc.record_account_fee(&dto.account_id, date, dto.amount_micros, dto.note)
         .await
         .map(|transaction| TransactionView::from(&transaction))

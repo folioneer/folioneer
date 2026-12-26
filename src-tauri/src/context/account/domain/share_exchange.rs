@@ -1,3 +1,4 @@
+use crate::context::account::domain::EntryDate;
 use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
@@ -121,7 +122,7 @@ pub struct ShareExchangeEntry {
     /// The received asset's currency, the value's (SHX-011).
     pub received_currency: String,
     /// The day of the exchange (YYYY-MM-DD).
-    pub date: Date,
+    pub date: EntryDate,
     /// The quantity given up.
     pub quantity_given: i64,
     /// The quantity received.
@@ -262,7 +263,7 @@ impl Transaction {
             account_id: account_id.to_string(),
             asset_id: asset_id.to_string(),
             transaction_type: kind,
-            date: entry.date,
+            date: entry.date.date(),
             quantity,
             unit_price: 0,
             exchange_rate: RATE_OF_ONE,
@@ -428,6 +429,7 @@ impl ShareExchangeView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context::account::domain::entered;
     use crate::shared::domain::iso_date::day;
 
     // SHX-023A — the roundings of a spin-off's lots go to the most recent lot, units and cost.
@@ -515,7 +517,7 @@ mod tests {
             asset_received_id: "b".into(),
             given_currency: "EUR".into(),
             received_currency: "EUR".into(),
-            date: day("2024-06-01"),
+            date: entered("2024-06-01"),
             quantity_given: 100_000_000,
             quantity_received: 100_000_000,
             cash_paid,

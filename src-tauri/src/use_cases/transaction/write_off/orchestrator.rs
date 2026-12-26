@@ -1,11 +1,11 @@
 use super::error::{WriteOffError, WriteOffTask};
+use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountError, AccountService, RecordingOp, RecordingPreview, Transaction, WriteOffReason,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
 use crate::use_cases::transaction::shared::{ensure_account, told, Previewed};
-use jiff::civil::Date;
 use std::sync::Arc;
 
 /// Records a write-off: a quantity that leaves a holding without proceeds.
@@ -33,7 +33,7 @@ impl WriteOffUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -51,7 +51,7 @@ impl WriteOffUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -101,7 +101,7 @@ impl WriteOffUseCase {
         previewed: RecordingPreview,
         account_name: String,
         currency: String,
-        date: Date,
+        date: EntryDate,
     ) -> Result<Previewed, AccountError> {
         told(
             &self.account_service,
@@ -109,7 +109,7 @@ impl WriteOffUseCase {
             previewed,
             account_name,
             currency,
-            date,
+            date.date(),
         )
         .await
     }

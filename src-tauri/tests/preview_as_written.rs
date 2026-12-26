@@ -5,6 +5,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     Account, AccountError, AccountService, FractionEntry, FractionOperation, FractionPart,
     RecordingOp, ShareExchangeEntry, TradeOp, Transaction,
@@ -72,7 +73,12 @@ impl Accounts {
 
     async fn cash(&self, account: &str, date: &str, amount: i64) -> Transaction {
         self.service()
-            .record_deposit(account, day(date), amount * ONE, None)
+            .record_deposit(
+                account,
+                EntryDate::on_the_day(day(date)),
+                amount * ONE,
+                None,
+            )
             .await
             .expect("deposit")
     }
@@ -110,7 +116,7 @@ impl Accounts {
 fn trade(asset: &str, date: &str, quantity: i64, price: i64) -> TradeOp {
     TradeOp {
         asset_id: asset.to_string(),
-        date: day(date),
+        date: EntryDate::on_the_day(day(date)),
         quantity: units(quantity),
         unit_price: price * ONE,
         exchange_rate: ONE,
@@ -127,7 +133,7 @@ fn exchange(given: &str, received: &str, date: &str, quantities: (i64, i64)) -> 
         asset_received_id: received.to_string(),
         given_currency: "EUR".to_string(),
         received_currency: "EUR".to_string(),
-        date: day(date),
+        date: EntryDate::on_the_day(day(date)),
         quantity_given: quantities.0,
         quantity_received: quantities.1,
         cash_paid: None,
@@ -143,7 +149,7 @@ fn exchange(given: &str, received: &str, date: &str, quantities: (i64, i64)) -> 
 fn split(asset: &str, date: &str, factor: i64) -> FractionOperation {
     FractionOperation::Split {
         asset_id: asset.to_string(),
-        date: day(date),
+        date: EntryDate::on_the_day(day(date)),
         factor,
         note: None,
     }
@@ -152,7 +158,7 @@ fn split(asset: &str, date: &str, factor: i64) -> FractionOperation {
 fn split_op(asset: &str, date: &str, factor: i64) -> RecordingOp {
     RecordingOp::Split {
         asset_id: asset.to_string(),
-        date: day(date),
+        date: EntryDate::on_the_day(day(date)),
         factor,
         note: None,
     }
@@ -189,7 +195,7 @@ impl GoneToArchived {
             .sell_holding(
                 third,
                 share.clone(),
-                day("2019-01-04"),
+                EntryDate::on_the_day(day("2019-01-04")),
                 units(5),
                 50 * ONE,
                 ONE,
@@ -200,7 +206,12 @@ impl GoneToArchived {
             .await
             .expect("sale");
         let withdrawal = service
-            .record_withdrawal(third, day("2019-01-04"), 250 * ONE, None)
+            .record_withdrawal(
+                third,
+                EntryDate::on_the_day(day("2019-01-04")),
+                250 * ONE,
+                None,
+            )
             .await
             .expect("withdrawal");
         let deposit = a.cash(bank, "2019-01-04", 250).await;
@@ -212,7 +223,7 @@ impl GoneToArchived {
                 bank,
                 &old,
                 share.clone(),
-                day("2019-02-01"),
+                EntryDate::on_the_day(day("2019-02-01")),
                 units(4),
                 units(4),
                 ONE,
@@ -222,7 +233,12 @@ impl GoneToArchived {
             .expect("transfer");
         a.p.sold(&old, share, "2019-03-01", 4, 60).await;
         service
-            .record_withdrawal(&old, day("2019-03-02"), 240 * ONE, None)
+            .record_withdrawal(
+                &old,
+                EntryDate::on_the_day(day("2019-03-02")),
+                240 * ONE,
+                None,
+            )
             .await
             .expect("withdrawal");
         service.archive(&old).await.expect("archived");
@@ -238,7 +254,7 @@ impl GoneToArchived {
 fn half_of(asset: &str, date: &str) -> FractionEntry {
     FractionEntry {
         asset_id: asset.to_string(),
-        date: day(date),
+        date: EntryDate::on_the_day(day(date)),
         quantity: half().quantity,
         cash: half().cash,
         operation_group_id: None,
@@ -286,7 +302,7 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
             service.preview_correction(
                 bank,
                 &purchase.id,
-                purchase.date,
+                EntryDate::on_the_day(purchase.date),
                 units(10),
                 55 * ONE,
                 ONE,
@@ -297,7 +313,7 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
             service.correct_transaction(
                 bank,
                 &purchase.id,
-                purchase.date,
+                EntryDate::on_the_day(purchase.date),
                 units(10),
                 55 * ONE,
                 ONE,
@@ -311,7 +327,7 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
             service.preview_opening(
                 bank,
                 share.clone(),
-                day("2019-01-02"),
+                EntryDate::on_the_day(day("2019-01-02")),
                 units(10),
                 90 * ONE,
                 1_000_000
@@ -319,7 +335,7 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
             service.open_holding(
                 bank,
                 share.clone(),
-                day("2019-01-02"),
+                EntryDate::on_the_day(day("2019-01-02")),
                 units(10),
                 90 * ONE,
                 1_000_000
@@ -328,7 +344,13 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
         asked!(
             "split",
             service.preview_recording(bank, split_op(share, on, 2 * ONE)),
-            service.record_split(bank, share.clone(), day(on), 2 * ONE, None)
+            service.record_split(
+                bank,
+                share.clone(),
+                EntryDate::on_the_day(day(on)),
+                2 * ONE,
+                None
+            )
         ),
         asked!(
             "split and its fraction",
@@ -351,7 +373,7 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
                 third,
                 bank,
                 share.clone(),
-                day(on),
+                EntryDate::on_the_day(day(on)),
                 units(2),
                 units(2),
                 ONE,
@@ -361,7 +383,7 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
                 third,
                 bank,
                 share.clone(),
-                day(on),
+                EntryDate::on_the_day(day(on)),
                 units(2),
                 units(2),
                 ONE,
@@ -375,7 +397,7 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
                 third,
                 bank,
                 share.clone(),
-                day("2019-01-04"),
+                EntryDate::on_the_day(day("2019-01-04")),
                 units(5),
                 units(5),
                 ONE
@@ -385,7 +407,7 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
                 third,
                 bank,
                 share.clone(),
-                day("2019-01-04"),
+                EntryDate::on_the_day(day("2019-01-04")),
                 units(5),
                 units(5),
                 ONE,
@@ -420,7 +442,12 @@ async fn acc_061_a_draft_is_checked_on_its_own_account_alone() {
         .await
         .expect("a draft of the purchase");
     service
-        .preview_split(bank, share, day("2019-01-20"), 2 * ONE)
+        .preview_split(
+            bank,
+            share,
+            EntryDate::on_the_day(day("2019-01-20")),
+            2 * ONE,
+        )
         .await
         .expect("a draft of the split");
 }
@@ -437,7 +464,7 @@ async fn agt_072_a_preview_refuses_a_figure_past_the_limit() {
         .open_holding(
             bank,
             share.clone(),
-            opened,
+            EntryDate::on_the_day(opened),
             units(10),
             20_000_000 * ONE,
             1_000_000,
@@ -453,7 +480,7 @@ async fn agt_072_a_preview_refuses_a_figure_past_the_limit() {
         asked!(
             "split",
             service.preview_recording(bank, split_op(share, on, 1)),
-            service.record_split(bank, share.clone(), day(on), 1, None)
+            service.record_split(bank, share.clone(), EntryDate::on_the_day(day(on)), 1, None)
         ),
         asked!(
             "share exchange",
@@ -466,7 +493,7 @@ async fn agt_072_a_preview_refuses_a_figure_past_the_limit() {
                 bank,
                 &dollars,
                 share.clone(),
-                day(on),
+                EntryDate::on_the_day(day(on)),
                 units(10),
                 units(10),
                 rate,
@@ -476,7 +503,7 @@ async fn agt_072_a_preview_refuses_a_figure_past_the_limit() {
                 bank,
                 &dollars,
                 share.clone(),
-                day(on),
+                EntryDate::on_the_day(day(on)),
                 units(10),
                 units(10),
                 rate,

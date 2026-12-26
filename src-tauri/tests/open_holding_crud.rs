@@ -7,6 +7,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository, TransactionType,
@@ -70,7 +71,7 @@ async fn open_holding_end_to_end_persists_correct_fields() {
         .open_holding(
             &account.id,
             asset_id.clone(),
-            day("2024-01-01"),
+            EntryDate::on_the_day(day("2024-01-01")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
             micro(200),
             1_000_000,
@@ -113,7 +114,7 @@ async fn open_holding_account_not_found_propagates() {
         .open_holding(
             "nonexistent-account-id",
             asset_id,
-            day("2024-01-01"),
+            EntryDate::on_the_day(day("2024-01-01")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             micro(100),
             1_000_000,

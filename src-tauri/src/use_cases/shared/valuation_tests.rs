@@ -1,5 +1,6 @@
 use super::test_fixtures::{day, transaction_on};
 use super::*;
+use crate::context::account::EntryDate;
 use crate::shared::domain::iso_date::day as iso_day;
 use crate::shared::domain::quantity::from_surface;
 
@@ -173,7 +174,7 @@ fn holding_close_date_tracks_the_last_transition_to_zero() {
             "acc".to_string(),
             "asset".to_string(),
             transaction_type,
-            iso_day(date),
+            EntryDate::on_the_day(iso_day(date)),
             from_surface(quantity),
             1_000_000,
             1_000_000,
@@ -603,7 +604,7 @@ fn wof_023_a_write_off_is_no_flow() {
     let write_off = Transaction::write_off(
         "acc".into(),
         "asset-1".into(),
-        iso_day("2024-03-01"),
+        EntryDate::on_the_day(iso_day("2024-03-01")),
         from_surface(2_000_000),
         crate::context::account::WriteOffReason::Lost,
         None,
@@ -877,7 +878,7 @@ async fn compute_current_ytd_pct_values_foreign_holding_at_baseline_and_today_on
         Transaction::new_deposit(
             "account-1".to_string(),
             "system-cash-eur".to_string(),
-            iso_day("2025-01-10"),
+            EntryDate::on_the_day(iso_day("2025-01-10")),
             1_000_000_000,
             None,
         )
@@ -886,7 +887,7 @@ async fn compute_current_ytd_pct_values_foreign_holding_at_baseline_and_today_on
             "account-1".to_string(),
             "usd-stock".to_string(),
             TransactionType::Purchase,
-            iso_day("2025-02-01"),
+            EntryDate::on_the_day(iso_day("2025-02-01")),
             from_surface(10_000_000),
             100_000_000,
             900_000,
@@ -916,6 +917,7 @@ async fn compute_current_ytd_pct_values_foreign_holding_at_baseline_and_today_on
 /// compute by hand.
 pub(crate) mod test_fixtures {
     use super::super::*;
+    use crate::context::account::EntryDate;
     use crate::shared::domain::iso_date::day as iso_day;
 
     /// SHX-027 — an exchange of 10 old for 4 new worth 200 each, 100 of cash paid, its sides
@@ -926,7 +928,7 @@ pub(crate) mod test_fixtures {
             asset_received_id: "new".into(),
             given_currency: "EUR".into(),
             received_currency: "EUR".into(),
-            date: iso_day("2024-06-01"),
+            date: EntryDate::on_the_day(iso_day("2024-06-01")),
             quantity_given: 1_000_000_000,
             quantity_received: 400_000_000,
             cash_paid: Some((100_000_000, 1_000_000)),
@@ -959,7 +961,7 @@ pub(crate) mod test_fixtures {
             "acc".to_string(),
             asset_id.to_string(),
             transaction_type,
-            iso_day(date),
+            EntryDate::on_the_day(iso_day(date)),
             if crate::core::cash::is_cash_asset(asset_id)
                 || transaction_type == TransactionType::Split
             {

@@ -1,10 +1,10 @@
 //! A deposit into an account's cash and a withdrawal from it (CSH-022, CSH-032).
 
 use super::{save_account, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{RecordingOp, Transaction};
 use crate::context::account::error::AccountError;
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 
 impl AccountService {
@@ -19,7 +19,7 @@ impl AccountService {
     pub async fn record_deposit(
         &self,
         account_id: &str,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -40,7 +40,7 @@ impl AccountService {
     pub async fn record_withdrawal(
         &self,
         account_id: &str,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {

@@ -2,8 +2,8 @@
 //! and the sides of a cash transfer.
 
 use super::transaction::{Transaction, TransactionType};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::error::AccountError;
-use jiff::civil::Date;
 use std::result::Result as StdResult;
 
 impl Transaction {
@@ -18,7 +18,7 @@ impl Transaction {
     pub fn new_deposit(
         account_id: String,
         cash_asset_id: String,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
@@ -50,7 +50,7 @@ impl Transaction {
     pub fn new_withdrawal(
         account_id: String,
         cash_asset_id: String,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
@@ -76,7 +76,7 @@ impl Transaction {
     pub fn new_account_fee(
         account_id: String,
         cash_asset_id: String,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
@@ -98,7 +98,7 @@ impl Transaction {
         account_id: String,
         cash_asset_id: String,
         transaction_type: TransactionType,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         exchange_rate: i64,
         note: Option<String>,

@@ -1,5 +1,5 @@
 pub use super::transaction_type::{TransactionType, WriteOffReason};
-use super::CarriedLot;
+use super::{CarriedLot, EntryDate};
 use crate::context::account::error::AccountError;
 use crate::shared::domain::quantity::{
     quantity_text, read_scaled, scaled_text, stored_quantity, FigureTextError, MONEY_DECIMALS,
@@ -184,7 +184,7 @@ impl Transaction {
         account_id: String,
         asset_id: String,
         transaction_type: TransactionType,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -193,7 +193,7 @@ impl Transaction {
         note: Option<String>,
         realized_pnl: Option<i64>,
     ) -> StdResult<Self, AccountError> {
-        Self::validate(
+        let date = Self::validate(
             &transaction_type,
             date,
             quantity,
@@ -245,7 +245,7 @@ impl Transaction {
         account_id: String,
         asset_id: String,
         transaction_type: TransactionType,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -255,7 +255,7 @@ impl Transaction {
         realized_pnl: Option<i64>,
         created_at: String,
     ) -> StdResult<Self, AccountError> {
-        Self::validate(
+        let date = Self::validate(
             &transaction_type,
             date,
             quantity,
@@ -306,7 +306,7 @@ impl Transaction {
     pub fn new_dividend(
         account_id: String,
         paying_asset_id: String,
-        date: Date,
+        date: EntryDate,
         amount_micros: i64,
         exchange_rate: i64,
         note: Option<String>,
@@ -351,11 +351,11 @@ impl Transaction {
     pub fn free_shares(
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
-        Self::validate_date(date)?;
+        let date = Self::validate_date(date)?;
         Self::ensure_quantity(quantity)?;
         Ok(Self {
             id: Uuid::new_v4().to_string(),
@@ -397,7 +397,7 @@ impl Transaction {
         id: String,
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         note: Option<String>,
         created_at: String,
@@ -421,11 +421,11 @@ impl Transaction {
     pub fn split(
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         factor: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
-        Self::validate_date(date)?;
+        let date = Self::validate_date(date)?;
         if factor <= 0 {
             return Err(AccountError::SplitFactorNotPositive);
         }
@@ -474,7 +474,7 @@ impl Transaction {
         id: String,
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         factor: i64,
         note: Option<String>,
         created_at: String,
@@ -497,11 +497,11 @@ impl Transaction {
     pub fn management_fee(
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
-        Self::validate_date(date)?;
+        let date = Self::validate_date(date)?;
         if quantity <= 0 {
             return Err(AccountError::QuantityNotPositive);
         }
@@ -543,7 +543,7 @@ impl Transaction {
         id: String,
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         note: Option<String>,
         created_at: String,
@@ -562,7 +562,7 @@ impl Transaction {
         id: String,
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
     ) -> StdResult<Self, AccountError> {
         let created_at = chrono::Utc::now()
@@ -585,11 +585,11 @@ impl Transaction {
     pub fn interest(
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
-        Self::validate_date(date)?;
+        let date = Self::validate_date(date)?;
         Self::ensure_quantity(quantity)?;
         Ok(Self {
             id: Uuid::new_v4().to_string(),
@@ -629,7 +629,7 @@ impl Transaction {
         id: String,
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         note: Option<String>,
         created_at: String,
@@ -647,12 +647,12 @@ impl Transaction {
     pub fn write_off(
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
     ) -> StdResult<Self, AccountError> {
-        Self::validate_date(date)?;
+        let date = Self::validate_date(date)?;
         Self::ensure_quantity(quantity)?;
         Ok(Self {
             id: Uuid::new_v4().to_string(),
@@ -695,14 +695,14 @@ impl Transaction {
         account_id: String,
         asset_id: String,
         transaction_type: TransactionType,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         total_amount: i64,
         exchange_rate: i64,
         note: Option<String>,
         transfer_id: String,
     ) -> StdResult<Self, AccountError> {
-        Self::validate_date(date)?;
+        let date = Self::validate_date(date)?;
         Self::ensure_quantity(quantity)?;
         if exchange_rate <= 0 {
             return Err(AccountError::ExchangeRateNotPositive);
@@ -750,7 +750,7 @@ impl Transaction {
         account_id: String,
         asset_id: String,
         transaction_type: TransactionType,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         total_amount: i64,
         exchange_rate: i64,
@@ -819,7 +819,7 @@ impl Transaction {
         id: String,
         account_id: String,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -1032,14 +1032,14 @@ impl Transaction {
     /// no formula check here.
     pub(super) fn validate(
         transaction_type: &TransactionType,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
         fees: i64,
         total_amount: i64,
-    ) -> StdResult<(), AccountError> {
-        Self::validate_date(date)?;
+    ) -> StdResult<Date, AccountError> {
+        let date = Self::validate_date(date)?;
 
         // TRX-020 — a dividend's amount and a return of capital's total received, carried
         // here, are money: held to that limit.
@@ -1082,7 +1082,7 @@ impl Transaction {
             return Err(AccountError::TotalAmountNotPositive);
         }
 
-        Ok(())
+        Ok(date)
     }
 
     /// TRX-020 — a figure of money no larger than the largest amount.

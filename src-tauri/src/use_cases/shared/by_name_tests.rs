@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::EntryDate;
 use crate::shared::domain::iso_date::day;
 
 /// A portfolio with one account, `PEA`, in euros, and one asset, `CW8`.
@@ -51,9 +52,12 @@ async fn cli_011_an_account_is_asked_on_the_date_typed_or_today() {
         .account("PEA", Some(day("2024-01-02")), today)
         .await
         .expect("account");
-    assert_eq!((typed.id.as_str(), typed.date), ("a1", day("2024-01-02")));
+    assert_eq!(
+        (typed.id.as_str(), typed.date),
+        ("a1", EntryDate::new(day("2024-01-02"), today))
+    );
     let undated = by_name.account("PEA", None, today).await.expect("account");
-    assert_eq!(undated.date, today);
+    assert_eq!(undated.date, EntryDate::on_the_day(today));
 }
 
 // CLI-011 — a name the lookup refuses is refused for its name, not for a rule.
@@ -82,12 +86,12 @@ async fn cli_011_an_asset_is_asked_in_its_account_on_the_date_typed_or_today() {
         (typed.account.id.as_str(), typed.asset_id.as_str()),
         ("a1", "s1")
     );
-    assert_eq!(typed.account.date, day("2024-01-02"));
+    assert_eq!(typed.account.date, EntryDate::new(day("2024-01-02"), today));
     let undated = by_name
         .holding("PEA", "CW8", None, today)
         .await
         .expect("holding");
-    assert_eq!(undated.account.date, today);
+    assert_eq!(undated.account.date, EntryDate::on_the_day(today));
     let refused = by_name.holding("PEA", "Nothing", None, today).await;
     assert!(matches!(
         refused,

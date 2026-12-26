@@ -1,3 +1,4 @@
+use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountError, AccountService, RecordingOp, RecordingPreview, TradeOp, Transaction,
 };
@@ -5,7 +6,6 @@ use crate::context::asset::AssetServiceContract;
 use crate::use_cases::transaction::shared::{
     ensure_account, ensure_cash_for, ensure_sellable, exchange_rate_for, told, Previewed,
 };
-use jiff::civil::Date;
 use std::sync::Arc;
 
 /// A purchase, a sale or a corrected dividend, checked as it is entered.
@@ -86,7 +86,7 @@ impl TradeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: Option<i64>,
@@ -125,7 +125,7 @@ impl TradeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: Option<i64>,
@@ -198,7 +198,7 @@ impl TradeUseCase {
         previewed: RecordingPreview,
         account_name: String,
         currency: String,
-        date: Date,
+        date: EntryDate,
     ) -> Result<Previewed, AccountError> {
         told(
             &self.account_service,
@@ -206,7 +206,7 @@ impl TradeUseCase {
             previewed,
             account_name,
             currency,
-            date,
+            date.date(),
         )
         .await
     }

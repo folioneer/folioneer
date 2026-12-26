@@ -9,6 +9,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -71,7 +72,7 @@ async fn record(pool: &SqlitePool, name: &str, deposits: u32) {
         accounts
             .record_deposit(
                 &account,
-                day(&format!("2026-03-{nth:02}")),
+                EntryDate::on_the_day(day(&format!("2026-03-{nth:02}"))),
                 1_000_000_000,
                 None,
             )

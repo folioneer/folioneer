@@ -1,11 +1,11 @@
 use super::super::tests::{
     enable_management_fees, make_pool, micro, seed_cash_for_account, setup, SimulatedSaveError,
 };
+use crate::context::account::domain::entered;
 use crate::context::account::{
     Account, AccountError, AccountService, MockAccountRepository, MockHoldingRepository,
     MockTransactionRepository,
 };
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 // FEE-077 — record_management_fee rejects when the account has the mechanism disabled
@@ -18,7 +18,13 @@ async fn fee_077_record_management_fee_rejects_disabled_account() {
         .await
         .unwrap();
     let err = svc
-        .record_management_fee(&account.id, asset_id, day("2026-01-15"), 1_000_000, None)
+        .record_management_fee(
+            &account.id,
+            asset_id,
+            entered("2026-01-15"),
+            1_000_000,
+            None,
+        )
         .await
         .unwrap_err();
     assert!(
@@ -49,7 +55,7 @@ async fn fee_012_record_management_fee_persists_transaction_and_updates_holding(
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -66,7 +72,7 @@ async fn fee_012_record_management_fee_persists_transaction_and_updates_holding(
         .record_management_fee(
             &account.id,
             asset_id.clone(),
-            day("2024-06-30"),
+            entered("2024-06-30"),
             1_000_000,
             None,
         )
@@ -123,7 +129,7 @@ async fn fee_050_management_fee_preserves_cost_basis_and_raises_average_price() 
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -147,7 +153,7 @@ async fn fee_050_management_fee_preserves_cost_basis_and_raises_average_price() 
     svc.record_management_fee(
         &account.id,
         asset_id.clone(),
-        day("2024-06-30"),
+        entered("2024-06-30"),
         1_000_000,
         None,
     )
@@ -209,7 +215,13 @@ async fn fee_021_record_management_fee_rejects_zero_percent() {
         .unwrap();
 
     let err = svc
-        .record_management_fee(&account.id, asset_id.clone(), day("2024-06-30"), 0, None)
+        .record_management_fee(
+            &account.id,
+            asset_id.clone(),
+            entered("2024-06-30"),
+            0,
+            None,
+        )
         .await
         .unwrap_err();
     assert!(
@@ -237,7 +249,7 @@ async fn fee_021_record_management_fee_rejects_above_hundred_percent() {
         .record_management_fee(
             &account.id,
             asset_id.clone(),
-            day("2024-06-30"),
+            entered("2024-06-30"),
             100_000_001,
             None,
         )
@@ -259,7 +271,7 @@ async fn fee_022_record_management_fee_rejects_unknown_account() {
         .record_management_fee(
             "nonexistent-account",
             asset_id.clone(),
-            day("2024-06-30"),
+            entered("2024-06-30"),
             1_000_000,
             None,
         )
@@ -282,11 +294,11 @@ async fn fee_027_record_management_fee_returns_database_error_when_save_fails() 
             let mut acc =
                 Account::new("Test".to_string(), String::new(), "EUR".to_string(), false).unwrap();
             acc.management_fees_enabled = true;
-            acc.record_deposit(day("2024-01-01"), micro(1_000), None)
+            acc.record_deposit(entered("2024-01-01"), micro(1_000), None)
                 .expect("seed deposit");
             acc.buy_holding(
                 "asset-1".to_string(),
-                day("2024-01-01"),
+                entered("2024-01-01"),
                 from_surface(micro(10)),
                 micro(100),
                 micro(1),
@@ -313,7 +325,7 @@ async fn fee_027_record_management_fee_returns_database_error_when_save_fails() 
         .record_management_fee(
             "any-id",
             "asset-1".to_string(),
-            day("2024-06-30"),
+            entered("2024-06-30"),
             1_000_000,
             None,
         )
@@ -347,7 +359,7 @@ async fn fee_027_record_management_fee_rejects_one_off_downstream_oversell() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -360,7 +372,7 @@ async fn fee_027_record_management_fee_rejects_one_off_downstream_oversell() {
     svc.sell_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         from_surface(micro(100)),
         micro(60),
         micro(1),
@@ -377,7 +389,7 @@ async fn fee_027_record_management_fee_rejects_one_off_downstream_oversell() {
         .record_management_fee(
             &account.id,
             asset_id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             10_000_000,
             None,
         )

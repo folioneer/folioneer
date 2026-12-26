@@ -213,7 +213,7 @@ fn cash_row(op: &RecordingOp) -> Option<(TransactionType, Date, i64)> {
         }
         _ => return None,
     };
-    Some((side, *date, *amount))
+    Some((side, date.date(), *amount))
 }
 
 /// IMP-036B — the days between a row and a side within reach of it: the money arrives on the
@@ -261,7 +261,7 @@ fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
             Account::preview_trade(transaction_type, trade.date, trade.quantity, entered).ok()?;
         Some(RecordedKey {
             transaction_type,
-            date: trade.date,
+            date: trade.date.date(),
             asset_id: trade.asset_id.clone(),
             quantity: Some(trade.quantity),
             total_amount,
@@ -279,12 +279,14 @@ fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
     match op {
         RecordingOp::Buy(op) => trade(TransactionType::Purchase, op),
         RecordingOp::Sell(op) => trade(TransactionType::Sell, op),
-        RecordingOp::Deposit { date, amount, .. } => cash(TransactionType::Deposit, *date, *amount),
+        RecordingOp::Deposit { date, amount, .. } => {
+            cash(TransactionType::Deposit, date.date(), *amount)
+        }
         RecordingOp::Withdrawal { date, amount, .. } => {
-            cash(TransactionType::Withdrawal, *date, *amount)
+            cash(TransactionType::Withdrawal, date.date(), *amount)
         }
         RecordingOp::AccountFee { date, amount, .. } => {
-            cash(TransactionType::AccountFee, *date, *amount)
+            cash(TransactionType::AccountFee, date.date(), *amount)
         }
         RecordingOp::Dividend {
             asset_id,
@@ -293,7 +295,7 @@ fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
             ..
         } => Some(RecordedKey {
             transaction_type: TransactionType::Dividend,
-            date: *date,
+            date: date.date(),
             asset_id: asset_id.clone(),
             quantity: None,
             total_amount: *amount,

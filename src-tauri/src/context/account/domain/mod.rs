@@ -47,7 +47,9 @@ pub use return_of_capital::{LoweredLot, ReturnOfCapitalFigures, ReturnOfCapitalT
 pub use share_exchange::*;
 pub use split_mark::*;
 pub use transaction::*;
-pub use transaction_date::date_entered;
+pub use transaction_date::{date_entered, EntryDate};
+#[cfg(test)]
+pub use transaction_date::{entered, entered_the_day_before};
 pub use transfer::*;
 pub use unit_move::UnitMove;
 pub use wrapper::*;

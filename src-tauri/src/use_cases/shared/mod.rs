@@ -9,6 +9,8 @@
 pub mod agents_connected;
 /// What the agent and the command line ask by name, turned into what a use case takes (CLI-011).
 pub mod by_name;
+/// A date typed at the edge, with the day it is entered on (TRX-020).
+pub(crate) mod entered_today;
 /// The cross-account performance aggregation in the reference currency (GPF-012–041), read by
 /// `global_performance` and `profile_overview`.
 pub mod global_performance;

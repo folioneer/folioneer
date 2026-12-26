@@ -370,7 +370,7 @@ impl Account {
     /// directly, call `Transaction::new_deposit` instead of this helper.
     pub(crate) fn record_deposit(
         &mut self,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError> {
@@ -384,7 +384,7 @@ impl Account {
     /// `record_deposit` for the panic-on-invalid-input contract.
     pub(crate) fn record_withdrawal(
         &mut self,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> StdResult<Transaction, AccountError> {
