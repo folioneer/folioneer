@@ -221,10 +221,10 @@ impl DataExportUseCase {
     }
 
     /// EXP-020 / EXP-022 — the accounts and their transactions, then the assets and their
-    /// prices; a transaction whose asset was not read, and a transfer recorded while the
-    /// export reads with a side missing, is left out, so every link the export holds is
-    /// whole. The reads are not one database transaction: the links hold through these
-    /// filters.
+    /// prices; a transaction whose asset was not read, and a transfer recorded or removed
+    /// while the export reads with a side missing, is left out, so every link the export
+    /// holds is whole. The reads are not one database transaction: the links hold through
+    /// these filters.
     async fn read(&self) -> Result<Snapshot, DataExportError> {
         let started = chrono::Utc::now()
             .format("%Y-%m-%dT%H:%M:%S%.6fZ")
@@ -287,7 +287,8 @@ impl DataExportUseCase {
                     .map_err(|e| database(&e, "rates"))?,
             );
         }
-        let transactions = whole_links(transactions, &assets, &started);
+        let left_alone = self.left_alone(&transactions, &started).await?;
+        let transactions = whole_links(transactions, &assets, &left_alone);
         // EXP-022 — only the lots of a removal the export holds.
         let kept: HashSet<&str> = transactions.iter().map(|t| t.id.as_str()).collect();
         let lots: Vec<(String, RemovalLot)> = lots
@@ -304,48 +305,83 @@ impl DataExportUseCase {
             paid_back,
         })
     }
+
+    /// TRF-041 — among the transfers read by one side, those a deleted account left so: that
+    /// side was recorded before the export began reading (`started`), and its account, read once
+    /// more after every other, still holds it. A transfer recorded since fails the first, one
+    /// removed since the second.
+    async fn left_alone(
+        &self,
+        transactions: &[Transaction],
+        started: &str,
+    ) -> Result<HashSet<String>, DataExportError> {
+        let one_sided = one_sided(transactions);
+        let accounts: HashSet<&str> = transactions
+            .iter()
+            .filter(|t| {
+                t.transfer_id
+                    .as_ref()
+                    .is_some_and(|id| one_sided.contains(id))
+            })
+            .map(|t| t.account_id.as_str())
+            .collect();
+        let mut left_alone = HashSet::new();
+        for account_id in accounts {
+            let held = self
+                .account_service
+                .get_all_transactions_for_account(account_id)
+                .await
+                .map_err(|e| {
+                    tracing::error!(target: BACKEND, err = ?e, "data export: an account could not be read again");
+                    DataExportError::DatabaseError
+                })?;
+            left_alone.extend(
+                held.into_iter()
+                    .filter(|transaction| transaction.created_at.as_str() < started)
+                    .filter_map(|transaction| transaction.transfer_id)
+                    .filter(|transfer_id| one_sided.contains(transfer_id)),
+            );
+        }
+        Ok(left_alone)
+    }
 }
 
-/// EXP-022 — the transactions whose links are whole: on the cash or on an asset read, and
-/// a transfer with both its sides — its fee in kind with them — or with the one side its
-/// deleted account left (TRF-041), recorded before the export began reading (`started`);
-/// a side alone that was recorded since is a transfer being written, and is left out. A share
-/// exchange's parts need no filter: they live in one account, written together and read
-/// together by that account's one read (SHX-029).
+/// The transfers `transactions` hold by one side only.
+fn one_sided(transactions: &[Transaction]) -> HashSet<String> {
+    let of = |side: TransactionType| -> HashSet<&String> {
+        transactions
+            .iter()
+            .filter(|transaction| transaction.transaction_type == side)
+            .filter_map(|transaction| transaction.transfer_id.as_ref())
+            .collect()
+    };
+    of(TransactionType::TransferOut)
+        .symmetric_difference(&of(TransactionType::TransferIn))
+        .map(|transfer_id| (*transfer_id).clone())
+        .collect()
+}
+
+/// EXP-022 — the transactions whose links are whole: on the cash or on an asset read, and a
+/// transfer with both its sides — its fee in kind with them — or with the one side its deleted
+/// account left (`left_alone`, TRF-041); any other side alone is a transfer recorded or removed
+/// between two reads, and is left out. A share exchange's parts need no filter: they live in one
+/// account, written together and read together by that account's one read (SHX-029).
 fn whole_links(
     transactions: Vec<Transaction>,
     assets: &[Asset],
-    started: &str,
+    left_alone: &HashSet<String>,
 ) -> Vec<Transaction> {
     let asset_ids: HashSet<&str> = assets.iter().map(|asset| asset.id.as_str()).collect();
-    // Per transfer: its out side, its in side, and whether every part predates the read.
-    let mut sides: HashMap<String, (bool, bool, bool)> = HashMap::new();
-    for transaction in &transactions {
-        if let Some(transfer_id) = &transaction.transfer_id {
-            let side = sides
-                .entry(transfer_id.clone())
-                .or_insert((false, false, true));
-            match transaction.transaction_type {
-                TransactionType::TransferOut => side.0 = true,
-                TransactionType::TransferIn => side.1 = true,
-                _ => {}
-            }
-            side.2 &= transaction.created_at.as_str() < started;
-        }
-    }
+    let one_sided = one_sided(&transactions);
+    let is_whole =
+        |transfer_id: &String| !one_sided.contains(transfer_id) || left_alone.contains(transfer_id);
     transactions
         .into_iter()
         .filter(|transaction| {
             is_cash_asset(&transaction.asset_id)
                 || asset_ids.contains(transaction.asset_id.as_str())
         })
-        .filter(|transaction| {
-            transaction.transfer_id.as_ref().is_none_or(|transfer_id| {
-                sides
-                    .get(transfer_id)
-                    .is_some_and(|&(out, into, before)| (out && into) || before)
-            })
-        })
+        .filter(|transaction| transaction.transfer_id.as_ref().is_none_or(is_whole))
         .collect()
 }
 
