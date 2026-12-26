@@ -4,6 +4,8 @@
 
 use std::collections::HashMap;
 
+use strum::IntoEnumIterator;
+
 use crate::context::account::TransactionType;
 use crate::context::account_import::{
     DateFormat, DecimalMark, Encoding, ImportMapperDraft, MappedColumns, MapperInfo,
@@ -73,14 +75,13 @@ pub fn fills(kind: TransactionType) -> Fills {
         // FRA-051 — a Fraction's fixed rate and fees are typed by no one: left empty.
         exchange_rate: (trade && kind != Fraction)
             || transfer
-            || matches!(kind, OpeningBalance | Dividend | ReturnOfCapital),
+            || kind == OpeningBalance
+            || kind.is_paid_by_an_asset(),
         fees: trade && kind != Fraction,
         total_amount: trade
             || transfer
-            || matches!(
-                kind,
-                OpeningBalance | Deposit | Withdrawal | AccountFee | Dividend | ReturnOfCapital
-            ),
+            || kind.is_paid_by_an_asset()
+            || matches!(kind, OpeningBalance | Deposit | Withdrawal | AccountFee),
         // ROC-050 — a return of capital's is what went beyond cost.
         realized_pnl: kind.realizes_at_its_place() || kind == ShareExchangeCash,
     }
@@ -224,42 +225,40 @@ pub fn account_file_names(accounts: &[(String, String)]) -> HashMap<String, Stri
     names
 }
 
+/// EXP-051 — what an import records for a type an export writes.
+fn imported_as(kind: TransactionType) -> OperationType {
+    use TransactionType::*;
+    match kind {
+        Purchase => OperationType::Purchase,
+        Sell => OperationType::Sale,
+        Dividend => OperationType::Dividend,
+        Deposit => OperationType::Deposit,
+        Withdrawal => OperationType::Withdrawal,
+        AccountFee => OperationType::AccountFee,
+        // FRA-051 — a Fraction is left out of an import too.
+        OpeningBalance
+        | FreeShares
+        | ManagementFee
+        | Split
+        | Interest
+        | WriteOff
+        | TransferOut
+        | TransferIn
+        | ShareExchangeGiven
+        | ShareExchangeReceived
+        | ShareExchangeCash
+        | Fraction
+        | ReturnOfCapital => OperationType::NotImported,
+    }
+}
+
 /// EXP-051 — the import mapper that reads the per-account files of the export of `date`.
 pub fn import_mapper_file(date: &str) -> serde_json::Result<Vec<u8>> {
     let column = |name: &str| Some(name.to_string());
-    let imported = [
-        ("Purchase", OperationType::Purchase),
-        ("Sell", OperationType::Sale),
-        ("Dividend", OperationType::Dividend),
-        ("Deposit", OperationType::Deposit),
-        ("Withdrawal", OperationType::Withdrawal),
-        ("AccountFee", OperationType::AccountFee),
-    ];
-    let left_out = [
-        "OpeningBalance",
-        "FreeShares",
-        "ManagementFee",
-        "Split",
-        "Interest",
-        "WriteOff",
-        "TransferOut",
-        "TransferIn",
-        "ShareExchangeGiven",
-        "ShareExchangeReceived",
-        "ShareExchangeCash",
-        // FRA-051 — a Fraction is left out of an import (EXP-051).
-        "Fraction",
-    ];
-    let operation_types = imported
-        .into_iter()
-        .chain(
-            left_out
-                .into_iter()
-                .map(|label| (label, OperationType::NotImported)),
-        )
-        .map(|(label, transaction_type)| OperationLabel {
-            label: label.to_string(),
-            transaction_type,
+    let operation_types = TransactionType::iter()
+        .map(|kind| OperationLabel {
+            label: kind.to_string(),
+            transaction_type: imported_as(kind),
         })
         .collect();
     let draft = ImportMapperDraft {
@@ -436,29 +435,30 @@ mod tests {
             .expect("valid");
         assert_eq!(mapper.info.provider, "Folioneer export 2026-11-07");
         assert!(mapper.asset_matches.is_empty());
-        assert_eq!(mapper.operation_types.len(), 18);
-        // EXP-051 — neither a share exchange's three types nor a Fraction is imported.
-        for kind in [
-            "ShareExchangeGiven",
-            "ShareExchangeReceived",
-            "ShareExchangeCash",
-            "Fraction",
-        ] {
-            let mapped = mapper
-                .operation_types
-                .iter()
-                .find(|label| label.label == kind)
-                .unwrap_or_else(|| panic!("{kind} in the mapper"));
-            assert_eq!(
-                mapped.transaction_type,
-                OperationType::NotImported,
-                "{kind}"
-            );
-        }
-        // EXP-051 — an Account Fee is.
-        assert!(mapper.operation_types.contains(&OperationLabel {
-            label: "AccountFee".to_string(),
-            transaction_type: OperationType::AccountFee,
-        }));
+        // EXP-051 — every type an export writes has its label, once; what no import records, a
+        // return of capital (#1439) among it, is left out by name.
+        let labels: Vec<&str> = mapper
+            .operation_types
+            .iter()
+            .map(|label| label.label.as_str())
+            .collect();
+        assert_eq!(labels, TransactionType::names());
+        let imported: Vec<(&str, OperationType)> = mapper
+            .operation_types
+            .iter()
+            .map(|label| (label.label.as_str(), label.transaction_type))
+            .filter(|(_, recorded)| *recorded != OperationType::NotImported)
+            .collect();
+        assert_eq!(
+            imported,
+            [
+                ("Purchase", OperationType::Purchase),
+                ("Sell", OperationType::Sale),
+                ("Deposit", OperationType::Deposit),
+                ("Withdrawal", OperationType::Withdrawal),
+                ("Dividend", OperationType::Dividend),
+                ("AccountFee", OperationType::AccountFee),
+            ]
+        );
     }
 }
