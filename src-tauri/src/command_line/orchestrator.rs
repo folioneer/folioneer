@@ -9,16 +9,14 @@ use serde::Serialize;
 use crate::context::account::{accounts_by_name, AccountService, Transaction, TransactionType};
 use crate::context::asset::{
     add_asset_by_name, assets_by_name, record_price_named, Asset, AssetClass, AssetError,
-    AssetKind, AssetPrice, AssetServiceContract, NamedAsset, NamedPriceError, PriceAt,
+    AssetKind, AssetPrice, AssetServiceContract, NamedAsset, PriceAt,
 };
 use crate::core::BACKEND;
 
 use crate::use_cases::shared::by_name::{ByName, PortfolioNames};
 use crate::use_cases::transaction::cash::{record_cash, Cash, CashAmount, CashUseCase};
 use crate::use_cases::transaction::income::{record_named_dividend, DividendAmount, IncomeUseCase};
-use crate::use_cases::transaction::shared::{
-    code_of, refusal_from_asset, refusal_from_lookup, Recorded, Refusal,
-};
+use crate::use_cases::transaction::shared::{code_of, refusal_from_asset, Recorded, Refusal};
 use crate::use_cases::transaction::trade::{record_named_trade, TradeAsked, TradeUseCase};
 
 use super::args::Listed;
@@ -186,10 +184,7 @@ impl CommandRunner {
                 asset_reference: recorded.asset_reference,
                 currency: recorded.currency,
             },
-            Err(NamedPriceError::Name(error)) => {
-                Outcome::Refused(refusal_from_lookup(&error.into()))
-            }
-            Err(NamedPriceError::Asset(error)) => Outcome::Refused(refusal_from_asset(&error)),
+            Err(error) => Outcome::Refused(refusal_from_asset(&error)),
         }
     }
 

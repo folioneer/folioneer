@@ -70,6 +70,10 @@ pub fn refusal_from_lookup(error: &NameLookupError) -> Refusal {
 /// CLI-021 — a price's rejection keeps its code; the sentence is the command line's.
 pub fn refusal_from_asset(error: &AssetError) -> Refusal {
     let message = match error {
+        // CLI-011 — a name the asset was not found by reads as every recording's.
+        AssetError::NameNotFound { .. } | AssetError::NameAmbiguous { .. } => {
+            return refusal_from_lookup(&NameLookupError::of_asset(error))
+        }
         AssetError::NotPositive => "the price must be above zero".to_string(),
         AssetError::PriceOutOfRange => "the price is above a trillion".to_string(),
         AssetError::InvalidDateFormat { .. } => "the date is not a valid date".to_string(),
@@ -83,6 +87,15 @@ pub fn refusal_from_asset(error: &AssetError) -> Refusal {
     Refusal {
         code: code_of(error),
         message,
+    }
+}
+
+/// AGT-071 — why an asset, or its prices, were not read: a price's sentences, but a portfolio
+/// that was to be read alone.
+pub fn refusal_from_asset_read(error: &AssetError) -> Refusal {
+    match error {
+        AssetError::DatabaseError => refusal_from_lookup(&NameLookupError::DatabaseError),
+        other => refusal_from_asset(other),
     }
 }
 

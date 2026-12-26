@@ -72,7 +72,7 @@ impl AgentTools {
         if tool == "record_price" {
             let previewed = preview_price_named(&*self.asset_service, price_of(inner)?, today())
                 .await
-                .map_err(Refusal::from)?;
+                .map_err(super::prices::refusal_of_a_price)?;
             return as_json(&serde_json::json!({
                 "status": "previewed",
                 "price": previewed.price.price,

@@ -2,7 +2,7 @@
 //! name finds them so.
 
 use crate::context::account::{Account, AccountService};
-use crate::context::asset::{asset_named, AssetLookupError, AssetNameError, AssetServiceContract};
+use crate::context::asset::{asset_named, AssetError, AssetServiceContract};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::name::same_name;
 
@@ -39,20 +39,21 @@ pub enum NameLookupError {
     DatabaseError,
 }
 
-impl From<AssetNameError> for NameLookupError {
-    fn from(error: AssetNameError) -> Self {
+impl NameLookupError {
+    /// CLI-011 — why `asset_named` found no one asset. It refuses by the name alone; any other
+    /// rejection is told in the log and read as a portfolio that cannot be read.
+    pub fn of_asset(error: &AssetError) -> Self {
         match error {
-            AssetNameError::NotFound { typed } => Self::AssetNotFound { typed },
-            AssetNameError::Ambiguous { typed } => Self::AssetAmbiguous { typed },
-        }
-    }
-}
-
-impl From<AssetLookupError> for NameLookupError {
-    fn from(error: AssetLookupError) -> Self {
-        match error {
-            AssetLookupError::Name(error) => error.into(),
-            AssetLookupError::Unreadable => Self::DatabaseError,
+            AssetError::NameNotFound { typed } => Self::AssetNotFound {
+                typed: typed.clone(),
+            },
+            AssetError::NameAmbiguous { typed } => Self::AssetAmbiguous {
+                typed: typed.clone(),
+            },
+            other => {
+                tracing::error!(target: BACKEND, err = ?other, "an asset lookup refused by no name");
+                Self::DatabaseError
+            }
         }
     }
 }
@@ -108,7 +109,7 @@ pub async fn find_by_name(
         NameLookupError::DatabaseError
     })?;
     let account = match_account(&accounts, account)?;
-    let asset = asset_named(&assets, asset)?;
+    let asset = asset_named(&assets, asset).map_err(|error| NameLookupError::of_asset(&error))?;
     Ok(NamedTarget {
         account_id: account.id.clone(),
         account_name: account.name.clone(),
