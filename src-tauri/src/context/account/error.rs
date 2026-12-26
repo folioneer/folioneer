@@ -85,6 +85,10 @@ pub enum AccountError {
     /// first held its asset.
     #[error("A dividend of this asset would be dated before the asset was first held")]
     DividendBeforeHolding,
+    /// FSD-011 / FSD-040 — free shares are dated where nothing of their asset was held just
+    /// before them.
+    #[error("The asset was not held just before these free shares")]
+    FreeSharesNotHeld,
     /// ROC-011 / ROC-031 — a return of capital is dated, or would be left dated, before the
     /// account first held its asset.
     #[error("A return of capital of this asset would be dated before the asset was first held")]

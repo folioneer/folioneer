@@ -29,6 +29,8 @@ mod cash;
 mod cost_basis_method;
 /// A dividend: applied, held on its date or before it, its total (DIV).
 mod dividend;
+/// Free shares in an account (FSD).
+mod free_shares;
 /// What an account already held, entered as an opening balance (TRX-042 to TRX-066).
 mod opening_balance;
 /// What a management fee takes from a holding, and what an interest adds to it (FEE, INT).
@@ -961,22 +963,15 @@ impl Account {
         let tx_type = updated_tx.transaction_type;
         let asset_id = updated_tx.asset_id.clone();
 
-        // SEL-030 / WOF-030 — a sale or a write-off is refused as its recording is, against
-        // what was held just before it in the replay order, itself left out.
+        // SEL-030 / WOF-030 — a sale or a write-off is refused as its recording is.
         if matches!(
             tx_type,
             TransactionType::Sell | TransactionType::Fraction | TransactionType::WriteOff
         ) {
-            let before: Vec<Transaction> = self
-                .transactions
-                .iter()
-                .filter(|t| {
-                    t.id != tx_id && t.asset_id == asset_id && t.replay_order(&updated_tx).is_lt()
-                })
-                .cloned()
-                .collect();
-            let held = Self::quantity_held_as_of(&before, &asset_id, updated_tx.date);
-            Self::ensure_held(held, updated_tx.quantity)?;
+            Self::ensure_held(self.held_just_before(&updated_tx), updated_tx.quantity)?;
+        }
+        if tx_type == TransactionType::FreeShares {
+            self.ensure_free_shares_held(&updated_tx)?; // FSD-040
         }
 
         // DIV-040 — the dividend being corrected is judged on its new date, whatever its
@@ -1202,35 +1197,6 @@ impl Account {
             self.back_to(mark);
         }
         recorded
-    }
-
-    /// Aggregate-root method: applies a pre-built FreeShares transaction to this
-    /// account (FSD-022). The transaction must have been built via
-    /// `Transaction::free_shares`. Pushes to history, recomputes the distributing
-    /// asset's holding (quantity rises at zero cost — the average price dilutes,
-    /// FSD-023), and queues the changes. The Cash Holding is never touched
-    /// (FSD-022d — a distribution has no cash leg).
-    pub fn apply_free_shares(&mut self, tx: Transaction) -> Result<Transaction> {
-        self.transactions.push(tx.clone());
-        let pair_txs: Vec<&Transaction> = self
-            .transactions
-            .iter()
-            .filter(|t| t.asset_id == tx.asset_id)
-            .collect();
-        let (holding, _) = match self.recalculate_holding(&tx.asset_id, &pair_txs) {
-            Ok(result) => result,
-            Err(e) => {
-                self.transactions.pop();
-                return Err(e);
-            }
-        };
-
-        self.pending_changes
-            .push(AccountChange::TransactionInserted(tx.clone()));
-        self.pending_changes
-            .push(AccountChange::HoldingUpserted(holding.clone()));
-        self.upsert_holding_in_memory(holding);
-        Ok(tx)
     }
 
     /// SEL-012 / SEL-021 / WOF-010 — what takes units out needs a position held then, and

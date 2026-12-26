@@ -409,6 +409,7 @@ describe("transactionMutationErrorToI18n", () => {
     "ClosedPosition",
     "CascadingOversell",
     "DividendBeforeHolding",
+    "FreeSharesNotHeld",
     "ReturnOfCapitalBeforeHolding",
     "TransactionNotFound",
     "AccountNotFound",

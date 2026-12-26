@@ -43,6 +43,8 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
     case "CascadingOversell":
     // DIV-045 — a change that would leave a dividend before its asset was first held.
     case "DividendBeforeHolding":
+    // FSD-040 — free shares moved to where their asset was not held.
+    case "FreeSharesNotHeld":
     // ROC-031 — or a return of capital.
     case "ReturnOfCapitalBeforeHolding":
     case "TransactionNotFound":

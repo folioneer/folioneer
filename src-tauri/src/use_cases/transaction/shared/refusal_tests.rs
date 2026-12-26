@@ -30,6 +30,11 @@ fn cli_021_recording_rejections_keep_their_code() {
             "this would date a dividend before the asset was first held",
         ),
         (
+            AccountError::FreeSharesNotHeld,
+            "FreeSharesNotHeld",
+            "nothing of this asset was held just before that date",
+        ),
+        (
             AccountError::ReturnOfCapitalBeforeHolding,
             "ReturnOfCapitalBeforeHolding",
             "this would date a return of capital before the asset was first held",

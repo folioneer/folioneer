@@ -97,15 +97,12 @@ fn wof_020_a_write_off_leaves_at_its_cost_without_cash() {
 #[test]
 fn wof_021_a_write_off_of_a_zero_cost_holding_realizes_nothing() {
     let mut acc = funded();
-    acc.apply_free_shares(
-        Transaction::free_shares(
-            acc.id.clone(),
-            COIN.into(),
-            entered("2024-01-02"),
-            from_surface(micro(5)),
-            None,
-        )
-        .unwrap(),
+    acc.open_holding(
+        COIN.to_string(),
+        entered("2024-01-02"),
+        from_surface(micro(5)),
+        0,
+        micro(1),
     )
     .unwrap();
     let tx = write_off(&mut acc, "2024-03-01", micro(1), WriteOffReason::Dust).unwrap();
