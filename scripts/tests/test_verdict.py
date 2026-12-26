@@ -6,15 +6,26 @@ import subprocess
 import tempfile
 import time
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "verdict.sh"
+REPOSITORY = SCRIPT.parents[1]
 
 
-def verdict(*command: str) -> tuple[int, str, str]:
+@contextmanager
+def scratch(within: Path | None = None):
+    """A temporary folder that is its own repository: verdict.sh logs at the root of the
+    one it runs in, which would be this one when the temporary folder is inside it."""
+    with tempfile.TemporaryDirectory(dir=within) as folder:
+        subprocess.run(["git", "init", "--quiet", folder], check=True)
+        yield folder
+
+
+def verdict(*command: str, within: Path | None = None) -> tuple[int, str, str]:
     """Run verdict.sh in a scratch folder; return its exit code, what it printed and
     the log it kept."""
-    with tempfile.TemporaryDirectory() as folder:
+    with scratch(within) as folder:
         result = subprocess.run(
             ["bash", str(SCRIPT), "suite", *command],
             cwd=folder,
@@ -34,6 +45,13 @@ class Verdict(unittest.TestCase):
         self.assertRegex(printed, r"^✅ suite: passed in \d+s — log: tmp/suite\.log")
         self.assertEqual(log, "building\ndone\n")
 
+    # #1446 — a temporary folder inside this repository keeps its log to itself.
+    def test_1446_a_folder_inside_the_repository_keeps_its_own_log(self):
+        inside = REPOSITORY / "tmp"
+        inside.mkdir(exist_ok=True)
+        code, _, log = verdict("echo", "building", within=inside)
+        self.assertEqual((code, log), (0, "building\n"))
+
     # FLOW-001 — the case that was missed three times: every test reported as passing,
     # and an exit code that says otherwise. The exit code is the verdict.
     def test_output_that_reads_as_a_success_does_not_hide_a_failing_exit_code(self):
@@ -49,7 +67,7 @@ class Verdict(unittest.TestCase):
 
     # The end of the log follows a failure, as many lines as asked.
     def test_a_failure_shows_the_end_of_the_log(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with scratch() as folder:
             result = subprocess.run(
                 ["bash", str(SCRIPT), "suite", "sh", "-c", "seq 1 50; exit 1"],
                 cwd=folder,
@@ -62,7 +80,7 @@ class Verdict(unittest.TestCase):
     # #1312 — an interrupted run answers its signal's code, and says so.
     def test_1312_an_interrupted_run_answers_its_signal(self):
         for sent, code in ((signal.SIGINT, 130), (signal.SIGTERM, 143)):
-            with tempfile.TemporaryDirectory() as folder:
+            with scratch() as folder:
                 # A file says the command runs: verdict.sh keeps its output.
                 process = subprocess.Popen(
                     ["bash", str(SCRIPT), "suite", "sh", "-c", "touch up; exec sleep 30"],
@@ -84,7 +102,7 @@ class Verdict(unittest.TestCase):
 
     # A second run replaces the log; nothing of the first is left in it.
     def test_a_second_run_replaces_the_log(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with scratch() as folder:
             for word in ("first", "second"):
                 subprocess.run(
                     ["bash", str(SCRIPT), "suite", "echo", word],
@@ -99,7 +117,7 @@ class Verdict(unittest.TestCase):
     # A name that would leave tmp/ is refused before anything runs.
     def test_a_name_that_would_leave_the_log_folder_is_refused(self):
         for name in ("../x", "a/b", "..", ""):
-            with tempfile.TemporaryDirectory() as folder:
+            with scratch() as folder:
                 result = subprocess.run(
                     ["bash", str(SCRIPT), name, "touch", "ran"],
                     cwd=folder,
