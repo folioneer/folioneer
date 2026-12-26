@@ -3400,8 +3400,12 @@ export type BackupError =
  */
 { code: "CopyGone" } | 
 /**
- * BAK-023 — the portfolio in place could not be put aside, or this computer has no room to
- * read what would replace it.
+ * BAK-034 — this computer has no room to copy what is restored apart, or to bring it up to
+ * date there.
+ */
+{ code: "NotCopied" } | 
+/**
+ * BAK-023 — the portfolio in place could not be put aside.
  */
 { code: "NotPutAside" } | 
 /**

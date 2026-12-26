@@ -28,23 +28,27 @@ export function useTooRecentStart() {
 
   useEffect(() => {
     let cancelled = false;
-    const unreadable = () => {
+    const unreadable = (message: I18nMessage) => {
       if (cancelled) return;
       setOffered(null);
-      setError({ key: "settings.backup.failed.copies_unreadable" });
+      setError(message);
     };
+    const copiesUnreadable: I18nMessage = { key: "settings.backup.failed.copies_unreadable" };
     getOfferedCopy()
       .then((result) => {
         if (result.status === "error") {
           logger.error("[BlockedStart] the copies are unreadable", { code: result.error.code });
-          unreadable();
+          // BAK-034 — this computer has no room to read them: nothing is wrong with them.
+          unreadable(
+            result.error.code === "NotCopied" ? backupErrorToI18n(result.error) : copiesUnreadable,
+          );
         } else if (!cancelled) {
           setOffered(result.data);
         }
       })
       .catch((thrown) => {
         logger.error("[BlockedStart] reading the copies threw", { error: thrown });
-        unreadable();
+        unreadable(copiesUnreadable);
       });
     return () => {
       cancelled = true;

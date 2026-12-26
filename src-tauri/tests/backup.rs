@@ -451,14 +451,27 @@ async fn bak_s6_nothing_is_replaced_before_it_is_put_aside() {
 
     assert_eq!(ana.restore(&file).await, Err(BackupError::NotPutAside));
 
-    // No room even to read the backup apart: it is not the backup that is refused.
-    std::fs::remove_file(ana.folder.path().join("put-aside")).expect("freed");
-    std::fs::remove_dir_all(ana.folder.path().join("restoring")).expect("removed");
-    std::fs::write(ana.folder.path().join("restoring"), "").expect("file");
-    let compared = ana.backup.compare(&from(&file)).await;
-    assert_eq!(compared.map(|_| ()), Err(BackupError::NotPutAside));
-
     assert_eq!(ana.content().await, before);
+}
+
+// BAK-S18 (BAK-034) — no room even to read the backup apart: it is told so, on its summary as
+// on its restore, and nothing changes.
+#[tokio::test]
+async fn bak_s18_a_backup_that_cannot_be_copied_apart_is_told_so() {
+    let other = computer().await;
+    other.add_account("Other", 1).await;
+    let (_key, file) = other.save().await;
+    let ines = computer().await;
+    ines.add_account("PEA", 2).await;
+    let before = ines.content().await;
+    // A file where the folder goes: no copy can be written there.
+    std::fs::write(ines.folder.path().join("restoring"), "").expect("file");
+
+    let compared = ines.backup.compare(&from(&file)).await;
+    assert_eq!(compared.map(|_| ()), Err(BackupError::NotCopied));
+    assert_eq!(ines.restore(&file).await, Err(BackupError::NotCopied));
+
+    assert_eq!(ines.content().await, before);
 }
 
 // BAK-S7 — on a new computer the whole portfolio is there, every profile included; nothing

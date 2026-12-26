@@ -36,6 +36,7 @@ describe("the backup's presenter (BAK, #508)", () => {
     ["WriteFailed", "write_failed"],
     ["Unreadable", "unreadable"],
     ["CopyGone", "copy_gone"],
+    ["NotCopied", "not_copied"],
     ["NotPutAside", "not_put_aside"],
     ["NotReplaced", "not_replaced"],
     ["DatabaseError", "database_error"],

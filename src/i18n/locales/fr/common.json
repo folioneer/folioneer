@@ -416,6 +416,7 @@
         "newer_version": "Rien n'a changé : cette sauvegarde vient de Folioneer {{version}}, plus récent que le vôtre. Mettez Folioneer à jour, puis restaurez-la.",
         "newer_version_unknown": "Rien n'a changé : cette sauvegarde vient d'un Folioneer plus récent que le vôtre. Mettez Folioneer à jour, puis restaurez-la.",
         "copy_gone": "Rien n'a changé : cette copie n'est plus sur cet ordinateur.",
+        "not_copied": "Rien n'a changé : la sauvegarde n'a pas pu être copiée sur cet ordinateur. Vérifiez la place libre sur le disque.",
         "not_put_aside": "Rien n'a changé : le portefeuille en place n'a pas pu être mis de côté. Vérifiez la place libre sur le disque.",
         "not_replaced": "Rien n'a changé : la restauration n'a pas pu se faire.",
         "database_error": "Rien n'a changé : le portefeuille en place n'a pas pu être lu.",

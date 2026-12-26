@@ -416,6 +416,7 @@
         "newer_version": "Nothing changed: this backup comes from Folioneer {{version}}, newer than yours. Update Folioneer, then restore it.",
         "newer_version_unknown": "Nothing changed: this backup comes from a newer Folioneer than yours. Update Folioneer, then restore it.",
         "copy_gone": "Nothing changed: this copy is no longer on this computer.",
+        "not_copied": "Nothing changed: the backup could not be copied to this computer. Check the free space on the disk.",
         "not_put_aside": "Nothing changed: the portfolio in place could not be put aside. Check the free space on the disk.",
         "not_replaced": "Nothing changed: the restore could not be done.",
         "database_error": "Nothing changed: the portfolio in place could not be read.",

@@ -23,6 +23,8 @@ export function backupErrorToI18n(error: BackupError): I18nMessage {
         : { key: "settings.backup.failed.newer_version", vars: { version: error.version } };
     case "CopyGone":
       return { key: "settings.backup.failed.copy_gone" };
+    case "NotCopied":
+      return { key: "settings.backup.failed.not_copied" };
     case "NotPutAside":
       return { key: "settings.backup.failed.not_put_aside" };
     case "NotReplaced":

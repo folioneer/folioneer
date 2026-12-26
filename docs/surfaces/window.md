@@ -316,7 +316,7 @@ No E2E screenshot yet: an AI agent's connection, its session and its request dia
 - Mocks: #508 `508/` (the backup: saved, the copies kept, the comparison before a restore,
   restored, refused, in the demo), #506 `506/` (Explore the demo, under the export), #509
   `509/` (the export: done, failed).
-- Rules: BAK-010 to BAK-013, BAK-020 to BAK-023, BAK-027, BAK-030; DEM-011, DEM-016, DEM-022.
+- Rules: BAK-010 to BAK-013, BAK-020 to BAK-023, BAK-027, BAK-030, BAK-034; DEM-011, DEM-016, DEM-022.
 
 ## first-steps
 

@@ -416,6 +416,7 @@
         "newer_version": "Nichts wurde geändert: Diese Sicherung stammt von Folioneer {{version}}, neuer als Ihres. Aktualisieren Sie Folioneer und stellen Sie sie dann wieder her.",
         "newer_version_unknown": "Nichts wurde geändert: Diese Sicherung stammt von einem neueren Folioneer als Ihrem. Aktualisieren Sie Folioneer und stellen Sie sie dann wieder her.",
         "copy_gone": "Nichts wurde geändert: Diese Kopie ist nicht mehr auf diesem Computer.",
+        "not_copied": "Nichts wurde geändert: Die Sicherung konnte nicht auf diesen Computer kopiert werden. Prüfen Sie den freien Speicherplatz.",
         "not_put_aside": "Nichts wurde geändert: Das aktuelle Portfolio konnte nicht beiseitegelegt werden. Prüfen Sie den freien Speicherplatz.",
         "not_replaced": "Nichts wurde geändert: Die Wiederherstellung war nicht möglich.",
         "database_error": "Nichts wurde geändert: Das aktuelle Portfolio konnte nicht gelesen werden.",

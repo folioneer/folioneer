@@ -18,6 +18,7 @@ fn each_variant_emits_a_code() {
             json!({ "code": "NewerVersion", "version": "0.31.0" }),
         ),
         (BackupError::CopyGone, json!({ "code": "CopyGone" })),
+        (BackupError::NotCopied, json!({ "code": "NotCopied" })),
         (BackupError::NotPutAside, json!({ "code": "NotPutAside" })),
         (BackupError::NotReplaced, json!({ "code": "NotReplaced" })),
         (
