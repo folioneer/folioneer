@@ -267,6 +267,23 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
     expect(mockRecordAssetPrice).toHaveBeenCalledWith("asset-equity-1", TODAY, 75);
   });
 
+  // MKT-062 — a price the core refuses leaves a warning in the log.
+  it("warns in the log when the price is refused (MKT-062)", async () => {
+    const refusal = { code: "DateInFuture" };
+    const warn = vi.spyOn(logger, "warn");
+    mockRecordSplit.mockResolvedValue({ status: "ok", data: {} });
+    mockRecordAssetPrice.mockResolvedValue({ status: "error", error: refusal });
+    const { result } = renderHook(() => useSplitTransaction(BASE_PROPS));
+    await waitFor(() => expect(result.current.priceInput).toBe("75.000"));
+    expect(result.current.recordPrice).toBe(true);
+
+    await act(async () => result.current.handleSubmit(fakeSubmit));
+
+    expect(warn).toHaveBeenCalledWith("Failed to record post-split asset price", {
+      error: refusal,
+    });
+  });
+
   it("keeps the success flow when the post-split price record rejects (best-effort)", async () => {
     mockRecordSplit.mockResolvedValue({ status: "ok", data: {} });
     mockRecordAssetPrice.mockRejectedValue(new Error("price write failed"));

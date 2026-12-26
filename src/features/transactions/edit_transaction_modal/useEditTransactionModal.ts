@@ -10,6 +10,7 @@ import {
   microToFormatted,
   quantityToFieldDecimal,
 } from "@/lib/microUnits";
+import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
@@ -209,17 +210,14 @@ export function useEditTransactionModal({
       // MKT-055/061 — record price separately when opt-in is on and price is non-zero (best-effort)
       const recordedPrice = preview?.unit_price ?? entered.priceMicro;
       if (recordPrice && recordedPrice > 0) {
-        transactionGateway
-          .recordAssetPrice(
+        whenRefused(
+          transactionGateway.recordAssetPrice(
             transaction.asset_id,
             formData.date,
             parseFloat(microToExactDecimal(recordedPrice)),
-          )
-          .catch((e) =>
-            logger.warn("Failed to record asset price after correction", {
-              error: e,
-            }),
-          );
+          ),
+          (error) => logger.warn("Failed to record asset price after correction", { error }),
+        );
       }
 
       showSnackbar(t("transaction.success_updated"), "success");

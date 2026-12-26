@@ -5,6 +5,7 @@ import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationD
 import { logger } from "@/lib/logger";
 import { microToExactDecimal, microToFormatted } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
+import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
@@ -134,13 +135,14 @@ export function useAddTransaction({
       // MKT-055/061 — record price separately when auto-record is on and price is non-zero (best-effort)
       const unitPrice = check.preview?.unit_price ?? 0;
       if (recordPrice && unitPrice > 0) {
-        transactionGateway
-          .recordAssetPrice(
+        whenRefused(
+          transactionGateway.recordAssetPrice(
             formData.assetId,
             formData.date,
             parseFloat(microToExactDecimal(unitPrice)),
-          )
-          .catch((e) => logger.warn("Failed to record asset price after buy", { error: e }));
+          ),
+          (error) => logger.warn("Failed to record asset price after buy", { error }),
+        );
       }
 
       setLastOperationDate(formData.accountId, formData.date);

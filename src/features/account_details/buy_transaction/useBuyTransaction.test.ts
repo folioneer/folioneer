@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransactionDraft } from "@/bindings";
+import { logger } from "@/lib/logger";
 import { setDisplayLocale } from "@/lib/microUnits";
 import { useBuyTransaction } from "./useBuyTransaction";
 
@@ -170,6 +171,31 @@ describe("useBuyTransaction", () => {
     });
 
     expect(mockRecordAssetPrice).toHaveBeenCalledWith("asset-1", "2024-06-01", 100);
+  });
+
+  // MKT-062 — a price the core refuses leaves a warning in the log.
+  it("warns in the log when the price is refused (MKT-062)", async () => {
+    const refusal = { code: "DateInFuture" };
+    const warn = vi.spyOn(logger, "warn");
+    localStorage.setItem(AUTO_RECORD_PRICE_KEY, "true");
+    mockBuyHolding.mockResolvedValue({ data: { id: "tx-1" }, error: null });
+    mockRecordAssetPrice.mockResolvedValue({ status: "error", error: refusal });
+
+    const { result } = renderHook(() => useBuyTransaction(BASE_PROPS));
+
+    await act(async () => {
+      result.current.handleChange("date", "2024-06-01");
+      result.current.handleChange("quantity", "1");
+      result.current.handleChange("unitPrice", "100");
+      result.current.handleChange("exchangeRate", "1");
+      result.current.handleChange("fees", "0");
+    });
+
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+
+    expect(warn).toHaveBeenCalledWith("Failed to record asset price after buy", { error: refusal });
   });
 
   // TRX-060 — the mode defaults to unit-price entry and sends total_amount: null

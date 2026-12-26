@@ -15,6 +15,7 @@ import {
   microToFieldDecimal,
   microToFormatted,
 } from "@/lib/microUnits";
+import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
@@ -187,17 +188,14 @@ export function useSellTransaction({
 
         // MKT-055/061 — record price separately when auto-record is on and price is non-zero (best-effort)
         if (recordPrice && preview.unit_price > 0) {
-          accountDetailsGateway
-            .recordAssetPrice(
+          whenRefused(
+            accountDetailsGateway.recordAssetPrice(
               formData.assetId,
               formData.date,
               parseFloat(microToExactDecimal(preview.unit_price)),
-            )
-            .catch((e) =>
-              logger.warn("Failed to record asset price after sell", {
-                error: e,
-              }),
-            );
+            ),
+            (error) => logger.warn("Failed to record asset price after sell", { error }),
+          );
         }
 
         setLastOperationDate(formData.accountId, formData.date);
