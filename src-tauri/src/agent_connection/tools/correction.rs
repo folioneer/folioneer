@@ -6,7 +6,8 @@ use serde_json::Value;
 use crate::context::account::WriteOffReason;
 use crate::use_cases::transaction::correction::{agent_recording, Change};
 
-use super::{change_of, text, write_off_reason, AgentTools, Refusal};
+use super::owner_requests::change_of;
+use super::{text, write_off_reason, AgentTools, Refusal};
 
 /// A correction of a transaction an AI agent recorded, which gives something to change.
 pub(super) struct CorrectionAsked {

@@ -20,9 +20,9 @@ use crate::use_cases::transaction::transfer::{
     MOST_DAYS_APART, RATE_TOLERANCE_PERCENT,
 };
 
+use super::owner_requests::shown;
 use super::{
-    as_json, figure, portfolio_unreadable, session_limit_reached, shown, AgentTools, Granted,
-    Refusal,
+    as_json, figure, portfolio_unreadable, session_limit_reached, AgentTools, Granted, Refusal,
 };
 use crate::agent_connection::requests::{
     CashTransferShown, ReplacedShown, ReplacedWith, ReplacementAnswer, TransferShown,
