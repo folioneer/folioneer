@@ -1151,6 +1151,44 @@ async fn fra_025a_a_fraction_alone_is_previewed_and_writes_nothing() {
     );
 }
 
+// FRA-025A (#1198) — an account that never moved cash: the preview gives its figures and creates
+// no cash asset.
+#[tokio::test]
+async fn fra_025a_a_preview_before_any_cash_creates_no_cash_asset() {
+    let ctx = build_ctx().await;
+    let a = asset(&ctx, "AAA").await;
+    let account = ctx
+        .account_service
+        .create("PEA".to_string(), String::new(), "EUR".to_string(), false)
+        .await
+        .expect("account")
+        .id;
+    ctx.trade
+        .open_holding(
+            &account,
+            a.clone(),
+            day("2024-01-15"),
+            units(10),
+            micro(500),
+            None,
+        )
+        .await
+        .expect("opened");
+
+    let preview = ctx
+        .fractions
+        .preview_fraction(&account, entry(&a, "2024-06-18", half(), micro(30)))
+        .await
+        .expect("previewed");
+
+    assert_eq!(preview.cash, micro(30));
+    assert_eq!(preview.cost, micro(25));
+    assert_eq!(preview.realized_pnl, micro(5));
+    assert_eq!(preview.held_after, "9.5");
+    let cash = ctx.asset_service.get_asset_by_id(CASH).await.expect("read");
+    assert!(cash.is_none(), "the preview created {cash:?}");
+}
+
 // FRA-012 — the group of a Fraction recorded alone is any text, the empty one included, kept
 // as given.
 #[tokio::test]
