@@ -23,6 +23,7 @@ use folioneer_lib::use_cases::performance::global_performance::GlobalPerformance
 use folioneer_lib::use_cases::portfolio::account_details::{
     AccountDetailsUseCase, HoldingPeriodPerformance,
 };
+use folioneer_lib::use_cases::portfolio::account_summary::AccountSummaryUseCase;
 use folioneer_lib::use_cases::shared::performance::{
     AccountPerformanceResponse, LifetimeUnavailable, PerformancePeriod,
 };
@@ -108,6 +109,22 @@ impl Ctx {
     /// Ardent's performance across every account.
     async fn whole_portfolio(&self) -> AccountPerformanceResponse {
         self.across_accounts(Some(&self.ardent)).await
+    }
+
+    /// The year to date of each account of the list.
+    async fn accounts_list(&self) -> Vec<Option<i64>> {
+        AccountSummaryUseCase::new(
+            Arc::clone(&self.services.account_service),
+            Arc::clone(&self.services.asset_service) as _,
+            Arc::clone(&self.services.currency_service),
+        )
+        .get_account_summaries_for_holder(None)
+        .await
+        .expect("the accounts list")
+        .summaries
+        .iter()
+        .map(|account| account.ytd_performance_pct)
+        .collect()
     }
 
     /// The performance of every account together, or of one `asset` in them.
@@ -466,6 +483,13 @@ async fn prf_s11_a_first_deposit_on_the_last_day_of_a_month_has_no_cause() {
         .map(|row| (shown(&row.since_inception).1, row.since_inception_explained))
         .collect();
     assert_eq!(months, [(Some(0), false), (None, false)]);
+    // PRF-034 — nor has the year to date, which starts that day.
+    let year_to_date: Vec<_> = read
+        .monthly
+        .iter()
+        .map(|row| shown(&row.year_to_date))
+        .collect();
+    assert_eq!(year_to_date, [(0, Some(0)), (0, None)]);
 }
 
 // PRF-089 / PRF-083E — an asset bought and sold on its first day counts that day: it has its
@@ -520,4 +544,27 @@ async fn prf_s12_more_taken_out_than_paid_in_names_its_cause() {
     let row = year(&read, 2025);
     assert_eq!(shown(&row.since_inception).1, None);
     assert!(row.since_inception_explained);
+}
+
+// PRF-S10 / PRF-034, ACC-024, GPF-031 — in an account's first year, the year to date starts on
+// its first transaction, as the figure since inception does.
+#[tokio::test]
+async fn prf_s10_an_account_opened_in_july_counts_its_year_from_there() {
+    let ctx = Ctx::new().await;
+    let broker = ctx.account("Broker", "2026-07-01", 1_000).await;
+    ctx.buy(&broker, "2026-07-01", 1_000 * EURO, 1_000 * EURO)
+        .await;
+    ctx.priced("2026-07-31", 1_100_000).await;
+    let today = date("2026-07-31");
+
+    for read in [
+        reading_at(today, ctx.performance(&broker, None)).await,
+        reading_at(today, ctx.across_accounts(None)).await,
+    ] {
+        let july = &read.monthly[0];
+        assert_eq!(shown(&july.year_to_date), (10_000, Some(1_000)));
+        assert_eq!(shown(&july.since_inception), (10_000, Some(1_000)));
+    }
+    let listed = reading_at(today, ctx.accounts_list()).await;
+    assert_eq!(listed, [Some(10_000_000)]);
 }

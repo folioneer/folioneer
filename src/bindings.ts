@@ -2697,10 +2697,10 @@ total_global_value: number;
 total_unrealized_pnl: number | null; 
 /**
  * Year-to-date performance for the current calendar year as micro-percent
- * (ACC-024, ADR-001): the Simple-Dietz return over `[Jan 1, today]` (PRF-034).
- * `None` when the account has no transactions or the Dietz denominator is
- * not positive (PRF-032). A first-calendar-year account uses a year-start
- * baseline of 0 and is present.
+ * (ACC-024, ADR-001): the Simple-Dietz return from 1 January, or from the first
+ * transaction in the account's first year, to today (PRF-034). `None` when the account
+ * has no transactions or the Dietz denominator is not positive (PRF-032), as on the
+ * first transaction's day.
  */
 ytd_performance_pct: number | null; 
 /**
@@ -6280,7 +6280,8 @@ pnl: number;
  */
 period_over_period: PerformanceMetric | null; 
 /**
- * Performance from the start of the calendar year to this period end (PRF-034).
+ * Performance from the start of the calendar year, or from the first transaction in the
+ * first year, to this period end (PRF-034).
  * None for year rows (PRF-037) or when the year-start baseline is absent (PRF-034).
  */
 year_to_date: PerformanceMetric | null; 
