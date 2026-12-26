@@ -4,6 +4,7 @@ use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
+use crate::context::account::{PaidIn, PaymentTerms};
 use crate::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
     SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
@@ -153,10 +154,12 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            entered("2024-06-15"),
-            micro(200),
-            micro(1),
-            None,
+            PaymentTerms::new(
+                entered("2024-06-15"),
+                micro(200),
+                PaidIn::new("USD", micro(1)),
+                None,
+            ),
         )
         .await
         .expect("a rate of one");
@@ -168,6 +171,7 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
             EntryDate::on_the_day(recorded.date),
             micro(300),
             recorded.unit_price,
+            None,
             Some(1_085_000),
             0,
             None,

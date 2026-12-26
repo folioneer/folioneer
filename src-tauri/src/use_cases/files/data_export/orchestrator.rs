@@ -135,9 +135,6 @@ const RATE_COLUMNS: &[&str] = &["from_currency", "to_currency", "date", "rate", 
 
 /// The moment a transaction entered before that moment was kept holds (TRX-036).
 const UNKNOWN_MOMENT: &str = "1970-01-01T00:00:00Z";
-/// A rate of one, in micro-units: between two currencies, a dividend entered in the account's
-/// currency (DIV-029, DIV-043).
-const RATE_ONE: i64 = 1_000_000;
 
 /// What was read, the links between its parts already held (EXP-022).
 struct Snapshot {

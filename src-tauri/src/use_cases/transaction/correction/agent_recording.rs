@@ -5,9 +5,7 @@ use super::change::{change_fields, Change};
 use super::orchestrator::{CorrectionUseCase, TRANSACTION_ID_LENGTH};
 use crate::context::account::{AccountError, Transaction, TransactionType, WriteOffReason};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::shared::{
-    corrected_exchange_rate, refusal_from_account, told, Previewed, Refusal,
-};
+use crate::use_cases::transaction::shared::{refusal_from_account, told, Previewed, Refusal};
 
 /// AGT-051 — what an agent reads for a transaction it may not touch. One sentence for a
 /// transaction that does not exist and one the owner typed: the refusal says nothing of what
@@ -98,6 +96,7 @@ impl CorrectionUseCase {
                 fields.date,
                 fields.quantity,
                 fields.unit_price,
+                fields.currency,
                 fields.exchange_rate,
                 fields.fees,
                 fields.total,
@@ -140,17 +139,8 @@ impl CorrectionUseCase {
                 })
             })?;
         let date = fields.date;
-        // TRX-014 / TRX-015 — previewed as the correction would refuse it.
-        let exchange_rate = corrected_exchange_rate(
-            &self.account_service,
-            &*self.asset_service,
-            &recorded.id,
-            (fields.quantity, fields.total, fields.exchange_rate),
-        )
-        .await
-        .map_err(|error| refusal_from_account(&error))?;
         let mut previewed = self
-            .preview_corrected(&recorded.account_id, &recorded.id, fields, exchange_rate)
+            .preview_corrected(&recorded.account_id, &recorded.id, fields)
             .await
             .map_err(|error| refusal_from_account(&error))?;
         // WOF-030 — the reason moves no figure: the write-off shows the one it would carry.

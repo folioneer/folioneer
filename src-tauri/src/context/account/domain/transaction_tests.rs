@@ -47,13 +47,10 @@ fn a_figure_past_the_largest_amount_is_refused() {
     }
     assert!(make_transaction(micro, micro, micro, 0, LARGEST_AMOUNT).is_ok());
     // A dividend's amount in the asset's currency is a figure of its own.
-    let dividend = Transaction::new_dividend(
+    let dividend = Transaction::dividend(
         "account-1".to_string(),
         "asset-1".to_string(),
-        entered("2020-01-01"),
-        past,
-        1,
-        None,
+        PaymentTerms::new(entered("2020-01-01"), past, PaidIn::new("USD", 1), None),
     );
     assert!(
         matches!(dividend, Err(AccountError::AmountOutOfRange)),
@@ -91,13 +88,15 @@ fn a_figure_past_the_largest_amount_is_refused() {
         "{corrected:?}"
     );
     // A dividend total past i64 does not wrap into a figure that would pass.
-    let huge = Transaction::new_dividend(
+    let huge = Transaction::dividend(
         "account-1".to_string(),
         "asset-1".to_string(),
-        entered("2020-01-01"),
-        LARGEST_AMOUNT,
-        LARGEST_AMOUNT,
-        None,
+        PaymentTerms::new(
+            entered("2020-01-01"),
+            LARGEST_AMOUNT,
+            PaidIn::new("USD", LARGEST_AMOUNT),
+            None,
+        ),
     );
     assert!(
         matches!(huge, Err(AccountError::AmountOutOfRange)),
@@ -333,22 +332,27 @@ fn new_withdrawal_propagates_date_validation() {
 }
 
 // -------------------------------------------------------------------------
-// DIV-023 / DIV-024 — Transaction::new_dividend factory
+// DIV-023 / DIV-024 — Transaction::dividend factory
 // -------------------------------------------------------------------------
 
-// DIV-023 — new_dividend sets transaction_type = Dividend, asset_id = paying
+// DIV-023 — Transaction::dividend sets transaction_type = Dividend, asset_id = paying
 // asset (not cash asset), realized_pnl = None.
 #[test]
-fn new_dividend_sets_dividend_defaults() {
+fn div_023_dividend_sets_dividend_defaults() {
     let total_amount = 500_000_000i64; // 500.0 account-currency
     let exchange_rate = 1_000_000i64; // 1.0 (same currency)
-    let tx = Transaction::new_dividend(
+    let tx = Transaction::dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        500_000_000, // amount_micros in asset currency
-        exchange_rate,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            500_000_000,
+            PaidIn::new(
+                "USD", // amount_micros in asset currency
+                exchange_rate,
+            ),
+            None,
+        ),
     )
     .unwrap();
     assert_eq!(tx.transaction_type, TransactionType::Dividend);
@@ -365,17 +369,19 @@ fn new_dividend_sets_dividend_defaults() {
 
 // DIV-022 — total_amount = amount_micros × exchange_rate / MICRO.
 #[test]
-fn new_dividend_converts_amount_at_exchange_rate() {
+fn div_022_dividend_converts_amount_at_exchange_rate() {
     // amount = 100 USD, rate = 0.9 EUR/USD → total = 90 EUR
     let amount_micros = 100_000_000i64; // 100.0 asset ccy
     let exchange_rate = 900_000i64; // 0.9 account ccy per asset ccy
-    let tx = Transaction::new_dividend(
+    let tx = Transaction::dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        amount_micros,
-        exchange_rate,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            amount_micros,
+            PaidIn::new("USD", exchange_rate),
+            None,
+        ),
     )
     .unwrap();
     // total_amount = floor(100_000_000 × 900_000 / 1_000_000) = 90_000_000
@@ -384,14 +390,16 @@ fn new_dividend_converts_amount_at_exchange_rate() {
 
 // DIV-021 — amount_micros ≤ 0 is rejected as AmountNotPositive.
 #[test]
-fn new_dividend_rejects_zero_amount() {
-    let err = Transaction::new_dividend(
+fn div_021_dividend_rejects_zero_amount() {
+    let err = Transaction::dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        0,
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            0,
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .unwrap_err();
     assert!(
@@ -402,14 +410,16 @@ fn new_dividend_rejects_zero_amount() {
 
 // DIV-021 — negative amount_micros is rejected as AmountNotPositive.
 #[test]
-fn new_dividend_rejects_negative_amount() {
-    let err = Transaction::new_dividend(
+fn div_021_dividend_rejects_negative_amount() {
+    let err = Transaction::dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        -1_000_000,
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            -1_000_000,
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .unwrap_err();
     assert!(
@@ -420,14 +430,16 @@ fn new_dividend_rejects_negative_amount() {
 
 // DIV-022 — exchange_rate ≤ 0 is rejected as ExchangeRateNotPositive.
 #[test]
-fn new_dividend_rejects_zero_exchange_rate() {
-    let err = Transaction::new_dividend(
+fn div_022_dividend_rejects_zero_exchange_rate() {
+    let err = Transaction::dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        100_000_000,
-        0,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            100_000_000,
+            PaidIn::new("USD", 0),
+            None,
+        ),
     )
     .unwrap_err();
     assert!(
@@ -438,14 +450,16 @@ fn new_dividend_rejects_zero_exchange_rate() {
 
 // DIV-021 — future date is rejected.
 #[test]
-fn new_dividend_rejects_future_date() {
-    let err = Transaction::new_dividend(
+fn div_021_dividend_rejects_future_date() {
+    let err = Transaction::dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        entered_the_day_before("2099-01-01"),
-        100_000_000,
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered_the_day_before("2099-01-01"),
+            100_000_000,
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .unwrap_err();
     assert!(
@@ -456,14 +470,16 @@ fn new_dividend_rejects_future_date() {
 
 // DIV-021 — date before 1900-01-01 is rejected as DateTooOld.
 #[test]
-fn new_dividend_rejects_date_too_old() {
-    let err = Transaction::new_dividend(
+fn div_021_dividend_rejects_date_too_old() {
+    let err = Transaction::dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        entered("1899-12-31"),
-        100_000_000,
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("1899-12-31"),
+            100_000_000,
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .unwrap_err();
     assert!(
@@ -472,16 +488,18 @@ fn new_dividend_rejects_date_too_old() {
     );
 }
 
-// DIV-024 — new_dividend carries no realized_pnl (income, not capital gain).
+// DIV-024 — Transaction::dividend carries no realized_pnl (income, not capital gain).
 #[test]
-fn new_dividend_realized_pnl_is_none() {
-    let tx = Transaction::new_dividend(
+fn div_024_dividend_realized_pnl_is_none() {
+    let tx = Transaction::dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        100_000_000,
-        1_000_000,
-        Some("Q2 dividend".to_string()),
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            100_000_000,
+            PaidIn::new("EUR", 1_000_000),
+            Some("Q2 dividend".to_string()),
+        ),
     )
     .unwrap();
     assert!(tx.realized_pnl.is_none());
@@ -981,13 +999,15 @@ fn spl_010_div_023_the_figure_is_in_its_field_and_shown_as_the_quantity() {
     );
     assert_eq!(TransactionView::from(&split).quantity, "20");
 
-    let dividend = Transaction::new_dividend(
+    let dividend = Transaction::dividend(
         "a".to_string(),
         "b".to_string(),
-        entered("2024-01-01"),
-        5_000_000,
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-01-01"),
+            5_000_000,
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .expect("a dividend");
     assert_eq!(

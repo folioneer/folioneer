@@ -57,10 +57,10 @@ impl Account {
 /// DIV-011 — the account held the step's asset on its date or before it, the steps taken
 /// before it included.
 fn holds(account: &Account, op: &RecordingOp) -> bool {
-    let RecordingOp::Dividend { asset_id, date, .. } = op else {
+    let RecordingOp::Dividend { asset_id, terms } = op else {
         return true;
     };
-    Account::held_on_or_before(&account.transactions, asset_id, date.date())
+    Account::held_on_or_before(&account.transactions, asset_id, terms.date.date())
 }
 
 /// IMP-035A — the steps of one date judged together, every one taken applied to `account`:

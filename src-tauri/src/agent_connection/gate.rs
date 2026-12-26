@@ -226,6 +226,7 @@ fn as_shown(shown: &TransactionShown) -> AsShown {
         date: shown.date,
         kind: shown.kind,
         quantity: shown.quantity.clone(),
+        payment_currency: shown.received_currency.clone(),
         amount: shown.amount,
         unit_price: shown.unit_price,
         fees: shown.fees,

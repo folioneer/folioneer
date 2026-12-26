@@ -533,7 +533,7 @@ describe("AgentConnectionMount", () => {
       ...removal({ transaction: asItIs }),
       id: 14,
       becomes,
-      moved: ["quantity", "amount"],
+      moved: ["currency", "amount"],
     };
     hook.mockReturnValue(state({ change }));
     render(<AgentConnectionMount />);
@@ -541,6 +541,9 @@ describe("AgentConnectionMount", () => {
     const cell = (id: string) => document.getElementById(`agent-change-${id}`);
     expect(cell("was-quantity")).toHaveTextContent(/^45[.,]00 USD$/);
     expect(cell("becomes-quantity")).toHaveTextContent(/^45[.,]00 EUR$/);
+    // AGT-088 — the currency alone moved: it is the amount received that is marked.
+    expect(cell("becomes-quantity")?.className).toBe(cell("becomes-amount")?.className);
+    expect(cell("becomes-quantity")?.className).not.toBe(cell("becomes-date")?.className);
     expect(cell("was-amount")).toHaveTextContent(/^41[.,]40 EUR$/);
     expect(cell("becomes-amount")).toHaveTextContent(/^45[.,]00 EUR$/);
   });

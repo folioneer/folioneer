@@ -1,14 +1,13 @@
 use super::change::CorrectionFields;
 use crate::context::account::EntryDate;
 use crate::context::account::{
-    AccountError, AccountService, RecordingPreview, ReturnOfCapitalTerms, Transaction,
-    TransactionType, WriteOffReason,
+    AccountError, AccountService, AmountPaid, PaymentTerms, RecordingPreview, Transaction,
+    WriteOffReason,
 };
 use crate::context::asset::AssetServiceContract;
-use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::stored_non_cash_quantity;
 use crate::use_cases::transaction::shared::{
-    corrected_exchange_rate, ensure_cash_for, seed_cash_for,
+    corrected_exchange_rate, corrected_paid_in, ensure_cash_for, seed_cash_for,
 };
 use std::sync::Arc;
 
@@ -58,6 +57,7 @@ impl CorrectionUseCase {
     /// Corrects an existing transaction and recalculates the affected holding (TRX-031).
     /// Seeds the system Cash Asset; the aggregate replay re-evaluates the cash holding for
     /// any cash-affecting tx (CSH-042 / CSH-051) and may raise InsufficientCash.
+    /// `currency` is that of what an asset pays (DIV-040), and ignored on any other type.
     #[allow(clippy::too_many_arguments)]
     pub async fn correct_transaction(
         &self,
@@ -66,12 +66,26 @@ impl CorrectionUseCase {
         date: EntryDate,
         quantity: i64,
         unit_price: i64,
+        currency: Option<String>,
         exchange_rate: Option<i64>,
         fees: i64,
         total_amount: Option<i64>,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
         self.account_service.ensure_not_archived(account_id).await?;
+        // TRX-061 / DIV-040 / ROC-030 — what an asset pays is recomputed by its own correction,
+        // its quantity the amount.
+        let paid = AmountPaid::new(quantity, currency, exchange_rate);
+        if let Some(terms) = self
+            .payment_terms(transaction_id, date, paid, &note)
+            .await?
+        {
+            self.ensure_cash_for(account_id, "correct_payment").await?;
+            return self
+                .account_service
+                .correct_payment(account_id, transaction_id, terms)
+                .await;
+        }
         let exchange_rate = corrected_exchange_rate(
             &self.account_service,
             &*self.asset_service,
@@ -81,15 +95,6 @@ impl CorrectionUseCase {
         .await?;
         self.ensure_cash_for(account_id, "correct_transaction")
             .await?;
-        // TRX-061 / ROC-030 — a return of capital is recomputed by its own correction, its
-        // quantity the total received and its rate giving its currency.
-        if let Some(asset_currency) = self.currency_paid_back_in(transaction_id).await? {
-            let terms = ReturnOfCapitalTerms::new(date, quantity, exchange_rate, note);
-            return self
-                .account_service
-                .correct_return_of_capital(account_id, transaction_id, &asset_currency, terms)
-                .await;
-        }
         self.account_service
             .correct_transaction(
                 account_id,
@@ -140,28 +145,30 @@ impl CorrectionUseCase {
     }
 
     /// AGT-073 / AGT-087 — what the correction `fields` make of `transaction_id` would do,
-    /// nothing written: a return of capital previewed by its own correction, as
-    /// `correct_transaction` corrects it (ROC-030).
+    /// nothing written, refused as `correct_transaction` refuses it.
     pub(super) async fn preview_corrected(
         &self,
         account_id: &str,
         transaction_id: &str,
         fields: CorrectionFields,
-        exchange_rate: i64,
     ) -> Result<RecordingPreview, AccountError> {
-        if let Some(asset_currency) = self.currency_paid_back_in(transaction_id).await? {
-            let terms =
-                ReturnOfCapitalTerms::new(fields.date, fields.quantity, exchange_rate, fields.note);
+        let paid = AmountPaid::new(fields.quantity, fields.currency, fields.exchange_rate);
+        if let Some(terms) = self
+            .payment_terms(transaction_id, fields.date, paid, &fields.note)
+            .await?
+        {
             return self
                 .account_service
-                .preview_return_of_capital_correction(
-                    account_id,
-                    transaction_id,
-                    &asset_currency,
-                    terms,
-                )
+                .preview_payment_correction(account_id, transaction_id, terms)
                 .await;
         }
+        let exchange_rate = corrected_exchange_rate(
+            &self.account_service,
+            &*self.asset_service,
+            transaction_id,
+            (fields.quantity, fields.total, fields.exchange_rate),
+        )
+        .await?;
         self.account_service
             .preview_correction(
                 account_id,
@@ -177,35 +184,28 @@ impl CorrectionUseCase {
             .await
     }
 
-    /// The currency of the asset `transaction_id` paid back, when it is a return of capital.
-    async fn currency_paid_back_in(
+    /// DIV-040 / ROC-030 — what a dividend or a return of capital is corrected with, `paid`
+    /// checked; `None` for any other transaction, or one that is not there.
+    async fn payment_terms(
         &self,
         transaction_id: &str,
-    ) -> Result<Option<String>, AccountError> {
+        date: EntryDate,
+        paid: AmountPaid,
+        note: &Option<String>,
+    ) -> Result<Option<PaymentTerms>, AccountError> {
         let stored = self
             .account_service
             .get_transaction_by_id(transaction_id)
-            .await?;
-        let Some(paid_back) =
-            stored.filter(|t| t.transaction_type == TransactionType::ReturnOfCapital)
-        else {
+            .await?
+            .filter(|stored| stored.transaction_type.is_paid_by_an_asset());
+        let Some(stored) = stored else {
             return Ok(None);
         };
-        let asset = self
-            .asset_service
-            .get_asset_by_id(&paid_back.asset_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, transaction = %transaction_id, err = ?e, "correcting a return of capital: get_asset_by_id failed");
-                AccountError::DatabaseError
-            })?;
-        // A stored transaction's asset is always there: one without is a portfolio that
-        // cannot be read as written.
-        let asset = asset.ok_or_else(|| {
-            tracing::error!(target: BACKEND, transaction = %transaction_id, "correcting a return of capital: its asset is missing");
-            AccountError::DatabaseError
-        })?;
-        Ok(Some(asset.currency))
+        let amount = paid.amount;
+        let checked =
+            corrected_paid_in(&self.account_service, &*self.asset_service, &stored, paid).await?;
+        let terms = PaymentTerms::new(date, amount, checked, note.clone());
+        Ok(Some(terms))
     }
 
     /// The account is there and its cash line seeded (`shared::ensure_cash_for`).

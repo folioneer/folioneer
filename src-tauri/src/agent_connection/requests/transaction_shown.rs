@@ -52,6 +52,8 @@ pub enum ShownValue {
     Date,
     /// Its quantity.
     Quantity,
+    /// The currency its quantity, an amount paid, is in.
+    Currency,
     /// Its amount.
     Amount,
     /// Its unit price.
@@ -69,10 +71,10 @@ impl TransactionShown {
     pub fn moved_to(&self, becomes: &TransactionShown) -> Vec<ShownValue> {
         [
             (ShownValue::Date, self.date != becomes.date),
+            (ShownValue::Quantity, self.quantity != becomes.quantity),
             (
-                ShownValue::Quantity,
-                (&self.quantity, &self.received_currency)
-                    != (&becomes.quantity, &becomes.received_currency),
+                ShownValue::Currency,
+                self.received_currency != becomes.received_currency,
             ),
             (ShownValue::Amount, self.amount != becomes.amount),
             (ShownValue::UnitPrice, self.unit_price != becomes.unit_price),

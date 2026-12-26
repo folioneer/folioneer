@@ -7,6 +7,7 @@ use crate::context::account::{
     MockTransactionRepository, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
 };
+use crate::context::account::{PaidIn, PaymentTerms};
 use crate::core::SideEffectEventBus;
 use crate::shared::domain::quantity::from_surface;
 use std::sync::Arc;
@@ -299,10 +300,7 @@ async fn div_022_a_dividend_that_converts_to_nothing_is_refused() {
         .record_dividend(
             &account.id,
             asset_id.clone(),
-            entered("2024-02-01"),
-            1,
-            500_000,
-            None,
+            PaymentTerms::new(entered("2024-02-01"), 1, PaidIn::new("USD", 500_000), None),
         )
         .await
         .unwrap_err();

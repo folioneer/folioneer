@@ -46,12 +46,12 @@ describe("useReturnOfCapital (#554's mock)", () => {
     mockRecord.mockResolvedValue({ status: "ok", data: null });
   });
 
-  // ROC-S1 — an asset in the account's currency: the total received, at a rate of one.
+  // ROC-S1 — an asset in the account's currency: the total received, with no rate.
   it("records the total received for an asset in the account's currency", async () => {
     const { result } = renderHook(() => useReturnOfCapital(PROPS));
     fill(result, { assetId: "a-ardent", date: "2026-05-12", amount: "30", note: "from capital" });
 
-    expect(result.current.showCurrencyModeSwitch).toBe(false);
+    expect(result.current.showCurrencyChoice).toBe(false);
     expect(result.current.showExchangeRate).toBe(false);
     await act(() => result.current.handleSubmit(submit));
 
@@ -60,7 +60,8 @@ describe("useReturnOfCapital (#554's mock)", () => {
       asset_id: "a-ardent",
       date: "2026-05-12",
       amount_micros: 30_000_000,
-      exchange_rate: 1_000_000,
+      currency: "EUR",
+      exchange_rate: null,
       note: "from capital",
     });
     expect(mockShowSnackbar).toHaveBeenCalledWith("return_of_capital.recorded", "success");
@@ -82,13 +83,18 @@ describe("useReturnOfCapital (#554's mock)", () => {
     fill(result, { exchangeRate: "0.92" });
     await act(() => result.current.handleSubmit(submit));
     expect(mockRecord).toHaveBeenCalledWith(
-      expect.objectContaining({ amount_micros: 45_000_000, exchange_rate: 920_000, note: null }),
+      expect.objectContaining({
+        amount_micros: 45_000_000,
+        currency: "USD",
+        exchange_rate: 920_000,
+        note: null,
+      }),
     );
   });
 
-  // ROC-010 — typed as the account received it: no rate, and a rate of one is sent, even
+  // ROC-010 — typed as the account received it: none is asked nor sent, even
   // when one had been typed before.
-  it("sends a rate of one for a total typed in the account's currency", async () => {
+  it("sends no rate for a total in the account's currency", async () => {
     const { result } = renderHook(() => useReturnOfCapital(PROPS));
     fill(result, {
       assetId: "a-cascade",
@@ -102,7 +108,7 @@ describe("useReturnOfCapital (#554's mock)", () => {
     expect(result.current.showExchangeRate).toBe(false);
     await act(() => result.current.handleSubmit(submit));
     expect(mockRecord).toHaveBeenCalledWith(
-      expect.objectContaining({ amount_micros: 41_400_000, exchange_rate: 1_000_000 }),
+      expect.objectContaining({ amount_micros: 41_400_000, currency: "EUR", exchange_rate: null }),
     );
   });
 

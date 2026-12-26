@@ -34,7 +34,7 @@ fn fxr_043_a_purchase_and_an_opening_balance_at_another_rate_than_one_give_one()
     assert_eq!(given(TransactionType::Sell, 900_000), None);
 }
 
-// TRX-014 / TRX-051 / DIV-040 — what a correction asks for, and what is checked of it.
+// TRX-014 / TRX-051 — what a correction asks for, and what is checked of it.
 #[test]
 fn trx_051_a_correction_keeps_the_rate_recorded_if_there_is_one() {
     use CorrectedRate::{Checked, CheckedAfterFigures, Kept};
@@ -48,9 +48,6 @@ fn trx_051_a_correction_keeps_the_rate_recorded_if_there_is_one() {
         assert_eq!(asked(kind, 900_000, Some(900_000)), Kept(900_000));
         assert_eq!(asked(kind, 900_000, Some(2)), Checked(Some(2)));
     }
-    let dividend = |given| asked(TransactionType::Dividend, 1_000_000, given);
-    assert_eq!(dividend(None), Checked(Some(1_000_000)));
-    assert_eq!(dividend(Some(2)), Checked(Some(2)));
     let fraction = asked(TransactionType::Fraction, 1_000_000, Some(2));
     assert_eq!(fraction, Kept(2));
 }

@@ -138,12 +138,12 @@ fn rules() -> Vec<Value> {
             ], "/transaction/realized_pnl", "500"),
         }),
         json!({
-            "rules": ["DIV-022", "DIV-024"],
+            "rules": ["DIV-022", "DIV-024", "DIV-029"],
             "topic": "Dividends",
-            "statement": "A dividend is recorded as the net amount received, in the asset's currency, converted into the account's at its rate and credited to cash. It is income kept apart from realized gains: it changes neither the holding's cost nor its realized result.",
+            "statement": "A dividend is recorded as the net amount received: in the asset's currency, converted into the account's at its rate, or in the account's with no rate. It is credited to cash. It is income kept apart from realized gains: it changes neither the holding's cost nor its realized result.",
             "example": example("FR", "USD", vec![
                 call("record_purchase", json!({ "account": "Example", "asset": "ACME", "date": "2024-02-01", "quantity": "10", "price": "100", "rate": "0.9" })),
-                call("record_dividend", json!({ "account": "Example", "asset": "ACME", "date": "2024-03-01", "amount": "10", "rate": "0.9" })),
+                call("record_dividend", json!({ "account": "Example", "asset": "ACME", "date": "2024-03-01", "amount": "10", "currency": "USD", "rate": "0.9" })),
             ], "/transaction/total_amount", "9"),
         }),
         json!({

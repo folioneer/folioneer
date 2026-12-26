@@ -1,19 +1,20 @@
 use super::*;
+use crate::context::account::domain::PaidIn;
 use crate::context::account::domain::{entered, entered_the_day_before};
 use crate::shared::domain::amount::LARGEST_AMOUNT;
 use crate::shared::domain::iso_date::day;
 
+const M: i64 = 1_000_000;
 const ARDENT: &str = "asset-ardent";
 
 fn paid(amount: i64, rate: i64) -> Result<Transaction, AccountError> {
     Transaction::return_of_capital(
         "acc-1".to_string(),
         ARDENT.to_string(),
-        "USD".to_string(),
-        ReturnOfCapitalTerms::new(
+        PaymentTerms::new(
             entered("2026-03-02"),
             amount,
-            rate,
+            PaidIn::new("USD", rate),
             Some("liquidation".to_string()),
         ),
     )
@@ -44,7 +45,7 @@ fn roc_020_it_carries_its_total_received_and_no_quantity() {
 fn roc_010_a_total_received_of_zero_or_less_is_rejected() {
     for amount in [0, -1] {
         assert!(matches!(
-            paid(amount, RATE_OF_ONE),
+            paid(amount, M),
             Err(AccountError::AmountNotPositive)
         ));
     }
@@ -54,10 +55,10 @@ fn roc_010_a_total_received_of_zero_or_less_is_rejected() {
 #[test]
 fn roc_010_a_total_received_past_the_limit_on_money_is_rejected() {
     assert!(matches!(
-        paid(LARGEST_AMOUNT + 1, RATE_OF_ONE),
+        paid(LARGEST_AMOUNT + 1, M),
         Err(AccountError::AmountOutOfRange)
     ));
-    assert!(paid(LARGEST_AMOUNT, RATE_OF_ONE).is_ok());
+    assert!(paid(LARGEST_AMOUNT, M).is_ok());
 }
 
 // ROC-010 — a rate that is not strictly positive is rejected.
@@ -87,8 +88,7 @@ fn roc_010_a_date_outside_the_bounds_is_rejected() {
         Transaction::return_of_capital(
             "acc-1".to_string(),
             ARDENT.to_string(),
-            "EUR".to_string(),
-            ReturnOfCapitalTerms::new(date, 45_000_000, RATE_OF_ONE, None),
+            PaymentTerms::new(date, 45_000_000, PaidIn::new("EUR", M), None),
         )
     };
     let tomorrow = entered_the_day_before("2026-03-02");
@@ -104,11 +104,12 @@ fn roc_010_a_date_outside_the_bounds_is_rejected() {
 fn roc_030_a_corrected_one_keeps_its_identity() {
     let recorded = paid(45_000_000, 920_000).expect("a return of capital");
 
-    let corrected = Transaction::return_of_capital_correcting(
-        &recorded,
-        "EUR".to_string(),
-        ReturnOfCapitalTerms::new(entered("2026-03-05"), 30_000_000, RATE_OF_ONE, None),
-    );
+    let corrected = recorded.payment_corrected(PaymentTerms::new(
+        entered("2026-03-05"),
+        30_000_000,
+        PaidIn::new("EUR", M),
+        None,
+    ));
 
     let corrected = corrected.expect("a corrected return of capital");
     assert_eq!(corrected.id, recorded.id);
@@ -127,35 +128,4 @@ fn roc_050_the_view_carries_the_total_received_and_its_currency() {
     assert_eq!(view.received_amount, Some(45_000_000));
     assert_eq!(view.received_currency.as_deref(), Some("USD"));
     assert_eq!(view.quantity, "45");
-}
-
-// AGT-081 (ROC-010, DIV-029) — the currency of an amount received: the one a return of capital
-// was recorded in, what a dividend's rate says, and none for another type.
-#[test]
-fn agt_081_an_amount_received_has_a_currency() {
-    let dividend = |rate| {
-        let (account, asset) = ("acc-1".to_string(), "asset-1".to_string());
-        Transaction::new_dividend(
-            account,
-            asset,
-            entered("2026-03-02"),
-            45_000_000,
-            rate,
-            None,
-        )
-        .expect("a dividend")
-    };
-    let abroad = dividend(920_000).amount_received_in("EUR", "USD");
-    assert_eq!(abroad.as_deref(), Some("USD"));
-    let converted = dividend(1_000_000).amount_received_in("EUR", "USD");
-    assert_eq!(converted.as_deref(), Some("EUR"));
-
-    let mut paid_back = dividend(920_000);
-    paid_back.transaction_type = TransactionType::ReturnOfCapital;
-    paid_back.received_currency = Some("USD".to_string());
-    let after_an_edit = paid_back.amount_received_in("EUR", "CAD");
-    assert_eq!(after_an_edit.as_deref(), Some("USD"));
-
-    paid_back.transaction_type = TransactionType::Purchase;
-    assert_eq!(paid_back.amount_received_in("EUR", "USD"), None);
 }

@@ -56,6 +56,27 @@ describe("returnOfCapitalErrorToI18n (#554's mock)", () => {
       key: "error.Unknown",
     });
   });
+
+  // ROC-010 — the two currencies the total can be in are named, and the rate it lacks.
+  it("names the currencies of a total whose currency or rate is refused", () => {
+    const currencies = { asset_currency: "USD", account_currency: "EUR" };
+    for (const code of ["PaymentCurrencyMissing", "PaymentCurrencyNeither"] as const) {
+      expect(returnOfCapitalErrorToI18n({ code, ...currencies })).toEqual({
+        key: `error.${code}`,
+        vars: { asset: "USD", account: "EUR" },
+      });
+    }
+    expect(returnOfCapitalErrorToI18n({ code: "PaymentTakesNoRate" })).toEqual({
+      key: "error.PaymentTakesNoRate",
+    });
+    expect(
+      returnOfCapitalErrorToI18n({
+        code: "ExchangeRateMissing",
+        from_currency: "USD",
+        to_currency: "EUR",
+      }),
+    ).toEqual({ key: "error.ExchangeRateMissing", vars: { from: "USD", to: "EUR" } });
+  });
 });
 
 describe("toEditedReturnOfCapital (ROC-030)", () => {
@@ -89,13 +110,21 @@ describe("toEditedReturnOfCapital (ROC-030)", () => {
     expect(toEditedReturnOfCapital(stored, "USD", "EUR").amountInAccountCurrency).toBe(true);
   });
 
-  // TRX-015 — within one currency the rate is one, and there is no mode to keep.
-  it("opens a same-currency one at a rate of one", () => {
+  // ROC-030 — the asset's currency changed since: the recorded rate is not its rate, and one
+  // has to be typed.
+  it("opens with no rate when the asset took another currency since", () => {
+    const stored = recorded({ received_currency: "USD", exchange_rate: 920_000 });
+    const edited = toEditedReturnOfCapital(stored, "CAD", "EUR");
+    expect([edited.exchangeRate, edited.amountInAccountCurrency]).toEqual(["", false]);
+  });
+
+  // ROC-010 — within one currency there is no rate to show.
+  it("opens a same-currency one with no rate", () => {
     const stored = recorded({ received_currency: "EUR", exchange_rate: 1_000_000, note: null });
     const edited = toEditedReturnOfCapital(stored, "EUR", "EUR");
     expect([edited.exchangeRate, edited.amountInAccountCurrency, edited.note]).toEqual([
-      "1",
-      false,
+      "",
+      true,
       "",
     ]);
   });

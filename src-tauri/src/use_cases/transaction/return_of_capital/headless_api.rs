@@ -5,6 +5,7 @@ use jiff::civil::Date;
 
 use super::error::{ReturnOfCapitalError, ReturnOfCapitalTask};
 use super::ReturnOfCapitalUseCase;
+use crate::context::account::AmountPaid;
 use crate::use_cases::shared::by_name::ByName;
 use crate::use_cases::transaction::shared::{
     code_of, refusal_from_account, Previewed, Recorded, Refusal,
@@ -19,12 +20,8 @@ pub struct ReturnOfCapitalPaid {
     pub asset: String,
     /// The date, or `None` for today.
     pub date: Option<Date>,
-    /// The total received (micro-units): in the asset's currency, or in the account's with a
-    /// rate of one (ROC-010).
-    pub amount: i64,
-    /// Exchange rate from the total's currency to the account's (micro-units), as given
-    /// (TRX-014).
-    pub rate: Option<i64>,
+    /// The total received, with the currency it is said in and its rate (ROC-010).
+    pub paid: AmountPaid,
     /// Optional note.
     pub note: Option<String>,
 }
@@ -44,8 +41,7 @@ pub async fn record_named_return_of_capital(
             &found.account.id,
             found.asset_id,
             found.account.date,
-            paid.amount,
-            paid.rate,
+            paid.paid,
             paid.note,
         )
         .await
@@ -75,8 +71,7 @@ pub async fn preview_named_return_of_capital(
             &account.id,
             found.asset_id,
             account.date,
-            paid.amount,
-            paid.rate,
+            paid.paid,
             paid.note,
         )
         .await

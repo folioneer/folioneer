@@ -3,7 +3,7 @@
 
 use super::error::{DividendError, InterestError};
 use super::orchestrator::IncomeUseCase;
-use crate::context::account::{AccountError, TransactionView};
+use crate::context::account::{AccountError, AmountPaid, TransactionView};
 use crate::shared::domain::quantity::stored_quantity;
 use crate::use_cases::shared::entered_today::entered_today;
 use tauri::State;
@@ -17,10 +17,13 @@ pub struct DividendDTO {
     pub asset_id: String,
     /// Business date the dividend was received (YYYY-MM-DD, DIV-021).
     pub date: String,
-    /// Net dividend in the asset's native currency (micro-units, strictly positive, DIV-021).
+    /// Net dividend (micro-units, strictly positive, DIV-021).
     pub amount_micros: i64,
-    /// Asset→account conversion rate (micro-units, strictly positive; 1_000_000 when currencies match, DIV-022).
-    pub exchange_rate: i64,
+    /// The currency it is in, the asset's or the account's; said when they differ (DIV-029).
+    pub currency: Option<String>,
+    /// Asset→account conversion rate (micro-units, strictly positive), for an amount in the
+    /// asset's currency when it is not the account's (DIV-029); none in the account's.
+    pub exchange_rate: Option<i64>,
     /// Optional user note.
     pub note: Option<String>,
 }
@@ -36,8 +39,7 @@ pub async fn record_dividend(
         &dto.account_id,
         dto.asset_id,
         entered_today(&dto.date)?,
-        dto.amount_micros,
-        Some(dto.exchange_rate),
+        AmountPaid::new(dto.amount_micros, dto.currency, dto.exchange_rate),
         dto.note,
     )
     .await

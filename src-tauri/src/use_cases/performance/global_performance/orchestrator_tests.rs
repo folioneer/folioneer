@@ -3,6 +3,7 @@ use crate::context::account::entered;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
+use crate::context::account::{PaidIn, PaymentTerms};
 use crate::context::account::{Transaction, TransactionType};
 use crate::context::asset::{
     AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
@@ -462,10 +463,12 @@ async fn account_scoped_read_matches_account_performance() {
         .record_dividend(
             &account.id,
             stock.clone(),
-            entered("2024-06-01"),
-            200_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(
+                entered("2024-06-01"),
+                200_000_000,
+                PaidIn::new("EUR", 1_000_000),
+                None,
+            ),
         )
         .await
         .unwrap();

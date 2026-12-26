@@ -102,10 +102,9 @@ Exit codes: 0 recorded, 1 refused, 2 wrong usage."
     assert!(withdraw.starts_with("Record cash taken out of an account.\n"));
     assert!(!withdraw.contains("--asset"));
     let dividend = help("folioneer", HelpTopic::Dividend);
-    assert!(dividend.contains(
-        "\n  --amount <amount>     Total net amount received, in the asset's currency\n"
-    ));
-    assert!(dividend.contains("\n  --rate <rate>         Exchange rate, needed when the asset is in another currency; 1 when the amount is already in the account's\n"));
+    assert!(dividend.contains("\n  --amount <amount>     Total net amount received\n"));
+    assert!(dividend.contains("\n  --rate <rate>         Exchange rate, needed for an amount in another currency than the account's; none otherwise\n"));
+    assert!(dividend.contains("\n  --currency <code>     Currency of the amount, needed when the asset and the account differ: one of the two\n"));
     assert!(!dividend.contains("--quantity"));
     assert_eq!(
         HelpTopic::of(Some("account"), Some("withdraw")),

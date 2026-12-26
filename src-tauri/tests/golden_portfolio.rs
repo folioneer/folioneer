@@ -24,6 +24,7 @@ mod day;
 
 use day::day;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::context::account::{PaidIn, PaymentTerms};
 use std::sync::Arc;
 
 use folioneer_lib::context::account::{
@@ -299,10 +300,12 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         .record_dividend(
             &main_eur,
             alpha.clone(),
-            EntryDate::on_the_day(day("2024-06-14")),
-            price(75.5),
-            micro(1),
-            None,
+            PaymentTerms::new(
+                EntryDate::on_the_day(day("2024-06-14")),
+                price(75.5),
+                PaidIn::new("EUR", micro(1)),
+                None,
+            ),
         )
         .await
         .expect("dividend");

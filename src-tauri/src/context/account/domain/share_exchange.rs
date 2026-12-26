@@ -281,6 +281,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),

@@ -9,6 +9,7 @@ import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { FormProblem } from "@/ui/components/modal/FormProblem";
 import { messageText } from "@/ui/format/i18n";
+import { PaymentCurrencyToggle } from "../shared/PaymentCurrencyToggle";
 import type { EditedDividend } from "./useEditDividend";
 import { useEditDividend } from "./useEditDividend";
 
@@ -20,17 +21,12 @@ interface EditDividendModalProps {
   accountCurrency: string;
   assetName: string;
   assetCurrency: string;
-  /**
-   * DIV-029 — the dividend was recorded in the account's currency (what the account
-   * received, at a rate of 1): its amount is in that currency and no rate applies.
-   */
-  amountInAccountCurrency: boolean;
   onSubmitSuccess: () => void;
 }
 
 /**
- * DIV-042 — corrects a recorded dividend: its date, its amount, its exchange rate when
- * the paying asset and the account differ in currency, and its note. A dividend has no
+ * DIV-042 — corrects a recorded dividend: its date, its amount, the currency it is in when
+ * the paying asset and the account differ, its rate for the asset's, and its note. A dividend has no
  * unit price, no fees and no market price to record.
  */
 export function EditDividendModal({
@@ -40,7 +36,6 @@ export function EditDividendModal({
   accountCurrency,
   assetName,
   assetCurrency,
-  amountInAccountCurrency,
   onSubmitSuccess,
 }: EditDividendModalProps) {
   const { t } = useTranslation();
@@ -51,6 +46,11 @@ export function EditDividendModal({
 
   const {
     formData,
+    showCurrencyChoice,
+    showExchangeRate,
+    amountCurrency,
+    amountInAccountCurrency,
+    setAmountInAccountCurrency,
     totalDisplay,
     fieldErrors,
     problemHint,
@@ -59,12 +59,7 @@ export function EditDividendModal({
     isFormValid,
     handleChange,
     handleSubmit,
-  } = useEditDividend({ dividend, onSubmitSuccess });
-
-  // DIV-043 — a rate is asked only for an amount in another currency than the
-  // account's; one recorded in the account's currency keeps its mode.
-  const amountCurrency = amountInAccountCurrency ? accountCurrency : assetCurrency;
-  const showExchangeRate = amountCurrency !== accountCurrency;
+  } = useEditDividend({ dividend, assetCurrency, accountCurrency, onSubmitSuccess });
 
   const footer = (
     <div className="flex items-center justify-end gap-2">
@@ -121,6 +116,18 @@ export function EditDividendModal({
           required
           error={messageText(t, fieldErrors.date)}
         />
+
+        {/* DIV-029 — asked only when the two currencies differ */}
+        {showCurrencyChoice && (
+          <PaymentCurrencyToggle
+            id="edit-dividend-currency"
+            label={t("dividend.form_currency_label")}
+            assetLabel={t("dividend.form_currency_asset", { currency: assetCurrency })}
+            accountLabel={t("dividend.form_currency_account", { currency: accountCurrency })}
+            inAccountCurrency={amountInAccountCurrency}
+            onChange={setAmountInAccountCurrency}
+          />
+        )}
 
         <div className={showExchangeRate ? "grid grid-cols-2 gap-4" : ""}>
           <CalcField

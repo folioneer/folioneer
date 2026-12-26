@@ -12,6 +12,7 @@ fn trx_024b_a_drafts_quantity_is_read_by_what_it_carries() {
             asset_id: "asset".into(),
             date: "2026-05-12".into(),
             quantity: "45".into(),
+            currency: None,
             entered: EnteredAmount::UnitPrice {
                 unit_price: 0,
                 exchange_rate: 920_000,

@@ -8,6 +8,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::AmountPaid;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     Account, AccountError, AccountService, CostBasisMethod, EnteredAmount, FractionEntry,
@@ -406,8 +407,7 @@ async fn acc_s3_a_forgotten_dividend() {
             &old,
             ctx.share.clone(),
             EntryDate::on_the_day(day("2017-06-01")),
-            micro(25),
-            Some(micro(1)),
+            AmountPaid::new(micro(25), None, Some(micro(1))),
             None,
         )
         .await
@@ -510,6 +510,7 @@ async fn acc_s6_a_purchase_whose_shares_went_to_an_archived_account() {
             EntryDate::on_the_day(day("2019-01-03")),
             units(10),
             micro(price),
+            None,
             Some(micro(1)),
             0,
             None,
@@ -558,6 +559,7 @@ async fn acc_061b_a_cost_that_follows_two_transfers_is_refused() {
             EntryDate::on_the_day(day("2019-01-03")),
             units(10),
             micro(55),
+            None,
             Some(micro(1)),
             0,
             None,
@@ -729,8 +731,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
                 &old,
                 nowhere(),
                 EntryDate::on_the_day(never()),
-                0,
-                Some(0),
+                AmountPaid::new(0, None, Some(0)),
                 None
             )),
         ),
@@ -832,6 +833,7 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
                 EntryDate::on_the_day(never()),
                 0,
                 0,
+                None,
                 Some(0),
                 0,
                 None,
@@ -1238,6 +1240,7 @@ async fn acc_061_a_draft_is_checked_as_if_the_account_were_not_archived() {
         date: "2024-01-02".into(),
         kind,
         quantity: units(1),
+        currency: None,
         entered: EnteredAmount::UnitPrice {
             unit_price: micro(10),
             exchange_rate: micro(1),

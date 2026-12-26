@@ -39,6 +39,13 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
         key: "error.ExchangeRateMissing",
         vars: { from: err.from_currency, to: err.to_currency },
       };
+    // DIV-029 — the currency of an amount paid is missing, or neither of the two.
+    case "PaymentCurrencyMissing":
+    case "PaymentCurrencyNeither":
+      return {
+        key: `error.${err.code}`,
+        vars: { asset: err.asset_currency, account: err.account_currency },
+      };
     case "ClosedPosition":
     case "CascadingOversell":
     // DIV-045 — a change that would leave a dividend before its asset was first held.
@@ -63,6 +70,7 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
     case "FeesNegative":
     case "ExchangeRateNotPositive":
     case "ExchangeRateNotOne":
+    case "PaymentTakesNoRate":
     case "TotalAmountNotPositive":
     case "TotalAmountBelowFees":
     case "AssetNotFound":

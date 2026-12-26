@@ -6,6 +6,7 @@ mod france;
 mod germany;
 mod united_kingdom;
 
+use crate::context::account::AmountPaid;
 use crate::context::account::EntryDate;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -356,8 +357,7 @@ impl<'a> Book<'a> {
                 account,
                 self.id_of(asset)?,
                 entered(date),
-                micros(amount),
-                Some(RATE_ONE),
+                AmountPaid::new(micros(amount), None, Some(RATE_ONE)),
                 None,
             )
             .await

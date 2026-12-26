@@ -11,9 +11,9 @@ mod day;
 use day::day;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
-    AccountError, AccountService, Holding, ReturnOfCapitalTerms, SqliteAccountRepository,
-    SqliteHoldingRepository, SqliteTransactionRepository, Transaction, TransactionType,
-    WriteOffReason,
+    AccountError, AccountService, AmountPaid, Holding, PaidIn, PaymentTerms,
+    SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository, Transaction,
+    TransactionType, WriteOffReason,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
@@ -801,6 +801,7 @@ async fn trf_031_a_part_is_not_corrected_alone() {
             EntryDate::on_the_day(out.date),
             folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
             micro(50),
+            None,
             Some(micro(1)),
             0,
             None,
@@ -864,6 +865,7 @@ async fn trf_025_the_receiving_cost_follows_the_sending_cost() {
             EntryDate::on_the_day(purchase.date),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(60),
+            None,
             Some(micro(1)),
             0,
             None,
@@ -1289,11 +1291,10 @@ async fn roc_031_a_transfer_never_leaves_a_return_of_capital_before_any_holding(
         .record_return_of_capital(
             &to,
             asset.clone(),
-            "EUR",
-            ReturnOfCapitalTerms::new(
+            PaymentTerms::new(
                 EntryDate::on_the_day(day("2024-04-01")),
                 micro(2),
-                micro(1),
+                PaidIn::new("EUR", micro(1)),
                 None,
             ),
         )
@@ -1344,8 +1345,7 @@ async fn div_045_a_transfer_never_leaves_a_dividend_before_any_holding() {
             &to,
             asset.clone(),
             EntryDate::on_the_day(day("2024-04-01")),
-            micro(2),
-            Some(micro(1)),
+            AmountPaid::new(micro(2), None, Some(micro(1))),
             None,
         )
         .await
@@ -1941,6 +1941,7 @@ async fn trf_074_a_cash_transfer_is_corrected_by_its_own_correction() {
             EntryDate::on_the_day(out.date),
             micro(1),
             micro(1),
+            None,
             Some(micro(1)),
             0,
             None,

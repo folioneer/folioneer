@@ -1,28 +1,24 @@
-//! A return of capital in an account: applied, corrected, held on its date or before it, and
+//! A return of capital in an account: applied, held on its date or before it, and
 //! what the replay gives at its place (ROC).
 
-use super::super::return_of_capital::{
-    currency_received_in, LoweredLot, ReturnOfCapitalFigures, ReturnOfCapitalTerms,
-};
+use super::super::return_of_capital::{LoweredLot, ReturnOfCapitalFigures};
 use super::*;
+use crate::context::account::domain::PaymentTerms;
 use crate::shared::domain::quantity::non_cash_quantity_text;
 use std::collections::HashMap;
 
 impl Account {
-    /// ROC-010 / ROC-011 / ROC-020 — records a return of capital of `asset_id`, an asset in
-    /// `asset_currency`: refused when the asset was never held on its date or before it; its
-    /// holding replayed with the cost lowered and what goes beyond cost realized (ROC-021,
-    /// ROC-022), the realized results after it following (ROC-025), and the cash credited.
+    /// ROC-010 / ROC-011 / ROC-020 — records a return of capital of `asset_id`: refused when
+    /// the asset was never held on its date or before it; its holding replayed with the cost
+    /// lowered and what goes beyond cost realized (ROC-021, ROC-022), the realized results
+    /// after it following (ROC-025), and the cash credited.
     pub fn record_return_of_capital(
         &mut self,
         asset_id: String,
-        asset_currency: &str,
-        terms: ReturnOfCapitalTerms,
+        terms: PaymentTerms,
     ) -> Result<Transaction> {
         Self::ensure_tradable(&asset_id)?;
-        let received_currency = self.received_currency(terms.exchange_rate, asset_currency);
-        let tx =
-            Transaction::return_of_capital(self.id.clone(), asset_id, received_currency, terms)?;
+        let tx = Transaction::return_of_capital(self.id.clone(), asset_id, terms)?;
         if !Self::held_on_or_before(&self.transactions, &tx.asset_id, tx.date) {
             return Err(AccountError::ReturnOfCapitalBeforeHolding.into());
         }
@@ -56,38 +52,11 @@ impl Account {
         Ok(recorded)
     }
 
-    /// ROC-030 — corrects a return of capital's date, total received, rate and note, checked
-    /// again as a recording is, the rate giving its currency (ROC-010). Any other transaction
-    /// is refused as not found. A refusal leaves the return of capital as it was.
-    pub fn correct_return_of_capital(
-        &mut self,
-        tx_id: &str,
-        asset_currency: &str,
-        terms: ReturnOfCapitalTerms,
-    ) -> Result<Transaction> {
-        let existing = self
-            .transactions
-            .iter()
-            .find(|t| t.id == tx_id && t.transaction_type == TransactionType::ReturnOfCapital)
-            .ok_or(AccountError::TransactionNotFound)?;
-        let received_currency = self.received_currency(terms.exchange_rate, asset_currency);
-        let corrected =
-            Transaction::return_of_capital_correcting(existing, received_currency, terms)?;
-        self.splice_correction(tx_id, corrected).cloned()
-    }
-
     /// TRX-062 / ROC-030 — the cash a return of capital of `terms` would credit, checked as
     /// recording it checks them; nothing is written.
-    pub fn preview_return_of_capital(terms: ReturnOfCapitalTerms) -> StdResult<i64, AccountError> {
-        let previewed =
-            Transaction::return_of_capital(String::new(), String::new(), String::new(), terms)?;
-        Ok(previewed.total_amount)
-    }
-
-    /// ROC-010 — the currency a total received at `exchange_rate` is in: the account's at a
-    /// rate of exactly one, the asset's otherwise.
-    fn received_currency(&self, exchange_rate: i64, asset_currency: &str) -> String {
-        currency_received_in(exchange_rate, &self.currency, asset_currency).to_string()
+    pub fn preview_return_of_capital(terms: PaymentTerms) -> StdResult<i64, AccountError> {
+        Transaction::return_of_capital(String::new(), String::new(), terms)
+            .map(|previewed| previewed.total_amount)
     }
 
     /// ROC-011 / ROC-031 — no return of capital of `asset_id` is dated before the account

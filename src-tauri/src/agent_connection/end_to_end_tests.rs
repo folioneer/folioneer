@@ -5633,6 +5633,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_once_the_transaction_chan
             EntryDate::on_the_day(sold.date),
             7 * M,
             sold.unit_price,
+            None,
             Some(sold.exchange_rate),
             sold.fees,
             None,
@@ -6756,6 +6757,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
             EntryDate::on_the_day(deposit.date),
             4_800 * M,
             deposit.unit_price,
+            None,
             Some(deposit.exchange_rate),
             deposit.fees,
             None,
@@ -6793,6 +6795,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
             EntryDate::on_the_day(deposit.date),
             4_800 * M,
             deposit.unit_price,
+            None,
             Some(deposit.exchange_rate),
             deposit.fees,
             None,
@@ -8336,8 +8339,7 @@ pub(super) mod owner {
             account: account.to_string(),
             asset: "CW8".to_string(),
             date: Some(day(date)),
-            amount: amount * M,
-            rate: None,
+            paid: crate::context::account::AmountPaid::new(amount * M, None, None),
             note: None,
         })
     }

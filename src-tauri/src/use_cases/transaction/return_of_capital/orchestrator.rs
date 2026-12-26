@@ -1,12 +1,12 @@
 use super::error::{ReturnOfCapitalError, ReturnOfCapitalTask};
 use crate::context::account::EntryDate;
 use crate::context::account::{
-    AccountError, AccountService, RecordingOp, RecordingPreview, ReturnOfCapitalTerms, Transaction,
-    TransactionType,
+    AccountError, AccountService, AmountPaid, PaymentTerms, RecordingOp, RecordingPreview,
+    Transaction, TransactionType,
 };
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
-use crate::use_cases::transaction::shared::{seed_cash_for, told, Previewed};
+use crate::use_cases::transaction::shared::{corrected_paid_in, seed_cash_for, told, Previewed};
 use std::sync::Arc;
 
 /// Records and corrects a return of capital: the cash credited, the holding's cost lowered.
@@ -27,30 +27,25 @@ impl ReturnOfCapitalUseCase {
         }
     }
 
-    /// ROC-010 / ROC-020 — records a return of capital of `asset_id`: `received_amount` in the
-    /// asset's currency at `exchange_rate`, or in the account's at a rate of one. The account
-    /// refuses an asset never held on its date or before it (ROC-011).
+    /// ROC-010 / ROC-020 — records a return of capital of `asset_id`: its total
+    /// received in the asset's currency or in the account's, as `paid` says. The account refuses
+    /// an asset never held on its date or before it (ROC-011).
     pub async fn record_return_of_capital(
         &self,
         account_id: &str,
         asset_id: String,
         date: EntryDate,
-        received_amount: i64,
-        exchange_rate: Option<i64>,
+        paid: AmountPaid,
         note: Option<String>,
     ) -> Result<Transaction, ReturnOfCapitalError> {
-        let (asset_currency, exchange_rate) =
-            self.payable(account_id, &asset_id, exchange_rate).await?;
+        let terms = self
+            .payable(account_id, &asset_id, date, paid, note)
+            .await?;
         self.seed_cash(account_id, "record_return_of_capital")
             .await?;
         Ok(self
             .account_service
-            .record_return_of_capital(
-                account_id,
-                asset_id,
-                &asset_currency,
-                ReturnOfCapitalTerms::new(date, received_amount, exchange_rate, note),
-            )
+            .record_return_of_capital(account_id, asset_id, terms)
             .await?)
     }
 
@@ -61,20 +56,15 @@ impl ReturnOfCapitalUseCase {
         account_id: &str,
         asset_id: String,
         date: EntryDate,
-        received_amount: i64,
-        exchange_rate: Option<i64>,
+        paid: AmountPaid,
         note: Option<String>,
     ) -> Result<RecordingPreview, ReturnOfCapitalError> {
-        let (asset_currency, exchange_rate) =
-            self.payable(account_id, &asset_id, exchange_rate).await?;
-        let op = RecordingOp::ReturnOfCapital {
-            asset_id,
-            asset_currency,
-            terms: ReturnOfCapitalTerms::new(date, received_amount, exchange_rate, note),
-        };
+        let terms = self
+            .payable(account_id, &asset_id, date, paid, note)
+            .await?;
         Ok(self
             .account_service
-            .preview_recording(account_id, op)
+            .preview_recording(account_id, RecordingOp::ReturnOfCapital { asset_id, terms })
             .await?)
     }
 
@@ -98,36 +88,32 @@ impl ReturnOfCapitalUseCase {
         .await
     }
 
-    /// ROC-030 — corrects a return of capital's date, total received, rate and note, checked
-    /// as a recording is.
+    /// ROC-030 — corrects a return of capital's date, total received, its currency, rate and
+    /// note, checked as a recording is.
     pub async fn correct_return_of_capital(
         &self,
         account_id: &str,
         transaction_id: &str,
         date: EntryDate,
-        received_amount: i64,
-        exchange_rate: Option<i64>,
+        paid: AmountPaid,
         note: Option<String>,
     ) -> Result<Transaction, ReturnOfCapitalError> {
+        self.account_service.ensure_not_archived(account_id).await?;
         let stored = self
             .account_service
             .get_transaction_by_id(transaction_id)
             .await?
             .filter(|stored| stored.transaction_type == TransactionType::ReturnOfCapital)
             .ok_or(AccountError::TransactionNotFound)?;
-        let (asset_currency, exchange_rate) = self
-            .payable(account_id, &stored.asset_id, exchange_rate)
-            .await?;
+        let amount = paid.amount;
+        let checked =
+            corrected_paid_in(&self.account_service, &*self.asset_service, &stored, paid).await?;
         self.seed_cash(account_id, "correct_return_of_capital")
             .await?;
+        let terms = PaymentTerms::new(date, amount, checked, note);
         Ok(self
             .account_service
-            .correct_return_of_capital(
-                account_id,
-                transaction_id,
-                &asset_currency,
-                ReturnOfCapitalTerms::new(date, received_amount, exchange_rate, note),
-            )
+            .correct_payment(account_id, transaction_id, terms)
             .await?)
     }
 
@@ -138,14 +124,15 @@ impl ReturnOfCapitalUseCase {
     }
 
     /// ROC-010 — the account is there and written to, the asset is there and no Cash Asset,
-    /// and the rate `given` is the one a transaction between their currencies takes (TRX-014).
-    /// Returns the asset's currency and the rate.
+    /// and the currency and the rate are those the amount takes (DIV-029). Returns the terms.
     async fn payable(
         &self,
         account_id: &str,
         asset_id: &str,
-        given: Option<i64>,
-    ) -> Result<(String, i64), ReturnOfCapitalError> {
+        date: EntryDate,
+        paid: AmountPaid,
+        note: Option<String>,
+    ) -> Result<PaymentTerms, ReturnOfCapitalError> {
         self.account_service.ensure_not_archived(account_id).await?;
         let account = self
             .account_service
@@ -166,7 +153,7 @@ impl ReturnOfCapitalUseCase {
         if asset.class == AssetClass::Cash {
             return Err(ReturnOfCapitalTask::ReturnOfCapitalOnCashAsset.into());
         }
-        let exchange_rate = account.exchange_rate_for(&asset.currency, given)?;
-        Ok((asset.currency, exchange_rate))
+        let checked = account.paid_in(&asset.currency, &paid)?;
+        Ok(PaymentTerms::new(date, paid.amount, checked, note))
     }
 }

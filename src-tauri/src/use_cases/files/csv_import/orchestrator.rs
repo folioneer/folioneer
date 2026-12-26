@@ -1,20 +1,21 @@
 use super::already_recorded::{ImportStep, KnownRows, RowJudgment};
 use super::error::{CsvImportError, CsvImportTask};
 use super::preview::{
-    amount_of, count, deposits_needed, matchable, status_of, unknown_assets, ImportPreview,
-    PreviewRow, RowReason, RowStatus, SAME_CURRENCY,
+    amount_of, count, deposits_needed, matchable, matched, status_of, unknown_assets,
+    ImportPreview, PreviewRow, RowReason, RowStatus, SAME_CURRENCY,
 };
 use crate::context::account::{
-    Account, AccountError, AccountService, RecordingJudgment, RecordingOp, RecordingStep, TradeOp,
+    Account, AccountError, AccountService, PaidIn, PaymentTerms, RecordingJudgment, RecordingOp,
+    RecordingStep, TradeOp,
 };
 use crate::context::account_import::{
-    read_file, read_rows, AccountImportError, AccountImportService, AssetMatch, AssetRead,
-    FileRead, ImportMapperDraft, OperationRead, ReadingChoices, RowFigures, RowFormat, RowRead,
-    RowRejection, LARGEST_FILE,
+    read_file, read_rows, AccountImportError, AccountImportService, AssetMatch, FileRead,
+    ImportMapperDraft, OperationRead, ReadingChoices, RowFigures, RowFormat, RowRead, RowRejection,
+    LARGEST_FILE,
 };
 use crate::context::asset::{Asset, AssetServiceContract};
 use crate::core::logger::BACKEND;
-use crate::shared::domain::{name::folded, quantity::from_surface};
+use crate::shared::domain::quantity::from_surface;
 use crate::shared::infrastructure::uow::TransactionManager;
 use crate::use_cases::shared::entered_today::entered_today;
 use std::collections::HashSet;
@@ -519,10 +520,13 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
                 RowFigures::Dividend { amount } => (
                     RecordingOp::Dividend {
                         asset_id: asset.id.clone(),
-                        date,
-                        amount,
-                        exchange_rate: SAME_CURRENCY,
-                        note: None,
+                        // IMP-037 — a row is in the currency of the account and of its asset.
+                        terms: PaymentTerms::new(
+                            date,
+                            amount,
+                            PaidIn::new(&asset.currency, SAME_CURRENCY),
+                            None,
+                        ),
                     },
                     true,
                 ),
@@ -550,50 +554,4 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
             archived_sale,
         },
     }
-}
-
-/// IMP-032 / IMP-033 / IMP-033A — the asset a row names: the mapper's matches first, then its ISIN,
-/// its reference and its name, the first matching exactly one asset.
-fn matched<'a>(read: &AssetRead, matches: &[AssetMatch], assets: &'a [Asset]) -> Option<&'a Asset> {
-    let by_code = |code: &str| code.trim().to_lowercase();
-    // A match is compared as the field it was read from is (IMP-033).
-    let fields = [
-        read.isin.as_deref().map(by_code),
-        read.reference.as_deref().map(by_code),
-    ];
-    let name = read.name.as_deref().map(folded);
-    let remembered = matches
-        .iter()
-        .filter(|matched| {
-            fields.contains(&Some(by_code(&matched.read)))
-                || name.as_ref() == Some(&folded(&matched.read))
-        })
-        .find_map(|matched| assets.iter().find(|asset| asset.id == matched.asset_id));
-    if remembered.is_some() {
-        return remembered;
-    }
-    let unique = |is: &dyn Fn(&Asset) -> bool| {
-        let mut found = assets.iter().filter(|asset| is(asset));
-        match (found.next(), found.next()) {
-            (Some(asset), None) => Some(asset),
-            _ => None,
-        }
-    };
-    let by_isin = |isin: &String| {
-        unique(&|asset: &Asset| {
-            asset
-                .isin
-                .as_deref()
-                .is_some_and(|own| by_code(own) == by_code(isin))
-        })
-    };
-    let by_reference = |reference: &String| {
-        unique(&|asset: &Asset| by_code(&asset.reference) == by_code(reference))
-    };
-    let by_name = |name: &String| unique(&|asset: &Asset| folded(&asset.name) == folded(name));
-    read.isin
-        .as_ref()
-        .and_then(by_isin)
-        .or_else(|| read.reference.as_ref().and_then(by_reference))
-        .or_else(|| read.name.as_ref().and_then(by_name))
 }

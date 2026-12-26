@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { todayIso } from "@/ui/format/date";
@@ -68,7 +68,7 @@ const makeHookReturn = (overrides: Record<string, unknown> = {}) => ({
   isSubmitting: false,
   isFormValid: false,
   showExchangeRate: false,
-  showCurrencyModeSwitch: false,
+  showCurrencyChoice: false,
   amountInAccountCurrency: false,
   setAmountInAccountCurrency: vi.fn(),
   amountCurrency: "EUR",
@@ -273,24 +273,25 @@ describe("DividendTransactionModal (#734's mock, DIV-021/022)", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // #734's mock — the account-currency switch renders for a foreign asset and
-  // drives the hook's mode setter.
-  it("toggles the account-currency entry mode from its checkbox (#734's mock)", () => {
+  // DIV-029 — between two currencies the amount's is chosen, the asset's at first.
+  it("asks which of the two currencies the amount is in", () => {
     const setAmountInAccountCurrency = vi.fn();
     mockUseDividendTransaction.mockReturnValue(
-      makeHookReturn({ showCurrencyModeSwitch: true, setAmountInAccountCurrency }),
+      makeHookReturn({ showCurrencyChoice: true, setAmountInAccountCurrency }),
     );
     render(<DividendTransactionModal {...BASE_PROPS} />);
 
-    fireEvent.click(screen.getByTestId("dividend-trx-account-currency-mode"));
+    const group = screen.getByRole("radiogroup", { name: "dividend.form_currency_label" });
+    const account = within(group).getByRole("radio", { name: /form_currency_account/ });
+    expect(within(group).getByRole("radio", { name: /form_currency_asset/ })).toBeChecked();
+    expect(account).not.toBeChecked();
+    fireEvent.click(account);
     expect(setAmountInAccountCurrency).toHaveBeenCalledWith(true);
   });
 
-  // #734's mock — no switch for a same-currency asset.
-  it("hides the account-currency switch when the currencies match (#734's mock)", () => {
-    mockUseDividendTransaction.mockReturnValue(makeHookReturn({ showCurrencyModeSwitch: false }));
+  // DIV-029 — within one currency it is not asked.
+  it("asks no currency when the two are the same", () => {
     render(<DividendTransactionModal {...BASE_PROPS} />);
-
-    expect(screen.queryByTestId("dividend-trx-account-currency-mode")).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 });

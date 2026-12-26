@@ -9,6 +9,7 @@ import type {
 import { formatQuantity } from "@/lib/microUnits";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
+import { paymentCurrencyMessage } from "./incomeErrors";
 
 /**
  * F27 — Maps the free-shares error surfaces to an i18n key (FSD-021/011/040).
@@ -45,6 +46,9 @@ export function transactionDraftErrorToI18n(err: TransactionDraftError): I18nMes
         key: "error.ExchangeRateMissing",
         vars: { from: err.from_currency, to: err.to_currency },
       };
+    case "PaymentCurrencyMissing":
+    case "PaymentCurrencyNeither":
+      return paymentCurrencyMessage(err);
     case "Oversell":
       return {
         key: "error.Oversell",

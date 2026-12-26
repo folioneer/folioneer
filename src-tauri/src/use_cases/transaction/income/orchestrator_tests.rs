@@ -136,8 +136,11 @@ async fn record_dividend_happy_path() {
             &account.id,
             asset.id.clone(),
             entered("2024-06-15"),
-            micro(200), // 200 USD dividend
-            None,       // the rate is 1 (same currency)
+            AmountPaid::new(
+                micro(200),
+                None, // 200 USD dividend
+                None,
+            ), // the rate is 1 (same currency)
             None,
         )
         .await
@@ -213,8 +216,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
             &account.id,
             asset.id.clone(),
             entered("2024-06-15"),
-            micro(200),
-            Some(stale),
+            AmountPaid::new(micro(200), None, Some(stale)),
             None,
         )
         .await
@@ -225,8 +227,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
             &account.id,
             asset.id.clone(),
             entered("2024-06-15"),
-            micro(200),
-            Some(stale),
+            AmountPaid::new(micro(200), None, Some(stale)),
             None,
         )
         .await
@@ -237,8 +238,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
             &account.id,
             asset.id.clone(),
             entered("2024-06-15"),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await
@@ -246,8 +246,8 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
     assert_eq!(recorded.total_amount, micro(200));
 }
 
-// DIV-029 (#734) — between two currencies a rate of exactly one is the account-currency
-// mode: accepted, the net amount credited as it is.
+// DIV-029 / DIV-030 — between two currencies a rate of exactly one is a rate like another: the
+// net amount is credited as it is, and stays in the asset's currency.
 #[tokio::test]
 async fn div_029_a_rate_of_one_between_two_currencies_credits_the_amount_as_it_is() {
     let pool = setup_pool().await;
@@ -282,8 +282,7 @@ async fn div_029_a_rate_of_one_between_two_currencies_credits_the_amount_as_it_i
             &account.id,
             asset.id,
             entered("2024-06-15"),
-            micro(185),
-            Some(micro(1)),
+            AmountPaid::new(micro(185), Some("USD".to_string()), Some(micro(1))),
             None,
         )
         .await
@@ -304,8 +303,7 @@ async fn record_dividend_rejects_unknown_account() {
             "nonexistent-account",
             asset.id,
             entered("2024-06-15"),
-            micro(100),
-            Some(micro(1)),
+            AmountPaid::new(micro(100), None, Some(micro(1))),
             None,
         )
         .await
@@ -337,8 +335,7 @@ async fn record_dividend_rejects_unknown_asset() {
             &account.id,
             "nonexistent-asset".to_string(),
             entered("2024-06-15"),
-            micro(100),
-            Some(micro(1)),
+            AmountPaid::new(micro(100), None, Some(micro(1))),
             None,
         )
         .await
@@ -366,8 +363,7 @@ async fn record_dividend_rejects_asset_not_held() {
             &account.id,
             asset.id.clone(),
             entered("2024-06-15"),
-            micro(100),
-            Some(micro(1)),
+            AmountPaid::new(micro(100), Some("USD".to_string()), Some(micro(1))),
             None,
         )
         .await
@@ -438,8 +434,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
             &account.id,
             asset_id.to_string(),
             entered("2024-03-01"),
-            micro(2),
-            Some(micro(1)),
+            AmountPaid::new(micro(2), Some("USD".to_string()), Some(micro(1))),
             None,
         )
     };
@@ -450,8 +445,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
         &account.id,
         closed.id.clone(),
         entered("2024-05-15"),
-        micro(2),
-        Some(micro(1)),
+        AmountPaid::new(micro(2), Some("USD".to_string()), Some(micro(1))),
         None,
     )
     .await
@@ -514,8 +508,7 @@ async fn record_dividend_refuses_only_a_date_before_the_first_holding() {
             &account.id,
             asset.id.clone(),
             entered(date),
-            micro(2),
-            Some(micro(1)),
+            AmountPaid::new(micro(2), Some("USD".to_string()), Some(micro(1))),
             None,
         )
     };
@@ -546,8 +539,7 @@ async fn record_dividend_rejects_cash_asset() {
             &account.id,
             cash_asset.id.clone(),
             entered("2024-06-15"),
-            micro(100),
-            Some(micro(1)),
+            AmountPaid::new(micro(100), None, Some(micro(1))),
             None,
         )
         .await
@@ -596,8 +588,7 @@ async fn record_dividend_rejects_zero_amount() {
             &account.id,
             asset.id.clone(),
             entered("2024-06-15"),
-            0,
-            Some(micro(1)),
+            AmountPaid::new(0, None, Some(micro(1))),
             None,
         )
         .await
@@ -646,8 +637,7 @@ async fn record_dividend_rejects_zero_exchange_rate() {
             &account.id,
             asset.id.clone(),
             entered("2024-06-15"),
-            micro(100),
-            Some(0), // invalid
+            AmountPaid::new(micro(100), Some("USD".to_string()), Some(0)), // invalid
             None,
         )
         .await
@@ -697,8 +687,7 @@ async fn record_dividend_does_not_create_asset_price() {
         &account.id,
         asset.id.clone(),
         entered("2024-06-15"),
-        micro(200),
-        Some(micro(1)),
+        AmountPaid::new(micro(200), None, Some(micro(1))),
         None,
     )
     .await
@@ -752,8 +741,7 @@ async fn record_dividend_converts_amount_at_exchange_rate() {
             &account.id,
             asset.id.clone(),
             entered("2024-06-15"),
-            amount_micros,
-            Some(exchange_rate),
+            AmountPaid::new(amount_micros, Some("USD".to_string()), Some(exchange_rate)),
             None,
         )
         .await

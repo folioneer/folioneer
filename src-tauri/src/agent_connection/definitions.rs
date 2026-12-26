@@ -102,7 +102,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "list_transactions",
             title: "List an account's transactions",
             only_reads: true,
-            description: "The transactions of one account, oldest first, 100 to a page: each with its id — the one correct_recording and cancel_recording take — its date, transaction_type, asset, quantity, unit price, total, fees, exchange rate, note and operation_group_id — the operation it was recorded with, null when alone —, and who recorded it (recorded_by.by): owner, agent — with the agent's name — or session, this session. owner means no agent recorded it on this computer. Read it before recording from a statement, so that nothing is recorded twice. A figure a transaction does not have is 0; the quantity of a Split is its factor, of a Dividend its net amount, of a ReturnOfCapital its total received. A ReturnOfCapital comes with its raw values (return_of_capital, null for any other type): received_currency, the currency of its total received; return_beyond_cost, what the holding's cost could not absorb, realized; quantity_held, cost_before and cost_lowered, the quantity held, the holding's cost just before it and the cost it took; lots, under FIFO, each lot it lowered by its date (acquired_on) and the cost taken (cost_lowered).",
+            description: "The transactions of one account, oldest first, 100 to a page: each with its id — the one correct_recording and cancel_recording take — its date, transaction_type, asset, quantity, unit price, total, fees, exchange rate, note and operation_group_id — the operation it was recorded with, null when alone —, and who recorded it (recorded_by.by): owner, agent — with the agent's name — or session, this session. owner means no agent recorded it on this computer. Read it before recording from a statement, so that nothing is recorded twice. A figure a transaction does not have is 0; the quantity of a Split is its factor, of a Dividend its net amount, in dividend_currency (null for any other type), of a ReturnOfCapital its total received. A ReturnOfCapital comes with its raw values (return_of_capital, null for any other type): received_currency, the currency of its total received; return_beyond_cost, what the holding's cost could not absorb, realized; quantity_held, cost_before and cost_lowered, the quantity held, the holding's cost just before it and the cost it took; lots, under FIFO, each lot it lowered by its date (acquired_on) and the cost taken (cost_lowered).",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -232,8 +232,9 @@ pub fn definitions() -> Vec<ToolDefinition> {
                 "properties": {
                     "account": { "type": "string", "description": "The account's name, as list_accounts gives it." },
                     "asset": { "type": "string", "description": "The paying asset's name, reference or ISIN, or REFERENCE@EXCHANGE when a reference is shared." },
-                    "amount": { "type": ["string", "number"], "description": "The total net amount received, in the asset's currency." },
-                    "rate": { "type": ["string", "number"], "description": "Exchange rate from the asset's currency to the account's, needed when they differ; 1 when the amount is already in the account's currency." },
+                    "amount": { "type": ["string", "number"], "description": "The total net amount received." },
+                    "currency": { "type": "string", "description": "The currency the amount is in: the asset's or the account's. Needed when they differ." },
+                    "rate": { "type": ["string", "number"], "description": "Exchange rate from the asset's currency to the account's: needed for an amount in the asset's currency when they differ, left out for one in the account's." },
                     "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
                     "note": { "type": "string", "description": "A note kept with the transaction." }
                 },
@@ -440,7 +441,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "correct_recording",
             title: "Correct a recording",
             only_reads: false,
-            description: "Correct a transaction an agent recorded, in this session or an earlier one, of any type, as the window corrects it: give its id, as the recording returned it or list_transactions gives it, and only what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity, total (its total cost) and rate; a deposit, a withdrawal or an account fee amount; a cash transfer, named by either side, amount (in the sending account's currency) and rate, both sides corrected; a dividend or a return of capital amount (in the asset's currency, or in the account's at a rate of 1) and rate; a split new and old, its ratio; a Fraction quantity, price or total (not both; its cash), a new quantity alone leaving its cash as recorded; free shares, interest or a management fee quantity; a write-off quantity and reason. A transaction the owner typed is refused.",
+            description: "Correct a transaction an agent recorded, in this session or an earlier one, of any type, as the window corrects it: give its id, as the recording returned it or list_transactions gives it, and only what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity, total (its total cost) and rate; a deposit, a withdrawal or an account fee amount; a cash transfer, named by either side, amount (in the sending account's currency) and rate, both sides corrected; a dividend or a return of capital amount, currency (the asset's, with its rate, or the account's, without one) and rate; a split new and old, its ratio; a Fraction quantity, price or total (not both; its cash), a new quantity alone leaving its cash as recorded; free shares, interest or a management fee quantity; a write-off quantity and reason. A transaction the owner typed is refused.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -451,6 +452,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     "fees": { "type": ["string", "number"], "description": "The right fees, in the account's currency." },
                     "rate": { "type": ["string", "number"], "description": "The right exchange rate from the asset's currency to the account's; for a cash transfer, from the sending account's currency to the receiving one's." },
                     "amount": { "type": ["string", "number"], "description": "The right amount of a deposit, a withdrawal, an account fee, a cash transfer, a dividend or a return of capital." },
+                    "currency": { "type": "string", "description": "The right currency of a dividend's or a return of capital's amount: the asset's, its rate given with it, or the account's, without a rate." },
                     "new": { "type": ["string", "integer"], "description": "A split's shares after, for old shares before." },
                     "old": { "type": ["string", "integer"], "description": "A split's shares before." },
                     "reason": { "type": "string", "enum": ["NetworkFee", "Dust", "Lost", "Other"], "description": "A write-off's right reason." },
@@ -508,7 +510,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
             name: "request_change",
             title: "Ask to change a transaction you typed",
             only_reads: false,
-            description: "Ask the owner to change a transaction the owner typed: give its id, as list_transactions gives it, and what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity, total (its total cost) and rate; a deposit, a withdrawal or an account fee amount; a dividend or a return of capital amount (in the asset's currency, or in the account's at a rate of 1) and rate; a split new and old, its ratio; free shares, interest, a management fee or a write-off quantity. A change the window's correction would refuse is refused before asking. The owner is shown it as it is and as it would become, and answers it alone; the call waits for that answer. Answered changed, with the transaction as it now stands, or refused with ChangeRefused, which gives nothing else. A transaction an agent recorded is refused: change it with cancel_recording or correct_recording, without asking.",
+            description: "Ask the owner to change a transaction the owner typed: give its id, as list_transactions gives it, and what changes; the rest stays. Every type takes date and note; a purchase or a sale quantity, price or total (not both), fees and rate; an opening balance quantity, total (its total cost) and rate; a deposit, a withdrawal or an account fee amount; a dividend or a return of capital amount, currency (the asset's, with its rate, or the account's, without one) and rate; a split new and old, its ratio; free shares, interest, a management fee or a write-off quantity. A change the window's correction would refuse is refused before asking. The owner is shown it as it is and as it would become, and answers it alone; the call waits for that answer. Answered changed, with the transaction as it now stands, or refused with ChangeRefused, which gives nothing else. A transaction an agent recorded is refused: change it with cancel_recording or correct_recording, without asking.",
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -520,6 +522,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     "fees": { "type": ["string", "number"], "description": "The new fees." },
                     "rate": { "type": ["string", "number"], "description": "The new exchange rate." },
                     "amount": { "type": ["string", "number"], "description": "The new amount of a deposit, a withdrawal, an account fee, a dividend or a return of capital." },
+                    "currency": { "type": "string", "description": "The new currency of a dividend's or a return of capital's amount: the asset's, its rate given with it, or the account's, without a rate." },
                     "new": { "type": ["string", "integer"], "description": "A split's shares after, for old shares before." },
                     "old": { "type": ["string", "integer"], "description": "A split's shares before." },
                     "note": { "type": "string", "description": "The new note." }

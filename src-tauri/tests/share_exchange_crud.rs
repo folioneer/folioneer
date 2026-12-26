@@ -12,9 +12,9 @@ mod day;
 use day::day;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
-    AccountError, AccountService, CostBasisMethod, FractionEntry, FractionPart,
-    ReturnOfCapitalTerms, SqliteAccountRepository, SqliteHoldingRepository,
-    SqliteTransactionRepository, TransactionType,
+    AccountError, AccountService, AmountPaid, CostBasisMethod, FractionEntry, FractionPart, PaidIn,
+    PaymentTerms, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
+    TransactionType,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
@@ -620,6 +620,7 @@ async fn shx_031_a_part_is_not_corrected_alone() {
             EntryDate::on_the_day(day("2024-06-01")),
             units(6),
             micro(100),
+            None,
             Some(micro(1)),
             0,
             None,
@@ -682,11 +683,10 @@ async fn roc_031_an_exchange_never_leaves_a_return_of_capital_before_any_holding
         .record_return_of_capital(
             &account,
             b.clone(),
-            "EUR",
-            ReturnOfCapitalTerms::new(
+            PaymentTerms::new(
                 EntryDate::on_the_day(day("2024-07-01")),
                 micro(10),
-                micro(1),
+                PaidIn::new("EUR", micro(1)),
                 None,
             ),
         )
@@ -731,8 +731,7 @@ async fn shx_040_a_cancellation_leaving_a_dividend_or_a_debit_short_is_refused()
             &account,
             b.clone(),
             EntryDate::on_the_day(day("2024-07-01")),
-            micro(10),
-            Some(micro(1)),
+            AmountPaid::new(micro(10), None, Some(micro(1))),
             None,
         )
         .await

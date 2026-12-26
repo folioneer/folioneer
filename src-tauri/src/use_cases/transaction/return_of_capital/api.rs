@@ -3,7 +3,7 @@
 
 use super::error::ReturnOfCapitalError;
 use super::orchestrator::ReturnOfCapitalUseCase;
-use crate::context::account::TransactionView;
+use crate::context::account::{AmountPaid, TransactionView};
 use crate::use_cases::shared::entered_today::entered_today;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -19,11 +19,13 @@ pub struct ReturnOfCapitalDTO {
     pub asset_id: String,
     /// The day it was paid (YYYY-MM-DD).
     pub date: String,
-    /// The total received (micro-units, strictly positive): in the asset's currency, or in
-    /// the account's at a rate of one.
+    /// The total received (micro-units, strictly positive).
     pub amount_micros: i64,
-    /// The rate to the account's currency (micro-units); 1_000_000 for a total in it.
-    pub exchange_rate: i64,
+    /// The currency it is in, the asset's or the account's; said when they differ (ROC-010).
+    pub currency: Option<String>,
+    /// The rate to the account's currency (micro-units), for a total in the asset's when it
+    /// is another; none in the account's.
+    pub exchange_rate: Option<i64>,
     /// Optional note.
     pub note: Option<String>,
 }
@@ -39,8 +41,7 @@ pub async fn record_return_of_capital(
         &dto.account_id,
         dto.asset_id,
         entered_today(&dto.date)?,
-        dto.amount_micros,
-        Some(dto.exchange_rate),
+        AmountPaid::new(dto.amount_micros, dto.currency, dto.exchange_rate),
         dto.note,
     )
     .await
@@ -59,13 +60,16 @@ pub struct CorrectReturnOfCapitalDTO {
     pub date: String,
     /// The total received (micro-units, strictly positive).
     pub amount_micros: i64,
-    /// The rate to the account's currency (micro-units); 1_000_000 for a total in it.
-    pub exchange_rate: i64,
+    /// The currency it is in; the recorded one is kept when none is said (DIV-040).
+    pub currency: Option<String>,
+    /// The rate to the account's currency (micro-units); the recorded one is kept with its
+    /// currency when none is given (DIV-040).
+    pub exchange_rate: Option<i64>,
     /// Optional note.
     pub note: Option<String>,
 }
 
-/// Corrects a return of capital's date, total received, rate and note (ROC-030).
+/// Corrects a return of capital's date, total received, its currency, rate and note (ROC-030).
 #[tauri::command]
 #[specta::specta]
 pub async fn correct_return_of_capital(
@@ -76,8 +80,7 @@ pub async fn correct_return_of_capital(
         &dto.account_id,
         &dto.transaction_id,
         entered_today(&dto.date)?,
-        dto.amount_micros,
-        Some(dto.exchange_rate),
+        AmountPaid::new(dto.amount_micros, dto.currency, dto.exchange_rate),
         dto.note,
     )
     .await

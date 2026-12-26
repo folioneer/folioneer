@@ -14,8 +14,9 @@ pub(super) fn record_return_of_capital() -> ToolDefinition {
             "properties": {
                 "account": { "type": "string", "description": "The account's name, as list_accounts gives it." },
                 "asset": { "type": "string", "description": "The name, reference or ISIN of the asset that paid it back, or REFERENCE@EXCHANGE when a reference is shared." },
-                "amount": { "type": ["string", "number"], "description": "The total received, in the asset's currency." },
-                "rate": { "type": ["string", "number"], "description": "Exchange rate from the asset's currency to the account's, needed when they differ; 1 when the amount is already in the account's currency." },
+                "amount": { "type": ["string", "number"], "description": "The total received." },
+                "currency": { "type": "string", "description": "The currency the amount is in: the asset's or the account's. Needed when they differ." },
+                "rate": { "type": ["string", "number"], "description": "Exchange rate from the asset's currency to the account's: needed for an amount in the asset's currency when they differ, left out for one in the account's." },
                 "date": { "type": "string", "description": "YYYY-MM-DD, today or earlier. Default: today." },
                 "note": { "type": "string", "description": "A note kept with the transaction." }
             },

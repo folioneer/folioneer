@@ -104,7 +104,7 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
   });
 
   // DIV-023 — valid submit calls gateway with correct micro-unit conversion
-  it("submits and calls gateway with amount_micros and exchange_rate in micros", async () => {
+  it("submits and calls gateway with amount_micros and the account's currency, with no rate", async () => {
     mockRecordDividend.mockResolvedValue({ status: "ok", data: { id: "tx-div-1" } });
     const { result } = renderHook(() => useDividendTransaction(BASE_PROPS));
 
@@ -122,7 +122,8 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
         account_id: "account-1",
         asset_id: "asset-eur-1",
         amount_micros: 75_500_000,
-        exchange_rate: 1_000_000,
+        currency: "EUR",
+        exchange_rate: null,
         note: null,
       }),
     );
@@ -293,14 +294,15 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
       expect.objectContaining({
         asset_id: "asset-usd-1",
         amount_micros: 50_000_000,
+        currency: "USD",
         exchange_rate: 1_080_000,
       }),
     );
   });
 
   // DIV-022A (#734) — a rate typed for a foreign asset is never sent once a same-currency
-  // asset is picked: the rate there is 1.
-  it("sends a rate of 1 for a same-currency asset, whatever rate was typed before", async () => {
+  // asset is picked: it takes none.
+  it("sends no rate for a same-currency asset, whatever rate was typed before", async () => {
     mockRecordDividend.mockResolvedValue({ status: "ok", data: { id: "tx-div-3" } });
     const { result } = renderHook(() => useDividendTransaction(BASE_PROPS));
 
@@ -317,7 +319,7 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
     });
 
     expect(mockRecordDividend).toHaveBeenCalledWith(
-      expect.objectContaining({ asset_id: "asset-eur-1", exchange_rate: 1_000_000 }),
+      expect.objectContaining({ asset_id: "asset-eur-1", currency: "EUR", exchange_rate: null }),
     );
   });
 
@@ -373,16 +375,16 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
     expect(result.current.isFormValid).toBe(true);
   });
 
-  // #734's mock — the entry-mode switch exists only for a foreign-currency asset,
-  // and switching to account-currency mode hides the exchange rate.
-  it("offers the account-currency mode only for a foreign asset and hides the rate in it", () => {
+  // DIV-029 — the currency is asked only between two currencies, and the account's takes no
+  // rate.
+  it("asks the currency only for a foreign asset, and no rate in the account's", () => {
     const { result } = renderHook(() => useDividendTransaction(BASE_PROPS));
 
     act(() => result.current.handleChange("assetId", "asset-eur-1"));
-    expect(result.current.showCurrencyModeSwitch).toBe(false);
+    expect(result.current.showCurrencyChoice).toBe(false);
 
     act(() => result.current.handleChange("assetId", "asset-usd-1"));
-    expect(result.current.showCurrencyModeSwitch).toBe(true);
+    expect(result.current.showCurrencyChoice).toBe(true);
     expect(result.current.showExchangeRate).toBe(true);
     expect(result.current.amountCurrency).toBe("USD");
 
@@ -391,9 +393,9 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
     expect(result.current.amountCurrency).toBe("EUR");
   });
 
-  // DIV-029 — account-currency mode records the typed amount verbatim with rate 1,
-  // ignoring whatever rate the form previously held.
-  it("records the typed amount with an exchange rate of 1 in account-currency mode", async () => {
+  // DIV-029 — an amount in the account's currency goes with it and no rate, whatever rate the
+  // form previously held.
+  it("div_s1 records an amount in the account's currency with no rate", async () => {
     mockRecordDividend.mockResolvedValue({ status: "ok", data: {} });
     const { result } = renderHook(() => useDividendTransaction(BASE_PROPS));
 
@@ -410,7 +412,8 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
       expect.objectContaining({
         asset_id: "asset-usd-1",
         amount_micros: 250_000_000,
-        exchange_rate: 1_000_000,
+        currency: "EUR",
+        exchange_rate: null,
       }),
     );
   });
@@ -429,7 +432,7 @@ describe("useDividendTransaction (#734's mock, DIV-021/022)", () => {
     });
 
     expect(mockRecordDividend).toHaveBeenCalledWith(
-      expect.objectContaining({ exchange_rate: 920_000 }),
+      expect.objectContaining({ currency: "USD", exchange_rate: 920_000 }),
     );
   });
 });

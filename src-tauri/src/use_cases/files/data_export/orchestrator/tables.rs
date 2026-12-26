@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use super::{
-    Snapshot, ACCOUNT_COLUMNS, ASSET_COLUMNS, LOT_COLUMNS, PRICE_COLUMNS, RATE_COLUMNS, RATE_ONE,
+    Snapshot, ACCOUNT_COLUMNS, ASSET_COLUMNS, LOT_COLUMNS, PRICE_COLUMNS, RATE_COLUMNS,
     TRANSACTION_COLUMNS, UNKNOWN_MOMENT,
 };
 use crate::context::account::{
@@ -251,20 +251,11 @@ fn transaction_row(
         quantity(&transaction.asset_id, transaction.quantity)
     };
     let asset_currency = asset.map_or(account.currency.as_str(), |asset| asset.currency.as_str());
-    let one_between_two =
-        asset_currency != account.currency && transaction.exchange_rate == RATE_ONE;
     // FXR-043 — an opening balance kept at one between two currencies has no rate recorded.
     let has_rate = filled.exchange_rate
         && !(kind == OpeningBalance
             && asset_currency != account.currency
             && transaction.given_rate().is_none());
-    let dividend_currency = (kind == Dividend).then(|| {
-        if one_between_two {
-            account.currency.clone()
-        } else {
-            asset_currency.to_string()
-        }
-    });
     let entered_at =
         (transaction.created_at != UNKNOWN_MOMENT).then(|| transaction.created_at.clone());
     vec![
@@ -301,7 +292,7 @@ fn transaction_row(
                 .filter(|_| kind == Dividend)
                 .map(money),
         ),
-        Cell::Text(dividend_currency),
+        Cell::Text(transaction.dividend_currency.clone()),
         // ROC-050 — a return of capital's total received, then what the replay computes at
         // its place.
         figure(

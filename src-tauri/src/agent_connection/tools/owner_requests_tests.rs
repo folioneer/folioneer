@@ -1,21 +1,21 @@
 use super::*;
 use crate::agent_connection::requests::ShownValue;
-use crate::context::account::{EntryDate, ReturnOfCapitalTerms, TransactionType};
+use crate::context::account::{EntryDate, PaidIn, PaymentTerms, TransactionType};
 use crate::context::asset::{Asset, AssetCategory, AssetClass, AssetKind};
 use crate::shared::domain::iso_date::day;
 
 const M: i64 = 1_000_000;
 
-/// 45.00 received from Harbor Partners, in dollars, by an account in euros, at `rate`.
-fn received(kind: TransactionType, rate: i64) -> TypedTransaction {
+/// 45.00 in `currency`, at `rate`, received from Harbor Partners, in dollars, by an account in
+/// euros.
+fn received(kind: TransactionType, currency: &str, rate: i64) -> TypedTransaction {
     let (account_id, asset_id) = ("acc-1".to_string(), "asset-harbor".to_string());
     let date = EntryDate::on_the_day(day("2026-06-02"));
+    let terms = PaymentTerms::new(date, 45 * M, PaidIn::new(currency, rate), None);
     let transaction = if kind == TransactionType::Dividend {
-        Transaction::new_dividend(account_id, asset_id, date, 45 * M, rate, None)
+        Transaction::dividend(account_id, asset_id, terms)
     } else {
-        let currency = if rate == M { "EUR" } else { "USD" };
-        let terms = ReturnOfCapitalTerms::new(date, 45 * M, rate, None);
-        Transaction::return_of_capital(account_id, asset_id, currency.to_string(), terms)
+        Transaction::return_of_capital(account_id, asset_id, terms)
     }
     .expect("an amount received");
     let asset = Asset::new(
@@ -42,44 +42,47 @@ fn received(kind: TransactionType, rate: i64) -> TypedTransaction {
 const RECEIVED: [TransactionType; 2] =
     [TransactionType::Dividend, TransactionType::ReturnOfCapital];
 
-// AGT-081 (DIV-029, ROC-010) — an amount received is shown with the currency it is in: the
-// asset's, or the account's at a rate of exactly 1. Nothing else has one.
+// AGT-081 (DIV-030, ROC-010) — an amount received is shown with the currency it was recorded
+// in, a rate of 1 changing nothing to it. Nothing else has one.
 #[test]
 fn agt_081_an_amount_received_is_shown_with_its_currency() {
     for kind in RECEIVED {
-        for (rate, currency) in [(920_000, "USD"), (M, "EUR")] {
-            let typed = received(kind, rate);
+        for (rate, currency) in [(920_000, "USD"), (M, "USD"), (M, "EUR")] {
+            let typed = received(kind, currency, rate);
             let shown = shown(&typed, &typed.transaction);
             assert_eq!(shown.quantity, "45");
             assert_eq!(shown.received_currency.as_deref(), Some(currency));
             assert_eq!(shown.currency, "EUR");
         }
     }
-    let mut purchase = received(TransactionType::Dividend, 920_000);
+    let mut purchase = received(TransactionType::Dividend, "USD", 920_000);
     purchase.transaction.transaction_type = TransactionType::Purchase;
     let shown_purchase = shown(&purchase, &purchase.transaction);
     assert_eq!(shown_purchase.received_currency, None);
 }
 
-// AGT-081 (ROC-010) — a return of capital keeps the currency it was recorded in when its
-// asset's is edited afterwards.
+// AGT-081 (DIV-030, ROC-010) — an amount received keeps the currency it was recorded in when
+// its asset's is edited afterwards.
 #[test]
-fn agt_081_a_return_of_capital_is_shown_in_the_currency_it_was_recorded_in() {
-    let mut typed = received(TransactionType::ReturnOfCapital, 920_000);
-    if let Some(asset) = typed.asset.as_mut() {
-        asset.currency = "CAD".to_string();
+fn agt_081_an_amount_received_is_shown_in_the_currency_it_was_recorded_in() {
+    for kind in RECEIVED {
+        let mut typed = received(kind, "USD", 920_000);
+        if let Some(asset) = typed.asset.as_mut() {
+            asset.currency = "CAD".to_string();
+        }
+        let shown = shown(&typed, &typed.transaction);
+        assert_eq!(shown.received_currency.as_deref(), Some("USD"));
     }
-    let shown = shown(&typed, &typed.transaction);
-    assert_eq!(shown.received_currency.as_deref(), Some("USD"));
 }
 
-// AGT-088 — 45.00 dollars becoming 45.00 euros is an amount received that moves.
+// AGT-088 — 45.00 dollars at a rate of 1 becoming 45.00 euros moves the currency, and nothing
+// else.
 #[test]
-fn agt_088_an_amount_whose_currency_changes_moves() {
+fn agt_088_an_amount_whose_currency_changes_moves_its_currency_alone() {
     for kind in RECEIVED {
-        let (abroad, converted) = (received(kind, 920_000), received(kind, M));
+        let (abroad, converted) = (received(kind, "USD", M), received(kind, "EUR", M));
         let was = shown(&abroad, &abroad.transaction);
         let becomes = shown(&converted, &converted.transaction);
-        assert!(was.moved_to(&becomes).contains(&ShownValue::Quantity));
+        assert_eq!(was.moved_to(&becomes), [ShownValue::Currency]);
     }
 }

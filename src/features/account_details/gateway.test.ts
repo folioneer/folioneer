@@ -62,6 +62,7 @@ describe("accountDetailsGateway — openHolding", () => {
       added_deposit: false,
       split_factor: null,
       dividend_amount: null,
+      dividend_currency: null,
       share_exchange_id: null,
       value_received: null,
       spin_off_percentage: null,
@@ -295,6 +296,7 @@ describe("accountDetailsGateway — recordDeposit (CSH-022)", () => {
       added_deposit: false,
       split_factor: null,
       dividend_amount: null,
+      dividend_currency: null,
       share_exchange_id: null,
       value_received: null,
       spin_off_percentage: null,
@@ -423,6 +425,7 @@ describe("accountDetailsGateway — recordWithdrawal (CSH-032)", () => {
       added_deposit: false,
       split_factor: null,
       dividend_amount: null,
+      dividend_currency: null,
       share_exchange_id: null,
       value_received: null,
       spin_off_percentage: null,
@@ -581,6 +584,7 @@ describe("accountDetailsGateway — recordFreeShares (FSD-022)", () => {
       added_deposit: false,
       split_factor: null,
       dividend_amount: null,
+      dividend_currency: null,
       share_exchange_id: null,
       value_received: null,
       spin_off_percentage: null,
@@ -772,6 +776,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       asset_id: "asset-equity-1",
       date: "2026-05-31",
       amount_micros: 100_000_000,
+      currency: "USD",
       exchange_rate: 1_000_000,
       note: null,
     };
@@ -794,6 +799,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       added_deposit: false,
       split_factor: null,
       dividend_amount: null,
+      dividend_currency: null,
       share_exchange_id: null,
       value_received: null,
       spin_off_percentage: null,
@@ -816,6 +822,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       asset_id: "asset-equity-1",
       date: "2026-05-31",
       amount_micros: 100_000_000,
+      currency: "USD",
       exchange_rate: 1_000_000,
       note: null,
     };
@@ -835,6 +842,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       asset_id: "no-such-asset",
       date: "2026-05-31",
       amount_micros: 100_000_000,
+      currency: "USD",
       exchange_rate: 1_000_000,
       note: null,
     };
@@ -853,6 +861,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       asset_id: "asset-not-held",
       date: "2026-05-31",
       amount_micros: 100_000_000,
+      currency: "USD",
       exchange_rate: 1_000_000,
       note: null,
     };
@@ -871,6 +880,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       asset_id: "system-cash-eur",
       date: "2026-05-31",
       amount_micros: 100_000_000,
+      currency: "USD",
       exchange_rate: 1_000_000,
       note: null,
     };
@@ -889,6 +899,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       asset_id: "asset-equity-1",
       date: "2026-05-31",
       amount_micros: 0,
+      currency: "USD",
       exchange_rate: 1_000_000,
       note: null,
     };
@@ -907,6 +918,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       asset_id: "asset-equity-1",
       date: "2026-05-31",
       amount_micros: 100_000_000,
+      currency: "USD",
       exchange_rate: 0,
       note: null,
     };
@@ -925,6 +937,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       asset_id: "asset-equity-1",
       date: "2099-12-31",
       amount_micros: 100_000_000,
+      currency: "USD",
       exchange_rate: 1_000_000,
       note: null,
     };
@@ -943,6 +956,7 @@ describe("accountDetailsGateway — recordDividend (DIV-023)", () => {
       asset_id: "asset-equity-1",
       date: "2026-05-31",
       amount_micros: 100_000_000,
+      currency: "USD",
       exchange_rate: 1_000_000,
       note: null,
     };

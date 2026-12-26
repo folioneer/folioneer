@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::domain::entered;
+use crate::context::account::domain::{PaidIn, PaymentTerms};
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
@@ -61,11 +62,11 @@ fn sell(acc: &mut Account, date: &str, shares: i64, total: i64) -> String {
 }
 
 fn pay_back(acc: &mut Account, date: &str, amount: i64) -> Result<Transaction> {
-    acc.record_return_of_capital(ARDENT.to_string(), "EUR", terms(date, amount, RATE))
+    acc.record_return_of_capital(ARDENT.to_string(), terms(date, amount, RATE))
 }
 
-fn terms(date: &str, amount: i64, rate: i64) -> ReturnOfCapitalTerms {
-    ReturnOfCapitalTerms::new(entered(date), micro(amount), rate, None)
+fn terms(date: &str, amount: i64, rate: i64) -> PaymentTerms {
+    PaymentTerms::new(entered(date), micro(amount), PaidIn::new("EUR", rate), None)
 }
 
 fn ardent(acc: &Account) -> Holding {
@@ -156,7 +157,7 @@ fn roc_025_a_later_sale_already_recorded_takes_the_lowered_cost() {
     assert_eq!(ardent(&acc).total_realized_pnl, micro(115));
 }
 
-// ROC-030 — its total received and its rate are corrected, the rate giving its currency;
+// ROC-030 — its total received and its rate are corrected, its currency with them;
 // the holding and the cash follow.
 #[test]
 fn roc_030_a_correction_recomputes_the_cost_the_cash_and_the_currency() {
@@ -167,13 +168,12 @@ fn roc_030_a_correction_recomputes_the_cost_the_cash_and_the_currency() {
         .id;
     assert_eq!(ardent(&acc).average_price, 17_000_000);
     let corrected = acc
-        .correct_return_of_capital(
+        .correct_payment(
             &id,
-            "USD",
-            ReturnOfCapitalTerms::new(
+            PaymentTerms::new(
                 entered("2026-03-03"),
                 micro(60),
-                500_000,
+                PaidIn::new("USD", 500_000),
                 Some("in dollars".to_string()),
             ),
         )
@@ -186,9 +186,8 @@ fn roc_030_a_correction_recomputes_the_cost_the_cash_and_the_currency() {
     assert_eq!(corrected.note.as_deref(), Some("in dollars"));
     assert_eq!(ardent(&acc).average_price, 19_700_000);
     assert_eq!(cash(&acc), micro(30));
-    // A rate of exactly one means the account's currency.
     let again = acc
-        .correct_return_of_capital(&id, "USD", terms("2026-03-03", 30, RATE))
+        .correct_payment(&id, terms("2026-03-03", 30, RATE))
         .expect("a correction");
     assert_eq!(again.received_currency.as_deref(), Some("EUR"));
 }
@@ -202,8 +201,7 @@ fn roc_030_a_correction_dated_before_the_holding_is_refused() {
     let id = pay_back(&mut acc, "2026-03-02", 30)
         .expect("a return of capital")
         .id;
-    let refused =
-        error_of(acc.correct_return_of_capital(&id, "EUR", terms("2026-01-05", 30, RATE)));
+    let refused = error_of(acc.correct_payment(&id, terms("2026-01-05", 30, RATE)));
     assert!(matches!(
         refused,
         AccountError::ReturnOfCapitalBeforeHolding
@@ -220,8 +218,7 @@ fn roc_030_it_is_corrected_by_its_own_correction_only() {
     let id = pay_back(&mut acc, "2026-03-02", 30)
         .expect("a return of capital")
         .id;
-    let not_one =
-        error_of(acc.correct_return_of_capital(&purchase, "EUR", terms("2026-03-02", 30, RATE)));
+    let not_one = error_of(acc.correct_payment(&purchase, terms("2026-03-02", 30, RATE)));
     assert!(matches!(not_one, AccountError::TransactionNotFound));
     let generic = acc
         .correct_transaction(
@@ -382,7 +379,6 @@ fn roc_010_a_cash_asset_is_refused() {
     let mut acc = account(CostBasisMethod::WeightedAverage, 2_000);
     let refused = acc.record_return_of_capital(
         crate::core::cash::system_cash_asset_id("EUR"),
-        "EUR",
         terms("2026-03-02", 30, RATE),
     );
     assert!(refused.is_err());

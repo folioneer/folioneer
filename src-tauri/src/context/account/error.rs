@@ -127,6 +127,27 @@ pub enum AccountError {
     /// (TRX-015, DIV-022A).
     #[error("A transaction in the account's own currency takes a rate of one")]
     ExchangeRateNotOne,
+    /// What an asset paid does not say which of two currencies it is in (DIV-029, ROC-010).
+    #[error("An amount paid is in {asset_currency} or in {account_currency}: say which")]
+    PaymentCurrencyMissing {
+        /// The asset's currency.
+        asset_currency: String,
+        /// The account's currency.
+        account_currency: String,
+    },
+    /// What an asset paid is said in a currency neither the asset's nor the account's
+    /// (DIV-029, ROC-010).
+    #[error("An amount paid is in {asset_currency} or in {account_currency}, no other currency")]
+    PaymentCurrencyNeither {
+        /// The asset's currency.
+        asset_currency: String,
+        /// The account's currency.
+        account_currency: String,
+    },
+    /// What an asset paid is in the account's currency and comes with a rate (DIV-029,
+    /// ROC-010).
+    #[error("An amount paid in the account's currency takes no exchange rate")]
+    PaymentTakesNoRate,
     /// A part of a transfer is corrected alone (TRF-031).
     #[error("This transaction is part of a transfer; correct the transfer")]
     PartOfTransfer,

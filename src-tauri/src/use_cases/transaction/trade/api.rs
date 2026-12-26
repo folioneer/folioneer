@@ -173,6 +173,10 @@ pub struct TransactionDraftDTO {
     pub date: String,
     /// Quantity, as decimal text; `0` until entered.
     pub quantity: String,
+    /// The currency of a dividend's or a return of capital's amount, as said (DIV-029); a
+    /// rate of 0 in `entered` is one not typed.
+    #[serde(default)]
+    pub currency: Option<String>,
     /// What the user entered: a unit price or a typed total, with rate and fees.
     pub entered: EnteredAmount,
     /// The transaction being corrected, if any.
@@ -192,6 +196,7 @@ impl TransactionDraftDTO {
             asset_id: self.asset_id,
             date: self.date,
             quantity,
+            currency: self.currency,
             entered: self.entered,
             correcting: self.correcting,
         })

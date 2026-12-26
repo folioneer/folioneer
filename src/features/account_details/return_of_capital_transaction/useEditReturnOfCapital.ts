@@ -11,12 +11,15 @@ import {
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { type DraftFieldOverrides, useDraftProblemDisplay } from "../shared/useDraftProblemDisplay";
+import { usePaymentCurrency } from "../shared/usePaymentCurrency";
 import { useTransactionDraftCheck } from "../shared/useTransactionDraftCheck";
 import { returnOfCapitalGateway } from "./gateway";
 import { type EditedReturnOfCapital, returnOfCapitalErrorToI18n } from "./presenter";
 
 interface UseEditReturnOfCapitalProps {
   returnOfCapital: EditedReturnOfCapital;
+  assetCurrency: string;
+  accountCurrency: string;
   /** Called once the correction is recorded (the caller closes and refreshes). */
   onSubmitSuccess: () => void;
 }
@@ -42,6 +45,8 @@ const OWN_FIELDS: DraftFieldOverrides = {
  */
 export function useEditReturnOfCapital({
   returnOfCapital,
+  assetCurrency,
+  accountCurrency,
   onSubmitSuccess,
 }: UseEditReturnOfCapitalProps) {
   const { t } = useTranslation();
@@ -56,9 +61,15 @@ export function useEditReturnOfCapital({
   const [error, setError] = useState<I18nMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // ROC-010 — a total in the account's currency is one at a rate of one, whatever is typed.
-  const { transactionId, accountId, assetId, amountInAccountCurrency } = returnOfCapital;
-  const exchangeRate = amountInAccountCurrency ? "1" : formData.exchangeRate;
+  const { transactionId, accountId, assetId } = returnOfCapital;
+  const payment = usePaymentCurrency(
+    assetCurrency,
+    accountCurrency,
+    returnOfCapital.amountInAccountCurrency,
+  );
+  const { showExchangeRate, amountCurrency } = payment;
+  // ROC-010 — a total in the account's currency has no rate.
+  const exchangeRate = showExchangeRate ? decimalToMicro(formData.exchangeRate) : null;
   // The total received travels as the draft's quantity. The draft changes only when one of
   // its values does: a caller's re-render is not a change.
   const draft = useMemo<TransactionDraft>(
@@ -68,15 +79,25 @@ export function useEditReturnOfCapital({
       asset_id: assetId,
       date: formData.date,
       quantity: decimalToQuantity(formData.amount, MONEY_DECIMALS),
+      currency: amountCurrency,
       entered: {
         mode: "UnitPrice",
         unit_price: 0,
-        exchange_rate: decimalToMicro(exchangeRate),
+        // A rate of 0 is one not typed.
+        exchange_rate: exchangeRate ?? 0,
         fees: 0,
       },
       correcting: transactionId,
     }),
-    [transactionId, accountId, assetId, formData.date, formData.amount, exchangeRate],
+    [
+      transactionId,
+      accountId,
+      assetId,
+      formData.date,
+      formData.amount,
+      amountCurrency,
+      exchangeRate,
+    ],
   );
   const check = useTransactionDraftCheck(draft);
   const problemDisplay = useDraftProblemDisplay(
@@ -109,7 +130,8 @@ export function useEditReturnOfCapital({
           transaction_id: transactionId,
           date: formData.date,
           amount_micros: decimalToMicro(formData.amount),
-          exchange_rate: decimalToMicro(exchangeRate),
+          currency: amountCurrency,
+          exchange_rate: exchangeRate,
           note: formData.note || null,
         });
         if (result.status === "error") {
@@ -130,6 +152,7 @@ export function useEditReturnOfCapital({
       accountId,
       transactionId,
       formData,
+      amountCurrency,
       exchangeRate,
       onSubmitSuccess,
       showSnackbar,
@@ -139,6 +162,7 @@ export function useEditReturnOfCapital({
 
   return {
     formData,
+    ...payment,
     /** The cash the core would credit to the account, formatted; null while unknown. */
     totalDisplay: check.preview ? microToFormatted(check.preview.total_amount) : null,
     fieldErrors: problemDisplay.fieldErrors,

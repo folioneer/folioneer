@@ -74,6 +74,7 @@ impl AgentTools {
                     "transaction_type": transaction.transaction_type,
                     "asset": row.asset_reference,
                     "quantity": transaction.quantity,
+                    "dividend_currency": transaction.dividend_currency,
                     "unit_price": transaction.unit_price,
                     "total_amount": transaction.total_amount,
                     "fees": transaction.fees,

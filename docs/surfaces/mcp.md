@@ -107,26 +107,26 @@ account (TRF-075A). `cancel_recording` on either side removes both, refused with
 ## record_dividend
 
 AGT-060. Input: `account` and `asset`, named as AGT-044 says, and `amount`, the total net
-amount received in the asset's currency; `rate`, the exchange rate to the account's
-currency, needed when they differ, and 1 when the amount is already in the account's (DIV-029);
-`date` and `note`, each optional. The refusals are the recording's, among them `AssetNotHeld`
-(DIV-011), `ExchangeRateMissing` (TRX-014) for no rate between two currencies, and
-`ExchangeRateNotOne` (DIV-022A) for a rate other than 1 while the asset and the account share a
-currency. Answer: as a recording's (AGT-044). `correct_recording` and `cancel_recording` answer
-`DividendBeforeHolding` for the refusals of DIV-040 and DIV-045.
+amount received; `currency`, the one it is in, the asset's or the account's, needed when they
+differ (DIV-029); `rate`, the exchange rate to the account's currency, needed for an amount in
+the asset's and refused for one in the account's; `date` and `note`, each optional. The refusals
+are the recording's, among them `AssetNotHeld` (DIV-011), `PaymentCurrencyMissing`,
+`PaymentCurrencyNeither` and `PaymentTakesNoRate` (DIV-029), `ExchangeRateMissing` (TRX-014) for
+an amount in the asset's currency without its rate, and `ExchangeRateNotOne` (DIV-022A) for a rate
+other than 1 while the asset and the account share a currency. Answer: as a recording's
+(AGT-044). `correct_recording` and `cancel_recording` answer `DividendBeforeHolding` for the
+refusals of DIV-040 and DIV-045. `list_transactions` gives a dividend its `dividend_currency`,
+`null` for any other type (DIV-030).
 
 ## record_return_of_capital
 
 AGT-065I. Input: `account` and `asset`, named as AGT-044 says, and `amount`, the total
-received in the asset's currency; `rate`, the exchange rate to the account's currency, needed
-when they differ, and 1 when the amount is already in the account's (DIV-029); `date` and
-`note`, each optional. The refusals are the recording's, among them
-`ReturnOfCapitalBeforeHolding` (ROC-011) for an asset never held on its date or before,
-`ExchangeRateMissing` (TRX-014) for no rate between two currencies, and `ExchangeRateNotOne`
-for a rate other than 1 while the asset and the account share a currency (ROC-010). Answer: as
+received; `currency` and `rate`, as a dividend's (DIV-029); `date` and `note`, each optional. The
+refusals are the recording's, among them `ReturnOfCapitalBeforeHolding` (ROC-011) for an asset
+never held on its date or before, and those of a dividend's currency and rate (ROC-010). Answer: as
 a recording's (AGT-044), its `quantity` the total received. `preview_recording` previews it as
-a dividend (AGT-072). `correct_recording` takes its `date`, `note`, `amount` and `rate`
-(ROC-030); it and `cancel_recording` answer `ReturnOfCapitalBeforeHolding` for the refusals of
+a dividend (AGT-072). `correct_recording` takes its `date`, `note`, `amount`, `currency`
+and `rate` (ROC-030); it and `cancel_recording` answer `ReturnOfCapitalBeforeHolding` for the refusals of
 ROC-030 and ROC-031.
 
 `list_transactions` gives each return of capital its raw values under `return_of_capital`,

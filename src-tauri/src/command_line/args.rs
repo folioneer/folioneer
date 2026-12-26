@@ -1,6 +1,7 @@
 //! Reading a command line (CLI-010): the command, its options and their values, in
 //! micro-units (TRX-024). Anything wrong is a usage error (CLI-022).
 
+use crate::context::account::AmountPaid;
 use crate::context::asset::{AssetClass, AssetCreationDefaults, AssetKind, NamedAsset};
 use crate::shared::domain::iso_date::parse_iso_date;
 use crate::shared::domain::quantity::{stored_non_cash_quantity, FigureTextError};
@@ -148,6 +149,7 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
             "--account",
             "--asset",
             "--amount",
+            "--currency",
             "--rate",
             "--date",
             "--note",
@@ -239,8 +241,11 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
             account: options.text("--account")?,
             asset: options.text("--asset")?,
             date: options.date()?,
-            amount: options.amount("--amount")?,
-            rate: options.rate()?,
+            paid: AmountPaid::new(
+                options.amount("--amount")?,
+                options.get("--currency").map(str::to_uppercase),
+                options.rate()?,
+            ),
             note: options.get("--note").map(str::to_string),
         })),
         _ => None,

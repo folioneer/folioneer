@@ -9,6 +9,7 @@ import { TextField } from "@/ui/components/field/TextField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { FormProblem } from "@/ui/components/modal/FormProblem";
 import { messageText } from "@/ui/format/i18n";
+import { PaymentCurrencyToggle } from "../shared/PaymentCurrencyToggle";
 import type { EditedReturnOfCapital } from "./presenter";
 import { useEditReturnOfCapital } from "./useEditReturnOfCapital";
 
@@ -44,6 +45,11 @@ export function EditReturnOfCapitalModal({
 
   const {
     formData,
+    showCurrencyChoice,
+    showExchangeRate,
+    amountCurrency,
+    amountInAccountCurrency,
+    setAmountInAccountCurrency,
     totalDisplay,
     fieldErrors,
     problemHint,
@@ -52,11 +58,7 @@ export function EditReturnOfCapitalModal({
     isFormValid,
     handleChange,
     handleSubmit,
-  } = useEditReturnOfCapital({ returnOfCapital, onSubmitSuccess });
-
-  // ROC-010 — a total recorded in the account's currency keeps its mode: no rate applies.
-  const amountCurrency = returnOfCapital.amountInAccountCurrency ? accountCurrency : assetCurrency;
-  const showExchangeRate = amountCurrency !== accountCurrency;
+  } = useEditReturnOfCapital({ returnOfCapital, assetCurrency, accountCurrency, onSubmitSuccess });
 
   const footer = (
     <div className="flex items-center justify-end gap-2">
@@ -123,6 +125,20 @@ export function EditReturnOfCapitalModal({
           required
           error={messageText(t, fieldErrors.date)}
         />
+
+        {/* ROC-010 — asked only when the two currencies differ */}
+        {showCurrencyChoice && (
+          <PaymentCurrencyToggle
+            id="edit-return-of-capital-currency"
+            label={t("return_of_capital.form_currency_label")}
+            assetLabel={t("return_of_capital.form_currency_asset", { currency: assetCurrency })}
+            accountLabel={t("return_of_capital.form_currency_account", {
+              currency: accountCurrency,
+            })}
+            inAccountCurrency={amountInAccountCurrency}
+            onChange={setAmountInAccountCurrency}
+          />
+        )}
 
         <div className={showExchangeRate ? "grid grid-cols-2 gap-4" : ""}>
           <CalcField

@@ -194,6 +194,7 @@ const editedFee = {
   added_deposit: false,
   split_factor: null,
   dividend_amount: null,
+  dividend_currency: null,
   share_exchange_id: null,
   value_received: null,
   spin_off_percentage: null,

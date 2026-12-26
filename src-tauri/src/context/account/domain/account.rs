@@ -908,17 +908,13 @@ impl Account {
                     | TransactionType::AccountFee,
                     _,
                 ) => (unit_price, quantity),
-                // DIV-040: dividend total_amount = floor(quantity × exchange_rate / MICRO).
-                // A correction takes the amount in the asset's currency as its quantity.
-                (TransactionType::Dividend, _) => {
-                    (unit_price, Self::dividend_total(quantity, exchange_rate))
-                }
                 // FreeShares / ManagementFee / Interest / Split take the dedicated branches
-                // above. ROC-030 — a return of capital is corrected by
-                // `correct_return_of_capital`, where the correction use case sends it
-                // (TRX-061): here it carries no total, which the validation below refuses.
+                // above. DIV-040 / ROC-030 — a dividend and a return of capital are corrected by
+                // `correct_payment`, where the correction use case sends them (TRX-061): here
+                // they carry no total, which the validation below refuses.
                 (
-                    TransactionType::FreeShares
+                    TransactionType::Dividend
+                    | TransactionType::FreeShares
                     | TransactionType::ManagementFee
                     | TransactionType::Interest
                     | TransactionType::Split

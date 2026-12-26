@@ -58,13 +58,13 @@ describe("ReturnOfCapitalModal (#554's mock)", () => {
     expect(field("return-of-capital-add-another")).toBeDisabled();
   });
 
-  // ROC-S1 — within one currency: neither the switch nor the rate, the amount in euros.
+  // ROC-S1 — within one currency: neither the currency nor the rate, the amount in euros.
   it("asks no rate for an asset in the account's currency, and records it", async () => {
     render(<ReturnOfCapitalModal {...PROPS} />);
     await choose("Ardent Industries");
     type("return-of-capital-amount", "30");
 
-    expect(field("return-of-capital-account-currency-mode")).toBeNull();
+    expect(field("return-of-capital-currency-asset")).toBeNull();
     expect(field("return-of-capital-exchange-rate")).toBeNull();
     expect(screen.getByLabelText("return_of_capital.form_amount_label (EUR)")).toBeInTheDocument();
 
@@ -75,7 +75,7 @@ describe("ReturnOfCapitalModal (#554's mock)", () => {
     );
   });
 
-  // ROC-S7 — between two currencies: the rate, and the switch that takes it away.
+  // ROC-S7 — between two currencies: the asset's with its rate, or the account's with none.
   it("asks the rate for an asset in dollars, until the amount is the account's", async () => {
     render(<ReturnOfCapitalModal {...PROPS} />);
     await choose("Cascade Robotics");
@@ -86,7 +86,7 @@ describe("ReturnOfCapitalModal (#554's mock)", () => {
     // No rate yet: nothing to record.
     expect(field("return-of-capital-record")).toBeDisabled();
 
-    fireEvent.click(field("return-of-capital-account-currency-mode") as HTMLElement);
+    fireEvent.click(field("return-of-capital-currency-account") as HTMLElement);
     expect(field("return-of-capital-exchange-rate")).toBeNull();
     expect(screen.getByLabelText("return_of_capital.form_amount_label (EUR)")).toBeInTheDocument();
     expect(field("return-of-capital-record")).toBeEnabled();

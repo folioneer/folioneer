@@ -3,7 +3,7 @@
 
 use crate::context::account::domain::EntryDate;
 
-use crate::context::account::domain::{Account, ReturnOfCapitalTerms, Transaction, WriteOffReason};
+use crate::context::account::domain::{Account, PaymentTerms, Transaction, WriteOffReason};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 
 /// A purchase or a sale as recording takes it (TRX-027, SEL-012).
@@ -65,23 +65,15 @@ pub enum RecordingOp {
     Dividend {
         /// The paying asset.
         asset_id: String,
-        /// The date.
-        date: EntryDate,
-        /// The amount in the asset's currency (micro-units).
-        amount: i64,
-        /// The exchange rate to the account's currency (micro-units).
-        exchange_rate: i64,
-        /// The note.
-        note: Option<String>,
+        /// Its date, its amount and currency, its rate and its note.
+        terms: PaymentTerms,
     },
     /// A return of capital of `asset_id` (ROC-020).
     ReturnOfCapital {
         /// The asset that paid it back.
         asset_id: String,
-        /// The asset's currency, which the rate reads the total received against (ROC-010).
-        asset_currency: String,
-        /// Its date, total received, rate and note.
-        terms: ReturnOfCapitalTerms,
+        /// Its date, its total received and currency, its rate and its note.
+        terms: PaymentTerms,
     },
     /// Free shares of `asset_id` received (FSD-022).
     FreeShares {
@@ -128,11 +120,10 @@ impl RecordingOp {
             Self::Deposit { date, .. }
             | Self::Withdrawal { date, .. }
             | Self::AccountFee { date, .. }
-            | Self::Dividend { date, .. }
             | Self::FreeShares { date, .. }
             | Self::Split { date, .. }
             | Self::WriteOff { date, .. } => *date,
-            Self::ReturnOfCapital { terms, .. } => terms.date,
+            Self::Dividend { terms, .. } | Self::ReturnOfCapital { terms, .. } => terms.date,
         }
     }
 
@@ -196,29 +187,12 @@ impl RecordingOp {
                 )?;
                 Ok(account.apply_cash_debit(tx)?)
             }
-            Self::Dividend {
-                asset_id,
-                date,
-                amount,
-                exchange_rate,
-                note,
-            } => {
-                let tx = Transaction::new_dividend(
-                    account.id.clone(),
-                    asset_id,
-                    date,
-                    amount,
-                    exchange_rate,
-                    note,
-                )?;
+            Self::Dividend { asset_id, terms } => {
+                let tx = Transaction::dividend(account.id.clone(), asset_id, terms)?;
                 Ok(account.apply_dividend(tx)?)
             }
-            Self::ReturnOfCapital {
-                asset_id,
-                asset_currency,
-                terms,
-            } => account
-                .record_return_of_capital(asset_id, &asset_currency, terms)
+            Self::ReturnOfCapital { asset_id, terms } => account
+                .record_return_of_capital(asset_id, terms)
                 .map_err(to_holding_tx_error),
             Self::FreeShares {
                 asset_id,

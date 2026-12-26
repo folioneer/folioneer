@@ -41,6 +41,17 @@ describe("transactionDraftErrorToI18n", () => {
     });
   });
 
+  // DIV-029 — both currencies the amount can be in are named
+  it("names the two currencies of a payment that says neither", () => {
+    const currencies = { asset_currency: "USD", account_currency: "EUR" };
+    for (const code of ["PaymentCurrencyMissing", "PaymentCurrencyNeither"] as const) {
+      expect(transactionDraftErrorToI18n({ code, ...currencies })).toEqual({
+        key: `error.${code}`,
+        vars: { asset: "USD", account: "EUR" },
+      });
+    }
+  });
+
   // SEL-021 — an oversell reports both quantities
   it("maps an oversell with the available and requested quantities", () => {
     expect(
