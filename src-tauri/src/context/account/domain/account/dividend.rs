@@ -2,7 +2,7 @@
 //! correction's (DIV).
 
 use super::*;
-use jiff::civil::Date;
+use crate::context::account::domain::EntryDate;
 
 impl Account {
     /// Aggregate-root method: applies a pre-built Dividend transaction to this
@@ -93,7 +93,7 @@ impl Account {
     /// recording it would be; nothing is written. `amount` is the dividend's amount in the
     /// asset's currency, which a correction carries as its quantity.
     pub fn preview_dividend_correction(
-        date: Date,
+        date: EntryDate,
         amount: i64,
         unit_price: i64,
         exchange_rate: i64,

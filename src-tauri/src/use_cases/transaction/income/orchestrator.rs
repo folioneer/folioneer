@@ -1,4 +1,5 @@
 use super::error::{DividendError, DividendTask, InterestError, InterestTask};
+use crate::context::account::EntryDate;
 use crate::context::account::{
     Account, AccountError, AccountService, RecordingOp, RecordingPreview, Transaction,
 };
@@ -9,7 +10,6 @@ use crate::use_cases::transaction::shared::{
     ensure_cash_asset, ensure_cash_for, ensure_held_asset, exchange_rate_for, holds, told,
     HeldAsset, Previewed,
 };
-use jiff::civil::Date;
 use std::sync::Arc;
 
 /// Records what a held asset pays: a dividend, credited to the cash, and interest, credited to
@@ -46,7 +46,7 @@ impl IncomeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         amount_micros: i64,
         exchange_rate: Option<i64>,
         note: Option<String>,
@@ -83,7 +83,7 @@ impl IncomeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         exchange_rate: Option<i64>,
         note: Option<String>,
@@ -119,7 +119,7 @@ impl IncomeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         percent_micros: Option<i64>,
         quantity_micros: Option<i64>,
         note: Option<String>,
@@ -198,7 +198,7 @@ impl IncomeUseCase {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: Date,
+        date: EntryDate,
         given: Option<i64>,
     ) -> Result<(Account, i64), DividendError> {
         self.account_service.ensure_not_archived(account_id).await?;
@@ -215,7 +215,7 @@ impl IncomeUseCase {
             &*self.asset_service,
             account_id,
             asset_id,
-            Some(date),
+            Some(date.date()),
         )
         .await
         .map_err(|refused| -> DividendError {
@@ -236,7 +236,7 @@ impl IncomeUseCase {
         previewed: RecordingPreview,
         account_name: String,
         currency: String,
-        date: Date,
+        date: EntryDate,
     ) -> Result<Previewed, AccountError> {
         told(
             &self.account_service,
@@ -244,7 +244,7 @@ impl IncomeUseCase {
             previewed,
             account_name,
             currency,
-            date,
+            date.date(),
         )
         .await
     }

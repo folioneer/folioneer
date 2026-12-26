@@ -1,6 +1,6 @@
 use super::*;
+use crate::context::account::domain::entered;
 use crate::context::account::domain::TradeOp;
-use crate::shared::domain::iso_date::day;
 
 const DAY: &str = "2024-03-01";
 const UNIT: i64 = 1_000_000;
@@ -20,7 +20,7 @@ fn step(op: RecordingOp) -> RecordingStep {
 fn purchase(price: i64) -> RecordingStep {
     step(RecordingOp::Buy(TradeOp {
         asset_id: "acm".into(),
-        date: day(DAY),
+        date: entered(DAY),
         quantity: crate::shared::domain::quantity::QUANTITY_UNIT as i64,
         unit_price: price * UNIT,
         exchange_rate: UNIT,
@@ -32,7 +32,7 @@ fn purchase(price: i64) -> RecordingStep {
 
 fn deposit(amount: i64) -> RecordingStep {
     step(RecordingOp::Deposit {
-        date: day(DAY),
+        date: entered(DAY),
         amount: amount * UNIT,
         note: None,
     })
@@ -41,7 +41,7 @@ fn deposit(amount: i64) -> RecordingStep {
 fn dividend() -> RecordingStep {
     step(RecordingOp::Dividend {
         asset_id: "acm".into(),
-        date: day(DAY),
+        date: entered(DAY),
         amount: UNIT,
         exchange_rate: UNIT,
         note: None,

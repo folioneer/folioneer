@@ -1,5 +1,5 @@
 use super::*;
-use crate::shared::domain::iso_date::day;
+use crate::context::account::domain::{entered, entered_the_day_before};
 use crate::shared::domain::quantity::from_surface;
 
 fn make_transaction(
@@ -13,7 +13,7 @@ fn make_transaction(
         "account-1".to_string(),
         "asset-1".to_string(),
         TransactionType::Purchase,
-        day("2020-01-01"),
+        entered("2020-01-01"),
         from_surface(quantity),
         unit_price,
         exchange_rate,
@@ -50,7 +50,7 @@ fn a_figure_past_the_largest_amount_is_refused() {
     let dividend = Transaction::new_dividend(
         "account-1".to_string(),
         "asset-1".to_string(),
-        day("2020-01-01"),
+        entered("2020-01-01"),
         past,
         1,
         None,
@@ -63,7 +63,7 @@ fn a_figure_past_the_largest_amount_is_refused() {
         "account-1".to_string(),
         "asset-1".to_string(),
         TransactionType::TransferIn,
-        day("2020-01-01"),
+        entered("2020-01-01"),
         from_surface(micro),
         past,
         micro,
@@ -79,7 +79,7 @@ fn a_figure_past_the_largest_amount_is_refused() {
     // correction included.
     let corrected = Transaction::validate(
         &TransactionType::Dividend,
-        day("2020-01-01"),
+        entered("2020-01-01"),
         past,
         micro,
         micro,
@@ -94,7 +94,7 @@ fn a_figure_past_the_largest_amount_is_refused() {
     let huge = Transaction::new_dividend(
         "account-1".to_string(),
         "asset-1".to_string(),
-        day("2020-01-01"),
+        entered("2020-01-01"),
         LARGEST_AMOUNT,
         LARGEST_AMOUNT,
         None,
@@ -108,7 +108,7 @@ fn a_figure_past_the_largest_amount_is_refused() {
         "account-1".to_string(),
         "asset-1".to_string(),
         TransactionType::TransferIn,
-        day("2020-01-01"),
+        entered("2020-01-01"),
         1,
         micro * 1_000_000_000,
         micro,
@@ -148,7 +148,7 @@ fn new_allows_zero_total_amount_for_opening_balance() {
         "account-1".to_string(),
         "asset-1".to_string(),
         TransactionType::OpeningBalance,
-        day("2020-01-01"),
+        entered("2020-01-01"),
         from_surface(micro), // quantity
         0,                   // unit_price
         micro,               // exchange_rate
@@ -168,7 +168,7 @@ fn with_id_allows_zero_total_amount_for_opening_balance() {
         "account-1".to_string(),
         "asset-1".to_string(),
         TransactionType::OpeningBalance,
-        day("2020-01-01"),
+        entered("2020-01-01"),
         from_surface(micro),
         0,
         micro,
@@ -198,7 +198,7 @@ fn rejects_date_before_1900() {
         "a".to_string(),
         "b".to_string(),
         TransactionType::Purchase,
-        day("1899-12-31"),
+        entered("1899-12-31"),
         from_surface(micro),
         micro,
         micro,
@@ -218,7 +218,7 @@ fn rejects_future_date() {
         "a".to_string(),
         "b".to_string(),
         TransactionType::Purchase,
-        day("2099-01-01"),
+        entered_the_day_before("2099-01-01"),
         from_surface(micro),
         micro,
         micro,
@@ -264,7 +264,7 @@ fn new_deposit_sets_cash_defaults() {
     let tx = Transaction::new_deposit(
         "acc-1".to_string(),
         "asset-cash-USD".to_string(),
-        day("2020-01-01"),
+        entered("2020-01-01"),
         500_000_000,
         None,
     )
@@ -288,7 +288,7 @@ fn new_deposit_rejects_zero_amount_as_amount_not_positive() {
     let err = Transaction::new_deposit(
         "acc-1".to_string(),
         "asset-cash-USD".to_string(),
-        day("2020-01-01"),
+        entered("2020-01-01"),
         0,
         None,
     )
@@ -304,7 +304,7 @@ fn new_withdrawal_sets_cash_defaults() {
     let tx = Transaction::new_withdrawal(
         "acc-1".to_string(),
         "asset-cash-USD".to_string(),
-        day("2020-01-01"),
+        entered("2020-01-01"),
         250_000_000,
         Some("ATM".to_string()),
     )
@@ -324,7 +324,7 @@ fn new_withdrawal_propagates_date_validation() {
     let err = Transaction::new_withdrawal(
         "acc-1".to_string(),
         "asset-cash-USD".to_string(),
-        day("1899-12-31"),
+        entered("1899-12-31"),
         100,
         None,
     )
@@ -345,7 +345,7 @@ fn new_dividend_sets_dividend_defaults() {
     let tx = Transaction::new_dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         500_000_000, // amount_micros in asset currency
         exchange_rate,
         None,
@@ -372,7 +372,7 @@ fn new_dividend_converts_amount_at_exchange_rate() {
     let tx = Transaction::new_dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         amount_micros,
         exchange_rate,
         None,
@@ -388,7 +388,7 @@ fn new_dividend_rejects_zero_amount() {
     let err = Transaction::new_dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         0,
         1_000_000,
         None,
@@ -406,7 +406,7 @@ fn new_dividend_rejects_negative_amount() {
     let err = Transaction::new_dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         -1_000_000,
         1_000_000,
         None,
@@ -424,7 +424,7 @@ fn new_dividend_rejects_zero_exchange_rate() {
     let err = Transaction::new_dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         100_000_000,
         0,
         None,
@@ -442,7 +442,7 @@ fn new_dividend_rejects_future_date() {
     let err = Transaction::new_dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        day("2099-01-01"),
+        entered_the_day_before("2099-01-01"),
         100_000_000,
         1_000_000,
         None,
@@ -460,7 +460,7 @@ fn new_dividend_rejects_date_too_old() {
     let err = Transaction::new_dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        day("1899-12-31"),
+        entered("1899-12-31"),
         100_000_000,
         1_000_000,
         None,
@@ -478,7 +478,7 @@ fn new_dividend_realized_pnl_is_none() {
     let tx = Transaction::new_dividend(
         "acc-1".to_string(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         100_000_000,
         1_000_000,
         Some("Q2 dividend".to_string()),
@@ -501,7 +501,7 @@ fn free_shares_factory_packs_contract_convention() {
     let tx = Transaction::free_shares(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(5_000_000), // 5 shares in micros
         None,
     )
@@ -546,7 +546,7 @@ fn free_shares_factory_preserves_note() {
     let tx = Transaction::free_shares(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(1_000_000),
         Some("Bonus issue 1:10".to_string()),
     )
@@ -562,7 +562,7 @@ fn split_factory_rejects_non_positive_factor() {
         let err = Transaction::split(
             "acc-1".to_string(),
             "asset-xyz".to_string(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             factor,
             None,
         )
@@ -582,7 +582,7 @@ fn split_factory_holds_the_factor_to_the_limit() {
         Transaction::split(
             "acc-1".to_string(),
             "asset-xyz".to_string(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             factor,
             None,
         )
@@ -598,7 +598,7 @@ fn split_factory_rejects_identity_factor() {
     let err = Transaction::split(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         1_000_000,
         None,
     )
@@ -615,7 +615,7 @@ fn split_factory_keeps_factor_in_its_field_with_no_money() {
     let tx = Transaction::split(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         20_000_000,
         None,
     )
@@ -635,7 +635,7 @@ fn free_shares_factory_rejects_zero_quantity() {
     let err = Transaction::free_shares(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         0,
         None,
     )
@@ -653,7 +653,7 @@ fn free_shares_factory_rejects_future_date() {
     let err = Transaction::free_shares(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2099-01-01"),
+        entered_the_day_before("2099-01-01"),
         from_surface(1_000_000),
         None,
     )
@@ -671,7 +671,7 @@ fn free_shares_factory_rejects_date_too_old() {
     let err = Transaction::free_shares(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("1899-12-31"),
+        entered("1899-12-31"),
         from_surface(1_000_000),
         None,
     )
@@ -690,7 +690,7 @@ fn trx_024c_a_saturated_quantity_is_refused() {
         "account".to_string(),
         "asset".to_string(),
         TransactionType::Purchase,
-        day("2024-01-01"),
+        entered("2024-01-01"),
         crate::shared::domain::quantity::from_surface(i64::MAX),
         1_000_000,
         1_000_000,
@@ -719,14 +719,14 @@ fn trx_024c_a_saturated_quantity_is_refused() {
         Transaction::new_deposit(
             "account".to_string(),
             "cash".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             crate::shared::domain::quantity::LARGEST_QUANTITY + 1,
             None,
         ),
         Transaction::new_withdrawal(
             "account".to_string(),
             "cash".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             crate::shared::domain::quantity::LARGEST_QUANTITY + 1,
             None,
         ),
@@ -744,7 +744,7 @@ fn trx_024c_a_saturated_quantity_is_refused() {
             "account".to_string(),
             "asset".to_string(),
             transaction_type,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             saturated,
             1_000_000,
             1_000_000,
@@ -756,21 +756,21 @@ fn trx_024c_a_saturated_quantity_is_refused() {
         Transaction::free_shares(
             "account".to_string(),
             "asset".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             saturated,
             None,
         ),
         Transaction::interest(
             "account".to_string(),
             "asset".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             saturated,
             None,
         ),
         Transaction::write_off(
             "account".to_string(),
             "asset".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             saturated,
             WriteOffReason::Other,
             None,
@@ -792,7 +792,7 @@ fn trx_024b_what_a_surface_reads_as_a_quantity() {
             "account".to_string(),
             asset.to_string(),
             kind,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             quantity,
             1_000_000,
             1_000_000,
@@ -839,7 +839,7 @@ fn interest_factory_packs_contract_convention() {
     let tx = Transaction::interest(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(5_000_000), // 5 units in micros
         None,
     )
@@ -884,7 +884,7 @@ fn interest_factory_rejects_zero_quantity() {
     let err = Transaction::interest(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         0,
         None,
     )
@@ -901,7 +901,7 @@ fn interest_factory_rejects_future_date() {
     let err = Transaction::interest(
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2099-01-01"),
+        entered_the_day_before("2099-01-01"),
         from_surface(1_000_000),
         None,
     )
@@ -920,7 +920,7 @@ fn interest_with_id_preserves_identity() {
         "tx-1".to_string(),
         "acc-1".to_string(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(2_000_000),
         Some("2024 rate".to_string()),
         "2024-06-15T00:00:00.000001Z".to_string(),
@@ -970,7 +970,7 @@ fn spl_010_div_023_the_figure_is_in_its_field_and_shown_as_the_quantity() {
     let split = Transaction::split(
         "a".to_string(),
         "b".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         20_000_000,
         None,
     )
@@ -984,7 +984,7 @@ fn spl_010_div_023_the_figure_is_in_its_field_and_shown_as_the_quantity() {
     let dividend = Transaction::new_dividend(
         "a".to_string(),
         "b".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         5_000_000,
         1_000_000,
         None,

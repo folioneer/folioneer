@@ -5,6 +5,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
 use folioneer_lib::core::today::reading_at;
@@ -55,7 +56,7 @@ impl Held {
         .record_management_fee_entry(
             &self.account,
             self.ardent.clone(),
-            date.parse().expect("a date"),
+            EntryDate::on_the_day(date.parse().expect("a date")),
             None,
             Some(from_surface(left * EURO)),
             None,

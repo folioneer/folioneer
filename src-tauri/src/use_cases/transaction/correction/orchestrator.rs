@@ -1,4 +1,5 @@
 use super::change::CorrectionFields;
+use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountError, AccountService, RecordingPreview, ReturnOfCapitalTerms, Transaction,
     TransactionType, WriteOffReason,
@@ -9,7 +10,6 @@ use crate::shared::domain::quantity::stored_non_cash_quantity;
 use crate::use_cases::transaction::shared::{
     corrected_exchange_rate, ensure_cash_for, seed_cash_for,
 };
-use jiff::civil::Date;
 use std::sync::Arc;
 
 /// The longest id a transaction carries: a generated deduction's (`fee-` and 32 digits) and
@@ -63,7 +63,7 @@ impl CorrectionUseCase {
         &self,
         account_id: &str,
         transaction_id: &str,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: Option<i64>,
@@ -112,7 +112,7 @@ impl CorrectionUseCase {
         &self,
         account_id: &str,
         transaction_id: &str,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,

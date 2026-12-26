@@ -1,12 +1,12 @@
 //! A Fraction sold, alone or with the operation it comes from (FRA).
 
 use super::{follow_and_check, save_account, save_accounts_marked, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{
     Account, AgentRecording, FractionEntry, FractionPart, FractionView, RecordingOp, Transaction,
 };
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 use uuid::Uuid;
 
@@ -18,7 +18,7 @@ pub enum FractionOperation {
         /// The split asset.
         asset_id: String,
         /// The date.
-        date: Date,
+        date: EntryDate,
         /// The factor (micro-units).
         factor: i64,
         /// The note.
@@ -29,7 +29,7 @@ pub enum FractionOperation {
         /// The distributing asset.
         asset_id: String,
         /// The date.
-        date: Date,
+        date: EntryDate,
         /// The shares delivered, the fraction left out.
         delivered: i64,
         /// The note.
@@ -185,7 +185,7 @@ impl AccountService {
         fraction: FractionPart,
     ) -> Result<(Account, (Vec<Transaction>, Transaction)), AccountError> {
         let mut account = self.loaded_to_write(account_id).await?;
-        let (op, asset_id) = match operation {
+        let (op, asset_id, date) = match operation {
             FractionOperation::Split {
                 asset_id,
                 date,
@@ -199,6 +199,7 @@ impl AccountService {
                     note,
                 },
                 asset_id,
+                date,
             ),
             FractionOperation::FreeShares {
                 asset_id,
@@ -214,10 +215,11 @@ impl AccountService {
                     note,
                 },
                 asset_id,
+                date,
             ),
         };
         let line = op.apply_to(&mut account)?;
-        let lines = join_with_fraction(&mut account, vec![line.id], asset_id, line.date, fraction)?;
+        let lines = join_with_fraction(&mut account, vec![line.id], asset_id, date, fraction)?;
         Ok((account, lines))
     }
 
@@ -245,7 +247,7 @@ pub(super) fn join_with_fraction(
     account: &mut Account,
     ids: Vec<String>,
     asset_id: String,
-    date: Date,
+    date: EntryDate,
     fraction: FractionPart,
 ) -> Result<(Vec<Transaction>, Transaction), AccountError> {
     let operation_group_id = Uuid::new_v4().to_string();

@@ -7,6 +7,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{AccountError, EnteredAmount, StockSplitPosition};
 use folioneer_lib::core::cash::system_cash_asset_id;
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -44,7 +45,7 @@ async fn desk(entries: &[(&str, i64, i64)]) -> Desk {
     let euro_asset = p.stock("BLT", "EUR").await;
     let (checks, splits) = (p.trade(), p.splits());
     for &(date, units, price) in entries {
-        let date = date.parse().expect("a date written YYYY-MM-DD");
+        let date = EntryDate::on_the_day(date.parse().expect("a date written YYYY-MM-DD"));
         if units > 0 {
             let cost = units * price / M;
             checks

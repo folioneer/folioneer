@@ -2,6 +2,8 @@
 //! the channel, wait for the owner in the running application and are answered from a real
 //! portfolio.
 
+use crate::context::account::entered;
+use crate::context::account::EntryDate;
 use crate::shared::domain::iso_date::day;
 use std::path::Path;
 use std::sync::Arc;
@@ -81,7 +83,7 @@ async fn application_with_accounts(
         .expect("account");
         container
             .account_service
-            .record_deposit(&account.id, day("2026-01-02"), 5_000 * M, None)
+            .record_deposit(&account.id, entered("2026-01-02"), 5_000 * M, None)
             .await
             .expect("deposit");
         container
@@ -598,7 +600,7 @@ async fn agt_044_an_agent_records_through_the_rules_and_its_recordings_are_marke
         .correct_transaction(
             &account.id,
             &sale.id,
-            sale.date,
+            EntryDate::on_the_day(sale.date),
             sale.quantity,
             sale.unit_price,
             sale.exchange_rate,
@@ -1888,7 +1890,7 @@ async fn agt_053_the_owner_removes_everything_a_session_recorded() {
         .sell_holding(
             &account.id,
             asset_id,
-            day("2026-04-01"),
+            entered("2026-04-01"),
             2 * M,
             130 * M,
             M,
@@ -1980,7 +1982,7 @@ async fn fra_050_a_line_s_operation_group_is_read() {
             &account.id,
             crate::context::account::FractionEntry {
                 asset_id,
-                date: day("2019-06-01"),
+                date: entered("2019-06-01"),
                 quantity: 500_000,
                 cash: 30_000_000,
                 operation_group_id: Some("g".to_string()),
@@ -2531,7 +2533,7 @@ async fn agt_066_a_session_records_interest_and_a_management_fee() {
         .prepare_generated_management_fee(
             &account.id,
             fund.id.clone(),
-            day("2026-04-30"),
+            entered("2026-04-30"),
             1_200_000,
             12,
             generated.clone(),
@@ -3922,7 +3924,13 @@ async fn agt_065d_a_fraction_names_its_operation() {
     // The owner types 2.5 free shares in the window: their line carries no group.
     let free = bench
         .splits
-        .record_free_shares(&account_id, asset_id, day("2019-06-12"), 250_000_000, None)
+        .record_free_shares(
+            &account_id,
+            asset_id,
+            entered("2019-06-12"),
+            250_000_000,
+            None,
+        )
         .await
         .expect("typed by the owner");
     assert_eq!(free.operation_group_id, None);
@@ -4470,7 +4478,7 @@ async fn agt_065b_a_part_the_owner_typed_is_not_asked_about() {
         ShareExchangeRequest {
             asset_given_id: id_of("CW8"),
             asset_received_id: id_of("NEWCO"),
-            date: day("2019-06-01"),
+            date: entered("2019-06-01"),
             quantity_given: 1_000_000_000,
             quantity_received: 400_000_000,
             cash_paid: None,
@@ -4929,7 +4937,7 @@ async fn agt_070_a_session_lists_the_transactions_of_an_account() {
             .accounts
             .record_deposit(
                 &account.id,
-                day(&format!("2020-01-{:02}", nth % 28 + 1)),
+                entered(&format!("2020-01-{:02}", nth % 28 + 1)),
                 M,
                 None,
             )
@@ -5649,7 +5657,7 @@ async fn agt_080_a_removal_is_refused_before_asking_or_by_the_deletion() {
         .correct_transaction(
             &sold.account_id,
             &sold.id,
-            sold.date,
+            EntryDate::on_the_day(sold.date),
             7 * M,
             sold.unit_price,
             Some(sold.exchange_rate),
@@ -6692,7 +6700,7 @@ async fn agt_087_each_type_takes_what_its_correction_takes() {
         .record_split(
             &bought.transaction.account_id,
             bought.transaction.asset_id.clone(),
-            day("2026-02-01"),
+            entered("2026-02-01"),
             2 * M,
             None,
         )
@@ -6772,7 +6780,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
-            deposit.date,
+            EntryDate::on_the_day(deposit.date),
             4_800 * M,
             deposit.unit_price,
             Some(deposit.exchange_rate),
@@ -6809,7 +6817,7 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
-            deposit.date,
+            EntryDate::on_the_day(deposit.date),
             4_800 * M,
             deposit.unit_price,
             Some(deposit.exchange_rate),
@@ -6961,7 +6969,7 @@ async fn agt_080_two_sessions_ask_for_one_transaction_outside_the_limit() {
         .record_split(
             &opened.transaction.account_id,
             opened.transaction.asset_id.clone(),
-            day("2026-02-01"),
+            entered("2026-02-01"),
             3 * M,
             None,
         )
@@ -8466,7 +8474,7 @@ async fn replaced_stands_as_recorded(received: i64) {
             &b2,
             sale.asset_id.clone(),
             TransferFigures {
-                date: day("2019-06-01"),
+                date: entered("2019-06-01"),
                 quantity_sent: 400 * M,
                 quantity_received: 100 * received * M,
                 exchange_rate: None,
@@ -8848,7 +8856,7 @@ async fn agt_091_a_refusal_or_a_change_since_replaces_nothing() {
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
-            deposit.date,
+            EntryDate::on_the_day(deposit.date),
             deposit.quantity,
             deposit.unit_price,
             deposit.exchange_rate,
@@ -8949,7 +8957,7 @@ async fn agt_080_a_part_of_a_transfer_is_refused_before_asking() {
             &to,
             bought.asset_id.clone(),
             TransferFigures {
-                date: day("2019-06-01"),
+                date: entered("2019-06-01"),
                 quantity_sent: 400 * M,
                 quantity_received: 300 * M,
                 exchange_rate: None,

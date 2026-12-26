@@ -1,6 +1,6 @@
 use super::super::tests::{make_pool, micro, seed_cash_for_account, setup};
+use crate::context::account::domain::entered;
 use crate::context::account::AccountError;
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 // TRX-034 — cancel_transaction removes the holding when it was the last transaction
@@ -17,7 +17,7 @@ async fn test_cancel_transaction_removes_holding_when_last() {
         .buy_holding(
             &account.id,
             asset_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -54,7 +54,7 @@ async fn test_correct_purchase_rejected_when_causes_cascading_oversell() {
         .buy_holding(
             &account.id,
             asset_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(3)),
             micro(100),
             micro(1),
@@ -67,7 +67,7 @@ async fn test_correct_purchase_rejected_when_causes_cascading_oversell() {
     svc.sell_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(2)),
         micro(120),
         micro(1),
@@ -81,7 +81,7 @@ async fn test_correct_purchase_rejected_when_causes_cascading_oversell() {
         .correct_transaction(
             &account.id,
             &buy.id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -111,7 +111,7 @@ async fn test_correct_transaction_updates_holding() {
         .buy_holding(
             &account.id,
             asset_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -124,7 +124,7 @@ async fn test_correct_transaction_updates_holding() {
     svc.correct_transaction(
         &account.id,
         &tx.id,
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         micro(200),
         micro(1),

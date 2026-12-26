@@ -57,12 +57,6 @@ fn out_of_range<T>(date: impl std::fmt::Display, fallback: T) -> T {
     fallback
 }
 
-/// Today on this computer's clock, for what is recorded and entered; a read of the demo takes
-/// the core's (`core::today`, DEM-017).
-pub fn today() -> Date {
-    jiff::ZonedDateTime::now().date()
-}
-
 /// A date of a test, written `YYYY-MM-DD`.
 #[cfg(test)]
 pub fn day(text: &str) -> Date {

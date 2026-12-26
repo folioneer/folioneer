@@ -1,7 +1,7 @@
 //! The cash of an account, moved in and out (CSH-022, CSH-032): a deposit and a withdrawal,
 //! recorded from the window, by name for the agent and the command line, and previewed.
 
-use jiff::civil::Date;
+use crate::context::account::EntryDate;
 use std::sync::Arc;
 
 use crate::context::account::{
@@ -36,7 +36,7 @@ impl CashUseCase {
     pub async fn record_deposit(
         &self,
         account_id: &str,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -58,7 +58,7 @@ impl CashUseCase {
     pub async fn record_withdrawal(
         &self,
         account_id: &str,
-        date: Date,
+        date: EntryDate,
         amount: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -92,7 +92,7 @@ impl CashUseCase {
         previewed: RecordingPreview,
         account_name: String,
         currency: String,
-        date: Date,
+        date: EntryDate,
     ) -> Result<Previewed, AccountError> {
         told(
             &self.account_service,
@@ -100,7 +100,7 @@ impl CashUseCase {
             previewed,
             account_name,
             currency,
-            date,
+            date.date(),
         )
         .await
     }

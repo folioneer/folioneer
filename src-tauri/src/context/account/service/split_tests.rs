@@ -1,6 +1,6 @@
 use super::super::tests::{account_holding, make_pool, micro, setup};
+use crate::context::account::domain::entered;
 use crate::context::account::AccountError;
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 // SPL-012 — a one-off fee that removes the whole position before a later split leaves
@@ -13,7 +13,7 @@ async fn spl_012_a_fee_that_empties_the_position_before_a_split_is_refused() {
     svc.record_split(
         &account.id,
         asset_id.clone(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         2_000_000,
         None,
     )
@@ -24,7 +24,7 @@ async fn spl_012_a_fee_that_empties_the_position_before_a_split_is_refused() {
         .record_management_fee(
             &account.id,
             asset_id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             100_000_000,
             None,
         )
@@ -44,7 +44,7 @@ async fn spl_021_a_fee_or_a_sale_before_a_split_that_then_collapses_is_refused()
     svc.record_split(
         &account.id,
         asset_id.clone(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         4_000,
         None,
     )
@@ -55,7 +55,7 @@ async fn spl_021_a_fee_or_a_sale_before_a_split_that_then_collapses_is_refused()
         .record_management_fee_by_resulting_quantity(
             &account.id,
             asset_id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(1),
             None,
         )
@@ -65,7 +65,7 @@ async fn spl_021_a_fee_or_a_sale_before_a_split_that_then_collapses_is_refused()
         .sell_holding(
             &account.id,
             asset_id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(1),
             micro(60),
             micro(1),

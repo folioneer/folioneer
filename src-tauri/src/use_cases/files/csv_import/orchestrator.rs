@@ -14,9 +14,9 @@ use crate::context::account_import::{
 };
 use crate::context::asset::{Asset, AssetServiceContract};
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::parse_iso_date;
 use crate::shared::domain::{name::folded, quantity::from_surface};
 use crate::shared::infrastructure::uow::TransactionManager;
+use crate::use_cases::shared::entered_today::entered_today;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -448,13 +448,12 @@ fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str)
     if operation.is_in_another_currency(currency) {
         return other_currency(&operation);
     }
-    let Some(date) = parse_iso_date(&operation.date) else {
-        return Pending::Done(RowStatus::Rejected {
-            reason: RowReason::ManualEntry {
-                refusal: AccountError::InvalidDate,
-            },
-            operation: Some(operation),
-        });
+    let date = match entered_today(&operation.date) {
+        Ok(date) => date,
+        Err(refusal) => {
+            let (reason, operation) = (RowReason::ManualEntry { refusal }, Some(operation));
+            return Pending::Done(RowStatus::Rejected { reason, operation });
+        }
     };
     let cash = |op: RecordingOp| (op, false);
     let mut archived_sale = false;

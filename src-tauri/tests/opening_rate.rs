@@ -5,6 +5,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
 use folioneer_lib::context::account::{AccountError, Transaction};
@@ -41,7 +42,7 @@ impl Held {
             .open_holding(
                 &self.account,
                 self.ardent.clone(),
-                OPENED.parse().expect("a date"),
+                EntryDate::on_the_day(OPENED.parse().expect("a date")),
                 from_surface(10 * EURO),
                 800 * EURO,
                 rate,
@@ -77,7 +78,7 @@ impl Held {
             .correct_transaction(
                 &self.account,
                 &stored.id,
-                stored.date,
+                EntryDate::on_the_day(stored.date),
                 from_surface(units * EURO),
                 0,
                 rate,
@@ -321,7 +322,7 @@ async fn trx_066_recording_and_correcting_refuse_what_the_draft_refuses_first() 
             code(trade.validate_opening_balance_draft(&draft).await),
             refusal
         );
-        let date = OPENED.parse().expect("a date");
+        let date = EntryDate::on_the_day(OPENED.parse().expect("a date"));
         let recorded = trade
             .open_holding(
                 &held.account,
@@ -339,7 +340,7 @@ async fn trx_066_recording_and_correcting_refuse_what_the_draft_refuses_first() 
             .correct_transaction(
                 &held.account,
                 &stored.id,
-                stored.date,
+                EntryDate::on_the_day(stored.date),
                 quantity,
                 0,
                 Some(rate),
@@ -412,7 +413,7 @@ async fn fee_073_a_deduction_without_a_usable_rate_counts_nothing() {
         .record_management_fee(
             &held.account,
             held.ardent.clone(),
-            "2025-08-01".parse().expect("a date"),
+            EntryDate::on_the_day("2025-08-01".parse().expect("a date")),
             10 * EURO,
             None,
         )

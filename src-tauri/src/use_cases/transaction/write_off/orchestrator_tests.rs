@@ -1,11 +1,11 @@
 use super::*;
+use crate::context::account::entered;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use crate::context::asset::{
     AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use sqlx::sqlite::SqlitePoolOptions;
 
@@ -56,7 +56,7 @@ async fn wof_010_a_write_off_of_an_unknown_asset_is_refused() {
         .record_write_off(
             &account.id,
             "nonexistent-asset".to_string(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             from_surface(micro(1)),
             WriteOffReason::Dust,
             None,

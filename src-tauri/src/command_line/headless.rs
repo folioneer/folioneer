@@ -91,7 +91,7 @@ pub(crate) async fn run_in(data_dir: &Path, command: Command, json: bool) -> Pri
     // No event bus: nothing listens (CLI-031).
     let container = AppContainer::for_headless(database.pool);
     let runner = CommandRunner::new(container.account_service, container.asset_service);
-    let today = crate::shared::domain::iso_date::today();
+    let today = crate::core::civil_today();
     let outcome = match writing {
         Writing::Record(recording) => runner.run(recording, today).await,
         Writing::Cash(cash, way) => runner.run_cash(cash, way, today).await,

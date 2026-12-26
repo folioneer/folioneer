@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::entered;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteSplitMarkRepository,
     SqliteTransactionRepository,
@@ -129,7 +130,7 @@ async fn hold(accounts: &AccountService, account_id: &str, asset_id: &str) {
         .open_holding(
             account_id,
             asset_id.to_string(),
-            day("2020-01-02"),
+            entered("2020-01-02"),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -205,7 +206,7 @@ async fn mkt_s1_free_shares_delivered_late_are_marked_as_handled_in_their_accoun
         .record_free_shares(
             &broker,
             f.asset_id.clone(),
-            day("2026-06-26"),
+            entered("2026-06-26"),
             1_000_000,
             None,
         )
@@ -246,7 +247,7 @@ async fn mkt_235_a_mark_on_a_split_recorded_since_is_listed_nowhere() {
         .record_split(
             &f.account_id,
             f.asset_id.clone(),
-            day(SPLIT_DAY),
+            entered(SPLIT_DAY),
             1_100_000,
             None,
         )
@@ -297,7 +298,7 @@ async fn mkt_237_marks_and_restores_out_of_place_are_refused() {
         .record_split(
             &f.account_id,
             f.asset_id.clone(),
-            day(OTHER_DAY),
+            entered(OTHER_DAY),
             2_000_000,
             None,
         )

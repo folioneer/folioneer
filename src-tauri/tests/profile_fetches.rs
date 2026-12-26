@@ -7,6 +7,7 @@
 #[path = "common/day.rs"]
 mod day;
 
+use folioneer_lib::context::account::EntryDate;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -196,7 +197,7 @@ async fn held(
         .open_holding(
             &account,
             asset.clone(),
-            day(since),
+            EntryDate::on_the_day(day(since)),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,

@@ -1,4 +1,5 @@
 use super::error::{ShareExchangeError, ShareExchangeTask};
+use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountError, AccountService, AgentRecording, FractionPart, ShareExchangeEntry,
     ShareExchangePreview, ShareExchangeView, Transaction, RATE_OF_ONE,
@@ -19,7 +20,7 @@ pub struct ShareExchangeRequest {
     /// The asset received.
     pub asset_received_id: String,
     /// Business date (YYYY-MM-DD).
-    pub date: Date,
+    pub date: EntryDate,
     /// The quantity given up.
     pub quantity_given: i64,
     /// The quantity received.
@@ -50,7 +51,7 @@ pub struct ShareExchangeRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShareExchangeCorrection {
     /// Business date (YYYY-MM-DD).
-    pub date: Date,
+    pub date: EntryDate,
     /// The quantity given up.
     pub quantity_given: i64,
     /// The quantity received.
@@ -255,7 +256,7 @@ impl ShareExchangeUseCase {
             )),
         };
         let defaulted = request.value_received.is_none();
-        let date_text = iso_text(request.date);
+        let date_text = iso_text(request.date.date());
         let mut value_received = match request.value_received {
             Some(value) => Some(value),
             None => self
@@ -283,7 +284,7 @@ impl ShareExchangeUseCase {
                     &received.currency,
                     &currency,
                     request.value_rate,
-                    Some(request.date),
+                    Some(request.date.date()),
                 )
                 .await
             {

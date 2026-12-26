@@ -1,4 +1,5 @@
 use super::error::FeeGenerationError;
+use crate::context::account::EntryDate;
 use crate::context::account::{AccountError, AccountService};
 use crate::context::fee_schedule::{generated_deduction_id, FeeSchedule, FeeScheduleService};
 use crate::context::profile::across_profiles;
@@ -39,7 +40,7 @@ impl FeeGenerationOrchestrator {
     }
 
     async fn apply_due_within_reach(&self) -> Result<(), FeeGenerationError> {
-        let today = crate::shared::domain::iso_date::today();
+        let today = crate::core::civil_today();
         let schedules = self.fee_schedules.active().await?;
         // FEE-078 / ACC-062 — schedules of archived accounts, and of accounts with
         // management fees disabled, are paused: skipped without advancing the cursor, so re-enabling
@@ -105,7 +106,9 @@ impl FeeGenerationOrchestrator {
                 .last_applied_period
                 .is_none_or(|cursor| boundary > cursor);
             if boundary >= start && after_cursor {
-                let result = self.generate(schedule, boundary).await;
+                let result = self
+                    .generate(schedule, EntryDate::new(boundary, today))
+                    .await;
                 let generated = result.is_ok();
                 match result {
                     Ok(()) => {}
@@ -176,7 +179,7 @@ impl FeeGenerationOrchestrator {
     async fn generate(
         &self,
         schedule: &FeeSchedule,
-        boundary: Date,
+        boundary: EntryDate,
     ) -> Result<(), FeeGenerationError> {
         let (account_id, asset_id) = (&schedule.account_id, &schedule.asset_id);
         let unit_failed = |step: &'static str| {
@@ -194,7 +197,7 @@ impl FeeGenerationOrchestrator {
                 boundary,
                 schedule.annual_rate_percent_micros,
                 schedule.frequency.periods_per_year(),
-                generated_deduction_id(account_id, asset_id, boundary),
+                generated_deduction_id(account_id, asset_id, boundary.date()),
             )
             .await?;
         let mut unit = self
@@ -206,7 +209,7 @@ impl FeeGenerationOrchestrator {
             .record_deduction_in(&mut unit, &mut deduction)
             .await?;
         self.fee_schedules
-            .advance_cursor_in(&mut unit, account_id, asset_id, boundary)
+            .advance_cursor_in(&mut unit, account_id, asset_id, boundary.date())
             .await?;
         unit.commit().await.map_err(unit_failed("commit"))?;
         self.account_service.notify_transaction_updated();

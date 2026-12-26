@@ -1,5 +1,5 @@
 use super::*;
-use crate::shared::domain::iso_date::day;
+use crate::context::account::domain::entered;
 use crate::shared::domain::quantity::from_surface;
 
 const COIN: &str = "asset-coin";
@@ -18,7 +18,7 @@ fn funded() -> Account {
         vec![],
         vec![],
     );
-    acc.record_deposit(day("2020-01-01"), micro(1_000_000), None)
+    acc.record_deposit(entered("2020-01-01"), micro(1_000_000), None)
         .unwrap();
     acc
 }
@@ -26,7 +26,7 @@ fn funded() -> Account {
 fn buy(acc: &mut Account, date: &str, quantity: i64, price: i64) {
     acc.buy_holding(
         COIN.to_string(),
-        day(date),
+        entered(date),
         from_surface(micro(quantity)),
         micro(price),
         micro(1),
@@ -46,7 +46,7 @@ fn write_off(
     let tx = Transaction::write_off(
         acc.id.clone(),
         COIN.to_string(),
-        day(date),
+        entered(date),
         from_surface(quantity),
         reason,
         Some("to a hardware wallet".to_string()),
@@ -101,7 +101,7 @@ fn wof_021_a_write_off_of_a_zero_cost_holding_realizes_nothing() {
         Transaction::free_shares(
             acc.id.clone(),
             COIN.into(),
-            day("2024-01-02"),
+            entered("2024-01-02"),
             from_surface(micro(5)),
             None,
         )
@@ -120,7 +120,7 @@ fn wof_010_a_write_off_is_refused_where_nothing_or_too_little_is_held() {
     let cash = Transaction::write_off(
         acc.id.clone(),
         acc.cash_asset_id(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         micro(1),
         WriteOffReason::Other,
         None,
@@ -165,7 +165,7 @@ fn wof_012_a_backdated_write_off_that_oversells_a_later_sale_is_refused() {
     buy(&mut acc, "2024-01-02", 10, 100);
     acc.sell_holding(
         COIN.into(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(8)),
         micro(120),
         micro(1),
@@ -205,7 +205,7 @@ fn wof_032_an_edit_that_oversells_a_later_write_off_is_refused() {
         .clone();
     let corrected = acc.correct_transaction(
         &purchase,
-        day("2024-01-02"),
+        entered("2024-01-02"),
         from_surface(micro(5)),
         micro(100),
         micro(1),
@@ -256,7 +256,7 @@ fn wof_030_a_write_off_is_corrected_reason_included() {
     let corrected = acc
         .correct_write_off(
             &tx.id,
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(micro(3)),
             WriteOffReason::Dust,
             None,
@@ -288,7 +288,7 @@ fn wof_033_a_write_off_without_a_reason_is_never_given_one() {
     let refusal = acc
         .correct_transaction(
             &tx.id,
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(micro(3)),
             0,
             micro(1),
@@ -328,7 +328,7 @@ fn wof_033_a_write_off_without_a_reason_takes_the_one_named_or_is_deleted() {
     let corrected = acc
         .correct_write_off(
             &named,
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(micro(1)),
             WriteOffReason::Dust,
             None,
@@ -351,7 +351,7 @@ fn wof_030_a_correction_is_refused_as_the_recording_is() {
     let correct = |acc: &mut Account, date: &str, quantity: i64| {
         error_of(acc.correct_write_off(
             &tx.id,
-            day(date),
+            entered(date),
             from_surface(quantity),
             WriteOffReason::Dust,
             None,
@@ -370,7 +370,7 @@ fn wof_030_a_correction_is_refused_as_the_recording_is() {
     ));
     acc.sell_holding(
         COIN.into(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(7)),
         micro(120),
         micro(1),
@@ -402,7 +402,7 @@ fn sel_030_a_sale_is_refused_against_what_was_held_then() {
     let sale = acc
         .sell_holding(
             COIN.into(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(micro(4)),
             micro(120),
             micro(1),
@@ -414,7 +414,7 @@ fn sel_030_a_sale_is_refused_against_what_was_held_then() {
         .clone();
     let corrected = acc.correct_transaction(
         &sale.id,
-        day("2024-03-01"),
+        entered("2024-03-01"),
         from_surface(micro(12)),
         micro(120),
         micro(1),
@@ -432,7 +432,7 @@ fn sel_030_a_sale_is_refused_against_what_was_held_then() {
     // Sixteen held today, six on 2024-04-01: a backdated sale names the six.
     let backdated = acc.sell_holding(
         COIN.into(),
-        day("2024-04-01"),
+        entered("2024-04-01"),
         from_surface(micro(11)),
         micro(120),
         micro(1),

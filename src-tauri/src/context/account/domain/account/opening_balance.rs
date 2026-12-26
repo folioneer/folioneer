@@ -1,8 +1,8 @@
 //! What an account already held, entered as an opening balance (TRX-042 to TRX-066): its
 //! recording, its check and its unit price.
 
+use crate::context::account::domain::EntryDate;
 use anyhow::{anyhow, Result};
-use jiff::civil::Date;
 use std::result::Result as StdResult;
 
 use super::{Account, AccountChange, Transaction, TransactionType};
@@ -30,7 +30,7 @@ impl Account {
     pub fn open_holding(
         &mut self,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         total_cost: i64,
         exchange_rate: i64,
@@ -79,7 +79,7 @@ impl Account {
     /// Returns what the user should know about it.
     pub fn preview_opening_balance(
         asset_id: &str,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         total_cost: i64,
         exchange_rate: i64,

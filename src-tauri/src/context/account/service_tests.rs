@@ -1,10 +1,10 @@
 //! What the tests of the service's files share: a database, an account and its data.
 
+use crate::context::account::domain::entered;
 use crate::context::account::{
     Account, AccountService, MockAccountRepository, SqliteAccountRepository,
     SqliteHoldingRepository, SqliteTransactionRepository,
 };
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use crate::shared::infrastructure::uow::UnitOfWork;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -98,7 +98,7 @@ pub(super) async fn seed_cash_for_account(
     .execute(pool)
     .await
     .expect("seed cash asset");
-    svc.record_deposit(account_id, day("2020-01-01"), 1_000_000_000_000, None)
+    svc.record_deposit(account_id, entered("2020-01-01"), 1_000_000_000_000, None)
         .await
         .expect("seed cash deposit");
 }
@@ -152,7 +152,7 @@ pub(super) async fn account_holding(
     svc.buy_holding(
         &account.id,
         asset_id.to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(quantity),
         micro(50),
         micro(1),

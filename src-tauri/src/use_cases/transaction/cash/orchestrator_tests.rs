@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::entered;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
     TransactionType,
@@ -6,7 +7,6 @@ use crate::context::account::{
 use crate::context::asset::{
     AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
-use crate::shared::domain::iso_date::day;
 use sqlx::sqlite::SqlitePoolOptions;
 
 const M: i64 = 1_000_000;
@@ -46,7 +46,7 @@ async fn bench() -> (CashUseCase, String) {
 async fn csh_022_a_deposit_is_recorded() {
     let (cash, account) = bench().await;
     let tx = cash
-        .record_deposit(&account, day("2024-01-01"), 500 * M, None)
+        .record_deposit(&account, entered("2024-01-01"), 500 * M, None)
         .await
         .expect("deposit");
     assert_eq!(tx.transaction_type, TransactionType::Deposit);
@@ -57,11 +57,11 @@ async fn csh_022_a_deposit_is_recorded() {
 #[tokio::test]
 async fn csh_032_a_withdrawal_is_recorded() {
     let (cash, account) = bench().await;
-    cash.record_deposit(&account, day("2024-01-01"), 500 * M, None)
+    cash.record_deposit(&account, entered("2024-01-01"), 500 * M, None)
         .await
         .expect("deposit");
     let tx = cash
-        .record_withdrawal(&account, day("2024-01-02"), 200 * M, None)
+        .record_withdrawal(&account, entered("2024-01-02"), 200 * M, None)
         .await
         .expect("withdrawal");
     assert_eq!(tx.transaction_type, TransactionType::Withdrawal);

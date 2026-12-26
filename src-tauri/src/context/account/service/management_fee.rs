@@ -2,11 +2,11 @@
 
 use super::transfer::follow_transfers;
 use super::{save_account, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{Account, ManagementFeeRemoval, Percentage, Transaction};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
 use crate::shared::infrastructure::uow::UnitOfWork;
-use jiff::civil::Date;
 use tracing::info;
 
 /// FEE-040 — the accounts a generated deduction changes, judged and not written yet: the
@@ -27,7 +27,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         percent_micros: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -50,7 +50,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         percent_micros: Option<i64>,
         resulting_quantity: Option<i64>,
         note: Option<String>,
@@ -81,7 +81,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         resulting_quantity: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -111,7 +111,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: Date,
+        date: EntryDate,
         resulting_quantity: i64,
     ) -> Result<ManagementFeeRemoval, AccountError> {
         let account = self.loaded(account_id).await?;
@@ -128,7 +128,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         annual_rate_percent_micros: i64,
         periods_per_year: i64,
         deduction_id: String,
@@ -177,7 +177,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: &str,
-        date: Date,
+        date: EntryDate,
         percent_micros: i64,
         periods: i64,
     ) -> Result<(Account, i64), AccountError> {
@@ -185,7 +185,7 @@ impl AccountService {
         let account = self.loaded_to_write(account_id).await?;
         // FEE-077 — the % fee mechanism must be enabled on the account.
         account.ensure_management_fees_enabled()?;
-        let removed = account.management_fee_share(asset_id, date, percentage, periods);
+        let removed = account.management_fee_share(asset_id, date.date(), percentage, periods);
         Ok((account, removed))
     }
 }

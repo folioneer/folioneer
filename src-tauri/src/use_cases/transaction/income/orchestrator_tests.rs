@@ -1,4 +1,6 @@
 use super::*;
+use crate::context::account::EntryDate;
+use crate::context::account::{entered, entered_the_day_before};
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -24,7 +26,7 @@ impl Seed<'_> {
         let uc = self.0;
         ensure_cash_for(&uc.account_service, &*uc.asset_service, account_id, "test").await?;
         uc.account_service
-            .record_deposit(account_id, date, amount, note)
+            .record_deposit(account_id, EntryDate::on_the_day(date), amount, note)
             .await
     }
 }
@@ -118,7 +120,7 @@ async fn record_dividend_happy_path() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -133,7 +135,7 @@ async fn record_dividend_happy_path() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(200), // 200 USD dividend
             None,       // the rate is 1 (same currency)
             None,
@@ -187,7 +189,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -210,7 +212,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
         uc.record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(200),
             Some(stale),
             None,
@@ -222,7 +224,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
         uc.preview_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(200),
             Some(stale),
             None,
@@ -234,7 +236,7 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(200),
             Some(micro(1)),
             None,
@@ -264,7 +266,7 @@ async fn div_029_a_rate_of_one_between_two_currencies_credits_the_amount_as_it_i
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -279,7 +281,7 @@ async fn div_029_a_rate_of_one_between_two_currencies_credits_the_amount_as_it_i
         .record_dividend(
             &account.id,
             asset.id,
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(185),
             Some(micro(1)),
             None,
@@ -301,7 +303,7 @@ async fn record_dividend_rejects_unknown_account() {
         .record_dividend(
             "nonexistent-account",
             asset.id,
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(100),
             Some(micro(1)),
             None,
@@ -334,7 +336,7 @@ async fn record_dividend_rejects_unknown_asset() {
         .record_dividend(
             &account.id,
             "nonexistent-asset".to_string(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(100),
             Some(micro(1)),
             None,
@@ -363,7 +365,7 @@ async fn record_dividend_rejects_asset_not_held() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(100),
             Some(micro(1)),
             None,
@@ -406,7 +408,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
             .buy_holding(
                 &account.id,
                 asset_id.clone(),
-                day(date),
+                entered(date),
                 from_surface(micro(1)),
                 micro(100),
                 micro(1),
@@ -421,7 +423,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
         .sell_holding(
             &account.id,
             closed.id.clone(),
-            day("2024-05-01"),
+            entered("2024-05-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -435,7 +437,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
         uc.record_dividend(
             &account.id,
             asset_id.to_string(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             micro(2),
             Some(micro(1)),
             None,
@@ -447,7 +449,7 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
     uc.record_dividend(
         &account.id,
         closed.id.clone(),
-        day("2024-05-15"),
+        entered("2024-05-15"),
         micro(2),
         Some(micro(1)),
         None,
@@ -482,7 +484,7 @@ async fn record_dividend_refuses_only_a_date_before_the_first_holding() {
         uc.account_service.buy_holding(
             &account.id,
             asset.id.clone(),
-            day(date),
+            entered(date),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -495,7 +497,7 @@ async fn record_dividend_refuses_only_a_date_before_the_first_holding() {
         uc.account_service.sell_holding(
             &account.id,
             asset.id.clone(),
-            day(date),
+            entered(date),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -511,7 +513,7 @@ async fn record_dividend_refuses_only_a_date_before_the_first_holding() {
         uc.record_dividend(
             &account.id,
             asset.id.clone(),
-            day(date),
+            entered(date),
             micro(2),
             Some(micro(1)),
             None,
@@ -543,7 +545,7 @@ async fn record_dividend_rejects_cash_asset() {
         .record_dividend(
             &account.id,
             cash_asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(100),
             Some(micro(1)),
             None,
@@ -578,7 +580,7 @@ async fn record_dividend_rejects_zero_amount() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -593,7 +595,7 @@ async fn record_dividend_rejects_zero_amount() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             0,
             Some(micro(1)),
             None,
@@ -628,7 +630,7 @@ async fn record_dividend_rejects_zero_exchange_rate() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -643,7 +645,7 @@ async fn record_dividend_rejects_zero_exchange_rate() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(100),
             Some(0), // invalid
             None,
@@ -680,7 +682,7 @@ async fn record_dividend_does_not_create_asset_price() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -694,7 +696,7 @@ async fn record_dividend_does_not_create_asset_price() {
     uc.record_dividend(
         &account.id,
         asset.id.clone(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         micro(200),
         Some(micro(1)),
         None,
@@ -732,7 +734,7 @@ async fn record_dividend_converts_amount_at_exchange_rate() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             900_000, // 0.9 EUR/USD
@@ -749,7 +751,7 @@ async fn record_dividend_converts_amount_at_exchange_rate() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             amount_micros,
             Some(exchange_rate),
             None,
@@ -795,7 +797,7 @@ async fn record_interest_happy_path_percent_mode() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -811,7 +813,7 @@ async fn record_interest_happy_path_percent_mode() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            day("2024-12-31"),
+            entered("2024-12-31"),
             Some(10_000_000),
             None,
             None,
@@ -857,7 +859,7 @@ async fn record_interest_rejects_unknown_account() {
         .record_interest(
             "nonexistent-account",
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -889,7 +891,7 @@ async fn record_interest_rejects_unknown_asset() {
         .record_interest(
             &account.id,
             "nonexistent-asset".to_string(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -924,7 +926,7 @@ async fn record_interest_rejects_non_held_non_cash_asset() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -958,7 +960,7 @@ async fn record_interest_rejects_non_interest_bearing_asset() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -973,7 +975,7 @@ async fn record_interest_rejects_non_interest_bearing_asset() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -1015,7 +1017,7 @@ async fn record_interest_accepts_cash_asset_and_credits_balance() {
         .record_interest(
             &account.id,
             cash_asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             None,
             Some(micro(50)),
             None,
@@ -1062,7 +1064,7 @@ async fn record_interest_rejects_zero_quantity() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -1077,7 +1079,7 @@ async fn record_interest_rejects_zero_quantity() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             None,
             Some(from_surface(0)),
             None,
@@ -1116,7 +1118,7 @@ async fn record_interest_rejects_invalid_amount_specs() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -1131,7 +1133,7 @@ async fn record_interest_rejects_invalid_amount_specs() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             Some(0),
             None,
             None,
@@ -1150,7 +1152,7 @@ async fn record_interest_rejects_invalid_amount_specs() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             Some(100_000_001),
             None,
             None,
@@ -1169,7 +1171,7 @@ async fn record_interest_rejects_invalid_amount_specs() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             Some(1_000_000),
             Some(from_surface(micro(5))),
             None,
@@ -1207,7 +1209,7 @@ async fn record_interest_rejects_future_date() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -1222,7 +1224,7 @@ async fn record_interest_rejects_future_date() {
         .record_interest(
             &account.id,
             asset.id.clone(),
-            day("2099-01-01"),
+            entered_the_day_before("2099-01-01"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -1258,7 +1260,7 @@ async fn record_interest_percent_on_cash_uses_cash_balance_base() {
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -1273,7 +1275,7 @@ async fn record_interest_percent_on_cash_uses_cash_balance_base() {
         .record_interest(
             &account.id,
             cash_asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             Some(10_000_000),
             None,
             None,

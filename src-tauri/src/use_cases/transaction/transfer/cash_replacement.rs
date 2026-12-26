@@ -4,6 +4,7 @@ use super::replacement::ReplacementError;
 use crate::context::account::{
     AgentRecording, CashTransferFigures, Transaction, TransactionType, TransferPreview,
 };
+use crate::use_cases::shared::entered_today::kept_today;
 
 /// AGT-094 — the most days a deposit comes after the withdrawal it stands with.
 pub const MOST_DAYS_APART: i64 = 5;
@@ -161,7 +162,7 @@ impl TransferUseCase {
             .transfer_rate(
                 &steps.withdrawal.account_id,
                 &steps.deposit.account_id,
-                steps.deposit.date,
+                kept_today(steps.deposit.date),
             )
             .await?;
         if let Some(reference) = reference {
@@ -180,7 +181,7 @@ impl TransferUseCase {
 /// withdrawal's amount sent, at `exchange_rate`, with no note.
 fn figures_of(steps: &TwoSteps, exchange_rate: i64) -> CashTransferFigures {
     CashTransferFigures {
-        date: steps.deposit.date,
+        date: kept_today(steps.deposit.date),
         amount: steps.withdrawal.total_amount,
         exchange_rate,
         note: None,

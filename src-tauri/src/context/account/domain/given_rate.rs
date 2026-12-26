@@ -1,7 +1,7 @@
 use super::share_exchange::RATE_OF_ONE;
 use super::{EnteredAmount, Transaction, TransactionType};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::AccountError;
-use jiff::civil::Date;
 
 impl EnteredAmount {
     /// The exchange rate and the fees entered.
@@ -24,7 +24,7 @@ impl EnteredAmount {
     /// its quantity, its fees, then its rate. Returns the rate and the fees.
     pub(crate) fn rate_and_fees_checked(
         self,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
     ) -> Result<(i64, i64), AccountError> {
         Transaction::validate_date(date)?;

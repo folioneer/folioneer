@@ -1,6 +1,7 @@
 //! An archived account and an agent, from end to end, over a real portfolio: the writes refused
 //! (ACC-061), and the owner asked to archive or unarchive it (AGT-110, AGT-111).
 
+use crate::context::account::entered;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -82,11 +83,11 @@ async fn agt_106_the_performance_of_an_archived_account_ends_with_it() {
     let old = account_in(&bench, "Old Broker", "EUR").await;
     let accounts = &bench.accounts;
     accounts
-        .record_deposit(&old, day("2018-03-01"), 500_000_000, None)
+        .record_deposit(&old, entered("2018-03-01"), 500_000_000, None)
         .await
         .expect("deposit");
     accounts
-        .record_withdrawal(&old, day("2019-05-10"), 500_000_000, None)
+        .record_withdrawal(&old, entered("2019-05-10"), 500_000_000, None)
         .await
         .expect("withdrawal");
     bench.accounts.archive(&old).await.expect("archived");
@@ -163,11 +164,11 @@ async fn agt_s19_an_old_account_tidied_away() {
     let old = account_in(&bench, "Old Broker", "EUR").await;
     let accounts = &bench.accounts;
     accounts
-        .record_deposit(&old, day("2018-03-01"), 500 * EURO, None)
+        .record_deposit(&old, entered("2018-03-01"), 500 * EURO, None)
         .await
         .expect("deposit");
     accounts
-        .record_withdrawal(&old, day("2019-11-14"), 500 * EURO, None)
+        .record_withdrawal(&old, entered("2019-11-14"), 500 * EURO, None)
         .await
         .expect("withdrawal");
     let granted = session(&bench.connections).await;
@@ -431,7 +432,7 @@ async fn agt_111_a_yes_is_judged_on_the_account_as_it_is_then() {
     let request = shown(&bench).await;
     bench
         .accounts
-        .record_deposit(&savings, day("2026-01-05"), 10 * EURO, None)
+        .record_deposit(&savings, entered("2026-01-05"), 10 * EURO, None)
         .await
         .expect("deposit");
     assert_eq!(
@@ -446,7 +447,7 @@ async fn agt_111_a_yes_is_judged_on_the_account_as_it_is_then() {
 
     bench
         .accounts
-        .record_withdrawal(&savings, day("2026-01-06"), 10 * EURO, None)
+        .record_withdrawal(&savings, entered("2026-01-06"), 10 * EURO, None)
         .await
         .expect("withdrawal");
     let asked = asks(&bench, &granted, "request_archive_account", "Savings");
@@ -549,7 +550,7 @@ async fn agt_087_a_cost_moved_in_an_archived_account_is_refused_before_asking() 
             &a2,
             &old,
             purchase.asset_id.clone(),
-            day("2019-03-01"),
+            entered("2019-03-01"),
             four,
             four,
             EURO,
@@ -685,7 +686,7 @@ async fn agt_s40_a_removal_that_would_change_an_archived_account_removes_nothing
             &a2,
             &old,
             first.asset_id.clone(),
-            day("2019-03-01"),
+            entered("2019-03-01"),
             four,
             four,
             EURO,

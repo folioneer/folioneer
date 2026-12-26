@@ -3,6 +3,7 @@
 
 use super::share_exchange::RATE_OF_ONE;
 use super::{Transaction, TransactionType};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::error::AccountError;
 use crate::shared::domain::amount::saturate;
 use jiff::civil::Date;
@@ -38,7 +39,7 @@ pub struct LoweredLot {
 /// received, the rate from that total's currency to the account's, and its note.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReturnOfCapitalTerms {
-    pub(crate) date: Date,
+    pub(crate) date: EntryDate,
     pub(crate) received_amount: i64,
     pub(crate) exchange_rate: i64,
     pub(crate) note: Option<String>,
@@ -46,7 +47,12 @@ pub struct ReturnOfCapitalTerms {
 
 impl ReturnOfCapitalTerms {
     /// The terms as given; `Transaction::return_of_capital` checks them.
-    pub fn new(date: Date, received_amount: i64, exchange_rate: i64, note: Option<String>) -> Self {
+    pub fn new(
+        date: EntryDate,
+        received_amount: i64,
+        exchange_rate: i64,
+        note: Option<String>,
+    ) -> Self {
         Self {
             date,
             received_amount,

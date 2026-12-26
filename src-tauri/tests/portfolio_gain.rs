@@ -6,6 +6,7 @@ mod common;
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
 use common::micro;
@@ -53,7 +54,12 @@ impl Euros {
             Arc::clone(&self.0.services.account_service),
             Arc::clone(&self.0.services.asset_service) as _,
         )
-        .record_deposit(account, date(day), micro(amount), None)
+        .record_deposit(
+            account,
+            EntryDate::on_the_day(date(day)),
+            micro(amount),
+            None,
+        )
         .await
         .expect("deposit");
     }
@@ -66,7 +72,7 @@ impl Euros {
             .buy_holding(
                 account,
                 asset.into(),
-                date(day),
+                EntryDate::on_the_day(date(day)),
                 from_surface(micro(units)),
                 micro(price),
                 Some(micro(1)),
@@ -89,7 +95,7 @@ impl Euros {
             to,
             asset.into(),
             TransferFigures {
-                date: date(SECOND),
+                date: EntryDate::on_the_day(date(SECOND)),
                 quantity_sent: from_surface(micro(10)),
                 quantity_received: from_surface(micro(10)),
                 exchange_rate: rate,
@@ -112,7 +118,7 @@ impl Euros {
             ShareExchangeRequest {
                 asset_given_id: given.into(),
                 asset_received_id: received.into(),
-                date: date(SECOND),
+                date: EntryDate::on_the_day(date(SECOND)),
                 quantity_given: from_surface(micro(10)),
                 quantity_received: from_surface(micro(10)),
                 cash_paid: Some(micro(cash)),

@@ -4,12 +4,13 @@
 //! Tauri command handlers for the account's cash: a deposit and a withdrawal (CSH-022,
 //! CSH-032).
 
+use crate::use_cases::shared::entered_today::entered_today;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
 
 use super::CashUseCase;
-use crate::context::account::{date_entered, AccountError, TransactionView};
+use crate::context::account::{AccountError, TransactionView};
 
 /// Parameters for recording a cash deposit (CSH-020).
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -44,7 +45,7 @@ pub async fn record_deposit(
     uc: State<'_, CashUseCase>,
     dto: DepositDTO,
 ) -> Result<TransactionView, AccountError> {
-    let date = date_entered(&dto.date)?;
+    let date = entered_today(&dto.date)?;
     uc.record_deposit(&dto.account_id, date, dto.amount_micros, dto.note)
         .await
         .map(|transaction| TransactionView::from(&transaction))
@@ -57,7 +58,7 @@ pub async fn record_withdrawal(
     uc: State<'_, CashUseCase>,
     dto: WithdrawalDTO,
 ) -> Result<TransactionView, AccountError> {
-    let date = date_entered(&dto.date)?;
+    let date = entered_today(&dto.date)?;
     uc.record_withdrawal(&dto.account_id, date, dto.amount_micros, dto.note)
         .await
         .map(|transaction| TransactionView::from(&transaction))

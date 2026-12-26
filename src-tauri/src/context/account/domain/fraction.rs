@@ -1,5 +1,6 @@
 //! The Fraction recorded with its operation (FRA-024, FRA-025).
 
+use crate::context::account::domain::EntryDate;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -14,7 +15,7 @@ pub struct FractionPart {
     /// The cash credited, in the account's currency (micro-units).
     pub cash: i64,
     /// The day it was paid; the operation's date when none.
-    pub date: Option<Date>,
+    pub date: Option<EntryDate>,
 }
 
 impl FractionPart {
@@ -59,7 +60,7 @@ pub struct FractionEntry {
     /// The asset whose fraction was sold.
     pub asset_id: String,
     /// The day it was paid.
-    pub date: Date,
+    pub date: EntryDate,
     /// The fraction sold, below one share (quantity units).
     pub quantity: i64,
     /// The cash credited, in the account's currency (micro-units).

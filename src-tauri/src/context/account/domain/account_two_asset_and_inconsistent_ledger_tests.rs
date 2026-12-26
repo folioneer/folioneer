@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::domain::entered;
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
@@ -28,7 +29,7 @@ fn account() -> Account {
 fn written_figures_within_limit_refuses_a_figure_past_the_limit() {
     use crate::shared::domain::amount::LARGEST_AMOUNT;
     let mut acc = account();
-    acc.record_deposit(day("2020-01-01"), micro(10), None)
+    acc.record_deposit(entered("2020-01-01"), micro(10), None)
         .unwrap();
     let written = acc.transactions.first().cloned().expect("the deposit");
     let held = acc.holdings.first().cloned().expect("the cash");
@@ -84,11 +85,11 @@ fn written_figures_within_limit_refuses_a_figure_past_the_limit() {
 #[test]
 fn a_split_draft_pushing_the_average_past_the_limit_is_refused() {
     let mut acc = account();
-    acc.record_deposit(day("2020-01-01"), micro(100_000_000_000), None)
+    acc.record_deposit(entered("2020-01-01"), micro(100_000_000_000), None)
         .unwrap();
     buy(&mut acc, A, "2020-02-01", 1, 100_000_000_000);
     // 1 : 1,000,000 — the factor at its smallest micro.
-    let err = acc.preview_split(A, day("2020-03-01"), 1).unwrap_err();
+    let err = acc.preview_split(A, entered("2020-03-01"), 1).unwrap_err();
     assert!(
         matches!(
             err.downcast_ref::<AccountError>(),
@@ -96,12 +97,14 @@ fn a_split_draft_pushing_the_average_past_the_limit_is_refused() {
         ),
         "{err:?}"
     );
-    assert!(acc.preview_split(A, day("2020-03-01"), 2_000_000).is_ok());
+    assert!(acc
+        .preview_split(A, entered("2020-03-01"), 2_000_000)
+        .is_ok());
 }
 
 fn funded_account() -> Account {
     let mut acc = account();
-    acc.record_deposit(day("2020-01-01"), micro(1_000_000), None)
+    acc.record_deposit(entered("2020-01-01"), micro(1_000_000), None)
         .unwrap();
     acc
 }
@@ -109,7 +112,7 @@ fn funded_account() -> Account {
 fn buy(acc: &mut Account, asset: &str, date: &str, quantity: i64, price: i64) -> String {
     acc.buy_holding(
         asset.to_string(),
-        day(date),
+        entered(date),
         from_surface(micro(quantity)),
         micro(price),
         micro(1),
@@ -125,7 +128,7 @@ fn buy(acc: &mut Account, asset: &str, date: &str, quantity: i64, price: i64) ->
 fn sell(acc: &mut Account, asset: &str, date: &str, quantity: i64, price: i64) -> String {
     acc.sell_holding(
         asset.to_string(),
-        day(date),
+        entered(date),
         from_surface(micro(quantity)),
         micro(price),
         micro(1),
@@ -144,7 +147,7 @@ fn held(asset: &str, kind: TransactionType, date: &str, quantity: i64, price: i6
         "acc-1".to_string(),
         asset.to_string(),
         kind,
-        day(date),
+        entered(date),
         from_surface(micro(quantity)),
         micro(price),
         micro(1),
@@ -200,7 +203,7 @@ fn correcting_a_purchase_recalculates_its_own_asset_only() {
 
     acc.correct_transaction(
         &first,
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(60),
         micro(1),
@@ -242,7 +245,7 @@ fn a_correction_the_cash_refuses_restores_every_transaction() {
     let refused = acc
         .correct_transaction(
             &first,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(10)),
             micro(1_000_000),
             micro(1),
@@ -280,7 +283,7 @@ fn a_correction_a_later_sale_refuses_restores_every_transaction() {
     let refused = acc
         .correct_transaction(
             &purchase,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(5)),
             micro(100),
             micro(1),
@@ -377,12 +380,12 @@ fn the_as_of_read_and_the_replay_agree_on_the_same_ledger() {
     let mut acc = funded_account();
     two_assets(&mut acc);
     sell(&mut acc, B, "2024-02-01", 5, 150);
-    acc.record_withdrawal(day("2024-02-02"), micro(1_000), None)
+    acc.record_withdrawal(entered("2024-02-02"), micro(1_000), None)
         .unwrap();
     let interest = Transaction::interest(
         "acc-1".to_string(),
         A.to_string(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         from_surface(micro(2)),
         None,
     )
@@ -391,7 +394,7 @@ fn the_as_of_read_and_the_replay_agree_on_the_same_ledger() {
     let cash_interest = Transaction::interest(
         "acc-1".to_string(),
         acc.cash_asset_id(),
-        day("2024-03-02"),
+        entered("2024-03-02"),
         micro(7),
         None,
     )
@@ -400,7 +403,7 @@ fn the_as_of_read_and_the_replay_agree_on_the_same_ledger() {
     let dividend = Transaction::new_dividend(
         "acc-1".to_string(),
         A.to_string(),
-        day("2024-03-03"),
+        entered("2024-03-03"),
         micro(12),
         micro(1),
         None,
@@ -413,7 +416,7 @@ fn the_as_of_read_and_the_replay_agree_on_the_same_ledger() {
             .find(|t| t.asset_id == A && t.transaction_type == TransactionType::Sell)
             .map(|t| t.id.clone())
             .unwrap(),
-        day("2024-01-03"),
+        entered("2024-01-03"),
         from_surface(micro(6)),
         micro(155),
         micro(1),
@@ -475,7 +478,7 @@ fn interest_on_an_asset_leaves_the_cash_as_it_was() {
     let interest = Transaction::interest(
         "acc-1".to_string(),
         A.to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(micro(5)),
         None,
     )
@@ -513,7 +516,7 @@ fn the_cash_balance_as_of_a_day_counts_that_day() {
         Transaction::new_deposit(
             "acc-1".to_string(),
             crate::core::cash::system_cash_asset_id("EUR"),
-            day(date),
+            entered(date),
             micro(amount),
             None,
         )

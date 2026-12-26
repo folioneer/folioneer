@@ -5,6 +5,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
 use folioneer_lib::context::account::AccountError;
@@ -34,7 +35,7 @@ const EURO: i64 = 1_000_000;
 /// `units` bought at 100.00 $ each, with what they cost at `rate` (micro-units) paid in the
 /// day itself: the account keeps no cash.
 async fn bought(p: &Portfolio, account: &str, asset: &str, date: &str, units: i64, rate: i64) {
-    let date = date.parse().expect("a date");
+    let date = EntryDate::on_the_day(date.parse().expect("a date"));
     folioneer_lib::use_cases::transaction::cash::CashUseCase::new(
         Arc::clone(&p.services.account_service),
         Arc::clone(&p.services.asset_service) as _,
@@ -253,7 +254,7 @@ async fn fxr_s6_another_accounts_purchase_converts_shares_moved() {
         &savings,
         ardent.clone(),
         TransferFigures {
-            date: "2026-03-20".parse().expect("a date"),
+            date: EntryDate::on_the_day("2026-03-20".parse().expect("a date")),
             quantity_sent: units,
             quantity_received: units,
             exchange_rate: None,
@@ -293,7 +294,7 @@ async fn fxr_039_a_purchase_rate_records_no_transfer_and_no_exchange() {
     bought(&p, &dollars, &ardent, "2026-02-10", 10, 1_000_000).await;
     bought(&p, &euros, &ardent, "2026-03-10", 10, 900_000).await;
     let units = from_surface(1_000_000);
-    let date = "2026-03-20".parse().expect("a date");
+    let date = EntryDate::on_the_day("2026-03-20".parse().expect("a date"));
 
     let moved = TransferUseCase::new(
         Arc::clone(&p.services.account_service),
@@ -433,7 +434,7 @@ async fn fxr_s8_a_management_fee_is_worth_its_units_at_the_purchase_rate() {
     .record_management_fee_entry(
         &account,
         fund.clone(),
-        "2026-03-31".parse().expect("a date"),
+        EntryDate::on_the_day("2026-03-31".parse().expect("a date")),
         None,
         Some(from_surface(9_000_000)),
         None,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::EntryDate;
 use crate::shared::domain::iso_date::day as iso_day;
 use crate::use_cases::shared::valuation::test_fixtures::{
     a_year_of_transactions, day, euro_rate_on_the_grant_date, priced_assets,
@@ -72,7 +73,7 @@ fn a_fraction_counts_as_a_sale_in_the_bridges() {
         "acc".to_string(),
         "stock".to_string(),
         TransactionType::Fraction,
-        iso_day("2024-06-01"),
+        EntryDate::on_the_day(iso_day("2024-06-01")),
         500_000,
         60_000_000,
         1_000_000,

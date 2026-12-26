@@ -1,4 +1,5 @@
 use super::error::{TransferError, TransferTask};
+use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountError, AccountService, AgentRecording, CashTransferFigures, Transaction,
     TransferPreview, TransferView,
@@ -7,14 +8,13 @@ use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
 use crate::shared::domain::iso_date::iso_text;
-use jiff::civil::Date;
 use std::sync::Arc;
 
 /// What a transfer is recorded or corrected with (TRF-011, TRF-022).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransferFigures {
     /// Business date (YYYY-MM-DD).
-    pub date: Date,
+    pub date: EntryDate,
     /// Quantity leaving the sending account (hundred-millionths).
     pub quantity_sent: i64,
     /// Quantity reaching the receiving account (hundred-millionths), not above the quantity sent.
@@ -30,7 +30,7 @@ pub struct TransferFigures {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CashTransferEntry {
     /// Business date (YYYY-MM-DD).
-    pub date: Date,
+    pub date: EntryDate,
     /// The amount sent, in the sending account's currency (micro-units).
     pub amount: i64,
     /// Rate from the sending account's currency to the receiving one's (micros); `None`
@@ -342,14 +342,14 @@ impl TransferUseCase {
         &self,
         from_account_id: &str,
         to_account_id: &str,
-        date: Date,
+        date: EntryDate,
     ) -> Result<Option<i64>, TransferError> {
         let from = self.currency_of(from_account_id).await?;
         let to = self.currency_of(to_account_id).await?;
         Transaction::validate_date(date)?;
         Ok(self
             .currency_service
-            .resolve_rate_micros(&from, &to, &iso_text(date))
+            .resolve_rate_micros(&from, &to, &iso_text(date.date()))
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, from = %from, to = %to, err = ?e, "transfer_rate: resolve_rate failed");
@@ -399,7 +399,7 @@ impl TransferUseCase {
         &self,
         from_account_id: &str,
         to_account_id: &str,
-        date: Date,
+        date: EntryDate,
         given: Option<i64>,
     ) -> Result<i64, TransferError> {
         let from = self.currency_of(from_account_id).await?;
@@ -411,7 +411,7 @@ impl TransferUseCase {
         }
         let resolved = self
             .currency_service
-            .resolve_rate_micros(&from, &to, &iso_text(date))
+            .resolve_rate_micros(&from, &to, &iso_text(date.date()))
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, from = %from, to = %to, err = ?e, "transfer rate: resolve_rate failed");

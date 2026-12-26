@@ -1,6 +1,7 @@
 use super::*;
+use crate::context::account::domain::{entered, entered_the_day_before};
 use crate::shared::domain::amount::LARGEST_AMOUNT;
-use crate::shared::domain::iso_date::{day, today};
+use crate::shared::domain::iso_date::day;
 
 const ARDENT: &str = "asset-ardent";
 
@@ -10,7 +11,7 @@ fn paid(amount: i64, rate: i64) -> Result<Transaction, AccountError> {
         ARDENT.to_string(),
         "USD".to_string(),
         ReturnOfCapitalTerms::new(
-            day("2026-03-02"),
+            entered("2026-03-02"),
             amount,
             rate,
             Some("liquidation".to_string()),
@@ -90,10 +91,10 @@ fn roc_010_a_date_outside_the_bounds_is_rejected() {
             ReturnOfCapitalTerms::new(date, 45_000_000, RATE_OF_ONE, None),
         )
     };
-    let tomorrow = today().tomorrow().expect("a day after today");
+    let tomorrow = entered_the_day_before("2026-03-02");
     assert!(matches!(on(tomorrow), Err(AccountError::DateInFuture)));
     assert!(matches!(
-        on(day("1899-12-31")),
+        on(entered("1899-12-31")),
         Err(AccountError::DateTooOld)
     ));
 }
@@ -106,7 +107,7 @@ fn roc_030_a_corrected_one_keeps_its_identity() {
     let corrected = Transaction::return_of_capital_correcting(
         &recorded,
         "EUR".to_string(),
-        ReturnOfCapitalTerms::new(day("2026-03-05"), 30_000_000, RATE_OF_ONE, None),
+        ReturnOfCapitalTerms::new(entered("2026-03-05"), 30_000_000, RATE_OF_ONE, None),
     );
 
     let corrected = corrected.expect("a corrected return of capital");

@@ -4,13 +4,13 @@
 use super::account_archiving::end_of;
 use super::{follow_and_check, load_account, save_accounts, save_accounts_marked, AccountService};
 use crate::context::account::domain;
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{
     Account, AccountRepository, AgentRecording, Transaction, TransactionType, TransferEnd,
     TransferView, WriteOffReason,
 };
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 use uuid::Uuid;
 
@@ -40,7 +40,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -80,7 +80,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -115,7 +115,7 @@ impl AccountService {
     pub async fn correct_transfer(
         &self,
         transfer_id: &str,
-        date: Date,
+        date: EntryDate,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -235,7 +235,7 @@ impl AccountService {
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity_sent: i64,
         quantity_received: i64,
         exchange_rate: i64,
@@ -306,7 +306,7 @@ impl AccountService {
 /// The figures a transfer is placed from (TRF entity).
 pub(super) struct TransferFigures {
     pub(super) asset_id: String,
-    pub(super) date: Date,
+    pub(super) date: EntryDate,
     pub(super) quantity_sent: i64,
     pub(super) quantity_received: i64,
     pub(super) exchange_rate: i64,
@@ -364,7 +364,7 @@ pub(super) fn stage_on(
     // A correction keeps each part's identity (TRF-030); a new transfer has none yet.
     let side = |kind: TransactionType,
                 account_id: &str,
-                date: Date,
+                date: EntryDate,
                 total_amount: i64,
                 exchange_rate: i64| match kept(kind) {
         Some((id, created_at)) => Transaction::transfer_side_with_id(

@@ -1,5 +1,5 @@
 use super::*;
-use crate::shared::domain::iso_date::day;
+use crate::context::account::entered;
 use std::collections::HashMap;
 
 use crate::context::account::WriteOffReason;
@@ -10,7 +10,7 @@ fn side(kind: TransactionType, transfer_id: &str) -> Transaction {
         "acc".into(),
         "asset".into(),
         kind,
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(1_000_000),
         1_000_000,
         1_000_000,
@@ -46,7 +46,7 @@ fn a_transfer_and_its_fee_are_whole_or_absent() {
     let mut fee = Transaction::write_off(
         "acc".into(),
         "asset".into(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(1_000_000),
         WriteOffReason::NetworkFee,
         None,
@@ -63,7 +63,7 @@ fn a_transfer_and_its_fee_are_whole_or_absent() {
             Transaction::new_deposit(
                 "acc".into(),
                 "system-cash-eur".into(),
-                day("2024-01-01"),
+                entered("2024-01-01"),
                 1_000_000,
                 None,
             )
@@ -96,7 +96,7 @@ fn an_unknown_moment_sorts_first_and_is_written_empty() {
         Transaction::new_deposit(
             "acc".into(),
             "system-cash-eur".into(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             amount,
             None,
         )

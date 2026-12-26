@@ -77,7 +77,7 @@ async fn fst_012_e2_a_deposit_brings_the_holdings_in() {
     )
     .record_deposit(
         &funded,
-        "2026-12-01".parse().expect("date"),
+        folioneer_lib::context::account::EntryDate::on_the_day("2026-12-01".parse().expect("date")),
         micro(500),
         None,
     )

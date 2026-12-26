@@ -4,6 +4,7 @@
 //! Exercises the full stack through the public `folioneer_lib` API: the use cases → the
 //! services as the application builds them → real in-memory SQLite. Invented data.
 
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, JournalFilter, Transaction, TransactionType,
 };
@@ -87,7 +88,12 @@ async fn broker_in(currency: &str, cash: i64) -> Ctx {
         account,
     };
     ctx.cash
-        .record_deposit(&ctx.account, day("2024-01-02"), cash, None)
+        .record_deposit(
+            &ctx.account,
+            EntryDate::on_the_day(day("2024-01-02")),
+            cash,
+            None,
+        )
         .await
         .expect("deposit");
     ctx
@@ -97,7 +103,12 @@ impl Ctx {
     async fn charge(&self, date: &str, amount: i64) -> Result<Transaction, AccountError> {
         let note = Some("Custody fees".to_string());
         self.fees
-            .record_account_fee(&self.account, day(date), amount, note)
+            .record_account_fee(
+                &self.account,
+                EntryDate::new(day(date), day("2026-01-01")),
+                amount,
+                note,
+            )
             .await
     }
 
@@ -238,7 +249,7 @@ async fn afe_s3_a_wrong_amount() {
         .correct_transaction(
             &ctx.account,
             &fee.id,
-            fee.date,
+            EntryDate::on_the_day(fee.date),
             micro(48),
             fee.unit_price,
             Some(fee.exchange_rate),
@@ -267,7 +278,7 @@ async fn afe_030_the_date_and_the_note_are_corrected_and_the_cash_judged() {
         ctx.recording.correct_transaction(
             &ctx.account,
             &fee.id,
-            day("2024-11-04"),
+            EntryDate::on_the_day(day("2024-11-04")),
             amount,
             fee.unit_price,
             Some(fee.exchange_rate),
@@ -298,7 +309,12 @@ async fn afe_030_the_date_and_the_note_are_corrected_and_the_cash_judged() {
 async fn csh_082_a_fee_is_judged_on_the_later_days_too() {
     let ctx = broker_with(micro(500)).await;
     ctx.cash
-        .record_withdrawal(&ctx.account, day("2024-12-01"), micro(480), None)
+        .record_withdrawal(
+            &ctx.account,
+            EntryDate::on_the_day(day("2024-12-01")),
+            micro(480),
+            None,
+        )
         .await
         .expect("withdrawal");
 
@@ -307,7 +323,12 @@ async fn csh_082_a_fee_is_judged_on_the_later_days_too() {
 
     let deposit = ctx
         .cash
-        .record_deposit(&ctx.account, day("2024-06-10"), micro(30), None)
+        .record_deposit(
+            &ctx.account,
+            EntryDate::on_the_day(day("2024-06-10")),
+            micro(30),
+            None,
+        )
         .await
         .expect("deposit");
     ctx.charge("2024-06-10", micro(48)).await.expect("recorded");
@@ -388,7 +409,7 @@ async fn afe_s5_a_fee_typed_as_a_withdrawal_before() {
         .buy_holding(
             &ctx.account,
             ardent.clone(),
-            day("2024-01-10"),
+            EntryDate::on_the_day(day("2024-01-10")),
             from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -400,7 +421,12 @@ async fn afe_s5_a_fee_typed_as_a_withdrawal_before() {
         .expect("purchase");
     let typed = ctx
         .cash
-        .record_withdrawal(&ctx.account, day("2024-03-05"), micro(48), None)
+        .record_withdrawal(
+            &ctx.account,
+            EntryDate::on_the_day(day("2024-03-05")),
+            micro(48),
+            None,
+        )
         .await
         .expect("withdrawal");
     let cash = ctx.cash().await;
@@ -463,7 +489,12 @@ async fn afe_010_refused_as_a_withdrawal_is() {
     ] {
         let withdrawal = ctx
             .cash
-            .record_withdrawal(&ctx.account, day(date), amount, None)
+            .record_withdrawal(
+                &ctx.account,
+                EntryDate::new(day(date), day("2026-01-01")),
+                amount,
+                None,
+            )
             .await
             .expect_err("a withdrawal is refused");
         let fee = ctx
@@ -474,7 +505,12 @@ async fn afe_010_refused_as_a_withdrawal_is() {
     }
     let unknown = ctx
         .fees
-        .record_account_fee("nowhere", day("2024-12-16"), micro(1), None)
+        .record_account_fee(
+            "nowhere",
+            EntryDate::on_the_day(day("2024-12-16")),
+            micro(1),
+            None,
+        )
         .await;
     assert!(matches!(unknown, Err(AccountError::AccountNotFound { .. })));
 }
@@ -484,7 +520,12 @@ async fn afe_010_refused_as_a_withdrawal_is() {
 async fn afe_010_an_archived_account_is_refused() {
     let ctx = broker_with(micro(500)).await;
     ctx.cash
-        .record_withdrawal(&ctx.account, day("2024-06-01"), micro(500), None)
+        .record_withdrawal(
+            &ctx.account,
+            EntryDate::on_the_day(day("2024-06-01")),
+            micro(500),
+            None,
+        )
         .await
         .expect("emptied");
     ctx.accounts.archive(&ctx.account).await.expect("archived");

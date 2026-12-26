@@ -1,15 +1,16 @@
 use super::error::{FreeSharesError, FreeSharesTask, SplitError, SplitTask};
+use crate::context::account::EntryDate;
 use crate::context::account::{
-    date_entered, AccountError, AccountService, AgentRecording, FractionOperation, FractionPart,
-    FractionView, RecordingOp, RecordingPreview, StockSplitPosition, Transaction,
+    AccountError, AccountService, AgentRecording, FractionOperation, FractionPart, FractionView,
+    RecordingOp, RecordingPreview, StockSplitPosition, Transaction,
 };
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
+use crate::use_cases::shared::entered_today::entered_today;
 use crate::use_cases::transaction::shared::{
     ensure_cash_for, ensure_held_asset, ensure_sellable, holds, rounded, told, HeldAsset,
     Previewed, SplitSize, TransactionDraftError, TransactionDraftTask, MICRO_WIDE,
 };
-use jiff::civil::Date;
 use std::sync::Arc;
 
 /// A split as the user is still entering it (SPL-062/063). Empty strings are fields not filled
@@ -80,7 +81,7 @@ impl SplitUseCase {
             return Err(TransactionDraftTask::DateMissing.into());
         }
         let factor = draft.size.factor()?;
-        let date = date_entered(&draft.date)?;
+        let date = entered_today(&draft.date)?;
         let position = if draft.correcting.is_some() {
             // SPL-063 — a correction is checked on its date and factor alone.
             Transaction::split(
@@ -142,7 +143,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         factor: i64,
         note: Option<String>,
     ) -> Result<RecordingPreview, SplitError> {
@@ -171,7 +172,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         note: Option<String>,
     ) -> Result<Transaction, FreeSharesError> {
@@ -191,7 +192,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         delivered: i64,
         note: Option<String>,
         fraction: FractionPart,
@@ -226,7 +227,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         delivered: i64,
         note: Option<String>,
         fraction: FractionPart,
@@ -257,7 +258,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         delivered: i64,
         fraction: FractionPart,
     ) -> Result<FractionView, FreeSharesError> {
@@ -288,7 +289,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         factor: i64,
         note: Option<String>,
     ) -> Result<Transaction, SplitError> {
@@ -308,7 +309,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         factor: i64,
         note: Option<String>,
         fraction: FractionPart,
@@ -343,7 +344,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         factor: i64,
         note: Option<String>,
         fraction: FractionPart,
@@ -374,7 +375,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         factor: i64,
         fraction: FractionPart,
     ) -> Result<FractionView, SplitError> {
@@ -428,7 +429,7 @@ impl SplitUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         note: Option<String>,
     ) -> Result<RecordingPreview, FreeSharesError> {
@@ -499,7 +500,7 @@ impl SplitUseCase {
         previewed: RecordingPreview,
         account_name: String,
         currency: String,
-        date: Date,
+        date: EntryDate,
     ) -> Result<Previewed, AccountError> {
         told(
             &self.account_service,
@@ -507,7 +508,7 @@ impl SplitUseCase {
             previewed,
             account_name,
             currency,
-            date,
+            date.date(),
         )
         .await
     }

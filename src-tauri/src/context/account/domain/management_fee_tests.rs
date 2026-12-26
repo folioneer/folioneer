@@ -1,7 +1,7 @@
 //! A management fee taken in units, through the account (FEE-023, FEE-027, CBM-027).
 
 use super::*;
-use crate::shared::domain::iso_date::day;
+use crate::context::account::domain::entered;
 use crate::shared::domain::quantity::from_surface;
 
 fn micro(v: i64) -> i64 {
@@ -18,7 +18,7 @@ fn cash_seeded_account() -> Account {
         Vec::new(),
         Vec::new(),
     );
-    acc.record_deposit(day("2020-01-01"), 1_000_000_000_000, None)
+    acc.record_deposit(entered("2020-01-01"), 1_000_000_000_000, None)
         .unwrap();
     acc
 }
@@ -26,7 +26,7 @@ fn cash_seeded_account() -> Account {
 fn buy(acc: &mut Account, date: &str, units: i64, price: i64) -> String {
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day(date),
+        entered(date),
         from_surface(micro(units)),
         micro(price),
         micro(1),
@@ -48,7 +48,7 @@ fn cbm_027_a_holding_emptied_by_a_fee_keeps_its_average_price() {
         buy(&mut acc, "2024-01-01", 10, 100);
         acc.sell_holding(
             "asset-xyz".to_string(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(micro(5)),
             micro(300),
             micro(1),
@@ -62,7 +62,7 @@ fn cbm_027_a_holding_emptied_by_a_fee_keeps_its_average_price() {
         let fee = Transaction::management_fee(
             acc.id.clone(),
             "asset-xyz".to_string(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(10)),
             None,
         )
@@ -92,7 +92,7 @@ fn fee_027_a_fee_left_without_its_shares_is_a_cascading_oversell() {
     let fee = Transaction::management_fee(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(10)),
         None,
     )
@@ -121,7 +121,7 @@ fn fee_023_correct_management_fee_transaction_updates_holding() {
     let fee_tx = Transaction::management_fee(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(2)),
         None,
     )
@@ -134,7 +134,7 @@ fn fee_023_correct_management_fee_transaction_updates_holding() {
     let corrected = acc
         .correct_transaction(
             &fee_id,
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(3)), // new removed quantity
             0,                      // unit_price = 0 (no acquisition cost)
             1_000_000,              // exchange_rate = 1.0 (no FX leg)

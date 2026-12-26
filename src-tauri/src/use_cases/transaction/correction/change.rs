@@ -2,7 +2,9 @@
 //! window's correction is given for them (AGT-050, AGT-087).
 
 use super::owner_request::TypedTransaction;
+use crate::context::account::EntryDate;
 use crate::context::account::{Transaction, TransactionType, WriteOffReason};
+use crate::use_cases::shared::entered_today::kept_today;
 use crate::use_cases::transaction::shared::{refusal_from_account, Refusal, SplitSize};
 use jiff::civil::Date;
 
@@ -48,7 +50,7 @@ pub struct Change {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorrectionFields {
     /// The date.
-    pub date: Date,
+    pub date: EntryDate,
     /// The quantity (micro-units): a split's factor, a deposit's or a dividend's amount, a
     /// return of capital's total received.
     pub quantity: i64,
@@ -222,7 +224,7 @@ pub(super) fn change_fields(
         _ => (stored.unit_price, None),
     };
     Ok(CorrectionFields {
-        date: c.date.unwrap_or(stored.date),
+        date: kept_today(c.date.unwrap_or(stored.date)),
         quantity,
         unit_price,
         exchange_rate: c.rate,

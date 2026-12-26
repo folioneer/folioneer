@@ -40,9 +40,9 @@ pub use logger::{BACKEND, FRONTEND};
 /// The log kept line by line, its values apart (REP-010).
 pub mod log_lines;
 
-/// The date a read takes as today (DEM-017).
+/// The date taken as today (DEM-017).
 pub mod today;
-pub use today::today;
+pub use today::{civil_today, today};
 
 /// Specta type serialization documentation.
 pub mod specta_types;

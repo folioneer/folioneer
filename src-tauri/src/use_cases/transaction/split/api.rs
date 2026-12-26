@@ -3,11 +3,10 @@
 
 use super::error::{FreeSharesError, SplitError};
 use super::orchestrator::{SplitUseCase, StockSplitDraft, StockSplitPreview};
-use crate::context::account::{
-    date_entered, AccountError, FractionView, Transaction, TransactionView,
-};
+use crate::context::account::{AccountError, FractionView, Transaction, TransactionView};
 use crate::core::logger::BACKEND;
 use crate::shared::domain::quantity::stored_quantity;
+use crate::use_cases::shared::entered_today::entered_today;
 use crate::use_cases::transaction::shared::fraction_part::FractionPartDTO;
 use crate::use_cases::transaction::shared::TransactionDraftError;
 use serde::{Deserialize, Serialize};
@@ -46,7 +45,7 @@ pub async fn record_free_shares(
     dto: FreeSharesDTO,
 ) -> Result<TransactionView, FreeSharesError> {
     let quantity = stored_quantity(&dto.asset_id, &dto.quantity).map_err(AccountError::from)?;
-    let date = date_entered(&dto.date)?;
+    let date = entered_today(&dto.date)?;
     let Some(fraction) = &dto.fraction else {
         return uc
             .record_free_shares(&dto.account_id, dto.asset_id, date, quantity, dto.note)
@@ -58,7 +57,7 @@ pub async fn record_free_shares(
         .record_free_shares_with_fraction(
             &dto.account_id,
             dto.asset_id,
-            date_entered(&dto.date)?,
+            entered_today(&dto.date)?,
             quantity,
             dto.note,
             fraction,
@@ -83,7 +82,7 @@ pub async fn preview_free_shares_fraction(
     uc.preview_free_shares_with_fraction(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         quantity,
         fraction,
     )
@@ -124,7 +123,7 @@ pub async fn record_split(
             .record_split(
                 &dto.account_id,
                 dto.asset_id,
-                date_entered(&dto.date)?,
+                entered_today(&dto.date)?,
                 dto.factor,
                 dto.note,
             )
@@ -136,7 +135,7 @@ pub async fn record_split(
         .record_split_with_fraction(
             &dto.account_id,
             dto.asset_id,
-            date_entered(&dto.date)?,
+            entered_today(&dto.date)?,
             dto.factor,
             dto.note,
             fraction,
@@ -160,7 +159,7 @@ pub async fn preview_split_fraction(
     uc.preview_split_with_fraction(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         dto.factor,
         fraction,
     )

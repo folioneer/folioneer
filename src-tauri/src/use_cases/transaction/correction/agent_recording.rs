@@ -163,7 +163,7 @@ impl CorrectionUseCase {
             previewed,
             account.name,
             account.currency,
-            date,
+            date.date(),
         )
         .await?)
     }

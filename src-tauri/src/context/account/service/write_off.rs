@@ -1,10 +1,10 @@
 //! A write-off (WOF).
 
 use super::{save_account, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{RecordingOp, Transaction, WriteOffReason};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 
 impl AccountService {
@@ -14,7 +14,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,
@@ -39,7 +39,7 @@ impl AccountService {
         &self,
         account_id: &str,
         tx_id: &str,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         reason: WriteOffReason,
         note: Option<String>,

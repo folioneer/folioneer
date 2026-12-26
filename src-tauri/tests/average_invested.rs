@@ -7,6 +7,7 @@
 #[path = "common/day.rs"]
 mod day;
 
+use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
 use chrono::{Duration, Local};
@@ -91,7 +92,7 @@ impl Ctx {
             .expect("account")
             .id;
         self.cash()
-            .record_deposit(&id, day(date), cash * EURO, None)
+            .record_deposit(&id, EntryDate::on_the_day(day(date)), cash * EURO, None)
             .await
             .expect("deposit");
         id
@@ -113,7 +114,13 @@ impl Ctx {
     async fn split(&self, account: &str, date: &str, factor: i64) {
         self.services
             .account_service
-            .record_split(account, self.ardent.clone(), day(date), factor, None)
+            .record_split(
+                account,
+                self.ardent.clone(),
+                EntryDate::on_the_day(day(date)),
+                factor,
+                None,
+            )
             .await
             .expect("split");
     }
@@ -133,7 +140,7 @@ impl Ctx {
                 .buy_holding(
                     account,
                     self.ardent.clone(),
-                    day(date),
+                    EntryDate::on_the_day(day(date)),
                     from_surface(worth),
                     (total as i128 * EURO as i128 / worth as i128) as i64,
                     EURO,
@@ -152,7 +159,7 @@ impl Ctx {
                 .sell_holding(
                     account,
                     self.ardent.clone(),
-                    day(date),
+                    EntryDate::on_the_day(day(date)),
                     from_surface(worth),
                     (total as i128 * EURO as i128 / worth as i128) as i64,
                     EURO,
@@ -277,11 +284,21 @@ async fn prf_s5_money_that_only_passed_through_an_account() {
     let ctx = Ctx::new().await;
     let broker = ctx.account("Broker", "2024-01-02", 100).await;
     ctx.cash()
-        .record_withdrawal(&broker, day("2024-06-03"), 100 * EURO, None)
+        .record_withdrawal(
+            &broker,
+            EntryDate::on_the_day(day("2024-06-03")),
+            100 * EURO,
+            None,
+        )
         .await
         .expect("withdrawal");
     ctx.cash()
-        .record_deposit(&broker, day("2025-03-03"), 3_000 * EURO, None)
+        .record_deposit(
+            &broker,
+            EntryDate::on_the_day(day("2025-03-03")),
+            3_000 * EURO,
+            None,
+        )
         .await
         .expect("deposit");
     ctx.buy(&broker, "2025-03-03", 3_000 * EURO, 3_000 * EURO)
@@ -289,7 +306,12 @@ async fn prf_s5_money_that_only_passed_through_an_account() {
     ctx.sell(&broker, "2025-03-10", 3_000 * EURO, 2_930 * EURO)
         .await;
     ctx.cash()
-        .record_withdrawal(&broker, day("2025-03-10"), 2_930 * EURO, None)
+        .record_withdrawal(
+            &broker,
+            EntryDate::on_the_day(day("2025-03-10")),
+            2_930 * EURO,
+            None,
+        )
         .await
         .expect("withdrawal");
 

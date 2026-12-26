@@ -2,10 +2,10 @@
 
 use super::recording_batch::RecordingPreview;
 use super::{follow_and_check, save_account, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{Account, RecordingOp, TradeOp, Transaction};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 
 impl AccountService {
@@ -20,7 +20,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -54,7 +54,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         unit_price: i64,
         exchange_rate: i64,
@@ -88,7 +88,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         total_cost: i64,
         exchange_rate: i64,
@@ -115,7 +115,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         total_cost: i64,
         exchange_rate: i64,
@@ -143,7 +143,7 @@ impl AccountService {
 fn apply_opening(
     account: &mut Account,
     asset_id: String,
-    date: Date,
+    date: EntryDate,
     quantity: i64,
     total_cost: i64,
     exchange_rate: i64,

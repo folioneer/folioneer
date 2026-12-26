@@ -10,6 +10,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     Account, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
@@ -154,14 +155,19 @@ async fn record_management_fee_does_not_create_asset_price_row() {
     let account = enable_management_fees(&ctx.account_service, &account).await;
 
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(1_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.use_case
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(50),
             Some(micro(1)),
@@ -177,7 +183,7 @@ async fn record_management_fee_does_not_create_asset_price_row() {
         .record_management_fee_entry(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             Some(micro(1)),
             None,
             None,
@@ -254,13 +260,18 @@ async fn record_management_fee_performance_neutrality() {
         .unwrap();
     let account = enable_management_fees(&account_service, &account).await;
 
-    cash.record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
-        .await
-        .unwrap();
+    cash.record_deposit(
+        &account.id,
+        EntryDate::on_the_day(day("2024-01-01")),
+        micro(1_000),
+        None,
+    )
+    .await
+    .unwrap();
     uc.buy_holding(
         &account.id,
         asset.id.clone(),
-        day("2024-01-15"),
+        EntryDate::on_the_day(day("2024-01-15")),
         folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
         micro(50),
         Some(micro(1)),
@@ -273,7 +284,7 @@ async fn record_management_fee_performance_neutrality() {
     fees.record_management_fee_entry(
         &account.id,
         asset.id.clone(),
-        day("2024-06-01"),
+        EntryDate::on_the_day(day("2024-06-01")),
         Some(micro(1)), // 1% of the holding
         None,
         None,
@@ -335,14 +346,19 @@ async fn account_holding(ctx: &Ctx, quantity: i64) -> (Account, String) {
         .unwrap();
     let account = enable_management_fees(&ctx.account_service, &account).await;
     ctx.cash
-        .record_deposit(&account.id, day("2024-01-01"), micro(100_000), None)
+        .record_deposit(
+            &account.id,
+            EntryDate::on_the_day(day("2024-01-01")),
+            micro(100_000),
+            None,
+        )
         .await
         .unwrap();
     ctx.use_case
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            EntryDate::on_the_day(day("2024-01-15")),
             folioneer_lib::shared::domain::quantity::from_surface(quantity),
             micro(50),
             Some(micro(1)),
@@ -367,7 +383,7 @@ async fn fee_028_resulting_quantity_records_the_exact_removal() {
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             None,
             Some(folioneer_lib::shared::domain::quantity::from_surface(
                 24_500_000,
@@ -387,7 +403,7 @@ async fn fee_028_resulting_quantity_records_the_exact_removal() {
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
-            day("2024-06-16"),
+            EntryDate::on_the_day(day("2024-06-16")),
             None,
             Some(folioneer_lib::shared::domain::quantity::from_surface(
                 24_499_999,
@@ -425,7 +441,7 @@ async fn fee_028_resulting_quantity_zero_removes_the_whole_holding() {
         .record_management_fee_entry(
             &account.id,
             asset_id,
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             None,
             Some(folioneer_lib::shared::domain::quantity::from_surface(0)),
             None,
@@ -451,7 +467,7 @@ async fn fee_028_resulting_quantity_out_of_bounds_is_rejected() {
             .record_management_fee_entry(
                 &account.id,
                 asset_id.clone(),
-                day("2024-06-15"),
+                EntryDate::on_the_day(day("2024-06-15")),
                 None,
                 Some(folioneer_lib::shared::domain::quantity::from_surface(
                     resulting,
@@ -471,7 +487,7 @@ async fn fee_028_resulting_quantity_out_of_bounds_is_rejected() {
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             None,
             Some(folioneer_lib::shared::domain::quantity::from_surface(-1)),
             None,
@@ -496,7 +512,7 @@ async fn fee_021_both_or_neither_amount_is_rejected() {
             .record_management_fee_entry(
                 &account.id,
                 asset_id.clone(),
-                day("2024-06-15"),
+                EntryDate::on_the_day(day("2024-06-15")),
                 percent,
                 resulting.map(folioneer_lib::shared::domain::quantity::from_surface),
                 None,
@@ -522,7 +538,7 @@ async fn fee_029_preview_reports_held_removed_and_percentage_without_writing() {
         .preview_management_fee(
             &account.id,
             asset_id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             folioneer_lib::shared::domain::quantity::from_surface(24_500_000),
         )
         .await
@@ -541,7 +557,12 @@ async fn fee_029_preview_reports_held_removed_and_percentage_without_writing() {
     for (date, code) in [("2999-01-01", "DateInFuture")] {
         let error = ctx
             .fees
-            .preview_management_fee(&account.id, asset_id.clone(), day(date), 0)
+            .preview_management_fee(
+                &account.id,
+                asset_id.clone(),
+                EntryDate::new(day(date), day("2026-01-01")),
+                0,
+            )
             .await
             .expect_err("FEE-021: the preview rejects a date outside the bounds");
         assert_eq!(
@@ -553,7 +574,12 @@ async fn fee_029_preview_reports_held_removed_and_percentage_without_writing() {
     // Before the purchase nothing is held, so nothing can result from a fee.
     let error = ctx
         .fees
-        .preview_management_fee(&account.id, asset_id.clone(), day("2024-01-10"), 0)
+        .preview_management_fee(
+            &account.id,
+            asset_id.clone(),
+            EntryDate::on_the_day(day("2024-01-10")),
+            0,
+        )
         .await
         .expect_err("FEE-029: the preview rejects like the recording");
     assert_eq!(
@@ -593,7 +619,7 @@ async fn fee_012_an_unknown_asset_or_account_is_refused() {
         .record_management_fee_entry(
             &account.id,
             "no-such-asset".to_string(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             Some(micro(1)),
             None,
             None,
@@ -605,7 +631,7 @@ async fn fee_012_an_unknown_asset_or_account_is_refused() {
         .record_management_fee_entry(
             "no-such-account",
             asset_id,
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             Some(micro(1)),
             None,
             None,
@@ -630,7 +656,7 @@ async fn fee_021_a_date_outside_its_bounds_is_refused() {
             .record_management_fee_entry(
                 &account.id,
                 asset_id.clone(),
-                day(date),
+                EntryDate::new(day(date), day("2026-01-01")),
                 Some(micro(1)),
                 None,
                 None,
@@ -641,7 +667,12 @@ async fn fee_021_a_date_outside_its_bounds_is_refused() {
     }
     let previewed = ctx
         .fees
-        .preview_management_fee(&account.id, asset_id, day("1899-12-31"), 0)
+        .preview_management_fee(
+            &account.id,
+            asset_id,
+            EntryDate::on_the_day(day("1899-12-31")),
+            0,
+        )
         .await
         .expect_err("a date before the lower bound");
     assert_eq!(code(&previewed), "DateTooOld");
@@ -660,7 +691,7 @@ async fn fee_022_a_percentage_that_removes_nothing_is_refused() {
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             Some(10_000),
             None,
             None,
@@ -696,7 +727,12 @@ async fn fee_029_the_preview_refuses_what_the_recording_refuses() {
         let fees = &ctx.fees;
         async move {
             let refused = fees
-                .preview_management_fee(&account_id, asset, day("2024-06-15"), 0)
+                .preview_management_fee(
+                    &account_id,
+                    asset,
+                    EntryDate::on_the_day(day("2024-06-15")),
+                    0,
+                )
                 .await
                 .expect_err("refused");
             code(&refused)
@@ -749,7 +785,7 @@ async fn fee_063_a_deduction_is_edited_and_deleted_through_the_replay() {
         .record_management_fee_entry(
             &account.id,
             asset_id.clone(),
-            day("2024-06-15"),
+            EntryDate::on_the_day(day("2024-06-15")),
             Some(micro(10)),
             None,
             None,
@@ -760,7 +796,7 @@ async fn fee_063_a_deduction_is_edited_and_deleted_through_the_replay() {
         .sell_holding(
             &account.id,
             asset_id.clone(),
-            day("2024-09-01"),
+            EntryDate::on_the_day(day("2024-09-01")),
             folioneer_lib::shared::domain::quantity::from_surface(22_500_000),
             micro(60),
             Some(micro(1)),
@@ -776,7 +812,7 @@ async fn fee_063_a_deduction_is_edited_and_deleted_through_the_replay() {
         .correct_transaction(
             &account.id,
             &fee.id,
-            day("2024-07-01"),
+            EntryDate::on_the_day(day("2024-07-01")),
             fee.quantity,
             0,
             micro(1),
@@ -799,7 +835,7 @@ async fn fee_063_a_deduction_is_edited_and_deleted_through_the_replay() {
         .correct_transaction(
             &account.id,
             &fee.id,
-            day("2024-07-01"),
+            EntryDate::on_the_day(day("2024-07-01")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(3)),
             0,
             micro(1),

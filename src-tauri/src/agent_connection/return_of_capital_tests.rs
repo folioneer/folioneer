@@ -1,9 +1,9 @@
 //! A return of capital and an agent, from end to end: the tools over a real portfolio; and what
 //! the tools say is no return of capital and no dividend — a dividend paid in shares.
 
+use crate::context::account::entered;
 use crate::context::account::{ReturnOfCapitalTerms, Transaction, TransactionType};
 use crate::context::asset::{AssetClass, CreateAssetDTO};
-use crate::shared::domain::iso_date::day;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::Duration;
@@ -55,7 +55,7 @@ async fn typed_return_of_capital(
     date: &str,
     amount: i64,
 ) -> Transaction {
-    let terms = ReturnOfCapitalTerms::new(day(date), amount * M, M, None);
+    let terms = ReturnOfCapitalTerms::new(entered(date), amount * M, M, None);
     bench
         .accounts
         .record_return_of_capital(account_id, cw8(bench).await, "EUR", terms)

@@ -3,6 +3,7 @@ use crate::agent_connection::requests::{
     AccountShown, AgentConnectionRequest, ArchivingAnswer, ChangeAnswer, RemovalAnswer,
     TransactionShown, MAX_REQUESTS,
 };
+use crate::context::account::entered;
 use crate::shared::domain::iso_date::day;
 use crate::use_cases::transaction::correction::CorrectionFields;
 use std::time::Duration;
@@ -233,7 +234,7 @@ fn shown(id: &str) -> TransactionShown {
 
 fn fields() -> CorrectionFields {
     CorrectionFields {
-        date: day("2026-01-03"),
+        date: entered("2026-01-03"),
         quantity: 4_000_000_000,
         unit_price: 1_000_000,
         exchange_rate: Some(1_000_000),

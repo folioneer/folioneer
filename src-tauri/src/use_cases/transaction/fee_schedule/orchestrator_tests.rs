@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::entered;
 use crate::context::account::{Account, AccountService};
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
@@ -89,7 +90,7 @@ async fn seed_cash_for_account(
     .execute(pool)
     .await
     .expect("seed cash asset");
-    svc.record_deposit(account_id, day("2020-01-01"), 1_000_000_000_000, None)
+    svc.record_deposit(account_id, entered("2020-01-01"), 1_000_000_000_000, None)
         .await
         .expect("seed cash deposit");
 }
@@ -157,7 +158,7 @@ async fn fee_033_create_fee_schedule_removes_no_shares() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),

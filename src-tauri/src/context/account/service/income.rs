@@ -1,10 +1,10 @@
 //! A dividend, free shares and an interest (DIV, FSD, INT).
 
 use super::{save_account, AccountService};
+use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{InterestAmount, RecordingOp, Transaction};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
-use jiff::civil::Date;
 use tracing::info;
 
 impl AccountService {
@@ -18,7 +18,7 @@ impl AccountService {
         &self,
         account_id: &str,
         paying_asset_id: String,
-        date: Date,
+        date: EntryDate,
         amount_micros: i64,
         exchange_rate: i64,
         note: Option<String>,
@@ -50,7 +50,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         note: Option<String>,
     ) -> Result<Transaction, AccountError> {
@@ -83,7 +83,7 @@ impl AccountService {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         percent_micros: Option<i64>,
         quantity_micros: Option<i64>,
         note: Option<String>,
@@ -91,7 +91,7 @@ impl AccountService {
         info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, percent_micros = percent_micros, quantity_micros = quantity_micros, "record_interest");
         let amount = InterestAmount::entered(percent_micros, quantity_micros)?;
         let mut account = self.loaded_to_write(account_id).await?;
-        let credited = account.interest_credited(&asset_id, date, amount);
+        let credited = account.interest_credited(&asset_id, date.date(), amount);
         let tx = Transaction::interest(account.id.clone(), asset_id, date, credited, note)?;
         let tx = account.apply_interest(tx).map_err(to_holding_tx_error)?;
         save_account(&*self.account_repo, &mut account).await?;

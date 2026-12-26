@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::domain::entered;
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
@@ -21,7 +22,7 @@ fn account(method: CostBasisMethod, cash: i64) -> Account {
     )
     .with_cost_basis_method(method);
     if cash > 0 {
-        acc.record_deposit(day("2020-01-01"), micro(cash), None)
+        acc.record_deposit(entered("2020-01-01"), micro(cash), None)
             .expect("a deposit");
     }
     acc
@@ -30,7 +31,7 @@ fn account(method: CostBasisMethod, cash: i64) -> Account {
 fn buy(acc: &mut Account, date: &str, shares: i64, total: i64) -> String {
     acc.buy_holding(
         ARDENT.to_string(),
-        day(date),
+        entered(date),
         from_surface(micro(shares)),
         0,
         RATE,
@@ -46,7 +47,7 @@ fn buy(acc: &mut Account, date: &str, shares: i64, total: i64) -> String {
 fn sell(acc: &mut Account, date: &str, shares: i64, total: i64) -> String {
     acc.sell_holding(
         ARDENT.to_string(),
-        day(date),
+        entered(date),
         from_surface(micro(shares)),
         0,
         RATE,
@@ -64,7 +65,7 @@ fn pay_back(acc: &mut Account, date: &str, amount: i64) -> Result<Transaction> {
 }
 
 fn terms(date: &str, amount: i64, rate: i64) -> ReturnOfCapitalTerms {
-    ReturnOfCapitalTerms::new(day(date), micro(amount), rate, None)
+    ReturnOfCapitalTerms::new(entered(date), micro(amount), rate, None)
 }
 
 fn ardent(acc: &Account) -> Holding {
@@ -170,7 +171,7 @@ fn roc_030_a_correction_recomputes_the_cost_the_cash_and_the_currency() {
             &id,
             "USD",
             ReturnOfCapitalTerms::new(
-                day("2026-03-03"),
+                entered("2026-03-03"),
                 micro(60),
                 500_000,
                 Some("in dollars".to_string()),
@@ -223,7 +224,16 @@ fn roc_030_it_is_corrected_by_its_own_correction_only() {
         error_of(acc.correct_return_of_capital(&purchase, "EUR", terms("2026-03-02", 30, RATE)));
     assert!(matches!(not_one, AccountError::TransactionNotFound));
     let generic = acc
-        .correct_transaction(&id, day("2026-03-02"), micro(30), 0, RATE, 0, None, None)
+        .correct_transaction(
+            &id,
+            entered("2026-03-02"),
+            micro(30),
+            0,
+            RATE,
+            0,
+            None,
+            None,
+        )
         .map(|_| ());
     assert!(matches!(
         error_of(generic),
@@ -242,7 +252,7 @@ fn roc_031_a_change_leaving_it_before_the_holding_is_refused() {
     let moved = acc
         .correct_transaction(
             &purchase,
-            day("2026-06-01"),
+            entered("2026-06-01"),
             from_surface(micro(100)),
             0,
             RATE,

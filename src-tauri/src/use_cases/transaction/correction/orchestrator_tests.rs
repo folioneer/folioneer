@@ -1,4 +1,6 @@
 use super::*;
+use crate::context::account::entered;
+use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -24,7 +26,7 @@ impl CashSeed<'_> {
         let uc = self.0;
         ensure_cash_for(&uc.account_service, &*uc.asset_service, account_id, "test").await?;
         uc.account_service
-            .record_deposit(account_id, date, amount, note)
+            .record_deposit(account_id, EntryDate::on_the_day(date), amount, note)
             .await
     }
 }
@@ -94,7 +96,7 @@ async fn trx_024_a_correction_from_a_surface_reads_in_the_scale_of_what_it_corre
         .open_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
             1_000_000,
@@ -137,7 +139,7 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(10)),
             micro(50),
             micro(1),
@@ -151,7 +153,7 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             micro(200),
             micro(1),
             None,
@@ -163,7 +165,7 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
         .correct_transaction(
             &account.id,
             &recorded.id,
-            recorded.date,
+            EntryDate::on_the_day(recorded.date),
             micro(300),
             recorded.unit_price,
             Some(1_085_000),
@@ -200,7 +202,7 @@ async fn wof_056_a_write_off_is_corrected_with_its_reason() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-10"),
+            entered("2024-01-10"),
             from_surface(micro(10)),
             micro(1000),
             1_000_000,
@@ -212,7 +214,7 @@ async fn wof_056_a_write_off_is_corrected_with_its_reason() {
         .record_write_off(
             &account.id,
             asset.id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             from_surface(micro(1)),
             WriteOffReason::Dust,
             None,
@@ -224,7 +226,7 @@ async fn wof_056_a_write_off_is_corrected_with_its_reason() {
         .correct_write_off(
             &account.id,
             &written_off.id,
-            day("2024-06-16"),
+            entered("2024-06-16"),
             from_surface(micro(2)),
             WriteOffReason::Lost,
             Some("seed lost".to_string()),
@@ -243,7 +245,7 @@ async fn wof_056_a_write_off_is_corrected_with_its_reason() {
         .correct_write_off(
             &account.id,
             &written_off.id,
-            day("2024-06-16"),
+            entered("2024-06-16"),
             from_surface(micro(11)),
             WriteOffReason::Lost,
             None,

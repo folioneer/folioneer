@@ -1,8 +1,8 @@
 use super::*;
 use crate::command_line::args::{parse, Invocation};
 use crate::command_line::output::{REFUSED, WRONG_USAGE};
+use crate::context::account::entered;
 use crate::context::asset::{AssetClass, CreateAssetDTO};
-use crate::shared::domain::iso_date::day;
 use crate::shared::infrastructure::window_lock::WindowLock;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use std::sync::Arc;
@@ -75,7 +75,7 @@ async fn portfolio() -> TempDir {
             .expect("account");
     container
         .account_service
-        .record_deposit(&account.id, day("2026-01-02"), 5_000 * M, None)
+        .record_deposit(&account.id, entered("2026-01-02"), 5_000 * M, None)
         .await
         .expect("deposit");
     asset(&container, "Amundi MSCI World", "CW8").await;
@@ -1144,7 +1144,7 @@ async fn acc_s8_the_command_line_records_in_an_archived_account() {
     let accounts = AppContainer::for_headless(database.pool).account_service;
     let pea = accounts.get_all().await.expect("accounts").remove(0).id;
     accounts
-        .record_withdrawal(&pea, day("2026-01-03"), 5_000 * M, None)
+        .record_withdrawal(&pea, entered("2026-01-03"), 5_000 * M, None)
         .await
         .expect("emptied");
     accounts.archive(&pea).await.expect("archived");

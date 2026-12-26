@@ -6,10 +6,11 @@ use super::{
     DraftKind, OpeningBalanceDraft, OpeningBalancePreview, TradeUseCase, TransactionDraft,
     TransactionPreview,
 };
-use crate::context::account::{date_entered, AccountError, EnteredAmount, TransactionView};
+use crate::context::account::{AccountError, EnteredAmount, TransactionView};
 use crate::shared::domain::quantity::{
     read_scaled, stored_non_cash_quantity, stored_quantity, MONEY_DECIMALS,
 };
+use crate::use_cases::shared::entered_today::entered_today;
 use crate::use_cases::transaction::shared::TransactionDraftError;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -100,7 +101,7 @@ pub async fn open_holding(
     uc.open_holding(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         quantity,
         dto.total_cost,
         dto.exchange_rate,
@@ -120,7 +121,7 @@ pub async fn buy_holding(
     uc.buy_holding(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         quantity,
         dto.unit_price,
         Some(dto.exchange_rate),
@@ -143,7 +144,7 @@ pub async fn sell_holding(
     uc.sell_holding(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         quantity,
         dto.unit_price,
         Some(dto.exchange_rate),

@@ -1,7 +1,7 @@
 //! Which transaction gives a rate (FXR-038, FXR-043).
 
+use crate::context::account::domain::entered;
 use crate::context::account::domain::{CorrectedRate, Transaction, TransactionType};
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
 fn at_rate(kind: TransactionType, exchange_rate: i64) -> Transaction {
@@ -9,7 +9,7 @@ fn at_rate(kind: TransactionType, exchange_rate: i64) -> Transaction {
         "acc-1".into(),
         "asset-xyz".into(),
         kind,
-        day("2024-02-01"),
+        entered("2024-02-01"),
         from_surface(10_000_000),
         100_000_000,
         exchange_rate,

@@ -17,6 +17,11 @@ pub fn today() -> NaiveDate {
         .unwrap_or_else(|_| chrono::Local::now().date_naive())
 }
 
+/// Today as `today` gives it, in the type a transaction's date has.
+pub fn civil_today() -> jiff::civil::Date {
+    crate::shared::domain::iso_date::from_chrono(today())
+}
+
 /// DEM-017 — runs `work` with `date` as its today, so a read of the demo stops at the demo's
 /// date. Nothing outside `work` sees it.
 pub async fn reading_at<F: Future>(date: NaiveDate, work: F) -> F::Output {

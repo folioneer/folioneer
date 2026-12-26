@@ -1,7 +1,7 @@
 //! Recordings tried in order on an account in memory, as entering each by hand after the ones
 //! before it would go (IMP-035), a day's cash judged together (IMP-035A, CSH-082).
 
-use jiff::civil::Date;
+use crate::context::account::domain::EntryDate;
 
 use super::op::RecordingOp;
 use crate::context::account::domain::{Account, CashEffect, CashRuling, DayDebit, Transaction};
@@ -34,7 +34,7 @@ pub enum RecordingJudgment {
 impl RecordingStep {
     /// `steps`, one slice per date: the steps judged together (IMP-035A).
     pub(crate) fn by_day(steps: &[RecordingStep]) -> impl Iterator<Item = &[RecordingStep]> {
-        steps.chunk_by(|a, b| a.op.date() == b.op.date())
+        steps.chunk_by(|a, b| a.op.date().date() == b.op.date().date())
     }
 }
 
@@ -60,7 +60,7 @@ fn holds(account: &Account, op: &RecordingOp) -> bool {
     let RecordingOp::Dividend { asset_id, date, .. } = op else {
         return true;
     };
-    Account::held_on_or_before(&account.transactions, asset_id, *date)
+    Account::held_on_or_before(&account.transactions, asset_id, date.date())
 }
 
 /// IMP-035A — the steps of one date judged together, every one taken applied to `account`:
@@ -138,7 +138,7 @@ fn try_day(
     };
     let ruled: Vec<(usize, CashRuling)> = places
         .into_iter()
-        .zip(account.rule_day_debits(date, &debits))
+        .zip(account.rule_day_debits(date.date(), &debits))
         .filter_map(|(place, ruling)| ruling.map(|ruling| (place, ruling)))
         .collect();
     if ruled.is_empty() {
@@ -203,7 +203,7 @@ fn try_steps(
 /// IMP-051 — the deposit a purchase needs, on its date and marked as added.
 fn add_deposit(
     account: &mut Account,
-    date: Date,
+    date: EntryDate,
     amount: i64,
 ) -> Result<Transaction, AccountError> {
     let deposit = Transaction::new_deposit(

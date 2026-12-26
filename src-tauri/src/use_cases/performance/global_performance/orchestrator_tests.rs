@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::entered;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -10,7 +11,6 @@ use crate::context::asset::{
 use crate::context::currency::domain::{
     CurrencyRate, CurrencyRateSource, MockCurrencyPairRepository, MockCurrencyRateRepository,
 };
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use crate::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use crate::use_cases::shared::global_performance::reference_rate_dates;
@@ -135,14 +135,14 @@ async fn trf_028_a_transfer_between_currencies_is_no_portfolio_flow() {
     let sending = create_account(&account_svc, "Sending", "EUR").await;
     let receiving = create_account(&account_svc, "Receiving", "USD").await;
     account_svc
-        .record_deposit(&sending.id, day("2024-02-01"), 1_000_000_000, None)
+        .record_deposit(&sending.id, entered("2024-02-01"), 1_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &sending.id,
             stock.clone(),
-            day("2024-02-10"),
+            entered("2024-02-10"),
             from_surface(10_000_000),
             50_000_000,
             1_000_000,
@@ -157,7 +157,7 @@ async fn trf_028_a_transfer_between_currencies_is_no_portfolio_flow() {
             &sending.id,
             &receiving.id,
             stock.clone(),
-            day("2024-07-01"),
+            entered("2024-07-01"),
             from_surface(4_000_000),
             from_surface(4_000_000),
             1_250_000,
@@ -197,7 +197,7 @@ async fn trf_076b_a_cash_transfer_is_no_portfolio_flow() {
     let sending = create_account(&account_svc, "Sending", "EUR").await;
     let receiving = create_account(&account_svc, "Receiving", "USD").await;
     account_svc
-        .record_deposit(&sending.id, day("2024-02-01"), 1_000_000_000, None)
+        .record_deposit(&sending.id, entered("2024-02-01"), 1_000_000_000, None)
         .await
         .unwrap();
     account_svc
@@ -205,7 +205,7 @@ async fn trf_076b_a_cash_transfer_is_no_portfolio_flow() {
             &sending.id,
             &receiving.id,
             CashTransferFigures {
-                date: day("2024-07-01"),
+                date: entered("2024-07-01"),
                 amount: 400_000_000,
                 exchange_rate: 1_250_000,
                 note: None,
@@ -250,11 +250,11 @@ async fn two_reference_currency_accounts_sum_into_one_series() {
     let first = create_account(&account_svc, "First", "EUR").await;
     let second = create_account(&account_svc, "Second", "EUR").await;
     account_svc
-        .record_deposit(&first.id, day("2024-03-01"), 1_000_000_000, None)
+        .record_deposit(&first.id, entered("2024-03-01"), 1_000_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&second.id, day("2024-05-01"), 500_000_000, None)
+        .record_deposit(&second.id, entered("2024-05-01"), 500_000_000, None)
         .await
         .unwrap();
 
@@ -284,7 +284,7 @@ async fn foreign_account_converts_end_value_at_period_end_and_flows_at_transacti
     asset_svc.seed_cash_asset("USD").await.unwrap();
     let account = create_account(&account_svc, "Foreign", "USD").await;
     account_svc
-        .record_deposit(&account.id, day("2024-03-15"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-15"), 1_000_000_000, None)
         .await
         .unwrap();
 
@@ -333,11 +333,11 @@ async fn foreign_account_without_usable_rate_contributes_zero() {
     let domestic = create_account(&account_svc, "Domestic", "EUR").await;
     let foreign = create_account(&account_svc, "Foreign", "USD").await;
     account_svc
-        .record_deposit(&domestic.id, day("2024-02-10"), 500_000_000, None)
+        .record_deposit(&domestic.id, entered("2024-02-10"), 500_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&foreign.id, day("2024-03-15"), 1_000_000_000, None)
+        .record_deposit(&foreign.id, entered("2024-03-15"), 1_000_000_000, None)
         .await
         .unwrap();
 
@@ -368,11 +368,11 @@ async fn the_monthly_series_spans_every_included_account() {
     let first = create_account(&account_svc, "First", "EUR").await;
     let second = create_account(&account_svc, "Second", "EUR").await;
     account_svc
-        .record_deposit(&first.id, day("2024-03-01"), 100_000_000, None)
+        .record_deposit(&first.id, entered("2024-03-01"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&second.id, day("2024-04-01"), 100_000_000, None)
+        .record_deposit(&second.id, entered("2024-04-01"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -414,7 +414,7 @@ async fn accounts_without_in_scope_transactions_are_excluded() {
     let active = create_account(&account_svc, "Active", "EUR").await;
     create_account(&account_svc, "Dormant", "EUR").await;
     account_svc
-        .record_deposit(&active.id, day("2024-03-01"), 100_000_000, None)
+        .record_deposit(&active.id, entered("2024-03-01"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -436,7 +436,7 @@ async fn account_scoped_read_matches_account_performance() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let account = create_account(&account_svc, "Delegated", "EUR").await;
     account_svc
-        .record_deposit(&account.id, day("2024-03-01"), 12_500_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-01"), 12_500_000_000, None)
         .await
         .unwrap();
     let stock = create_stock(&asset_svc, "Delegated Stock", "DLG").await;
@@ -444,7 +444,7 @@ async fn account_scoped_read_matches_account_performance() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -462,7 +462,7 @@ async fn account_scoped_read_matches_account_performance() {
         .record_dividend(
             &account.id,
             stock.clone(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             200_000_000,
             1_000_000,
             None,
@@ -501,7 +501,7 @@ async fn account_and_asset_scoped_read_matches_account_performance() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let account = create_account(&account_svc, "Delegated", "EUR").await;
     account_svc
-        .record_deposit(&account.id, day("2024-03-01"), 12_500_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-01"), 12_500_000_000, None)
         .await
         .unwrap();
     let stock = create_stock(&asset_svc, "Delegated Stock", "DLG").await;
@@ -509,7 +509,7 @@ async fn account_and_asset_scoped_read_matches_account_performance() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -560,14 +560,14 @@ async fn cross_account_asset_scope_has_no_figure_for_a_window_not_held_at_its_st
     for (name, date) in [("First", "2024-03-01"), ("Second", "2025-02-03")] {
         let account = create_account(&account_svc, name, "EUR").await;
         account_svc
-            .record_deposit(&account.id, day(date), 2_000_000_000, None)
+            .record_deposit(&account.id, entered(date), 2_000_000_000, None)
             .await
             .unwrap();
         account_svc
             .buy_holding(
                 &account.id,
                 stock.clone(),
-                day(date),
+                entered(date),
                 from_surface(10_000_000),
                 100_000_000,
                 1_000_000,
@@ -628,14 +628,14 @@ async fn asset_scope_sums_positions_across_accounts() {
     let stock = create_stock(&asset_svc, "Shared Stock", "SHR").await;
     for account_id in [&first.id, &second.id] {
         account_svc
-            .record_deposit(account_id, day("2024-03-01"), 2_000_000_000, None)
+            .record_deposit(account_id, entered("2024-03-01"), 2_000_000_000, None)
             .await
             .unwrap();
         account_svc
             .buy_holding(
                 account_id,
                 stock.clone(),
-                day("2024-03-01"),
+                entered("2024-03-01"),
                 from_surface(10_000_000),
                 100_000_000,
                 1_000_000,
@@ -699,7 +699,7 @@ async fn gpf_011_the_global_performance_is_in_the_reference_currency_chosen() {
     asset_svc.seed_cash_asset("CHF").await.unwrap();
     let account = create_account(&account_svc, "Swiss", "CHF").await;
     account_svc
-        .record_deposit(&account.id, day("2024-03-01"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-01"), 100_000_000, None)
         .await
         .unwrap();
     let currency_svc = Arc::new(
@@ -737,7 +737,7 @@ async fn unknown_asset_scope_returns_empty_response() {
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     let account = create_account(&account_svc, "Holder", "EUR").await;
     account_svc
-        .record_deposit(&account.id, day("2024-03-01"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-01"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -764,11 +764,11 @@ async fn later_starting_account_contributes_zero_before_its_first_transaction() 
     let older = create_account(&account_svc, "Older", "EUR").await;
     let newer = create_account(&account_svc, "Newer", "EUR").await;
     account_svc
-        .record_deposit(&older.id, day("2023-03-01"), 500_000_000, None)
+        .record_deposit(&older.id, entered("2023-03-01"), 500_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&newer.id, day("2025-02-01"), 1_000_000_000, None)
+        .record_deposit(&newer.id, entered("2025-02-01"), 1_000_000_000, None)
         .await
         .unwrap();
 
@@ -806,7 +806,7 @@ fn reference_rate_dates_narrow_to_flow_relevant_types_per_scope() {
             "acc".to_string(),
             "asset".to_string(),
             transaction_type,
-            day(date),
+            entered(date),
             from_surface(1_000_000),
             1_000_000,
             1_000_000,
@@ -891,14 +891,14 @@ async fn foreign_free_shares_are_a_gain_in_the_reference_currency() {
         .expect("stock created")
         .id;
     account_svc
-        .record_deposit(&account.id, day("2024-03-15"), 2_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-03-15"), 2_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             stock.clone(),
-            day("2024-03-15"),
+            entered("2024-03-15"),
             from_surface(10_000_000),
             100_000_000,
             1_000_000,
@@ -916,7 +916,7 @@ async fn foreign_free_shares_are_a_gain_in_the_reference_currency() {
         .record_free_shares(
             &account.id,
             stock.clone(),
-            day("2024-03-20"),
+            entered("2024-03-20"),
             from_surface(5_000_000),
             None,
         )

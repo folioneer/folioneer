@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::domain::{entered, entered_the_day_before};
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
@@ -22,7 +23,7 @@ fn base_account() -> Account {
 /// tests don't trip CSH-041 (Insufficient cash on Purchase).
 fn cash_seeded_account() -> Account {
     let mut acc = base_account();
-    acc.record_deposit(day("2020-01-01"), 1_000_000_000_000, None)
+    acc.record_deposit(entered("2020-01-01"), 1_000_000_000_000, None)
         .unwrap();
     // Drain pending_changes so tests that count emitted changes start clean.
     acc.pending_changes.clear();
@@ -158,7 +159,7 @@ fn buy_holding_updates_vwap() {
     // Buy 2 units @ 100.00 → total = 200.00
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -170,7 +171,7 @@ fn buy_holding_updates_vwap() {
     // Buy 2 units @ 200.00 → total = 400.00; VWAP = 600/4 = 150.00
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-02-01"),
+        entered("2024-02-01"),
         from_surface(micro(2)),
         micro(200),
         micro(1),
@@ -203,7 +204,7 @@ fn buy_and_sell_holding_reject_the_cash_line() {
     let bought = acc
         .buy_holding(
             cash.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             micro(1),
             micro(1),
             micro(1),
@@ -215,7 +216,7 @@ fn buy_and_sell_holding_reject_the_cash_line() {
     let sold = acc
         .sell_holding(
             cash,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             micro(1),
             micro(1),
             micro(1),
@@ -242,11 +243,11 @@ fn buy_and_sell_holding_reject_the_cash_line() {
 fn account_withdrawing_sale_proceeds() -> (Account, Transaction, Transaction) {
     let mut acc = base_account();
     let deposit = acc
-        .record_deposit(day("2024-01-01"), micro(1000), None)
+        .record_deposit(entered("2024-01-01"), micro(1000), None)
         .unwrap();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-02"),
+        entered("2024-01-02"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -257,7 +258,7 @@ fn account_withdrawing_sale_proceeds() -> (Account, Transaction, Transaction) {
     .unwrap();
     acc.sell_holding(
         "asset-1".to_string(),
-        day("2024-01-03"),
+        entered("2024-01-03"),
         from_surface(micro(10)),
         micro(300),
         micro(1),
@@ -267,7 +268,7 @@ fn account_withdrawing_sale_proceeds() -> (Account, Transaction, Transaction) {
     )
     .unwrap();
     let withdrawal = acc
-        .record_withdrawal(day("2024-01-04"), micro(2500), None)
+        .record_withdrawal(entered("2024-01-04"), micro(2500), None)
         .unwrap();
     (acc, deposit, withdrawal)
 }
@@ -280,7 +281,7 @@ fn correcting_a_deposit_counts_the_cash_a_sale_brought_in() {
 
     acc.correct_transaction(
         &deposit.id,
-        day("2024-01-01"),
+        entered("2024-01-01"),
         micro(1200),
         micro(1),
         micro(1),
@@ -301,7 +302,7 @@ fn correcting_a_withdrawal_counts_the_cash_a_sale_brought_in() {
     let mut correct = |amount: i64| {
         acc.correct_transaction(
             &withdrawal.id,
-            day("2024-01-04"),
+            entered("2024-01-04"),
             amount,
             micro(1),
             micro(1),
@@ -335,7 +336,7 @@ fn sell_holding_rejects_closed_position() {
     let err = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -358,7 +359,7 @@ fn sell_holding_rejects_oversell() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -370,7 +371,7 @@ fn sell_holding_rejects_oversell() {
     let err = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -393,7 +394,7 @@ fn sell_holding_computes_realized_pnl() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -405,7 +406,7 @@ fn sell_holding_computes_realized_pnl() {
     let tx = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(1)),
             micro(150),
             micro(1),
@@ -426,7 +427,7 @@ fn buy_holding_with_total_stores_typed_total_exactly() {
     let tx = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(3)),
             0,
             micro(1),
@@ -448,7 +449,7 @@ fn buy_holding_with_total_deducts_fees_before_deriving_unit_price() {
     let tx = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             0,
             micro(1),
@@ -473,7 +474,7 @@ fn sell_holding_with_total_adds_fees_before_deriving_unit_price() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -485,7 +486,7 @@ fn sell_holding_with_total_adds_fees_before_deriving_unit_price() {
     let tx = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(1)),
             0,
             micro(1),
@@ -553,7 +554,7 @@ fn an_opening_balance_price_and_a_dividend_total_never_wrap() {
 fn the_opening_balance_draft_refuses_a_price_past_the_limit() {
     let err = Account::preview_opening_balance(
         "asset-1",
-        day("2024-01-01"),
+        entered("2024-01-01"),
         1,
         crate::shared::domain::amount::LARGEST_AMOUNT,
         1_000_000,
@@ -577,7 +578,7 @@ fn buy_holding_with_total_rejects_non_positive_total() {
     let err = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             0,
             micro(1),
@@ -601,7 +602,7 @@ fn buy_holding_with_total_rejects_total_below_fees() {
     let err = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             0,
             micro(1),
@@ -624,7 +625,7 @@ fn sell_holding_with_total_rejects_non_positive_total() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -636,7 +637,7 @@ fn sell_holding_with_total_rejects_non_positive_total() {
     let err = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(1)),
             0,
             micro(1),
@@ -660,7 +661,7 @@ fn buy_holding_with_total_rejects_out_of_range_derived_unit_price() {
     let err = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(1), // 0.000001 units
             0,
             1, // exchange rate 0.000001
@@ -686,7 +687,7 @@ fn buy_holding_with_total_rejects_non_positive_quantity() {
     let err = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             0,
             0,
             micro(1),
@@ -709,7 +710,7 @@ fn sell_holding_with_total_rejects_non_positive_exchange_rate() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -721,7 +722,7 @@ fn sell_holding_with_total_rejects_non_positive_exchange_rate() {
     let err = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(1)),
             0,
             0,
@@ -745,7 +746,7 @@ fn sell_from_total_entered_purchase_computes_realized_pnl_from_stored_total() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         0,
         micro(1),
@@ -757,7 +758,7 @@ fn sell_from_total_entered_purchase_computes_realized_pnl_from_stored_total() {
     let tx = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(1)),
             micro(150),
             micro(1),
@@ -777,7 +778,7 @@ fn correct_transaction_recalculates_holding() {
     let tx = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -791,7 +792,7 @@ fn correct_transaction_recalculates_holding() {
     // Correct: change unit_price to 200 → total = 400, VWAP = 200
     acc.correct_transaction(
         &tx.id,
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         micro(200),
         micro(1),
@@ -817,7 +818,7 @@ fn trx_061_correct_purchase_with_typed_total_derives_unit_price() {
     let tx = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -832,7 +833,7 @@ fn trx_061_correct_purchase_with_typed_total_derives_unit_price() {
     let corrected = acc
         .correct_transaction(
             &tx.id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(999),
             micro(1),
@@ -854,7 +855,7 @@ fn sel_051_correct_sell_with_typed_total_derives_unit_price_from_net_plus_fees()
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(5)),
         micro(100),
         micro(1),
@@ -866,7 +867,7 @@ fn sel_051_correct_sell_with_typed_total_derives_unit_price_from_net_plus_fees()
     let sell = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(micro(2)),
             micro(150),
             micro(1),
@@ -881,7 +882,7 @@ fn sel_051_correct_sell_with_typed_total_derives_unit_price_from_net_plus_fees()
     let corrected = acc
         .correct_transaction(
             &sell.id,
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(micro(2)),
             micro(999),
             micro(1),
@@ -904,7 +905,7 @@ fn trx_061_correct_purchase_rejects_non_positive_total() {
     let tx = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -917,7 +918,7 @@ fn trx_061_correct_purchase_rejects_non_positive_total() {
     let err = acc
         .correct_transaction(
             &tx.id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -941,7 +942,7 @@ fn trx_061_correct_purchase_rejects_total_below_fees() {
     let tx = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -954,7 +955,7 @@ fn trx_061_correct_purchase_rejects_total_below_fees() {
     let err = acc
         .correct_transaction(
             &tx.id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -977,7 +978,7 @@ fn sel_051_correct_sell_rejects_non_positive_total() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(5)),
         micro(100),
         micro(1),
@@ -989,7 +990,7 @@ fn sel_051_correct_sell_rejects_non_positive_total() {
     let sell = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(micro(2)),
             micro(150),
             micro(1),
@@ -1002,7 +1003,7 @@ fn sel_051_correct_sell_rejects_non_positive_total() {
     let err = acc
         .correct_transaction(
             &sell.id,
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(micro(2)),
             micro(150),
             micro(1),
@@ -1373,7 +1374,7 @@ fn correct_transaction_rejects_moving_sell_before_its_buy() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -1385,7 +1386,7 @@ fn correct_transaction_rejects_moving_sell_before_its_buy() {
     let sell = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-07-01"),
+            entered("2024-07-01"),
             from_surface(micro(1)),
             micro(150),
             micro(1),
@@ -1399,7 +1400,7 @@ fn correct_transaction_rejects_moving_sell_before_its_buy() {
     let err = acc
         .correct_transaction(
             &sell.id,
-            day("2024-05-01"),
+            entered("2024-05-01"),
             from_surface(micro(1)),
             micro(150),
             micro(1),
@@ -1425,7 +1426,7 @@ fn correct_transaction_restores_original_on_recalculation_failure() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -1437,7 +1438,7 @@ fn correct_transaction_restores_original_on_recalculation_failure() {
     let sell = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-07-01"),
+            entered("2024-07-01"),
             from_surface(micro(1)),
             micro(150),
             micro(1),
@@ -1451,7 +1452,7 @@ fn correct_transaction_restores_original_on_recalculation_failure() {
     // Moving the sell before its buy fails the cascading oversell check
     acc.correct_transaction(
         &sell.id,
-        day("2024-05-01"),
+        entered("2024-05-01"),
         from_surface(micro(1)),
         micro(150),
         micro(1),
@@ -1482,7 +1483,7 @@ fn cancel_transaction_removes_holding_when_last() {
     let tx = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -1518,7 +1519,7 @@ fn open_holding_rejects_zero_quantity() {
     let err = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             0,
             micro(100),
             1_000_000,
@@ -1539,7 +1540,7 @@ fn open_holding_rejects_negative_quantity() {
     let err = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(-micro(1)),
             micro(100),
             1_000_000,
@@ -1559,7 +1560,7 @@ fn open_holding_allows_zero_total_cost() {
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             0,
             1_000_000,
@@ -1576,7 +1577,7 @@ fn open_holding_rejects_negative_total_cost() {
     let err = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             -micro(1),
             1_000_000,
@@ -1599,7 +1600,7 @@ fn open_holding_rejects_cash_line() {
     let err = acc
         .open_holding(
             cash_asset_id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             micro(1),
             micro(100),
             1_000_000,
@@ -1620,7 +1621,7 @@ fn open_holding_rejects_future_date() {
     let err = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2099-12-31"),
+            entered_the_day_before("2099-12-31"),
             from_surface(micro(1)),
             micro(100),
             1_000_000,
@@ -1640,7 +1641,7 @@ fn open_holding_rejects_date_too_old() {
     let err = acc
         .open_holding(
             "asset-1".to_string(),
-            day("1899-12-31"),
+            entered("1899-12-31"),
             from_surface(micro(1)),
             micro(100),
             1_000_000,
@@ -1661,7 +1662,7 @@ fn open_holding_sets_total_amount_equal_to_total_cost() {
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             total_cost,
             1_000_000,
@@ -1680,7 +1681,7 @@ fn open_holding_sets_fees_to_zero() {
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(500),
             1_000_000,
@@ -1700,7 +1701,7 @@ fn open_holding_computes_unit_price_as_floor_of_cost_over_qty() {
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(quantity),
             total_cost,
             1_000_000,
@@ -1720,7 +1721,7 @@ fn open_holding_sets_transaction_type_to_opening_balance() {
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             1_000_000,
@@ -1738,7 +1739,7 @@ fn open_holding_participates_in_vwap_identically_to_purchase() {
     // OpeningBalance: 2 units, total_cost = 200
     acc.open_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         micro(200),
         1_000_000,
@@ -1747,7 +1748,7 @@ fn open_holding_participates_in_vwap_identically_to_purchase() {
     // Purchase: 2 units @ 100 each → total = 200
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-02-01"),
+        entered("2024-02-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -1782,7 +1783,7 @@ fn open_holding_allows_multiple_for_same_pair() {
     let r1 = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2023-01-01"),
+            entered("2023-01-01"),
             from_surface(micro(1)),
             micro(100),
             1_000_000,
@@ -1791,7 +1792,7 @@ fn open_holding_allows_multiple_for_same_pair() {
     let r2 = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2023-06-01"),
+            entered("2023-06-01"),
             from_surface(micro(2)),
             micro(200),
             1_000_000,
@@ -1819,7 +1820,7 @@ fn trx_051_opening_balance_correction_keeps_the_typed_total_and_derives_the_unit
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
             1_000_000,
@@ -1830,7 +1831,7 @@ fn trx_051_opening_balance_correction_keeps_the_typed_total_and_derives_the_unit
     let corrected = acc
         .correct_transaction(
             &tx.id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(3)),
             0,
             1_000_000,
@@ -1851,7 +1852,7 @@ fn trx_051_opening_balance_correction_rejects_a_negative_total() {
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
             1_000_000,
@@ -1861,7 +1862,7 @@ fn trx_051_opening_balance_correction_rejects_a_negative_total() {
 
     let negative = acc.correct_transaction(
         &tx.id,
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         0,
         1_000_000,
@@ -1873,7 +1874,7 @@ fn trx_051_opening_balance_correction_rejects_a_negative_total() {
 
     let zero_quantity = acc.correct_transaction(
         &tx.id,
-        day("2024-01-01"),
+        entered("2024-01-01"),
         0,
         0,
         1_000_000,
@@ -1895,7 +1896,7 @@ fn trx_051_opening_balance_correction_keeps_the_cost_whatever_the_price_and_the_
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
             800_000,
@@ -1906,7 +1907,7 @@ fn trx_051_opening_balance_correction_keeps_the_cost_whatever_the_price_and_the_
     let corrected = acc
         .correct_transaction(
             &tx.id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(4)),
             micro(75),
             900_000,
@@ -1928,7 +1929,7 @@ fn trx_047_the_rate_of_an_opening_balance_leaves_its_cost() {
     let tx = acc
         .open_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(200),
             900_000,
@@ -1945,7 +1946,7 @@ fn cancel_transaction_retains_holding_when_transactions_remain() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -1957,7 +1958,7 @@ fn cancel_transaction_retains_holding_when_transactions_remain() {
     let sell_tx = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(2)),
             micro(150),
             micro(1),
@@ -2000,7 +2001,7 @@ fn csh_012_first_deposit_lazily_creates_cash_holding() {
     );
     assert_eq!(acc.cash_holding_quantity(), 0);
 
-    acc.record_deposit(day("2020-01-01"), 500_000_000, None)
+    acc.record_deposit(entered("2020-01-01"), 500_000_000, None)
         .unwrap();
 
     assert_eq!(acc.cash_holding_quantity(), 500_000_000);
@@ -2019,7 +2020,7 @@ fn csh_012_first_deposit_lazily_creates_cash_holding() {
 fn csh_013_cash_holding_persists_at_zero_when_last_deposit_cancelled() {
     let mut acc = base_account();
     let dep = acc
-        .record_deposit(day("2020-01-01"), 500_000_000, None)
+        .record_deposit(entered("2020-01-01"), 500_000_000, None)
         .unwrap()
         .clone();
     assert!(acc.cash_holding_quantity() > 0);
@@ -2065,7 +2066,7 @@ fn attempt_leaves_the_account_as_it_was_when_refused() {
         account
             .buy_holding(
                 "asset-1".to_string(),
-                day("2024-01-02"),
+                entered("2024-01-02"),
                 from_surface(1_000_000),
                 1_000_000,
                 1_000_000,
@@ -2092,7 +2093,7 @@ fn imp_035a_a_day_tried_with_the_cash_aside_is_undone_when_refused() {
     let withdrawal = Transaction::new_withdrawal(
         acc.id.clone(),
         acc.cash_asset_id(),
-        day("2024-01-02"),
+        entered("2024-01-02"),
         before + 1_000_000,
         None,
     )
@@ -2122,7 +2123,7 @@ fn day_debits(acc: &mut Account, amounts: &[(i64, bool)]) -> Vec<DayDebit> {
                 let withdrawal = Transaction::new_withdrawal(
                     account.id.clone(),
                     account.cash_asset_id(),
-                    day("2024-03-01"),
+                    entered("2024-03-01"),
                     *amount,
                     None,
                 )
@@ -2144,7 +2145,7 @@ fn day_debits(acc: &mut Account, amounts: &[(i64, bool)]) -> Vec<DayDebit> {
 #[test]
 fn imp_038_each_debit_takes_the_smallest_deposit_that_covers_it() {
     let mut acc = base_account();
-    acc.record_deposit(day("2024-03-01"), micro(100), None)
+    acc.record_deposit(entered("2024-03-01"), micro(100), None)
         .unwrap();
     let debits = day_debits(
         &mut acc,
@@ -2171,7 +2172,7 @@ fn imp_038_each_debit_takes_the_smallest_deposit_that_covers_it() {
 #[test]
 fn imp_035a_a_debit_refused_leaves_its_cash_to_the_next() {
     let mut acc = base_account();
-    acc.record_deposit(day("2024-03-01"), micro(100), None)
+    acc.record_deposit(entered("2024-03-01"), micro(100), None)
         .unwrap();
     let debits = day_debits(
         &mut acc,
@@ -2243,7 +2244,7 @@ fn csh_012_seed_cash_holding_creates_zero_balance_holding() {
 fn csh_022_deposit_emits_transaction_and_holding_changes() {
     let mut acc = base_account();
     let tx = acc
-        .record_deposit(day("2020-01-01"), 750_000_000, None)
+        .record_deposit(entered("2020-01-01"), 750_000_000, None)
         .unwrap()
         .clone();
 
@@ -2273,13 +2274,13 @@ fn csh_022_deposit_emits_transaction_and_holding_changes() {
 fn csh_023_deposit_edit_replays_cash_holding() {
     let mut acc = base_account();
     let dep = acc
-        .record_deposit(day("2020-01-01"), 500_000_000, None)
+        .record_deposit(entered("2020-01-01"), 500_000_000, None)
         .unwrap()
         .clone();
 
     acc.correct_transaction(
         &dep.id,
-        day("2020-01-01"),
+        entered("2020-01-01"),
         from_surface(900_000_000),
         1_000_000,
         1_000_000,
@@ -2302,10 +2303,10 @@ fn csh_023_deposit_edit_replays_cash_holding() {
 fn csh_024_deposit_delete_rejected_when_replay_would_overdraw() {
     let mut acc = base_account();
     let dep = acc
-        .record_deposit(day("2020-01-01"), 1_000_000_000, None)
+        .record_deposit(entered("2020-01-01"), 1_000_000_000, None)
         .unwrap()
         .clone();
-    acc.record_withdrawal(day("2020-02-01"), 800_000_000, None)
+    acc.record_withdrawal(entered("2020-02-01"), 800_000_000, None)
         .unwrap();
 
     let err = acc.cancel_transaction(&dep.id).unwrap_err();
@@ -2325,7 +2326,7 @@ fn csh_032_withdrawal_emits_transaction_and_holding_changes() {
     let mut acc = cash_seeded_account();
     let opening = acc.cash_holding_quantity();
     let wtx = acc
-        .record_withdrawal(day("2020-02-01"), 250_000_000, None)
+        .record_withdrawal(entered("2020-02-01"), 250_000_000, None)
         .unwrap()
         .clone();
 
@@ -2354,12 +2355,12 @@ fn csh_033_withdrawal_edit_replays_cash_holding() {
     let mut acc = cash_seeded_account();
     let opening = acc.cash_holding_quantity();
     let wtx = acc
-        .record_withdrawal(day("2020-02-01"), 200_000_000, None)
+        .record_withdrawal(entered("2020-02-01"), 200_000_000, None)
         .unwrap()
         .clone();
     acc.correct_transaction(
         &wtx.id,
-        day("2020-02-01"),
+        entered("2020-02-01"),
         500_000_000,
         1_000_000,
         1_000_000,
@@ -2378,7 +2379,7 @@ fn csh_034_withdrawal_delete_never_raises_insufficient_cash() {
     let mut acc = cash_seeded_account();
     let opening = acc.cash_holding_quantity();
     let wtx = acc
-        .record_withdrawal(day("2020-02-01"), 400_000_000, None)
+        .record_withdrawal(entered("2020-02-01"), 400_000_000, None)
         .unwrap()
         .clone();
     acc.cancel_transaction(&wtx.id)
@@ -2394,7 +2395,7 @@ fn csh_040_purchase_debits_cash_by_total_amount() {
     // 2 units × 100 = 200 base; × exchange_rate 1.0 + fees 0 → total = 200.
     acc.buy_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(2)),
         micro(100),
         micro(1),
@@ -2418,7 +2419,7 @@ fn csh_041_purchase_rejected_with_insufficient_cash() {
     let err = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -2442,12 +2443,12 @@ fn csh_041_purchase_rejected_with_insufficient_cash() {
 fn csh_042_purchase_edit_rejected_when_replay_would_overdraw() {
     // Start with a tight cash budget so the edit pushes us over.
     let mut acc = base_account();
-    acc.record_deposit(day("2020-01-01"), micro(300), None)
+    acc.record_deposit(entered("2020-01-01"), micro(300), None)
         .unwrap();
     let buy_tx = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1)),
             micro(100),
             micro(1),
@@ -2461,7 +2462,7 @@ fn csh_042_purchase_edit_rejected_when_replay_would_overdraw() {
     let err = acc
         .correct_transaction(
             &buy_tx.id,
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(5)),
             micro(100),
             micro(1),
@@ -2487,7 +2488,7 @@ fn csh_043_purchase_delete_returns_cash() {
     let buy_tx = acc
         .buy_holding(
             "asset-1".to_string(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(2)),
             micro(100),
             micro(1),
@@ -2515,7 +2516,7 @@ fn csh_050_sell_credits_cash_and_lazy_creates_holding() {
     let mut acc = base_account();
     acc.open_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
@@ -2525,7 +2526,7 @@ fn csh_050_sell_credits_cash_and_lazy_creates_holding() {
 
     acc.sell_holding(
         "asset-1".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(2)),
         micro(150),
         micro(1),
@@ -2549,11 +2550,11 @@ fn csh_050_sell_credits_cash_and_lazy_creates_holding() {
 #[test]
 fn csh_080_insufficient_cash_payload_carries_pre_mutation_balance() {
     let mut acc = base_account();
-    acc.record_deposit(day("2020-01-01"), 300_000_000, None)
+    acc.record_deposit(entered("2020-01-01"), 300_000_000, None)
         .unwrap();
     // Withdrawal of 500 against a balance of 300 → reject with current=300.
     let err = acc
-        .record_withdrawal(day("2020-02-01"), 500_000_000, None)
+        .record_withdrawal(entered("2020-02-01"), 500_000_000, None)
         .unwrap_err();
     match err {
         AccountError::InsufficientCash {
@@ -2571,7 +2572,7 @@ fn csh_080_insufficient_cash_payload_carries_pre_mutation_balance() {
 fn buy_one(acc: &mut Account, asset: &str, date: &str, price: i64) {
     acc.buy_holding(
         asset.to_string(),
-        day(date),
+        entered(date),
         from_surface(micro(1)),
         price,
         micro(1),
@@ -2589,10 +2590,10 @@ fn buy_one(acc: &mut Account, asset: &str, date: &str, price: i64) {
 fn csh_082_a_days_deposit_entered_after_a_purchase_funds_it() {
     let mut acc = base_account();
     let first = acc
-        .record_deposit(day("2024-03-01"), micro(100), None)
+        .record_deposit(entered("2024-03-01"), micro(100), None)
         .unwrap();
     buy_one(&mut acc, "asset-1", "2024-03-01", micro(100));
-    acc.record_deposit(day("2024-03-01"), micro(100), None)
+    acc.record_deposit(entered("2024-03-01"), micro(100), None)
         .unwrap();
 
     acc.cancel_transaction(&first.id)
@@ -2608,19 +2609,19 @@ fn csh_082_a_days_sale_funds_a_purchase_entered_before_it() {
     let mut acc = base_account();
     acc.open_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
     )
     .unwrap();
     let deposit = acc
-        .record_deposit(day("2024-03-01"), micro(100), None)
+        .record_deposit(entered("2024-03-01"), micro(100), None)
         .unwrap();
     buy_one(&mut acc, "asset-2", "2024-03-01", micro(100));
     acc.sell_holding(
         "asset-1".to_string(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         from_surface(micro(2)),
         micro(150),
         micro(1),
@@ -2642,11 +2643,11 @@ fn csh_082_a_days_sale_funds_a_purchase_entered_before_it() {
 fn csh_082_a_day_that_would_end_below_zero_is_refused() {
     let mut acc = base_account();
     let before = acc
-        .record_deposit(day("2024-03-01"), micro(200), None)
+        .record_deposit(entered("2024-03-01"), micro(200), None)
         .unwrap();
-    acc.record_withdrawal(day("2024-03-02"), micro(120), None)
+    acc.record_withdrawal(entered("2024-03-02"), micro(120), None)
         .unwrap();
-    acc.record_deposit(day("2024-03-02"), micro(50), None)
+    acc.record_deposit(entered("2024-03-02"), micro(50), None)
         .unwrap();
 
     let refused = acc.cancel_transaction(&before.id).unwrap_err();
@@ -2669,11 +2670,11 @@ fn csh_082_a_day_that_would_end_below_zero_is_refused() {
 #[test]
 fn csh_031_a_withdrawal_dated_before_the_deposit_is_refused() {
     let mut acc = base_account();
-    acc.record_deposit(day("2024-03-10"), micro(100), None)
+    acc.record_deposit(entered("2024-03-10"), micro(100), None)
         .unwrap();
 
     let refused = acc
-        .record_withdrawal(day("2024-03-05"), micro(50), None)
+        .record_withdrawal(entered("2024-03-05"), micro(50), None)
         .unwrap_err();
 
     assert!(
@@ -2694,13 +2695,13 @@ fn csh_031_a_withdrawal_dated_before_the_deposit_is_refused() {
 #[test]
 fn csh_031_a_withdrawal_dated_back_cannot_leave_a_later_day_short() {
     let mut acc = base_account();
-    acc.record_deposit(day("2024-03-01"), micro(100), None)
+    acc.record_deposit(entered("2024-03-01"), micro(100), None)
         .unwrap();
-    acc.record_withdrawal(day("2024-03-10"), micro(80), None)
+    acc.record_withdrawal(entered("2024-03-10"), micro(80), None)
         .unwrap();
 
     let refused = acc
-        .record_withdrawal(day("2024-03-05"), micro(50), None)
+        .record_withdrawal(entered("2024-03-05"), micro(50), None)
         .unwrap_err();
 
     assert!(
@@ -2724,7 +2725,7 @@ fn csh_082a_a_purchase_waits_for_the_deposit_of_its_day() {
     unfunded.seed_cash_holding();
     let refused = unfunded.buy_holding(
         "asset-1".to_string(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         from_surface(micro(1)),
         micro(100),
         micro(1),
@@ -2735,7 +2736,7 @@ fn csh_082a_a_purchase_waits_for_the_deposit_of_its_day() {
     assert!(refused.is_err());
 
     let mut acc = base_account();
-    acc.record_deposit(day("2024-03-01"), micro(100), None)
+    acc.record_deposit(entered("2024-03-01"), micro(100), None)
         .unwrap();
     buy_one(&mut acc, "asset-1", "2024-03-01", micro(100));
 
@@ -2749,7 +2750,7 @@ fn csh_051_sell_delete_replays_cash_holding() {
     let mut acc = base_account();
     acc.open_holding(
         "asset-1".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
@@ -2758,7 +2759,7 @@ fn csh_051_sell_delete_replays_cash_holding() {
     let sell_tx = acc
         .sell_holding(
             "asset-1".to_string(),
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(2)),
             micro(150),
             micro(1),
@@ -2794,7 +2795,7 @@ fn apply_deposit_pushes_tx_and_replays_cash_holding() {
     let tx = Transaction::new_deposit(
         acc.id.clone(),
         acc.cash_asset_id(),
-        day("2020-01-01"),
+        entered("2020-01-01"),
         micro(500),
         None,
     )
@@ -2819,7 +2820,7 @@ fn apply_cash_debit_rejects_when_insufficient_cash() {
     let tx = Transaction::new_withdrawal(
         acc.id.clone(),
         acc.cash_asset_id(),
-        day("2020-01-01"),
+        entered("2020-01-01"),
         micro(100),
         None,
     )
@@ -2847,7 +2848,7 @@ fn apply_cash_debit_succeeds_when_balance_sufficient() {
     let tx = Transaction::new_withdrawal(
         acc.id.clone(),
         acc.cash_asset_id(),
-        day("2020-02-01"),
+        entered("2020-02-01"),
         micro(200),
         None,
     )
@@ -2868,7 +2869,7 @@ fn div_023_apply_dividend_credits_cash_and_lazy_creates_holding() {
     // Open a non-cash position so the paying asset has a holding.
     acc.open_holding(
         "asset-aapl".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
@@ -2883,7 +2884,7 @@ fn div_023_apply_dividend_credits_cash_and_lazy_creates_holding() {
     let tx = Transaction::new_dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         micro(200), // 200 in asset ccy, rate=1 → 200 account ccy
         1_000_000,
         None,
@@ -2905,7 +2906,7 @@ fn div_024_apply_dividend_leaves_paying_asset_holding_unchanged() {
     let mut acc = base_account();
     acc.open_holding(
         "asset-aapl".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
@@ -2921,7 +2922,7 @@ fn div_024_apply_dividend_leaves_paying_asset_holding_unchanged() {
     let tx = Transaction::new_dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         micro(200),
         1_000_000,
         None,
@@ -2955,7 +2956,7 @@ fn div_023_apply_dividend_queues_correct_pending_changes() {
     let mut acc = base_account();
     acc.open_holding(
         "asset-aapl".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
@@ -2966,7 +2967,7 @@ fn div_023_apply_dividend_queues_correct_pending_changes() {
     let tx = Transaction::new_dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         micro(200),
         1_000_000,
         None,
@@ -3006,19 +3007,19 @@ fn div_023_replay_with_mixed_transactions_including_dividend() {
     let mut acc = base_account();
     acc.open_holding(
         "asset-aapl".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
     )
     .unwrap();
-    acc.record_deposit(day("2024-03-01"), micro(500), None)
+    acc.record_deposit(entered("2024-03-01"), micro(500), None)
         .unwrap();
 
     let div_tx = Transaction::new_dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         micro(200),
         1_000_000,
         None,
@@ -3031,7 +3032,7 @@ fn div_023_replay_with_mixed_transactions_including_dividend() {
         "deposit(500) + dividend(200) = 700"
     );
 
-    acc.record_withdrawal(day("2024-09-01"), micro(300), None)
+    acc.record_withdrawal(entered("2024-09-01"), micro(300), None)
         .unwrap();
     assert_eq!(
         acc.cash_holding_quantity(),
@@ -3048,19 +3049,19 @@ fn div_041_cancel_dividend_rejects_when_replay_would_overdraw() {
     let mut acc = base_account();
     acc.open_holding(
         "asset-aapl".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
     )
     .unwrap();
     // Deposit 100, dividend 50 → cash = 150; then withdraw 120.
-    acc.record_deposit(day("2024-03-01"), micro(100), None)
+    acc.record_deposit(entered("2024-03-01"), micro(100), None)
         .unwrap();
     let div_tx = Transaction::new_dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        day("2024-04-01"),
+        entered("2024-04-01"),
         micro(50),
         1_000_000,
         None,
@@ -3068,7 +3069,7 @@ fn div_041_cancel_dividend_rejects_when_replay_would_overdraw() {
     .unwrap();
     let div_id = div_tx.id.clone();
     acc.apply_dividend(div_tx).unwrap();
-    acc.record_withdrawal(day("2024-06-01"), micro(120), None)
+    acc.record_withdrawal(entered("2024-06-01"), micro(120), None)
         .unwrap();
     // Cash = 100 + 50 - 120 = 30. Cancelling the dividend would replay as
     // 100 - 120 = -20 → InsufficientCash.
@@ -3091,7 +3092,7 @@ fn div_040_a_dividend_already_before_any_holding_is_judged_on_its_new_date() {
     let opening = acc
         .open_holding(
             "asset-aapl".to_string(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(micro(10)),
             micro(1_000),
             1_000_000,
@@ -3104,7 +3105,7 @@ fn div_040_a_dividend_already_before_any_holding_is_judged_on_its_new_date() {
         let dividend = Transaction::new_dividend(
             acc.id.clone(),
             "asset-aapl".to_string(),
-            day(date),
+            entered(date),
             micro(5),
             1_000_000,
             None,
@@ -3114,7 +3115,7 @@ fn div_040_a_dividend_already_before_any_holding_is_judged_on_its_new_date() {
         acc.apply_dividend(dividend).unwrap();
     }
     let move_to = |acc: &mut Account, id: &str, date: &str, quantity: i64, price: i64| {
-        acc.correct_transaction(id, day(date), quantity, price, 1_000_000, 0, None, None)
+        acc.correct_transaction(id, entered(date), quantity, price, 1_000_000, 0, None, None)
             .map(|_| ())
     };
 
@@ -3146,7 +3147,7 @@ fn div_040_correct_dividend_recomputes_total_and_cash() {
     let mut acc = base_account();
     acc.open_holding(
         "asset-aapl".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
@@ -3155,7 +3156,7 @@ fn div_040_correct_dividend_recomputes_total_and_cash() {
     let div_tx = Transaction::new_dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         micro(200), // 200 asset ccy at rate 1 → 200 account ccy
         1_000_000,
         None,
@@ -3172,7 +3173,7 @@ fn div_040_correct_dividend_recomputes_total_and_cash() {
     // Correct to 300 in asset ccy at rate 2 → 600 account ccy.
     acc.correct_transaction(
         &div_id,
-        day("2024-06-15"),
+        entered("2024-06-15"),
         micro(300),
         0,
         2_000_000,
@@ -3202,7 +3203,7 @@ fn div_022_a_correction_to_an_amount_that_converts_to_nothing_is_refused() {
     let mut acc = base_account();
     acc.open_holding(
         "asset-aapl".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(1_000),
         1_000_000,
@@ -3211,7 +3212,7 @@ fn div_022_a_correction_to_an_amount_that_converts_to_nothing_is_refused() {
     let div_tx = Transaction::new_dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         micro(200),
         1_000_000,
         None,
@@ -3221,7 +3222,8 @@ fn div_022_a_correction_to_an_amount_that_converts_to_nothing_is_refused() {
     acc.apply_dividend(div_tx).unwrap();
 
     // One micro at a rate of 0.5 floors to nothing in the account's currency.
-    let refused = acc.correct_transaction(&div_id, day("2024-06-15"), 1, 0, 500_000, 0, None, None);
+    let refused =
+        acc.correct_transaction(&div_id, entered("2024-06-15"), 1, 0, 500_000, 0, None, None);
 
     assert!(
         matches!(
@@ -3249,7 +3251,7 @@ fn fsd_022_apply_free_shares_increases_quantity_and_dilutes_vwap() {
     // Buy 10 units @ 100 → total = 1_000, VWAP = 100
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -3271,7 +3273,7 @@ fn fsd_022_apply_free_shares_increases_quantity_and_dilutes_vwap() {
     let tx = Transaction::free_shares(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(micro(5)),
         None,
     )
@@ -3314,7 +3316,7 @@ fn fsd_022d_apply_free_shares_leaves_cash_holding_unchanged() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -3328,7 +3330,7 @@ fn fsd_022d_apply_free_shares_leaves_cash_holding_unchanged() {
     let tx = Transaction::free_shares(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(micro(5)),
         None,
     )
@@ -3351,7 +3353,7 @@ fn fsd_022_apply_free_shares_queues_correct_pending_changes() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -3365,7 +3367,7 @@ fn fsd_022_apply_free_shares_queues_correct_pending_changes() {
     let tx = Transaction::free_shares(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(micro(5)),
         None,
     )
@@ -3404,7 +3406,7 @@ fn spl_020_split_rescales_quantity_and_preserves_cost_basis() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -3418,7 +3420,7 @@ fn spl_020_split_rescales_quantity_and_preserves_cost_basis() {
     let tx = Transaction::split(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         micro(20),
         None,
     )
@@ -3447,7 +3449,7 @@ fn spl_020_reverse_split_concentrates_average() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -3461,7 +3463,7 @@ fn spl_020_reverse_split_concentrates_average() {
     let tx = Transaction::split(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         100_000,
         None,
     )
@@ -3486,7 +3488,7 @@ fn spl_020_sell_after_split_realizes_pnl_on_rescaled_average() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -3498,7 +3500,7 @@ fn spl_020_sell_after_split_realizes_pnl_on_rescaled_average() {
     let tx = Transaction::split(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-02-01"),
+        entered("2024-02-01"),
         micro(2),
         None,
     )
@@ -3509,7 +3511,7 @@ fn spl_020_sell_after_split_realizes_pnl_on_rescaled_average() {
     let sell = acc
         .sell_holding(
             "asset-xyz".to_string(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(micro(10)),
             micro(60),
             micro(1),
@@ -3528,7 +3530,7 @@ fn spl_012_split_on_closed_position_is_rejected() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(5)),
         micro(100),
         micro(1),
@@ -3539,7 +3541,7 @@ fn spl_012_split_on_closed_position_is_rejected() {
     .unwrap();
     acc.sell_holding(
         "asset-xyz".to_string(),
-        day("2024-02-01"),
+        entered("2024-02-01"),
         from_surface(micro(5)),
         micro(110),
         micro(1),
@@ -3552,7 +3554,7 @@ fn spl_012_split_on_closed_position_is_rejected() {
     let tx = Transaction::split(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         micro(2),
         None,
     )
@@ -3573,7 +3575,7 @@ fn spl_012_split_on_cash_line_is_rejected() {
     let tx = Transaction::split(
         acc.id.clone(),
         acc.cash_asset_id(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         micro(2),
         None,
     )
@@ -3594,7 +3596,7 @@ fn spl_021_collapsing_reverse_split_is_rejected() {
     // Hold 0.005 units; a ×0.000001 reverse split would floor to 0.
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         500_000,
         micro(100),
         micro(1),
@@ -3606,7 +3608,7 @@ fn spl_021_collapsing_reverse_split_is_rejected() {
     let tx = Transaction::split(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-02-01"),
+        entered("2024-02-01"),
         1,
         None,
     )
@@ -3627,7 +3629,7 @@ fn spl_062_a_split_preview_equals_the_position_recording_leaves() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(7)),
         33_333_333,
         micro(1),
@@ -3647,7 +3649,7 @@ fn spl_062_a_split_preview_equals_the_position_recording_leaves() {
 
     // 3 for 2.
     let preview = acc
-        .preview_split("asset-xyz", day("2024-06-15"), 1_500_000)
+        .preview_split("asset-xyz", entered("2024-06-15"), 1_500_000)
         .expect("a held position can be split");
     assert_eq!(
         (acc.pending_changes.len(), acc.transactions.len()),
@@ -3659,7 +3661,7 @@ fn spl_062_a_split_preview_equals_the_position_recording_leaves() {
     let tx = Transaction::split(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         1_500_000,
         None,
     )
@@ -3686,7 +3688,7 @@ fn spl_062_a_back_dated_split_preview_uses_the_position_of_its_date() {
     for (date, quantity) in [("2024-01-01", 4), ("2024-09-01", 6)] {
         acc.buy_holding(
             "asset-xyz".to_string(),
-            day(date),
+            entered(date),
             from_surface(micro(quantity)),
             micro(10),
             micro(1),
@@ -3697,7 +3699,7 @@ fn spl_062_a_back_dated_split_preview_uses_the_position_of_its_date() {
         .unwrap();
     }
     let preview = acc
-        .preview_split("asset-xyz", day("2024-06-15"), micro(2))
+        .preview_split("asset-xyz", entered("2024-06-15"), micro(2))
         .unwrap();
     assert_eq!(
         (preview.old_quantity, preview.new_quantity),
@@ -3717,7 +3719,7 @@ fn spl_062_a_split_preview_refuses_what_recording_refuses() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-03-01"),
+        entered("2024-03-01"),
         500_000,
         micro(100),
         micro(1),
@@ -3727,7 +3729,7 @@ fn spl_062_a_split_preview_refuses_what_recording_refuses() {
     )
     .unwrap();
     let refusal = |asset_id: &str, date: &str, factor: i64| {
-        acc.preview_split(asset_id, day(date), factor)
+        acc.preview_split(asset_id, entered(date), factor)
             .err()
             .and_then(|error| error.downcast::<AccountError>().ok())
     };
@@ -3752,7 +3754,7 @@ fn spl_062_a_split_preview_refuses_what_recording_refuses() {
         Some(AccountError::SplitOnCashAsset)
     ));
     assert!(acc
-        .preview_split("asset-xyz", day("2024-06-15"), micro(2))
+        .preview_split("asset-xyz", entered("2024-06-15"), micro(2))
         .is_ok());
 }
 
@@ -3763,7 +3765,7 @@ fn spl_062_a_split_preview_replays_what_came_after_its_date() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(10),
         micro(1),
@@ -3774,7 +3776,7 @@ fn spl_062_a_split_preview_replays_what_came_after_its_date() {
     .unwrap();
     acc.sell_holding(
         "asset-xyz".to_string(),
-        day("2024-09-01"),
+        entered("2024-09-01"),
         from_surface(micro(6)),
         micro(10),
         micro(1),
@@ -3784,7 +3786,7 @@ fn spl_062_a_split_preview_replays_what_came_after_its_date() {
     )
     .unwrap();
     // 1 for 2 on a date before the sale: 5 held, 6 sold afterwards.
-    let refused = acc.preview_split("asset-xyz", day("2024-06-15"), 500_000);
+    let refused = acc.preview_split("asset-xyz", entered("2024-06-15"), 500_000);
     assert!(
         refused.is_err(),
         "recording refuses it, so does the preview"
@@ -3793,7 +3795,7 @@ fn spl_062_a_split_preview_replays_what_came_after_its_date() {
     let split = Transaction::split(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         500_000,
         None,
     )
@@ -3810,7 +3812,7 @@ fn spl_030_correct_split_factor_replays_the_rescale() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -3822,7 +3824,7 @@ fn spl_030_correct_split_factor_replays_the_rescale() {
     let tx = Transaction::split(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-02-01"),
+        entered("2024-02-01"),
         micro(2),
         None,
     )
@@ -3831,7 +3833,7 @@ fn spl_030_correct_split_factor_replays_the_rescale() {
 
     acc.correct_transaction(
         &split_id,
-        day("2024-02-01"),
+        entered("2024-02-01"),
         micro(4), // new factor ×4
         0,
         micro(1),
@@ -3860,7 +3862,7 @@ fn spl_022_moving_sell_before_split_is_above_what_was_held() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -3872,7 +3874,7 @@ fn spl_022_moving_sell_before_split_is_above_what_was_held() {
     let tx = Transaction::split(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-02-01"),
+        entered("2024-02-01"),
         micro(2),
         None,
     )
@@ -3882,7 +3884,7 @@ fn spl_022_moving_sell_before_split_is_above_what_was_held() {
     let sell = acc
         .sell_holding(
             "asset-xyz".to_string(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(micro(15)),
             micro(60),
             micro(1),
@@ -3896,7 +3898,7 @@ fn spl_022_moving_sell_before_split_is_above_what_was_held() {
     let err = acc
         .correct_transaction(
             &sell.id,
-            day("2024-01-15"),
+            entered("2024-01-15"),
             from_surface(micro(15)),
             micro(60),
             micro(1),
@@ -3930,7 +3932,7 @@ fn fsd_027_sell_after_distribution_uses_diluted_vwap() {
     // Step 1: buy 10 @ 100 → VWAP = 100, total cost = 1_000
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -3944,7 +3946,7 @@ fn fsd_027_sell_after_distribution_uses_diluted_vwap() {
     let fs_tx = Transaction::free_shares(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(5)),
         None,
     )
@@ -3966,7 +3968,7 @@ fn fsd_027_sell_after_distribution_uses_diluted_vwap() {
     let sell_tx = acc
         .sell_holding(
             "asset-xyz".to_string(),
-            day("2024-09-01"),
+            entered("2024-09-01"),
             from_surface(micro(5)),
             micro(80),
             micro(1),
@@ -3995,7 +3997,7 @@ fn fsd_027_sell_before_distribution_is_unaffected() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -4008,7 +4010,7 @@ fn fsd_027_sell_before_distribution_is_unaffected() {
     let sell_tx = acc
         .sell_holding(
             "asset-xyz".to_string(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(micro(2)),
             micro(120),
             micro(1),
@@ -4025,7 +4027,7 @@ fn fsd_027_sell_before_distribution_is_unaffected() {
     let fs_tx = Transaction::free_shares(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(5)),
         None,
     )
@@ -4054,7 +4056,7 @@ fn fsd_028_cancel_free_shares_restores_holding_exactly() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -4075,7 +4077,7 @@ fn fsd_028_cancel_free_shares_restores_holding_exactly() {
     let fs_tx = Transaction::free_shares(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(micro(5)),
         None,
     )
@@ -4135,7 +4137,7 @@ fn fsd_041_cancel_free_shares_rejected_when_later_sell_would_oversell() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(5)),
         micro(100),
         micro(1),
@@ -4148,7 +4150,7 @@ fn fsd_041_cancel_free_shares_rejected_when_later_sell_would_oversell() {
     let fs_tx = Transaction::free_shares(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(5)),
         None,
     )
@@ -4159,7 +4161,7 @@ fn fsd_041_cancel_free_shares_rejected_when_later_sell_would_oversell() {
     // Sell 8 (valid because 5 bought + 5 free = 10 available)
     acc.sell_holding(
         "asset-xyz".to_string(),
-        day("2024-09-01"),
+        entered("2024-09-01"),
         from_surface(micro(8)),
         micro(80),
         micro(1),
@@ -4189,7 +4191,7 @@ fn fsd_040_correct_free_shares_transaction_updates_holding() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -4202,7 +4204,7 @@ fn fsd_040_correct_free_shares_transaction_updates_holding() {
     let fs_tx = Transaction::free_shares(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(5)),
         None,
     )
@@ -4215,7 +4217,7 @@ fn fsd_040_correct_free_shares_transaction_updates_holding() {
     let corrected = acc
         .correct_transaction(
             &fs_id,
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(3)), // new quantity
             0,                      // unit_price = 0 (free shares, no acquisition cost)
             1_000_000,              // exchange_rate = 1.0 (no FX leg)
@@ -4256,7 +4258,7 @@ fn int_024_apply_interest_increases_quantity_and_dilutes_vwap() {
     // Buy 10 units @ 100 → total = 1_000, VWAP = 100
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -4277,7 +4279,7 @@ fn int_024_apply_interest_increases_quantity_and_dilutes_vwap() {
     let tx = Transaction::interest(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(micro(5)),
         None,
     )
@@ -4308,13 +4310,13 @@ fn int_024_apply_interest_increases_quantity_and_dilutes_vwap() {
 #[test]
 fn int_023_apply_interest_on_cash_line_credits_balance() {
     let mut acc = base_account();
-    acc.record_deposit(day("2024-01-01"), micro(1_000), None)
+    acc.record_deposit(entered("2024-01-01"), micro(1_000), None)
         .unwrap();
 
     let tx = Transaction::interest(
         acc.id.clone(),
         acc.cash_asset_id(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         micro(50),
         None,
     )
@@ -4344,7 +4346,7 @@ fn int_040_correct_interest_transaction_updates_holding() {
     let mut acc = cash_seeded_account();
     acc.buy_holding(
         "asset-xyz".to_string(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -4357,7 +4359,7 @@ fn int_040_correct_interest_transaction_updates_holding() {
     let int_tx = Transaction::interest(
         acc.id.clone(),
         "asset-xyz".to_string(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         from_surface(micro(5)),
         None,
     )
@@ -4370,7 +4372,7 @@ fn int_040_correct_interest_transaction_updates_holding() {
     let corrected = acc
         .correct_transaction(
             &int_id,
-            day("2024-06-01"),
+            entered("2024-06-01"),
             from_surface(micro(3)), // new credited quantity
             0,                      // unit_price = 0 (no acquisition cost)
             1_000_000,              // exchange_rate = 1.0 (no FX leg)
@@ -4403,9 +4405,9 @@ fn int_040_correct_interest_transaction_updates_holding() {
 #[test]
 fn apply_cash_debit_rolls_back_when_replay_overdraws_backdated() {
     let mut acc = base_account();
-    acc.record_deposit(day("2026-01-01"), micro(100), None)
+    acc.record_deposit(entered("2026-01-01"), micro(100), None)
         .unwrap();
-    acc.record_deposit(day("2026-03-01"), micro(200), None)
+    acc.record_deposit(entered("2026-03-01"), micro(200), None)
         .unwrap();
     // Current balance is 300 (>= 150) so the eager guard inside
     // apply_cash_debit passes; replay catches the back-dated shortfall
@@ -4415,7 +4417,7 @@ fn apply_cash_debit_rolls_back_when_replay_overdraws_backdated() {
     let tx = Transaction::new_withdrawal(
         acc.id.clone(),
         acc.cash_asset_id(),
-        day("2026-02-01"),
+        entered("2026-02-01"),
         micro(150),
         None,
     )

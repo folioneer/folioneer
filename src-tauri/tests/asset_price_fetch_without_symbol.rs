@@ -7,6 +7,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -140,7 +141,7 @@ impl Ctx {
             .open_holding(
                 &self.account,
                 asset.id.clone(),
-                day("2024-01-01"),
+                EntryDate::on_the_day(day("2024-01-01")),
                 folioneer_lib::shared::domain::quantity::from_surface(1_000_000),
                 100_000_000,
                 1_000_000,
@@ -238,7 +239,12 @@ async fn mkt_s5_a_fund_yahoo_cannot_be_asked_for_is_listed_unpriced() {
 async fn mkt_s6_a_flat_and_cash_alone_list_the_flat() {
     let ctx = ctx().await;
     CashUseCase::new(ctx.accounts.clone(), ctx.assets.clone())
-        .record_deposit(&ctx.account, day("2024-01-02"), 5_000_000_000, None)
+        .record_deposit(
+            &ctx.account,
+            EntryDate::on_the_day(day("2024-01-02")),
+            5_000_000_000,
+            None,
+        )
         .await
         .expect("cash");
     let flat = ctx.hold("Flat", "APPART LYON").await;

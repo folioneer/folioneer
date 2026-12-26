@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::entered;
 use crate::context::account::{
     Account, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository, TransactionType,
@@ -131,7 +132,7 @@ async fn seed_cash(
         .await
         .expect("seed cash asset");
     account_svc
-        .record_deposit(account_id, day("2020-01-01"), 1_000_000_000_000, None)
+        .record_deposit(account_id, entered("2020-01-01"), 1_000_000_000_000, None)
         .await
         .expect("seed cash deposit");
 }
@@ -187,7 +188,7 @@ async fn fee_040_completed_periods_are_generated_at_launch() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -252,7 +253,7 @@ async fn monthly_removals_from_a_thousand_shares(annual_rate: i64) -> Vec<i64> {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(1000)),
             micro(1),
             micro(1),
@@ -423,7 +424,7 @@ async fn fee_043_a_second_run_generates_nothing_more() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -499,7 +500,7 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -601,7 +602,7 @@ async fn fee_045_no_deductions_past_end_date() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -688,7 +689,7 @@ async fn fee_045_inactive_schedule_generates_nothing() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -776,7 +777,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -790,7 +791,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .sell_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-03-15"),
+            entered("2024-03-15"),
             from_surface(micro(100)),
             micro(60),
             micro(1),
@@ -804,7 +805,7 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-04-10"),
+            entered("2024-04-10"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -899,7 +900,7 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("1899-06-01"),
+            entered("1899-06-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -913,7 +914,7 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -982,7 +983,7 @@ async fn fee_049_a_schedule_that_fails_does_not_stop_the_next() {
             .open_holding(
                 &account.id,
                 stock.clone(),
-                day("2020-01-01"),
+                entered("2020-01-01"),
                 from_surface(micro(100)),
                 micro(5_000),
                 1_000_000,
@@ -1073,7 +1074,7 @@ async fn fee_061_reactivating_a_schedule_generates_nothing_for_the_pause() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -1165,7 +1166,7 @@ async fn scheduled_account(
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -1333,7 +1334,7 @@ async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again(
         .correct_transaction(
             &account.id,
             &generated[1].id,
-            day("2024-02-28"),
+            entered("2024-02-28"),
             generated[1].quantity,
             0,
             micro(1),
@@ -1394,7 +1395,7 @@ async fn fee_070_the_schedule_stays_active_and_resumes_when_the_asset_is_held_ag
         .sell_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-20"),
+            entered("2024-01-20"),
             from_surface(micro(100)),
             micro(60),
             micro(1),
@@ -1417,7 +1418,7 @@ async fn fee_070_the_schedule_stays_active_and_resumes_when_the_asset_is_held_ag
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-03-20"),
+            entered("2024-03-20"),
             from_surface(micro(100)),
             micro(50),
             micro(1),
@@ -1738,7 +1739,7 @@ async fn fee_078_disabled_account_pauses_generation_and_reenabling_backfills() {
         .buy_holding(
             &account.id,
             stock_id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(micro(100)),
             micro(50),
             micro(1),

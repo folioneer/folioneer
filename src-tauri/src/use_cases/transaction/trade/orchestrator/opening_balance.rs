@@ -1,9 +1,10 @@
 //! An opening balance: checked as it is entered, recorded, and previewed (TRX-042 to TRX-066).
 
-use jiff::civil::Date;
+use crate::context::account::EntryDate;
+use crate::use_cases::shared::entered_today::entered_today;
 
 use super::TradeUseCase;
-use crate::context::account::{date_entered, Account, AccountError, RecordingPreview, Transaction};
+use crate::context::account::{Account, AccountError, RecordingPreview, Transaction};
 use crate::context::asset::AssetClass;
 use crate::core::logger::BACKEND;
 use crate::use_cases::transaction::shared::{
@@ -68,7 +69,7 @@ impl TradeUseCase {
         .await?;
         let notice = Account::preview_opening_balance(
             &draft.asset_id,
-            date_entered(&draft.date)?,
+            entered_today(&draft.date)?,
             draft.quantity,
             total_cost,
             rate,
@@ -91,7 +92,7 @@ impl TradeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         total_cost: i64,
         exchange_rate: Option<i64>,
@@ -157,7 +158,7 @@ impl TradeUseCase {
         &self,
         account_id: &str,
         asset_id: String,
-        date: Date,
+        date: EntryDate,
         quantity: i64,
         total_cost: i64,
         exchange_rate: Option<i64>,

@@ -1,4 +1,5 @@
 use super::super::tests::{known_account_repo, SimulatedSaveError};
+use crate::context::account::domain::entered;
 use crate::context::account::{
     AccountError, AccountService, MockHoldingRepository, MockTransactionRepository, Transaction,
 };
@@ -34,7 +35,7 @@ async fn holding_snapshot_as_of_reads_the_cash_line_over_the_whole_account() {
     let deposit = Transaction::new_deposit(
         "acc-1".to_string(),
         cash.clone(),
-        day("2024-06-01"),
+        entered("2024-06-01"),
         100_000_000,
         None,
     )
@@ -43,7 +44,7 @@ async fn holding_snapshot_as_of_reads_the_cash_line_over_the_whole_account() {
         "acc-1".to_string(),
         "asset-1".to_string(),
         crate::context::account::TransactionType::Purchase,
-        day("2024-06-05"),
+        entered("2024-06-05"),
         from_surface(4_000_000),
         10_000_000,
         1_000_000,

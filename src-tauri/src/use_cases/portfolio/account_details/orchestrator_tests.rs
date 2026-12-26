@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::entered;
 use crate::context::account::{
     AccountService, Holding, HoldingRepository, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
@@ -495,7 +496,7 @@ async fn closed_holding_detail_carries_dividends_received() {
     // Cash deposit establishes the cash holding the dividends credit into.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2025-01-05"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2025-01-05"), 100_000_000, None)
         .await
         .unwrap();
     // Two dividends recorded over the life of the (now closed) position.
@@ -503,7 +504,7 @@ async fn closed_holding_detail_carries_dividends_received() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2025-06-01"),
+            entered("2025-06-01"),
             3_000_000,
             1_000_000,
             None,
@@ -514,7 +515,7 @@ async fn closed_holding_detail_carries_dividends_received() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            day("2025-09-01"),
+            entered("2025-09-01"),
             2_000_000,
             1_000_000,
             None,
@@ -967,7 +968,7 @@ async fn prf_022a_an_unpriced_holding_shows_its_cost_as_value_and_no_price() {
         .open_holding(
             &account.id,
             asset.id.clone(),
-            day("2023-03-01"),
+            entered("2023-03-01"),
             crate::shared::domain::quantity::from_surface(2_000_000),
             26_000_000_000,
             1_000_000,
@@ -1100,7 +1101,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
         .open_holding(
             &account.id,
             asset_id.clone(),
-            day("2024-01-02"),
+            entered("2024-01-02"),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -1111,7 +1112,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
         .record_write_off(
             &account.id,
             asset_id.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(2_000_000),
             crate::context::account::WriteOffReason::Lost,
             None,
@@ -1122,7 +1123,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
         .record_write_off(
             &account.id,
             asset_id.clone(),
-            day("2024-03-02"),
+            entered("2024-03-02"),
             from_surface(1_000_000),
             crate::context::account::WriteOffReason::NetworkFee,
             None,
@@ -1156,7 +1157,7 @@ async fn wof_022_a_lost_write_off_is_kept_apart_and_its_reason_corrected() {
         .correct_write_off(
             &account.id,
             &lost.id,
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(2_000_000),
             crate::context::account::WriteOffReason::Dust,
             None,
@@ -1179,7 +1180,7 @@ async fn mkt_231_a_holding_lists_its_unrecorded_splits_in_the_live_view_only() {
         .open_holding(
             &account.id,
             asset_id.clone(),
-            day("2020-01-02"),
+            entered("2020-01-02"),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -1496,7 +1497,7 @@ async fn market_value_of_cash_holding_is_its_balance() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2026-01-05"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2026-01-05"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -1787,7 +1788,7 @@ async fn acd_058_capital_brought_in_counts_opening_balances_at_their_cost() {
         .open_holding(
             &account.id,
             stock.clone(),
-            day(&iso(today - chrono::Duration::days(30))),
+            entered(&iso(today - chrono::Duration::days(30))),
             from_surface(100_000_000),
             50_000_000_000,
             1_000_000,
@@ -1797,7 +1798,7 @@ async fn acd_058_capital_brought_in_counts_opening_balances_at_their_cost() {
     account_svc
         .record_deposit(
             &account.id,
-            day(&iso(today - chrono::Duration::days(20))),
+            entered(&iso(today - chrono::Duration::days(20))),
             500_000_000,
             None,
         )
@@ -1843,7 +1844,7 @@ async fn trf_076_the_capital_brought_in_counts_a_cash_transfer() {
     account_svc
         .record_deposit(
             &sending.id,
-            day(&iso(today - chrono::Duration::days(30))),
+            entered(&iso(today - chrono::Duration::days(30))),
             1_000_000_000,
             None,
         )
@@ -1854,7 +1855,7 @@ async fn trf_076_the_capital_brought_in_counts_a_cash_transfer() {
             &sending.id,
             &receiving.id,
             CashTransferFigures {
-                date: day(&iso(today - chrono::Duration::days(10))),
+                date: entered(&iso(today - chrono::Duration::days(10))),
                 amount: 300_000_000,
                 exchange_rate: 1_000_000,
                 note: None,
@@ -1912,7 +1913,7 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
         .open_holding(
             &sending.id,
             stock.clone(),
-            day(&iso(today - chrono::Duration::days(30))),
+            entered(&iso(today - chrono::Duration::days(30))),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -1924,7 +1925,7 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
             &sending.id,
             &receiving.id,
             stock.clone(),
-            day(&iso(today - chrono::Duration::days(10))),
+            entered(&iso(today - chrono::Duration::days(10))),
             from_surface(4_000_000),
             from_surface(4_000_000),
             1_000_000,
@@ -1968,15 +1969,15 @@ async fn net_cash_input_sums_deposits_minus_withdrawals() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2026-01-05"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2026-01-05"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2026-02-10"), 50_000_000, None)
+        .record_deposit(&account.id, entered("2026-02-10"), 50_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_withdrawal(&account.id, day("2026-03-01"), 30_000_000, None)
+        .record_withdrawal(&account.id, entered("2026-03-01"), 30_000_000, None)
         .await
         .unwrap();
 
@@ -2012,11 +2013,11 @@ async fn net_cash_input_as_of_excludes_later_transactions() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2026-01-05"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2026-01-05"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_deposit(&account.id, day("2026-03-01"), 50_000_000, None)
+        .record_deposit(&account.id, entered("2026-03-01"), 50_000_000, None)
         .await
         .unwrap();
 
@@ -2438,7 +2439,7 @@ async fn cash_holding_excluded_from_cost_basis_and_added_to_global_value() {
     // holding exists with a known balance (250.00 EUR in micros).
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2020-01-01"), 250_000_000, None)
+        .record_deposit(&account.id, entered("2020-01-01"), 250_000_000, None)
         .await
         .unwrap();
 
@@ -2528,11 +2529,11 @@ async fn cash_holding_shown_in_active_when_quantity_is_zero() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2020-01-01"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2020-01-01"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_withdrawal(&account.id, day("2020-02-01"), 100_000_000, None)
+        .record_withdrawal(&account.id, entered("2020-02-01"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -3144,7 +3145,7 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
 
@@ -3155,7 +3156,7 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
         .buy_holding(
             &account.id,
             early.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3170,7 +3171,7 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
         .buy_holding(
             &account.id,
             late.clone(),
-            day("2024-08-01"),
+            entered("2024-08-01"),
             from_surface(5_000_000),
             50_000_000,
             1_000_000,
@@ -3237,7 +3238,7 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
     let account = enable_management_fees(&account_svc, &account).await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Fund", "EUR").await;
@@ -3245,7 +3246,7 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3310,7 +3311,7 @@ async fn as_of_partial_sell_before_date_preserves_vwap_and_realizes_pnl() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Stock", "EUR").await;
@@ -3318,7 +3319,7 @@ async fn as_of_partial_sell_before_date_preserves_vwap_and_realizes_pnl() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(4_000_000),
             100_000_000,
             1_000_000,
@@ -3333,7 +3334,7 @@ async fn as_of_partial_sell_before_date_preserves_vwap_and_realizes_pnl() {
         .sell_holding(
             &account.id,
             stock.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(1_000_000),
             150_000_000,
             1_000_000,
@@ -3375,7 +3376,7 @@ async fn as_of_foreign_holding_valued_with_fx_rate() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "US Co", "USD").await;
@@ -3384,7 +3385,7 @@ async fn as_of_foreign_holding_valued_with_fx_rate() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3433,7 +3434,7 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Gone Co", "EUR").await;
@@ -3441,7 +3442,7 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3456,7 +3457,7 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
         .sell_holding(
             &account.id,
             stock.clone(),
-            day("2024-03-01"),
+            entered("2024-03-01"),
             from_surface(2_000_000),
             130_000_000,
             1_000_000,
@@ -3499,7 +3500,7 @@ async fn as_of_excludes_sells_after_the_date() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Hold Co", "EUR").await;
@@ -3507,7 +3508,7 @@ async fn as_of_excludes_sells_after_the_date() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(3_000_000),
             100_000_000,
             1_000_000,
@@ -3522,7 +3523,7 @@ async fn as_of_excludes_sells_after_the_date() {
         .sell_holding(
             &account.id,
             stock.clone(),
-            day("2024-09-01"),
+            entered("2024-09-01"),
             from_surface(1_000_000),
             150_000_000,
             1_000_000,
@@ -3566,7 +3567,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let sold = make_stock(&asset_svc, "Sold Co", "EUR").await;
@@ -3576,7 +3577,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
                 .sell_holding(
                     &account.id,
                     sold.clone(),
-                    day(date),
+                    entered(date),
                     from_surface(1_000_000),
                     12_000_000,
                     1_000_000,
@@ -3590,7 +3591,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
                 .buy_holding(
                     &account.id,
                     sold.clone(),
-                    day(date),
+                    entered(date),
                     from_surface(1_000_000),
                     10_000_000,
                     1_000_000,
@@ -3608,7 +3609,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         .buy_holding(
             &account.id,
             bought.clone(),
-            day(on),
+            entered(on),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3622,7 +3623,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         .record_dividend(
             &account.id,
             bought.clone(),
-            day(on),
+            entered(on),
             3_000_000,
             1_000_000,
             None,
@@ -3630,7 +3631,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         .await
         .unwrap();
     account_svc
-        .record_withdrawal(&account.id, day(on), 50_000_000, None)
+        .record_withdrawal(&account.id, entered(on), 50_000_000, None)
         .await
         .unwrap();
 
@@ -3688,7 +3689,7 @@ async fn as_of_states_no_return_for_a_position_that_cost_nothing() {
         .open_holding(
             &account.id,
             gift.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(1_000_000),
             0,
             1_000_000,
@@ -3724,11 +3725,11 @@ async fn as_of_keeps_the_cash_line_when_the_balance_is_nothing() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 100_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 100_000_000, None)
         .await
         .unwrap();
     account_svc
-        .record_withdrawal(&account.id, day("2024-02-01"), 100_000_000, None)
+        .record_withdrawal(&account.id, entered("2024-02-01"), 100_000_000, None)
         .await
         .unwrap();
 
@@ -3777,7 +3778,7 @@ async fn as_of_excludes_dividends_after_the_date() {
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
     let stock = make_stock(&asset_svc, "Payer Co", "EUR").await;
@@ -3785,7 +3786,7 @@ async fn as_of_excludes_dividends_after_the_date() {
         .buy_holding(
             &account.id,
             stock.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             from_surface(2_000_000),
             100_000_000,
             1_000_000,
@@ -3800,7 +3801,7 @@ async fn as_of_excludes_dividends_after_the_date() {
         .record_dividend(
             &account.id,
             stock.clone(),
-            day("2024-09-01"),
+            entered("2024-09-01"),
             3_000_000,
             1_000_000,
             None,
@@ -3956,14 +3957,14 @@ async fn fee_053_holding_detail_management_fees_sums_fee_value() {
     // The fee value = 1 × 10 = 10_000_000 micros.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 10_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(100_000_000), // 100 units
             10_000_000,                // 10.00
             1_000_000,
@@ -3979,7 +3980,7 @@ async fn fee_053_holding_detail_management_fees_sums_fee_value() {
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            day("2024-06-30"),
+            entered("2024-06-30"),
             1_000_000, // 1%
             None,
         )
@@ -4049,14 +4050,14 @@ async fn fee_073_management_fees_converts_foreign_currency_via_fxr() {
     // Buy 100 units, then a 1% management fee removing 1 unit.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 10_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(100_000_000), // 100 units
             10_000_000,                // 10.00
             1_000_000,
@@ -4070,7 +4071,7 @@ async fn fee_073_management_fees_converts_foreign_currency_via_fxr() {
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            day("2024-06-30"),
+            entered("2024-06-30"),
             1_000_000, // 1% → removes 1 unit (1_000_000 micro-units)
             None,
         )
@@ -4140,14 +4141,14 @@ async fn fee_054_management_fees_is_zero_when_no_price_but_quantity_still_reduce
     // Buy 100 units @ 10, then a 1% management fee removing 1 unit.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 10_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(100_000_000), // 100 units
             10_000_000,                // 10.00
             1_000_000,
@@ -4161,7 +4162,7 @@ async fn fee_054_management_fees_is_zero_when_no_price_but_quantity_still_reduce
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            day("2024-06-30"),
+            entered("2024-06-30"),
             1_000_000, // 1% → removes 1 unit (1_000_000 micro-units)
             None,
         )
@@ -4229,14 +4230,14 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
     // Buy 100 units @ 10.
     asset_svc.seed_cash_asset("EUR").await.unwrap();
     account_svc
-        .record_deposit(&account.id, day("2024-01-01"), 10_000_000_000, None)
+        .record_deposit(&account.id, entered("2024-01-01"), 10_000_000_000, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
             asset.id.clone(),
-            day("2024-01-01"),
+            entered("2024-01-01"),
             from_surface(100_000_000), // 100 units
             10_000_000,                // 10.00
             1_000_000,
@@ -4252,7 +4253,7 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            day("2024-06-30"),
+            entered("2024-06-30"),
             1_000_000,
             None,
         )
@@ -4263,7 +4264,7 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
         .record_management_fee(
             &account.id,
             asset.id.clone(),
-            day("2024-09-30"),
+            entered("2024-09-30"),
             1_000_000,
             None,
         )
@@ -4345,14 +4346,14 @@ async fn deposit_and_buy(
 ) {
     let total_amount = (quantity as i128 * unit_price as i128 / 1_000_000) as i64;
     account_svc
-        .record_deposit(account_id, day(date), total_amount, None)
+        .record_deposit(account_id, entered(date), total_amount, None)
         .await
         .unwrap();
     account_svc
         .buy_holding(
             account_id,
             asset_id.to_string(),
-            day(date),
+            entered(date),
             from_surface(quantity),
             unit_price,
             1_000_000,
@@ -4513,7 +4514,7 @@ async fn period_performance_sell_inside_window_reduces_denominator() {
         .sell_holding(
             &account.id,
             stock.clone(),
-            day(&iso(first_flow_day)),
+            entered(&iso(first_flow_day)),
             from_surface(1_000_000),
             110_000_000,
             1_000_000,
@@ -4569,7 +4570,7 @@ async fn period_performance_dividend_adds_to_gain() {
         .record_dividend(
             &account.id,
             stock.clone(),
-            day(&iso(today - chrono::Duration::days(30))),
+            entered(&iso(today - chrono::Duration::days(30))),
             5_000_000,
             1_000_000,
             None,
@@ -4680,7 +4681,7 @@ async fn period_performance_cash_row_is_all_none() {
     account_svc
         .record_deposit(
             &account.id,
-            day(&iso(today - chrono::Duration::days(500))),
+            entered(&iso(today - chrono::Duration::days(500))),
             100_000_000,
             None,
         )

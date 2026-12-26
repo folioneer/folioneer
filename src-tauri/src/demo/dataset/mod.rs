@@ -6,6 +6,7 @@ mod france;
 mod germany;
 mod united_kingdom;
 
+use crate::context::account::EntryDate;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -147,6 +148,11 @@ fn units(quantity: f64) -> i64 {
     from_surface(micros(quantity))
 }
 
+/// A date of the demo, entered on the day itself.
+fn entered(date: NaiveDate) -> EntryDate {
+    EntryDate::on_the_day(from_chrono(date))
+}
+
 fn day(year: i32, month: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(year, month, d).unwrap_or_default()
 }
@@ -269,7 +275,7 @@ impl<'a> Book<'a> {
     async fn deposit(&self, account: &str, date: NaiveDate, amount: f64) -> anyhow::Result<()> {
         self.services
             .cash
-            .record_deposit(account, from_chrono(date), micros(amount), None)
+            .record_deposit(account, entered(date), micros(amount), None)
             .await
             .map(|_| ())
             .map_err(|e| anyhow::anyhow!("demo deposit {date}: {e:?}"))
@@ -287,7 +293,7 @@ impl<'a> Book<'a> {
             .buy_holding(
                 account,
                 self.id_of(asset)?,
-                from_chrono(date),
+                entered(date),
                 units(quantity),
                 micros(price_on(asset, date)),
                 Some(RATE_ONE),
@@ -324,7 +330,7 @@ impl<'a> Book<'a> {
             .sell_holding(
                 account,
                 self.id_of(asset)?,
-                from_chrono(date),
+                entered(date),
                 units(quantity),
                 micros(price_on(asset, date)),
                 Some(RATE_ONE),
@@ -349,7 +355,7 @@ impl<'a> Book<'a> {
             .record_dividend(
                 account,
                 self.id_of(asset)?,
-                from_chrono(date),
+                entered(date),
                 micros(amount),
                 Some(RATE_ONE),
                 None,
@@ -371,7 +377,7 @@ impl<'a> Book<'a> {
             .record_interest(
                 account,
                 system_cash_asset_id(self.demo.currency()),
-                from_chrono(date),
+                entered(date),
                 None,
                 Some(micros(amount)),
                 None,

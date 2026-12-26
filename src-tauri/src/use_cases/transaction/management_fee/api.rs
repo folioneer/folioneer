@@ -3,11 +3,12 @@
 
 //! Tauri command handlers for a one-off management fee (FEE-020, FEE-029).
 
+use crate::use_cases::shared::entered_today::entered_today;
 use tauri::State;
 
 use super::error::ManagementFeeError;
 use super::ManagementFeeUseCase;
-use crate::context::account::{date_entered, AccountError, ManagementFeeRemoval, TransactionView};
+use crate::context::account::{AccountError, ManagementFeeRemoval, TransactionView};
 use crate::shared::domain::quantity::stored_quantity;
 
 /// Parameters for recording a one-off management fee on a held asset (FEE-020).
@@ -48,7 +49,7 @@ pub async fn record_management_fee(
     uc.record_management_fee_entry(
         &dto.account_id,
         dto.asset_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         dto.percent_micros,
         resulting,
         dto.note,
@@ -69,6 +70,6 @@ pub async fn preview_management_fee(
     resulting_quantity: String,
 ) -> Result<ManagementFeeRemoval, ManagementFeeError> {
     let resulting = stored_quantity(&asset_id, &resulting_quantity).map_err(AccountError::from)?;
-    uc.preview_management_fee(&account_id, asset_id, date_entered(&date)?, resulting)
+    uc.preview_management_fee(&account_id, asset_id, entered_today(&date)?, resulting)
         .await
 }

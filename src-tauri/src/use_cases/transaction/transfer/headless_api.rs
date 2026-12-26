@@ -1,6 +1,7 @@
 //! The transfer for the AI agent (AGT-065A, AGT-065E, AGT-072): what `api.rs` is to the window,
 //! with the two accounts and the asset by their names.
 
+use crate::context::account::EntryDate;
 use jiff::civil::Date;
 
 use super::{
@@ -123,7 +124,7 @@ pub async fn record_named_transfer(
         asset_reference: Some(sending.asset_reference.clone()),
         sending: sending.into(),
         receiving,
-        date,
+        date: date.date(),
     })
 }
 
@@ -150,7 +151,7 @@ pub async fn preview_named_transfer(
         asset_reference: Some(sending.asset_reference.clone()),
         sending: sending.into(),
         receiving,
-        date,
+        date: date.date(),
     })
 }
 
@@ -173,7 +174,7 @@ pub async fn record_named_cash_transfer(
         sending,
         receiving,
         asset_reference: None,
-        date,
+        date: date.date(),
     })
 }
 
@@ -196,7 +197,7 @@ pub async fn preview_named_cash_transfer(
         sending,
         receiving,
         asset_reference: None,
-        date,
+        date: date.date(),
     })
 }
 
@@ -264,7 +265,7 @@ async fn holding_transfer(
     let sending = by_name.holding_named(&asked.from, &asked.asset).await?;
     let receiving = by_name.account_named(&asked.to).await?;
     let figures = TransferFigures {
-        date: asked.date.unwrap_or(today),
+        date: EntryDate::new(asked.date.unwrap_or(today), today),
         quantity_sent: asked.quantity,
         quantity_received: asked.received.unwrap_or(asked.quantity),
         exchange_rate: asked.rate,
@@ -282,7 +283,7 @@ async fn cash_transfer(
     let sending = by_name.account_named(&asked.from).await?;
     let receiving = by_name.account_named(&asked.to).await?;
     let entry = CashTransferEntry {
-        date: asked.date.unwrap_or(today),
+        date: EntryDate::new(asked.date.unwrap_or(today), today),
         amount: asked.amount,
         exchange_rate: asked.rate,
         note: asked.note,

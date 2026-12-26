@@ -2,8 +2,9 @@
 #![allow(clippy::unreachable)]
 
 use super::CorrectionUseCase;
-use crate::context::account::{date_entered, AccountError, TransactionView, WriteOffReason};
+use crate::context::account::{AccountError, TransactionView, WriteOffReason};
 use crate::shared::domain::quantity::stored_non_cash_quantity;
+use crate::use_cases::shared::entered_today::entered_today;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
@@ -83,7 +84,7 @@ pub async fn correct_transaction(
     uc.correct_transaction(
         &dto.account_id,
         &dto.transaction_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         quantity,
         dto.unit_price,
         dto.exchange_rate,
@@ -116,7 +117,7 @@ pub async fn correct_write_off(
     uc.correct_write_off(
         &dto.account_id,
         &dto.transaction_id,
-        date_entered(&dto.date)?,
+        entered_today(&dto.date)?,
         stored_non_cash_quantity(&dto.quantity).map_err(AccountError::from)?,
         dto.reason,
         dto.note,

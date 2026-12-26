@@ -10,6 +10,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CashTransferFigures, RecordingOp, RecordingStep,
     SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository, TradeOp,
@@ -153,7 +154,12 @@ async fn account(ctx: &Ctx, cash: i64) -> String {
         .expect("account");
     if cash > 0 {
         ctx.cash
-            .record_deposit(&account.id, day("2024-01-01"), cash, None)
+            .record_deposit(
+                &account.id,
+                EntryDate::on_the_day(day("2024-01-01")),
+                cash,
+                None,
+            )
             .await
             .expect("deposit");
     }
@@ -420,7 +426,7 @@ async fn acme_gone_to_an_archived_account(ctx: &Ctx) -> String {
         .open_holding(
             &account_id,
             acme.clone(),
-            day("2024-01-02"),
+            EntryDate::on_the_day(day("2024-01-02")),
             units,
             micro(500),
             1_000_000,
@@ -432,7 +438,7 @@ async fn acme_gone_to_an_archived_account(ctx: &Ctx) -> String {
             &account_id,
             &old,
             acme.clone(),
-            day("2024-06-01"),
+            EntryDate::on_the_day(day("2024-06-01")),
             units,
             units,
             micro(1),
@@ -444,7 +450,7 @@ async fn acme_gone_to_an_archived_account(ctx: &Ctx) -> String {
         .record_write_off(
             &old,
             acme,
-            day("2024-06-02"),
+            EntryDate::on_the_day(day("2024-06-02")),
             units,
             WriteOffReason::Other,
             None,
@@ -548,7 +554,7 @@ async fn imp_035a_a_sale_is_not_rejected_for_the_purchase_it_funds() {
         .open_holding(
             &account_id,
             beta.id.clone(),
-            day("2024-01-02"),
+            EntryDate::on_the_day(day("2024-01-02")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             micro(500),
             1_000_000,
@@ -591,7 +597,7 @@ async fn imp_035_a_failed_read_refuses_the_recordings_whole() {
     let purchase = RecordingStep {
         op: RecordingOp::Buy(TradeOp {
             asset_id: acme,
-            date: day("2024-03-01"),
+            date: EntryDate::on_the_day(day("2024-03-01")),
             quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             unit_price: micro(90),
             exchange_rate: micro(1),
@@ -741,7 +747,7 @@ async fn imp_036_a_row_already_recorded_is_shown_so() {
         .buy_holding(
             &account_id,
             acme,
-            day("2024-01-03"),
+            EntryDate::on_the_day(day("2024-01-03")),
             folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
             12_500_000,
             Some(micro(1)),
@@ -1252,7 +1258,7 @@ async fn imp_035_a_dividend_counts_what_was_held_on_its_date() {
             .buy_holding(
                 &account_id,
                 asset_id,
-                day(&date),
+                EntryDate::on_the_day(day(&date)),
                 quantity,
                 price,
                 Some(micro(1)),
@@ -1268,7 +1274,7 @@ async fn imp_035_a_dividend_counts_what_was_held_on_its_date() {
         .sell_holding(
             &account_id,
             asset_id,
-            day(&date),
+            EntryDate::on_the_day(day(&date)),
             quantity,
             price,
             Some(micro(1)),
@@ -1454,7 +1460,12 @@ async fn csh_082_a_deposit_entered_after_an_imported_purchase_of_its_day_funds_i
     let file = picked(&ctx, &rows, false).await;
     confirm(&ctx, &account_id, &file, &english_mapper(), true).await;
     ctx.cash
-        .record_deposit(&account_id, day("2024-02-02"), micro(100), None)
+        .record_deposit(
+            &account_id,
+            EntryDate::on_the_day(day("2024-02-02")),
+            micro(100),
+            None,
+        )
         .await
         .expect("deposit");
     let sale = transactions(&ctx, &account_id)
@@ -2611,7 +2622,7 @@ async fn imp_051a_a_corrected_added_deposit_stays_added() {
         .correct_transaction(
             &account_id,
             &added.id,
-            added.date,
+            EntryDate::on_the_day(added.date),
             micro(800), // a deposit's amount travels as its quantity
             added.unit_price,
             added.exchange_rate,
@@ -2905,7 +2916,7 @@ async fn named_account(ctx: &Ctx, name: &str, currency: &str) -> String {
 /// A cash transfer of `amount` (micro-units) on `date`, at `exchange_rate`.
 async fn transfer(ctx: &Ctx, from: &str, to: &str, date: &str, amount: i64, exchange_rate: i64) {
     let figures = CashTransferFigures {
-        date: day(date),
+        date: EntryDate::on_the_day(day(date)),
         amount,
         exchange_rate,
         note: None,

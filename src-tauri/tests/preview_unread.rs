@@ -4,6 +4,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{AccountError, Transaction, TransactionType};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::shared::{account_as_of, AccountAsOf};
@@ -11,7 +12,7 @@ use portfolio::Portfolio;
 
 /// The account as a preview tells it, 10 units of `asset` bought at 5.00.
 async fn told(p: &Portfolio, account: &str, asset: &str) -> Result<AccountAsOf, AccountError> {
-    let date = "2024-02-01".parse().expect("a date");
+    let date = EntryDate::on_the_day("2024-02-01".parse().expect("a date"));
     let purchase = Transaction::new(
         account.into(),
         asset.into(),
@@ -31,7 +32,7 @@ async fn told(p: &Portfolio, account: &str, asset: &str) -> Result<AccountAsOf, 
         &*p.services.asset_service,
         account,
         &[purchase],
-        date,
+        date.date(),
     )
     .await
 }

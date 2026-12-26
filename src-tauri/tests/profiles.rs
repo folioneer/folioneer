@@ -10,6 +10,7 @@ mod day;
 
 use chrono::Datelike;
 use day::day;
+use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
@@ -207,7 +208,12 @@ async fn pfl_031_an_account_moves_and_names_are_per_profile() {
     let parent = ctx.profiles.create("Parent").await.expect("created").id;
     let mine = account(&ctx, "PEA").await;
     ctx.cash
-        .record_deposit(&mine, day("2024-01-02"), micro(1_000), None)
+        .record_deposit(
+            &mine,
+            EntryDate::on_the_day(day("2024-01-02")),
+            micro(1_000),
+            None,
+        )
         .await
         .expect("deposit");
     ctx.moving
@@ -280,7 +286,7 @@ async fn pfl_033_no_transfer_across_profiles() {
         .open_holding(
             &from,
             acme.clone(),
-            day("2024-01-02"),
+            EntryDate::on_the_day(day("2024-01-02")),
             from_surface(micro(10)),
             micro(100),
             Some(1_000_000),
@@ -288,7 +294,7 @@ async fn pfl_033_no_transfer_across_profiles() {
         .await
         .expect("opening balance");
     let figures = || TransferFigures {
-        date: day("2024-02-01"),
+        date: EntryDate::on_the_day(day("2024-02-01")),
         quantity_sent: from_surface(micro(5)),
         quantity_received: from_surface(micro(5)),
         exchange_rate: None,
@@ -326,11 +332,16 @@ async fn trf_071_no_cash_transfer_across_profiles() {
     let from = account(&ctx, "Current").await;
     let to = account(&ctx, "Savings").await;
     ctx.cash
-        .record_deposit(&from, day("2024-01-02"), micro(1_000), None)
+        .record_deposit(
+            &from,
+            EntryDate::on_the_day(day("2024-01-02")),
+            micro(1_000),
+            None,
+        )
         .await
         .expect("deposit");
     let entry = || CashTransferEntry {
-        date: day("2024-02-01"),
+        date: EntryDate::on_the_day(day("2024-02-01")),
         amount: micro(100),
         exchange_rate: None,
         note: None,
@@ -460,7 +471,12 @@ async fn two_profiles_parent_in_use(ctx: &Ctx) -> String {
     let parent = ctx.profiles.create("Parent").await.expect("created").id;
     let mine = account(ctx, "PEA").await;
     ctx.cash
-        .record_deposit(&mine, day("2024-01-02"), micro(1_000), None)
+        .record_deposit(
+            &mine,
+            EntryDate::on_the_day(day("2024-01-02")),
+            micro(1_000),
+            None,
+        )
         .await
         .expect("deposit");
     ctx.profiles.choose(&parent).await.expect("chosen");
@@ -481,7 +497,12 @@ async fn two_profiles_parent_in_use(ctx: &Ctx) -> String {
         .expect("created in the profile in use")
         .id;
     ctx.cash
-        .record_deposit(&theirs, day("2024-01-02"), micro(300), None)
+        .record_deposit(
+            &theirs,
+            EntryDate::on_the_day(day("2024-01-02")),
+            micro(300),
+            None,
+        )
         .await
         .expect("deposit");
     theirs
@@ -581,7 +602,7 @@ async fn pfl_050_the_newest_price_date_reads_the_profile_in_use() {
         across_profiles(ctx.trade.open_holding(
             account_id,
             asset.clone(),
-            day("2024-01-02"),
+            EntryDate::on_the_day(day("2024-01-02")),
             from_surface(micro(1)),
             micro(10),
             Some(1_000_000),
@@ -689,7 +710,7 @@ async fn pfl_055_a_profile_started_this_year_has_a_year_to_date_percentage() {
     ctx.cash
         .record_deposit(
             &id,
-            day(&start.format("%Y-%m-%d").to_string()),
+            EntryDate::on_the_day(day(&start.format("%Y-%m-%d").to_string())),
             micro(1_000),
             None,
         )
@@ -751,7 +772,12 @@ async fn acc_051_the_holders_read_with_the_summaries() {
     let marc = account(&ctx, "CTO").await;
     for (id, amount) in [(&claire, 1_000), (&marc, 300)] {
         ctx.cash
-            .record_deposit(id, day("2024-01-02"), micro(amount), None)
+            .record_deposit(
+                id,
+                EntryDate::on_the_day(day("2024-01-02")),
+                micro(amount),
+                None,
+            )
             .await
             .expect("deposit");
     }

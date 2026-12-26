@@ -1,13 +1,13 @@
 use super::super::tests::{
     account_holding, make_pool, micro, seed_cash_for_account, setup, SimulatedSaveError,
 };
+use crate::context::account::domain::entered;
 use crate::context::account::{
     Account, AccountError, AccountService, MockAccountRepository, MockHoldingRepository,
     MockTransactionRepository, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
 };
 use crate::core::SideEffectEventBus;
-use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use std::sync::Arc;
 
@@ -33,7 +33,7 @@ async fn fsd_022_record_free_shares_persists_transaction_and_updates_holding() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -56,7 +56,7 @@ async fn fsd_022_record_free_shares_persists_transaction_and_updates_holding() {
         .record_free_shares(
             &account.id,
             asset_id.clone(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             from_surface(micro(5)),
             None,
         )
@@ -131,7 +131,7 @@ async fn fsd_026_record_free_shares_publishes_transaction_updated_event() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -147,7 +147,7 @@ async fn fsd_026_record_free_shares_publishes_transaction_updated_event() {
     svc.record_free_shares(
         &account.id,
         asset_id.clone(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         from_surface(micro(5)),
         None,
     )
@@ -195,7 +195,7 @@ async fn int_025_record_interest_publishes_transaction_updated_event() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(10)),
         micro(100),
         micro(1),
@@ -211,7 +211,7 @@ async fn int_025_record_interest_publishes_transaction_updated_event() {
     svc.record_interest(
         &account.id,
         asset_id.clone(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         None,
         Some(from_surface(micro(1))),
         None,
@@ -245,11 +245,11 @@ async fn fsd_022_record_free_shares_returns_database_error_when_save_fails() {
                 Account::new("Test".to_string(), String::new(), "EUR".to_string(), false).unwrap();
             // Seed cash first (CSH-041 — a buy needs sufficient cash), then a buy
             // so the holding exists.
-            acc.record_deposit(day("2024-01-01"), micro(1_000), None)
+            acc.record_deposit(entered("2024-01-01"), micro(1_000), None)
                 .expect("seed deposit");
             acc.buy_holding(
                 "asset-1".to_string(),
-                day("2024-01-01"),
+                entered("2024-01-01"),
                 from_surface(micro(5)),
                 micro(100),
                 micro(1),
@@ -276,7 +276,7 @@ async fn fsd_022_record_free_shares_returns_database_error_when_save_fails() {
         .record_free_shares(
             "any-id",
             "asset-1".to_string(),
-            day("2024-06-15"),
+            entered("2024-06-15"),
             from_surface(micro(3)),
             None,
         )
@@ -299,7 +299,7 @@ async fn div_022_a_dividend_that_converts_to_nothing_is_refused() {
         .record_dividend(
             &account.id,
             asset_id.clone(),
-            day("2024-02-01"),
+            entered("2024-02-01"),
             1,
             500_000,
             None,
@@ -334,7 +334,7 @@ async fn int_022_record_interest_percent_mode_credits_and_dilutes() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -360,7 +360,7 @@ async fn int_022_record_interest_percent_mode_credits_and_dilutes() {
         .record_interest(
             &account.id,
             asset_id.clone(),
-            day("2024-12-31"),
+            entered("2024-12-31"),
             Some(10_000_000),
             None,
             None,
@@ -425,7 +425,7 @@ async fn int_021_record_interest_quantity_mode_credits_units() {
     svc.buy_holding(
         &account.id,
         asset_id.clone(),
-        day("2024-01-01"),
+        entered("2024-01-01"),
         from_surface(micro(100)),
         micro(50),
         micro(1),
@@ -440,7 +440,7 @@ async fn int_021_record_interest_quantity_mode_credits_units() {
         .record_interest(
             &account.id,
             asset_id.clone(),
-            day("2024-12-31"),
+            entered("2024-12-31"),
             None,
             Some(from_surface(micro(5))),
             None,
@@ -483,7 +483,7 @@ async fn int_021_record_interest_rejects_both_and_neither() {
         .record_interest(
             &account.id,
             asset_id.clone(),
-            day("2024-12-31"),
+            entered("2024-12-31"),
             Some(1_000_000),
             Some(from_surface(micro(5))),
             None,
@@ -499,7 +499,7 @@ async fn int_021_record_interest_rejects_both_and_neither() {
         .record_interest(
             &account.id,
             asset_id.clone(),
-            day("2024-12-31"),
+            entered("2024-12-31"),
             None,
             None,
             None,
@@ -541,14 +541,14 @@ async fn int_023_record_interest_credits_cash_line() {
     .execute(&pool)
     .await
     .expect("seed cash asset");
-    svc.record_deposit(&account.id, day("2024-01-01"), micro(1_000), None)
+    svc.record_deposit(&account.id, entered("2024-01-01"), micro(1_000), None)
         .await
         .unwrap();
 
     svc.record_interest(
         &account.id,
         "system-cash-eur".to_string(),
-        day("2024-06-15"),
+        entered("2024-06-15"),
         None,
         Some(micro(50)),
         None,
