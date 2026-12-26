@@ -505,6 +505,8 @@
     "transaction_asset": "Actif",
     "transaction_quantity": "Quantité",
     "transaction_amount": "Montant",
+    "transaction_received": "Montant reçu",
+    "transaction_credited": "Crédité sur le compte",
     "removal_becomes": "Ce qu'elle deviendrait",
     "removal_becomes_removed": "Supprimée. Les positions et les liquidités du compte sont recalculées à partir des transactions restantes.",
     "removal_covers": "Votre réponse ne vaut que pour cette transaction. L'agent IA redemande pour toute autre.",

@@ -505,6 +505,8 @@
     "transaction_asset": "Anlage",
     "transaction_quantity": "Menge",
     "transaction_amount": "Betrag",
+    "transaction_received": "Erhaltener Betrag",
+    "transaction_credited": "Dem Konto gutgeschrieben",
     "removal_becomes": "Was daraus würde",
     "removal_becomes_removed": "Entfernt. Die Positionen und die Liquidität des Kontos werden aus den verbleibenden Transaktionen neu berechnet.",
     "removal_covers": "Ihre Antwort gilt nur für diese Transaktion. Der KI-Agent fragt für jede andere erneut.",

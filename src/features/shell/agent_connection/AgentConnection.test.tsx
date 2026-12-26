@@ -88,6 +88,7 @@ const removal = (overrides = {}) => ({
     asset_name: "Amundi MSCI World",
     asset_reference: "CW8",
     quantity: "118",
+    received_currency: null,
     amount: 31_204_000_000,
     unit_price: 264_440_000,
     fees: 0,
@@ -487,6 +488,61 @@ describe("AgentConnectionMount", () => {
     expect(dialog).toHaveTextContent("transaction.type_split");
     expect(within(dialog).getByText("2")).toBeInTheDocument();
     expect(within(dialog).getByText(/^0[.,]00 EUR$/)).toBeInTheDocument();
+  });
+
+  // AGT-083 — a dividend or a return of capital shows the amount received in its currency,
+  // with every decimal it carries, and what the account was credited when the two differ.
+  it.each(["Dividend", "ReturnOfCapital"])("shows the amount received of a %s", (kind) => {
+    const abroad = {
+      ...removal().transaction,
+      kind,
+      quantity: "50.125",
+      received_currency: "USD",
+      amount: 46_110_000,
+    };
+    hook.mockReturnValue(state({ removal: removal({ transaction: abroad }) }));
+    const { rerender } = render(<AgentConnectionMount />);
+    const labels = () =>
+      [...screen.getByRole("dialog").querySelectorAll("dt")].map((dt) => dt.textContent);
+    const value = (label: string) => screen.getByText(label).nextElementSibling;
+
+    expect(value("agent.transaction_received")).toHaveTextContent(/^50[.,]125 USD$/);
+    expect(value("agent.transaction_credited")).toHaveTextContent(/^46[.,]11 EUR$/);
+    expect(labels()).not.toContain("agent.transaction_quantity");
+    expect(labels()).not.toContain("agent.transaction_amount");
+
+    const converted = { ...abroad, quantity: "50", received_currency: "EUR", amount: 50_000_000 };
+    hook.mockReturnValue(state({ removal: removal({ transaction: converted }) }));
+    rerender(<AgentConnectionMount />);
+    expect(value("agent.transaction_received")).toHaveTextContent(/^50[.,]00 EUR$/);
+    expect(labels()).not.toContain("agent.transaction_credited");
+  });
+
+  // AGT-083 / AGT-089 — a change shows what the account was credited on both sides when the
+  // currencies differ on either.
+  it("shows both credits when a change brings the amount to the account's currency", () => {
+    const asItIs = {
+      ...removal().transaction,
+      kind: "ReturnOfCapital",
+      quantity: "45",
+      received_currency: "USD",
+      amount: 41_400_000,
+    };
+    const becomes = { ...asItIs, received_currency: "EUR", amount: 45_000_000 };
+    const change = {
+      ...removal({ transaction: asItIs }),
+      id: 14,
+      becomes,
+      moved: ["quantity", "amount"],
+    };
+    hook.mockReturnValue(state({ change }));
+    render(<AgentConnectionMount />);
+
+    const cell = (id: string) => document.getElementById(`agent-change-${id}`);
+    expect(cell("was-quantity")).toHaveTextContent(/^45[.,]00 USD$/);
+    expect(cell("becomes-quantity")).toHaveTextContent(/^45[.,]00 EUR$/);
+    expect(cell("was-amount")).toHaveTextContent(/^41[.,]40 EUR$/);
+    expect(cell("becomes-amount")).toHaveTextContent(/^45[.,]00 EUR$/);
   });
 
   // AGT-092 — an agent asks to replace four transactions with a transfer: the four struck

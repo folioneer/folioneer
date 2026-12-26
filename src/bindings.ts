@@ -8049,6 +8049,11 @@ asset_reference: string | null;
  */
 quantity: string; 
 /**
+ * The currency a dividend's or a return of capital's quantity, an amount received, is in
+ * (AGT-081); `None` for every other type.
+ */
+received_currency: string | null; 
+/**
  * Its amount in the account's currency, in micro-units.
  */
 amount: number; 

@@ -114,6 +114,9 @@ pub(super) fn shown(typed: &TypedTransaction, transaction: &Transaction) -> Tran
     let (asset_name, asset_reference) = typed.asset.as_ref().map_or((None, None), |asset| {
         (Some(asset.name.clone()), Some(asset.reference.clone()))
     });
+    let asset_currency = typed.asset.as_ref().map(|asset| asset.currency.as_str());
+    let received_currency =
+        transaction.amount_received_in(&typed.currency, asset_currency.unwrap_or(&typed.currency));
     TransactionShown {
         id: transaction.id.clone(),
         date: transaction.date,
@@ -123,6 +126,7 @@ pub(super) fn shown(typed: &TypedTransaction, transaction: &Transaction) -> Tran
         asset_name,
         asset_reference,
         quantity: transaction.shown_quantity(),
+        received_currency,
         amount: transaction.total_amount,
         unit_price: transaction.unit_price,
         fees: transaction.fees,
@@ -130,3 +134,7 @@ pub(super) fn shown(typed: &TypedTransaction, transaction: &Transaction) -> Tran
         note: transaction.note.clone(),
     }
 }
+
+#[cfg(test)]
+#[path = "owner_requests_tests.rs"]
+mod tests;

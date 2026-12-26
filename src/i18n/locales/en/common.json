@@ -505,6 +505,8 @@
     "transaction_asset": "Asset",
     "transaction_quantity": "Quantity",
     "transaction_amount": "Amount",
+    "transaction_received": "Amount received",
+    "transaction_credited": "Credited to the account",
     "removal_becomes": "What would become of it",
     "removal_becomes_removed": "Removed. The account's holdings and cash are recomputed from the transactions that remain.",
     "removal_covers": "Your answer covers this transaction only. The AI agent asks again for any other.",

@@ -307,7 +307,8 @@ No E2E screenshot yet: the profile switcher in the header and the profiles overv
 No E2E screenshot yet: an AI agent's connection, its session and its request dialogs.
 
 - Mocks: #770 `770/` (the profile chosen at approval), #513 `513/` (a replacement
-  request), #386 `386/` (connection, session), #1225 `1225/` (an archiving request).
+  request), #386 `386/` (connection, session), #1225 `1225/` (an archiving request),
+  #1443 `1443/` (the amount a dividend or a return of capital brought, in a request).
 - Rules: AGT-022, AGT-023, AGT-033, AGT-034, AGT-036, AGT-039, AGT-044, AGT-045,
   AGT-054, AGT-083, AGT-084, AGT-089, AGT-092, AGT-111.
 

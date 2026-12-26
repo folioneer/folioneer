@@ -132,6 +132,17 @@ export function microToFormatted(micros: number, decimals = 3): string {
 }
 
 /**
+ * An amount as a locale-aware display string, with every decimal it carries and at least two.
+ * e.g. 45_000_000 → "45.00", 50_125_000 → "50.125"
+ */
+export function microToFormattedAmount(micros: number): string {
+  return new Intl.NumberFormat(_displayLocale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  }).format(micros / MICRO);
+}
+
+/**
  * Locale-aware trimmed multiplier for a micro-scaled factor (SPL-060):
  * 20_000_000 → "20", 1_500_000 → "1.5" (en) / "1,5" (fr), 100_000 → "0.1".
  */

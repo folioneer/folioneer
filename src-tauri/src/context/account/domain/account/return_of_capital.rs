@@ -1,8 +1,9 @@
 //! A return of capital in an account: applied, corrected, held on its date or before it, and
 //! what the replay gives at its place (ROC).
 
-use super::super::return_of_capital::{LoweredLot, ReturnOfCapitalFigures, ReturnOfCapitalTerms};
-use super::super::share_exchange::RATE_OF_ONE;
+use super::super::return_of_capital::{
+    currency_received_in, LoweredLot, ReturnOfCapitalFigures, ReturnOfCapitalTerms,
+};
 use super::*;
 use crate::shared::domain::quantity::non_cash_quantity_text;
 use std::collections::HashMap;
@@ -86,11 +87,7 @@ impl Account {
     /// ROC-010 — the currency a total received at `exchange_rate` is in: the account's at a
     /// rate of exactly one, the asset's otherwise.
     fn received_currency(&self, exchange_rate: i64, asset_currency: &str) -> String {
-        if exchange_rate == RATE_OF_ONE {
-            self.currency.clone()
-        } else {
-            asset_currency.to_string()
-        }
+        currency_received_in(exchange_rate, &self.currency, asset_currency).to_string()
     }
 
     /// ROC-011 / ROC-031 — no return of capital of `asset_id` is dated before the account
