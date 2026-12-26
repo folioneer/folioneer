@@ -53,7 +53,8 @@ pub struct PerformancePeriod {
     /// Performance vs the preceding period of the same granularity (PRF-033).
     /// None when no preceding period exists (PRF-042).
     pub period_over_period: Option<PerformanceMetric>,
-    /// Performance from the start of the calendar year to this period end (PRF-034).
+    /// Performance from the start of the calendar year, or from the first transaction in the
+    /// first year, to this period end (PRF-034).
     /// None for year rows (PRF-037) or when the year-start baseline is absent (PRF-034).
     pub year_to_date: Option<PerformanceMetric>,
     /// Performance from inception to this period end, vs net invested (PRF-035).

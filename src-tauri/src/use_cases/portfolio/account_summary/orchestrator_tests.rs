@@ -829,7 +829,7 @@ async fn unpriced_holding_account_has_none_total_unrealized_pnl() {
 // baseline 0 for the YTD computation, so the denominator is the weighted
 // deposit rather than 0.
 //
-// Setup: deposit 1000 EUR on Jan 1 of the current year.
+// Setup: deposit 1000 EUR on 1 January, the list read in March.
 // YTD start baseline = 0 (prior Dec 31 of a year before any data = 0).
 // net_flow in the year = 1000 EUR; end_value = 1000 EUR (cash at face).
 // gain = 1000 − 0 − 1000 = 0. weighted flow = 1000 × full-year fraction > 0.
@@ -848,22 +848,20 @@ async fn first_calendar_year_account_has_present_ytd_performance_pct() {
         .await
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    // Deposit on Jan 1 of the current year
-    let current_year = chrono::Local::now().date_naive().year();
-    let deposit_date = format!("{current_year}-01-01");
     account_svc
-        .record_deposit(&account.id, entered(&deposit_date), 1_000_000_000, None)
+        .record_deposit(&account.id, entered("2026-01-01"), 1_000_000_000, None)
         .await
         .unwrap();
 
     let uc =
         AccountSummaryUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
-    let summaries = uc.get_account_summaries().await.unwrap().summaries;
+    let in_march = chrono::NaiveDate::from_ymd_opt(2026, 3, 2).expect("a date");
+    let summaries = crate::core::today::reading_at(in_march, uc.get_account_summaries())
+        .await
+        .unwrap()
+        .summaries;
     assert_eq!(summaries.len(), 1);
-    assert!(
-        summaries[0].ytd_performance_pct.is_some(),
-        "first-calendar-year account must have ytd_performance_pct present (not None); got None"
-    );
+    assert_eq!(summaries[0].ytd_performance_pct, Some(0));
 }
 
 // ACC-024 — an account with a prior-year baseline and a deposit this year has

@@ -54,10 +54,10 @@ pub struct AccountSummary {
     /// qualifies (no price, or a foreign holding with no usable rate).
     pub total_unrealized_pnl: Option<i64>,
     /// Year-to-date performance for the current calendar year as micro-percent
-    /// (ACC-024, ADR-001): the Simple-Dietz return over `[Jan 1, today]` (PRF-034).
-    /// `None` when the account has no transactions or the Dietz denominator is
-    /// not positive (PRF-032). A first-calendar-year account uses a year-start
-    /// baseline of 0 and is present.
+    /// (ACC-024, ADR-001): the Simple-Dietz return from 1 January, or from the first
+    /// transaction in the account's first year, to today (PRF-034). `None` when the account
+    /// has no transactions or the Dietz denominator is not positive (PRF-032), as on the
+    /// first transaction's day.
     pub ytd_performance_pct: Option<i64>,
     /// MKT-206 — how many of the account's active holdings have an outdated price (MKT-205).
     pub outdated_price_count: i64,

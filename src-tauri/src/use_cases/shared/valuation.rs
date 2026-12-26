@@ -180,7 +180,8 @@ pub(crate) fn opening_balance_flow_value(
 }
 
 /// ACC-024 — current calendar-year YTD performance percentage (PRF-034) for the
-/// span `[Jan 1 of the current year, today]`, in micro-percent. Composes the same
+/// span from Jan 1 of the current year, or from the first transaction in the account's first
+/// year, to today, in micro-percent. Composes the same
 /// Simple-Dietz machinery that `build_monthly` uses for the current-month row, so
 /// `AccountSummary.ytd_performance_pct` agrees with the `AccountPerformance`
 /// latest-month `year_to_date.pct`.
@@ -196,12 +197,9 @@ pub(crate) async fn compute_current_ytd_pct(
     today: NaiveDate,
 ) -> StdResult<Option<i64>, AccountError> {
     // PRF-043 — no transactions means no data span and no YTD period.
-    if !transactions
-        .iter()
-        .any(|t| parse_date(&iso_text(t.date)).is_some())
-    {
+    let Some(earliest_date) = transactions.iter().map(|t| to_chrono(t.date)).min() else {
         return Ok(None);
-    }
+    };
 
     let priced_assets = load_priced_assets(asset_service, transactions).await?;
     // The current-year YTD valuation values the prior 31 December (year-start
@@ -238,7 +236,7 @@ pub(crate) async fn compute_current_ytd_pct(
         account_currency,
         year_start_baseline,
         end_value,
-        first_day_of_year(today.year()),
+        year_to_date_start(today.year(), earliest_date),
         today,
     );
     Ok(metric.pct)
@@ -258,7 +256,7 @@ pub(crate) struct YearPeriod {
 }
 
 /// One monthly valuation period (PRF-040, PRF-041). The current month clamps its
-/// end to `today`; `year_start` opens the calendar year and `year_start_baseline`
+/// end to `today`; `year_start` opens the year-to-date span and `year_start_baseline`
 /// is the prior 31 December the YTD metric values against (PRF-034).
 pub(crate) struct MonthPeriod {
     pub(crate) year: i32,
@@ -303,11 +301,17 @@ pub(crate) fn month_periods(earliest_date: NaiveDate, today: NaiveDate) -> Vec<M
                 month,
                 period_start: first_day_of_month(year, month),
                 period_end: last_day.min(today),
-                year_start: first_day_of_year(year),
+                year_start: year_to_date_start(year, earliest_date),
                 year_start_baseline: last_day_of_year(year - 1),
             }
         })
         .collect()
+}
+
+/// PRF-034 — the year-to-date span of `year` starts on its 1 January, or on the first
+/// transaction's day in the first year.
+fn year_to_date_start(year: i32, earliest_date: NaiveDate) -> NaiveDate {
+    first_day_of_year(year).max(earliest_date)
 }
 
 fn first_day_of_year(year: i32) -> NaiveDate {
