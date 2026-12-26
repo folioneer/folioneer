@@ -6,6 +6,7 @@ import { isArchivedAccount } from "@/lib/accountChoices";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
+import { AssetScopeSelect } from "../shared/AssetScopeSelect";
 import { LifetimeUnavailableNote } from "../shared/LifetimeUnavailableNote";
 import { AccountValueChart } from "../value_chart/AccountValueChart";
 import { AccountPerformanceTable } from "./AccountPerformanceTable";
@@ -171,29 +172,13 @@ export function AccountPerformancePage() {
                   </div>
                 )}
 
-                {/* PRF-080 / PRF-082 — asset scope selector; "All assets" = whole account. */}
-                <div>
-                  <label htmlFor="account-performance-asset-selector" className="sr-only">
-                    {t("account_performance.asset_selector_label")}
-                  </label>
-                  <select
-                    id="account-performance-asset-selector"
-                    data-testid="account-performance-asset-selector"
-                    className="rounded-lg bg-m3-surface-container-high px-3 py-1.5 text-sm text-m3-on-surface"
-                    value={view.selectedAssetId ?? ""}
-                    aria-label={t("account_performance.asset_selector_label")}
-                    onChange={(event) =>
-                      view.setSelectedAssetId(event.target.value === "" ? null : event.target.value)
-                    }
-                  >
-                    <option value="">{t("account_performance.asset_selector_all")}</option>
-                    {view.assetOptions.map((option) => (
-                      <option key={option.assetId} value={option.assetId}>
-                        {option.assetName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <AssetScopeSelect
+                  id="account-performance-asset-selector"
+                  options={view.assetOptions}
+                  closedOptions={view.closedAssetOptions}
+                  value={view.selectedAssetId}
+                  onChange={view.setSelectedAssetId}
+                />
               </div>
 
               {/* Account value over time — fed by the same active-view series as the table. */}

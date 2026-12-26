@@ -253,6 +253,40 @@ describe("useGlobalPerformance", () => {
     expect(gateway.globalPerformanceGateway.getAccountHoldings).toHaveBeenCalledWith("account-1");
   });
 
+  // PRF-081 — the assets the scoped account sold are offered too, and named once chosen; all
+  // accounts together have the catalog alone.
+  it("offers the scoped account's closed positions", async () => {
+    vi.mocked(gateway.globalPerformanceGateway.getAccountHoldings).mockResolvedValue({
+      status: "ok",
+      data: {
+        ...makeDetailsResponse(),
+        closed_holdings: [
+          {
+            asset_id: "ardent",
+            asset_name: "Ardent",
+            asset_reference: "ARDENT",
+            realized_pnl: 0,
+            dividends_received: 0,
+            last_sold_date: "2016-06-01",
+          },
+        ],
+      },
+    });
+    const { result } = renderHook(() => useGlobalPerformance());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.closedAssetOptions).toEqual([]);
+
+    act(() => result.current.setSelectedAccountId("account-1"));
+    await waitFor(() =>
+      expect(result.current.closedAssetOptions).toEqual([
+        { assetId: "ardent", assetName: "Ardent" },
+      ]),
+    );
+    act(() => result.current.setSelectedAssetId("ardent"));
+
+    await waitFor(() => expect(result.current.scopeLabel).toBe("Broker One — Ardent"));
+  });
+
   // GPF-010 — selecting an asset re-fetches with both scope ids
   it("re-fetches with account and asset ids when both scopes are selected (GPF-010)", async () => {
     const { result } = renderHook(() => useGlobalPerformance());
