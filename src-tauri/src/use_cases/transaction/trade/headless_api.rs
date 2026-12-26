@@ -1,4 +1,4 @@
-//! The trade use case for a text surface, the AI agent and the command line (CLI-011, CLI-012,
+//! The trade use case for the AI agent and the command line (CLI-011, CLI-012,
 //! AGT-044, AGT-072): what `api.rs` is to the window, with the account and the asset by their
 //! names.
 
@@ -259,5 +259,5 @@ fn refusal_from_open(error: &OpenHoldingError) -> Refusal {
 }
 
 #[cfg(test)]
-#[path = "text_api_tests.rs"]
+#[path = "headless_api_tests.rs"]
 mod tests;

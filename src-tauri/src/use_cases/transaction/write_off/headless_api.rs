@@ -1,4 +1,4 @@
-//! The write-off use case for a text surface, the AI agent (AGT-065, AGT-072): what `api.rs` is
+//! The write-off use case for the AI agent (AGT-065, AGT-072): what `api.rs` is
 //! to the window, with the account and the asset by their names.
 
 use jiff::civil::Date;

@@ -1,4 +1,4 @@
-//! The return of capital's use case for a text surface, the AI agent (AGT-065I, AGT-072): what
+//! The return of capital's use case for the AI agent (AGT-065I, AGT-072): what
 //! `api.rs` is to the window, with the account and the asset by their names.
 
 use jiff::civil::Date;
@@ -86,7 +86,7 @@ pub async fn preview_named_return_of_capital(
         .await?)
 }
 
-/// A return of capital's rejection keeps its code; the sentence is the text surface's.
+/// A return of capital's rejection keeps its code; the sentence is the headless surface's.
 fn refusal_from_return_of_capital(error: &ReturnOfCapitalError) -> Refusal {
     match error {
         ReturnOfCapitalError::Account(error) => refusal_from_account(error),
@@ -103,5 +103,5 @@ fn refusal_from_return_of_capital(error: &ReturnOfCapitalError) -> Refusal {
 }
 
 #[cfg(test)]
-#[path = "text_api_tests.rs"]
+#[path = "headless_api_tests.rs"]
 mod tests;

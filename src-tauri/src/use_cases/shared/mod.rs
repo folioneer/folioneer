@@ -7,7 +7,7 @@
 
 /// The AI agents a restore or another profile disconnects (BAK-027, AGT-100D).
 pub mod agents_connected;
-/// What a text surface asks by name, turned into what a use case takes (CLI-011).
+/// What the agent and the command line ask by name, turned into what a use case takes (CLI-011).
 pub mod by_name;
 /// The cross-account performance aggregation in the reference currency (GPF-012–041), read by
 /// `global_performance` and `profile_overview`.

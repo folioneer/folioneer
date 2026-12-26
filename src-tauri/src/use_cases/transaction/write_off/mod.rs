@@ -5,13 +5,13 @@
 mod api;
 /// Use-case-owned typed errors (composite + application leaf).
 mod error;
+/// The free functions the agent calls (AGT-065, AGT-072).
+mod headless_api;
 /// Cross-BC orchestrator.
 mod orchestrator;
-/// The free functions the agent calls (AGT-065, AGT-072).
-mod text_api;
 
 #[cfg(feature = "app")]
 pub use api::*;
 pub use error::{WriteOffError, WriteOffTask};
+pub use headless_api::{preview_named_write_off, record_named_write_off, WriteOff};
 pub use orchestrator::WriteOffUseCase;
-pub use text_api::{preview_named_write_off, record_named_write_off, WriteOff};
