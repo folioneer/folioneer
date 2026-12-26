@@ -85,8 +85,8 @@ jobs:
           fetch-depth: 0
       - name: Validate every commit since the last release
         run: |
-          # No release yet: the whole history.
-          base=$(git describe --tags --abbrev=0 HEAD 2>/dev/null) || base=$(git rev-list --max-parents=0 HEAD)
+          # A release's tag, not a batch's. No release yet: the whole history.
+          base=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null) || base=$(git rev-list --max-parents=0 HEAD)
           bash scripts/commit-check.sh "$base..HEAD"
 
   # phileggel/tauri-ci's Frontend, Backend and E2E, through the ci-* recipes of the justfile,
