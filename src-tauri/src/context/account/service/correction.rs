@@ -152,6 +152,21 @@ impl AccountService {
         self.emit_transaction_updated();
         Ok(())
     }
+
+    /// AGT-080 — whether `cancel_transaction` would remove `tx_id`, a part of no transfer and
+    /// of no share exchange: refused as it refuses, nothing written.
+    pub async fn check_cancellation(
+        &self,
+        account_id: &str,
+        tx_id: &str,
+    ) -> Result<(), AccountError> {
+        let mut account = self.loaded_to_write(account_id).await?;
+        account
+            .cancel_transaction(tx_id)
+            .map_err(to_holding_tx_error)?;
+        follow_and_check(&*self.account_repo, &mut [&mut account]).await?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
