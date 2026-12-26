@@ -11,7 +11,7 @@ import {
   microToFieldDecimal,
   microToFormattedPrice,
 } from "@/lib/microUnits";
-import { warnWhenRefused } from "@/lib/warnWhenRefused";
+import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
@@ -233,9 +233,9 @@ export function useSplitTransaction({
         // on and the price is positive (best-effort, like MKT-055).
         const price = decimalToNumber(priceInput);
         if (!editMode && recordPrice && Number.isFinite(price) && price > 0) {
-          warnWhenRefused(
+          whenRefused(
             accountDetailsGateway.recordAssetPrice(target.assetId, formData.date, price),
-            "Failed to record post-split asset price",
+            (error) => logger.warn("Failed to record post-split asset price", { error }),
           );
         }
 

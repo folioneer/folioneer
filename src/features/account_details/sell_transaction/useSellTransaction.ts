@@ -7,6 +7,7 @@ import type {
 import { useTransactions } from "@/features/transactions/useTransactions";
 import { getAutoRecordPrice } from "@/lib/autoRecordPriceStorage";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
+import { logger } from "@/lib/logger";
 import {
   formatQuantity,
   isPositiveQuantity,
@@ -14,7 +15,7 @@ import {
   microToFieldDecimal,
   microToFormatted,
 } from "@/lib/microUnits";
-import { warnWhenRefused } from "@/lib/warnWhenRefused";
+import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
@@ -187,13 +188,13 @@ export function useSellTransaction({
 
         // MKT-055/061 — record price separately when auto-record is on and price is non-zero (best-effort)
         if (recordPrice && preview.unit_price > 0) {
-          warnWhenRefused(
+          whenRefused(
             accountDetailsGateway.recordAssetPrice(
               formData.assetId,
               formData.date,
               parseFloat(microToExactDecimal(preview.unit_price)),
             ),
-            "Failed to record asset price after sell",
+            (error) => logger.warn("Failed to record asset price after sell", { error }),
           );
         }
 

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Transaction } from "@/bindings";
+import { logger } from "@/lib/logger";
 import {
   decimalToMicro,
   decimalToQuantity,
@@ -9,7 +10,7 @@ import {
   microToFormatted,
   quantityToFieldDecimal,
 } from "@/lib/microUnits";
-import { warnWhenRefused } from "@/lib/warnWhenRefused";
+import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
@@ -209,13 +210,13 @@ export function useEditTransactionModal({
       // MKT-055/061 — record price separately when opt-in is on and price is non-zero (best-effort)
       const recordedPrice = preview?.unit_price ?? entered.priceMicro;
       if (recordPrice && recordedPrice > 0) {
-        warnWhenRefused(
+        whenRefused(
           transactionGateway.recordAssetPrice(
             transaction.asset_id,
             formData.date,
             parseFloat(microToExactDecimal(recordedPrice)),
           ),
-          "Failed to record asset price after correction",
+          (error) => logger.warn("Failed to record asset price after correction", { error }),
         );
       }
 
