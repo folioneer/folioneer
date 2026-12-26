@@ -2140,6 +2140,11 @@ export type AccountError =
  */
 { code: "DividendBeforeHolding" } | 
 /**
+ * FSD-011 / FSD-040 — free shares are dated where nothing of their asset was held just
+ * before them.
+ */
+{ code: "FreeSharesNotHeld" } | 
+/**
  * ROC-011 / ROC-031 — a return of capital is dated, or would be left dated, before the
  * account first held its asset.
  */

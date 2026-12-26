@@ -405,8 +405,8 @@ impl SplitUseCase {
         asset_id: &str,
     ) -> Result<(), FreeSharesError> {
         self.account_service.ensure_not_archived(account_id).await?;
-        // FSD-011 — free shares need the asset held today (`None`); only a dividend is
-        // judged on its own date (DIV-011).
+        // FSD-011 — held today (`None`); that it was held just before the free shares' date is
+        // the account's to judge.
         ensure_held_asset(
             &self.account_service,
             &*self.asset_service,

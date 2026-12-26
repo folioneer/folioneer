@@ -1541,6 +1541,7 @@
     "Oversell": "Sell quantity ({{requested}}) exceeds the units available ({{available}}) in the holding.",
     "CascadingOversell": "Editing this transaction would leave a later transaction without enough units.",
     "DividendBeforeHolding": "A dividend would be dated before its asset was first held.",
+    "FreeSharesNotHeld": "This asset was not held in this account just before that date.",
     "ReturnOfCapitalBeforeHolding": "A return of capital would be dated before its asset was first held.",
     "InvalidDate": "Invalid date format — expected YYYY-MM-DD.",
     "DateTooOld": "Transaction date cannot be before 1900-01-01.",

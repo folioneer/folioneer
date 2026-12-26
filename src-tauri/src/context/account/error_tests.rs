@@ -79,6 +79,10 @@ fn each_variant_emits_a_code() {
         json!({ "code": "DividendBeforeHolding" })
     );
     assert_eq!(
+        to_value(AccountError::FreeSharesNotHeld).unwrap(),
+        json!({ "code": "FreeSharesNotHeld" })
+    );
+    assert_eq!(
         to_value(AccountError::TransferRateMissing {
             from_currency: "EUR".into(),
             to_currency: "USD".into()

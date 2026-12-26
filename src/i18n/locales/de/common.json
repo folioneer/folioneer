@@ -1541,6 +1541,7 @@
     "Oversell": "Die Verkaufsmenge ({{requested}}) übersteigt die in der Position verfügbaren Stücke ({{available}}).",
     "CascadingOversell": "Diese Transaktion zu bearbeiten, ließe eine spätere Transaktion ohne genügend Stücke.",
     "DividendBeforeHolding": "Eine Dividende läge dann vor dem ersten Halten ihrer Anlage.",
+    "FreeSharesNotHeld": "Diese Anlage wurde unmittelbar vor diesem Datum nicht in diesem Konto gehalten.",
     "ReturnOfCapitalBeforeHolding": "Eine Kapitalrückzahlung läge dann vor dem ersten Halten ihrer Anlage.",
     "InvalidDate": "Ungültiges Datumsformat — erwartet JJJJ-MM-TT.",
     "DateTooOld": "Das Transaktionsdatum darf nicht vor dem 01.01.1900 liegen.",

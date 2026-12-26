@@ -64,6 +64,7 @@ describe("freeSharesErrorToI18n", () => {
     "AccountNotFound",
     "AssetNotFound",
     "AssetNotHeld",
+    "FreeSharesNotHeld",
     "FreeSharesOnCashAsset",
     "QuantityNotPositive",
     "QuantityOutOfRange",
