@@ -102,6 +102,8 @@ pub(super) fn build_yearly(
             // PRF-037 — year_to_date is omitted on year rows.
             year_to_date: None,
             since_inception,
+            // PRF-088 — said once every row is known.
+            since_inception_explained: false,
             annualized_yield,
         });
         previous_end_value = end_value;
@@ -222,6 +224,8 @@ pub(super) fn build_monthly(
             period_over_period,
             year_to_date,
             since_inception,
+            // PRF-088 — said once every row is known.
+            since_inception_explained: false,
             // Annualized yield is a year-row concept only.
             annualized_yield: None,
         });

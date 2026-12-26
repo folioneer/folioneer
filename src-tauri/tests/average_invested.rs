@@ -1,5 +1,6 @@
 //! The percentage of one asset's position, read on what was really invested in it (PRF-083A to
-//! PRF-083E): a line of the account's details, and its performance year by year.
+//! PRF-083E): a line of the account's details, and its performance year by year. Then why a
+//! percentage is absent (PRF-087, PRF-089).
 //!
 //! Exercises the full stack through the container the application is wired with, over real
 //! in-memory SQLite. The portfolio is invented data.
@@ -10,10 +11,11 @@ mod day;
 use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
-use chrono::{Duration, Local};
+use chrono::{Duration, Local, NaiveDate};
 use day::day;
 use folioneer_lib::context::account::AccountError;
 use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
+use folioneer_lib::core::today::reading_at;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
 use folioneer_lib::use_cases::performance::account_performance::AccountPerformanceUseCase;
@@ -22,12 +24,17 @@ use folioneer_lib::use_cases::portfolio::account_details::{
     AccountDetailsUseCase, HoldingPeriodPerformance,
 };
 use folioneer_lib::use_cases::shared::performance::{
-    AccountPerformanceResponse, PerformancePeriod,
+    AccountPerformanceResponse, LifetimeUnavailable, PerformancePeriod,
 };
 use folioneer_lib::use_cases::shared::valuation::PerformanceMetric;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 
 const EURO: i64 = 1_000_000;
+
+/// The today a read is made on.
+fn date(text: &str) -> NaiveDate {
+    text.parse().expect("a date written YYYY-MM-DD")
+}
 
 struct Ctx {
     services: AppContainer,
@@ -100,12 +107,17 @@ impl Ctx {
 
     /// Ardent's performance across every account.
     async fn whole_portfolio(&self) -> AccountPerformanceResponse {
+        self.across_accounts(Some(&self.ardent)).await
+    }
+
+    /// The performance of every account together, or of one `asset` in them.
+    async fn across_accounts(&self, asset: Option<&str>) -> AccountPerformanceResponse {
         GlobalPerformanceUseCase::new(
             Arc::clone(&self.services.account_service),
             Arc::clone(&self.services.asset_service) as _,
             Arc::clone(&self.services.currency_service),
         )
-        .get_global_performance(None, Some(&self.ardent))
+        .get_global_performance(None, asset)
         .await
         .expect("performance")
     }
@@ -416,4 +428,96 @@ async fn gpf_031_a_split_in_one_account_reads_as_the_account_does() {
         assert_eq!(shown(&whole.since_inception), (1_100, Some(percent)));
         assert_eq!(shown(&whole.since_inception), shown(&alone.since_inception));
     }
+}
+
+// PRF-S9 / PRF-089 — an account opened today has no percentage yet, and no cause is named for
+// it, in the account as in the whole portfolio.
+#[tokio::test]
+async fn prf_s9_an_account_opened_today_has_no_percentage_and_no_cause() {
+    let ctx = Ctx::new().await;
+    let broker = ctx.account("Broker", "2026-08-14", 1_000).await;
+
+    for read in [
+        reading_at(date("2026-08-14"), ctx.performance(&broker, None)).await,
+        reading_at(date("2026-08-14"), ctx.across_accounts(None)).await,
+    ] {
+        assert_eq!(read.lifetime_unavailable, None);
+        assert_eq!((read.yearly.len(), read.monthly.len()), (1, 1));
+        for row in read.yearly.iter().chain(&read.monthly) {
+            assert_eq!(shown(&row.since_inception), (0, None));
+            assert!(!row.since_inception_explained);
+        }
+    }
+}
+
+// PRF-S11 / PRF-089 — the month whose last day is the first deposit's has no percentage and no
+// cause; the month after has its percentage.
+#[tokio::test]
+async fn prf_s11_a_first_deposit_on_the_last_day_of_a_month_has_no_cause() {
+    let ctx = Ctx::new().await;
+    let broker = ctx.account("Broker", "2026-07-31", 1_000).await;
+
+    let read = reading_at(date("2026-08-14"), ctx.performance(&broker, None)).await;
+
+    assert_eq!(read.lifetime_unavailable, None);
+    let months: Vec<_> = read
+        .monthly
+        .iter()
+        .map(|row| (shown(&row.since_inception).1, row.since_inception_explained))
+        .collect();
+    assert_eq!(months, [(Some(0), false), (None, false)]);
+}
+
+// PRF-089 / PRF-083E — an asset bought and sold on its first day counts that day: it has its
+// percentage that day and later, and no cause is named, in the account as across accounts.
+#[tokio::test]
+async fn prf_089_an_asset_in_and_out_on_its_first_day_has_its_percentage() {
+    let ctx = Ctx::new().await;
+    let broker = ctx.account("Broker", "2026-07-01", 1_000).await;
+    ctx.buy(&broker, "2026-08-14", 1_000 * EURO, 1_000 * EURO)
+        .await;
+    ctx.sell(&broker, "2026-08-14", 1_000 * EURO, 900 * EURO)
+        .await;
+
+    for today in ["2026-08-14", "2026-09-20"] {
+        for read in [
+            reading_at(date(today), ctx.performance(&broker, Some(&ctx.ardent))).await,
+            reading_at(date(today), ctx.whole_portfolio()).await,
+        ] {
+            assert_eq!(read.lifetime_unavailable, None, "read on {today}");
+            for row in read.yearly.iter().chain(&read.monthly) {
+                assert_eq!(shown(&row.since_inception), (-10_000, Some(-1_000)));
+            }
+        }
+    }
+}
+
+// PRF-S12 / PRF-087 — more taken out than paid in, all time counted: the cause is still named.
+#[tokio::test]
+async fn prf_s12_more_taken_out_than_paid_in_names_its_cause() {
+    let ctx = Ctx::new().await;
+    let broker = ctx.account("Broker", "2025-03-01", 1_000).await;
+    ctx.buy(&broker, "2025-03-01", 1_000 * EURO, 1_000 * EURO)
+        .await;
+    ctx.sell(&broker, "2025-03-02", 1_000 * EURO, 3_000 * EURO)
+        .await;
+    ctx.cash()
+        .record_withdrawal(
+            &broker,
+            EntryDate::on_the_day(day("2025-03-02")),
+            3_000 * EURO,
+            None,
+        )
+        .await
+        .expect("withdrawal");
+
+    let read = ctx.performance(&broker, None).await;
+
+    assert_eq!(
+        read.lifetime_unavailable,
+        Some(LifetimeUnavailable::NoInvestedCapital)
+    );
+    let row = year(&read, 2025);
+    assert_eq!(shown(&row.since_inception).1, None);
+    assert!(row.since_inception_explained);
 }

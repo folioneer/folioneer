@@ -150,8 +150,9 @@ impl<'a> PositionDays<'a> {
         period_end: NaiveDate,
     ) -> Option<Invested> {
         let mut invested = start_value as i128;
-        // A span of one day: the value at its start.
-        if period_end <= period_start {
+        // A span of one day: the value at its start, else what came in and out that day
+        // (PRF-083E), read below.
+        if period_end <= period_start && invested > 0 {
             return positive(invested, 1);
         }
         let at_start = self.days.iter().rfind(|day| day.date < period_start);

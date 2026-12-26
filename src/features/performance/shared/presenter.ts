@@ -127,8 +127,6 @@ export interface MetricCellViewModel {
   gainFormatted: string;
   pctFormatted: string;
   colorClass: string;
-  /** PRF-088 — the percentage is absent because the Dietz denominator is not positive. */
-  pctSuppressed: boolean;
   /** PRF-042 / PRF-083 — the whole metric is absent (a first period, or a scoped window not held at its start). */
   absent: boolean;
 }
@@ -138,7 +136,6 @@ function toMetricCell(metric: PerformanceMetric | null): MetricCellViewModel {
     gainFormatted: formatMetricGain(metric),
     pctFormatted: formatMetricPct(metric),
     colorClass: gainColorClass(metric),
-    pctSuppressed: metric !== null && metric.pct === null,
     absent: metric === null,
   };
 }
@@ -196,6 +193,8 @@ export interface PeriodRowViewModel {
   yearToDate?: MetricCellViewModel;
   /** Since-inception metric cell (PRF-035) — always present. */
   sinceInception: MetricCellViewModel;
+  /** PRF-088 — its percentage is absent for the cause the note above the table names. */
+  sinceInceptionExplained: boolean;
   /**
    * Annualized cumulative since-inception return (CAGR) — present only for year
    * rows; undefined for month rows. The `pctFormatted` is the headline; the
@@ -266,6 +265,7 @@ export function presentPeriodRow(
     periodOverPeriod: toMetricCell(period.period_over_period),
     yearToDate: isYearRow ? undefined : toMetricCell(period.year_to_date),
     sinceInception: toMetricCell(period.since_inception),
+    sinceInceptionExplained: period.since_inception_explained,
     annualizedYield: isYearRow ? toMetricCell(period.annualized_yield) : undefined,
   };
 }

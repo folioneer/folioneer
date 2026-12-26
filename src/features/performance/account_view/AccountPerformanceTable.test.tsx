@@ -23,13 +23,15 @@ const basePeriod: PerformancePeriod = {
   period_over_period: { gain: 100_000_000, pct: 11_110_000 },
   year_to_date: null,
   since_inception: { gain: 400_000_000, pct: 20_000_000 },
+  since_inception_explained: false,
   annualized_yield: { gain: 400_000_000, pct: 5_000_000 },
 };
 
-const period = (sincePct: number | null) =>
+const period = (sincePct: number | null, explained = sincePct === null) =>
   presentPeriodRow({
     ...basePeriod,
     since_inception: { gain: 400_000_000, pct: sincePct },
+    since_inception_explained: explained,
     annualized_yield: sincePct === null ? null : { gain: 400_000_000, pct: 5_000_000 },
   });
 
@@ -44,6 +46,16 @@ describe("AccountPerformanceTable", () => {
       expect(
         cell.querySelector("[title='account_performance.lifetime_unavailable_mark']"),
       ).not.toBeNull();
+    }
+  });
+
+  // PRF-S11, PRF-089 — on the first day the percentage is absent with no cause: a bare "—".
+  it("shows a bare dash on the first day", () => {
+    render(<AccountPerformanceTable rows={[period(null, false)]} showYtd={false} showAnnualized />);
+    for (const id of ["since-pct", "annualized"]) {
+      const cell = screen.getByTestId(`account-performance-${id}-2025`);
+      expect(cell.textContent).toBe("—");
+      expect(cell.querySelector("[title]")).toBeNull();
     }
   });
 
@@ -70,6 +82,7 @@ describe("AccountPerformanceTable", () => {
       period_over_period: { gain: 150_000_000, pct: 13_630_000 },
       year_to_date: null,
       since_inception: { gain: 250_000_000, pct: 25_000_000 },
+      since_inception_explained: false,
       annualized_yield: null,
     });
     render(

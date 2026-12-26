@@ -272,6 +272,21 @@ fn prf_083a_a_span_of_one_day_reads_its_start() {
     assert_eq!(started, Some(300 * EURO));
 }
 
+// PRF-083E — a span of one day, nothing held at its start: what came in and out that day counts
+// as one day, for its inflows.
+#[test]
+fn prf_083e_a_span_of_one_day_reads_what_came_in_and_out() {
+    let in_and_out = [
+        trade(Purchase, "2024-01-01", 1_000 * EURO),
+        trade(Sell, "2024-01-01", 1_000 * EURO),
+    ];
+    let one_day = ("2024-01-01", "2024-01-01");
+    assert_eq!(
+        average(&in_and_out, &at_price(EURO), 0, one_day),
+        Some(1_000 * EURO)
+    );
+}
+
 // GPF-031 / TRF-028 — across accounts, a split rescales each account's units once, and a
 // transfer between two of them neither brings units in nor takes them out.
 #[test]
