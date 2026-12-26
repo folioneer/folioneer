@@ -3203,6 +3203,14 @@ export type AssetError =
  */
 { code: "AssetNotFound"; id: string } | 
 /**
+ * No asset but a Cash Asset has what was typed for name or reference (CLI-011).
+ */
+{ code: "NameNotFound"; typed: string } | 
+/**
+ * More than one asset has what was typed for name or reference (CLI-011).
+ */
+{ code: "NameAmbiguous"; typed: string } | 
+/**
  * No category exists with the requested ID. Born at the service layer when
  * `category_repo.get_by_id` returns `None`.
  */

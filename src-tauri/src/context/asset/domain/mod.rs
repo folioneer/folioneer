@@ -25,7 +25,7 @@ pub mod yahoo_exchange_mapper;
 pub mod yahoo_symbol;
 
 pub use asset::*;
-pub use asset_name::{asset_named, AssetNameError};
+pub use asset_name::asset_named;
 pub use asset_price::{
     AssetPrice, AssetPriceRepository, AssetPriceSource, DatedClose, PriceHistoryBackfillOutcome,
     PriceProvider, Quote,

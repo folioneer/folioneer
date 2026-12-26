@@ -37,7 +37,7 @@ use crate::use_cases::transaction::management_fee::ManagementFeeUseCase;
 use crate::use_cases::transaction::return_of_capital::ReturnOfCapitalUseCase;
 use crate::use_cases::transaction::share_exchange::ShareExchangeUseCase;
 use crate::use_cases::transaction::shared::figures_as_text;
-use crate::use_cases::transaction::shared::{code_of, refusal_from_asset, refusal_from_lookup};
+use crate::use_cases::transaction::shared::{code_of, refusal_from_asset, refusal_from_asset_read};
 use crate::use_cases::transaction::split::SplitUseCase;
 use crate::use_cases::transaction::trade::TradeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
@@ -360,7 +360,7 @@ impl AgentTools {
             Some(name) => Some(
                 find_asset_by_name(&*self.asset_service, name)
                     .await
-                    .map_err(|error| Refusal::from(refusal_from_lookup(&error.into())))?,
+                    .map_err(|error| Refusal::from(refusal_from_asset_read(&error)))?,
             ),
             None => None,
         };

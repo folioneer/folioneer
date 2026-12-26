@@ -39,7 +39,8 @@ pub(crate) use holding::holds;
 pub use recorded::Recorded;
 pub(crate) use refusal::not_recorded;
 pub use refusal::{
-    code_of, refusal_from_account, refusal_from_asset, refusal_from_lookup, Refusal,
+    code_of, refusal_from_account, refusal_from_asset, refusal_from_asset_read,
+    refusal_from_lookup, Refusal,
 };
 pub(crate) use sellable_asset::ensure_sellable;
 pub use split_size::SplitSize;

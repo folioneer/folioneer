@@ -65,7 +65,7 @@ fn cli_011_a_shared_reference_is_ambiguous_without_its_exchange() {
 
     assert_eq!(
         asset_named(&assets, "ASML").map(|found| found.id.as_str()),
-        Err(AssetNameError::Ambiguous {
+        Err(AssetError::NameAmbiguous {
             typed: "ASML".to_string()
         })
     );
@@ -80,7 +80,7 @@ fn cli_011_a_shared_reference_is_ambiguous_without_its_exchange() {
 fn cli_011_a_cash_asset_is_not_found() {
     assert_eq!(
         asset_named(&[cash()], "EUR").map(|found| found.id.as_str()),
-        Err(AssetNameError::NotFound {
+        Err(AssetError::NameNotFound {
             typed: "EUR".to_string()
         })
     );

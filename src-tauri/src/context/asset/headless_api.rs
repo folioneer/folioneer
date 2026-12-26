@@ -7,10 +7,9 @@
 use jiff::civil::Date;
 
 use super::{
-    asset_named, date_to_read, price_page, AddedAsset, Asset, AssetError, AssetNameError,
-    AssetPrice, AssetServiceContract, NamedAsset, PricePage, ReportedSplit,
+    AddedAsset, Asset, AssetError, AssetPrice, AssetServiceContract, ListedPrices, NamedAsset,
+    PriceRead, ReportedSplit,
 };
-use crate::core::BACKEND;
 use crate::shared::domain::iso_date::iso_text;
 
 /// A price of an asset at a date, as typed.
@@ -55,73 +54,12 @@ pub struct PricePreviewed {
     pub replaced: Option<RecordedPrice>,
 }
 
-/// The price of an asset at a date, as read (AGT-071).
-#[derive(Debug, Clone)]
-pub struct PriceRead {
-    /// The asset named.
-    pub asset: Asset,
-    /// The date the price was asked for.
-    pub date: Date,
-    /// The price on that date or the closest earlier one; `None` when the asset has no
-    /// price up to that date.
-    pub price: Option<AssetPrice>,
-}
-
-/// One page of an asset's prices over a period (AGT-075).
-#[derive(Debug, Clone)]
-pub struct ListedPrices {
-    /// The asset named.
-    pub asset: Asset,
-    /// The page asked for.
-    pub page: PricePage,
-}
-
-/// Why no one asset was found by what was typed (CLI-011).
-#[derive(Debug, Clone, thiserror::Error)]
-pub enum AssetLookupError {
-    /// What was typed names no asset, or more than one.
-    #[error(transparent)]
-    Name(#[from] AssetNameError),
-    /// The assets could not be read.
-    #[error("the assets could not be read")]
-    Unreadable,
-}
-
-/// Why a price was not recorded, or not previewed.
-#[derive(Debug, Clone, thiserror::Error)]
-pub enum NamedPriceError {
-    /// The name found no asset, or more than one.
-    #[error(transparent)]
-    Name(#[from] AssetLookupError),
-    /// The rules of a price refused it.
-    #[error(transparent)]
-    Asset(#[from] AssetError),
-}
-
-/// Why a price, or the prices of a period, were not read.
-#[derive(Debug, Clone, thiserror::Error)]
-pub enum PriceReadError {
-    /// The name found no asset, or more than one.
-    #[error(transparent)]
-    Name(#[from] AssetLookupError),
-    /// The date asked is in the future: no price is of it yet.
-    #[error("the date is in the future")]
-    DateInFuture,
-    /// The prices could not be read.
-    #[error("the prices could not be read")]
-    Unreadable,
-}
-
 /// CLI-011 — the one asset `typed` names; a Cash Asset is never matched. Nothing is written.
 pub async fn find_asset_by_name(
     assets: &dyn AssetServiceContract,
     typed: &str,
-) -> Result<Asset, AssetLookupError> {
-    let known = assets.get_non_cash_assets().await.map_err(|error| {
-        tracing::error!(target: BACKEND, err = ?error, "find_asset_by_name: asset lookup failed");
-        AssetLookupError::Unreadable
-    })?;
-    Ok(asset_named(&known, typed)?.clone())
+) -> Result<Asset, AssetError> {
+    assets.find_asset_by_name(typed).await
 }
 
 /// CLI-026, AGT-064 — adds an asset described by name; the core decides what was left out.
@@ -162,7 +100,7 @@ pub async fn record_price_named(
     assets: &dyn AssetServiceContract,
     typed: PriceAt,
     today: Date,
-) -> Result<RecordedPrice, NamedPriceError> {
+) -> Result<RecordedPrice, AssetError> {
     let (asset, date) = priced(assets, &typed, today).await?;
     let price = assets
         .record_asset_price_in_micros(&asset.id, &date, typed.price)
@@ -176,7 +114,7 @@ pub async fn record_price_named_by_agent(
     assets: &dyn AssetServiceContract,
     typed: PriceAt,
     today: Date,
-) -> Result<RecordedPrice, NamedPriceError> {
+) -> Result<RecordedPrice, AssetError> {
     let (asset, date) = priced(assets, &typed, today).await?;
     let price = assets
         .record_asset_price_by_agent(&asset.id, &date, typed.price)
@@ -191,7 +129,7 @@ pub async fn preview_price_named(
     assets: &dyn AssetServiceContract,
     typed: PriceAt,
     today: Date,
-) -> Result<PricePreviewed, NamedPriceError> {
+) -> Result<PricePreviewed, AssetError> {
     let (asset, date) = priced(assets, &typed, today).await?;
     let (price, replaced) = assets
         .preview_price_by_agent(&asset.id, &date, typed.price)
@@ -203,43 +141,25 @@ pub async fn preview_price_named(
 }
 
 /// AGT-071 — the price the asset named has on `date`, today when none is given, or the
-/// closest earlier one. A date in the future is refused: no price is of it yet.
+/// closest earlier one.
 pub async fn price_named(
     assets: &dyn AssetServiceContract,
     asset: &str,
     date: Option<Date>,
     today: Date,
-) -> Result<PriceRead, PriceReadError> {
-    let date = date_to_read(date, today).map_err(|_| PriceReadError::DateInFuture)?;
-    let asset = find_asset_by_name(assets, asset).await?;
-    let price = assets
-        .price_as_of(&asset.id, &iso_text(date))
-        .await
-        .map_err(|error| {
-            tracing::error!(target: BACKEND, err = ?error, "price_named: the prices could not be read");
-            PriceReadError::Unreadable
-        })?;
-    Ok(PriceRead { asset, date, price })
+) -> Result<PriceRead, AssetError> {
+    assets.price_named(asset, date, today).await
 }
 
-/// AGT-075 — the prices of the asset named whose dates `from` and `to` keep, both
-/// included, oldest first: the page asked for, with how many there are in all.
+/// AGT-075 — the prices of the asset named over a period, one page at a time.
 pub async fn prices_listed(
     assets: &dyn AssetServiceContract,
     asset: &str,
     from: Option<Date>,
     to: Option<Date>,
     page: usize,
-) -> Result<ListedPrices, PriceReadError> {
-    let asset = find_asset_by_name(assets, asset).await?;
-    let prices = assets.get_asset_prices(&asset.id).await.map_err(|error| {
-        tracing::error!(target: BACKEND, err = ?error, "prices_listed: the prices could not be read");
-        PriceReadError::Unreadable
-    })?;
-    Ok(ListedPrices {
-        asset,
-        page: price_page(prices, from, to, page),
-    })
+) -> Result<ListedPrices, AssetError> {
+    assets.prices_listed(asset, from, to, page).await
 }
 
 /// CLI-011 — the asset a price names and the date it is for.
@@ -247,8 +167,8 @@ async fn priced(
     assets: &dyn AssetServiceContract,
     typed: &PriceAt,
     today: Date,
-) -> Result<(Asset, String), NamedPriceError> {
-    let asset = find_asset_by_name(assets, &typed.asset).await?;
+) -> Result<(Asset, String), AssetError> {
+    let asset = assets.find_asset_by_name(&typed.asset).await?;
     let date = typed.date.unwrap_or(today);
     Ok((asset, iso_text(date)))
 }

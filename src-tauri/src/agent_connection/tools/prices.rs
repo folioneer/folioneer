@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::context::asset::{
-    price_named, prices_listed, record_price_named_by_agent, splits_reported, ListedPrices,
-    NamedPriceError, PriceAt, PriceReadError,
+    price_named, prices_listed, record_price_named_by_agent, splits_reported, AssetError,
+    ListedPrices, PriceAt,
 };
 
 impl AgentTools {
@@ -29,7 +29,7 @@ impl AgentTools {
             tracing::error!(target: BACKEND, err = ?error, "agent price: the task ended early");
             portfolio_unreadable()
         })?
-        .map_err(Refusal::from)?;
+        .map_err(refusal_of_a_price)?;
         granted.count_recording();
         tracing::info!(target: BACKEND, session = granted.session_id, asset = %recorded.price.asset_id, date = %recorded.price.date, "agent recorded a price");
         as_json(&serde_json::json!({
@@ -48,7 +48,7 @@ impl AgentTools {
         let date = date_read(arguments, "date")?;
         let read = price_named(&*self.asset_service, asset, date, today())
             .await
-            .map_err(Refusal::from)?;
+            .map_err(refusal_of_a_read)?;
         let reported_splits = splits_reported(&*self.asset_service, &read.asset.id)
             .await
             .map_err(|error| unreadable("get_price", &error))?;
@@ -83,7 +83,7 @@ impl AgentTools {
             page(arguments)?,
         )
         .await
-        .map_err(Refusal::from)?;
+        .map_err(refusal_of_a_read)?;
         Ok(serde_json::json!({
             "status": "listed",
             "asset": asset.reference,
@@ -110,28 +110,17 @@ pub(super) fn price_of(arguments: &Value) -> Result<PriceAt, Refusal> {
 }
 
 /// AGT-044 — why a price was not recorded or previewed, in the words an agent reads.
-impl From<NamedPriceError> for Refusal {
-    fn from(error: NamedPriceError) -> Self {
-        match error {
-            NamedPriceError::Name(error) => refusal_from_lookup(&error.into()).into(),
-            NamedPriceError::Asset(error) => refusal_from_asset(&error).into(),
-        }
-    }
+pub(super) fn refusal_of_a_price(error: AssetError) -> Refusal {
+    refusal_from_asset(&error).into()
 }
 
 /// AGT-071, AGT-075 — why a price was not read, in the words an agent reads.
-impl From<PriceReadError> for Refusal {
-    fn from(error: PriceReadError) -> Self {
-        match error {
-            PriceReadError::Name(error) => refusal_from_lookup(&error.into()).into(),
-            PriceReadError::DateInFuture => Refusal {
-                code: "InvalidDate".to_string(),
-                message: "date is in the future".to_string(),
-            },
-            PriceReadError::Unreadable => Refusal {
-                code: "DatabaseError".to_string(),
-                message: "the portfolio could not be read".to_string(),
-            },
-        }
+fn refusal_of_a_read(error: AssetError) -> Refusal {
+    match error {
+        AssetError::DateInFuture => Refusal {
+            code: "InvalidDate".to_string(),
+            message: "date is in the future".to_string(),
+        },
+        other => refusal_from_asset_read(&other).into(),
     }
 }

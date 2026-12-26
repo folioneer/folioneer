@@ -10,7 +10,7 @@ use super::domain::{AssetClass, AssetKind};
 /// lookup / uniqueness / infrastructure translation — lives in this one type.
 /// `#[serde(tag = "code")]` makes each variant serialize as
 /// `{ "code": "VariantName", ...payload }` on the wire.
-#[derive(Debug, thiserror::Error, Serialize, Type, Clone)]
+#[derive(Debug, thiserror::Error, Serialize, Type, Clone, PartialEq, Eq)]
 #[serde(tag = "code")]
 pub enum AssetError {
     // --- Asset aggregate / value-object validation ---
@@ -123,6 +123,18 @@ pub enum AssetError {
         /// The ID the caller asked for.
         id: String,
     },
+    /// No asset but a Cash Asset has what was typed for name or reference (CLI-011).
+    #[error("no asset matches {typed}")]
+    NameNotFound {
+        /// What the person typed.
+        typed: String,
+    },
+    /// More than one asset has what was typed for name or reference (CLI-011).
+    #[error("more than one asset matches {typed}")]
+    NameAmbiguous {
+        /// What the person typed.
+        typed: String,
+    },
     /// No category exists with the requested ID. Born at the service layer when
     /// `category_repo.get_by_id` returns `None`.
     #[error("Category not found: {id}")]
@@ -175,6 +187,18 @@ mod tests {
         assert_eq!(
             to_value(AssetError::NameEmpty).unwrap(),
             json!({ "code": "NameEmpty" })
+        );
+        let typed = "Ardent".to_string();
+        assert_eq!(
+            to_value(AssetError::NameNotFound {
+                typed: typed.clone()
+            })
+            .unwrap(),
+            json!({ "code": "NameNotFound", "typed": "Ardent" })
+        );
+        assert_eq!(
+            to_value(AssetError::NameAmbiguous { typed }).unwrap(),
+            json!({ "code": "NameAmbiguous", "typed": "Ardent" })
         );
         assert_eq!(
             to_value(AssetError::ReferenceEmpty).unwrap(),
