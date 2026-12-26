@@ -18,9 +18,7 @@ rule.
 ## The loop here
 
 - **Acceptance tests** (`loop.md` § 1, Acceptance): Rust for logic, Vitest for rendering, E2E
-  for what a user does; the spec is `docs/spec/<feature>.md`. This project keeps no contract:
-  `src/bindings.ts`, generated, is the record of each command, and `/app:run-entry`'s
-  contract step does not apply here (phileggel/daneel#395).
+  for what a user does; the spec is `docs/spec/<feature>.md`.
 - **Self-check**: while working, the recipes take a scope (`just test <paths>`,
   `just test-rust <filter>`, `just check --frontend` or `--backend`); `just harness
 --coverage` runs before the first push (`run-entry.recipes.push_harness`).
@@ -30,10 +28,6 @@ rule.
   application and links its screenshots from the pull request.
 - **CI reviewers**: the code lanes; `guides` and `adr` run locally only; for `spec`, see
   § The spec.
-- **A changed command**: a branch that adds a Tauri command, or changes one's arguments,
-  return or errors, names the command's spec, and `app:spec-checker`'s launch names each
-  such command and asks for its arguments, return, errors and their rules to be read
-  against that spec.
 - **The gold here**: logic in Rust, the frontend renders (`docs/frontend-rules.md` F32,
   guarded by A12); the backend layout (`backend-rules.md` B0, B37–B43), the frontend
   layout (`frontend-rules.md` F0, F26–F28; FE-3 holds
@@ -83,8 +77,8 @@ and in French (`fr/`). Its legal notices (the foot of each page) change only on 
 - **The batch sweep** runs `app:spec-checker` on every spec the batch's items named in
   their Spec field or its repository changed since the last batch end: `git -C docs/spec
 pull`, then `git -C docs/spec log --name-only --format= --since="$(git log -1
---format=%cI <tag>)"`, `<tag>` from `git describe --tags --abbrev=0 --match 'v*' --match
-'batch/*'`.
+--format=%cI <tag>)"`, `<tag>` the last batch end (`loop.md` § Batch
+  sweep).
 
 ## Releasing
 
@@ -122,7 +116,7 @@ the name of a run that failed; the next run never replaces it, and the last ten 
 | Windows build                      | `quality / Build (windows)`, every push to `main`; a PR's branch by `gh workflow run Quality` | the application does not build on Windows as the release builds it, the installer left out                                                                                                                                                                                                                    |
 | Reviewer prompts                   | `.github/workflows/review.yml`, every PR                                                      | any 🔴 in a lane the diff touches, daneel's `lanes` and `review` actions at the release `review.yml` pins; a lane reviews a pull request once, then passes when every 🔴 and 🟡 of its report is graded; fails closed without the `CLAUDE_CODE_OAUTH_TOKEN` subscription secret                               |
 | Commit hygiene                     | Quality `pr-checks`, and `main-commits` on a push to main (`scripts/commit-check.sh`)         | description > 100, a scope off the list, wrong type, trailer, an author other than the owner                                                                                                                                                                                                                  |
-| Merge guard                        | the plugin's `merge.py`, `required-checks.json`                                               | refuses unless every required check is green and every CI 🔴 and 🟡 graded; folds `fixup!` commits, so a task lands as one commit; record files (`run-entry.record_paths`) moving on `main` leave the checks standing                                                                                         |
+| Merge guard                        | the plugin's `merge.py`, `required-checks.json`                                               | refuses unless every required check is green, every CI 🔴 and 🟡 graded, and every rule or ADR created or removed validated (`loop.md` § 2); folds `fixup!` commits, so a task lands as one commit; record files (`run-entry.record_paths`) moving on `main` leave the checks standing                        |
 | Security audit                     | `security-audit.yml` (phileggel/tauri-ci's), weekly; Quality, on a PR that changes a lockfile | a known advisory in `package-lock.json` (moderate and above, dev dependencies left out) or `src-tauri/Cargo.lock` not accepted in `src-tauri/.cargo/audit.toml`                                                                                                                                               |
 | Mutation sweep                     | `.github/workflows/mutants.yml`, monthly                                                      | none; cargo-mutants on the logic code (`src-tauri/.cargo/mutants.toml`), survivors listed in the sticky issue "Mutation sweep — surviving mutants" (`scripts/mutants-report.py`: the issue names a shard that measured nothing, and the report job fails), filed as `task` issues, `mutants.out` kept 90 days |
 

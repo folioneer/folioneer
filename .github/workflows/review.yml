@@ -49,7 +49,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: lanes
-        uses: phileggel/daneel/plugins/app/actions/lanes@7cbffc4362346ae59d2a299f4fe46da9f0341344  # app--v0.30.0
+        uses: phileggel/daneel/plugins/app/actions/lanes@5d7777d16dfbf9165bf5de6e8061eb48fc330c0e  # app--v0.31.0
 
   rules:
     name: Common rules
@@ -60,7 +60,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: phileggel/daneel/plugins/app/actions/checks@7cbffc4362346ae59d2a299f4fe46da9f0341344  # app--v0.30.0
+      - uses: phileggel/daneel/plugins/app/actions/checks@5d7777d16dfbf9165bf5de6e8061eb48fc330c0e  # app--v0.31.0
 
   review:
     name: reviewer-${{ matrix.lane }}
@@ -85,7 +85,7 @@ jobs:
           # The session gets a broad shell over the pull request's content.
           persist-credentials: false
 
-      - uses: phileggel/daneel/plugins/app/actions/review@7cbffc4362346ae59d2a299f4fe46da9f0341344  # app--v0.30.0
+      - uses: phileggel/daneel/plugins/app/actions/review@5d7777d16dfbf9165bf5de6e8061eb48fc330c0e  # app--v0.31.0
         if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
         with:
           lane: ${{ matrix.lane }}
