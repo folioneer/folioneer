@@ -1,4 +1,5 @@
 use super::*;
+use sqlx::Connection;
 
 fn names(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder)
@@ -148,4 +149,37 @@ fn upd_039_versions_are_compared_by_their_numbers() {
     assert!(is_older("1.0.0-alpha.1", Some("1.0.0")));
     assert!(!is_older("0.10.0", Some("0.9.0")));
     assert!(!is_older("0.10.0", None));
+}
+
+// UPD-032 (#1218) — a copy the computer stopped in is deleted by the next one, whichever came of
+// it; one another process may still be writing is left, and so is a file that is no copy.
+#[tokio::test]
+async fn upd_032_the_next_copy_deletes_the_one_a_crash_cut_short() {
+    let folder = folder_of(&[
+        "portfolio-20261001T000000000Z.partial",
+        "portfolio-20261001T000000000Z.partial-journal",
+        "portfolio-of-mine.partial",
+    ]);
+    let started = chrono::Utc::now().format(STAMP_FORMAT);
+    let being_written = format!("portfolio-{started}.partial");
+    fs::write(folder.path().join(&being_written), "").expect("file");
+    let portfolio = tempfile::NamedTempFile::new().expect("portfolio");
+    let options = sqlx::sqlite::SqliteConnectOptions::new().filename(portfolio.path());
+    let mut conn = SqliteConnection::connect_with(&options)
+        .await
+        .expect("open");
+    sqlx::query("CREATE TABLE accounts (id TEXT)")
+        .execute(&mut conn)
+        .await
+        .expect("something to copy");
+
+    let copy = write_copy(&mut conn, folder.path(), Some("0.30.0"))
+        .await
+        .expect("copy");
+
+    let copy = copy.file_name().expect("name").to_string_lossy();
+    assert_eq!(
+        names(folder.path()),
+        [copy.as_ref(), &being_written, "portfolio-of-mine.partial"]
+    );
 }

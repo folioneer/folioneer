@@ -31,6 +31,12 @@ const UNKNOWN_VERSION: &str = "unknown";
 
 const STAMP_FORMAT: &str = "%Y%m%dT%H%M%S%3fZ";
 
+/// What the name of a copy being written ends with.
+const PARTIAL: &str = ".partial";
+
+/// Past this time a copy still partial is no longer being written.
+const LONGEST_COPY: chrono::TimeDelta = chrono::TimeDelta::hours(1);
+
 /// UPD-037 — the version that last opened the portfolio; none when it was last opened before
 /// that was kept.
 pub(super) async fn last_opened_by(conn: &mut SqliteConnection) -> anyhow::Result<Option<String>> {
@@ -75,11 +81,12 @@ pub(super) async fn write_copy(
     last: Option<&str>,
 ) -> anyhow::Result<PathBuf> {
     fs::create_dir_all(copies_dir).with_context(|| format!("Failed to create {copies_dir:?}"))?;
+    delete_partial_copies(copies_dir);
     let stamp = chrono::Utc::now().format(STAMP_FORMAT);
     let version = last.unwrap_or(UNKNOWN_VERSION);
     let copy = copies_dir.join(format!("{DATABASE_FILENAME}-{version}-{stamp}"));
     // Written under another name, then renamed: a copy cut short is never taken for a whole one.
-    let partial = copy.with_file_name(format!("{DATABASE_FILENAME}-{stamp}.partial"));
+    let partial = copy.with_file_name(format!("{DATABASE_FILENAME}-{stamp}{PARTIAL}"));
     let written = sqlx::query("VACUUM INTO ?")
         .bind(partial.to_string_lossy().into_owned())
         .execute(&mut *conn)
@@ -87,10 +94,49 @@ pub(super) async fn write_copy(
         .map_err(anyhow::Error::new)
         .and_then(|_| fs::rename(&partial, &copy).map_err(anyhow::Error::new));
     if let Err(e) = written {
-        let _ = fs::remove_file(&partial);
+        delete_leftover(&partial);
         return Err(e.context(format!("Failed to copy the portfolio to {copy:?}")));
     }
     Ok(copy)
+}
+
+/// Deletes the copies the computer stopped in, each the size of a portfolio, with what the
+/// database kept beside them. None of them stops the next copy, and a recent one is left: the
+/// scheduled fetch may be writing it.
+fn delete_partial_copies(copies_dir: &Path) {
+    let entries = match fs::read_dir(copies_dir) {
+        Ok(entries) => entries,
+        Err(e) => {
+            tracing::warn!(target: BACKEND, folder = %copies_dir.display(), err = %e, "Copies cut short not looked for");
+            return;
+        }
+    };
+    let cut_short = chrono::Utc::now().naive_utc() - LONGEST_COPY;
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if partial_copy_made_at(&path).is_some_and(|made_at| made_at < cut_short) {
+            delete_leftover(&path);
+        }
+    }
+}
+
+/// When the copy being written at `path`, or beside which the database keeps the file at
+/// `path`, was started; none for any other file.
+fn partial_copy_made_at(path: &Path) -> Option<chrono::NaiveDateTime> {
+    let name = path.file_name()?.to_str()?;
+    let rest = name.strip_prefix(DATABASE_FILENAME)?.strip_prefix('-')?;
+    let (stamp, _) = rest.split_once(PARTIAL)?;
+    chrono::NaiveDateTime::parse_from_str(stamp, STAMP_FORMAT).ok()
+}
+
+/// Deletes a file no longer of use, if it is there. One that cannot be deleted takes only room:
+/// it is logged, and stops nothing.
+pub(super) fn delete_leftover(path: &Path) {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            tracing::warn!(target: BACKEND, file = %path.display(), err = %e, "File no longer of use not deleted");
+        }
+        _ => {}
+    }
 }
 
 /// UPD-032 — copies the open portfolio, last opened by `last`, into `copies_dir`, then keeps

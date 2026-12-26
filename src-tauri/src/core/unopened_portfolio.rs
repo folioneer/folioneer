@@ -11,7 +11,7 @@ use sqlx::{
 };
 
 use super::portfolio_candidate::{Candidate, CandidateRefused, PortfolioSummary};
-use super::portfolio_copy::{keep_opened_by, last_opened_by, restore};
+use super::portfolio_copy::{delete_leftover, keep_opened_by, last_opened_by, restore};
 use super::portfolio_folder::{KeptFile, PortfolioFolder};
 use super::portfolio_store::ReplaceRefused;
 use crate::core::logger::BACKEND;
@@ -79,7 +79,7 @@ impl UnopenedPortfolio {
         };
         if let Err(e) = replaced {
             // Nothing was replaced: the portfolio put aside is still the one in place.
-            let _ = std::fs::remove_file(&put_aside);
+            delete_leftover(&put_aside);
             return Err(ReplaceRefused::Failed(e));
         }
         self.folder.keep_three_put_aside(&put_aside);

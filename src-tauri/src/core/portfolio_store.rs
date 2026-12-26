@@ -10,7 +10,7 @@ use sqlx::{
 };
 
 pub use super::portfolio_candidate::{Candidate, CandidateRefused, PortfolioSummary};
-use super::portfolio_copy::{keep_opened_by, last_opened_by};
+use super::portfolio_copy::{delete_leftover, keep_opened_by, last_opened_by};
 use super::portfolio_folder::PortfolioFolder;
 pub use super::portfolio_folder::{CopyOrigin, KeptFile};
 use crate::core::logger::BACKEND;
@@ -182,7 +182,7 @@ impl PortfolioStore {
         if let Err(e) = replaced {
             // Nothing was replaced: the portfolio put aside is still the one in place.
             if let Some(copy) = &put_aside {
-                let _ = std::fs::remove_file(copy);
+                delete_leftover(copy);
             }
             return Err(failed(e));
         }

@@ -59,7 +59,13 @@ impl PortfolioFolder {
 
     /// Deletes what a backup or a restore the computer stopped in left half-done.
     pub(super) fn sweep_leftovers(&self) {
-        let _ = std::fs::remove_dir_all(self.0.join(WORKING_DIRNAME));
+        let working = self.0.join(WORKING_DIRNAME);
+        match std::fs::remove_dir_all(&working) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                tracing::warn!(target: BACKEND, folder = %working.display(), err = %e, "What a stopped backup or restore left not deleted");
+            }
+            _ => {}
+        }
     }
 
     pub(super) fn working_folder(&self) -> anyhow::Result<WorkingFolder> {
