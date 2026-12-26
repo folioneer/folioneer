@@ -78,6 +78,7 @@ class CommitsOfMain(unittest.TestCase):
             git("commit", "-q", "--allow-empty", "-m", "first")
             for tag in tags:
                 git("commit", "-q", "--allow-empty", "-m", tag)
+                # reviewer-infra FP: the step reads lightweight tags, by --tags — see PR #1484
                 git("tag", tag)
             git("commit", "-q", "--allow-empty", "-m", "last")
             script = f'{line}\ngit log -1 --format=%s "$base"'
