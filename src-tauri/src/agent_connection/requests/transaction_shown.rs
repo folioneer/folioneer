@@ -28,6 +28,9 @@ pub struct TransactionShown {
     pub asset_reference: Option<String>,
     /// Its quantity, as decimal text (TRX-024A).
     pub quantity: String,
+    /// The currency a dividend's or a return of capital's quantity, an amount received, is in
+    /// (AGT-081); `None` for every other type.
+    pub received_currency: Option<String>,
     /// Its amount in the account's currency, in micro-units.
     pub amount: i64,
     /// Its unit price, in micro-units.
@@ -66,7 +69,11 @@ impl TransactionShown {
     pub fn moved_to(&self, becomes: &TransactionShown) -> Vec<ShownValue> {
         [
             (ShownValue::Date, self.date != becomes.date),
-            (ShownValue::Quantity, self.quantity != becomes.quantity),
+            (
+                ShownValue::Quantity,
+                (&self.quantity, &self.received_currency)
+                    != (&becomes.quantity, &becomes.received_currency),
+            ),
             (ShownValue::Amount, self.amount != becomes.amount),
             (ShownValue::UnitPrice, self.unit_price != becomes.unit_price),
             (ShownValue::Fees, self.fees != becomes.fees),

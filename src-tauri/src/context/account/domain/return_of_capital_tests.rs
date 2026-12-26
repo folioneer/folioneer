@@ -128,3 +128,34 @@ fn roc_050_the_view_carries_the_total_received_and_its_currency() {
     assert_eq!(view.received_currency.as_deref(), Some("USD"));
     assert_eq!(view.quantity, "45");
 }
+
+// AGT-081 (ROC-010, DIV-029) — the currency of an amount received: the one a return of capital
+// was recorded in, what a dividend's rate says, and none for another type.
+#[test]
+fn agt_081_an_amount_received_has_a_currency() {
+    let dividend = |rate| {
+        let (account, asset) = ("acc-1".to_string(), "asset-1".to_string());
+        Transaction::new_dividend(
+            account,
+            asset,
+            entered("2026-03-02"),
+            45_000_000,
+            rate,
+            None,
+        )
+        .expect("a dividend")
+    };
+    let abroad = dividend(920_000).amount_received_in("EUR", "USD");
+    assert_eq!(abroad.as_deref(), Some("USD"));
+    let converted = dividend(1_000_000).amount_received_in("EUR", "USD");
+    assert_eq!(converted.as_deref(), Some("EUR"));
+
+    let mut paid_back = dividend(920_000);
+    paid_back.transaction_type = TransactionType::ReturnOfCapital;
+    paid_back.received_currency = Some("USD".to_string());
+    let after_an_edit = paid_back.amount_received_in("EUR", "CAD");
+    assert_eq!(after_an_edit.as_deref(), Some("USD"));
+
+    paid_back.transaction_type = TransactionType::Purchase;
+    assert_eq!(paid_back.amount_received_in("EUR", "USD"), None);
+}

@@ -4,6 +4,7 @@ import {
   decimalToMicro,
   formatQuantity,
   microToFormatted,
+  microToFormattedAmount,
   microToFormattedFactor,
   microToFormattedPrice,
   microToFormattedQuantity,
@@ -13,16 +14,23 @@ import { formatIsoDateNumeric } from "@/ui/format/date";
 /** One row of a transaction as the owner is shown it: a stable key, its label, its value. */
 export type TransactionRow = [key: string, label: string, value: string];
 
+/** AGT-083 — whether an amount was received in another currency than the account's. */
+export function isCreditedApart(shown: TransactionShown): boolean {
+  return shown.received_currency !== null && shown.received_currency !== shown.currency;
+}
+
 /**
  * AGT-083 / AGT-089 — a transaction the owner typed, as its removal or change shows it: its
  * date, account, type, asset with its reference and quantity, and total with the account's
  * currency. A transaction on the account's cash has no asset, and no quantity of one; a
- * split's quantity is its factor.
+ * split's quantity is its factor. A dividend and a return of capital show instead the amount
+ * received in its currency, then, when `credited`, what the account was credited.
  */
 export function transactionRows(
   shown: TransactionShown,
   t: TFunction,
   language: string,
+  credited: boolean = isCreditedApart(shown),
 ): TransactionRow[] {
   const rows: TransactionRow[] = [
     ["date", t("agent.transaction_date"), formatIsoDateNumeric(shown.date, language)],
@@ -35,6 +43,15 @@ export function transactionRows(
       t("agent.transaction_asset"),
       shown.asset_reference ? `${shown.asset_name} (${shown.asset_reference})` : shown.asset_name,
     ]);
+  }
+  const total = `${microToFormatted(shown.amount, 2)} ${shown.currency}`;
+  if (shown.received_currency !== null) {
+    const received = `${microToFormattedAmount(decimalToMicro(shown.quantity))} ${shown.received_currency}`;
+    rows.push(["quantity", t("agent.transaction_received"), received]);
+    if (credited) rows.push(["amount", t("agent.transaction_credited"), total]);
+    return rows;
+  }
+  if (shown.asset_name !== null) {
     rows.push([
       "quantity",
       t("agent.transaction_quantity"),
@@ -43,11 +60,7 @@ export function transactionRows(
         : formatQuantity(shown.quantity),
     ]);
   }
-  rows.push([
-    "amount",
-    t("agent.transaction_amount"),
-    `${microToFormatted(shown.amount, 2)} ${shown.currency}`,
-  ]);
+  rows.push(["amount", t("agent.transaction_amount"), total]);
   return rows;
 }
 

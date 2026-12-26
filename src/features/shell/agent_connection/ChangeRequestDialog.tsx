@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { ChangeRequest, TransactionShown } from "@/bindings";
 import { Button } from "@/ui/components/button/Button";
 import { Dialog } from "@/ui/components/modal/Dialog";
-import { movedRow, transactionRows } from "./transactionRows";
+import { isCreditedApart, movedRow, transactionRows } from "./transactionRows";
 import { useActiveAfterAMoment } from "./useActiveAfterAMoment";
 import { useKeepFocusOnActions } from "./useKeepFocusOnActions";
 
@@ -28,10 +28,12 @@ export function ChangeRequestDialog({ request, onAnswer }: ChangeRequestDialogPr
   useKeepFocusOnActions(DIALOG_ID);
 
   // Both states have the same rows: a correction keeps the transaction's type and asset
-  // (TRX-031), so no row is in one and not the other. AGT-088 — the core names what moves.
+  // (TRX-031), and what was credited shows on both when it does on either (AGT-083), so no
+  // row is in one and not the other. AGT-088 — the core names what moves.
+  const credited = isCreditedApart(request.transaction) || isCreditedApart(request.becomes);
   const moved = new Set<string>(request.moved);
   const rows = (shown: TransactionShown) => [
-    ...transactionRows(shown, t, i18n.language),
+    ...transactionRows(shown, t, i18n.language, credited),
     ...request.moved.flatMap((value) => movedRow(value, shown, t)),
   ];
   const was = rows(request.transaction);

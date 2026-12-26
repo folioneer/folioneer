@@ -35,6 +35,20 @@ pub struct LoweredLot {
     pub cost_lowered: i64,
 }
 
+/// ROC-010 / DIV-029 — the currency of an amount received from an asset at `exchange_rate`:
+/// the account's at a rate of exactly one, the asset's otherwise.
+pub(super) fn currency_received_in<'a>(
+    exchange_rate: i64,
+    account_currency: &'a str,
+    asset_currency: &'a str,
+) -> &'a str {
+    if exchange_rate == RATE_OF_ONE {
+        account_currency
+    } else {
+        asset_currency
+    }
+}
+
 /// ROC-010 — what a return of capital is recorded or corrected with: its date, the total
 /// received, the rate from that total's currency to the account's, and its note.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +77,25 @@ impl ReturnOfCapitalTerms {
 }
 
 impl Transaction {
+    /// AGT-081 — the currency of the amount a dividend or a return of capital received, in an
+    /// account in `account_currency` from an asset in `asset_currency`: the one a return of
+    /// capital was recorded in, or what a dividend's rate says. `None` for every other type.
+    pub(crate) fn amount_received_in(
+        &self,
+        account_currency: &str,
+        asset_currency: &str,
+    ) -> Option<String> {
+        if !self.transaction_type.is_paid_by_an_asset() {
+            return None;
+        }
+        let derived = currency_received_in(self.exchange_rate, account_currency, asset_currency);
+        Some(
+            self.received_currency
+                .clone()
+                .unwrap_or_else(|| derived.to_string()),
+        )
+    }
+
     /// ROC-010 / ROC-020 — a return of capital of `asset_id`: the total received, in
     /// `received_currency`, crediting `floor(total received × rate)` in the account's
     /// currency. No quantity, no price, no fees; what goes beyond cost is the replay's to

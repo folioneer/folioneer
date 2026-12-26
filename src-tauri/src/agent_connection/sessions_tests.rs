@@ -224,6 +224,7 @@ fn shown(id: &str) -> TransactionShown {
         asset_name: None,
         asset_reference: None,
         quantity: "5000".to_string(),
+        received_currency: None,
         amount: 5_000_000_000,
         unit_price: 1_000_000,
         fees: 0,
