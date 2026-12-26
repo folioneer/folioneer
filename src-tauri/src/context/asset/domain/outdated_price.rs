@@ -1,6 +1,6 @@
 use chrono::{Datelike, Duration, NaiveDate, Weekday};
 
-use super::asset::{AssetClass, AssetKind};
+use super::asset_kind::{AssetClass, AssetKind};
 
 /// MKT-205 — whether a held asset's price, observed on `price_date`, is outdated on `today`:
 /// more business days (Monday to Friday) have passed since it than the asset's threshold

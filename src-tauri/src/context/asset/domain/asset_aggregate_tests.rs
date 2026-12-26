@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::asset::domain::asset_kind::AssetCreationDefaults;
 
 // The risk levels offered are exactly those an asset accepts, and every class's default
 // is one of them.

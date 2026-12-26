@@ -3214,15 +3214,6 @@ async fn agt_068_an_account_and_an_asset_carry_their_fees_and_their_interest_fro
             "add_asset",
             json!({ "name": "Y", "reference": "Y1", "currency": "EUR", "kind": "Custom", "interest_bearing": 1 }),
         ),
-        // AST-037 — a crypto asset bears no interest, its kind given or decided by its class.
-        (
-            "add_asset",
-            json!({ "name": "Z", "reference": "Z1", "currency": "EUR", "kind": "Crypto", "interest_bearing": true }),
-        ),
-        (
-            "add_asset",
-            json!({ "name": "W", "reference": "W1", "currency": "EUR", "class": "DigitalAsset", "interest_bearing": true }),
-        ),
     ] {
         assert_eq!(
             call(tool, arguments)
@@ -3231,6 +3222,19 @@ async fn agt_068_an_account_and_an_asset_carry_their_fees_and_their_interest_fro
                 .code,
             "InvalidArguments"
         );
+    }
+
+    // AGT-064A — the core refuses a crypto asset that bears interest, its kind given or decided
+    // by its class.
+    for crypto in [
+        json!({ "name": "Z", "reference": "Z1", "currency": "EUR", "kind": "Crypto", "interest_bearing": true }),
+        json!({ "name": "W", "reference": "W1", "currency": "EUR", "class": "DigitalAsset", "interest_bearing": true }),
+    ] {
+        let refused = call("add_asset", crypto)
+            .await
+            .expect_err("a crypto asset bears no interest");
+        assert_eq!(refused.code, "InterestNotAllowed");
+        assert!(refused.message.contains("leave interest_bearing out"));
     }
 }
 

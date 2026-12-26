@@ -1480,6 +1480,7 @@
     "IsinRequired": "A listed asset needs an ISIN.",
     "IsinNotAllowed": "Only a listed asset has an ISIN.",
     "ExchangeNotAllowed": "Only a listed asset is on an exchange.",
+    "InterestNotAllowed": "A crypto asset bears no interest.",
     "ClassNotAllowed": "This class does not go with this kind of asset.",
     "AssetAlreadyExists": "You already have this asset: {{existing_name}}.",
     "InvalidRiskLevel": "Risk level must be between 1 and 5.",

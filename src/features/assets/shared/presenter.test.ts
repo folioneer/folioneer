@@ -130,6 +130,9 @@ describe("assetMutationErrorToI18n", () => {
     expect(assetMutationErrorToI18n({ code: "ExchangeNotAllowed", kind: "Crypto" })).toEqual({
       key: "error.ExchangeNotAllowed",
     });
+    expect(assetMutationErrorToI18n({ code: "InterestNotAllowed", kind: "Crypto" })).toEqual({
+      key: "error.InterestNotAllowed",
+    });
     expect(
       assetMutationErrorToI18n({ code: "ClassNotAllowed", kind: "Listed", class: "DigitalAsset" }),
     ).toEqual({ key: "error.ClassNotAllowed" });

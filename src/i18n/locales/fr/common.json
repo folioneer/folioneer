@@ -1480,6 +1480,7 @@
     "IsinRequired": "Un actif coté a besoin d'un ISIN.",
     "IsinNotAllowed": "Seul un actif coté a un ISIN.",
     "ExchangeNotAllowed": "Seul un actif coté a une place de cotation.",
+    "InterestNotAllowed": "Un actif crypto ne porte pas d'intérêts.",
     "ClassNotAllowed": "Cette classe ne va pas avec cette nature d'actif.",
     "AssetAlreadyExists": "Vous avez déjà cet actif : {{existing_name}}.",
     "InvalidRiskLevel": "Le niveau de risque doit être compris entre 1 et 5.",

@@ -1,5 +1,7 @@
 /// Asset aggregate and repository trait.
 pub mod asset;
+/// The classes and the kinds of an asset, their defaults and their forms (AST-030, AST-037).
+pub mod asset_kind;
 /// The asset a person names (CLI-011).
 pub mod asset_name;
 /// AssetPrice aggregate, repository trait, AssetPriceSource, and PriceProvider trait.
@@ -25,6 +27,7 @@ pub mod yahoo_exchange_mapper;
 pub mod yahoo_symbol;
 
 pub use asset::*;
+pub use asset_kind::*;
 pub use asset_name::asset_named;
 pub use asset_price::{
     AssetPrice, AssetPriceRepository, AssetPriceSource, DatedClose, PriceHistoryBackfillOutcome,

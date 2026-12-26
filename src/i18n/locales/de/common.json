@@ -1480,6 +1480,7 @@
     "IsinRequired": "Eine börsennotierte Anlage braucht eine ISIN.",
     "IsinNotAllowed": "Nur eine börsennotierte Anlage hat eine ISIN.",
     "ExchangeNotAllowed": "Nur eine börsennotierte Anlage ist an einer Börse.",
+    "InterestNotAllowed": "Eine Krypto-Anlage ist nicht verzinslich.",
     "ClassNotAllowed": "Diese Klasse passt nicht zu dieser Art von Anlage.",
     "AssetAlreadyExists": "Sie haben diese Anlage bereits: {{existing_name}}.",
     "InvalidRiskLevel": "Die Risikostufe muss zwischen 1 und 5 liegen.",
