@@ -77,7 +77,7 @@ A single enum holds every variant the BC can raise. Aggregate-invariant variants
 ### Use-case composite
 
 ```rust
-// Use-case-specific guard + catch-all variants — at use_cases/{name}/error.rs
+// Use-case-specific guard + catch-all variants — at use_cases/{theme}/{use case}/error.rs
 // Tagged with `code` so each variant emits `{ "code": "ProcessAlreadyRunning" }` on the wire.
 #[derive(Debug, thiserror::Error, serde::Serialize, specta::Type, Clone)]
 #[serde(tag = "code")]
@@ -92,7 +92,7 @@ pub enum ProcessOrderTask {
     UnknownError,
 }
 
-// Composite — at use_cases/{name}/error.rs
+// Composite — at use_cases/{theme}/{use case}/error.rs
 // Holds ONLY `#[from]` wrappers (BC enums + the task sub-enum). Every wrapped
 // type carries its own `#[serde(tag = "code")]`, so the untagged composite
 // flattens to a single `{ "code": "...", ... }` payload on the wire.
@@ -218,11 +218,11 @@ if (result.status === "error") {
 
 ## Where things live
 
-| What                                     | Where                                           |
-| ---------------------------------------- | ----------------------------------------------- |
-| Per-BC flat enum (`{BC}Error`)           | `src-tauri/src/context/{bc}/error.rs`           |
-| Use-case composite + flat guards         | `src-tauri/src/use_cases/{name}/error.rs`       |
-| All composites + BC enums on the FE wire | `src/bindings.ts` (auto-generated; do not edit) |
+| What                                     | Where                                                 |
+| ---------------------------------------- | ----------------------------------------------------- |
+| Per-BC flat enum (`{BC}Error`)           | `src-tauri/src/context/{bc}/error.rs`                 |
+| Use-case composite + flat guards         | `src-tauri/src/use_cases/{theme}/{use case}/error.rs` |
+| All composites + BC enums on the FE wire | `src/bindings.ts` (auto-generated; do not edit)       |
 
 Related convention docs:
 

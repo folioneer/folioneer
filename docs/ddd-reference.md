@@ -273,7 +273,7 @@ pub enum OrderError {
     DatabaseError,
 }
 
-// Use-case-specific guards + catch-all — tagged sub-enum at use_cases/{name}/error.rs
+// Use-case-specific guards + catch-all — tagged sub-enum at use_cases/{theme}/{use case}/error.rs
 #[serde(tag = "code")]
 pub enum ProcessOrderTask {
     ProcessAlreadyRunning,                  // use-case guard
@@ -281,7 +281,7 @@ pub enum ProcessOrderTask {
     UnknownError,                           // catch-all
 }
 
-// Use-case composite — at use_cases/{name}/error.rs
+// Use-case composite — at use_cases/{theme}/{use case}/error.rs
 // Holds ONLY `#[from]` wrappers; every wrapped type carries its own
 // `#[serde(tag = "code")]`, so the untagged composite flattens cleanly.
 #[serde(untagged)]

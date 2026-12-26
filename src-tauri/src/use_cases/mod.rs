@@ -13,12 +13,9 @@ pub mod performance;
 /// The portfolio theme: the accounts, the assets and the profiles created, read, archived and
 /// deleted, and the first steps (#1263).
 pub mod portfolio;
-/// Problem report (REP): what a user tells the maintainer, handed to their email program.
-pub mod problem_report;
 /// Shared stateless valuation helpers reused across performance/summary use cases — owned by neither.
 pub mod shared;
+/// The support theme: what keeps the application working on this computer (#1267).
+pub mod support;
 /// The transaction theme: one use case per transaction family (#1253).
 pub mod transaction;
-/// Application auto-update: detection, download, and installation (UPD spec).
-#[cfg(feature = "app")]
-pub mod update_checker;
