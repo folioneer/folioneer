@@ -38,11 +38,15 @@ impl AgentTools {
     /// read as that tool reads them, then the refusal the real call would give, or the
     /// transaction with no id and the account without it and with it.
     pub(super) async fn preview(&self, arguments: &Value) -> Result<Value, Refusal> {
-        let tool = text(arguments, "tool")?;
+        let previews = || format!("preview_recording previews {}", PREVIEWED.join(", "));
         let not_previewed = || Refusal {
             code: "InvalidArguments".to_string(),
-            message: format!("preview_recording previews {}", PREVIEWED.join(", ")),
+            message: previews(),
         };
+        let tool = text(arguments, "tool").map_err(|refusal| Refusal {
+            message: format!("{}: {}", refusal.message, previews()),
+            ..refusal
+        })?;
         if !PREVIEWED.contains(&tool) {
             return Err(not_previewed());
         }
