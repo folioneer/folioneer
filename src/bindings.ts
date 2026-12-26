@@ -3157,6 +3157,10 @@ export type AssetError =
  */
 { code: "ExchangeNotAllowed"; kind: AssetKind } | 
 /**
+ * A crypto asset is never marked as bearing interest (AST-024).
+ */
+{ code: "InterestNotAllowed"; kind: AssetKind } | 
+/**
  * The class and the kind do not go together (AST-031): the Cash class with the cash
  * kind, the digital-asset class with the crypto kind, and neither with another.
  */

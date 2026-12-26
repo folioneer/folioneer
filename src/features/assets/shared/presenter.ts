@@ -37,6 +37,7 @@ export function assetMutationErrorToI18n(
     case "IsinRequired":
     case "IsinNotAllowed":
     case "ExchangeNotAllowed":
+    case "InterestNotAllowed":
     case "ClassNotAllowed":
       return { key: `error.${err.code}` };
     case "InvalidExchange":

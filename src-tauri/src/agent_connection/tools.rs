@@ -438,18 +438,6 @@ impl AgentTools {
             category_name: None,
             interest_bearing: optional_flag(arguments, "interest_bearing")?,
         };
-        // AGT-064A — a crypto asset, its kind given or decided by the core (AST-034), bears no
-        // interest.
-        let crypto = named
-            .kind
-            .unwrap_or_else(|| AssetKind::of(&named.class, named.isin.as_deref()))
-            == AssetKind::Crypto;
-        if named.interest_bearing && crypto {
-            return Err(Refusal {
-                code: "InvalidArguments".to_string(),
-                message: "a crypto asset bears no interest: leave interest_bearing out".to_string(),
-            });
-        }
         if !granted.may_record_one_more() {
             return Err(session_limit_reached());
         }
@@ -470,6 +458,11 @@ impl AgentTools {
                     message: match error {
                         AssetError::AssetAlreadyExists { .. } => {
                             "the portfolio already has this asset".to_string()
+                        }
+                        // AGT-064A
+                        AssetError::InterestNotAllowed { .. } => {
+                            "a crypto asset bears no interest: leave interest_bearing out"
+                                .to_string()
                         }
                         AssetError::DatabaseError => {
                             "the portfolio could not be read or written".to_string()

@@ -66,6 +66,12 @@ pub enum AssetError {
         /// The kind that forbids it.
         kind: AssetKind,
     },
+    /// A crypto asset is never marked as bearing interest (AST-024).
+    #[error("An asset of kind {kind} bears no interest")]
+    InterestNotAllowed {
+        /// The kind that forbids it.
+        kind: AssetKind,
+    },
     /// The class and the kind do not go together (AST-031): the Cash class with the cash
     /// kind, the digital-asset class with the crypto kind, and neither with another.
     #[error("An asset of kind {kind} cannot be of class {class}")]
