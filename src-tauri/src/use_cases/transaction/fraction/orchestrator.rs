@@ -2,7 +2,7 @@ use crate::context::account::{
     AccountError, AccountService, AgentRecording, FractionEntry, FractionView, Transaction,
 };
 use crate::context::asset::AssetServiceContract;
-use crate::use_cases::transaction::shared::{ensure_cash_for, ensure_sellable};
+use crate::use_cases::transaction::shared::{ensure_account, ensure_cash_for, ensure_sellable};
 use std::sync::Arc;
 
 /// Records and previews a Fraction alone (FRA-010), lists the operations it may name, and
@@ -87,7 +87,7 @@ impl FractionUseCase {
         entry: FractionEntry,
     ) -> Result<FractionView, AccountError> {
         self.ensure_sellable(account_id, &entry.asset_id).await?;
-        self.ensure_cash_for(account_id, "preview_fraction").await?;
+        ensure_account(&self.account_service, account_id).await?;
         self.account_service
             .preview_fraction(account_id, entry)
             .await
