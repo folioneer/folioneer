@@ -1,7 +1,9 @@
 """Tests on the CI workflows: their triggers (FLOW-012), the spec's checkout (#1002), what
-they call of phileggel/tauri-ci (#1041) — run with `just test-scripts`."""
+they call of phileggel/tauri-ci (#1041), where the check of main's commits starts (#1476) — run with `just test-scripts`."""
 
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -59,6 +61,37 @@ class SpecCheckout(unittest.TestCase):
         self.assertEqual(names.index(self.SAID), names.index(self.SPEC) + 1)
         self.assertIn("git -C docs/spec rev-parse HEAD", steps[self.SAID])
         self.assertIn("$GITHUB_STEP_SUMMARY", steps[self.SAID])
+
+
+class CommitsOfMain(unittest.TestCase):
+    def base_after(self, *tags: str) -> str:
+        """The title of the commit the job starts from, `tags` set one commit after another."""
+        step = steps_of("main-commits", "quality.yml")["Validate every commit since the last release"]
+        line = re.search(r"^ +(base=.+)$", step, re.M).group(1)
+        with tempfile.TemporaryDirectory() as folder:
+
+            def git(*arguments: str) -> None:
+                identity = ("-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null")
+                subprocess.run(["git", *identity, *arguments], cwd=folder, check=True, capture_output=True)
+
+            git("init", "-q")
+            git("commit", "-q", "--allow-empty", "-m", "first")
+            for tag in tags:
+                git("commit", "-q", "--allow-empty", "-m", tag)
+                # reviewer-infra FP: the step reads lightweight tags, by --tags — see PR #1484
+                git("tag", tag)
+            git("commit", "-q", "--allow-empty", "-m", "last")
+            script = f'{line}\ngit log -1 --format=%s "$base"'
+            result = subprocess.run(["bash", "-c", script], cwd=folder, check=True, capture_output=True, text=True)
+        return result.stdout.strip()
+
+    # #1476 — the end of a batch does not hide a commit made since the last release.
+    def test_1476_the_check_of_main_starts_at_the_last_release(self):
+        self.assertEqual(self.base_after("v0.1.0", "batch/2026-01-01"), "v0.1.0")
+
+    # #1476 — with no release yet, the history is read from its first commit.
+    def test_1476_with_no_release_the_check_reads_the_whole_history(self):
+        self.assertEqual(self.base_after("batch/2026-01-01"), "first")
 
 
 def call_of(job: str, workflow: str) -> str:
