@@ -153,9 +153,10 @@ pub fn help(program: &str, topic: HelpTopic) -> String {
             &[
                 ("--account <name>", "Account name"),
                 ("--asset <name>", "Asset name, reference, ISIN or REF@EXCHANGE"),
-                ("--amount <amount>", "Total net amount received, in the asset's currency"),
+                ("--amount <amount>", "Total net amount received"),
             ],
             &[
+                DIVIDEND_CURRENCY,
                 DIVIDEND_RATE,
                 ("--date <YYYY-MM-DD>", "Date", Some("today")),
                 ("--note <text>", "Note", None),
@@ -250,10 +251,17 @@ const RATE: (&str, &str, Option<&str>) = (
     None,
 );
 
-/// DIV-029 — a dividend already paid in the account's currency is said with a rate of one.
+/// DIV-029 — a dividend is in the asset's currency or in the account's.
+const DIVIDEND_CURRENCY: (&str, &str, Option<&str>) = (
+    "--currency <code>",
+    "Currency of the amount, needed when the asset and the account differ: one of the two",
+    None,
+);
+
+/// DIV-029 — an amount in the account's currency takes no rate.
 const DIVIDEND_RATE: (&str, &str, Option<&str>) = (
     "--rate <rate>",
-    "Exchange rate, needed when the asset is in another currency; 1 when the amount is already in the account's",
+    "Exchange rate, needed for an amount in another currency than the account's; none otherwise",
     None,
 );
 

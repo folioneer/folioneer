@@ -13,6 +13,16 @@ export function insufficientCashMessage(
   };
 }
 
+/** DIV-029 — the two currencies an amount paid can be in, when it was said in none of them. */
+export function paymentCurrencyMessage(
+  err: Extract<AccountError, { code: "PaymentCurrencyMissing" | "PaymentCurrencyNeither" }>,
+): I18nMessage {
+  return {
+    key: `error.${err.code}`,
+    vars: { asset: err.asset_currency, account: err.account_currency },
+  };
+}
+
 /**
  * F27 — Maps the `record_dividend` error surface to an i18n key. `DividendError`
  * is an untagged union of two tagged leaves (`AccountError` |
@@ -39,12 +49,21 @@ export function dividendErrorToI18n(err: DividendError): I18nMessage {
     // a rate other than one between the same currency.
     case "TotalAmountNotPositive":
     case "ExchangeRateNotOne":
+    case "PaymentTakesNoRate":
       return { key: `error.${err.code}` };
     // DIV-021 / TRX-020 — a dividend's quantity is its amount: past a trillion, either code
     // says the figure is too large.
     case "QuantityOutOfRange":
     case "AmountOutOfRange":
       return { key: "error.AmountOutOfRange" };
+    case "PaymentCurrencyMissing":
+    case "PaymentCurrencyNeither":
+      return paymentCurrencyMessage(err);
+    case "ExchangeRateMissing":
+      return {
+        key: "error.ExchangeRateMissing",
+        vars: { from: err.from_currency, to: err.to_currency },
+      };
     case "InsufficientCash":
       return insufficientCashMessage(err);
     case "ArchivedAccount":

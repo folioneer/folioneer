@@ -31,8 +31,10 @@ const dividend: EditedDividend = {
   amount: "18.6",
   exchangeRate: "0.9214",
   note: "Interim",
+  amountInAccountCurrency: false,
   unitPriceMicro: 1_000_000,
 };
+const currencies = { assetCurrency: "USD", accountCurrency: "EUR" };
 const submit = { preventDefault: vi.fn() } as unknown as React.FormEvent;
 
 describe("useEditDividend (DIV-040)", () => {
@@ -48,7 +50,9 @@ describe("useEditDividend (DIV-040)", () => {
   // TRX-062 — the dialog sends a dividend draft and shows the total the core returns;
   // it holds no formula of its own.
   it("checks the dividend with the core and shows the total it returns", async () => {
-    const { result } = renderHook(() => useEditDividend({ dividend, onSubmitSuccess: vi.fn() }));
+    const { result } = renderHook(() =>
+      useEditDividend({ dividend, ...currencies, onSubmitSuccess: vi.fn() }),
+    );
 
     await waitFor(() => expect(result.current.isFormValid).toBe(true));
 
@@ -58,6 +62,7 @@ describe("useEditDividend (DIV-040)", () => {
       asset_id: "asset-1",
       date: "2026-09-15",
       quantity: "18.6",
+      currency: "USD",
       entered: { mode: "UnitPrice", unit_price: 1_000_000, exchange_rate: 921_400, fees: 0 },
       correcting: "tx-div-1",
     });
@@ -68,7 +73,9 @@ describe("useEditDividend (DIV-040)", () => {
   // stored unit price goes back unchanged, with no fees and no typed total.
   it("records the correction and reports it", async () => {
     const onSubmitSuccess = vi.fn();
-    const { result } = renderHook(() => useEditDividend({ dividend, onSubmitSuccess }));
+    const { result } = renderHook(() =>
+      useEditDividend({ dividend, ...currencies, onSubmitSuccess }),
+    );
     await waitFor(() => expect(result.current.isFormValid).toBe(true));
 
     act(() => result.current.handleChange("amount", "20"));
@@ -80,6 +87,7 @@ describe("useEditDividend (DIV-040)", () => {
       date: "2026-09-15",
       quantity: "20",
       unit_price: 1_000_000,
+      currency: "USD",
       exchange_rate: 921_400,
       fees: 0,
       total_amount: null,
@@ -90,11 +98,22 @@ describe("useEditDividend (DIV-040)", () => {
   });
 
   // DIV-044 — saved untouched, a dividend goes back as it was recorded: its stored unit
-  // price and rate, no fees, nothing a trade would carry.
+  // price, its currency, no rate, no fees, nothing a trade would carry.
   it("saves an untouched same-currency dividend exactly as recorded", async () => {
-    const same = { ...dividend, amount: "12.5", exchangeRate: "1", note: "" };
+    const same = {
+      ...dividend,
+      amount: "12.5",
+      exchangeRate: "",
+      note: "",
+      amountInAccountCurrency: true,
+    };
     const { result } = renderHook(() =>
-      useEditDividend({ dividend: same, onSubmitSuccess: vi.fn() }),
+      useEditDividend({
+        dividend: same,
+        assetCurrency: "EUR",
+        accountCurrency: "EUR",
+        onSubmitSuccess: vi.fn(),
+      }),
     );
     await waitFor(() => expect(result.current.isFormValid).toBe(true));
 
@@ -104,17 +123,62 @@ describe("useEditDividend (DIV-040)", () => {
       date: "2026-09-15",
       quantity: "12.5",
       unit_price: 1_000_000,
-      exchange_rate: 1_000_000,
+      currency: "EUR",
+      exchange_rate: null,
       fees: 0,
       total_amount: null,
       note: null,
     });
   });
 
+  // DIV-S3 — 80.00 € that were 80.00 $ at 0.92: the currency is changed and its rate asked; back
+  // in euros, none goes.
+  it("div_s3 corrects the currency, with its rate for the asset's", async () => {
+    const inEuros = {
+      ...dividend,
+      amount: "80",
+      exchangeRate: "",
+      note: "",
+      amountInAccountCurrency: true,
+    };
+    const { result } = renderHook(() =>
+      useEditDividend({ dividend: inEuros, ...currencies, onSubmitSuccess: vi.fn() }),
+    );
+    await waitFor(() => expect(result.current.isFormValid).toBe(true));
+    expect(result.current.showExchangeRate).toBe(false);
+    expect(result.current.amountCurrency).toBe("EUR");
+    expect(mockValidateDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        currency: "EUR",
+        entered: { mode: "UnitPrice", unit_price: 1_000_000, exchange_rate: 0, fees: 0 },
+      }),
+    );
+
+    act(() => result.current.setAmountInAccountCurrency(false));
+    expect(result.current.showExchangeRate).toBe(true);
+    act(() => result.current.handleChange("exchangeRate", "0.92"));
+    await waitFor(() => expect(result.current.isFormValid).toBe(true));
+    await act(async () => result.current.handleSubmit(submit));
+    expect(mockCorrectTransaction).toHaveBeenLastCalledWith(
+      "tx-div-1",
+      "account-1",
+      expect.objectContaining({ quantity: "80", currency: "USD", exchange_rate: 920_000 }),
+    );
+
+    act(() => result.current.setAmountInAccountCurrency(true));
+    await waitFor(() => expect(result.current.isFormValid).toBe(true));
+    await act(async () => result.current.handleSubmit(submit));
+    expect(mockCorrectTransaction).toHaveBeenLastCalledWith(
+      "tx-div-1",
+      "account-1",
+      expect.objectContaining({ currency: "EUR", exchange_rate: null }),
+    );
+  });
+
   // A parent that re-renders with the same dividend does not start the check again.
   it("does not check again when re-rendered with the same dividend", async () => {
     const { result, rerender } = renderHook(
-      ({ value }) => useEditDividend({ dividend: value, onSubmitSuccess: vi.fn() }),
+      ({ value }) => useEditDividend({ dividend: value, ...currencies, onSubmitSuccess: vi.fn() }),
       { initialProps: { value: dividend } },
     );
     await waitFor(() => expect(result.current.isFormValid).toBe(true));
@@ -129,12 +193,14 @@ describe("useEditDividend (DIV-040)", () => {
   // TRX-067 — the core's first problem shows on the field it concerns once that field was
   // typed in, and saving is not possible meanwhile.
   it("shows the core's problem on the amount once it was typed in", async () => {
-    const { result } = renderHook(() => useEditDividend({ dividend, onSubmitSuccess: vi.fn() }));
+    const { result } = renderHook(() =>
+      useEditDividend({ dividend, ...currencies, onSubmitSuccess: vi.fn() }),
+    );
     await waitFor(() => expect(result.current.isFormValid).toBe(true));
 
     mockValidateDraft.mockResolvedValue({
       status: "error",
-      error: { code: "QuantityNotPositive" },
+      error: { code: "AmountNotPositive" },
     });
     act(() => result.current.handleChange("amount", "0"));
 
@@ -153,7 +219,9 @@ describe("useEditDividend (DIV-040)", () => {
     ["TotalAmountNotPositive", "error.TotalAmountNotPositive"],
     ["QuantityOutOfRange", "error.AmountOutOfRange"],
   ] as const)("shows %s on the amount with its reason", async (code, key) => {
-    const { result } = renderHook(() => useEditDividend({ dividend, onSubmitSuccess: vi.fn() }));
+    const { result } = renderHook(() =>
+      useEditDividend({ dividend, ...currencies, onSubmitSuccess: vi.fn() }),
+    );
     await waitFor(() => expect(result.current.isFormValid).toBe(true));
 
     mockValidateDraft.mockResolvedValue({ status: "error", error: { code } });
@@ -172,7 +240,9 @@ describe("useEditDividend (DIV-040)", () => {
       error: { code: "InsufficientCash", current_balance_micros: 0, currency: "EUR" },
     });
     const onSubmitSuccess = vi.fn();
-    const { result } = renderHook(() => useEditDividend({ dividend, onSubmitSuccess }));
+    const { result } = renderHook(() =>
+      useEditDividend({ dividend, ...currencies, onSubmitSuccess }),
+    );
     await waitFor(() => expect(result.current.isFormValid).toBe(true));
 
     await act(async () => result.current.handleSubmit(submit));

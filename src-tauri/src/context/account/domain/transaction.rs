@@ -1,3 +1,6 @@
+/// The making of a dividend, with the currency its amount is in (DIV).
+mod dividend;
+
 pub use super::transaction_type::{TransactionType, WriteOffReason};
 use super::{CarriedLot, EntryDate};
 use crate::context::account::error::AccountError;
@@ -8,6 +11,7 @@ use crate::shared::domain::quantity::{
 use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::Result;
 use async_trait::async_trait;
+pub use dividend::{AmountPaid, PaidIn, PaymentTerms};
 use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
@@ -58,9 +62,12 @@ pub struct Transaction {
     pub added_deposit: bool,
     /// SPL-010 — a split's factor (micro-units); `None` on every other type.
     pub split_factor: Option<i64>,
-    /// DIV-023 — a dividend's net amount, in the currency it was entered in (micro-units);
+    /// DIV-023 — a dividend's net amount, in `dividend_currency` (micro-units);
     /// `None` on every other type.
     pub dividend_amount: Option<i64>,
+    /// DIV-030 — the currency of `dividend_amount`: the asset's or the account's; `None` on
+    /// every other type.
+    pub dividend_currency: Option<String>,
     /// ROC-010 — a return of capital's total received, in `received_currency` (micro-units);
     /// `None` on every other type.
     pub received_amount: Option<i64>,
@@ -128,6 +135,8 @@ pub struct TransactionView {
     pub split_factor: Option<i64>,
     /// DIV-023 — a dividend's net amount (micro-units).
     pub dividend_amount: Option<i64>,
+    /// DIV-030 — the currency of `dividend_amount`.
+    pub dividend_currency: Option<String>,
     /// ROC-010 — a return of capital's total received (micro-units).
     pub received_amount: Option<i64>,
     /// ROC-010 — the currency a return of capital's total was entered in.
@@ -164,6 +173,7 @@ impl From<&Transaction> for TransactionView {
             added_deposit: transaction.added_deposit,
             split_factor: transaction.split_factor,
             dividend_amount: transaction.dividend_amount,
+            dividend_currency: transaction.dividend_currency.clone(),
             received_amount: transaction.received_amount,
             received_currency: transaction.received_currency.clone(),
             share_exchange_id: transaction.share_exchange_id.clone(),
@@ -226,6 +236,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),
@@ -283,6 +294,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),
@@ -292,50 +304,6 @@ impl Transaction {
             operation_group_id: None,
         }
         .with_figure_in_its_field())
-    }
-
-    /// Factory: builds a Dividend transaction (DIV-023).
-    ///
-    /// `total_amount = floor(amount_micros × exchange_rate / MICRO)` in account currency.
-    /// Carries `transaction_type = Dividend`, `asset_id = paying asset` (not the Cash Asset),
-    /// `fees = 0`, `realized_pnl = None` (income, not a capital gain — DIV-024).
-    ///
-    /// DIV-021 — `amount_micros <= 0` is rejected as `AmountNotPositive` before the
-    /// generic validator so the FE sees the cash-specific code.
-    /// DIV-022 — `exchange_rate <= 0` is rejected as `ExchangeRateNotPositive`.
-    pub fn new_dividend(
-        account_id: String,
-        paying_asset_id: String,
-        date: EntryDate,
-        amount_micros: i64,
-        exchange_rate: i64,
-        note: Option<String>,
-    ) -> StdResult<Self, AccountError> {
-        // DIV-021/022 — cash-specific codes fire before the generic validator.
-        if amount_micros <= 0 {
-            return Err(AccountError::AmountNotPositive);
-        }
-        if exchange_rate <= 0 {
-            return Err(AccountError::ExchangeRateNotPositive);
-        }
-        // total_amount in account currency = amount × rate (i128 intermediate, ADR-001),
-        // saturated, so a total past i64 is refused, never wrapped (TRX-020).
-        let total_amount = crate::shared::domain::amount::saturate(
-            (amount_micros as i128 * exchange_rate as i128) / 1_000_000,
-        );
-        Self::new(
-            account_id,
-            paying_asset_id,
-            TransactionType::Dividend,
-            date,
-            amount_micros,
-            1_000_000,
-            exchange_rate,
-            0,
-            total_amount,
-            note,
-            None,
-        )
     }
 
     /// Factory: builds a FreeShares transaction (FSD-022/023).
@@ -378,6 +346,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),
@@ -457,6 +426,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: Some(factor),
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),
@@ -526,6 +496,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),
@@ -612,6 +583,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),
@@ -675,6 +647,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),
@@ -732,6 +705,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),
@@ -931,14 +905,9 @@ impl Transaction {
         self
     }
 
-    /// Sets the two fields a row stores apart from `quantity`.
-    pub fn with_own_figures(
-        mut self,
-        split_factor: Option<i64>,
-        dividend_amount: Option<i64>,
-    ) -> Self {
+    /// Sets the factor a row stores of a split.
+    pub fn with_split_factor(mut self, split_factor: Option<i64>) -> Self {
         self.split_factor = split_factor;
-        self.dividend_amount = dividend_amount;
         self
     }
 
@@ -1017,6 +986,7 @@ impl Transaction {
             added_deposit: false,
             split_factor: None,
             dividend_amount: None,
+            dividend_currency: None,
             received_amount: None,
             received_currency: None,
             carried_lots: Vec::new(),

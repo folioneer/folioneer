@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::account::AmountPaid;
 use crate::shared::domain::iso_date::day;
 
 const MICRO: i64 = 1_000_000;
@@ -131,15 +132,16 @@ fn cli_028_reads_a_dividend() {
             account: "PEA".to_string(),
             asset: "CW8".to_string(),
             date: None,
-            amount: 31_900_000,
-            rate: None,
+            paid: AmountPaid::new(31_900_000, None, None),
             note: None,
         }
     );
     let dated = dividend(
-        "holding dividend --account PEA --asset CW8 --amount 10 --rate 0.92 --date 2020-06-01",
+        "holding dividend --account PEA --asset CW8 --amount 10 --currency usd --rate 0.92 --date 2020-06-01",
     );
-    assert_eq!(dated.rate, Some(920_000));
+    // DIV-029 — the currency of the amount, whatever its letters' case.
+    let in_dollars = AmountPaid::new(10_000_000, Some("USD".to_string()), Some(920_000));
+    assert_eq!(dated.paid, in_dollars);
     assert_eq!(dated.date, Some(day("2020-06-01")));
     assert_eq!(
         parse(&args(

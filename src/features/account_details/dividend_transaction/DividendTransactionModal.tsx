@@ -8,6 +8,7 @@ import { DateField } from "@/ui/components/field/DateField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { sortedByName } from "@/ui/format/choiceOptions";
+import { PaymentCurrencyToggle } from "../shared/PaymentCurrencyToggle";
 import type { PayingAsset } from "../shared/types";
 import { useDividendTransaction } from "./useDividendTransaction";
 
@@ -44,7 +45,7 @@ export function DividendTransactionModal({
     isSubmitting,
     isFormValid,
     showExchangeRate,
-    showCurrencyModeSwitch,
+    showCurrencyChoice,
     amountInAccountCurrency,
     setAmountInAccountCurrency,
     amountCurrency,
@@ -95,6 +96,8 @@ export function DividendTransactionModal({
     [isSubmitting, isFormValid, t, onClose, handleAddAnother],
   );
 
+  const assetCurrency = heldAssets.find((a) => a.assetId === formData.assetId)?.assetCurrency;
+
   // F34 — the picker's entries by name.
   const sortedAssets = useMemo(
     () => sortedByName(heldAssets, (a) => a.assetName, i18n.language),
@@ -133,21 +136,16 @@ export function DividendTransactionModal({
           required
         />
 
-        {/* #734's mock — entry-mode switch, only when the currencies differ */}
-        {showCurrencyModeSwitch && (
-          <label className="flex items-center gap-3 cursor-pointer group">
-            <input
-              id="dividend-trx-account-currency-mode"
-              data-testid="dividend-trx-account-currency-mode"
-              type="checkbox"
-              checked={amountInAccountCurrency}
-              onChange={(e) => setAmountInAccountCurrency(e.target.checked)}
-              className="accent-m3-primary w-4 h-4"
-            />
-            <span className="text-sm text-m3-on-surface group-hover:text-m3-primary transition-colors">
-              {t("dividend.form_account_currency_mode", { currency: accountCurrency })}
-            </span>
-          </label>
+        {/* DIV-029 — asked only when the two currencies differ */}
+        {showCurrencyChoice && (
+          <PaymentCurrencyToggle
+            id="dividend-trx-currency"
+            label={t("dividend.form_currency_label")}
+            assetLabel={t("dividend.form_currency_asset", { currency: assetCurrency })}
+            accountLabel={t("dividend.form_currency_account", { currency: accountCurrency })}
+            inAccountCurrency={amountInAccountCurrency}
+            onChange={setAmountInAccountCurrency}
+          />
         )}
 
         {/* #734's mock — amount in the selected entry currency */}

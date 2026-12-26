@@ -1,13 +1,13 @@
-//! A dividend in an account: applied, held on its date or before it, its total and its
-//! correction's (DIV).
+//! A dividend in an account: applied, held on its date or before it, the currency its amount
+//! is in, and its correction (DIV), a return of capital's with it (ROC-010, ROC-030).
 
 use super::*;
-use crate::context::account::domain::EntryDate;
+use crate::context::account::domain::{AmountPaid, PaidIn, PaymentTerms};
 
 impl Account {
     /// Aggregate-root method: applies a pre-built Dividend transaction to this
     /// account (DIV-023). The transaction must have been built via
-    /// `Transaction::new_dividend`. Pushes to history, queues the
+    /// `Transaction::dividend`. Pushes to history, queues the
     /// `TransactionInserted` change for the dividend, and replays the cash
     /// holding (CSH-012 — credits the account's always-present Cash Holding).
     ///
@@ -80,35 +80,67 @@ impl Account {
         self.ensure_returns_of_capital_follow_holding(asset_id)
     }
 
-    /// DIV-040 — a dividend's total in account currency: its amount at the exchange rate,
-    /// rounded down.
-    pub(super) fn dividend_total(amount: i64, exchange_rate: i64) -> i64 {
-        // Saturated, never wrapped: a total past the limit is refused (TRX-020).
-        crate::shared::domain::amount::saturate(
-            (amount as i128 * exchange_rate as i128) / 1_000_000,
-        )
+    /// DIV-029 / ROC-010 — the currency and the rate an amount paid by an asset in
+    /// `asset_currency` is recorded with. Between two currencies: refused with no currency
+    /// said, with one that is neither of the two, with a rate for one in the account's, and
+    /// without one for one in the asset's (TRX-014). Within one, none needs to be said, and
+    /// another is refused.
+    pub(crate) fn paid_in(
+        &self,
+        asset_currency: &str,
+        paid: &AmountPaid,
+    ) -> StdResult<PaidIn, AccountError> {
+        let both = || (asset_currency.to_string(), self.currency.clone());
+        let said = paid.currency.as_deref();
+        let currency = match said {
+            None if asset_currency == self.currency => asset_currency,
+            None => {
+                let (asset_currency, account_currency) = both();
+                return Err(AccountError::PaymentCurrencyMissing {
+                    asset_currency,
+                    account_currency,
+                });
+            }
+            Some(said) if said == asset_currency || said == self.currency => said,
+            Some(_) => {
+                let (asset_currency, account_currency) = both();
+                return Err(AccountError::PaymentCurrencyNeither {
+                    asset_currency,
+                    account_currency,
+                });
+            }
+        };
+        let exchange_rate = if currency == asset_currency {
+            self.exchange_rate_for(asset_currency, paid.exchange_rate)?
+        } else if paid.exchange_rate.is_some() {
+            return Err(AccountError::PaymentTakesNoRate);
+        } else {
+            super::super::share_exchange::RATE_OF_ONE
+        };
+        Ok(PaidIn::new(currency, exchange_rate))
     }
 
-    /// TRX-062 / DIV-040 — the total a corrected dividend would record, validated as
-    /// recording it would be; nothing is written. `amount` is the dividend's amount in the
-    /// asset's currency, which a correction carries as its quantity.
-    pub fn preview_dividend_correction(
-        date: EntryDate,
-        amount: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-    ) -> StdResult<i64, AccountError> {
-        let total = Self::dividend_total(amount, exchange_rate);
-        Transaction::validate(
-            &TransactionType::Dividend,
-            date,
-            amount,
-            unit_price,
-            exchange_rate,
-            fees,
-            total,
-        )?;
-        Ok(total)
+    /// DIV-040 / ROC-030 — corrects the date, the amount, its currency, its rate and the note
+    /// of a dividend or of a return of capital, checked again as a recording is. Any other
+    /// transaction is refused as not found. A refusal leaves it as it was.
+    pub(crate) fn correct_payment(
+        &mut self,
+        tx_id: &str,
+        terms: PaymentTerms,
+    ) -> Result<Transaction> {
+        let corrected = self
+            .transactions
+            .iter()
+            .find(|t| t.id == tx_id)
+            .ok_or(AccountError::TransactionNotFound)?
+            .payment_corrected(terms)?;
+        self.splice_correction(tx_id, corrected).cloned()
+    }
+
+    /// TRX-062 / DIV-040 — the total a dividend of `terms` would credit, checked as recording it
+    /// checks them; nothing is written.
+    pub fn preview_dividend(terms: PaymentTerms) -> StdResult<i64, AccountError> {
+        Transaction::dividend(String::new(), String::new(), terms)
+            .map(|previewed| previewed.total_amount)
     }
 }

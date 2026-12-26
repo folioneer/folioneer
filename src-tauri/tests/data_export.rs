@@ -11,7 +11,7 @@ mod day;
 use day::day;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
-    AccountService, FractionEntry, SqliteAccountRepository, SqliteHoldingRepository,
+    AccountService, AmountPaid, FractionEntry, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
 };
 use folioneer_lib::context::account_import::{
@@ -209,8 +209,7 @@ async fn source() -> (Portfolio, String, String, String) {
             &pea,
             acme.clone(),
             EntryDate::on_the_day(day("2024-04-01")),
-            micro(30),
-            Some(micro(1)),
+            AmountPaid::new(micro(30), None, Some(micro(1))),
             None,
         )
         .await
@@ -518,8 +517,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
             &main,
             globex.clone(),
             EntryDate::on_the_day(day("2024-05-01")),
-            micro(10),
-            Some(900_000),
+            AmountPaid::new(micro(10), Some("USD".to_string()), Some(900_000)),
             None,
         )
         .await
@@ -529,12 +527,22 @@ async fn exp_031_each_type_writes_its_own_figures() {
             &main,
             globex.clone(),
             EntryDate::on_the_day(day("2024-06-01")),
-            micro(9),
-            Some(micro(1)),
+            AmountPaid::new(micro(9), Some("EUR".to_string()), None),
             None,
         )
         .await
         .expect("dividend in the account's currency");
+    // DIV-S2 (DIV-030) — the day the rate is one, a dividend in dollars is exported in dollars.
+    p.income
+        .record_dividend(
+            &main,
+            globex.clone(),
+            EntryDate::on_the_day(day("2024-07-01")),
+            AmountPaid::new(micro(80), Some("USD".to_string()), Some(micro(1))),
+            None,
+        )
+        .await
+        .expect("dividend in the asset's currency at a rate of one");
 
     let out = tempfile::tempdir().expect("folder");
     let report = p
@@ -591,6 +599,8 @@ async fn exp_031_each_type_writes_its_own_figures() {
         (&"USD".into(), &"10".into())
     );
     assert_eq!(dividends[1]["dividend_currency"], "EUR");
+    assert_eq!(dividends[2]["dividend_currency"], "USD");
+    assert_eq!(dividends[2]["dividend_amount"], "80");
     let assets = value["assets"].as_array().expect("assets");
     let archived = assets
         .iter()

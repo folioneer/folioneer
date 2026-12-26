@@ -171,6 +171,23 @@ pub fn refusal_from_account(error: &AccountError) -> Refusal {
         AccountError::ExchangeRateNotOne => {
             "the asset and the account share a currency: the rate is 1".to_string()
         }
+        AccountError::PaymentCurrencyMissing {
+            asset_currency,
+            account_currency,
+        } => format!("the currency of the amount is missing: say {asset_currency} or {account_currency}"),
+        AccountError::PaymentCurrencyNeither {
+            asset_currency,
+            account_currency,
+        } if asset_currency == account_currency => {
+            format!("the asset and the account are in {account_currency}: so is the amount")
+        }
+        AccountError::PaymentCurrencyNeither {
+            asset_currency,
+            account_currency,
+        } => format!("the amount is in {asset_currency} or in {account_currency}, no other currency"),
+        AccountError::PaymentTakesNoRate => {
+            "an amount in the account's currency takes no rate: leave the rate out".to_string()
+        }
         AccountError::PartOfTransfer => {
             "this is part of a transfer: correct the transfer".to_string()
         }

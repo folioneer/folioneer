@@ -20,6 +20,7 @@ describe("returnOfCapitalGateway (ROC-010, ROC-030)", () => {
       asset_id: "a-ardent",
       date: "2026-05-12",
       amount_micros: 30_000_000,
+      currency: "USD",
       exchange_rate: 1_000_000,
       note: null,
     };
@@ -36,6 +37,7 @@ describe("returnOfCapitalGateway (ROC-010, ROC-030)", () => {
       transaction_id: "tx-roc-1",
       date: "2026-05-12",
       amount_micros: 30_000_000,
+      currency: "USD",
       exchange_rate: 920_000,
       note: "corrected",
     };

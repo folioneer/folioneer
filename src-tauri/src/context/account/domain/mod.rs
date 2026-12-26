@@ -43,7 +43,7 @@ pub use period_window::*;
 pub use profile_source::MockProfileSource;
 pub use profile_source::ProfileSource;
 pub use recording::*;
-pub use return_of_capital::{LoweredLot, ReturnOfCapitalFigures, ReturnOfCapitalTerms};
+pub use return_of_capital::{LoweredLot, ReturnOfCapitalFigures};
 pub use share_exchange::*;
 pub use split_mark::*;
 pub use transaction::*;

@@ -93,6 +93,10 @@ export function DividendEditModalMount() {
   // exchange rate or label it wrongly, so nothing is shown until the store holds them.
   if (!asset || !account) return null;
 
+  // DIV-030 — the currency recorded with the amount, never what the rate suggests.
+  const inAccountCurrency =
+    asset.currency === account.currency || transaction.dividend_currency === account.currency;
+
   return (
     <EditDividendModal
       onClose={handleClose}
@@ -101,11 +105,6 @@ export function DividendEditModalMount() {
       accountCurrency={account.currency}
       assetName={asset.name}
       assetCurrency={asset.currency}
-      // DIV-043 — between two currencies a stored rate of exactly 1 is how a dividend
-      // typed in the account's currency is recorded: the correction keeps that mode.
-      amountInAccountCurrency={
-        asset.currency !== account.currency && transaction.exchange_rate === 1_000_000
-      }
       dividend={{
         transactionId: transaction.id,
         accountId,
@@ -116,11 +115,13 @@ export function DividendEditModalMount() {
           transaction.dividend_amount === null
             ? transaction.quantity
             : microToFieldDecimal(transaction.dividend_amount),
-        // DIV-022A — within one currency the rate is one, whatever rate was stored.
+        // DIV-029 — an amount in the account's currency has no rate to show; DIV-040 — the
+        // recorded one is not that of a currency the asset took since.
         exchangeRate:
-          asset.currency === account.currency
-            ? "1"
-            : microToFieldDecimal(transaction.exchange_rate),
+          !inAccountCurrency && transaction.dividend_currency === asset.currency
+            ? microToFieldDecimal(transaction.exchange_rate)
+            : "",
+        amountInAccountCurrency: inAccountCurrency,
         note: transaction.note ?? "",
         unitPriceMicro: transaction.unit_price,
       }}

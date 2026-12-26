@@ -238,6 +238,7 @@ fn fields() -> CorrectionFields {
         date: entered("2026-01-03"),
         quantity: 4_000_000_000,
         unit_price: 1_000_000,
+        currency: None,
         exchange_rate: Some(1_000_000),
         fees: 0,
         total: None,

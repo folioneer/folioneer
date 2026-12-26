@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::domain::{entered, entered_the_day_before};
+use crate::context::account::domain::{PaidIn, PaymentTerms};
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
@@ -544,7 +545,10 @@ fn an_opening_balance_price_and_a_dividend_total_never_wrap() {
         unit_price > LARGEST_AMOUNT,
         "saturated, not wrapped: {unit_price}"
     );
-    let total = Account::dividend_total(LARGEST_AMOUNT, LARGEST_AMOUNT);
+    let paid_in = crate::context::account::PaidIn::new("USD", LARGEST_AMOUNT);
+    let date = entered("2024-01-01");
+    let terms = crate::context::account::PaymentTerms::new(date, LARGEST_AMOUNT, paid_in, None);
+    let total = terms.amount_credited();
     assert!(total > LARGEST_AMOUNT, "saturated, not wrapped: {total}");
 }
 
@@ -2881,13 +2885,18 @@ fn div_023_apply_dividend_credits_cash_and_lazy_creates_holding() {
         "no cash before the dividend"
     );
 
-    let tx = Transaction::new_dividend(
+    let tx = Transaction::dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        micro(200), // 200 in asset ccy, rate=1 → 200 account ccy
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            micro(200),
+            PaidIn::new(
+                "EUR", // 200 in asset ccy, rate=1 → 200 account ccy
+                1_000_000,
+            ),
+            None,
+        ),
     )
     .unwrap();
     acc.apply_dividend(tx.clone()).unwrap();
@@ -2919,13 +2928,15 @@ fn div_024_apply_dividend_leaves_paying_asset_holding_unchanged() {
         .unwrap()
         .clone();
 
-    let tx = Transaction::new_dividend(
+    let tx = Transaction::dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        micro(200),
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            micro(200),
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .unwrap();
     acc.apply_dividend(tx).unwrap();
@@ -2964,13 +2975,15 @@ fn div_023_apply_dividend_queues_correct_pending_changes() {
     .unwrap();
     acc.pending_changes.clear(); // isolate from open_holding changes
 
-    let tx = Transaction::new_dividend(
+    let tx = Transaction::dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        micro(200),
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            micro(200),
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .unwrap();
     let tx_id = tx.id.clone();
@@ -3016,13 +3029,15 @@ fn div_023_replay_with_mixed_transactions_including_dividend() {
     acc.record_deposit(entered("2024-03-01"), micro(500), None)
         .unwrap();
 
-    let div_tx = Transaction::new_dividend(
+    let div_tx = Transaction::dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        entered("2024-06-01"),
-        micro(200),
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-01"),
+            micro(200),
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .unwrap();
     acc.apply_dividend(div_tx).unwrap();
@@ -3058,13 +3073,15 @@ fn div_041_cancel_dividend_rejects_when_replay_would_overdraw() {
     // Deposit 100, dividend 50 → cash = 150; then withdraw 120.
     acc.record_deposit(entered("2024-03-01"), micro(100), None)
         .unwrap();
-    let div_tx = Transaction::new_dividend(
+    let div_tx = Transaction::dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        entered("2024-04-01"),
-        micro(50),
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-04-01"),
+            micro(50),
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .unwrap();
     let div_id = div_tx.id.clone();
@@ -3102,13 +3119,10 @@ fn div_040_a_dividend_already_before_any_holding_is_judged_on_its_new_date() {
         .clone();
     let mut early = Vec::new();
     for date in ["2024-01-10", "2024-01-20"] {
-        let dividend = Transaction::new_dividend(
+        let dividend = Transaction::dividend(
             acc.id.clone(),
             "asset-aapl".to_string(),
-            entered(date),
-            micro(5),
-            1_000_000,
-            None,
+            PaymentTerms::new(entered(date), micro(5), PaidIn::new("EUR", 1_000_000), None),
         )
         .unwrap();
         early.push(dividend.id.clone());
@@ -3118,8 +3132,12 @@ fn div_040_a_dividend_already_before_any_holding_is_judged_on_its_new_date() {
         acc.correct_transaction(id, entered(date), quantity, price, 1_000_000, 0, None, None)
             .map(|_| ())
     };
+    let pay_on = |acc: &mut Account, id: &str, date: &str| {
+        let terms = PaymentTerms::new(entered(date), micro(5), PaidIn::new("EUR", 1_000_000), None);
+        acc.correct_payment(id, terms).map(|_| ())
+    };
 
-    let refused = move_to(&mut acc, &early[0], "2024-02-01", micro(5), 0).unwrap_err();
+    let refused = pay_on(&mut acc, &early[0], "2024-02-01").unwrap_err();
     assert!(
         matches!(
             refused.downcast_ref::<AccountError>(),
@@ -3127,7 +3145,7 @@ fn div_040_a_dividend_already_before_any_holding_is_judged_on_its_new_date() {
         ),
         "{refused}"
     );
-    move_to(&mut acc, &early[0], "2024-04-01", micro(5), 0).expect("after the first holding");
+    pay_on(&mut acc, &early[0], "2024-04-01").expect("after the first holding");
     // DIV-045B — the second dividend, still before any holding, refuses nothing.
     move_to(
         &mut acc,
@@ -3153,13 +3171,15 @@ fn div_040_correct_dividend_recomputes_total_and_cash() {
         1_000_000,
     )
     .unwrap();
-    let div_tx = Transaction::new_dividend(
+    let div_tx = Transaction::dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        micro(200), // 200 asset ccy at rate 1 → 200 account ccy
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            micro(200),
+            PaidIn::new("USD", 1_000_000), // 200 at rate 1 → 200 account ccy
+            None,
+        ),
     )
     .unwrap();
     let div_id = div_tx.id.clone();
@@ -3171,15 +3191,14 @@ fn div_040_correct_dividend_recomputes_total_and_cash() {
     );
 
     // Correct to 300 in asset ccy at rate 2 → 600 account ccy.
-    acc.correct_transaction(
+    acc.correct_payment(
         &div_id,
-        entered("2024-06-15"),
-        micro(300),
-        0,
-        2_000_000,
-        0,
-        None, // total_amount (typed-total mode unused here)
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            micro(300),
+            PaidIn::new("USD", 2_000_000),
+            None,
+        ),
     )
     .unwrap();
 
@@ -3209,21 +3228,23 @@ fn div_022_a_correction_to_an_amount_that_converts_to_nothing_is_refused() {
         1_000_000,
     )
     .unwrap();
-    let div_tx = Transaction::new_dividend(
+    let div_tx = Transaction::dividend(
         acc.id.clone(),
         "asset-aapl".to_string(),
-        entered("2024-06-15"),
-        micro(200),
-        1_000_000,
-        None,
+        PaymentTerms::new(
+            entered("2024-06-15"),
+            micro(200),
+            PaidIn::new("EUR", 1_000_000),
+            None,
+        ),
     )
     .unwrap();
     let div_id = div_tx.id.clone();
     acc.apply_dividend(div_tx).unwrap();
 
     // One micro at a rate of 0.5 floors to nothing in the account's currency.
-    let refused =
-        acc.correct_transaction(&div_id, entered("2024-06-15"), 1, 0, 500_000, 0, None, None);
+    let terms = PaymentTerms::new(entered("2024-06-15"), 1, PaidIn::new("USD", 500_000), None);
+    let refused = acc.correct_payment(&div_id, terms).map(|_| ());
 
     assert!(
         matches!(

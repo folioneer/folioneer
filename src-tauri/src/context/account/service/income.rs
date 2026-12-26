@@ -2,7 +2,7 @@
 
 use super::{save_account, AccountService};
 use crate::context::account::domain::EntryDate;
-use crate::context::account::domain::{InterestAmount, RecordingOp, Transaction};
+use crate::context::account::domain::{InterestAmount, PaymentTerms, RecordingOp, Transaction};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
 use tracing::info;
@@ -11,26 +11,20 @@ impl AccountService {
     /// Records a cash Dividend attributed to a held paying asset (DIV-023).
     ///
     /// Application-layer composition: loads the Account, builds the Transaction
-    /// via `Transaction::new_dividend` (DIV-021/022 enforced by the factory),
+    /// via `Transaction::dividend` (DIV-021/022 enforced by the factory),
     /// applies it via `Account::apply_dividend` (credit-only; no InsufficientCash),
     /// then saves atomically. Returns a typed `AccountError`.
     pub async fn record_dividend(
         &self,
         account_id: &str,
         paying_asset_id: String,
-        date: EntryDate,
-        amount_micros: i64,
-        exchange_rate: i64,
-        note: Option<String>,
+        terms: PaymentTerms,
     ) -> Result<Transaction, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, asset_id = %paying_asset_id, amount = amount_micros, "record_dividend");
+        info!(target: BACKEND, account_id = %account_id, asset_id = %paying_asset_id, amount = terms.amount, "record_dividend");
         let mut account = self.loaded_to_write(account_id).await?;
         let tx = RecordingOp::Dividend {
             asset_id: paying_asset_id,
-            date,
-            amount: amount_micros,
-            exchange_rate,
-            note,
+            terms,
         }
         .apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;

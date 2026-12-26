@@ -42,7 +42,7 @@ impl EnteredAmount {
     }
 }
 
-/// The rate a correction asks for (TRX-014, TRX-051, DIV-040), and what is left to check of it.
+/// The rate a correction asks for (TRX-014, TRX-051), and what is left to check of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CorrectedRate {
     /// Taken as it is: a purchase's or a sale's recorded one, whatever it is, and that of a
@@ -78,10 +78,6 @@ impl Transaction {
             }
             TransactionType::Purchase | TransactionType::Sell if asked != self.exchange_rate => {
                 CorrectedRate::Checked(given)
-            }
-            // DIV-040 / ROC-030 — what an asset pays is checked as a recording of it is.
-            TransactionType::Dividend | TransactionType::ReturnOfCapital => {
-                CorrectedRate::Checked(Some(asked))
             }
             _ => CorrectedRate::Kept(asked),
         }

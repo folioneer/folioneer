@@ -36,12 +36,12 @@ vi.mock("@/features/account_details/dividend_transaction/EditDividendModal", () 
       amount: string;
       exchangeRate: string;
       unitPriceMicro: number;
+      amountInAccountCurrency: boolean;
     };
     accountName: string;
     accountCurrency: string;
     assetName: string;
     assetCurrency: string;
-    amountInAccountCurrency: boolean;
   }) => (
     <div data-testid="edit-dividend-modal">
       {[
@@ -53,7 +53,7 @@ vi.mock("@/features/account_details/dividend_transaction/EditDividendModal", () 
         props.accountCurrency,
         props.assetName,
         props.assetCurrency,
-        props.amountInAccountCurrency ? "account-currency" : "asset-currency",
+        props.dividend.amountInAccountCurrency ? "account-currency" : "asset-currency",
       ].join("|")}
     </div>
   ),
@@ -67,6 +67,7 @@ const dividendTx = {
   date: "2026-09-15",
   quantity: 0,
   dividend_amount: 18_600_000,
+  dividend_currency: "USD",
   unit_price: 1_000_000,
   exchange_rate: 921_400,
   note: null,
@@ -113,35 +114,48 @@ describe("DividendEditModalMount (DIV-040)", () => {
     );
   });
 
-  // DIV-043 — a foreign dividend stored at a rate of exactly 1 was typed in the account's
-  // currency; one in the account's own currency is not concerned.
-  it("recognises a dividend recorded in the account's currency", async () => {
+  // DIV-S2 / DIV-030 — the currency is the one recorded, never what the rate suggests: 80.00 $ the
+  // day the rate is one open in dollars.
+  it("div_s2 opens a dividend in the currency it was recorded in, whatever its rate", async () => {
     mockUseSearch.mockReturnValue(params("tx-div-1"));
-    mockGetTransactions.mockResolvedValue({
-      status: "ok",
-      data: [{ ...dividendTx, exchange_rate: 1_000_000 }],
-    });
-    const foreign = render(<DividendEditModalMount />);
-    expect(await screen.findByTestId("edit-dividend-modal")).toHaveTextContent("|account-currency");
-    foreign.unmount();
+    const atOne = { ...dividendTx, exchange_rate: 1_000_000 };
+    mockGetTransactions.mockResolvedValue({ status: "ok", data: [atOne] });
+    const inDollars = render(<DividendEditModalMount />);
+    expect(await screen.findByTestId("edit-dividend-modal")).toHaveTextContent(
+      /\|1\.000\|.*\|asset-currency/,
+    );
+    inDollars.unmount();
 
-    useAppStore.setState({
-      assets: [{ id: "asset-1", name: "ASML", currency: "EUR" }] as never,
-    } as never);
+    const inEuros = { ...atOne, dividend_currency: "EUR" };
+    mockGetTransactions.mockResolvedValue({ status: "ok", data: [inEuros] });
     render(<DividendEditModalMount />);
-    expect(await screen.findByTestId("edit-dividend-modal")).toHaveTextContent("|asset-currency");
+    expect(await screen.findByTestId("edit-dividend-modal")).toHaveTextContent("|account-currency");
   });
 
-  // DIV-022A (#734) — within one currency the rate is one: the correction sends 1, even for a
-  // dividend stored with another rate, which the core would refuse.
-  it("corrects a same-currency dividend at a rate of one, whatever rate is stored", async () => {
+  // DIV-040 — the asset's currency changed since: the recorded rate is not its rate, and one has
+  // to be typed.
+  it("opens with no rate when the asset took another currency since", async () => {
+    useAppStore.setState({
+      assets: [{ id: "asset-1", name: "ASML", currency: "CAD" }] as never,
+    } as never);
+    mockUseSearch.mockReturnValue(params("tx-div-1"));
+    mockGetTransactions.mockResolvedValue({ status: "ok", data: [dividendTx] });
+    render(<DividendEditModalMount />);
+    expect(await screen.findByTestId("edit-dividend-modal")).toHaveTextContent(
+      /\|18\.600\|\|.*\|asset-currency/,
+    );
+  });
+
+  // DIV-022A (#734) — within one currency there is no rate: the correction sends none, even for a
+  // dividend stored with another one, which the core would refuse.
+  it("corrects a same-currency dividend with no rate, whatever rate is stored", async () => {
     useAppStore.setState({
       assets: [{ id: "asset-1", name: "ASML", currency: "EUR" }] as never,
     } as never);
     mockUseSearch.mockReturnValue(params("tx-div-1"));
     mockGetTransactions.mockResolvedValue({ status: "ok", data: [dividendTx] });
     render(<DividendEditModalMount />);
-    expect(await screen.findByTestId("edit-dividend-modal")).toHaveTextContent("|18.600|1|");
+    expect(await screen.findByTestId("edit-dividend-modal")).toHaveTextContent("|18.600||");
   });
 
   // Without the account or the asset the dialog could not state them nor know whether a

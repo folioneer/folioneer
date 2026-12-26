@@ -10,9 +10,7 @@ use super::orchestrator::{CorrectionUseCase, TRANSACTION_ID_LENGTH};
 use crate::context::account::{AccountError, Transaction, TransactionType};
 use crate::context::asset::{Asset, AssetClass};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::shared::{
-    corrected_exchange_rate, refusal_from_account, Refusal,
-};
+use crate::use_cases::transaction::shared::{refusal_from_account, Refusal};
 
 /// What the owner was shown of a transaction before answering its removal or change (AGT-081,
 /// AGT-088).
@@ -24,6 +22,8 @@ pub struct AsShown {
     pub kind: TransactionType,
     /// Its quantity, as decimal text (TRX-024A).
     pub quantity: String,
+    /// The currency a dividend's or a return of capital's quantity is in (AGT-081).
+    pub payment_currency: Option<String>,
     /// Its amount in the account's currency, in micro-units.
     pub amount: i64,
     /// Its unit price, in micro-units.
@@ -38,14 +38,21 @@ pub struct AsShown {
 
 impl AsShown {
     /// Whether `transaction` still stands as the owner was shown it: the same date, type,
-    /// quantity and total (AGT-081, AGT-088).
+    /// quantity and its currency, and total (AGT-081, AGT-088).
     fn stands(&self, transaction: &Transaction) -> bool {
         (
             &transaction.date,
             transaction.transaction_type,
             &transaction.shown_quantity(),
+            transaction.payment_currency(),
             transaction.total_amount,
-        ) == (&self.date, self.kind, &self.quantity, self.amount)
+        ) == (
+            &self.date,
+            self.kind,
+            &self.quantity,
+            self.payment_currency.as_deref(),
+            self.amount,
+        )
     }
 
     /// Whether `transaction` still stands in full as the owner was shown it before a change:
@@ -83,17 +90,14 @@ pub struct TypedTransaction {
     pub asset: Option<Asset>,
 }
 
-/// AGT-087 — what a change can move of a transaction: equal before and after, nothing changes.
-fn comparable(t: &Transaction) -> (Date, String, i64, i64, i64, i64, Option<&str>) {
-    (
-        t.date,
-        t.shown_quantity(),
-        t.total_amount,
-        t.unit_price,
-        t.fees,
-        t.exchange_rate,
-        t.note.as_deref(),
-    )
+/// AGT-087 — whether a change leaves `becomes` as `stored` is: nothing it can move moves.
+fn unchanged(becomes: &Transaction, stored: &Transaction) -> bool {
+    let figures = |t: &Transaction| (t.total_amount, t.unit_price, t.fees, t.exchange_rate);
+    becomes.date == stored.date
+        && becomes.shown_quantity() == stored.shown_quantity()
+        && becomes.payment_currency() == stored.payment_currency()
+        && figures(becomes) == figures(stored)
+        && becomes.note == stored.note
 }
 
 impl CorrectionUseCase {
@@ -224,26 +228,12 @@ impl CorrectionUseCase {
             .await
             .map_err(|error| refusal_from_account(&error))?;
         let fields = change_fields(stored, &change, None, false)?;
-        // TRX-014 / TRX-015 — asked as the correction would refuse it.
-        let exchange_rate = corrected_exchange_rate(
-            &self.account_service,
-            &*self.asset_service,
-            &stored.id,
-            (fields.quantity, fields.total, fields.exchange_rate),
-        )
-        .await
-        .map_err(|error| refusal_from_account(&error))?;
         let becomes = self
-            .preview_corrected(
-                &stored.account_id,
-                &stored.id,
-                fields.clone(),
-                exchange_rate,
-            )
+            .preview_corrected(&stored.account_id, &stored.id, fields.clone())
             .await
             .map_err(|error| refusal_from_account(&error))?;
         let becomes = becomes.transaction;
-        if comparable(&becomes) == comparable(stored) {
+        if unchanged(&becomes, stored) {
             return Err(Refusal {
                 code: "MissingArgument".to_string(),
                 message: "nothing to change: what was given is what the transaction holds"
@@ -277,6 +267,7 @@ impl CorrectionUseCase {
             fields.date,
             fields.quantity,
             fields.unit_price,
+            fields.currency,
             fields.exchange_rate,
             fields.fees,
             fields.total,

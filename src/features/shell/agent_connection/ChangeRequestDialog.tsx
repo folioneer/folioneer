@@ -32,6 +32,8 @@ export function ChangeRequestDialog({ request, onAnswer }: ChangeRequestDialogPr
   // row is in one and not the other. AGT-088 — the core names what moves.
   const credited = isCreditedApart(request.transaction) || isCreditedApart(request.becomes);
   const moved = new Set<string>(request.moved);
+  // The currency an amount is received in is read beside that amount.
+  if (moved.has("currency")) moved.add("quantity");
   const rows = (shown: TransactionShown) => [
     ...transactionRows(shown, t, i18n.language, credited),
     ...request.moved.flatMap((value) => movedRow(value, shown, t)),

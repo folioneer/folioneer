@@ -136,6 +136,7 @@ fn draft(kind: DraftKind) -> TransactionDraft {
         asset_id: ASSET.into(),
         date: "2026-01-02".into(),
         quantity: from_surface(2 * M),
+        currency: None,
         entered: EnteredAmount::UnitPrice {
             unit_price: 50 * M,
             exchange_rate: M,
@@ -527,6 +528,7 @@ async fn div_022a_a_dividend_draft_within_one_currency_takes_a_rate_of_one() {
 async fn div_040_a_dividend_correction_draft_totals_amount_times_rate() {
     let dividend = |quantity: i64, unit_price: i64, exchange_rate: i64, fees: i64| {
         let mut d = draft(DraftKind::Dividend);
+        d.currency = Some("USD".into());
         d.quantity = quantity;
         d.entered = EnteredAmount::UnitPrice {
             unit_price,
@@ -572,6 +574,7 @@ async fn div_040_a_dividend_correction_draft_totals_amount_times_rate() {
 async fn roc_030_a_return_of_capital_correction_draft_gives_the_cash_credited() {
     let paid_back = |quantity: i64, exchange_rate: i64| {
         let mut d = draft(DraftKind::ReturnOfCapital);
+        d.currency = Some("USD".into());
         d.quantity = quantity;
         d.entered = EnteredAmount::UnitPrice {
             unit_price: 0,
@@ -603,8 +606,10 @@ async fn roc_030_a_return_of_capital_correction_draft_gives_the_cash_credited() 
     let mut future = paid_back(45 * M, 920_000);
     future.date = "2999-01-01".into();
     assert_eq!(code(checked(future).await), "DateInFuture");
-    // ROC-010 — between two currencies a rate of one is a total in the account's currency.
-    let in_the_accounts = checked(paid_back(45 * M, M)).await;
+    // ROC-010 — a total in the account's currency is credited as it is, and takes no rate.
+    let mut in_the_accounts = paid_back(45 * M, 0);
+    in_the_accounts.currency = Some("EUR".into());
+    let in_the_accounts = checked(in_the_accounts).await;
     assert_eq!(
         in_the_accounts.map(|preview| preview.total_amount).ok(),
         Some(45 * M)
@@ -612,61 +617,48 @@ async fn roc_030_a_return_of_capital_correction_draft_gives_the_cash_credited() 
     // TRX-015 — within one currency the rate is one.
     let mut one_currency = paid_back(45 * M, 920_000);
     one_currency.asset_id = EURO_ASSET.into();
+    one_currency.currency = Some("EUR".into());
     assert_eq!(code(checked(one_currency).await), "ExchangeRateNotOne");
 }
 
-// TRX-062 / DIV-040 — a corrected dividend is refused as recording it would be, the
-// first problem in recording's order: date, amount, unit price, fees, rate, total.
+// TRX-062 / DIV-040 / ROC-030 — a corrected dividend, or return of capital, is refused as
+// recording it would be: its currency first (DIV-029), then its amount, its rate, its date and
+// its total.
 #[tokio::test]
-async fn div_040_a_dividend_correction_draft_reports_what_recording_would() {
-    let check = |edit: &dyn Fn(&mut TransactionDraft)| {
-        let mut d = draft(DraftKind::Dividend);
-        d.quantity = 12_500_000;
-        d.entered = EnteredAmount::UnitPrice {
-            unit_price: 1_000_000,
-            exchange_rate: 1_000_000,
-            fees: 0,
-        };
-        edit(&mut d);
-        d
-    };
-    let entered = |unit_price: i64, exchange_rate: i64, fees: i64| EnteredAmount::UnitPrice {
-        unit_price,
+async fn trx_062_a_payment_draft_reports_what_recording_would() {
+    let entered = |exchange_rate: i64| EnteredAmount::UnitPrice {
+        unit_price: 0,
         exchange_rate,
-        fees,
+        fees: 0,
     };
-    for (d, expected) in [
-        (check(&|d| d.date = "2999-01-01".into()), "DateInFuture"),
-        (check(&|d| d.quantity = 0), "QuantityNotPositive"),
-        // TRX-020 — a dividend's amount is money: past that limit, whatever its size.
-        (check(&|d| d.quantity = i64::MAX), "AmountOutOfRange"),
-        (
-            check(&|d| d.entered = entered(-1, 1_000_000, 0)),
-            "UnitPriceNegative",
-        ),
-        (
-            check(&|d| d.entered = entered(1_000_000, 1_000_000, -1)),
-            "FeesNegative",
-        ),
-        (
-            check(&|d| d.entered = entered(1_000_000, 0, 0)),
-            "ExchangeRateNotPositive",
-        ),
-        // Fees are judged before the rate.
-        (
-            check(&|d| d.entered = entered(1_000_000, 0, -1)),
-            "FeesNegative",
-        ),
-        // One micro-unit at a rate of one micro-unit rounds down to nothing.
-        (
-            check(&|d| {
-                d.quantity = 1;
-                d.entered = entered(1_000_000, 1, 0);
-            }),
-            "TotalAmountNotPositive",
-        ),
-    ] {
-        assert_eq!(code(desk(&[]).await.check(d).await), expected);
+    let (dollars, euros) = (Some("USD"), Some("EUR"));
+    for kind in [DraftKind::Dividend, DraftKind::ReturnOfCapital] {
+        for (currency, amount, rate, date, expected) in [
+            (None, 12 * M, M, "2026-01-02", "PaymentCurrencyMissing"),
+            (
+                Some("GBP"),
+                12 * M,
+                M,
+                "2026-01-02",
+                "PaymentCurrencyNeither",
+            ),
+            (euros, 12 * M, M, "2026-01-02", "PaymentTakesNoRate"),
+            (euros, 12 * M, 0, "2026-01-02", "ok"),
+            (dollars, 12 * M, 0, "2026-01-02", "ExchangeRateNotPositive"),
+            (dollars, 0, M, "2026-01-02", "AmountNotPositive"),
+            (dollars, i64::MAX, M, "2026-01-02", "AmountOutOfRange"),
+            (dollars, 12 * M, M, "2999-01-01", "DateInFuture"),
+            // One micro-unit at a rate of one micro-unit rounds down to nothing.
+            (dollars, 1, 1, "2026-01-02", "TotalAmountNotPositive"),
+        ] {
+            let mut d = draft(kind);
+            d.currency = currency.map(str::to_string);
+            d.quantity = amount;
+            d.date = date.into();
+            d.entered = entered(rate);
+            let checked = desk(&[]).await.check(d).await;
+            assert_eq!(code(checked), expected, "{kind:?} {currency:?} {rate}");
+        }
     }
 }
 

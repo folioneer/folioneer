@@ -40,6 +40,8 @@ pub struct Change {
     /// The amount of a deposit, a withdrawal, an Account Fee, a dividend or a return of
     /// capital (micro-units).
     pub amount: Option<i64>,
+    /// The currency a dividend's or a return of capital's amount is in (DIV-040).
+    pub currency: Option<String>,
     /// A split's shares after, for `old` before.
     pub new: Option<i64>,
     /// A split's shares before.
@@ -56,6 +58,8 @@ pub struct CorrectionFields {
     pub quantity: i64,
     /// The unit price (micro-units).
     pub unit_price: i64,
+    /// The currency said of what an asset pays; `None` keeps the recorded one (DIV-040).
+    pub currency: Option<String>,
     /// The exchange rate given (micro-units); `None` keeps the recorded one (TRX-051).
     pub exchange_rate: Option<i64>,
     /// The fees (micro-units).
@@ -93,6 +97,7 @@ pub fn ensure_taken(
         ("fees", c.fees.is_some()),
         ("rate", c.rate.is_some()),
         ("amount", change.amount.is_some()),
+        ("currency", change.currency.is_some()),
         ("new", change.new.is_some()),
         ("old", change.old.is_some()),
         ("reason", reason.is_some()),
@@ -125,7 +130,9 @@ fn changes_taken(kind: TransactionType) -> &'static [&'static str] {
         TransactionType::Deposit | TransactionType::Withdrawal | TransactionType::AccountFee => {
             &["amount"]
         }
-        TransactionType::Dividend | TransactionType::ReturnOfCapital => &["amount", "rate"],
+        TransactionType::Dividend | TransactionType::ReturnOfCapital => {
+            &["amount", "currency", "rate"]
+        }
         TransactionType::Split => &["new", "old"],
         TransactionType::FreeShares
         | TransactionType::ManagementFee
@@ -227,6 +234,7 @@ pub(super) fn change_fields(
         date: kept_today(c.date.unwrap_or(stored.date)),
         quantity,
         unit_price,
+        currency: change.currency.clone(),
         exchange_rate: c.rate,
         fees: c.fees.unwrap_or(stored.fees),
         total,

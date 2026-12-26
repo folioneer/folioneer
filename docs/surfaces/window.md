@@ -66,8 +66,9 @@ time its session started, on a past date too; the owner's accounts have none.
 
 ## account-details-dividend
 
-- Mocks: #734 `734/` (the form: same currency, foreign, a refusal).
-- Rules: DIV-026, DIV-041 to DIV-044, DIV-050, DIV-072.
+- Mocks: #734 `734/` (the form: same currency, a refusal), #1451 `1451/` (the currency of the
+  amount, asked between two currencies, at the recording and at the correction).
+- Rules: DIV-026, DIV-029, DIV-040 to DIV-042, DIV-044, DIV-050, DIV-072.
 
 ## account-details-split
 
@@ -202,8 +203,8 @@ operation of several lines deleted alone or with its whole operation.
 No E2E screenshot yet: a return of capital recorded from the account's header, and
 corrected from the journal's pencil.
 
-- Mocks: #554 `554/` (the header's button, the form: same currency, foreign, a refusal; the
-  correction).
+- Mocks: #554 `554/` (the header's button, the form: same currency, a refusal), #1451 `1451/`
+  (the currency of the total, at the recording and at the correction).
 - Rules: ROC-010, ROC-030; TRX-062, TRX-063 (the correction follows the draft check).
 
 ## return-of-capital-in-the-journal

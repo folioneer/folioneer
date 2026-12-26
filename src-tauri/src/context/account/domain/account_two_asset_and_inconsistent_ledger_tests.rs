@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::domain::entered;
+use crate::context::account::domain::{PaidIn, PaymentTerms};
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
@@ -400,13 +401,15 @@ fn the_as_of_read_and_the_replay_agree_on_the_same_ledger() {
     )
     .unwrap();
     acc.apply_interest(cash_interest).unwrap();
-    let dividend = Transaction::new_dividend(
+    let dividend = Transaction::dividend(
         "acc-1".to_string(),
         A.to_string(),
-        entered("2024-03-03"),
-        micro(12),
-        micro(1),
-        None,
+        PaymentTerms::new(
+            entered("2024-03-03"),
+            micro(12),
+            PaidIn::new("EUR", micro(1)),
+            None,
+        ),
     )
     .unwrap();
     acc.apply_dividend(dividend).unwrap();

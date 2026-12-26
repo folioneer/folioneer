@@ -24,8 +24,13 @@ pub struct CorrectTransactionDTO {
     pub quantity: String,
     /// Corrected unit price in asset currency (micro-units).
     pub unit_price: i64,
+    /// The currency a dividend's or a return of capital's amount is in; the recorded one is
+    /// kept when none is said (DIV-040), and it is ignored on every other transaction type.
+    #[serde(default)]
+    pub currency: Option<String>,
     /// Corrected exchange rate asset→account currency (micro-units); the recorded one is kept
-    /// when none is given (TRX-014, TRX-051).
+    /// when none is given (TRX-014, TRX-051), but for an amount whose currency changes
+    /// (DIV-040).
     pub exchange_rate: Option<i64>,
     /// Corrected fees in account currency (micro-units).
     pub fees: i64,
@@ -87,6 +92,7 @@ pub async fn correct_transaction(
         entered_today(&dto.date)?,
         quantity,
         dto.unit_price,
+        dto.currency,
         dto.exchange_rate,
         dto.fees,
         dto.total_amount,

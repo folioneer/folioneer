@@ -2,7 +2,7 @@ import type { ReturnOfCapitalError, Transaction } from "@/bindings";
 import { microToFieldDecimal } from "@/lib/microUnits";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
-import { insufficientCashMessage } from "../shared/incomeErrors";
+import { insufficientCashMessage, paymentCurrencyMessage } from "../shared/incomeErrors";
 
 /** The recorded return of capital being corrected (ROC-030): its account and asset are fixed. */
 export interface EditedReturnOfCapital {
@@ -14,7 +14,7 @@ export interface EditedReturnOfCapital {
   amount: string;
   exchangeRate: string;
   note: string;
-  /** ROC-010 — the total received is in the account's currency, though the asset's differs. */
+  /** ROC-010 — the total received is in the account's currency: it has no rate. */
   amountInAccountCurrency: boolean;
 }
 
@@ -37,7 +37,17 @@ export function returnOfCapitalErrorToI18n(err: ReturnOfCapitalError): I18nMessa
     case "InvalidDate":
     // ROC-020 — a total received that converts to nothing in the account's currency.
     case "TotalAmountNotPositive":
+    case "PaymentTakesNoRate":
       return { key: `error.${err.code}` };
+    // ROC-010 — the currency of the total is missing, or neither of the two.
+    case "PaymentCurrencyMissing":
+    case "PaymentCurrencyNeither":
+      return paymentCurrencyMessage(err);
+    case "ExchangeRateMissing":
+      return {
+        key: "error.ExchangeRateMissing",
+        vars: { from: err.from_currency, to: err.to_currency },
+      };
     // ROC-011 — the asset was never held on its date or before it.
     case "ReturnOfCapitalBeforeHolding":
       return { key: "return_of_capital.error_not_held_on_date" };
@@ -53,14 +63,16 @@ export function returnOfCapitalErrorToI18n(err: ReturnOfCapitalError): I18nMessa
 
 /**
  * What the correction's form opens with (ROC-030): the figures exact, so that saving without
- * typing changes none. Within one currency the rate is one, whatever was stored.
+ * typing changes none. A total in the account's currency has no rate to show, and the
+ * recorded rate is not that of a currency the asset took since.
  */
 export function toEditedReturnOfCapital(
   transaction: Transaction,
   assetCurrency: string,
   accountCurrency: string,
 ): EditedReturnOfCapital {
-  const sameCurrency = assetCurrency === accountCurrency;
+  const inAccountCurrency =
+    assetCurrency === accountCurrency || transaction.received_currency === accountCurrency;
   return {
     transactionId: transaction.id,
     accountId: transaction.account_id,
@@ -70,8 +82,11 @@ export function toEditedReturnOfCapital(
       transaction.received_amount === null
         ? transaction.quantity
         : microToFieldDecimal(transaction.received_amount),
-    exchangeRate: sameCurrency ? "1" : microToFieldDecimal(transaction.exchange_rate),
+    exchangeRate:
+      !inAccountCurrency && transaction.received_currency === assetCurrency
+        ? microToFieldDecimal(transaction.exchange_rate)
+        : "",
     note: transaction.note ?? "",
-    amountInAccountCurrency: !sameCurrency && transaction.received_currency === accountCurrency,
+    amountInAccountCurrency: inAccountCurrency,
   };
 }

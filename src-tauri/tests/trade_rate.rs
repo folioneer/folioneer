@@ -4,6 +4,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::AmountPaid;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{AccountError, Transaction};
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -64,8 +65,7 @@ async fn trx_014_a_missing_rate_is_refused_before_what_the_account_holds() {
         &account,
         ardent,
         EntryDate::on_the_day(day()),
-        EURO,
-        None,
+        AmountPaid::new(EURO, Some("USD".to_string()), None),
         None,
     );
     let paid = paid.await.expect_err("dividend");
@@ -120,6 +120,7 @@ async fn trx_014_a_corrected_purchase_keeps_the_rate_recorded() {
                     EntryDate::on_the_day(bought.date),
                     from_surface(4 * EURO),
                     50 * EURO,
+                    None,
                     rate,
                     0,
                     None,

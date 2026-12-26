@@ -1,6 +1,7 @@
 use super::*;
 use crate::context::account::domain::entered;
 use crate::context::account::domain::TradeOp;
+use crate::context::account::domain::{PaidIn, PaymentTerms};
 
 const DAY: &str = "2024-03-01";
 const UNIT: i64 = 1_000_000;
@@ -41,10 +42,7 @@ fn deposit(amount: i64) -> RecordingStep {
 fn dividend() -> RecordingStep {
     step(RecordingOp::Dividend {
         asset_id: "acm".into(),
-        date: entered(DAY),
-        amount: UNIT,
-        exchange_rate: UNIT,
-        note: None,
+        terms: PaymentTerms::new(entered(DAY), UNIT, PaidIn::new("EUR", UNIT), None),
     })
 }
 

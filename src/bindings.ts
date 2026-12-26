@@ -984,7 +984,7 @@ async recordReturnOfCapital(dto: ReturnOfCapitalDTO) : Promise<Result<Transactio
 }
 },
 /**
- * Corrects a return of capital's date, total received, rate and note (ROC-030).
+ * Corrects a return of capital's date, total received, its currency, rate and note (ROC-030).
  */
 async correctReturnOfCapital(dto: CorrectReturnOfCapitalDTO) : Promise<Result<Transaction, ReturnOfCapitalError>> {
     try {
@@ -2178,6 +2178,20 @@ export type AccountError =
  * (TRX-015, DIV-022A).
  */
 { code: "ExchangeRateNotOne" } | 
+/**
+ * What an asset paid does not say which of two currencies it is in (DIV-029, ROC-010).
+ */
+{ code: "PaymentCurrencyMissing"; asset_currency: string; account_currency: string } | 
+/**
+ * What an asset paid is said in a currency neither the asset's nor the account's
+ * (DIV-029, ROC-010).
+ */
+{ code: "PaymentCurrencyNeither"; asset_currency: string; account_currency: string } | 
+/**
+ * What an asset paid is in the account's currency and comes with a rate (DIV-029,
+ * ROC-010).
+ */
+{ code: "PaymentTakesNoRate" } | 
 /**
  * A part of a transfer is corrected alone (TRF-031).
  */
@@ -3716,9 +3730,14 @@ date: string;
  */
 amount_micros: number; 
 /**
- * The rate to the account's currency (micro-units); 1_000_000 for a total in it.
+ * The currency it is in; the recorded one is kept when none is said (DIV-040).
  */
-exchange_rate: number; 
+currency: string | null; 
+/**
+ * The rate to the account's currency (micro-units); the recorded one is kept with its
+ * currency when none is given (DIV-040).
+ */
+exchange_rate: number | null; 
 /**
  * Optional note.
  */
@@ -3797,8 +3816,14 @@ quantity: string;
  */
 unit_price: number; 
 /**
+ * The currency a dividend's or a return of capital's amount is in; the recorded one is
+ * kept when none is said (DIV-040), and it is ignored on every other transaction type.
+ */
+currency?: string | null; 
+/**
  * Corrected exchange rate asset→account currency (micro-units); the recorded one is kept
- * when none is given (TRX-014, TRX-051).
+ * when none is given (TRX-014, TRX-051), but for an amount whose currency changes
+ * (DIV-040).
  */
 exchange_rate: number | null; 
 /**
@@ -4422,13 +4447,18 @@ asset_id: string;
  */
 date: string; 
 /**
- * Net dividend in the asset's native currency (micro-units, strictly positive, DIV-021).
+ * Net dividend (micro-units, strictly positive, DIV-021).
  */
 amount_micros: number; 
 /**
- * Asset→account conversion rate (micro-units, strictly positive; 1_000_000 when currencies match, DIV-022).
+ * The currency it is in, the asset's or the account's; said when they differ (DIV-029).
  */
-exchange_rate: number; 
+currency: string | null; 
+/**
+ * Asset→account conversion rate (micro-units, strictly positive), for an amount in the
+ * asset's currency when it is not the account's (DIV-029); none in the account's.
+ */
+exchange_rate: number | null; 
 /**
  * Optional user note.
  */
@@ -4487,7 +4517,7 @@ export type DraftKind =
 "Sell" | 
 /**
  * A recorded dividend being corrected (DIV-040): the quantity carries its amount, and
- * what was entered is a unit price with its rate — a dividend has no typed total.
+ * what was entered gives its rate — it has no price, no fees, no typed total.
  */
 "Dividend" | 
 /**
@@ -7150,14 +7180,18 @@ asset_id: string;
  */
 date: string; 
 /**
- * The total received (micro-units, strictly positive): in the asset's currency, or in
- * the account's at a rate of one.
+ * The total received (micro-units, strictly positive).
  */
 amount_micros: number; 
 /**
- * The rate to the account's currency (micro-units); 1_000_000 for a total in it.
+ * The currency it is in, the asset's or the account's; said when they differ (ROC-010).
  */
-exchange_rate: number; 
+currency: string | null; 
+/**
+ * The rate to the account's currency (micro-units), for a total in the asset's when it
+ * is another; none in the account's.
+ */
+exchange_rate: number | null; 
 /**
  * Optional note.
  */
@@ -7690,6 +7724,10 @@ export type ShownValue =
  */
 "quantity" | 
 /**
+ * The currency its quantity, an amount paid, is in.
+ */
+"currency" | 
+/**
  * Its amount.
  */
 "amount" | 
@@ -7924,6 +7962,10 @@ split_factor: number | null;
  */
 dividend_amount: number | null; 
 /**
+ * DIV-030 — the currency of `dividend_amount`.
+ */
+dividend_currency: string | null; 
+/**
  * ROC-010 — a return of capital's total received (micro-units).
  */
 received_amount: number | null; 
@@ -7974,6 +8016,11 @@ date: string;
  * Quantity, as decimal text; `0` until entered.
  */
 quantity: string; 
+/**
+ * The currency of a dividend's or a return of capital's amount, as said (DIV-029); a
+ * rate of 0 in `entered` is one not typed.
+ */
+currency?: string | null; 
 /**
  * What the user entered: a unit price or a typed total, with rate and fees.
  */

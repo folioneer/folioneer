@@ -6,6 +6,7 @@ use crate::context::account::{
     SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
     ThresholdDirection,
 };
+use crate::context::account::{PaidIn, PaymentTerms};
 use crate::context::asset::AssetService;
 use crate::context::asset::{
     AssetClass, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetRepository,
@@ -507,10 +508,12 @@ async fn closed_holding_detail_carries_dividends_received() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            entered("2025-06-01"),
-            3_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(
+                entered("2025-06-01"),
+                3_000_000,
+                PaidIn::new("EUR", 1_000_000),
+                None,
+            ),
         )
         .await
         .unwrap();
@@ -518,10 +521,12 @@ async fn closed_holding_detail_carries_dividends_received() {
         .record_dividend(
             &account.id,
             asset.id.clone(),
-            entered("2025-09-01"),
-            2_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(
+                entered("2025-09-01"),
+                2_000_000,
+                PaidIn::new("EUR", 1_000_000),
+                None,
+            ),
         )
         .await
         .unwrap();
@@ -3626,10 +3631,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         .record_dividend(
             &account.id,
             bought.clone(),
-            entered(on),
-            3_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(entered(on), 3_000_000, PaidIn::new("EUR", 1_000_000), None),
         )
         .await
         .unwrap();
@@ -3804,10 +3806,12 @@ async fn as_of_excludes_dividends_after_the_date() {
         .record_dividend(
             &account.id,
             stock.clone(),
-            entered("2024-09-01"),
-            3_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(
+                entered("2024-09-01"),
+                3_000_000,
+                PaidIn::new("EUR", 1_000_000),
+                None,
+            ),
         )
         .await
         .unwrap();
@@ -4573,10 +4577,12 @@ async fn period_performance_dividend_adds_to_gain() {
         .record_dividend(
             &account.id,
             stock.clone(),
-            entered(&iso(today - chrono::Duration::days(30))),
-            5_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(
+                entered(&iso(today - chrono::Duration::days(30))),
+                5_000_000,
+                PaidIn::new("EUR", 1_000_000),
+                None,
+            ),
         )
         .await
         .unwrap();

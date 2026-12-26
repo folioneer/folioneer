@@ -24,6 +24,11 @@ const makeState = (overrides: Record<string, unknown> = {}) => ({
   isFormValid: true,
   handleChange: vi.fn(),
   handleSubmit: vi.fn((event: React.FormEvent) => event.preventDefault()),
+  showCurrencyChoice: true,
+  showExchangeRate: true,
+  amountCurrency: "USD",
+  amountInAccountCurrency: false,
+  setAmountInAccountCurrency: vi.fn(),
   ...overrides,
 });
 
@@ -35,10 +40,18 @@ const dividend = {
   amount: "18.6",
   exchangeRate: "0.9214",
   note: "Interim",
+  amountInAccountCurrency: false,
   unitPriceMicro: 1_000_000,
 };
 
-const renderModal = (assetCurrency: string, amountInAccountCurrency = false) =>
+/** What the hook answers for an amount in euros, the account's currency. */
+const inEuros = {
+  showExchangeRate: false,
+  amountCurrency: "EUR",
+  amountInAccountCurrency: true,
+};
+
+const renderModal = (assetCurrency: string) =>
   render(
     <EditDividendModal
       onClose={vi.fn()}
@@ -48,7 +61,6 @@ const renderModal = (assetCurrency: string, amountInAccountCurrency = false) =>
       accountCurrency="EUR"
       assetName="Microsoft"
       assetCurrency={assetCurrency}
-      amountInAccountCurrency={amountInAccountCurrency}
     />,
   );
 
@@ -60,6 +72,7 @@ describe("EditDividendModal (DIV-042)", () => {
 
   // A dividend has a date, an amount, a note and a total — and none of what a trade has.
   it("shows what a dividend has, and no unit price, fees or market-price checkbox", () => {
+    mockUseEditDividend.mockReturnValue(makeState({ ...inEuros, showCurrencyChoice: false }));
     renderModal("EUR");
 
     for (const id of ["date", "amount", "total", "note", "save", "cancel"]) {
@@ -71,26 +84,33 @@ describe("EditDividendModal (DIV-042)", () => {
     expect(screen.getByLabelText("dividend.form_amount_label (EUR)")).toHaveValue("18,6");
   });
 
-  // DIV-022 — the exchange rate is asked only when the paying asset and the account
-  // differ in currency.
-  it("asks for the exchange rate only when the currencies differ", () => {
+  // DIV-029 — the rate is asked for the asset's currency only, and the currency when there are two.
+  it("asks for the currency and the exchange rate only when the currencies differ", () => {
+    mockUseEditDividend.mockReturnValue(makeState({ ...inEuros, showCurrencyChoice: false }));
     const same = renderModal("EUR");
     expect(document.getElementById("edit-dividend-exchange-rate")).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
     same.unmount();
 
+    mockUseEditDividend.mockReturnValue(makeState());
     renderModal("USD");
     expect(document.getElementById("edit-dividend-exchange-rate")).toHaveValue("0,9214");
     expect(screen.getByLabelText("dividend.form_amount_label (USD)")).toBeInTheDocument();
+    expect(document.getElementById("edit-dividend-currency-asset")).toBeChecked();
   });
 
-  // DIV-043 — a dividend recorded in the account's currency is corrected in that mode: its
-  // amount is labelled in the account's currency and no rate is asked, although the
-  // paying asset is in another currency.
-  it("keeps the account-currency mode of a dividend recorded that way", () => {
-    renderModal("USD", true);
+  // DIV-040 — a dividend recorded in the account's currency opens in it, with no rate, and its
+  // currency can be changed.
+  it("changes the currency of a dividend recorded in the account's", () => {
+    const setAmountInAccountCurrency = vi.fn();
+    mockUseEditDividend.mockReturnValue(makeState({ ...inEuros, setAmountInAccountCurrency }));
+    renderModal("USD");
 
     expect(screen.getByLabelText("dividend.form_amount_label (EUR)")).toBeInTheDocument();
     expect(document.getElementById("edit-dividend-exchange-rate")).toBeNull();
+    expect(document.getElementById("edit-dividend-currency-account")).toBeChecked();
+    fireEvent.click(document.getElementById("edit-dividend-currency-asset") as HTMLElement);
+    expect(setAmountInAccountCurrency).toHaveBeenCalledWith(false);
   });
 
   // DIV-040 — the account and the paying asset are stated, not editable.

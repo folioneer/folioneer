@@ -7,7 +7,8 @@ mod cash_line;
 mod draft_error;
 /// Cash Asset seeding helper (CSH-010).
 mod ensure_cash_asset;
-/// The rate a transaction is recorded at (TRX-014, TRX-015).
+/// The rate a transaction is recorded at (TRX-014, TRX-015), and the currency of what an asset
+/// pays (DIV-029).
 mod exchange_rate;
 /// Every figure as decimal text, and a figure read from it (AGT-014, CLI-021).
 mod figures_as_text;
@@ -32,7 +33,9 @@ mod told;
 pub use cash_line::{ensure_account, ensure_cash_for, seed_cash_for};
 pub use draft_error::{TransactionDraftError, TransactionDraftTask};
 pub use ensure_cash_asset::ensure_cash_asset;
-pub(crate) use exchange_rate::{corrected_exchange_rate, exchange_rate_for, opening_exchange_rate};
+pub(crate) use exchange_rate::{
+    corrected_exchange_rate, corrected_paid_in, exchange_rate_for, opening_exchange_rate, paid_in,
+};
 pub use figures_as_text::{decimal, decimal_to_micro, figures_as_text, WHOLE_NUMBERS};
 pub(crate) use held_asset::{ensure_held_asset, HeldAsset};
 pub(crate) use holding::holds;

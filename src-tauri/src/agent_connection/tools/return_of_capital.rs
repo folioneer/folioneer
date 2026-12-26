@@ -8,17 +8,17 @@ use serde_json::Value;
 use crate::use_cases::transaction::return_of_capital::{self, ReturnOfCapitalPaid};
 use crate::use_cases::transaction::shared::Previewed;
 
-use super::{amount, figure, note, optional_date, text, today, AgentTools, Granted, Refusal};
+use super::income::paid;
+use super::{note, optional_date, text, today, AgentTools, Granted, Refusal};
 
-/// A return of capital: the account, the asset that paid it back, the total received, its
-/// rate and the date, read as a dividend's are.
+/// A return of capital: the account, the asset that paid it back, what it paid and the date,
+/// read as a dividend's are.
 fn paid_of(arguments: &Value) -> Result<ReturnOfCapitalPaid, Refusal> {
     Ok(ReturnOfCapitalPaid {
         account: text(arguments, "account")?.to_string(),
         asset: text(arguments, "asset")?.to_string(),
         date: optional_date(arguments, "date")?,
-        amount: amount(arguments, "amount")?,
-        rate: figure(arguments, "rate")?,
+        paid: paid(arguments)?,
         note: note(arguments)?,
     })
 }

@@ -174,17 +174,22 @@ async fn opens_with_everything_but_sync(seeds: &[&'static str], rows_of_sync: us
     for account in accounts {
         account.push_str(",0");
     }
-    // ROC-010 — the two columns added since: no transaction is a return of capital.
+    // ROC-010 / DIV-030 — the three columns added since: no transaction is a return of capital
+    // nor a dividend.
     let (definition, transactions) = expected.get_mut("transactions").unwrap();
     let with_them = opened_with["transactions"].0.clone();
-    let without = with_them.replacen(", received_amount INTEGER, received_currency TEXT", "", 1);
+    let without = with_them.replacen(
+        ", received_amount INTEGER, received_currency TEXT, dividend_currency TEXT",
+        "",
+        1,
+    );
     assert_eq!(
         without, *definition,
-        "what a return of capital received alone is added"
+        "what a payment was received in alone is added"
     );
     *definition = with_them;
     for transaction in transactions {
-        transaction.push_str(",NULL,NULL");
+        transaction.push_str(",NULL,NULL,NULL");
     }
     for table in ADDED_SINCE {
         let (_, rows) = opened_with.remove(table).expect(table);

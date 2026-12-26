@@ -9,6 +9,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::AmountPaid;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
@@ -174,8 +175,11 @@ async fn record_dividend_end_to_end_persists_correct_fields() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(200), // 200 USD dividend
-            None,       // the rate is 1 (same currency)
+            AmountPaid::new(
+                micro(200),
+                None, // 200 USD dividend
+                None,
+            ), // the rate is 1 (same currency)
             Some("Q2".to_string()),
         )
         .await
@@ -256,8 +260,7 @@ async fn record_dividend_leaves_paying_asset_holding_unchanged() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await
@@ -336,8 +339,7 @@ async fn record_dividend_does_not_create_asset_price_row() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await
@@ -370,8 +372,7 @@ async fn record_dividend_account_not_found_propagates() {
             "nonexistent-account",
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(100),
-            Some(micro(1)),
+            AmountPaid::new(micro(100), None, Some(micro(1))),
             None,
         )
         .await
@@ -414,8 +415,7 @@ async fn record_dividend_asset_not_held_propagates() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(100),
-            Some(micro(1)),
+            AmountPaid::new(micro(100), None, Some(micro(1))),
             None,
         )
         .await
@@ -521,8 +521,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await
@@ -656,8 +655,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-03-15")),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await
@@ -667,8 +665,7 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(150),
-            Some(micro(1)),
+            AmountPaid::new(micro(150), None, Some(micro(1))),
             None,
         )
         .await
@@ -761,8 +758,7 @@ async fn dividends_received_scoped_to_account_asset_pair() {
             &account.id,
             asset_a.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await
@@ -837,8 +833,7 @@ async fn total_return_pct_is_none_when_no_price_recorded() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await
@@ -925,8 +920,7 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await
@@ -1060,8 +1054,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
             &account.id,
             asset_a.id.clone(),
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await
@@ -1072,8 +1065,7 @@ async fn total_dividends_received_sums_all_account_dividends() {
             &account.id,
             asset_b.id.clone(),
             EntryDate::on_the_day(day("2024-06-20")),
-            micro(75),
-            Some(micro(1)),
+            AmountPaid::new(micro(75), None, Some(micro(1))),
             None,
         )
         .await
@@ -1155,6 +1147,7 @@ async fn move_to(
             EntryDate::on_the_day(day(date)),
             quantity,
             unit_price,
+            None,
             Some(micro(1)),
             0,
             None,
@@ -1199,8 +1192,7 @@ async fn div_040_a_dividend_follows_the_first_holding_not_the_position() {
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-05-15")),
-            micro(2),
-            Some(micro(1)),
+            AmountPaid::new(micro(2), None, Some(micro(1))),
             None,
         )
         .await
@@ -1250,8 +1242,7 @@ async fn div_040_another_transaction_s_change_never_leaves_a_dividend_before_any
             &account.id,
             asset.id.clone(),
             EntryDate::on_the_day(day("2024-04-01")),
-            micro(2),
-            Some(micro(1)),
+            AmountPaid::new(micro(2), None, Some(micro(1))),
             None,
         )
         .await
@@ -1338,8 +1329,7 @@ async fn account_with_a_dividend(ctx: &Ctx) -> (String, String) {
             &account.id,
             asset.id,
             EntryDate::on_the_day(day("2024-06-15")),
-            micro(200),
-            Some(micro(1)),
+            AmountPaid::new(micro(200), None, Some(micro(1))),
             None,
         )
         .await

@@ -3,10 +3,11 @@
 
 use super::TradeUseCase;
 use crate::context::account::{
-    Account, EnteredAmount, RecordingOp, ReturnOfCapitalTerms, TradeOp, TransactionType,
+    Account, AccountError, AmountPaid, EnteredAmount, PaidIn, PaymentTerms, RecordingOp, TradeOp,
+    TransactionType,
 };
 use crate::use_cases::shared::entered_today::entered_today;
-use crate::use_cases::transaction::shared::{TransactionDraftError, TransactionDraftTask};
+use crate::use_cases::transaction::shared::{paid_in, TransactionDraftError, TransactionDraftTask};
 
 /// What a transaction draft is (TRX-062): a purchase, a sale, or a dividend or a return of
 /// capital being corrected.
@@ -17,7 +18,7 @@ pub enum DraftKind {
     /// A sale of a held position.
     Sell,
     /// A recorded dividend being corrected (DIV-040): the quantity carries its amount, and
-    /// what was entered is a unit price with its rate — a dividend has no typed total.
+    /// what was entered gives its rate — it has no price, no fees, no typed total.
     Dividend,
     /// A recorded return of capital being corrected (ROC-030): the quantity carries its total
     /// received, and what was entered gives its rate — it has no price, no fees, no typed total.
@@ -47,6 +48,8 @@ pub struct TransactionDraft {
     pub date: String,
     /// Quantity.
     pub quantity: i64,
+    /// The currency of a dividend's or a return of capital's amount, as said (DIV-029).
+    pub currency: Option<String>,
     /// What the user entered: a unit price or a typed total, with rate and fees.
     pub entered: EnteredAmount,
     /// The transaction being corrected, if any — a correction is not checked for
@@ -88,41 +91,17 @@ impl TradeUseCase {
         let transaction_type = match draft.kind {
             DraftKind::Purchase => TransactionType::Purchase,
             DraftKind::Sell => TransactionType::Sell,
-            // DIV-040 — a corrected dividend totals its amount at the exchange rate.
-            DraftKind::Dividend => {
-                let (exchange_rate, fees) = draft.entered.rate_and_fees();
-                let unit_price = match draft.entered {
-                    EnteredAmount::UnitPrice { unit_price, .. } => unit_price,
-                    EnteredAmount::Total { .. } => 0,
-                };
-                // DIV-022A — what the correction would refuse, the draft reports.
-                self.exchange_rate_for(&draft.account_id, &draft.asset_id, Some(exchange_rate))
-                    .await?;
-                let total_amount = Account::preview_dividend_correction(
-                    entered_today(&draft.date)?,
-                    draft.quantity,
-                    unit_price,
-                    exchange_rate,
-                    fees,
-                )?;
-                return Ok(TransactionPreview {
-                    unit_price,
-                    total_amount,
-                    realized_pnl: None,
-                });
-            }
-            // ROC-030 — a corrected return of capital credits its total received at its rate.
-            DraftKind::ReturnOfCapital => {
+            // DIV-040 / ROC-030 — what an asset pays credits its amount at its rate; it has no
+            // price and no fees.
+            DraftKind::Dividend | DraftKind::ReturnOfCapital => {
                 let (exchange_rate, _) = draft.entered.rate_and_fees();
-                // TRX-015 — what the correction would refuse of the rate, the draft reports.
-                self.exchange_rate_for(&draft.account_id, &draft.asset_id, Some(exchange_rate))
-                    .await?;
-                let total_amount = Account::preview_return_of_capital(ReturnOfCapitalTerms::new(
-                    entered_today(&draft.date)?,
-                    draft.quantity,
-                    exchange_rate,
-                    None,
-                ))?;
+                let paid_in = self.drafted_paid_in(&draft, exchange_rate).await?;
+                let date = entered_today(&draft.date)?;
+                let terms = PaymentTerms::new(date, draft.quantity, paid_in, None);
+                let total_amount = match draft.kind {
+                    DraftKind::Dividend => Account::preview_dividend(terms)?,
+                    _ => Account::preview_return_of_capital(terms)?,
+                };
                 return Ok(TransactionPreview {
                     unit_price: 0,
                     total_amount,
@@ -172,5 +151,33 @@ impl TradeUseCase {
             total_amount,
             realized_pnl,
         })
+    }
+
+    /// DIV-029 / ROC-010 — the currency and the rate a draft of what an asset pays is checked
+    /// with: what the correction would refuse of them, the draft reports. A rate of 0 is one
+    /// not typed: none is expected in the account's currency, and in the asset's it is reported
+    /// in its turn, as one not strictly positive (TRX-062).
+    async fn drafted_paid_in(
+        &self,
+        draft: &TransactionDraft,
+        exchange_rate: i64,
+    ) -> Result<PaidIn, AccountError> {
+        let check = |rate: Option<i64>| {
+            let paid = AmountPaid::new(draft.quantity, draft.currency.clone(), rate);
+            async move {
+                paid_in(
+                    &self.account_service,
+                    &*self.asset_service,
+                    &draft.account_id,
+                    &draft.asset_id,
+                    &paid,
+                )
+                .await
+            }
+        };
+        match check(Some(exchange_rate).filter(|rate| *rate != 0)).await {
+            Err(AccountError::ExchangeRateMissing { .. }) => check(Some(exchange_rate)).await,
+            checked => checked,
+        }
     }
 }

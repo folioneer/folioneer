@@ -2,7 +2,7 @@
 //! the tools say is no return of capital and no dividend — a dividend paid in shares.
 
 use crate::context::account::entered;
-use crate::context::account::{ReturnOfCapitalTerms, Transaction, TransactionType};
+use crate::context::account::{PaidIn, PaymentTerms, Transaction, TransactionType};
 use crate::context::asset::{AssetClass, CreateAssetDTO};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -55,10 +55,10 @@ async fn typed_return_of_capital(
     date: &str,
     amount: i64,
 ) -> Transaction {
-    let terms = ReturnOfCapitalTerms::new(entered(date), amount * M, M, None);
+    let terms = PaymentTerms::new(entered(date), amount * M, PaidIn::new("EUR", M), None);
     bench
         .accounts
-        .record_return_of_capital(account_id, cw8(bench).await, "EUR", terms)
+        .record_return_of_capital(account_id, cw8(bench).await, terms)
         .await
         .expect("a return of capital the owner typed")
 }
@@ -161,10 +161,10 @@ async fn agt_s35_a_return_of_capital_on_a_statement_is_previewed_then_recorded()
 }
 
 // AGT-S36 (AGT-065I, ROC-010, DIV-029, TRX-014) — a fund in dollars held in an account in
-// euros: a return of capital already paid in euros is recorded with a rate of 1; with no
-// rate it is refused, and with the fund's rate its total is in dollars.
+// euros: a return of capital already paid in euros says it and takes no rate; in dollars it is
+// refused without one, and recorded with it.
 #[tokio::test]
-async fn agt_s36_a_return_of_capital_paid_in_the_accounts_currency_takes_a_rate_of_one() {
+async fn agt_s36_a_return_of_capital_paid_in_the_accounts_currency_takes_no_rate() {
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;
     let granted = session(&bench.connections).await;
@@ -189,7 +189,7 @@ async fn agt_s36_a_return_of_capital_paid_in_the_accounts_currency_takes_a_rate_
         .await
         .expect("bought");
 
-    let no_rate = json!({ "account": "PEA", "asset": "DIF", "amount": 41, "date": "2026-03-02" });
+    let no_rate = json!({ "account": "PEA", "asset": "DIF", "amount": 41, "currency": "USD", "date": "2026-03-02" });
     let refused = call(
         &bench,
         &granted,
@@ -209,8 +209,7 @@ async fn agt_s36_a_return_of_capital_paid_in_the_accounts_currency_takes_a_rate_
     .expect_err("previewed as it would be refused");
     assert_eq!(refused.code, "ExchangeRateMissing");
 
-    let in_euros =
-        json!({ "account": "PEA", "asset": "DIF", "amount": 41, "rate": 1, "date": "2026-03-02" });
+    let in_euros = json!({ "account": "PEA", "asset": "DIF", "amount": 41, "currency": "EUR", "date": "2026-03-02" });
     call(&bench, &granted, "record_return_of_capital", in_euros)
         .await
         .expect("recorded in euros");
@@ -220,7 +219,7 @@ async fn agt_s36_a_return_of_capital_paid_in_the_accounts_currency_takes_a_rate_
     let row = listed_return_of_capital(&bench, &granted, "PEA").await;
     assert_eq!(row["return_of_capital"]["received_currency"], "EUR");
 
-    let in_dollars = json!({ "account": "PEA", "asset": "DIF", "amount": 10, "rate": "0.9", "date": "2026-04-01" });
+    let in_dollars = json!({ "account": "PEA", "asset": "DIF", "amount": 10, "currency": "USD", "rate": "0.9", "date": "2026-04-01" });
     let recorded = call(&bench, &granted, "record_return_of_capital", in_dollars)
         .await
         .expect("recorded in dollars");

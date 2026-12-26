@@ -3,6 +3,7 @@ use crate::context::account::entered;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
+use crate::context::account::{PaidIn, PaymentTerms};
 use crate::context::asset::{
     AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
     SqliteAssetRepository, SYSTEM_CATEGORY_ID,
@@ -861,10 +862,12 @@ async fn bridge_terms_on_the_active_year_row() {
         .record_dividend(
             &account.id,
             stock.id.clone(),
-            entered("2024-06-01"),
-            200_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(
+                entered("2024-06-01"),
+                200_000_000,
+                PaidIn::new("EUR", 1_000_000),
+                None,
+            ),
         )
         .await
         .unwrap();
@@ -1809,10 +1812,12 @@ async fn dividend_credits_end_value_but_excluded_from_net_external_flow() {
         .record_dividend(
             &account.id,
             stock.id.clone(),
-            entered("2024-01-20"),
-            100_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(
+                entered("2024-01-20"),
+                100_000_000,
+                PaidIn::new("EUR", 1_000_000),
+                None,
+            ),
         )
         .await
         .unwrap();
@@ -3468,10 +3473,12 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
         .record_dividend(
             &account.id,
             stock_a.clone(),
-            entered("2024-05-10"),
-            100_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(
+                entered("2024-05-10"),
+                100_000_000,
+                PaidIn::new("EUR", 1_000_000),
+                None,
+            ),
         )
         .await
         .unwrap();
@@ -3479,10 +3486,12 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
         .record_dividend(
             &account.id,
             stock_b.clone(),
-            entered("2024-05-15"),
-            999_000_000,
-            1_000_000,
-            None,
+            PaymentTerms::new(
+                entered("2024-05-15"),
+                999_000_000,
+                PaidIn::new("EUR", 1_000_000),
+                None,
+            ),
         )
         .await
         .unwrap();

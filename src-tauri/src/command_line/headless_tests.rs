@@ -552,7 +552,7 @@ async fn trx_s6_a_script_that_forgets_the_rate_records_nothing() {
     for line in [
         "holding buy --account PEA --asset ARD --quantity 10 --price 100",
         "holding sell --account PEA --asset ARD --quantity 1 --price 100",
-        "holding dividend --account PEA --asset ARD --amount 10",
+        "holding dividend --account PEA --asset ARD --amount 10 --currency USD",
     ] {
         let before = recorded(&dir).await;
         let refused = run_line(&dir, line).await;
@@ -1164,4 +1164,29 @@ async fn acc_s8_the_command_line_records_in_an_archived_account() {
         .await
         .expect("read");
     assert_eq!(recorded.len(), 2);
+}
+
+// DIV-029 / CLI-012 — a dividend in the account's currency says it and gives no rate; one that says
+// no currency records nothing.
+#[tokio::test]
+async fn div_029_a_script_says_the_currency_of_a_dividend() {
+    let dir = portfolio().await;
+    for line in [
+        "asset add --name Ardent --reference ARD --class Stocks --currency USD",
+        "holding open --account PEA --asset ARD --quantity 10 --total-cost 800 --rate 0.9 --date 2026-02-01",
+    ] {
+        assert_eq!(run_line(&dir, line).await.exit_code, RECORDED, "{line}");
+    }
+    let paid = "holding dividend --account PEA --asset ARD --amount 73.60 --date 2026-03-02";
+    let before = recorded(&dir).await;
+    let refused = run_line(&dir, paid).await;
+    assert_eq!(refused.exit_code, REFUSED);
+    assert_eq!(
+        refused.stderr.as_deref(),
+        Some("Refused: the currency of the amount is missing: say USD or EUR")
+    );
+    assert_eq!(recorded(&dir).await, before);
+    let given = run_line(&dir, &format!("{paid} --currency EUR")).await;
+    assert_eq!(given.exit_code, RECORDED);
+    assert_eq!(recorded(&dir).await, before + 1);
 }

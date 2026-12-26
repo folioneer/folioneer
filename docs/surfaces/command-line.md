@@ -8,8 +8,9 @@ rules until a task moves them.
 ## holding dividend
 
 DIV-011, CLI-011, CLI-012, CLI-014. `folioneer holding dividend` takes `--account` and
-`--asset`, and `--amount` — the total net amount received, in the asset's currency —,
-`--rate`, the exchange rate from the asset's currency to the account's, needed when they differ
-(TRX-014) and 1 when the amount is already in the account's (DIV-029), and optionally `--date`,
+`--asset`, and `--amount` — the total net amount received —, `--currency`, the one it is in,
+the asset's or the account's, needed when they differ (DIV-029), `--rate`, the exchange rate to
+the account's currency, needed for an amount in the asset's (TRX-014) and refused for one in the
+account's, and optionally `--date`,
 `--note` and `--json`; it takes no quantity. A dividend of an asset the account did not hold on its
 date or before it exits as a refusal, its code `AssetNotHeld`.

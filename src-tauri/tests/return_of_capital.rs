@@ -5,6 +5,7 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::AmountPaid;
 use folioneer_lib::context::account::EntryDate;
 use std::path::Path;
 use std::sync::Arc;
@@ -131,13 +132,15 @@ impl Held {
         date: &str,
         amount: i64,
     ) -> Result<Transaction, ReturnOfCapitalError> {
+        let accounts = &self.p.services.account_service;
+        let account = accounts.get_by_id(&self.account).await;
+        let account = account.expect("the account").expect("the account");
         self.returns()
             .record_return_of_capital(
                 &self.account,
                 self.asset.clone(),
                 EntryDate::on_the_day(day(date)),
-                amount,
-                Some(RATE_OF_ONE),
+                AmountPaid::new(amount, Some(account.currency), None),
                 None,
             )
             .await
@@ -234,8 +237,7 @@ async fn roc_s1_a_company_pays_back_part_of_its_capital() {
         &maud.account,
         maud.asset.clone(),
         EntryDate::on_the_day(day("2026-02-02")),
-        50 * EURO,
-        Some(RATE_OF_ONE),
+        AmountPaid::new(50 * EURO, None, Some(RATE_OF_ONE)),
         None,
     )
     .await
@@ -371,8 +373,7 @@ async fn roc_s7_paid_in_dollars() {
             &hector.account,
             hector.asset.clone(),
             EntryDate::on_the_day(day("2026-03-02")),
-            45 * EURO,
-            Some(920_000),
+            AmountPaid::new(45 * EURO, Some("USD".to_string()), Some(920_000)),
             None,
         )
         .await;
@@ -401,8 +402,7 @@ async fn roc_s8_a_wrong_amount() {
             &irene.account,
             &recorded.id,
             EntryDate::on_the_day(day("2026-03-02")),
-            30 * EURO,
-            Some(RATE_OF_ONE),
+            AmountPaid::new(30 * EURO, None, Some(RATE_OF_ONE)),
             None,
         )
         .await;
@@ -457,6 +457,7 @@ async fn roc_s10_the_purchase_moved_after_it() {
             EntryDate::on_the_day(day("2026-06-01")),
             from_surface(100 * EURO),
             0,
+            None,
             Some(RATE_OF_ONE),
             0,
             Some(2_000 * EURO),
@@ -748,7 +749,8 @@ async fn roc_010_what_it_names_is_refused_with_a_specific_error() {
     let held = Held::asset("ARDENT", "EUR").await;
     held.bought("2026-01-12", 100, 2_000).await;
     let dollars = held.p.stock("CASCADE", "USD").await;
-    let record = |account: &str, asset: &str, rate: Option<i64>| {
+    let record = |account: &str, asset: &str, currency: &str, rate: Option<i64>| {
+        let currency = Some(currency.to_string());
         let (account, asset) = (account.to_string(), asset.to_string());
         let returns = held.returns();
         async move {
@@ -757,8 +759,7 @@ async fn roc_010_what_it_names_is_refused_with_a_specific_error() {
                     &account,
                     asset,
                     EntryDate::on_the_day(day("2026-03-02")),
-                    30 * EURO,
-                    rate,
+                    AmountPaid::new(30 * EURO, currency, rate),
                     None,
                 )
                 .await
@@ -768,31 +769,30 @@ async fn roc_010_what_it_names_is_refused_with_a_specific_error() {
     let one = Some(RATE_OF_ONE);
 
     assert!(matches!(
-        record("no-such-account", &held.asset, one).await,
+        record("no-such-account", &held.asset, "EUR", one).await,
         ReturnOfCapitalError::Account(AccountError::AccountNotFound { .. })
     ));
     assert!(matches!(
-        record(&held.account, "no-such-asset", one).await,
+        record(&held.account, "no-such-asset", "EUR", one).await,
         ReturnOfCapitalError::UseCase(ReturnOfCapitalTask::AssetNotFound)
     ));
     assert!(matches!(
-        record(&held.account, "system-cash-eur", one).await,
+        record(&held.account, "system-cash-eur", "EUR", one).await,
         ReturnOfCapitalError::UseCase(ReturnOfCapitalTask::ReturnOfCapitalOnCashAsset)
     ));
     assert!(matches!(
-        record(&held.account, &held.asset, Some(920_000)).await,
+        record(&held.account, &held.asset, "EUR", Some(920_000)).await,
         ReturnOfCapitalError::Account(AccountError::ExchangeRateNotOne)
     ));
     assert!(matches!(
-        record(&held.account, &dollars, None).await,
+        record(&held.account, &dollars, "USD", None).await,
         ReturnOfCapitalError::Account(AccountError::ExchangeRateMissing { .. })
     ));
 }
 
-// ROC-010 — between two currencies a rate of exactly one means the total is in the
-// account's currency.
+// ROC-010 — between two currencies a total said to be in the account's is credited as it is.
 #[tokio::test]
-async fn roc_010_a_rate_of_one_between_two_currencies_is_the_accounts_currency() {
+async fn roc_010_a_total_in_the_accounts_currency_is_credited_as_it_is() {
     let hector = Held::asset("CASCADE", "USD").await;
     hector
         .p
@@ -820,8 +820,7 @@ async fn roc_030_a_correction_of_what_is_no_return_of_capital_is_refused() {
                     &account,
                     &id,
                     EntryDate::on_the_day(day("2026-03-02")),
-                    30 * EURO,
-                    Some(RATE_OF_ONE),
+                    AmountPaid::new(30 * EURO, None, Some(RATE_OF_ONE)),
                     None,
                 )
                 .await
@@ -846,7 +845,7 @@ async fn roc_030_a_correction_of_what_is_no_return_of_capital_is_refused() {
 }
 
 // TRX-061 / ROC-030 — the correction every transaction takes recomputes a return of capital as
-// its own does: a typed total is ignored, and the rate gives the currency.
+// its own does: a typed total is ignored, and the currency said decides.
 #[tokio::test]
 async fn trx_061_the_generic_correction_recomputes_a_return_of_capital() {
     let hector = Held::asset("CASCADE", "USD").await;
@@ -869,6 +868,7 @@ async fn trx_061_the_generic_correction_recomputes_a_return_of_capital() {
             EntryDate::on_the_day(day("2026-03-03")),
             45 * EURO,
             0,
+            Some("USD".to_string()),
             Some(920_000),
             0,
             Some(999 * EURO),

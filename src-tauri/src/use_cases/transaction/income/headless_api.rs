@@ -5,6 +5,7 @@ use jiff::civil::Date;
 
 use super::error::{DividendError, DividendTask, InterestError, InterestTask};
 use super::IncomeUseCase;
+use crate::context::account::AmountPaid;
 use crate::shared::domain::quantity::stored_quantity;
 use crate::use_cases::shared::by_name::ByName;
 use crate::use_cases::transaction::shared::{
@@ -20,11 +21,8 @@ pub struct DividendAmount {
     pub asset: String,
     /// The date, or `None` for today.
     pub date: Option<Date>,
-    /// The amount received, in the asset's currency (micro-units).
-    pub amount: i64,
-    /// Exchange rate from the asset's currency to the account's (micro-units), as given
-    /// (TRX-014).
-    pub rate: Option<i64>,
+    /// The amount received, with the currency it is said in and its rate (DIV-029).
+    pub paid: AmountPaid,
     /// Optional note.
     pub note: Option<String>,
 }
@@ -63,8 +61,7 @@ pub async fn record_named_dividend(
             &found.account.id,
             found.asset_id,
             found.account.date,
-            dividend.amount,
-            dividend.rate,
+            dividend.paid,
             dividend.note,
         )
         .await
@@ -94,8 +91,7 @@ pub async fn preview_named_dividend(
             &account.id,
             found.asset_id,
             account.date,
-            dividend.amount,
-            dividend.rate,
+            dividend.paid,
             dividend.note,
         )
         .await

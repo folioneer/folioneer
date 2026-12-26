@@ -289,16 +289,13 @@ fn recorded_key(op: &RecordingOp, cash_asset_id: &str) -> Option<RecordedKey> {
             cash(TransactionType::AccountFee, date.date(), *amount)
         }
         RecordingOp::Dividend {
-            asset_id,
-            date,
-            amount,
-            ..
+            asset_id, terms, ..
         } => Some(RecordedKey {
             transaction_type: TransactionType::Dividend,
-            date: date.date(),
+            date: terms.date.date(),
             asset_id: asset_id.clone(),
             quantity: None,
-            total_amount: *amount,
+            total_amount: terms.amount,
         }),
         _ => None,
     }

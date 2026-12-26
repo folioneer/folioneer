@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use crate::context::account::AmountPaid;
 use crate::use_cases::transaction::income::{self, DividendAmount, InterestCredit};
 use crate::use_cases::transaction::shared::Previewed;
 
@@ -13,14 +14,27 @@ use super::{
     AgentTools, Granted, Refusal,
 };
 
-/// A dividend: the account, the paying asset, the amount, its rate and the date.
+/// DIV-029 — an amount an asset paid, the currency it is said in and its rate.
+pub(super) fn paid(arguments: &Value) -> Result<AmountPaid, Refusal> {
+    Ok(AmountPaid::new(
+        amount(arguments, "amount")?,
+        payment_currency(arguments)?,
+        figure(arguments, "rate")?,
+    ))
+}
+
+/// The currency an amount paid is said in, its letters' case ignored; none when it is not said.
+pub(super) fn payment_currency(arguments: &Value) -> Result<Option<String>, Refusal> {
+    Ok(optional_text(arguments, "currency")?.map(|said| said.trim().to_uppercase()))
+}
+
+/// A dividend: the account, the paying asset, what it paid and the date.
 fn dividend_of(arguments: &Value) -> Result<DividendAmount, Refusal> {
     Ok(DividendAmount {
         account: text(arguments, "account")?.to_string(),
         asset: text(arguments, "asset")?.to_string(),
         date: optional_date(arguments, "date")?,
-        amount: amount(arguments, "amount")?,
-        rate: figure(arguments, "rate")?,
+        paid: paid(arguments)?,
         note: note(arguments)?,
     })
 }

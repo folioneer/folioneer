@@ -3,12 +3,12 @@ import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
-import { CheckboxField } from "@/ui/components/field/CheckboxField";
 import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { DateField } from "@/ui/components/field/DateField";
 import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { sortedByName } from "@/ui/format/choiceOptions";
+import { PaymentCurrencyToggle } from "../shared/PaymentCurrencyToggle";
 import type { PayingAsset } from "../shared/types";
 import { useReturnOfCapital } from "./useReturnOfCapital";
 
@@ -44,7 +44,7 @@ export function ReturnOfCapitalModal({
     isSubmitting,
     isFormValid,
     showExchangeRate,
-    showCurrencyModeSwitch,
+    showCurrencyChoice,
     amountInAccountCurrency,
     setAmountInAccountCurrency,
     amountCurrency,
@@ -86,6 +86,8 @@ export function ReturnOfCapitalModal({
     </div>
   );
 
+  const assetCurrency = heldAssets.find((a) => a.assetId === formData.assetId)?.assetCurrency;
+
   // F34 — the picker's entries by name.
   const sortedAssets = useMemo(
     () => sortedByName(heldAssets, (asset) => asset.assetName, i18n.language),
@@ -126,12 +128,16 @@ export function ReturnOfCapitalModal({
           required
         />
 
-        {/* ROC-010 — the entry-mode switch, only when the two currencies differ */}
-        {showCurrencyModeSwitch && (
-          <CheckboxField
-            id="return-of-capital-account-currency-mode"
-            label={t("return_of_capital.form_account_currency_mode", { currency: accountCurrency })}
-            checked={amountInAccountCurrency}
+        {/* ROC-010 — asked only when the two currencies differ */}
+        {showCurrencyChoice && (
+          <PaymentCurrencyToggle
+            id="return-of-capital-currency"
+            label={t("return_of_capital.form_currency_label")}
+            assetLabel={t("return_of_capital.form_currency_asset", { currency: assetCurrency })}
+            accountLabel={t("return_of_capital.form_currency_account", {
+              currency: accountCurrency,
+            })}
+            inAccountCurrency={amountInAccountCurrency}
             onChange={setAmountInAccountCurrency}
           />
         )}

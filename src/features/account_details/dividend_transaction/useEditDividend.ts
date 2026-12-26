@@ -13,6 +13,7 @@ import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
 import { dividendDraftMessage, dividendErrorToI18n } from "../shared/incomeErrors";
 import { type DraftFieldOverrides, useDraftProblemDisplay } from "../shared/useDraftProblemDisplay";
+import { usePaymentCurrency } from "../shared/usePaymentCurrency";
 import { useTransactionDraftCheck } from "../shared/useTransactionDraftCheck";
 
 /** The recorded dividend being corrected (DIV-040): its account and paying asset are fixed. */
@@ -25,12 +26,16 @@ export interface EditedDividend {
   amount: string;
   exchangeRate: string;
   note: string;
+  /** DIV-029 — its amount was recorded in the account's currency: it has no rate. */
+  amountInAccountCurrency: boolean;
   /** The stored unit price, in micro-units: carried back unchanged. */
   unitPriceMicro: number;
 }
 
 interface UseEditDividendProps {
   dividend: EditedDividend;
+  assetCurrency: string;
+  accountCurrency: string;
   /** Called once the correction is recorded (the caller closes and refreshes). */
   onSubmitSuccess: () => void;
 }
@@ -46,14 +51,22 @@ interface EditDividendFormData {
  * DIV-022 — a dividend has no unit price nor total to type: an amount that converts to
  * nothing is the amount's to fix.
  */
-const DIVIDEND_FIELDS: DraftFieldOverrides = { TotalAmountNotPositive: "quantity" };
+const DIVIDEND_FIELDS: DraftFieldOverrides = {
+  AmountNotPositive: "quantity",
+  TotalAmountNotPositive: "quantity",
+};
 
 /**
  * DIV-040 — state of the dividend correction dialog. The core checks what is typed as
  * it changes and returns the total it would credit (TRX-062); the form shows the first
  * problem where it belongs (TRX-067) and decides nothing itself.
  */
-export function useEditDividend({ dividend, onSubmitSuccess }: UseEditDividendProps) {
+export function useEditDividend({
+  dividend,
+  assetCurrency,
+  accountCurrency,
+  onSubmitSuccess,
+}: UseEditDividendProps) {
   const { t } = useTranslation();
   const showSnackbar = useSnackbar();
 
@@ -66,6 +79,15 @@ export function useEditDividend({ dividend, onSubmitSuccess }: UseEditDividendPr
   const [error, setError] = useState<I18nMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const payment = usePaymentCurrency(
+    assetCurrency,
+    accountCurrency,
+    dividend.amountInAccountCurrency,
+  );
+  const { showExchangeRate, amountCurrency } = payment;
+  // DIV-029 — an amount in the account's currency has no rate.
+  const exchangeRate = showExchangeRate ? decimalToMicro(formData.exchangeRate) : null;
+
   // The amount travels as the draft's quantity, as a dividend correction carries it. The
   // draft changes only when one of its values does: a caller's re-render is not a change.
   const { transactionId, accountId, assetId, unitPriceMicro } = dividend;
@@ -76,10 +98,12 @@ export function useEditDividend({ dividend, onSubmitSuccess }: UseEditDividendPr
       asset_id: assetId,
       date: formData.date,
       quantity: decimalToQuantity(formData.amount, MONEY_DECIMALS),
+      currency: amountCurrency,
       entered: {
         mode: "UnitPrice",
         unit_price: unitPriceMicro,
-        exchange_rate: decimalToMicro(formData.exchangeRate),
+        // A rate of 0 is one not typed.
+        exchange_rate: exchangeRate ?? 0,
         fees: 0,
       },
       correcting: transactionId,
@@ -91,7 +115,8 @@ export function useEditDividend({ dividend, onSubmitSuccess }: UseEditDividendPr
       unitPriceMicro,
       formData.date,
       formData.amount,
-      formData.exchangeRate,
+      amountCurrency,
+      exchangeRate,
     ],
   );
   const check = useTransactionDraftCheck(draft);
@@ -127,7 +152,8 @@ export function useEditDividend({ dividend, onSubmitSuccess }: UseEditDividendPr
             date: formData.date,
             quantity: decimalToQuantity(formData.amount, MONEY_DECIMALS),
             unit_price: dividend.unitPriceMicro,
-            exchange_rate: decimalToMicro(formData.exchangeRate),
+            currency: amountCurrency,
+            exchange_rate: exchangeRate,
             fees: 0,
             total_amount: null,
             note: formData.note || null,
@@ -144,11 +170,21 @@ export function useEditDividend({ dividend, onSubmitSuccess }: UseEditDividendPr
         setIsSubmitting(false);
       }
     },
-    [check.preview, dividend, formData, onSubmitSuccess, showSnackbar, t],
+    [
+      check.preview,
+      dividend,
+      formData,
+      amountCurrency,
+      exchangeRate,
+      onSubmitSuccess,
+      showSnackbar,
+      t,
+    ],
   );
 
   return {
     formData,
+    ...payment,
     /** The total the core would credit to the account, formatted; null while unknown. */
     totalDisplay: check.preview ? microToFormatted(check.preview.total_amount) : null,
     fieldErrors: problemDisplay.fieldErrors,

@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::dates::optional_date;
 use super::figures::{figure, quantity_as_written};
+use super::income::payment_currency;
 use super::split::whole;
 use super::{as_json, note, text, AgentTools, Refusal};
 use crate::agent_connection::requests::{ChangeAnswer, RemovalAnswer, TransactionShown};
@@ -95,6 +96,7 @@ pub(super) fn change_of(arguments: &Value) -> Result<Change, Refusal> {
             note: note(arguments)?,
         },
         amount: figure(arguments, "amount")?,
+        currency: payment_currency(arguments)?,
         new: optional_whole(arguments, "new")?,
         old: optional_whole(arguments, "old")?,
     })
@@ -114,9 +116,6 @@ pub(super) fn shown(typed: &TypedTransaction, transaction: &Transaction) -> Tran
     let (asset_name, asset_reference) = typed.asset.as_ref().map_or((None, None), |asset| {
         (Some(asset.name.clone()), Some(asset.reference.clone()))
     });
-    let asset_currency = typed.asset.as_ref().map(|asset| asset.currency.as_str());
-    let received_currency =
-        transaction.amount_received_in(&typed.currency, asset_currency.unwrap_or(&typed.currency));
     TransactionShown {
         id: transaction.id.clone(),
         date: transaction.date,
@@ -126,7 +125,7 @@ pub(super) fn shown(typed: &TypedTransaction, transaction: &Transaction) -> Tran
         asset_name,
         asset_reference,
         quantity: transaction.shown_quantity(),
-        received_currency,
+        received_currency: transaction.payment_currency().map(str::to_string),
         amount: transaction.total_amount,
         unit_price: transaction.unit_price,
         fees: transaction.fees,

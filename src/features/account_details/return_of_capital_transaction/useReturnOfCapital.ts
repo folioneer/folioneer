@@ -6,6 +6,7 @@ import { decimalToMicro } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import type { PayingAsset } from "../shared/types";
+import { usePaymentCurrency } from "../shared/usePaymentCurrency";
 import { returnOfCapitalGateway } from "./gateway";
 import { returnOfCapitalErrorToI18n } from "./presenter";
 
@@ -50,23 +51,13 @@ export function useReturnOfCapital({
   }));
   const [error, setError] = useState<I18nMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // ROC-010 — for an asset in another currency, the total can be typed as the account
-  // received it: no rate to look up.
-  const [amountInAccountCurrency, setAmountInAccountCurrency] = useState(false);
-
   const selectedAsset = useMemo(
     () => heldAssets.find((asset) => asset.assetId === formData.assetId) ?? null,
     [heldAssets, formData.assetId],
   );
 
-  const showCurrencyModeSwitch =
-    selectedAsset !== null && selectedAsset.assetCurrency !== accountCurrency;
-  // A rate is asked only for a total typed in the asset's currency.
-  const showExchangeRate = showCurrencyModeSwitch && !amountInAccountCurrency;
-  const amountCurrency =
-    amountInAccountCurrency || selectedAsset === null
-      ? accountCurrency
-      : selectedAsset.assetCurrency;
+  const payment = usePaymentCurrency(selectedAsset?.assetCurrency ?? null, accountCurrency);
+  const { showExchangeRate, amountCurrency } = payment;
 
   // The form only asks that its fields be filled: what they hold is the core's to judge.
   const isFormValid =
@@ -98,9 +89,9 @@ export function useReturnOfCapital({
         asset_id: formData.assetId,
         date: formData.date,
         amount_micros: decimalToMicro(formData.amount),
-        // ROC-010 — a rate of one says the total is in the account's currency: what the
-        // form sends for an asset in it, and for a total typed as the account received it.
-        exchange_rate: decimalToMicro(showExchangeRate ? formData.exchangeRate : "1"),
+        // ROC-010 — a total in the account's currency has no rate.
+        currency: amountCurrency,
+        exchange_rate: showExchangeRate ? decimalToMicro(formData.exchangeRate) : null,
         note: formData.note || null,
       });
       if (result.status === "error") {
@@ -116,7 +107,7 @@ export function useReturnOfCapital({
     } finally {
       setIsSubmitting(false);
     }
-  }, [accountId, formData, t, showSnackbar, showExchangeRate, isFormValid]);
+  }, [accountId, formData, t, showSnackbar, showExchangeRate, amountCurrency, isFormValid]);
 
   const handleSubmit = useCallback(
     async (event: React.FormEvent) => {
@@ -142,11 +133,7 @@ export function useReturnOfCapital({
     error,
     isSubmitting,
     isFormValid,
-    showExchangeRate,
-    showCurrencyModeSwitch,
-    amountInAccountCurrency,
-    setAmountInAccountCurrency,
-    amountCurrency,
+    ...payment,
     handleChange,
     handleSubmit,
     handleAddAnother,
