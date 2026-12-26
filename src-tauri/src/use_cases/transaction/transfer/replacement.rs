@@ -226,3 +226,7 @@ fn figures_of(steps: &FourSteps, exchange_rate: Option<i64>) -> TransferFigures 
         note: None,
     }
 }
+
+#[cfg(test)]
+#[path = "replacement_tests.rs"]
+mod tests;

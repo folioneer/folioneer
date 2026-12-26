@@ -187,3 +187,7 @@ fn figures_of(steps: &TwoSteps, exchange_rate: i64) -> CashTransferFigures {
         note: None,
     }
 }
+
+#[cfg(test)]
+#[path = "cash_replacement_tests.rs"]
+mod tests;
