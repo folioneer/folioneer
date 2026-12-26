@@ -1,4 +1,4 @@
-//! What a text surface — the AI agent, the command line — asks by name, turned into what a use
+//! What the AI agent and the command line ask by name, turned into what a use
 //! case takes: the names of the account and the asset into both, no date into today (CLI-011). It holds no
 //! business rule and calls no use case.
 
@@ -83,7 +83,7 @@ pub struct HoldingAsked {
     pub asset_reference: String,
 }
 
-/// The adapter every text surface enters a use case through.
+/// The adapter the agent and the command line enter a use case through.
 pub struct ByName {
     names: Arc<dyn NameLookup>,
 }

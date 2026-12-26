@@ -1,4 +1,4 @@
-//! The income use case for a text surface, the AI agent and the command line (AGT-063, AGT-066,
+//! The income use case for the AI agent and the command line (AGT-063, AGT-066,
 //! AGT-072): what `api.rs` is to the window, with the account and the asset by their names.
 
 use jiff::civil::Date;
@@ -198,5 +198,5 @@ fn refusal_from_interest(error: &InterestError) -> Refusal {
 }
 
 #[cfg(test)]
-#[path = "text_api_tests.rs"]
+#[path = "headless_api_tests.rs"]
 mod tests;

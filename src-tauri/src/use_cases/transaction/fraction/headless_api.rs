@@ -1,4 +1,4 @@
-//! The Fraction recorded alone for a text surface, the AI agent (AGT-065D, AGT-072): what
+//! The Fraction recorded alone for the AI agent (AGT-065D, AGT-072): what
 //! `api.rs` is to the window, with the account and the asset by their names.
 
 use jiff::civil::Date;

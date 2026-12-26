@@ -1,4 +1,4 @@
-//! The cash use case for a text surface, the AI agent and the command line (CLI-027, AGT-044,
+//! The cash use case for the AI agent and the command line (CLI-027, AGT-044,
 //! AGT-072): what `api.rs` is to the window, with the account by its name.
 
 use jiff::civil::Date;

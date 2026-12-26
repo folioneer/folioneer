@@ -1,4 +1,4 @@
-//! The account fee use case for a text surface, the AI agent (AGT-060, AGT-072): what `api.rs`
+//! The account fee use case for the AI agent (AGT-060, AGT-072): what `api.rs`
 //! is to the window, with the account by its name.
 
 use jiff::civil::Date;

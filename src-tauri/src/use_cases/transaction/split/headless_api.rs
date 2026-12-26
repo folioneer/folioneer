@@ -1,4 +1,4 @@
-//! The split and the free shares for a text surface, the AI agent (AGT-063, AGT-063A, AGT-072):
+//! The split and the free shares for the AI agent (AGT-063, AGT-063A, AGT-072):
 //! what `api.rs` is to the window, with the account and the asset by their names.
 
 use jiff::civil::Date;

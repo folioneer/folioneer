@@ -5,15 +5,15 @@
 mod api;
 /// Use-case-owned typed errors (composite + application leaf).
 mod error;
+/// The use case for the agent: the account and the asset by their names.
+mod headless_api;
 /// Cross-BC orchestrator.
 mod orchestrator;
-/// The use case for a text surface: the account and the asset by their names.
-mod text_api;
 
 #[cfg(feature = "app")]
 pub use api::*;
 pub use error::{ReturnOfCapitalError, ReturnOfCapitalTask};
-pub use orchestrator::ReturnOfCapitalUseCase;
-pub use text_api::{
+pub use headless_api::{
     preview_named_return_of_capital, record_named_return_of_capital, ReturnOfCapitalPaid,
 };
+pub use orchestrator::ReturnOfCapitalUseCase;
