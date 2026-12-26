@@ -5,8 +5,10 @@
 
 #[cfg(feature = "app")]
 mod api;
+mod headless_api;
 mod orchestrator;
 
 #[cfg(feature = "app")]
 pub use api::*;
+pub use headless_api::create_account_by_agent;
 pub use orchestrator::{AccountAskedByAgent, AccountCreationUseCase};

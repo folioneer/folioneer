@@ -19,8 +19,8 @@ This file is a **map** — where code lives and what each place holds. Rules liv
 context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, repository/, service.rs)
                      currency/, account_import/, profile/, fee_schedule/ (the recurring fee of a holding, its periods and
                      the cursor of those already charged) (gold layout: application/, domain/, infrastructure/) — each with
-                     api.rs (its Tauri commands), headless_api.rs (asset: a price by its asset's name, for the agent and
-                     the command line, B50), error.rs, mod.rs (its public surface)
+                     api.rs (its Tauri commands), headless_api.rs (account/, asset/ and currency/: the entry
+                     of the agent and the command line, B50), error.rs, mod.rs (its public surface)
 context/account/     service.rs (what the service is built from, its saves and its events) and service/, one file
                      for each part it serves: account_life, queries, trade, income, return_of_capital, split, write_off, fraction,
                      share_exchange, management_fee, account_fee, cash_recording, transfer, cash_transfer,

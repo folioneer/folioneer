@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::context::account::TransactionView;
 use crate::context::asset::preview_price_named;
+use crate::use_cases::transaction::correction::preview_agent_correction;
 
 use super::correction::CorrectionAsked;
 use super::{
@@ -88,11 +89,10 @@ impl AgentTools {
                     .preview_cash_transfer_correction(&transfer_id, change, reason)
                     .await;
             }
-            let previewed = self
-                .correction
-                .preview_correction_by_agent(&transaction_id, change, reason)
-                .await
-                .map_err(Refusal::from)?;
+            let previewed =
+                preview_agent_correction(&self.correction, &transaction_id, change, reason)
+                    .await
+                    .map_err(Refusal::from)?;
             (previewed, true)
         } else if let Some(asked) = trade::asked(tool, inner) {
             (self.preview_trade(asked?).await?, false)

@@ -27,9 +27,10 @@ pub use api::*;
 pub use cash_replacement::{CashReplacement, TwoSteps, MOST_DAYS_APART, RATE_TOLERANCE_PERCENT};
 pub use error::{TransferError, TransferTask};
 pub use headless_api::{
-    preview_named_cash_transfer, preview_named_transfer, record_named_cash_transfer,
-    record_named_transfer, refusal_from_transfer, CashTransferByName, NamedTransfer,
-    TransferByName, TransferSide,
+    cash_transfer_in_place_of, correct_recorded_cash_transfer, preview_named_cash_transfer,
+    preview_named_transfer, preview_recorded_cash_transfer, record_named_cash_transfer,
+    record_named_transfer, recorded_transfer, refusal_from_transfer, replace_with_asked,
+    transfer_in_place_of, CashTransferByName, NamedTransfer, TransferByName, TransferSide,
 };
 pub use orchestrator::{
     AgentTransferError, CashTransferEntry, CashTransferPreview, TransferFigures, TransferUseCase,

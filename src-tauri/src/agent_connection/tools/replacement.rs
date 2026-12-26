@@ -11,9 +11,12 @@ use serde_json::Value;
 
 use crate::context::account::{AgentRecording, Transaction, TransactionType};
 use crate::core::BACKEND;
-use crate::use_cases::transaction::correction::TypedTransaction;
+use crate::use_cases::transaction::correction::{
+    agent_recording, typed_transaction, TypedTransaction,
+};
 use crate::use_cases::transaction::transfer::{
-    refusal_from_transfer, AskedReplacement, CashReplacement, Replacement, ReplacementError,
+    cash_transfer_in_place_of, recorded_transfer, refusal_from_transfer, replace_with_asked,
+    transfer_in_place_of, AskedReplacement, CashReplacement, Replacement, ReplacementError,
     MOST_DAYS_APART, RATE_TOLERANCE_PERCENT,
 };
 
@@ -45,13 +48,9 @@ impl AgentTools {
         let mut typed = Vec::with_capacity(ids.len());
         for id in &ids {
             typed.push(
-                self.correction
-                    .typed_by_owner(id)
+                typed_transaction(&self.correction, id)
                     .await
-                    .map_err(|refusal| Refusal {
-                        code: refusal.code,
-                        message: refusal.message,
-                    })?,
+                    .map_err(Refusal::from)?,
             );
         }
         let read = typed.iter().map(|t| t.transaction.clone()).collect();
@@ -103,13 +102,9 @@ impl AgentTools {
         let mut recorded = Vec::with_capacity(ids.len());
         for id in &ids {
             recorded.push(
-                self.correction
-                    .recorded_by_an_agent(id)
+                agent_recording(&self.correction, id)
                     .await
-                    .map_err(|refusal| Refusal {
-                        code: refusal.code,
-                        message: refusal.message,
-                    })?,
+                    .map_err(Refusal::from)?,
             );
         }
         let asked = self.ask(recorded, rate).await?;
@@ -131,12 +126,12 @@ impl AgentTools {
         // AGT-049 — once started, the replacement runs to its end, whatever becomes of the
         // connection that asked.
         let parts = crate::agent_connection::under_way::spawn_until_recorded(async move {
-            let parts = transfer.replace_asked(&asked, Some(&mark)).await?;
+            let parts = replace_with_asked(&transfer, &asked, Some(&mark)).await?;
             let Some(parts) = parts else {
                 return Ok(None);
             };
             let view = match parts.first().and_then(|part| part.transfer_id.clone()) {
-                Some(transfer_id) => transfer.get_transfer(&transfer_id).await.ok(),
+                Some(transfer_id) => recorded_transfer(&transfer, &transfer_id).await.ok(),
                 None => None,
             };
             Ok(Some((parts.len(), view)))
@@ -182,12 +177,12 @@ impl AgentTools {
         rate: Option<i64>,
     ) -> Result<AskedReplacement, Refusal> {
         if read.len() == TWO {
-            let asked = self.transfer.ask_cash_replacement(read).await;
+            let asked = cash_transfer_in_place_of(&self.transfer, read).await;
             return asked
                 .map(|asked| AskedReplacement::Cash(Box::new(asked)))
                 .map_err(|error| refusal_from_replacement(error, TWO));
         }
-        let asked = self.transfer.ask_replacement(read, rate).await;
+        let asked = transfer_in_place_of(&self.transfer, read, rate).await;
         asked
             .map(|asked| AskedReplacement::Transfer(Box::new(asked)))
             .map_err(|error| refusal_from_replacement(error, FOUR))

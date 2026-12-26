@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::context::account::{AccountService, Transaction, TransactionType};
+use crate::context::account::{accounts_by_name, AccountService, Transaction, TransactionType};
 use crate::context::asset::{
-    record_price_named, Asset, AssetClass, AssetError, AssetKind, AssetPrice, AssetServiceContract,
-    NamedAsset, NamedPriceError, PriceAt,
+    add_asset_by_name, assets_by_name, record_price_named, Asset, AssetClass, AssetError,
+    AssetKind, AssetPrice, AssetServiceContract, NamedAsset, NamedPriceError, PriceAt,
 };
 use crate::core::BACKEND;
 
@@ -127,7 +127,7 @@ impl CommandRunner {
 
     /// CLI-026 — adds an asset through the core, which decides what the command left out.
     pub async fn add_asset(&self, named: NamedAsset) -> Outcome {
-        match self.asset_service.add_named_asset(named).await {
+        match add_asset_by_name(&*self.asset_service, named).await {
             Ok(added) => Outcome::AssetAdded {
                 asset: row_of(added.asset),
                 reference_shared: added.reference_shared,
@@ -149,7 +149,7 @@ impl CommandRunner {
     /// CLI-018 / CLI-019 — what a list command asks for, in the core's order.
     pub async fn list(&self, listed: Listed) -> Outcome {
         match listed {
-            Listed::Accounts => match self.account_service.get_all_by_name().await {
+            Listed::Accounts => match accounts_by_name(&self.account_service).await {
                 Ok(accounts) => Outcome::Listed(Listing::Accounts(
                     accounts
                         .into_iter()
@@ -165,11 +165,7 @@ impl CommandRunner {
                 }
             },
             Listed::Assets { archived } => {
-                match self
-                    .asset_service
-                    .get_non_cash_assets_by_name(archived)
-                    .await
-                {
+                match assets_by_name(&*self.asset_service, archived).await {
                     Ok(assets) => {
                         Outcome::Listed(Listing::Assets(assets.into_iter().map(row_of).collect()))
                     }

@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::context::asset::{
-    price_named, prices_listed, record_price_named_by_agent, ListedPrices, NamedPriceError,
-    PriceAt, PriceReadError,
+    price_named, prices_listed, record_price_named_by_agent, splits_reported, ListedPrices,
+    NamedPriceError, PriceAt, PriceReadError,
 };
 
 impl AgentTools {
@@ -49,9 +49,7 @@ impl AgentTools {
         let read = price_named(&*self.asset_service, asset, date, today())
             .await
             .map_err(Refusal::from)?;
-        let reported_splits = self
-            .asset_service
-            .reported_splits(&read.asset.id)
+        let reported_splits = splits_reported(&*self.asset_service, &read.asset.id)
             .await
             .map_err(|error| unreadable("get_price", &error))?;
         Ok(serde_json::json!({

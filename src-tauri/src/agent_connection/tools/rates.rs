@@ -2,6 +2,8 @@
 //! window's currency rates.
 
 use super::*;
+use crate::context::currency::{rate_on, rates_of_period, record_rate_by_agent};
+use jiff::civil::Date;
 
 impl AgentTools {
     /// AGT-103 — the rate a pair holds at a date, or the closest earlier one; `no_rate`
@@ -15,9 +17,7 @@ impl AgentTools {
         if date > today() {
             return Err(not_a_date("date"));
         }
-        let rate = self
-            .currency_service
-            .rate_as_of(&from, &to, &iso_text(date))
+        let rate = rate_on(&self.currency_service, &from, &to, date)
             .await
             .map_err(refused_rate)?;
         Ok(serde_json::json!({
@@ -32,17 +32,14 @@ impl AgentTools {
     /// AGT-105 — a pair's rates between two dates, oldest first, one page at a time.
     pub(super) async fn list_rates(&self, arguments: &Value) -> Result<Value, Refusal> {
         let (from, to) = pair_of(arguments)?;
-        let bound = |name: &str| -> Result<Option<String>, Refusal> {
-            let bound = optional_text(arguments, name).map_err(|_| not_a_date(name))?;
-            match bound {
-                Some(date) if parse_iso_date(&date).is_none() => Err(not_a_date(name)),
-                bound => Ok(bound),
-            }
+        let bound = |name: &str| -> Result<Option<Date>, Refusal> {
+            optional_text(arguments, name)
+                .map_err(|_| not_a_date(name))?
+                .map(|typed| parse_iso_date(&typed).ok_or_else(|| not_a_date(name)))
+                .transpose()
         };
-        let (from_date, to_date, page) = (bound("from_date")?, bound("to_date")?, page(arguments)?);
-        let kept = self
-            .currency_service
-            .rates_between(&from, &to, from_date.as_deref(), to_date.as_deref())
+        let (first, last, page) = (bound("from_date")?, bound("to_date")?, page(arguments)?);
+        let kept = rates_of_period(&self.currency_service, &from, &to, first, last)
             .await
             .map_err(refused_rate)?;
         let total = kept.len();
@@ -72,16 +69,19 @@ impl AgentTools {
     ) -> Result<Value, Refusal> {
         let (from, to) = pair_of(arguments)?;
         let rate = amount(arguments, "rate")?;
-        let date = optional_text(arguments, "date")?.unwrap_or_else(|| iso_text(today()));
+        let typed = optional_text(arguments, "date")?;
         if !granted.may_record_one_more() {
             return Err(session_limit_reached());
         }
+        let date = match typed {
+            None => today(),
+            Some(typed) => parse_iso_date(&typed)
+                .ok_or_else(|| refused_rate(CurrencyError::InvalidDateFormat { date: typed }))?,
+        };
         // As a recording (AGT-049): once started, the write runs to its end.
         let service = Arc::clone(&self.currency_service);
         let recorded = spawn_until_recorded(async move {
-            service
-                .record_currency_rate_by_agent(from, to, date, rate)
-                .await
+            record_rate_by_agent(&service, from, to, date, rate).await
         })
         .await
         .map_err(|error| {

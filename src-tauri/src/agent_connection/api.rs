@@ -23,7 +23,9 @@ use super::requests::{
 use super::sessions::AgentSession;
 use crate::core::BACKEND;
 use crate::shared::infrastructure::program_path::program_path;
-use crate::use_cases::transaction::correction::{CorrectionUseCase, SessionRemoval};
+use crate::use_cases::transaction::correction::{
+    remove_session_recordings, session_recordings, CorrectionUseCase, SessionRemoval,
+};
 use crate::use_cases::transaction::transfer::TransferUseCase;
 use crate::AppState;
 
@@ -327,9 +329,9 @@ pub async fn remove_agent_recordings(
         .connections()
         .key_of(session_id)
         .ok_or(AgentConnectionError::SessionAlreadyEnded)?;
-    let removal = correction.remove_recorded_in_session(&session).await;
+    let removal = remove_session_recordings(&correction, &session).await;
     // Whatever became of the removal, the window is told what is left.
-    match correction.recorded_in_session(&session).await {
+    match session_recordings(&correction, &session).await {
         Ok(left) => gate.connections().recordings_are(
             session_id,
             left.count,

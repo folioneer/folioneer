@@ -10,23 +10,27 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::context::account::{
-    AccountError, AccountService, Transaction, TransactionType, TransactionView,
+    account_by_id, accounts_by_name, AccountError, AccountService, Transaction, TransactionType,
+    TransactionView,
 };
 use crate::context::asset::{
-    find_asset_by_name, Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind,
-    AssetServiceContract, NamedAsset,
+    add_asset_by_name, asset_by_id, assets_by_name, find_asset_by_name, Asset, AssetClass,
+    AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract, NamedAsset,
 };
 use crate::context::currency::{CurrencyError, CurrencyRate, CurrencyService};
 use crate::core::BACKEND;
-use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
+use crate::use_cases::performance::global_performance::{
+    read_performance, GlobalPerformanceUseCase,
+};
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
-use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
-use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
+use crate::use_cases::portfolio::account_details::{read_account_details, AccountDetailsUseCase};
+use crate::use_cases::portfolio::account_summary::{read_account_summaries, AccountSummaryUseCase};
 use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable};
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::correction::{
-    Change, Correction, CorrectionUseCase, TypedTransaction,
+    cancel_agent_recording, change_to_ask, correct_agent_recording, removable_transaction,
+    session_recordings, Change, Correction, CorrectionUseCase, TypedTransaction,
 };
 use crate::use_cases::transaction::fraction::FractionUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
@@ -275,9 +279,7 @@ impl AgentTools {
             "record_price" => self.record_price(granted, arguments).await,
             "add_asset" => self.add_asset(granted, arguments).await,
             "add_account" => self.add_account(granted, arguments).await,
-            "portfolio_summary" => self
-                .summaries
-                .get_account_summaries()
+            "portfolio_summary" => read_account_summaries(&self.summaries)
                 .await
                 .map_err(|error| unreadable("portfolio_summary", &error))
                 .and_then(|summaries| as_json(&summaries))
@@ -288,9 +290,7 @@ impl AgentTools {
                     .get("archived")
                     .and_then(Value::as_bool)
                     .unwrap_or(false);
-                let assets = self
-                    .asset_service
-                    .get_non_cash_assets_by_name(archived)
+                let assets = assets_by_name(&*self.asset_service, archived)
                     .await
                     .map_err(|error| unreadable("list_assets", &error))?;
                 let rows: Vec<AssetRow> = assets.into_iter().map(AssetRow::from).collect();
@@ -311,8 +311,7 @@ impl AgentTools {
                 // AGT-043 — a date that is not one is refused, never read as today.
                 let as_of = optional_date(arguments, "as_of").map_err(|_| not_a_date("as_of"))?;
                 let account_id = self.account_named(account).await?;
-                self.details
-                    .get_account_details(&account_id, as_of)
+                read_account_details(&self.details, &account_id, as_of)
                     .await
                     .map_err(|error| match error {
                         AccountError::DateInFuture => not_a_date("as_of"),
@@ -368,14 +367,16 @@ impl AgentTools {
             None => None,
         };
         let asset_id = asset.as_ref().map(|asset| asset.id.clone());
-        let mut read = self
-            .performance
-            .get_global_performance(account_id.as_deref(), asset_id.as_deref())
-            .await
-            .map_err(|error| Refusal {
-                code: code_of(&error),
-                message: error.to_string(),
-            })?;
+        let mut read = read_performance(
+            &self.performance,
+            account_id.as_deref(),
+            asset_id.as_deref(),
+        )
+        .await
+        .map_err(|error| Refusal {
+            code: code_of(&error),
+            message: error.to_string(),
+        })?;
         if let Some(year) = year {
             read.yearly.retain(|row| row.year == year);
             read.monthly.retain(|row| row.year == year);
@@ -392,15 +393,11 @@ impl AgentTools {
                 asset_id,
                 date,
             }) => {
-                let account = self
-                    .account_service
-                    .get_by_id(&account_id)
+                let account = account_by_id(&self.account_service, &account_id)
                     .await
                     .map_err(|error| unreadable("get_performance", &error))?
                     .map(|account| account.name);
-                let asset = self
-                    .asset_service
-                    .get_asset_by_id(&asset_id)
+                let asset = asset_by_id(&*self.asset_service, &asset_id)
                     .await
                     .map_err(|error| unreadable("get_performance", &error))?
                     .map(|asset| asset.reference);
@@ -460,7 +457,7 @@ impl AgentTools {
         }
         // As a recording (AGT-049, AGT-086): once started, the addition runs to its end.
         let assets = Arc::clone(&self.asset_service);
-        let added = spawn_until_recorded(async move { assets.add_named_asset(named).await })
+        let added = spawn_until_recorded(async move { add_asset_by_name(&*assets, named).await })
             .await
             .map_err(|error| {
                 tracing::error!(target: BACKEND, err = ?error, "agent adding an asset: the task ended early");
@@ -497,7 +494,7 @@ impl AgentTools {
     /// AGT-052 — reads what the session recorded and that still exists, for the window. A
     /// read that fails leaves what the window was last told.
     async fn tell_recordings(&self, granted: &Granted) {
-        match self.correction.recorded_in_session(&granted.key).await {
+        match session_recordings(&self.correction, &granted.key).await {
             Ok(recordings) => {
                 granted.recordings_are(recordings.count, recordings.last.map(last_recording));
             }
@@ -513,8 +510,7 @@ impl AgentTools {
         let correction = Arc::clone(&self.correction);
         // As a recording (AGT-049): once started, the cancelling runs to its end.
         let cancelled = spawn_until_recorded(async move {
-            correction
-                .cancel_recorded_by_agent(&transaction_id)
+            cancel_agent_recording(&correction, &transaction_id)
                 .await
         })
         .await
@@ -536,9 +532,7 @@ impl AgentTools {
         arguments: &Value,
     ) -> Result<Value, Refusal> {
         let transaction_id = text(arguments, "transaction")?;
-        let typed = self
-            .correction
-            .removable_by_owner(transaction_id)
+        let typed = removable_transaction(&self.correction, transaction_id)
             .await
             .map_err(Refusal::from)?;
         let shown = shown(&typed, &typed.transaction);
@@ -560,9 +554,7 @@ impl AgentTools {
     async fn request_change(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
         let transaction_id = text(arguments, "transaction")?;
         let change = change_of(arguments)?;
-        let asked = self
-            .correction
-            .ask_change_of_typed(transaction_id, change)
+        let asked = change_to_ask(&self.correction, transaction_id, change)
             .await
             .map_err(|refusal| {
                 tracing::info!(target: BACKEND, session = granted.session_id, code = %refusal.code, "agent's change refused before asking the owner");
@@ -606,8 +598,7 @@ impl AgentTools {
         }
         let correction = Arc::clone(&self.correction);
         let corrected = spawn_until_recorded(async move {
-            correction
-                .correct_recorded_by_agent(&transaction_id, change, reason)
+            correct_agent_recording(&correction, &transaction_id, change, reason)
                 .await
         })
         .await
@@ -626,9 +617,7 @@ impl AgentTools {
     /// AGT-043 — the one account with this name, case ignored; the refusal names only what
     /// was sent (AGT-042).
     async fn account_named(&self, typed: &str) -> Result<String, Refusal> {
-        let accounts = self
-            .account_service
-            .get_all_by_name()
+        let accounts = accounts_by_name(&self.account_service)
             .await
             .map_err(|error| unreadable("list_holdings", &error))?;
         let mut matches = accounts
