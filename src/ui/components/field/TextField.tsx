@@ -35,7 +35,7 @@ export function TextField({ id, label, error, className = "", ...props }: TextFi
         {...props}
       />
       {error && (
-        <p id={`${id}-error`} className="text-xs text-m3-error mt-1 ml-1">
+        <p id={`${id}-error`} role="alert" className="text-xs text-m3-error mt-1 ml-1">
           {error}
         </p>
       )}

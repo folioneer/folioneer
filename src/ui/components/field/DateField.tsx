@@ -75,6 +75,7 @@ export function DateField({
       days.push(
         <button
           key={day}
+          id={`${id}-day-${day}`}
           type="button"
           onMouseDown={(e) => {
             e.preventDefault();
@@ -121,6 +122,7 @@ export function DateField({
         />
         {displayValue && !disabled && (
           <button
+            id={`${id}-clear`}
             type="button"
             aria-label={t("field.clearAriaLabel")}
             onMouseDown={(e) => {
@@ -144,6 +146,7 @@ export function DateField({
             >
               <div className="flex items-center justify-between mb-3">
                 <button
+                  id={`${id}-previous-month`}
                   type="button"
                   aria-label={t("field.previousMonth")}
                   onClick={() =>
@@ -159,6 +162,7 @@ export function DateField({
                   {monthYear}
                 </span>
                 <button
+                  id={`${id}-next-month`}
                   type="button"
                   aria-label={t("field.nextMonth")}
                   onClick={() =>
@@ -195,7 +199,7 @@ export function DateField({
           )}
       </div>
       {error && (
-        <p id={`${id}-error`} className="text-xs text-m3-error mt-1 ml-1">
+        <p id={`${id}-error`} role="alert" className="text-xs text-m3-error mt-1 ml-1">
           {error}
         </p>
       )}
