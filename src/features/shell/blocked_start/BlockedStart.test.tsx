@@ -221,6 +221,8 @@ describe("BlockedStart", () => {
       render(<BlockedStart failure={TOO_RECENT} />);
     });
     expect(screen.getByRole("alert")).toHaveTextContent("settings.backup.failed.not_copied");
+    // #1475 — nothing is known of the copies: none is said to be missing.
+    expect(byId("blocked-start-no-copy")).toBeNull();
   });
 
   // UPD-041 — copies that cannot be read leave the backup file.
@@ -230,7 +232,26 @@ describe("BlockedStart", () => {
       render(<BlockedStart failure={TOO_RECENT} />);
     });
     expect(screen.getByRole("alert")).toHaveTextContent("settings.backup.failed.copies_unreadable");
+    expect(byId("blocked-start-no-copy")).toBeNull();
     expect(byId("blocked-start-restore-file")).toBeEnabled();
+  });
+
+  // #1475 — the reason the copies were not read stays once a file was tried and let go.
+  it("keeps the reason the copies are unreadable after a refused file", async () => {
+    vi.mocked(gateway.getOfferedCopy).mockRejectedValue(new Error("gone"));
+    vi.mocked(pickBackupFile).mockResolvedValueOnce("/usb/note.folioneer").mockResolvedValue(null);
+    vi.mocked(gateway.readRestoreAtStart).mockResolvedValue({
+      status: "error",
+      error: { code: "Unreadable" },
+    });
+    await act(async () => {
+      render(<BlockedStart failure={TOO_RECENT} />);
+    });
+
+    await click("blocked-start-restore-file");
+    expect(screen.getByRole("alert")).toHaveTextContent("settings.backup.failed.unreadable");
+    await click("blocked-start-restore-file");
+    expect(screen.getByRole("alert")).toHaveTextContent("settings.backup.failed.copies_unreadable");
   });
 
   // UPD-042 — "Install version X…": the version that changed the portfolio, when it is known.

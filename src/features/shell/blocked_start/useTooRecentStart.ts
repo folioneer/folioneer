@@ -20,8 +20,10 @@ export interface AskedAtStart {
  */
 export function useTooRecentStart() {
   const { t } = useTranslation();
-  // `undefined` until it is read; `null` when no copy can be.
+  // `undefined` until the copies are read; `null` when none is offered.
   const [offered, setOffered] = useState<OfferedCopy | null | undefined>(undefined);
+  // Why the copies could not be read; whether there is one is then not known (BAK-034).
+  const [copiesUnread, setCopiesUnread] = useState<I18nMessage | null>(null);
   const [asked, setAsked] = useState<AskedAtStart | null>(null);
   const [work, setWork] = useState<"reading" | "restoring" | null>(null);
   const [error, setError] = useState<I18nMessage | null>(null);
@@ -31,7 +33,7 @@ export function useTooRecentStart() {
     const unreadable = (message: I18nMessage) => {
       if (cancelled) return;
       setOffered(null);
-      setError(message);
+      setCopiesUnread(message);
     };
     const copiesUnreadable: I18nMessage = { key: "settings.backup.failed.copies_unreadable" };
     getOfferedCopy()
@@ -106,5 +108,15 @@ export function useTooRecentStart() {
     setWork(null);
   }, [asked]);
 
-  return { offered, asked, work, error, askCopy, askFile, cancel, confirm };
+  return {
+    offered,
+    noCopy: offered === null && copiesUnread === null,
+    asked,
+    work,
+    error: error ?? copiesUnread,
+    askCopy,
+    askFile,
+    cancel,
+    confirm,
+  };
 }

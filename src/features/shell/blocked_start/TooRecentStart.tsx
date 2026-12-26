@@ -104,7 +104,7 @@ export function TooRecentStart({ failure }: { failure: TooRecent }) {
   const { t } = useTranslation();
   const say = ({ key, vars }: I18nMessage) => t(key, vars);
   const start = useTooRecentStart();
-  const { offered, asked, work, error } = start;
+  const { offered, noCopy, asked, work, error } = start;
   const [installing, setInstalling] = useState(false);
 
   if (installing) return <VersionInstall failure={failure} />;
@@ -137,7 +137,7 @@ export function TooRecentStart({ failure }: { failure: TooRecent }) {
           <StartText>{say(naming("blocked_start.lost", version))}</StartText>
         </>
       )}
-      {offered === null && (
+      {noCopy && (
         <StartText id="blocked-start-no-copy">
           {say(naming("blocked_start.no_copy", version, { running }))}
         </StartText>
