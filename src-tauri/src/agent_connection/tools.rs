@@ -10,8 +10,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::context::account::{
-    account_by_id, accounts_by_name, AccountError, AccountService, Transaction, TransactionType,
-    TransactionView,
+    account_by_id, accounts_by_name, AccountError, AccountService, TransactionType, TransactionView,
 };
 use crate::context::asset::{
     add_asset_by_name, asset_by_id, assets_by_name, find_asset_by_name, Asset, AssetClass,
@@ -29,8 +28,7 @@ use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::correction::{
-    cancel_agent_recording, change_to_ask, correct_agent_recording, removable_transaction,
-    session_recordings, Change, Correction, CorrectionUseCase, TypedTransaction,
+    cancel_agent_recording, correct_agent_recording, session_recordings, CorrectionUseCase,
 };
 use crate::use_cases::transaction::fraction::FractionUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
@@ -45,7 +43,6 @@ use crate::use_cases::transaction::trade::TradeUseCase;
 use crate::use_cases::transaction::transfer::TransferUseCase;
 use crate::use_cases::transaction::write_off::WriteOffUseCase;
 
-use super::requests::{ChangeAnswer, RemovalAnswer, TransactionShown};
 use super::sessions::{AgentConnections, Granted, LastRecording, MAX_RECORDINGS};
 use super::{definitions, under_way::spawn_until_recorded, wire};
 
@@ -73,6 +70,8 @@ mod listing;
 mod management_fee;
 /// AGT-044 / AGT-049 — a recording an agent named, marked as its own.
 mod marked;
+/// AGT-080, AGT-087 — the removal and the change an agent asks the owner for.
+mod owner_requests;
 /// AGT-072 — what a recording, a correction or a price would do.
 mod preview;
 /// AGT-062, AGT-071, AGT-075 — the price an agent records, and the prices it reads.
@@ -105,7 +104,6 @@ use figures::{amount, figure, quantity, quantity_as_written, required_quantity};
 use prices::price_of;
 #[cfg(test)]
 pub(super) use rates::RATES_PER_PAGE;
-use split::whole;
 use write_off::write_off_reason;
 
 /// Why a tool call is refused: a stable code and a reason for the agent to read.
@@ -524,65 +522,6 @@ impl AgentTools {
         as_json(&serde_json::json!({ "status": "cancelled", "transaction": cancelled.id }))
     }
 
-    /// AGT-080 — the session asks the owner to remove a transaction the owner typed, and
-    /// waits for the answer.
-    async fn request_removal(
-        &self,
-        granted: &Granted,
-        arguments: &Value,
-    ) -> Result<Value, Refusal> {
-        let transaction_id = text(arguments, "transaction")?;
-        let typed = removable_transaction(&self.correction, transaction_id)
-            .await
-            .map_err(Refusal::from)?;
-        let shown = shown(&typed, &typed.transaction);
-        tracing::info!(target: BACKEND, session = granted.session_id, transaction = %typed.transaction.id, "agent asks to remove a transaction the owner typed");
-        match self.connections.ask_removal(granted, shown).await {
-            RemovalAnswer::Removed => as_json(
-                &serde_json::json!({ "status": "removed", "transaction": typed.transaction.id }),
-            ),
-            RemovalAnswer::Refused => Err(Refusal {
-                code: "RemovalRefused".to_string(),
-                message: "the owner did not remove this transaction".to_string(),
-            }),
-            RemovalAnswer::NotRemoved { code, message } => Err(Refusal { code, message }),
-        }
-    }
-
-    /// AGT-087 — the session asks the owner to change a transaction the owner typed, and
-    /// waits for the answer. What the window's correction would refuse is refused first.
-    async fn request_change(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
-        let transaction_id = text(arguments, "transaction")?;
-        let change = change_of(arguments)?;
-        let asked = change_to_ask(&self.correction, transaction_id, change)
-            .await
-            .map_err(|refusal| {
-                tracing::info!(target: BACKEND, session = granted.session_id, code = %refusal.code, "agent's change refused before asking the owner");
-                Refusal {
-                    code: refusal.code,
-                    message: refusal.message,
-                }
-            })?;
-        let id = asked.typed.transaction.id.clone();
-        let as_it_is = shown(&asked.typed, &asked.typed.transaction);
-        let becomes = shown(&asked.typed, &asked.becomes);
-        tracing::info!(target: BACKEND, session = granted.session_id, transaction = %id, "agent asks to change a transaction the owner typed");
-        match self
-            .connections
-            .ask_change(granted, as_it_is, becomes, asked.fields)
-            .await
-        {
-            ChangeAnswer::Changed(changed) => as_json(
-                &serde_json::json!({ "status": "changed", "transaction": TransactionView::from(&*changed) }),
-            ),
-            ChangeAnswer::Refused => Err(Refusal {
-                code: "ChangeRefused".to_string(),
-                message: "the owner did not change this transaction".to_string(),
-            }),
-            ChangeAnswer::NotChanged { code, message } => Err(Refusal { code, message }),
-        }
-    }
-
     /// AGT-050 — the session corrects a transaction an agent recorded.
     async fn correct(&self, granted: &Granted, arguments: &Value) -> Result<Value, Refusal> {
         let CorrectionAsked {
@@ -650,62 +589,11 @@ fn session_limit_reached() -> Refusal {
     }
 }
 
-/// AGT-050 / AGT-087 — what a correction or a change request gives, as the window's
-/// correction of each type takes it; what a type does not take is refused by the correction
-/// use case.
-fn change_of(arguments: &Value) -> Result<Change, Refusal> {
-    Ok(Change {
-        correction: Correction {
-            date: optional_date(arguments, "date")?,
-            quantity: quantity_as_written(arguments, "quantity")?,
-            price: figure(arguments, "price")?,
-            total: figure(arguments, "total")?,
-            fees: figure(arguments, "fees")?,
-            rate: figure(arguments, "rate")?,
-            note: note(arguments)?,
-        },
-        amount: figure(arguments, "amount")?,
-        new: optional_whole(arguments, "new")?,
-        old: optional_whole(arguments, "old")?,
-    })
-}
-
 /// A tool dispatched to a file that reads its arguments has its reading there: this is never
 /// reached.
 fn unreachable_recording<T>(tool: &str) -> Result<T, Refusal> {
     tracing::error!(target: BACKEND, tool, "a recording tool without its reading");
     Err(portfolio_unreadable())
-}
-
-/// AGT-081 — `transaction`, a state of the transaction the owner typed, with the names `typed`
-/// gives it.
-fn shown(typed: &TypedTransaction, transaction: &Transaction) -> TransactionShown {
-    let (asset_name, asset_reference) = typed.asset.as_ref().map_or((None, None), |asset| {
-        (Some(asset.name.clone()), Some(asset.reference.clone()))
-    });
-    TransactionShown {
-        id: transaction.id.clone(),
-        date: transaction.date,
-        account: typed.account_name.clone(),
-        currency: typed.currency.clone(),
-        kind: transaction.transaction_type,
-        asset_name,
-        asset_reference,
-        quantity: transaction.shown_quantity(),
-        amount: transaction.total_amount,
-        unit_price: transaction.unit_price,
-        fees: transaction.fees,
-        exchange_rate: transaction.exchange_rate,
-        note: transaction.note.clone(),
-    }
-}
-
-/// AGT-087 — a part of a split's ratio when it is given.
-fn optional_whole(arguments: &Value, name: &str) -> Result<Option<i64>, Refusal> {
-    match arguments.get(name) {
-        None | Some(Value::Null) => Ok(None),
-        Some(_) => whole(arguments, name).map(Some),
-    }
 }
 
 /// AGT-070 — `page` as a whole number from 1; left out, the first.
