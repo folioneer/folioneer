@@ -128,12 +128,15 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
     await userEvent.type(screen.getByTestId("record-rate-rate"), "0,000001");
     await userEvent.click(screen.getByTestId("record-rate-submit"));
 
-    expect(await screen.findByTestId("record-rate-rate-hint")).toHaveTextContent(
-      "error.currency.NotPositive",
+    expect(await screen.findByText("error.currency.NotPositive")).toHaveAttribute(
+      "id",
+      "record-rate-rate-error",
     );
+    // Told to a screen reader as it appears.
+    expect(screen.getByText("error.currency.NotPositive")).toHaveAttribute("role", "alert");
     expect(screen.getByTestId("record-rate-rate")).toHaveAttribute(
       "aria-describedby",
-      "record-rate-rate-hint",
+      "record-rate-rate-error",
     );
     expect(screen.queryByTestId("record-rate-error")).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
@@ -161,9 +164,11 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
     await userEvent.type(screen.getByTestId("record-rate-rate"), "0,92");
     await userEvent.click(screen.getByTestId("record-rate-submit"));
 
-    expect(await screen.findByTestId("record-rate-date-hint")).toHaveTextContent(
-      "error.currency.DateInFuture",
+    expect(await screen.findByText("error.currency.DateInFuture")).toHaveAttribute(
+      "id",
+      "record-rate-date-error",
     );
+    expect(screen.getByText("error.currency.DateInFuture")).toHaveAttribute("role", "alert");
     expect(screen.queryByTestId("record-rate-error")).toBeNull();
   });
 
@@ -181,7 +186,10 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
 
     await userEvent.type(screen.getByTestId("record-rate-rate"), "0");
 
-    expect(screen.getByTestId("record-rate-rate-hint")).toBeInTheDocument();
+    expect(screen.getByTestId("record-rate-rate")).toHaveAttribute(
+      "aria-describedby",
+      "record-rate-rate-error",
+    );
   });
 
   // FXR-022 — inline non-blocking hint renders for a future date. DateField only
@@ -200,7 +208,10 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
 
     setDate("12/31/2099");
 
-    expect(screen.getByTestId("record-rate-date-hint")).toBeInTheDocument();
+    expect(screen.getByTestId("record-rate-date")).toHaveAttribute(
+      "aria-describedby",
+      "record-rate-date-error",
+    );
   });
 
   // FXR-029 — the refusal answers what was sent: once its field changes, it no longer shows.
@@ -222,13 +233,14 @@ describe("RecordRateModal — create mode (FXR-025/027/028/029)", () => {
     setDate("06/01/2026");
     await userEvent.type(screen.getByTestId("record-rate-rate"), "2000000000000");
     await userEvent.click(screen.getByTestId("record-rate-submit"));
-    expect(await screen.findByTestId("record-rate-rate-hint")).toHaveTextContent(
-      "error.currency.RateOutOfRange",
+    expect(await screen.findByText("error.currency.RateOutOfRange")).toHaveAttribute(
+      "id",
+      "record-rate-rate-error",
     );
 
     await userEvent.type(screen.getByTestId("record-rate-rate"), "{backspace}");
 
-    expect(screen.queryByTestId("record-rate-rate-hint")).toBeNull();
+    expect(screen.queryByText("error.currency.RateOutOfRange")).toBeNull();
   });
 
   // FXR-020 / FXR-021 — submit is disabled while a field is empty or the rate not above zero.

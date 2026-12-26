@@ -84,51 +84,25 @@ export function RecordRateModal({
       actions={actions}
     >
       <div className="flex flex-col gap-4 py-2">
-        <div className="flex flex-col gap-1">
-          <DateField
-            id="record-rate-date"
-            data-testid="record-rate-date"
-            aria-invalid={dateHint ? true : undefined}
-            aria-describedby={dateHint ? "record-rate-date-hint" : undefined}
-            label={t("currency.form_date_label")}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-          {dateHint && (
-            <p
-              id="record-rate-date-hint"
-              aria-live="polite"
-              data-testid="record-rate-date-hint"
-              className="text-xs text-m3-error"
-            >
-              {dateHint}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-col gap-1">
-          <TextField
-            id="record-rate-rate"
-            data-testid="record-rate-rate"
-            aria-invalid={rateHint ? true : undefined}
-            aria-describedby={rateHint ? "record-rate-rate-hint" : undefined}
-            type="text"
-            inputMode="decimal"
-            label={t("currency.form_rate_label", { from: fromCurrency, to: toCurrency })}
-            value={rate}
-            placeholder={t("currency.form_rate_placeholder")}
-            onChange={(e) => setRate(e.target.value)}
-          />
-          {rateHint && (
-            <p
-              id="record-rate-rate-hint"
-              aria-live="polite"
-              data-testid="record-rate-rate-hint"
-              className="text-xs text-m3-error"
-            >
-              {rateHint}
-            </p>
-          )}
-        </div>
+        <DateField
+          id="record-rate-date"
+          data-testid="record-rate-date"
+          error={dateHint}
+          label={t("currency.form_date_label")}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <TextField
+          id="record-rate-rate"
+          data-testid="record-rate-rate"
+          error={rateHint}
+          type="text"
+          inputMode="decimal"
+          label={t("currency.form_rate_label", { from: fromCurrency, to: toCurrency })}
+          value={rate}
+          placeholder={t("currency.form_rate_placeholder")}
+          onChange={(e) => setRate(e.target.value)}
+        />
         {footError && (
           <p role="alert" data-testid="record-rate-error" className="text-sm text-m3-error">
             {footError}
