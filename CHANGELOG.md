@@ -5,6 +5,70 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-26
+
+### Added
+
+- an AI agent records a return of capital, previews it and reads what it lowered
+- a return of capital is recorded from the account's header and corrected from the journal
+- a return of capital credits the cash and lowers the holding's cost; what goes beyond it is realized
+- the accounts list keeps the order you give it, by drag or with Alt and the arrows
+- [account] the account's page says which AI agent created it, and the accounts list no longer shows a robot
+- [price] the accounts' total opens the list of outdated prices, each leading to its holding
+- [price] the price movement report lists only the accounts that moved or are incomplete
+- [agent] an AI agent asks you before it archives or unarchives an account
+- [account] the account import reads the fees a bank takes from an account
+- an AI agent records the fees a bank takes from an account
+- a German and a British demo portfolio open for those countries
+- [agent] changing profile warns you first, then disconnects your AI agents
+- [settings] once AI agents are allowed, the settings show how to connect each AI agent client
+
+### Fixed
+
+- an agent's request to remove a transaction is refused at once when the removal cannot be made
+- an agent's request on a dividend or a return of capital shows the amount received and its currency
+- a sale's realized result follows a purchase, a split or free shares recorded before it
+- the performance pages follow an exchange rate that changes while they are open
+- correcting a dividend or a return of capital shows its figures as the other forms do
+- an export holding a return of capital reads back with that row left out, not in error
+- a transfer removed while the export is written is no longer exported with one side
+- a backup that this computer has no room to read is no longer called the portfolio not put aside
+- a copy of the portfolio cut short by a crash is deleted by the next one
+- the log says a split mark is kept only once it is, and names an error that has no code
+- a price refused beside a recorded transaction is told in the log
+- previewing the sale of a fraction no longer creates the account's cash line
+- an AI agent that previews without naming a tool is told which ones it can preview
+- an AI agent is told what a return of capital's preview leaves out
+- AI agents record the bank's fee on a cash transfer as an Account Fee, so it counts as a cost
+- an AI agent's request to remove a transaction of an archived account is refused, not asked of you
+- the portfolio's unrealized gain counts what the exchange rates brought
+- a position emptied by a management fee is listed among the closed ones, at the fee's date
+- correcting a spin-off no longer shows an average price of 0
+- agents and the command line give the exchange rate of a trade or a dividend in another currency
+- a position in another currency asks for its exchange rate, and counts for its cost when it has none
+- [performance] the account and asset selectors stay when a choice has no data
+- a searchable list shows every entry, no longer the first six only
+- [rate] recording or correcting an exchange rate shows a sentence, no longer a technical name
+- [account] the accounts and the holders come in the same order everywhere, accents and ligatures included
+- [agent] the message of a session at its limit names the exchange rates and the accounts too
+- [agent] a preview the app cannot work out is refused, and never shows a wrong average price
+- [price] the age of a price or a rate counts every day, also when the clocks change
+- [rate] a holding bought in another currency keeps its value when no exchange rate is recorded
+- [agent] what an AI agent records and its mark are saved together, or nothing is recorded
+- the price movement report lists the accounts in the accounts list's order
+- [import] a row the account can't take is rejected alone, the others can still be imported
+- [import] the preview shows an amount in the currency the file gives
+- [transaction] a preview refuses what recording it would refuse
+- [agent] a new transfer's preview no longer shows an identifier that will never exist
+- [import] a row is no longer rejected for a figure its operation does not use
+- [import] a trade tax in another currency is rejected instead of added to the purchase's fees
+- [performance] the return of a split asset held in several accounts is true
+- [account] the buttons of the accounts table answer to the keyboard
+- the demo holds the shares it names, not a hundredth of them
+- a line bought and sold back within days shows a return that can be true
+- an account of another profile stays out of reach until you choose its profile
+- [agent] the messages an AI agent reads name the setting and an unnamed agent as the window does
+
 ## [0.30.0] - 2026-12-21
 
 ### Added
