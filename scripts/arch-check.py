@@ -29,6 +29,8 @@ rules daneel's `arch-check.py` checks on each pull request (`Common rules`):
       also name accounts and currencies)
   A14 no new `too_many_arguments` allowance in a bounded context or a use case (B32);
       frozen per file
+  A15 the text of a line the window logs is one string literal, its values after it
+      (F15, REP-020); the core's lines are read by `rep_020_no_text_of_the_log_holds_a_value`
 
 The allowlist is a ratchet: a count above its recorded value fails, a count
 below it fails too until `--write-allowlist` lowers the record. Code that moves
@@ -179,6 +181,27 @@ def a14_argument_allowances() -> dict[str, int]:
     return count_in_backend(re.compile(r"clippy::too_many_arguments"))
 
 
+LOGGER_CALL = re.compile(r"\blogger\.(?:trace|debug|info|warn|error)\(")
+# One string, then nothing or a comma: a template or anything added to the string is refused.
+LITERAL_TEXT = re.compile(r'\s*"(?:[^"\\\n]|\\.)*"\s*[,)]')
+
+
+def a15_window_log_texts() -> tuple[list[str], int]:
+    """The log calls of the window whose text may hold a value, and how many calls were read."""
+    hits, read = [], 0
+    for path in frontend_sources(FRONTEND):
+        source = path.read_text(encoding="utf-8")
+        for call in LOGGER_CALL.finditer(source):
+            read += 1
+            if not LITERAL_TEXT.match(source, call.end()):
+                number = source.count("\n", 0, call.start()) + 1
+                hits.append(
+                    f"A15 {rel(path)}:{number}: the log text is not one string literal — "
+                    "give the value after it"
+                )
+    return hits, read
+
+
 # --- allowlist ratchet -----------------------------------------------------
 
 
@@ -283,7 +306,8 @@ def main() -> int:
         return write_allowlist(state, recorded)
 
     reduce_hits, _ = a7_derivation()
-    hits = reduce_hits + a9_use_cases_call_services()
+    log_hits, _ = a15_window_log_texts()
+    hits = reduce_hits + a9_use_cases_call_services() + log_hits
     for section, (rule, label) in SECTIONS.items():
         if section in recorded:
             hits += ratchet_counts(rule, label, state[section], recorded[section])
@@ -296,7 +320,7 @@ def main() -> int:
             print(f"   {hit}")
         return 1
     frozen = ", ".join(f"{sum(recorded[section].values())} {label}" for section, (_, label) in SECTIONS.items())
-    print(f"✅ architecture check: A7, A9 and A12–A14 hold (frozen debt: {frozen})")
+    print(f"✅ architecture check: A7, A9 and A12–A15 hold (frozen debt: {frozen})")
     return 0
 
 

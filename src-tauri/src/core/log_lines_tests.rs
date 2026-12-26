@@ -149,7 +149,7 @@ fn a_large_file_is_shortened_to_its_latest_lines() {
     );
 }
 
-/// The arguments of each call of `macro_names` in `source`, with its line.
+/// The arguments of each call that starts with one of `openings` in `source`, with its line.
 fn calls<'a>(source: &'a str, openings: &[&str]) -> Vec<(usize, &'a str)> {
     let mut found = Vec::new();
     for opening in openings {
@@ -162,7 +162,7 @@ fn calls<'a>(source: &'a str, openings: &[&str]) -> Vec<(usize, &'a str)> {
                     (Some(_), '\\') => escaped = true,
                     (Some(open), _) if c == open => quote = None,
                     (Some(_), _) => {}
-                    (None, '"' | '`') => quote = Some(c),
+                    (None, '"') => quote = Some(c),
                     (None, '(' | '{' | '[') => depth += 1,
                     (None, ')' | '}' | ']') => depth -= 1,
                     _ => {}
@@ -181,8 +181,8 @@ fn code_outside_strings(arguments: &str) -> String {
     arguments.split('"').step_by(2).collect()
 }
 
-/// Each source file under `folder` with one of `extensions`, its tests left out.
-fn sources(folder: &Path, extensions: &[&str], found: &mut Vec<(PathBuf, String)>) {
+/// Each Rust source file under `folder`, its tests left out.
+fn sources(folder: &Path, found: &mut Vec<(PathBuf, String)>) {
     for entry in fs::read_dir(folder).expect("folder") {
         let path = entry.expect("entry").path();
         let name = path
@@ -191,11 +191,8 @@ fn sources(folder: &Path, extensions: &[&str], found: &mut Vec<(PathBuf, String)
             .to_string_lossy()
             .into_owned();
         if path.is_dir() {
-            sources(&path, extensions, found);
-        } else if extensions.iter().any(|extension| name.ends_with(extension))
-            && !name.contains(".test.")
-            && !name.ends_with("_tests.rs")
-        {
+            sources(&path, found);
+        } else if name.ends_with(".rs") && !name.ends_with("_tests.rs") {
             let text = fs::read_to_string(&path).expect("text");
             let code = text
                 .split("#[cfg(test)]\nmod tests {")
@@ -206,8 +203,8 @@ fn sources(folder: &Path, extensions: &[&str], found: &mut Vec<(PathBuf, String)
     }
 }
 
-// REP-020 — a report masks values, never a text: so no text of the log holds one. A value goes
-// beside it, under its label (a field in Rust, an object in the window).
+// REP-020 — a report masks values, never a text: so no text of the core's log holds one. A
+// value goes beside it, in a field. The window's texts are arch-check's (A15).
 #[test]
 fn rep_020_no_text_of_the_log_holds_a_value() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -215,11 +212,11 @@ fn rep_020_no_text_of_the_log_holds_a_value() {
     let mut read = 0;
 
     let mut rust = Vec::new();
-    sources(&root.join("src"), &[".rs"], &mut rust);
+    sources(&root.join("src"), &mut rust);
     let macros = ["trace!(", "debug!(", "info!(", "warn!(", "error!("];
     for (path, code) in &rust {
         if path.ends_with("core/logger.rs") || path.ends_with("core\\logger.rs") {
-            continue; // Passes on the window's texts, read below.
+            continue; // Passes on the window's texts, read by arch-check (A15).
         }
         for (line, arguments) in calls(code, &macros) {
             read += 1;
@@ -236,31 +233,7 @@ fn rep_020_no_text_of_the_log_holds_a_value() {
         }
     }
 
-    let mut window = Vec::new();
-    sources(&root.join("../src"), &[".ts", ".tsx"], &mut window);
-    let loggers = [
-        "logger.trace(",
-        "logger.debug(",
-        "logger.info(",
-        "logger.warn(",
-        "logger.error(",
-    ];
-    for (path, code) in &window {
-        for (line, arguments) in calls(code, &loggers) {
-            read += 1;
-            // One literal, then the values: nothing is added to it.
-            let after = arguments
-                .trim_start()
-                .strip_prefix('"')
-                .and_then(|rest| rest.split_once('"'))
-                .map(|(_, after)| after.trim_start());
-            if !after.is_some_and(|after| after.is_empty() || after.starts_with(',')) {
-                wrong.push(format!("{}:{line}: {arguments}", path.display()));
-            }
-        }
-    }
-
-    assert!(read > 500, "only {read} calls were found");
+    assert!(read > 400, "only {read} calls were found");
     assert!(
         wrong.is_empty(),
         "a value inside a text:\n{}",
