@@ -503,6 +503,34 @@ async fn agt_072_a_return_beyond_the_cost_is_read_once_recorded_not_previewed() 
     assert_eq!(row["return_of_capital"]["return_beyond_cost"], "10");
 }
 
+// AGT-072 (#480) — a `tool` that is missing or not text is refused as a missing argument, the
+// reason naming the calls previewed as it does for any other tool.
+#[tokio::test]
+async fn agt_072_a_missing_tool_is_refused_naming_the_seventeen_calls() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let refusal_of = |arguments: Value| call(&bench, &granted, "preview_recording", arguments);
+
+    let other = refusal_of(json!({ "tool": "record_interest", "arguments": {} }))
+        .await
+        .expect_err("not previewed");
+    for arguments in [
+        json!({ "arguments": {} }),
+        json!({ "tool": null, "arguments": {} }),
+        json!({ "tool": 3, "arguments": {} }),
+        json!({ "tool": " ", "arguments": {} }),
+    ] {
+        let missing = refusal_of(arguments.clone()).await.expect_err("missing");
+        assert_eq!(missing.code, "MissingArgument", "{arguments}");
+        assert!(
+            missing.message.contains(&other.message),
+            "{}",
+            missing.message
+        );
+    }
+}
+
 // AGT-077 — the description of `describe_rules` names the return of capital among the rules its
 // answer states.
 #[test]
