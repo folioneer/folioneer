@@ -5,7 +5,7 @@
 use jiff::civil::Date;
 use std::sync::Arc;
 
-use super::error::{ManagementFeeError, ManagementFeeTask};
+use super::error::{AgentManagementFeeError, ManagementFeeError, ManagementFeeTask};
 use crate::context::account::{AccountError, AccountService, ManagementFeeRemoval, Transaction};
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::fee_schedule::FeeScheduleService;
@@ -14,9 +14,9 @@ use crate::use_cases::transaction::shared::holds;
 
 /// FEE-020 — records and previews a one-off management fee on a held asset.
 pub struct ManagementFeeUseCase {
-    pub(super) account_service: Arc<AccountService>,
-    pub(super) asset_service: Arc<dyn AssetServiceContract>,
-    pub(super) fee_schedules: Arc<FeeScheduleService>,
+    account_service: Arc<AccountService>,
+    asset_service: Arc<dyn AssetServiceContract>,
+    fee_schedules: Arc<FeeScheduleService>,
 }
 
 impl ManagementFeeUseCase {
@@ -114,6 +114,59 @@ impl ManagementFeeUseCase {
         } else {
             Err(ManagementFeeTask::AssetNotHeld.into())
         }
+    }
+
+    /// AGT-066 — records an agent's fee as the window records one, unless the holding's schedule
+    /// already generated the fee of its period (AGT-067).
+    pub async fn record_by_agent(
+        &self,
+        account_id: &str,
+        asset_id: String,
+        date: Date,
+        percent_micros: Option<i64>,
+        resulting_quantity_micros: Option<i64>,
+        note: Option<String>,
+    ) -> Result<Transaction, AgentManagementFeeError> {
+        if self
+            .generated_on(account_id, &asset_id, date)
+            .await
+            .map_err(ManagementFeeError::from)?
+        {
+            return Err(AgentManagementFeeError::GeneratedFeeExists);
+        }
+        Ok(self
+            .record_management_fee_entry(
+                account_id,
+                asset_id,
+                date,
+                percent_micros,
+                resulting_quantity_micros,
+                note,
+            )
+            .await?)
+    }
+
+    /// AGT-066 — whether the holding's schedule generated the fee of `date`'s period, and the
+    /// account still holds it.
+    async fn generated_on(
+        &self,
+        account_id: &str,
+        asset_id: &str,
+        date: Date,
+    ) -> Result<bool, AccountError> {
+        let deduction = self
+            .fee_schedules
+            .deduction_id_on(account_id, asset_id, date)
+            .await
+            // Its only failure here is the database's, already logged.
+            .map_err(|_| AccountError::DatabaseError)?;
+        let Some(id) = deduction else {
+            return Ok(false);
+        };
+        self.account_service
+            .get_transaction_by_id(&id)
+            .await
+            .map(|held| held.is_some())
     }
 }
 

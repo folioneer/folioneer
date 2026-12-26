@@ -23,6 +23,7 @@ src-tauri/src/
 │
 ├── context/{bc}/                           ← bounded contexts
 │   ├── api.rs                              ← boundary (Tauri commands, single-BC scope)
+│   ├── headless_api.rs                     ← the agent's and the command line's entry, when they have one (B50)
 │   ├── error.rs                            ← {BC}Error (one flat enum — every variant the BC can raise)
 │   ├── application/                        ← Application layer
 │   │   └── service.rs                      ← {BC}Service (orchestrates aggregate)
@@ -34,6 +35,7 @@ src-tauri/src/
 │
 └── use_cases/[{theme}/]{flow}/             ← cross-BC orchestrators (B49)
     ├── api.rs                              ← cross-BC Tauri commands
+    ├── headless_api.rs                     ← the agent's and the command line's entry, when they have one (B50)
     ├── orchestrator.rs
     └── error.rs                            ← {UseCase}Error composite (wraps BC enums + flat guards)
 ```

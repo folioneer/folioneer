@@ -4,6 +4,7 @@
 use serde_json::Value;
 
 use crate::context::account::TransactionView;
+use crate::context::asset::preview_price_named;
 
 use super::correction::CorrectionAsked;
 use super::{
@@ -64,9 +65,7 @@ impl AgentTools {
             return self.preview_split_with_fraction(asked, fraction).await;
         }
         if tool == "record_price" {
-            let previewed = self
-                .prices
-                .preview_price_named(price_of(inner)?, today())
+            let previewed = preview_price_named(&*self.asset_service, price_of(inner)?, today())
                 .await
                 .map_err(Refusal::from)?;
             return as_json(&serde_json::json!({

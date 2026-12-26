@@ -1,5 +1,7 @@
 /// Asset aggregate and repository trait.
 pub mod asset;
+/// The asset a person names (CLI-011).
+pub mod asset_name;
 /// AssetPrice aggregate, repository trait, AssetPriceSource, and PriceProvider trait.
 pub mod asset_price;
 /// AssetCategory aggregate and repository trait.
@@ -12,6 +14,8 @@ pub mod isin;
 pub mod openfigi_exchange_mapper;
 /// MKT-205 — whether a held asset's price is outdated.
 pub mod outdated_price;
+/// The date a price is read at, and the prices of a period by page (AGT-071, AGT-075).
+pub mod price_reading;
 /// The splits a price provider reports for an asset (MKT-230).
 pub mod reported_split;
 /// Yahoo outbound exchange mapper — `Exchange` → Yahoo suffix (MKT-110).
@@ -21,6 +25,7 @@ pub mod yahoo_exchange_mapper;
 pub mod yahoo_symbol;
 
 pub use asset::*;
+pub use asset_name::{asset_named, AssetNameError};
 pub use asset_price::{
     AssetPrice, AssetPriceRepository, AssetPriceSource, DatedClose, PriceHistoryBackfillOutcome,
     PriceProvider, Quote,
@@ -28,6 +33,7 @@ pub use asset_price::{
 pub use category::*;
 pub use exchange::Exchange;
 pub use outdated_price::is_price_outdated;
+pub use price_reading::{date_to_read, price_page, PricePage, PRICES_PER_PAGE};
 pub use reported_split::{DatedSplitFactor, ReportedSplit};
 pub use yahoo_symbol::{derive_yahoo_symbol, derive_yahoo_symbol_with_exchange};
 

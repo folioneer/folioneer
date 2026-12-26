@@ -6,13 +6,13 @@
 mod api;
 /// What the use case refuses (FEE-011, FEE-012).
 mod error;
-/// A fee named by what an agent typed (AGT-066).
-mod named;
+/// The free function the agent calls (AGT-066).
+mod headless_api;
 /// The fee recorded and previewed.
 mod orchestrator;
 
 #[cfg(feature = "app")]
 pub use api::*;
-pub use error::{ManagementFeeError, ManagementFeeTask};
-pub use named::ManagementFee;
+pub use error::{AgentManagementFeeError, ManagementFeeError, ManagementFeeTask};
+pub use headless_api::{record_named_management_fee, ManagementFee};
 pub use orchestrator::ManagementFeeUseCase;

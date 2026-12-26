@@ -13,11 +13,10 @@ use crate::context::account::{AgentRecording, Transaction, TransactionType};
 use crate::core::BACKEND;
 use crate::use_cases::transaction::correction::TypedTransaction;
 use crate::use_cases::transaction::transfer::{
-    AskedReplacement, CashReplacement, Replacement, ReplacementError, MOST_DAYS_APART,
-    RATE_TOLERANCE_PERCENT,
+    refusal_from_transfer, AskedReplacement, CashReplacement, Replacement, ReplacementError,
+    MOST_DAYS_APART, RATE_TOLERANCE_PERCENT,
 };
 
-use super::transfer::refusal_from_transfer;
 use super::{
     as_json, figure, portfolio_unreadable, session_limit_reached, shown, AgentTools, Granted,
     Refusal,
@@ -208,7 +207,7 @@ fn refusal_from_replacement(error: ReplacementError, count: usize) -> Refusal {
             code: "NotATransfer".to_string(),
             message: format!("{reason}: {recorded_so}"),
         },
-        ReplacementError::Refused(error) => refusal_from_transfer(&error),
+        ReplacementError::Refused(error) => refusal_from_transfer(&error).into(),
     }
 }
 

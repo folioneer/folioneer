@@ -1,35 +1,21 @@
 //! AGT-065A — a transfer an agent records: a holding moved from one account to another at
 //! its cost (TRF), through the window's transfer and marked part by part.
 
-use jiff::civil::Date;
 use std::sync::Arc;
 
 use serde_json::Value;
 
 use crate::context::account::{AgentRecording, TransactionView, TransferPreview};
 use crate::core::BACKEND;
-use crate::use_cases::shared::name_lookup::NamedTarget;
-use crate::use_cases::transaction::shared::{account_as_of, code_of, refusal_from_account};
+use crate::use_cases::transaction::shared::{account_as_of, refusal_from_account};
 use crate::use_cases::transaction::transfer::{
-    find_transfer_by_name, AgentTransferError, TransferError, TransferFigures, TransferTask,
+    preview_named_transfer, record_named_transfer, NamedTransfer, TransferByName,
 };
 
 use super::{
     as_json, figure, note, optional_date, portfolio_unreadable, quantity, required_quantity,
     session_limit_reached, text, today, AgentTools, Granted, Refusal,
 };
-
-/// A transfer as the agent sent it.
-struct TypedTransfer {
-    from: String,
-    to: String,
-    asset: String,
-    date: Option<Date>,
-    quantity: i64,
-    received: Option<i64>,
-    rate: Option<i64>,
-    note: Option<String>,
-}
 
 impl AgentTools {
     /// AGT-065A — records a transfer through the window's transfer (TRF-010 to TRF-022), each
@@ -55,29 +41,25 @@ impl AgentTools {
         if !granted.may_record(part_count) {
             return Err(session_limit_reached());
         }
-        let (sending, receiving, figures) = self.named(typed).await?;
         let mark = marked_by(granted);
-        let transfer = Arc::clone(&self.transfer);
-        let (from_id, to_id, asset_id) = (
-            sending.account_id.clone(),
-            receiving.account_id.clone(),
-            sending.asset_id.clone(),
-        );
+        let (by_name, transfer) = (Arc::clone(&self.by_name), Arc::clone(&self.transfer));
         // AGT-049 — once started, the transfer and its marks run to their end, whatever
         // becomes of the connection that asked.
         let outcome = crate::agent_connection::under_way::spawn_until_recorded(async move {
-            let parts = transfer
-                .record_transfer_by_agent(&from_id, &to_id, asset_id, figures, &mark)
-                .await
-                .map_err(|error| refusal_from_agent_transfer(&error))?;
-            Ok::<_, Refusal>(parts)
+            record_named_transfer(&by_name, &transfer, typed, today(), &mark).await
         })
         .await
         .map_err(|error| {
             tracing::error!(target: BACKEND, err = ?error, "agent transfer: the task ended early");
             portfolio_unreadable()
         })?;
-        let parts = outcome?;
+        let NamedTransfer {
+            outcome: parts,
+            sending,
+            receiving,
+            asset_reference,
+            ..
+        } = outcome?;
         for _ in &parts {
             granted.count_marked_transaction();
         }
@@ -90,7 +72,7 @@ impl AgentTools {
             "from_currency": sending.currency,
             "to": receiving.account_name,
             "to_currency": receiving.currency,
-            "asset": sending.asset_reference,
+            "asset": asset_reference,
         }))
     }
 
@@ -98,67 +80,14 @@ impl AgentTools {
     /// each account on the evening of the date without the transfer and with it.
     pub(super) async fn preview_transfer(&self, arguments: &Value) -> Result<Value, Refusal> {
         let typed = transfer_of(arguments)?;
-        let (sending, receiving, figures) = self.named(typed).await?;
-        let date = figures.date;
-        let previewed = self
-            .transfer
-            .preview_transfer(
-                &sending.account_id,
-                &receiving.account_id,
-                sending.asset_id.clone(),
-                figures,
-            )
-            .await
-            .map_err(|error| refusal_from_transfer(&error))?;
-        let asset = sending.asset_reference.clone();
-        let (sending, receiving) = (sending.into(), receiving.into());
-        let mut answer =
-            previewed_on_both(self, previewed, &sending, &receiving, date, false).await?;
-        if let Some(answer) = answer.as_object_mut() {
+        let previewed =
+            preview_named_transfer(&self.by_name, &self.transfer, typed, today()).await?;
+        let asset = previewed.asset_reference.clone();
+        let mut answer = previewed_on_both(self, previewed, false).await?;
+        if let (Some(answer), Some(asset)) = (answer.as_object_mut(), asset) {
             answer.insert("asset".to_string(), Value::String(asset));
         }
         Ok(answer)
-    }
-
-    /// The two accounts and the asset found by name, and the figures the transfer takes:
-    /// the quantity received the quantity sent when none is given (TRF-021).
-    async fn named(
-        &self,
-        typed: TypedTransfer,
-    ) -> Result<(NamedTarget, NamedTarget, TransferFigures), Refusal> {
-        let (sending, receiving) = find_transfer_by_name(
-            &self.account_service,
-            &*self.asset_service,
-            &typed.from,
-            &typed.to,
-            &typed.asset,
-        )
-        .await?;
-        let figures = TransferFigures {
-            date: typed.date.unwrap_or_else(today),
-            quantity_sent: typed.quantity,
-            quantity_received: typed.received.unwrap_or(typed.quantity),
-            exchange_rate: typed.rate,
-            note: typed.note,
-        };
-        Ok((sending, receiving, figures))
-    }
-}
-
-/// An account of a transfer, as a preview names it.
-pub(super) struct Side {
-    pub(super) account_id: String,
-    pub(super) account_name: String,
-    pub(super) currency: String,
-}
-
-impl From<NamedTarget> for Side {
-    fn from(target: NamedTarget) -> Self {
-        Self {
-            account_id: target.account_id,
-            account_name: target.account_name,
-            currency: target.currency,
-        }
     }
 }
 
@@ -189,15 +118,19 @@ pub(super) fn leave_out_ids(lines: &mut Value) {
 }
 
 /// AGT-072 — a transfer previewed: its parts, with no id unless they keep theirs, and each
-/// account on the evening of `date` without it and with it.
+/// account on the evening of its date without it and with it.
 pub(super) async fn previewed_on_both(
     tools: &AgentTools,
-    previewed: TransferPreview,
-    sending: &Side,
-    receiving: &Side,
-    date: Date,
+    previewed: NamedTransfer<TransferPreview>,
     keep_their_ids: bool,
 ) -> Result<Value, Refusal> {
+    let NamedTransfer {
+        outcome: previewed,
+        sending,
+        receiving,
+        date,
+        ..
+    } = previewed;
     let shown: Vec<_> = previewed.parts.iter().map(TransactionView::from).collect();
     let mut parts = serde_json::to_value(&shown).map_err(|_| portfolio_unreadable())?;
     if !keep_their_ids {
@@ -234,8 +167,8 @@ pub(super) async fn previewed_on_both(
 }
 
 /// AGT-065A — a transfer read as `record_transfer` reads it.
-fn transfer_of(arguments: &Value) -> Result<TypedTransfer, Refusal> {
-    Ok(TypedTransfer {
+fn transfer_of(arguments: &Value) -> Result<TransferByName, Refusal> {
+    Ok(TransferByName {
         from: text(arguments, "from")?.to_string(),
         to: text(arguments, "to")?.to_string(),
         asset: text(arguments, "asset")?.to_string(),
@@ -245,42 +178,4 @@ fn transfer_of(arguments: &Value) -> Result<TypedTransfer, Refusal> {
         rate: figure(arguments, "rate")?,
         note: note(arguments)?,
     })
-}
-
-/// AGT-049 — a transfer refused, or not written with its marks.
-pub(super) fn refusal_from_agent_transfer(error: &AgentTransferError) -> Refusal {
-    match error {
-        AgentTransferError::Refused(error) => refusal_from_transfer(error),
-        AgentTransferError::NotRecorded => Refusal {
-            code: "NotRecorded".to_string(),
-            message:
-                "the transfer could not be recorded and marked as an agent's, so nothing was recorded: try again"
-                    .to_string(),
-        },
-    }
-}
-
-/// AGT-065A / AGT-090 — the transfer's refusals keep their codes (CLI-021).
-pub(in crate::agent_connection) fn refusal_from_transfer(error: &TransferError) -> Refusal {
-    match error {
-        TransferError::Account(error) => {
-            let refusal = refusal_from_account(error);
-            Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            }
-        }
-        TransferError::UseCase(task) => Refusal {
-            code: code_of(task),
-            message: match task {
-                TransferTask::AssetNotFound => "the asset no longer exists".to_string(),
-                TransferTask::ArchivedAsset => {
-                    "the asset is archived: unarchive it to transfer it".to_string()
-                }
-                TransferTask::TransferOfCash => {
-                    "cash is moved with record_cash_transfer".to_string()
-                }
-            },
-        },
-    }
 }

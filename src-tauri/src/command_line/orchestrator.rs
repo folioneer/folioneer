@@ -7,13 +7,12 @@ use std::sync::Arc;
 use serde::Serialize;
 
 use crate::context::account::{AccountService, Transaction, TransactionType};
-use crate::context::asset::AssetPrice;
 use crate::context::asset::{
-    Asset, AssetClass, AssetError, AssetKind, AssetServiceContract, NamedAsset,
+    record_price_named, Asset, AssetClass, AssetError, AssetKind, AssetPrice, AssetServiceContract,
+    NamedAsset, NamedPriceError, PriceAt,
 };
 use crate::core::BACKEND;
 
-use crate::use_cases::market_data::named_price::{NamedPriceError, NamedPriceUseCase, PriceAt};
 use crate::use_cases::shared::by_name::{ByName, PortfolioNames};
 use crate::use_cases::transaction::cash::{record_cash, Cash, CashAmount, CashUseCase};
 use crate::use_cases::transaction::income::{record_named_dividend, DividendAmount, IncomeUseCase};
@@ -96,8 +95,6 @@ pub struct AssetRow {
 /// CLI-011/012 — asks each use case for what a command names, then records through it: a
 /// transaction through the same use case the window calls. An interface adapter, like the Tauri commands.
 pub struct CommandRunner {
-    /// CLI-029 — a price by its asset's name.
-    prices: NamedPriceUseCase,
     by_name: ByName,
     /// CLI-012 — the opening balance, the purchase and the sale.
     trade: TradeUseCase,
@@ -116,7 +113,6 @@ impl CommandRunner {
         asset_service: Arc<dyn AssetServiceContract>,
     ) -> Self {
         Self {
-            prices: NamedPriceUseCase::new(Arc::clone(&asset_service)),
             by_name: ByName::new(Arc::new(PortfolioNames {
                 accounts: Arc::clone(&account_service),
                 assets: Arc::clone(&asset_service),
@@ -188,13 +184,15 @@ impl CommandRunner {
 
     /// CLI-029 — records a price of the asset named, as the owner's own.
     pub async fn record_price(&self, price: PriceAt, today: Date) -> Outcome {
-        match self.prices.record_price_named(price, today).await {
+        match record_price_named(&*self.asset_service, price, today).await {
             Ok(recorded) => Outcome::PriceRecorded {
                 price: recorded.price,
                 asset_reference: recorded.asset_reference,
                 currency: recorded.currency,
             },
-            Err(NamedPriceError::Name(error)) => Outcome::Refused(refusal_from_lookup(&error)),
+            Err(NamedPriceError::Name(error)) => {
+                Outcome::Refused(refusal_from_lookup(&error.into()))
+            }
             Err(NamedPriceError::Asset(error)) => Outcome::Refused(refusal_from_asset(&error)),
         }
     }

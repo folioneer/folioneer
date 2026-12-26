@@ -40,6 +40,17 @@ pub enum ManagementFeeError {
     UseCase(#[from] ManagementFeeTask),
 }
 
+/// Why an agent's management fee was not recorded (AGT-066).
+#[derive(Debug, thiserror::Error)]
+pub enum AgentManagementFeeError {
+    /// Refused as the window's is.
+    #[error(transparent)]
+    Refused(#[from] ManagementFeeError),
+    /// The holding's schedule already generated the fee of this period (AGT-067).
+    #[error("the holding's schedule already generated the fee of this period")]
+    GeneratedFeeExists,
+}
+
 #[cfg(test)]
 #[path = "error_tests.rs"]
 mod tests;

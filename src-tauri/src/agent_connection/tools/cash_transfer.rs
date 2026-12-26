@@ -5,26 +5,19 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::context::account::{Account, Transaction, TransactionView, WriteOffReason};
+use crate::context::account::{Transaction, TransactionView, WriteOffReason};
 use crate::core::BACKEND;
 use crate::use_cases::transaction::correction::{ensure_taken, Change};
-use crate::use_cases::transaction::transfer::{find_accounts_by_name, CashTransferEntry};
-
-use super::transfer::{marked_by, previewed_on_both, refusal_from_agent_transfer, Side};
-use super::{
-    amount, as_json, figure, note, optional_date, portfolio_unreadable, refusal_from_transfer,
-    session_limit_reached, spawn_until_recorded, text, today, AgentTools, Granted, Refusal,
+use crate::use_cases::transaction::transfer::{
+    preview_named_cash_transfer, record_named_cash_transfer, refusal_from_transfer,
+    CashTransferByName, CashTransferEntry, NamedTransfer, TransferSide,
 };
 
-impl From<Account> for Side {
-    fn from(account: Account) -> Self {
-        Self {
-            account_id: account.id,
-            account_name: account.name,
-            currency: account.currency,
-        }
-    }
-}
+use super::transfer::{marked_by, previewed_on_both};
+use super::{
+    amount, as_json, figure, note, optional_date, portfolio_unreadable, session_limit_reached,
+    spawn_until_recorded, text, today, AgentTools, Granted, Refusal,
+};
 
 impl AgentTools {
     /// AGT-065E / AGT-065F — records a cash transfer through the window's (TRF-070 to
@@ -38,22 +31,23 @@ impl AgentTools {
         if !granted.may_record(2) {
             return Err(session_limit_reached());
         }
-        let (sending, receiving, entry) = self.cash_transfer_named(arguments).await?;
+        let asked = cash_transfer_of(arguments)?;
         let mark = marked_by(granted);
-        let transfer = Arc::clone(&self.transfer);
-        let (from_id, to_id) = (sending.account_id.clone(), receiving.account_id.clone());
+        let (by_name, transfer) = (Arc::clone(&self.by_name), Arc::clone(&self.transfer));
         // AGT-049 — once started, the transfer and its marks run to their end.
-        let sides = spawn_until_recorded(async move {
-            transfer
-                .record_cash_transfer_by_agent(&from_id, &to_id, entry, &mark)
-                .await
+        let NamedTransfer {
+            outcome: sides,
+            sending,
+            receiving,
+            ..
+        } = spawn_until_recorded(async move {
+            record_named_cash_transfer(&by_name, &transfer, asked, today(), &mark).await
         })
         .await
         .map_err(|error| {
             tracing::error!(target: BACKEND, err = ?error, "agent cash transfer: the task ended early");
             portfolio_unreadable()
-        })?
-        .map_err(|error| refusal_from_agent_transfer(&error))?;
+        })??;
         for _ in &sides {
             granted.count_marked_transaction();
         }
@@ -72,14 +66,10 @@ impl AgentTools {
     /// AGT-065H — what `record_cash_transfer` would do, nothing written: the two sides with no
     /// id and each account on the evening of the date without the transfer and with it.
     pub(super) async fn preview_cash_transfer(&self, arguments: &Value) -> Result<Value, Refusal> {
-        let (sending, receiving, entry) = self.cash_transfer_named(arguments).await?;
-        let date = entry.date;
-        let previewed = self
-            .transfer
-            .preview_cash_transfer_on_accounts(&sending.account_id, &receiving.account_id, entry)
-            .await
-            .map_err(|error| refusal_from_transfer(&error))?;
-        previewed_on_both(self, previewed, &sending, &receiving, date, false).await
+        let asked = cash_transfer_of(arguments)?;
+        let previewed =
+            preview_named_cash_transfer(&self.by_name, &self.transfer, asked, today()).await?;
+        previewed_on_both(self, previewed, false).await
     }
 
     /// AGT-065G — corrects both sides of the cash transfer `transfer_id` (TRF-074): what
@@ -123,7 +113,14 @@ impl AgentTools {
             .preview_cash_transfer_correction_on_accounts(transfer_id, entry)
             .await
             .map_err(|error| refusal_from_transfer(&error))?;
-        previewed_on_both(self, previewed, &sending, &receiving, date, true).await
+        let previewed = NamedTransfer {
+            outcome: previewed,
+            sending,
+            receiving,
+            asset_reference: None,
+            date,
+        };
+        previewed_on_both(self, previewed, true).await
     }
 
     /// The cash transfer `transfer_id` with what `change` gives in place of what is recorded,
@@ -150,7 +147,7 @@ impl AgentTools {
     }
 
     /// The account `account_id` as a preview names it.
-    async fn side(&self, account_id: &str) -> Result<Side, Refusal> {
+    async fn side(&self, account_id: &str) -> Result<TransferSide, Refusal> {
         match self.account_service.get_by_id(account_id).await {
             Ok(Some(account)) => Ok(account.into()),
             unread => {
@@ -159,23 +156,18 @@ impl AgentTools {
             }
         }
     }
+}
 
-    /// AGT-065E — a cash transfer read as `record_cash_transfer` reads it, its two accounts
-    /// found by name.
-    async fn cash_transfer_named(
-        &self,
-        arguments: &Value,
-    ) -> Result<(Side, Side, CashTransferEntry), Refusal> {
-        let (from, to) = (text(arguments, "from")?, text(arguments, "to")?);
-        let entry = CashTransferEntry {
-            date: optional_date(arguments, "date")?.unwrap_or_else(today),
-            amount: amount(arguments, "amount")?,
-            exchange_rate: figure(arguments, "rate")?,
-            note: note(arguments)?,
-        };
-        let (sending, receiving) = find_accounts_by_name(&self.account_service, from, to).await?;
-        Ok((sending.into(), receiving.into(), entry))
-    }
+/// AGT-065E — a cash transfer read as `record_cash_transfer` reads it.
+fn cash_transfer_of(arguments: &Value) -> Result<CashTransferByName, Refusal> {
+    Ok(CashTransferByName {
+        from: text(arguments, "from")?.to_string(),
+        to: text(arguments, "to")?.to_string(),
+        date: optional_date(arguments, "date")?,
+        amount: amount(arguments, "amount")?,
+        rate: figure(arguments, "rate")?,
+        note: note(arguments)?,
+    })
 }
 
 /// The two sides as an agent reads a transaction.

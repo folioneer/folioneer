@@ -10,7 +10,7 @@ use crate::context::account::AccountService;
 use crate::core::BACKEND;
 use crate::use_cases::transaction::correction::{AsShown, CorrectionUseCase};
 use crate::use_cases::transaction::shared::{refusal_from_account, Refusal};
-use crate::use_cases::transaction::transfer::TransferUseCase;
+use crate::use_cases::transaction::transfer::{refusal_from_transfer, TransferUseCase};
 
 use super::channel;
 use super::requests::{
@@ -18,7 +18,6 @@ use super::requests::{
 };
 use super::server::ToolRunner;
 use super::sessions::AgentConnections;
-use super::tools::refusal_from_transfer;
 
 /// Why the owner's answer to a request did nothing (AGT-081, AGT-088, AGT-091, AGT-111).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -166,13 +165,7 @@ pub async fn answer_replacement(
                 "the transactions or the transfer changed since the owner was shown them: ask again"
                     .to_string(),
         },
-        Err(error) => {
-            let refusal = refusal_from_transfer(&error);
-            Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            }
-        }
+        Err(error) => refusal_from_transfer(&error),
     };
     tracing::warn!(target: BACKEND, session, code = %refusal.code, "answer_replacement_request: nothing replaced");
     let error = not_done(&refusal);

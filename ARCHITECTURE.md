@@ -19,7 +19,8 @@ This file is a **map** — where code lives and what each place holds. Rules liv
 context/{bc}/        bounded contexts: account/, asset/ (older layout: domain/, repository/, service.rs)
                      currency/, account_import/, profile/, fee_schedule/ (the recurring fee of a holding, its periods and
                      the cursor of those already charged) (gold layout: application/, domain/, infrastructure/) — each with
-                     api.rs (its Tauri commands), error.rs, mod.rs (its public surface)
+                     api.rs (its Tauri commands), headless_api.rs (asset: a price by its asset's name, for the agent and
+                     the command line, B50), error.rs, mod.rs (its public surface)
 context/account/     service.rs (what the service is built from, its saves and its events) and service/, one file
                      for each part it serves: account_life, queries, trade, income, return_of_capital, split, write_off, fraction,
                      share_exchange, management_fee, account_fee, cash_recording, transfer, cash_transfer,
@@ -27,14 +28,15 @@ context/account/     service.rs (what the service is built from, its saves and i
                      profile_access; beside it, holding_note_service.rs and split_mark_service.rs;
                      domain/recording/ (one recording, and several tried in order on an account in memory)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
-use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, error.rs, mod.rs
+use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, headless_api.rs (the agent's and the command
+                     line's entry, B50), error.rs, mod.rs
 use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds cash/ (deposit and withdrawal),
                      income/ (a dividend, interest), return_of_capital/ (capital an asset pays back, recorded and corrected), write_off/ (a quantity lost without proceeds),
                      management_fee/ (a one-off fee taken in units), fee_schedule/ (a holding's schedule, once
                      its account allows it), fee_generation/ (the fees a schedule owes), account_fee/, transfer/, share_exchange/,
                      trade/ (an opening balance, a purchase, a sale), split/ (a stock split, free shares), fraction/ (a fraction sold for cash, alone), correction/ (a recorded transaction corrected or removed, whoever asks), listing/ (the transactions and the lots read by name) and shared/ (the refusals, the figures as decimal text,
                      the preview's account as of a date, the agent's mark, the fraction sent with an operation);
-                     market_data/ holds the price and rate fetches, backfills and readings, named_price/ (a price recorded and read by its asset's name), and shared/
+                     market_data/ holds the price and rate fetches, backfills and readings, and shared/
                      (price movement, fetch scope, the chosen External provider, the fetch log and failures);
                      portfolio/ holds the accounts, assets and profiles created, chosen, read, archived and
                      deleted, the first steps, and shared/ (the account summaries,

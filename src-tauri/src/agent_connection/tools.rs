@@ -13,21 +13,16 @@ use crate::context::account::{
     AccountError, AccountService, Transaction, TransactionType, TransactionView,
 };
 use crate::context::asset::{
-    Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind, AssetServiceContract,
-    NamedAsset,
+    find_asset_by_name, Asset, AssetClass, AssetCreationDefaults, AssetError, AssetKind,
+    AssetServiceContract, NamedAsset,
 };
 use crate::context::currency::{CurrencyError, CurrencyRate, CurrencyService};
 use crate::core::BACKEND;
-use crate::use_cases::market_data::named_price::{
-    NamedPriceError, NamedPriceUseCase, PriceAt, PriceReadError,
-};
 use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use crate::use_cases::portfolio::account_summary::AccountSummaryUseCase;
-use crate::use_cases::shared::{
-    by_name::ByName, name_lookup::find_asset_by_name, performance::LifetimeUnavailable,
-};
+use crate::use_cases::shared::{by_name::ByName, performance::LifetimeUnavailable};
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
 use crate::use_cases::transaction::cash::{Cash, CashUseCase};
 use crate::use_cases::transaction::correction::{
@@ -101,13 +96,12 @@ mod write_off;
 
 use crate::shared::domain::iso_date::parse_iso_date;
 pub(super) use dates::today;
-use dates::{not_a_date, optional_date};
+use dates::{date_read, not_a_date, optional_date};
 use figures::{amount, figure, quantity, quantity_as_written, required_quantity};
 use prices::price_of;
 #[cfg(test)]
 pub(super) use rates::RATES_PER_PAGE;
 use split::whole;
-pub(super) use transfer::refusal_from_transfer;
 use write_off::write_off_reason;
 
 /// Why a tool call is refused: a stable code and a reason for the agent to read.
@@ -175,8 +169,6 @@ pub struct AgentTools {
     correction: Arc<CorrectionUseCase>,
     /// AGT-070, AGT-076 — the transactions and the lots listed.
     listing: Arc<ListingUseCase>,
-    /// AGT-062, AGT-071 — a price by its asset's name.
-    prices: Arc<NamedPriceUseCase>,
     by_name: Arc<ByName>,
     /// AGT-044 — the opening balance, the purchase and the sale.
     trade: Arc<TradeUseCase>,
@@ -371,7 +363,7 @@ impl AgentTools {
             Some(name) => Some(
                 find_asset_by_name(&*self.asset_service, name)
                     .await
-                    .map_err(|error| Refusal::from(refusal_from_lookup(&error)))?,
+                    .map_err(|error| Refusal::from(refusal_from_lookup(&error.into())))?,
             ),
             None => None,
         };
