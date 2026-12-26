@@ -160,7 +160,7 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
     };
   }, [accountId, showSnackbar, t]);
 
-  // PRF-060 — re-fetch on TransactionUpdated, AssetPriceUpdated, or AccountUpdated.
+  // PRF-060 — a transaction, a price, an exchange rate or the account changed.
   useEffect(() => {
     const unlistenPromise = accountPerformanceGateway.subscribeToEvents((type) => {
       // MKT-181 — coalesce per-asset events while a bulk price fetch runs.
@@ -171,6 +171,7 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
         type === "TransactionUpdated" ||
         type === "AssetPriceUpdated" ||
         type === "AssetPriceFetchCompleted" ||
+        type === "CurrencyRateUpdated" ||
         type === "AccountUpdated"
       ) {
         fetchPerformance();

@@ -10,6 +10,7 @@ import type {
   PerformancePeriod,
 } from "@/bindings";
 import { useAppStore } from "@/lib/store";
+import { formatEndValue } from "../shared/presenter";
 
 // Mock the gateway so no real Tauri calls fire (docs/test-rules.md § Mocking gateway modules)
 vi.mock("../gateway");
@@ -490,6 +491,54 @@ describe("useGlobalPerformance", () => {
     act(() => result.current.setViewMode("year"));
     expect(result.current.rows[0]?.isCurrentYear).toBe(true);
     useAppStore.setState({ demo: { available: false, open: false } });
+  });
+  // PRF-S8 (PRF-060) — an exchange rate recorded while the page is read refetches its figures.
+  it("refetches when an exchange rate changes (PRF-S8)", async () => {
+    let emit: ((type: Event["type"]) => void) | null = null;
+    vi.mocked(gateway.globalPerformanceGateway.subscribeToEvents).mockImplementation((cb) => {
+      emit = cb;
+      return Promise.resolve(() => {});
+    });
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse({ yearly: [makeYearRow({ end_value: 900_000_000 })] }),
+    });
+    const { result } = renderHook(() => useGlobalPerformance());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.setViewMode("year"));
+    expect(result.current.rows[0]?.endValueFormatted).toBe(formatEndValue(900_000_000));
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse({ yearly: [makeYearRow({ end_value: 920_000_000 })] }),
+    });
+
+    act(() => emit?.("CurrencyRateUpdated"));
+
+    await waitFor(() =>
+      expect(result.current.rows[0]?.endValueFormatted).toBe(formatEndValue(920_000_000)),
+    );
+  });
+  // PRF-060 — a refetch leaves the reader on the year they chose.
+  it("keeps the chosen year when an exchange rate changes", async () => {
+    let emit: ((type: Event["type"]) => void) | null = null;
+    vi.mocked(gateway.globalPerformanceGateway.subscribeToEvents).mockImplementation((cb) => {
+      emit = cb;
+      return Promise.resolve(() => {});
+    });
+    vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse({
+        monthly: [makeYearRow({ year: 2026, month: 5 }), makeYearRow({ year: 2024, month: 12 })],
+      }),
+    });
+    const { result } = renderHook(() => useGlobalPerformance());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.setSelectedYear(2024));
+
+    await act(async () => emit?.("CurrencyRateUpdated"));
+
+    expect(gateway.globalPerformanceGateway.getGlobalPerformance).toHaveBeenCalledTimes(2);
+    expect(result.current.selectedYear).toBe(2024);
   });
   // F29 — a change re-fetches the performance without a loading state.
   it("keeps the performance on screen while a change re-fetches it", async () => {
