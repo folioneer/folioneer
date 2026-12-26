@@ -821,6 +821,7 @@
     "year_selector_label": "Select year",
     "asset_selector_label": "Select asset",
     "asset_selector_all": "All assets",
+    "asset_selector_closed": "Closed Positions",
     "column_period": "Period",
     "column_prev_value": "Prev Value",
     "column_flows": "In/Out",

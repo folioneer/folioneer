@@ -1,10 +1,17 @@
+interface CompactOption<T extends string> {
+  label: string;
+  value: T;
+}
+
 interface CompactSelectProps<T extends string> {
   /** F25 — stable id of the list, targetable from E2E. */
   id: string;
   /** Read by a screen reader and shown as the hint: the list carries no visible label. */
   label: string;
   value: T;
-  options: { label: string; value: T }[];
+  options: CompactOption<T>[];
+  /** Options shown last, under a label of their own; nothing when there is none. */
+  group?: { label: string; options: CompactOption<T>[] };
   onChange: (value: T) => void;
 }
 
@@ -14,8 +21,16 @@ export function CompactSelect<T extends string>({
   label,
   value,
   options,
+  group,
   onChange,
 }: CompactSelectProps<T>) {
+  const entries = (listed: CompactOption<T>[]) =>
+    listed.map((option) => (
+      <option key={option.value} value={option.value}>
+        {option.label}
+      </option>
+    ));
+
   return (
     <>
       <label htmlFor={id} className="sr-only">
@@ -29,11 +44,10 @@ export function CompactSelect<T extends string>({
         title={label}
         onChange={(event) => onChange(event.target.value as T)}
       >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
+        {entries(options)}
+        {group && group.options.length > 0 && (
+          <optgroup label={group.label}>{entries(group.options)}</optgroup>
+        )}
       </select>
     </>
   );

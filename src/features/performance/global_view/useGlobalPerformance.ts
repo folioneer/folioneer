@@ -5,8 +5,6 @@ import { logger } from "@/lib/logger";
 import { getGlobalPerfViewMode, setGlobalPerfViewMode } from "@/lib/perfViewModeStorage";
 import { useAppStore } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
-import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
-import { sortedByName } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { globalPerformanceGateway } from "../gateway";
 import {
@@ -19,13 +17,13 @@ import {
   type PerformanceViewMode,
   type PeriodRowViewModel,
   presentAccountPerformanceError,
-  presentAssetScopeOptions,
   presentLifetimeUnavailable,
   presentPeriodRow,
   presentValueChartSeries,
   resolveViewMode,
   type ValueChartPoint,
 } from "../shared/presenter";
+import { useAccountAssetOptions } from "../shared/useAccountAssetOptions";
 
 /** The read scope: both null = all accounts, per the GPF-010 matrix. */
 interface PerformanceScope {
@@ -59,6 +57,8 @@ interface UseGlobalPerformanceResult {
   setSelectedAccountId: (accountId: string | null) => void;
   /** Assets selectable in the current account scope: the account's non-cash holdings, or the catalog. */
   assetOptions: AssetScopeOption[];
+  /** The assets the scoped account no longer holds (PRF-081); none for all accounts. */
+  closedAssetOptions: AssetScopeOption[];
   /** The scoped asset, or null for all assets. */
   selectedAssetId: string | null;
   setSelectedAssetId: (assetId: string | null) => void;
@@ -75,9 +75,12 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
   const [viewMode, setViewMode] = useState<PerformanceViewMode>("year");
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [scope, setScope] = useState<PerformanceScope>({ accountId: null, assetId: null });
-  const [holdingOptions, setHoldingOptions] = useState<AssetScopeOption[]>([]);
-  const showSnackbar = useSnackbar();
-  const { t, i18n } = useTranslation();
+  // Account scope selected → its assets back the asset selector.
+  const { held, closed: closedAssetOptions } = useAccountAssetOptions(
+    scope.accountId,
+    globalPerformanceGateway.getAccountHoldings,
+  );
+  const { i18n } = useTranslation();
   // Monotonic request token: only the latest fetchPerformance invocation may
   // commit its response, so an older in-flight read never clobbers a newer one.
   const requestSeqRef = useRef(0);
@@ -133,35 +136,6 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
   useEffect(() => {
     fetchPerformance();
   }, [fetchPerformance]);
-
-  // Account scope selected → its non-cash holdings back the asset selector.
-  useEffect(() => {
-    let isMounted = true;
-    setHoldingOptions([]);
-    if (scope.accountId === null) return;
-    const accountId = scope.accountId;
-    (async () => {
-      try {
-        const result = await globalPerformanceGateway.getAccountHoldings(accountId);
-        if (!isMounted) return;
-        if (result.status === "ok") {
-          setHoldingOptions(presentAssetScopeOptions(result.data));
-        } else {
-          logger.error("[useGlobalPerformance] holdings fetch failed", result.error);
-          // F27 — surface the asset-selector load failure instead of a silently empty selector.
-          const message = presentAccountPerformanceError(result.error);
-          showSnackbar(t(message.key, message.vars), "error");
-        }
-      } catch (err) {
-        if (!isMounted) return;
-        logger.error("[useGlobalPerformance] holdings fetch threw", { error: err });
-        showSnackbar(t("account_performance.error.database_error"), "error");
-      }
-    })();
-    return () => {
-      isMounted = false;
-    };
-  }, [scope.accountId, showSnackbar, t]);
 
   // Re-fetch on data mutations, mirroring the per-account page (PRF-060 / MKT-181).
   useEffect(() => {
@@ -248,10 +222,8 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
 
   const assetOptions = useMemo(
     () =>
-      scope.accountId === null
-        ? presentAssetCatalogOptions(catalogAssets, i18n.language)
-        : sortedByName(holdingOptions, (option) => option.assetName, i18n.language),
-    [scope.accountId, catalogAssets, holdingOptions, i18n.language],
+      scope.accountId === null ? presentAssetCatalogOptions(catalogAssets, i18n.language) : held,
+    [scope.accountId, catalogAssets, held, i18n.language],
   );
 
   const scopeLabel = useMemo(() => {
@@ -263,10 +235,12 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
     const assetName =
       scope.assetId === null
         ? null
-        : (assetOptions.find((option) => option.assetId === scope.assetId)?.assetName ?? null);
+        : ([...assetOptions, ...closedAssetOptions].find(
+            (option) => option.assetId === scope.assetId,
+          )?.assetName ?? null);
     const parts = [accountName, assetName].filter((part) => part !== null);
     return parts.length === 0 ? null : parts.join(" — ");
-  }, [scope.accountId, scope.assetId, accountOptions, assetOptions]);
+  }, [scope.accountId, scope.assetId, accountOptions, assetOptions, closedAssetOptions]);
 
   // F29 — a retry the user asks for shows the loading state; a re-fetch after a change does not.
   const retryPerformance = useCallback(() => {
@@ -292,6 +266,7 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
     selectedAccountId: scope.accountId,
     setSelectedAccountId,
     assetOptions,
+    closedAssetOptions,
     selectedAssetId: scope.assetId,
     setSelectedAssetId,
     scopeLabel,

@@ -72,6 +72,18 @@ export function presentAssetScopeOptions(response: AccountDetailsResponse): Asse
     .map((holding) => ({ assetId: holding.asset_id, assetName: holding.asset_name }));
 }
 
+/**
+ * PRF-081 — the assets the account no longer holds, whose performance is still read (#1245).
+ */
+export function presentClosedAssetScopeOptions(
+  response: AccountDetailsResponse,
+): AssetScopeOption[] {
+  return response.closed_holdings.map((closed) => ({
+    assetId: closed.asset_id,
+    assetName: closed.asset_name,
+  }));
+}
+
 /** PRF-020 — Formats a period-end Global Value (account-currency micros) for display. */
 export function formatEndValue(endValue: number): string {
   return microToFormatted(endValue, 2);

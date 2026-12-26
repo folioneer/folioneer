@@ -5,8 +5,6 @@ import { logger } from "@/lib/logger";
 import { getPerfViewMode, setPerfViewMode } from "@/lib/perfViewModeStorage";
 import { useAppStore } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
-import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
-import { sortedByName } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountPerformanceGateway } from "../gateway";
 import {
@@ -14,13 +12,13 @@ import {
   type PerformanceViewMode,
   type PeriodRowViewModel,
   presentAccountPerformanceError,
-  presentAssetScopeOptions,
   presentLifetimeUnavailable,
   presentPeriodRow,
   presentValueChartSeries,
   resolveViewMode,
   type ValueChartPoint,
 } from "../shared/presenter";
+import { useAccountAssetOptions } from "../shared/useAccountAssetOptions";
 
 interface UseAccountPerformanceResult {
   isLoading: boolean;
@@ -41,6 +39,8 @@ interface UseAccountPerformanceResult {
   chartPoints: ValueChartPoint[];
   /** Active non-cash holdings selectable as an asset scope (PRF-080, PRF-082). */
   assetOptions: AssetScopeOption[];
+  /** The assets the account no longer holds, selectable as well (PRF-081). */
+  closedAssetOptions: AssetScopeOption[];
   /** The scoped asset, or null for the whole account (PRF-080). Session-scoped, per account. */
   selectedAssetId: string | null;
   setSelectedAssetId: (assetId: string | null) => void;
@@ -61,9 +61,11 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
   const [viewMode, setViewMode] = useState<PerformanceViewMode>("year");
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [assetScope, setAssetScope] = useState<AssetScope>({ accountId, assetId: null });
-  const [assetOptions, setAssetOptions] = useState<AssetScopeOption[]>([]);
-  const showSnackbar = useSnackbar();
-  const { t, i18n } = useTranslation();
+  const { held: assetOptions, closed: closedAssetOptions } = useAccountAssetOptions(
+    accountId,
+    accountPerformanceGateway.getAccountHoldings,
+  );
+  const { i18n } = useTranslation();
   // Monotonic request token: only the latest fetchPerformance invocation may
   // commit its response, so an older in-flight read never clobbers a newer one.
   const requestSeqRef = useRef(0);
@@ -132,33 +134,6 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
     setIsLoading(true);
     fetchPerformance();
   }, [fetchPerformance]);
-
-  // PRF-080 / PRF-082 — load the account's holdings to populate the asset selector.
-  useEffect(() => {
-    let isMounted = true;
-    setAssetOptions([]);
-    (async () => {
-      try {
-        const result = await accountPerformanceGateway.getAccountHoldings(accountId);
-        if (!isMounted) return;
-        if (result.status === "ok") {
-          setAssetOptions(presentAssetScopeOptions(result.data));
-        } else {
-          logger.error("[useAccountPerformance] holdings fetch failed", result.error);
-          // F27 — surface the asset-selector load failure instead of a silently empty selector.
-          const message = presentAccountPerformanceError(result.error);
-          showSnackbar(t(message.key, message.vars), "error");
-        }
-      } catch (err) {
-        if (!isMounted) return;
-        logger.error("[useAccountPerformance] holdings fetch threw", { error: err });
-        showSnackbar(t("account_performance.error.database_error"), "error");
-      }
-    })();
-    return () => {
-      isMounted = false;
-    };
-  }, [accountId, showSnackbar, t]);
 
   // PRF-060 — a transaction, a price, an exchange rate or the account changed.
   useEffect(() => {
@@ -244,8 +219,11 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
 
   const selectedAssetName = useMemo(() => {
     if (selectedAssetId === null) return null;
-    return assetOptions.find((option) => option.assetId === selectedAssetId)?.assetName ?? null;
-  }, [assetOptions, selectedAssetId]);
+    const scoped = [...assetOptions, ...closedAssetOptions].find(
+      (option) => option.assetId === selectedAssetId,
+    );
+    return scoped?.assetName ?? null;
+  }, [assetOptions, closedAssetOptions, selectedAssetId]);
 
   // F29 — a retry the user asks for shows the loading state; a re-fetch after a change does not.
   const retryPerformance = useCallback(() => {
@@ -253,11 +231,6 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
     return fetchPerformance();
   }, [fetchPerformance]);
 
-  // F34 — the asset picker by name.
-  const sortedAssetOptions = useMemo(
-    () => sortedByName(assetOptions, (option) => option.assetName, i18n.language),
-    [assetOptions, i18n.language],
-  );
   return {
     isLoading,
     error,
@@ -271,7 +244,8 @@ export function useAccountPerformance(accountId: string): UseAccountPerformanceR
     rows,
     lifetimeNote,
     chartPoints,
-    assetOptions: sortedAssetOptions,
+    assetOptions,
+    closedAssetOptions,
     selectedAssetId,
     setSelectedAssetId,
     selectedAssetName,

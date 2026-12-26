@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -156,6 +156,9 @@ const makeDetailsResponse = (
 
 // ---- Tests ------------------------------------------------------------------
 
+/** The name of the asset choice. */
+const ASSET_CHOICE = "account_performance.asset_selector_label";
+
 describe("AccountPerformancePage", () => {
   beforeEach(() => {
     useAppStore.setState({ accounts: [] });
@@ -165,6 +168,73 @@ describe("AccountPerformancePage", () => {
       status: "ok",
       data: makeDetailsResponse(),
     });
+  });
+
+  // PRF-S1 — an archived account holds nothing: the assets it sold are offered in a group of their
+  // own, by name, and one is read alone (PRF-081). The cash is not offered (PRF-082).
+  it("prf_s1 offers the assets sold, and reads the one chosen alone", async () => {
+    vi.mocked(gateway.accountPerformanceGateway.getAccountHoldings).mockResolvedValue({
+      status: "ok",
+      data: makeDetailsResponse({
+        holdings: [makeHolding({ asset_id: "system-cash-EUR", asset_name: "Cash" })],
+        closed_holdings: [
+          {
+            asset_id: "northwind",
+            asset_name: "Northwind",
+            asset_reference: "NORTHWIND",
+            realized_pnl: 0,
+            dividends_received: 0,
+            last_sold_date: "2016-06-01",
+          },
+          {
+            asset_id: "ardent",
+            asset_name: "Ardent",
+            asset_reference: "ARDENT",
+            realized_pnl: 0,
+            dividends_received: 0,
+            last_sold_date: "2016-06-01",
+          },
+        ],
+      }),
+    });
+    vi.mocked(gateway.accountPerformanceGateway.getAccountPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse(),
+    });
+    render(<AccountPerformancePage />);
+
+    const group = await screen.findByRole("group", {
+      name: "account_performance.asset_selector_closed",
+    });
+    expect(
+      within(group)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Ardent", "Northwind"]);
+    const selector = screen.getByRole("combobox", { name: ASSET_CHOICE });
+    expect(within(selector).getAllByRole("option")).toHaveLength(3);
+
+    await userEvent.selectOptions(selector, "ardent");
+
+    expect(gateway.accountPerformanceGateway.getAccountPerformance).toHaveBeenLastCalledWith(
+      "account-1",
+      "ardent",
+    );
+    expect(screen.getByTestId("account-performance-scoped-asset-name")).toHaveTextContent("Ardent");
+  });
+
+  // With nothing sold, the list has no group.
+  it("shows no group of closed positions when the account has none", async () => {
+    vi.mocked(gateway.accountPerformanceGateway.getAccountPerformance).mockResolvedValue({
+      status: "ok",
+      data: makeResponse(),
+    });
+    render(<AccountPerformancePage />);
+
+    await screen.findByRole("option", { name: "Apple Inc" });
+    expect(
+      screen.queryByRole("group", { name: "account_performance.asset_selector_closed" }),
+    ).toBeNull();
   });
 
   // PRF-050 — loading skeleton displayed while fetch is in-flight
@@ -487,7 +557,7 @@ describe("AccountPerformancePage", () => {
 
     render(<AccountPerformancePage />);
 
-    const selector = await screen.findByTestId("account-performance-asset-selector");
+    const selector = await screen.findByRole("combobox", { name: ASSET_CHOICE });
     const options = Array.from(selector.querySelectorAll("option"));
     // All assets default + Apple + Microsoft; the cash line is never offered (PRF-082).
     expect(options.map((option) => option.getAttribute("value"))).toEqual([
@@ -507,7 +577,7 @@ describe("AccountPerformancePage", () => {
     });
 
     render(<AccountPerformancePage />);
-    const selector = await screen.findByTestId("account-performance-asset-selector");
+    const selector = await screen.findByRole("combobox", { name: ASSET_CHOICE });
 
     await userEvent.selectOptions(selector, "asset-1");
 
@@ -521,10 +591,7 @@ describe("AccountPerformancePage", () => {
 
     // Returning to All assets removes the asset name from the title. The scoped
     // fetch remounted the content area, so the selector is re-queried.
-    await userEvent.selectOptions(
-      await screen.findByTestId("account-performance-asset-selector"),
-      "",
-    );
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: ASSET_CHOICE }), "");
     expect(gateway.accountPerformanceGateway.getAccountPerformance).toHaveBeenCalledWith(
       "account-1",
       null,
@@ -540,7 +607,7 @@ describe("AccountPerformancePage", () => {
     });
 
     render(<AccountPerformancePage />);
-    const selector = await screen.findByTestId("account-performance-asset-selector");
+    const selector = await screen.findByRole("combobox", { name: ASSET_CHOICE });
 
     await userEvent.selectOptions(selector, "asset-2");
     await screen.findByTestId("account-performance-scoped-asset-name");

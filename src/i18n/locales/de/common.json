@@ -821,6 +821,7 @@
     "year_selector_label": "Jahr auswählen",
     "asset_selector_label": "Anlage auswählen",
     "asset_selector_all": "Alle Anlagen",
+    "asset_selector_closed": "Geschlossene Positionen",
     "column_period": "Zeitraum",
     "column_prev_value": "Vorh. Wert",
     "column_flows": "Ein-/Ausgang",

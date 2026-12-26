@@ -173,6 +173,9 @@ const makeDetailsResponse = (): AccountDetailsResponse => ({
 
 // ---- Tests ------------------------------------------------------------------
 
+/** The name of the asset choice. */
+const ASSET_CHOICE = "account_performance.asset_selector_label";
+
 describe("GlobalPerformancePage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -209,7 +212,7 @@ describe("GlobalPerformancePage", () => {
 
     expect(screen.getByTestId("global-performance-loading")).toBeInTheDocument();
     expect(screen.getByTestId("global-performance-account-selector")).toBeInTheDocument();
-    expect(screen.getByTestId("global-performance-asset-selector")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: ASSET_CHOICE })).toBeInTheDocument();
   });
 
   // GPF-015 — empty portfolio state with Add Transaction affordance
@@ -225,7 +228,7 @@ describe("GlobalPerformancePage", () => {
     expect(screen.getByTestId("global-performance-add-transaction")).toBeInTheDocument();
     // Every choice would be empty: none is offered.
     expect(screen.queryByTestId("global-performance-account-selector")).toBeNull();
-    expect(screen.queryByTestId("global-performance-asset-selector")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: ASSET_CHOICE })).toBeNull();
   });
 
   // ACC-061 — nothing to add to an archived account: its empty page offers nothing
@@ -279,7 +282,7 @@ describe("GlobalPerformancePage", () => {
     );
     await screen.findByTestId("global-performance-empty");
 
-    expect(screen.getByTestId("global-performance-asset-selector")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: ASSET_CHOICE })).toBeInTheDocument();
     expect(screen.queryByTestId("global-performance-year-selector")).toBeNull();
     await userEvent.selectOptions(
       screen.getByTestId("global-performance-account-selector"),
@@ -321,7 +324,7 @@ describe("GlobalPerformancePage", () => {
       }),
     );
     render(<GlobalPerformancePage />);
-    const selector = await screen.findByTestId("global-performance-asset-selector");
+    const selector = await screen.findByRole("combobox", { name: ASSET_CHOICE });
     await userEvent.selectOptions(selector, "asset-2");
     await screen.findByTestId("global-performance-empty");
 
@@ -341,16 +344,13 @@ describe("GlobalPerformancePage", () => {
     );
     render(<GlobalPerformancePage />);
     await userEvent.selectOptions(
-      await screen.findByTestId("global-performance-asset-selector"),
+      await screen.findByRole("combobox", { name: ASSET_CHOICE }),
       "asset-2",
     );
     await screen.findByTestId("global-performance-error");
 
     expect(screen.getByTestId("global-performance-account-selector")).toBeInTheDocument();
-    await userEvent.selectOptions(
-      screen.getByTestId("global-performance-asset-selector"),
-      "asset-1",
-    );
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: ASSET_CHOICE }), "asset-1");
 
     expect(await screen.findByTestId("global-performance-table")).toBeInTheDocument();
     expect(gateway.globalPerformanceGateway.getGlobalPerformance).toHaveBeenLastCalledWith(
@@ -391,7 +391,7 @@ describe("GlobalPerformancePage", () => {
   it("renders the asset selector from the catalog, excluding cash and archived assets", async () => {
     render(<GlobalPerformancePage />);
 
-    const selector = await screen.findByTestId("global-performance-asset-selector");
+    const selector = await screen.findByRole("combobox", { name: ASSET_CHOICE });
     const options = Array.from(selector.querySelectorAll("option"));
     expect(options.map((option) => option.getAttribute("value"))).toEqual([
       "",
@@ -426,7 +426,7 @@ describe("GlobalPerformancePage", () => {
     await userEvent.selectOptions(accountSelector, "account-1");
 
     await screen.findByTestId("global-performance-scope-label");
-    const assetSelector = await screen.findByTestId("global-performance-asset-selector");
+    const assetSelector = await screen.findByRole("combobox", { name: ASSET_CHOICE });
     const options = Array.from(assetSelector.querySelectorAll("option"));
     // All assets default + the account's single non-cash holding.
     expect(options.map((option) => option.getAttribute("value"))).toEqual(["", "asset-1"]);
@@ -437,7 +437,7 @@ describe("GlobalPerformancePage", () => {
     render(<GlobalPerformancePage />);
 
     await userEvent.selectOptions(
-      await screen.findByTestId("global-performance-asset-selector"),
+      await screen.findByRole("combobox", { name: ASSET_CHOICE }),
       "asset-2",
     );
     expect(gateway.globalPerformanceGateway.getGlobalPerformance).toHaveBeenCalledWith(
@@ -454,7 +454,7 @@ describe("GlobalPerformancePage", () => {
       "account-1",
       null,
     );
-    expect(await screen.findByTestId("global-performance-asset-selector")).toHaveValue("");
+    expect(await screen.findByRole("combobox", { name: ASSET_CHOICE })).toHaveValue("");
   });
 
   // The period table and value chart render for the portfolio read
