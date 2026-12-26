@@ -234,3 +234,28 @@ fn cli_011_lookup_refusals_name_only_what_was_typed() {
         );
     }
 }
+
+// #1217 — an error with no code is answered `Unknown`, and the log says which one it was.
+#[test]
+fn an_error_with_no_code_is_told_in_the_log() {
+    #[derive(Debug, Serialize)]
+    struct NoCode {
+        reason: &'static str,
+    }
+    let folder = tempfile::tempdir().expect("folder");
+    let layer = crate::core::log_lines::LogLinesLayer::open(folder.path()).expect("log");
+    let subscriber = tracing_subscriber::prelude::__tracing_subscriber_SubscriberExt::with(
+        tracing_subscriber::registry(),
+        layer,
+    );
+    let code =
+        tracing::subscriber::with_default(subscriber, || code_of(&NoCode { reason: "none" }));
+
+    assert_eq!(code, "Unknown");
+    let lines = crate::core::log_lines::LogLines::new(folder.path())
+        .latest(10, chrono::Utc::now())
+        .expect("lines");
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].level, "ERROR");
+    assert_eq!(lines[0].text, "a refusal without a code");
+}
