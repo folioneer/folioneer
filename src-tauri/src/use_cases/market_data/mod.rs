@@ -7,8 +7,6 @@ pub mod asset_price_fetch;
 pub mod asset_web_lookup;
 /// What this build can do, read by the interface (MKT-211).
 pub mod capabilities;
-/// A price recorded, previewed and read by its asset's name (CLI-029, AGT-062, AGT-071).
-pub mod named_price;
 /// Why this installation's last fetch left each asset unpriced (MKT-221).
 pub mod price_fetch_failures;
 /// Price freshness: newest price date among held assets and the last fetch on this device (MKT-200–203).

@@ -31,7 +31,6 @@ impl AgentTools {
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),
             )),
-            prices: Arc::new(NamedPriceUseCase::new(Arc::clone(&asset_service))),
             fraction: Arc::new(FractionUseCase::new(
                 Arc::clone(&account_service),
                 Arc::clone(&asset_service),

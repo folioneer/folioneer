@@ -10,15 +10,18 @@
 mod api;
 /// Use-case-owned typed errors (composite + application leaf).
 mod error;
-/// The account and the two assets a share exchange names (AGT-065B).
-mod named;
+/// The free functions the agent calls (AGT-065B).
+mod headless_api;
 /// Cross-BC orchestrator.
 mod orchestrator;
 
 #[cfg(feature = "app")]
 pub use api::*;
 pub use error::{ShareExchangeError, ShareExchangeTask};
-pub use named::find_share_exchange_by_name;
+pub use headless_api::{
+    preview_named_share_exchange, record_named_share_exchange, NamedShareExchange,
+    ShareExchangeByName,
+};
 pub use orchestrator::{
     AgentShareExchangeError, ShareExchangeCorrection, ShareExchangeRequest, ShareExchangeUseCase,
 };

@@ -1,48 +1,23 @@
 //! AGT-065B — a share exchange an agent records: a merger or an acquisition giving one asset
 //! for another within an account, the cost moved (SHX), marked part by part.
 
-use jiff::civil::Date;
 use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::context::account::{AgentRecording, FractionPart, FractionView, TransactionView};
+use crate::context::account::{FractionPart, FractionView, TransactionView};
 use crate::core::BACKEND;
-use crate::use_cases::shared::name_lookup::NamedTarget;
 use crate::use_cases::transaction::share_exchange::{
-    find_share_exchange_by_name, AgentShareExchangeError, ShareExchangeError, ShareExchangeRequest,
-    ShareExchangeTask,
+    preview_named_share_exchange, record_named_share_exchange, NamedShareExchange,
+    ShareExchangeByName,
 };
-use crate::use_cases::transaction::shared::{
-    account_as_of, code_of, decimal, refusal_from_account,
-};
+use crate::use_cases::transaction::shared::{account_as_of, decimal, refusal_from_account};
 
-use super::transfer::leave_out_ids;
+use super::transfer::{leave_out_ids, marked_by};
 use super::{
     amount, as_json, figure, note, optional_date, portfolio_unreadable, required_quantity,
     session_limit_reached, text, today, AgentTools, Granted, Refusal,
 };
-
-/// A share exchange as the agent sent it.
-struct TypedShareExchange {
-    account: String,
-    given: String,
-    received: String,
-    date: Option<Date>,
-    quantity_given: i64,
-    quantity_received: i64,
-    cash: Option<i64>,
-    cash_rate: Option<i64>,
-    value: Option<i64>,
-    value_rate: Option<i64>,
-    note: Option<String>,
-    /// SHX-010B — a spin-off: the original kept, no quantity given up.
-    spin_off: bool,
-    /// SHX-010B — a spin-off's percentage of the original's cost (millionths of a percent).
-    spin_off_percentage: Option<i64>,
-    /// FRA-024 — a fraction of the shares received sold for cash, recorded with it.
-    fraction: Option<FractionPart>,
-}
 
 impl AgentTools {
     /// AGT-065B — records a share exchange through the window's (SHX-010 to SHX-029), each
@@ -59,28 +34,23 @@ impl AgentTools {
         if !granted.may_record(part_count) {
             return Err(session_limit_reached());
         }
-        let (given, received, request) = self.named_exchange(typed).await?;
-        let mark = AgentRecording {
-            agent: granted.client.clone(),
-            session: granted.key.clone(),
-            session_started_at: granted.started_at.clone(),
-        };
-        let exchange = Arc::clone(&self.share_exchange);
-        let account_id = given.account_id.clone();
+        let mark = marked_by(granted);
+        let (by_name, exchange) = (Arc::clone(&self.by_name), Arc::clone(&self.share_exchange));
         // AGT-049 — once started, the exchange and its marks run to their end, whatever
         // becomes of the connection that asked.
-        let outcome = crate::agent_connection::under_way::spawn_until_recorded(async move {
-            exchange
-                .record_share_exchange_by_agent(&account_id, request, &mark)
-                .await
-                .map_err(|error| refusal_from_agent_share_exchange(&error))
+        let NamedShareExchange {
+            outcome: parts,
+            given,
+            received,
+            ..
+        } = crate::agent_connection::under_way::spawn_until_recorded(async move {
+            record_named_share_exchange(&by_name, &exchange, typed, today(), &mark).await
         })
         .await
         .map_err(|error| {
             tracing::error!(target: BACKEND, err = ?error, "agent share exchange: the task ended early");
             portfolio_unreadable()
-        })?;
-        let parts = outcome?;
+        })??;
         for _ in &parts {
             granted.count_marked_transaction();
         }
@@ -100,13 +70,13 @@ impl AgentTools {
     /// and the account on the evening of the date without the exchange and with it.
     pub(super) async fn preview_share_exchange(&self, arguments: &Value) -> Result<Value, Refusal> {
         let typed = share_exchange_of(arguments)?;
-        let (given, received, request) = self.named_exchange(typed).await?;
-        let date = request.date;
-        let previewed = self
-            .share_exchange
-            .preview_share_exchange(&given.account_id, request)
-            .await
-            .map_err(|error| refusal_from_share_exchange(&error))?;
+        let NamedShareExchange {
+            outcome: previewed,
+            given,
+            received,
+            date,
+        } = preview_named_share_exchange(&self.by_name, &self.share_exchange, typed, today())
+            .await?;
         let shown: Vec<_> = previewed.parts.iter().map(TransactionView::from).collect();
         let fraction = previewed.fraction.as_ref().map(fraction_shown);
         let mut parts = serde_json::to_value(&shown).map_err(|_| portfolio_unreadable())?;
@@ -136,41 +106,10 @@ impl AgentTools {
             "after": as_of(&previewed.after).await?,
         }))
     }
-
-    /// The account and the two assets found by name, and the request the exchange takes.
-    async fn named_exchange(
-        &self,
-        typed: TypedShareExchange,
-    ) -> Result<(NamedTarget, NamedTarget, ShareExchangeRequest), Refusal> {
-        let (given, received) = find_share_exchange_by_name(
-            &self.account_service,
-            &*self.asset_service,
-            &typed.account,
-            &typed.given,
-            &typed.received,
-        )
-        .await?;
-        let request = ShareExchangeRequest {
-            asset_given_id: given.asset_id.clone(),
-            asset_received_id: received.asset_id.clone(),
-            date: typed.date.unwrap_or_else(today),
-            quantity_given: typed.quantity_given,
-            quantity_received: typed.quantity_received,
-            cash_paid: typed.cash,
-            cash_rate: typed.cash_rate,
-            value_received: typed.value,
-            value_rate: typed.value_rate,
-            note: typed.note,
-            spin_off: typed.spin_off,
-            spin_off_percentage: typed.spin_off_percentage,
-            fraction: typed.fraction,
-        };
-        Ok((given, received, request))
-    }
 }
 
 /// AGT-065B — a share exchange read as `record_share_exchange` reads it.
-fn share_exchange_of(arguments: &Value) -> Result<TypedShareExchange, Refusal> {
+fn share_exchange_of(arguments: &Value) -> Result<ShareExchangeByName, Refusal> {
     let spin_off = match arguments.get("spin_off") {
         None | Some(Value::Null) => false,
         Some(Value::Bool(spin_off)) => *spin_off,
@@ -181,7 +120,7 @@ fn share_exchange_of(arguments: &Value) -> Result<TypedShareExchange, Refusal> {
             })
         }
     };
-    Ok(TypedShareExchange {
+    Ok(ShareExchangeByName {
         spin_off,
         spin_off_percentage: figure(arguments, "spin_off_percentage")?,
         fraction: fraction_of(arguments)?,
@@ -246,42 +185,4 @@ pub(super) fn fraction_shown(fraction: &FractionView) -> Value {
         "held_after": fraction.held_after,
         "brought_in": fraction.brought_in,
     })
-}
-
-/// AGT-049 — a share exchange refused, or not written with its marks.
-fn refusal_from_agent_share_exchange(error: &AgentShareExchangeError) -> Refusal {
-    match error {
-        AgentShareExchangeError::Refused(error) => refusal_from_share_exchange(error),
-        AgentShareExchangeError::NotRecorded => Refusal {
-            code: "NotRecorded".to_string(),
-            message:
-                "the share exchange could not be recorded and marked as an agent's, so nothing was recorded: try again"
-                    .to_string(),
-        },
-    }
-}
-
-/// AGT-065B — the share exchange's refusals keep their codes (CLI-021).
-fn refusal_from_share_exchange(error: &ShareExchangeError) -> Refusal {
-    match error {
-        ShareExchangeError::Account(error) => {
-            let refusal = refusal_from_account(error);
-            Refusal {
-                code: refusal.code,
-                message: refusal.message,
-            }
-        }
-        ShareExchangeError::UseCase(task) => Refusal {
-            code: code_of(task),
-            message: match task {
-                ShareExchangeTask::AssetNotFound => "the asset no longer exists".to_string(),
-                ShareExchangeTask::ArchivedAsset => {
-                    "the asset is archived: unarchive it to exchange it".to_string()
-                }
-                ShareExchangeTask::ShareExchangeOfCash => {
-                    "cash is not exchanged: give the cash paid as cash".to_string()
-                }
-            },
-        },
-    }
 }

@@ -5165,7 +5165,7 @@ async fn agt_071_a_session_reads_the_price_of_an_asset_at_a_date() {
 // is an empty page, an unknown one is refused, and each answer is a read.
 #[tokio::test]
 async fn agt_075_an_agent_lists_an_assets_prices_over_a_period() {
-    use crate::use_cases::market_data::named_price::PRICES_PER_PAGE;
+    use crate::context::asset::PRICES_PER_PAGE;
 
     let data_dir = tempfile::tempdir().expect("tempdir");
     let bench = workbench(data_dir.path()).await;

@@ -31,7 +31,6 @@
     "src-tauri/src/use_cases/files/data_export/format.rs": 1,
     "src-tauri/src/use_cases/files/data_export/orchestrator.rs": 1,
     "src-tauri/src/use_cases/market_data/asset_price_fetch/dispatcher.rs": 1,
-    "src-tauri/src/use_cases/market_data/named_price/orchestrator.rs": 1,
     "src-tauri/src/use_cases/market_data/price_freshness/orchestrator.rs": 1,
     "src-tauri/src/use_cases/market_data/scheduled_fetch/repository.rs": 4,
     "src-tauri/src/use_cases/market_data/shared/price_movement.rs": 1,

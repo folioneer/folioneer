@@ -94,6 +94,16 @@ impl ByName {
         Self { names }
     }
 
+    /// The account `typed` names.
+    pub async fn account_named(&self, typed: &str) -> Result<Account, Refusal> {
+        Ok(self.names.account_named(typed).await?)
+    }
+
+    /// The asset `asset` names in the account `account` names.
+    pub async fn holding_named(&self, account: &str, asset: &str) -> Result<NamedTarget, Refusal> {
+        Ok(self.names.holding_named(account, asset).await?)
+    }
+
     /// The account `typed` names, on `date` or else `today`.
     pub async fn account(
         &self,
@@ -101,7 +111,7 @@ impl ByName {
         date: Option<Date>,
         today: Date,
     ) -> Result<AccountAsked, Refusal> {
-        let account = self.names.account_named(typed).await?;
+        let account = self.account_named(typed).await?;
         Ok(AccountAsked {
             id: account.id,
             name: account.name,
@@ -118,7 +128,7 @@ impl ByName {
         date: Option<Date>,
         today: Date,
     ) -> Result<HoldingAsked, Refusal> {
-        let found = self.names.holding_named(account, asset).await?;
+        let found = self.holding_named(account, asset).await?;
         Ok(HoldingAsked {
             account: AccountAsked {
                 id: found.account_id,

@@ -14,8 +14,8 @@ mod api;
 mod cash_replacement;
 /// Use-case-owned typed errors (composite + application leaf).
 mod error;
-/// The accounts and the asset a transfer names (AGT-065A, AGT-065E).
-mod named;
+/// The free functions the agent calls (AGT-065A, AGT-065E).
+mod headless_api;
 /// Cross-BC orchestrator.
 mod orchestrator;
 /// AGT-090 / AGT-091 — four transactions the owner typed replaced with the transfer they
@@ -26,7 +26,11 @@ mod replacement;
 pub use api::*;
 pub use cash_replacement::{CashReplacement, TwoSteps, MOST_DAYS_APART, RATE_TOLERANCE_PERCENT};
 pub use error::{TransferError, TransferTask};
-pub use named::{find_accounts_by_name, find_transfer_by_name};
+pub use headless_api::{
+    preview_named_cash_transfer, preview_named_transfer, record_named_cash_transfer,
+    record_named_transfer, refusal_from_transfer, CashTransferByName, NamedTransfer,
+    TransferByName, TransferSide,
+};
 pub use orchestrator::{
     AgentTransferError, CashTransferEntry, CashTransferPreview, TransferFigures, TransferUseCase,
 };

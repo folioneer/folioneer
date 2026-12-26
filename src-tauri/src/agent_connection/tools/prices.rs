@@ -2,6 +2,10 @@
 //! reads, by the asset's name.
 
 use super::*;
+use crate::context::asset::{
+    price_named, prices_listed, record_price_named_by_agent, ListedPrices, NamedPriceError,
+    PriceAt, PriceReadError,
+};
 
 impl AgentTools {
     /// AGT-062 — records a price with the source `Agent`. It counts against the session's
@@ -16,9 +20,9 @@ impl AgentTools {
             return Err(session_limit_reached());
         }
         // As a recording (AGT-049, AGT-086): once started, the write runs to its end.
-        let prices = Arc::clone(&self.prices);
+        let assets = Arc::clone(&self.asset_service);
         let recorded = spawn_until_recorded(async move {
-            prices.record_price_named_by_agent(typed, today()).await
+            record_price_named_by_agent(&*assets, typed, today()).await
         })
         .await
         .map_err(|error| {
@@ -41,14 +45,8 @@ impl AgentTools {
     /// reported split of the asset (MKT-230), whatever the date.
     pub(super) async fn get_price(&self, arguments: &Value) -> Result<Value, Refusal> {
         let asset = text(arguments, "asset")?;
-        // A date that is not text is refused, never read as today (AGT-043).
-        let date = optional_text(arguments, "date").map_err(|_| Refusal {
-            code: "InvalidDate".to_string(),
-            message: "date is not a date written YYYY-MM-DD".to_string(),
-        })?;
-        let read = self
-            .prices
-            .price_named(asset, date.as_deref(), today())
+        let date = date_read(arguments, "date")?;
+        let read = price_named(&*self.asset_service, asset, date, today())
             .await
             .map_err(Refusal::from)?;
         let reported_splits = self
@@ -79,31 +77,23 @@ impl AgentTools {
     /// each with its date and its source.
     pub(super) async fn list_prices(&self, arguments: &Value) -> Result<Value, Refusal> {
         let asset = text(arguments, "asset")?;
-        // A date that is not text is refused, never read as no bound (AGT-043).
-        let date = |name: &str| {
-            optional_text(arguments, name).map_err(|_| Refusal {
-                code: "InvalidDate".to_string(),
-                message: format!("{name} is not a date written YYYY-MM-DD"),
-            })
-        };
-        let listed = self
-            .prices
-            .prices_listed(
-                asset,
-                date("from")?.as_deref(),
-                date("to")?.as_deref(),
-                page(arguments)?,
-            )
-            .await
-            .map_err(Refusal::from)?;
+        let ListedPrices { asset, page } = prices_listed(
+            &*self.asset_service,
+            asset,
+            date_read(arguments, "from")?,
+            date_read(arguments, "to")?,
+            page(arguments)?,
+        )
+        .await
+        .map_err(Refusal::from)?;
         Ok(serde_json::json!({
             "status": "listed",
-            "asset": listed.asset.reference,
-            "currency": listed.asset.currency,
-            "total": listed.total,
-            "page": listed.page,
-            "pages": listed.pages,
-            "prices": listed.prices.iter().map(|price| serde_json::json!({
+            "asset": asset.reference,
+            "currency": asset.currency,
+            "total": page.total,
+            "page": page.page,
+            "pages": page.pages,
+            "prices": page.prices.iter().map(|price| serde_json::json!({
                 "date": price.date,
                 "price": price.price,
                 "source": price.source,
@@ -125,7 +115,7 @@ pub(super) fn price_of(arguments: &Value) -> Result<PriceAt, Refusal> {
 impl From<NamedPriceError> for Refusal {
     fn from(error: NamedPriceError) -> Self {
         match error {
-            NamedPriceError::Name(error) => refusal_from_lookup(&error).into(),
+            NamedPriceError::Name(error) => refusal_from_lookup(&error.into()).into(),
             NamedPriceError::Asset(error) => refusal_from_asset(&error).into(),
         }
     }
@@ -135,11 +125,7 @@ impl From<NamedPriceError> for Refusal {
 impl From<PriceReadError> for Refusal {
     fn from(error: PriceReadError) -> Self {
         match error {
-            PriceReadError::Name(error) => refusal_from_lookup(&error).into(),
-            PriceReadError::NotADate { argument } => Refusal {
-                code: "InvalidDate".to_string(),
-                message: format!("{argument} is not a date written YYYY-MM-DD"),
-            },
+            PriceReadError::Name(error) => refusal_from_lookup(&error.into()).into(),
             PriceReadError::DateInFuture => Refusal {
                 code: "InvalidDate".to_string(),
                 message: "date is in the future".to_string(),

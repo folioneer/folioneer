@@ -7,7 +7,7 @@ use crate::shared::domain::quantity::{stored_non_cash_quantity, FigureTextError}
 use crate::use_cases::transaction::cash::{Cash, CashAmount};
 use jiff::civil::Date;
 
-use crate::use_cases::market_data::named_price::PriceAt;
+use crate::context::asset::PriceAt;
 use crate::use_cases::transaction::shared::decimal_to_micro;
 
 use crate::use_cases::transaction::income::DividendAmount;

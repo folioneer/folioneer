@@ -2,15 +2,18 @@
 //! account and their asset.
 
 use super::*;
+use crate::use_cases::transaction::listing::{list_named_lots, list_named_transactions};
 
 impl AgentTools {
     /// AGT-076 — the lots of the account named's holding of the asset named.
     pub(super) async fn list_lots(&self, arguments: &Value) -> Result<Value, Refusal> {
-        let read = self
-            .listing
-            .lots_named(text(arguments, "account")?, text(arguments, "asset")?)
-            .await
-            .map_err(Refusal::from)?;
+        let read = list_named_lots(
+            &self.by_name,
+            &self.listing,
+            text(arguments, "account")?,
+            text(arguments, "asset")?,
+        )
+        .await?;
         Ok(serde_json::json!({
             "status": "listed",
             "account": read.account_name,
@@ -27,28 +30,18 @@ impl AgentTools {
         granted: &Granted,
         arguments: &Value,
     ) -> Result<Value, Refusal> {
-        // A date that is not text is refused, never read as no bound (AGT-043).
-        let date = |name: &str| {
-            optional_text(arguments, name).map_err(|_| Refusal {
-                code: "InvalidDate".to_string(),
-                message: format!("{name} is not a date written YYYY-MM-DD"),
-            })
-        };
         let asked = TransactionsAsked {
             account: text(arguments, "account")?.to_string(),
             asset: optional_text(arguments, "asset")?,
-            from: date("from")?,
-            to: date("to")?,
+            from: date_read(arguments, "from")?,
+            to: date_read(arguments, "to")?,
             kind: transaction_type(arguments)?,
             recorded_by: recorded_by(arguments, &granted.key)?,
             page: page(arguments)?,
         };
-        let listed = self
-            .listing
-            .list_named(asked)
-            .await
-            .map_err(Refusal::from)?;
+        let listed = list_named_transactions(&self.by_name, &self.listing, asked).await?;
         let rows: Vec<Value> = listed
+            .page
             .transactions
             .into_iter()
             .map(|row| {
@@ -97,9 +90,9 @@ impl AgentTools {
             "status": "listed",
             "account": listed.account_name,
             "currency": listed.currency,
-            "total": listed.total,
-            "page": listed.page,
-            "pages": listed.pages,
+            "total": listed.page.total,
+            "page": listed.page.page,
+            "pages": listed.page.pages,
             "transactions": rows,
         }))
     }

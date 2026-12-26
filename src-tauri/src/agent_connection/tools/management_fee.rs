@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::use_cases::transaction::management_fee::ManagementFee;
+use crate::use_cases::transaction::management_fee::{record_named_management_fee, ManagementFee};
 
 use super::{figure, note, optional_date, quantity, text, AgentTools, Granted, Refusal};
 
@@ -34,9 +34,9 @@ impl AgentTools {
         arguments: &Value,
     ) -> Result<Value, Refusal> {
         let asked = fee_of(arguments)?;
-        let fees = Arc::clone(&self.management_fee);
+        let (by_name, fees) = (Arc::clone(&self.by_name), Arc::clone(&self.management_fee));
         self.record_marked(granted, move |today| async move {
-            fees.record_named(asked, today).await
+            record_named_management_fee(&by_name, &fees, asked, today).await
         })
         .await
     }
