@@ -33,6 +33,8 @@ mod dividend;
 mod opening_balance;
 /// What a management fee takes from a holding, and what an interest adds to it (FEE, INT).
 mod percentage;
+/// The realized results stored on an asset's transactions, as the replay gives them.
+mod realized_results;
 /// The cost of each holding followed in the reference currency (ACC-027B to ACC-027F).
 mod reference_cost;
 /// A holding's transactions replayed: what it holds, its average price and what it realized.
@@ -1347,37 +1349,6 @@ impl Account {
             .filter(|t| !crate::core::cash::is_cash_asset(&t.asset_id))
             .map(|t| t.asset_id.clone())
             .collect()
-    }
-
-    /// The realized P&L of the asset's sales, write-offs and returns of capital, as the replay
-    /// `pnl_map` gives them, for every one outside `transfer_id` whose figure moved (SEL-033).
-    fn refresh_leaving(
-        &mut self,
-        asset_id: &str,
-        pnl_map: &std::collections::HashMap<String, i64>,
-        transfer_id: &str,
-    ) {
-        for tx in self
-            .transactions
-            .iter_mut()
-            .filter(|t| t.asset_id == asset_id && t.transfer_id.as_deref() != Some(transfer_id))
-        {
-            let changed = match tx.transaction_type {
-                kind if kind.realizes_at_its_place() => {
-                    let pnl = pnl_map.get(&tx.id).copied();
-                    let changed = tx.realized_pnl != pnl;
-                    tx.realized_pnl = pnl;
-                    changed
-                }
-                // TRF-025 — a transfer out is re-costed by `restate_transfers_out`, which
-                // tells its transfer in to follow.
-                _ => false,
-            };
-            if changed {
-                self.pending_changes
-                    .push(AccountChange::TransactionUpdated(tx.clone()));
-            }
-        }
     }
 
     /// The parts of the share exchange `share_exchange_id` this account holds (SHX entity).
