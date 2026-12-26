@@ -283,7 +283,7 @@ fn roc_031_a_sale_before_it_leaves_it_all_beyond_cost() {
         .id;
     assert_eq!(stored(&acc, &id).realized_pnl, Some(0));
     sell(&mut acc, "2026-03-10", 100, 2_000);
-    acc.restate_returns_of_capital();
+    acc.restate_realized_results();
     assert_eq!(stored(&acc, &id).realized_pnl, Some(micro(30)));
     assert_eq!(ardent(&acc).total_realized_pnl, micro(30));
     assert!(acc.pending_changes().iter().any(
