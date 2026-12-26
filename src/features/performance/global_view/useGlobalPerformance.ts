@@ -111,8 +111,9 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
         // GPF-016 — restore the remembered view mode, falling back to the default when
         // there is no stored preference.
         setViewMode(resolveViewMode(getGlobalPerfViewMode()));
-        const firstMonthlyYear = result.data.monthly[0]?.year ?? null;
-        setSelectedYear(firstMonthlyYear);
+        // The year the reader chose stays while the data still carries it.
+        const years = result.data.monthly.map((row) => row.year);
+        setSelectedYear((chosen) => years.find((year) => year === chosen) ?? years[0] ?? null);
       } else {
         logger.error("[useGlobalPerformance] fetch failed", result.error);
         setError(presentAccountPerformanceError(result.error));
@@ -173,6 +174,7 @@ export function useGlobalPerformance(): UseGlobalPerformanceResult {
         type === "ReferenceCurrencyUpdated" ||
         type === "AssetPriceUpdated" ||
         type === "AssetPriceFetchCompleted" ||
+        type === "CurrencyRateUpdated" ||
         type === "AccountUpdated" ||
         // PFL-050 — another profile in use: its accounts' figures are read.
         type === "ProfileUpdated"
