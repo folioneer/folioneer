@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Transaction, TransactionDraft } from "@/bindings";
+import { logger } from "@/lib/logger";
 import { useEditTransactionModal } from "./useEditTransactionModal";
 
 const { mockCorrectTransaction, mockRecordAssetPrice, mockValidateDraft, mockValidateOpening } =
@@ -271,6 +272,35 @@ describe("useEditTransactionModal", () => {
     });
 
     expect(mockRecordAssetPrice).toHaveBeenCalledWith("asset-1", "2024-01-10", 50);
+  });
+
+  // MKT-062 — a price the core refuses leaves a warning in the log.
+  it("warns in the log when the price is refused (MKT-062)", async () => {
+    const refusal = { code: "DateInFuture" };
+    const warn = vi.spyOn(logger, "warn");
+    mockCorrectTransaction.mockResolvedValue({
+      data: { id: "tx-existing" },
+      error: null,
+    });
+    mockRecordAssetPrice.mockResolvedValue({ status: "error", error: refusal });
+
+    const props = { referenceOf, transaction: baseTransaction };
+    const { result } = renderHook(() => useEditTransactionModal(props));
+
+    await act(async () => {
+      result.current.setRecordPrice(true);
+    });
+
+    const fakeSubmit = {
+      preventDefault: vi.fn(),
+    } as unknown as React.FormEvent;
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+
+    expect(warn).toHaveBeenCalledWith("Failed to record asset price after correction", {
+      error: refusal,
+    });
   });
 
   // MKT-061 — skip recordAssetPrice when recordPrice is true but unit_price is 0

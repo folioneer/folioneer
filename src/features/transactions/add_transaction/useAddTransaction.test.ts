@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransactionDraft } from "@/bindings";
+import { logger } from "@/lib/logger";
 import { useAddTransaction } from "./useAddTransaction";
 
 const { mockBuyHolding, mockRecordAssetPrice, mockValidateDraft } = vi.hoisted(() => ({
@@ -270,6 +271,32 @@ describe("useAddTransaction", () => {
     });
 
     expect(mockRecordAssetPrice).toHaveBeenCalledWith("asset-1", "2024-06-01", 100);
+  });
+
+  // MKT-062 — a price the core refuses leaves a warning in the log.
+  it("warns in the log when the price is refused (MKT-062)", async () => {
+    const refusal = { code: "DateInFuture" };
+    const warn = vi.spyOn(logger, "warn");
+    localStorage.setItem("auto_record_price", "true");
+    mockBuyHolding.mockResolvedValue({ data: { id: "tx-add-1" }, error: null });
+    mockRecordAssetPrice.mockResolvedValue({ status: "error", error: refusal });
+
+    const prefill = { prefillAccountId: "account-1", prefillAssetId: "asset-1" };
+    const { result } = renderHook(() => useAddTransaction(prefill));
+
+    await act(async () => {
+      result.current.handleChange("date", "2024-06-01");
+      result.current.handleChange("quantity", "1");
+      result.current.handleChange("unitPrice", "100");
+      result.current.handleChange("exchangeRate", "1");
+      result.current.handleChange("fees", "0");
+    });
+
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+
+    expect(warn).toHaveBeenCalledWith("Failed to record asset price after buy", { error: refusal });
   });
 
   // MKT-054 — does not call recordAssetPrice when recordPrice is false

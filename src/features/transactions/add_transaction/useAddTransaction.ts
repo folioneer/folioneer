@@ -2,9 +2,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getAutoRecordPrice } from "@/lib/autoRecordPriceStorage";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
-import { logger } from "@/lib/logger";
 import { microToExactDecimal, microToFormatted } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
+import { warnWhenRefused } from "@/lib/warnWhenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
@@ -134,13 +134,14 @@ export function useAddTransaction({
       // MKT-055/061 — record price separately when auto-record is on and price is non-zero (best-effort)
       const unitPrice = check.preview?.unit_price ?? 0;
       if (recordPrice && unitPrice > 0) {
-        transactionGateway
-          .recordAssetPrice(
+        warnWhenRefused(
+          transactionGateway.recordAssetPrice(
             formData.assetId,
             formData.date,
             parseFloat(microToExactDecimal(unitPrice)),
-          )
-          .catch((e) => logger.warn("Failed to record asset price after buy", { error: e }));
+          ),
+          "Failed to record asset price after buy",
+        );
       }
 
       setLastOperationDate(formData.accountId, formData.date);
