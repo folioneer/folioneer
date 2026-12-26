@@ -95,8 +95,10 @@ describe("ReturnOfCapitalEditMount (ROC-030)", () => {
     expect(field("locked-note")).toHaveTextContent(
       "return_of_capital.edit_locked_note:Brokerage account:EUR",
     );
-    expect(screen.getByLabelText("return_of_capital.form_amount_label (USD)")).toHaveValue("45");
-    expect(field("exchange-rate")).toHaveValue(decimalToDisplayed("0.92"));
+    expect(screen.getByLabelText("return_of_capital.form_amount_label (USD)")).toHaveValue(
+      decimalToDisplayed("45.000"),
+    );
+    expect(field("exchange-rate")).toHaveValue(decimalToDisplayed("0.920"));
     // TRX-062, TRX-063 — the total is the core's, and saving waits for its answer.
     await waitFor(() => expect(field("total")).toHaveValue(`${microToFormatted(41_400_000)} EUR`));
     expect(field("save")).toBeEnabled();

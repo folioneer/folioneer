@@ -6,7 +6,7 @@ import { EditDividendModal } from "@/features/account_details/dividend_transacti
 import { transactionGateway } from "@/features/transactions/gateway";
 import { transactionLoadErrorToI18n } from "@/features/transactions/shared/transactionErrors";
 import { logger } from "@/lib/logger";
-import { microToExactDecimal } from "@/lib/microUnits";
+import { microToFieldDecimal } from "@/lib/microUnits";
 import { patchModalSearch } from "@/lib/modalSearch";
 import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
@@ -115,12 +115,12 @@ export function DividendEditModalMount() {
         amount:
           transaction.dividend_amount === null
             ? transaction.quantity
-            : microToExactDecimal(transaction.dividend_amount),
+            : microToFieldDecimal(transaction.dividend_amount),
         // DIV-022A — within one currency the rate is one, whatever rate was stored.
         exchangeRate:
           asset.currency === account.currency
             ? "1"
-            : microToExactDecimal(transaction.exchange_rate),
+            : microToFieldDecimal(transaction.exchange_rate),
         note: transaction.note ?? "",
         unitPriceMicro: transaction.unit_price,
       }}

@@ -46,6 +46,21 @@ describe("i18n locales — every key in every language", () => {
     }
   });
 
+  // French and German write a decimal comma: a figure shown as an example has no dot.
+  it.each([
+    ["fr", fr],
+    ["de", de],
+  ])("%s writes a decimal comma in the figures its forms suggest", (_lang, locale) => {
+    const suggested = english.filter((path) => path.endsWith("_placeholder"));
+    expect(suggested.length).toBeGreaterThan(0);
+    for (const path of suggested) {
+      const text = path
+        .split(".")
+        .reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], locale);
+      expect([path, String(text)]).toEqual([path, expect.not.stringMatching(/\d\.\d/)]);
+    }
+  });
+
   it("German resolves its interpolations", async () => {
     const instance = i18next.createInstance();
     await instance.init({
