@@ -74,6 +74,7 @@ class BackendDebt(unittest.TestCase):
         patched = {
             "ROOT": self.root,
             "ALLOWLIST": self.root / "arch-allowlist.json",
+            "FRONTEND": self.root / "src",
             "FEATURES": self.root / "src" / "features",
             "CONTEXTS": backend / "context",
             "USE_CASES": backend / "use_cases",
@@ -116,6 +117,16 @@ class BackendDebt(unittest.TestCase):
             f'#[cfg(test)]\nmod tests {{\n    const JSON: &str = r#"}}\n"#;\n    {field}}}\n',
         )
         self.assertEqual(arch_check.a13_text_dates(), {})
+
+    # #1478 — the check itself fails on a log text that holds a value.
+    def test_1478_a_log_text_that_holds_a_value_fails_the_check(self):
+        self.freeze()
+        page = self.root / "src" / "Page.tsx"
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text("\nlogger.info(`[Page] opened ${name}`);\n", encoding="utf-8")
+        code, output = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("A15 src/Page.tsx:2", output)
 
     # A9 — a test may use an implementation, inline or in a file of its own; the code it tests may not.
     def test_only_a_test_of_a_use_case_may_use_an_implementation(self):
@@ -173,6 +184,47 @@ class BackendDebt(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(f"{new} (text_dates: 0 → 2)", output)
         self.assertEqual(json.loads(arch_check.ALLOWLIST.read_text(encoding="utf-8")), frozen)
+
+
+class A15WindowLogTexts(unittest.TestCase):
+    def refused(self, call: str) -> bool:
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root) / "src"
+            source.mkdir()
+            (source / "Page.tsx").write_text(f"{call};\n", encoding="utf-8")
+            with mock.patch.multiple(arch_check, ROOT=Path(root), FRONTEND=source):
+                hits, read = arch_check.a15_window_log_texts()
+        self.assertEqual(read, 1)
+        return bool(hits)
+
+    # #1478, REP-020 — a value filled into the text, or added to it, is refused.
+    def test_1478_a_log_text_that_holds_a_value_is_refused(self):
+        for call in (
+            "logger.info(`[Page] opened ${name}`)",
+            'logger.error("[Page] failed: " + error)',
+            "logger.warn(message)",
+            "logger.error(\n  `[Page] failed ${code}`,\n  { code },\n)",
+            'logger.debug("[Page] ".concat(name))',
+            "logger.trace()",
+        ):
+            with self.subTest(call=call):
+                self.assertTrue(self.refused(call))
+
+    # F15 — one literal, alone or with its values after it, is accepted.
+    def test_1478_a_log_text_with_its_values_beside_it_is_accepted(self):
+        for call in (
+            'logger.info("[Page] mounted")',
+            'logger.error("[Page] failed (again)", { error })',
+            'logger.warn(\n  "[Page] said \\"no\\"",\n  { code },\n)',
+        ):
+            with self.subTest(call=call):
+                self.assertFalse(self.refused(call))
+
+    # The check reads the window's real calls: a renamed logger would leave it blind.
+    def test_1478_the_window_s_calls_are_found(self):
+        hits, read = arch_check.a15_window_log_texts()
+        self.assertEqual(hits, [])
+        self.assertGreater(read, 100)
 
 
 if __name__ == "__main__":

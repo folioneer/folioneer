@@ -162,7 +162,7 @@ The reviewer-frontend lane flags primary interactive elements without an `id` pr
 
 **F14** — MUST log `error` when a critical error happens (not a validation — a real, specific frontend error).
 
-**F15** — MUST NOT use `console.log`. Always use `logger` from `@/infra/logger` (per F28's `infra/` bucket — the logger sink talks to a platform we depend on).
+**F15** — MUST NOT use `console.log`. Always use `logger` from `@/infra/logger` (per F28's `infra/` bucket — the logger sink talks to a platform we depend on). The text of a line is one string literal, with nothing filled in; a value goes after it (REP-020). `just arch-check` refuses any other text.
 
 ## i18n
 
