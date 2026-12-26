@@ -249,12 +249,12 @@ pub(super) fn found(
         .ok_or(BackupError::CopyGone)
 }
 
-/// BAK-022 — what a surface is told of a restore refused.
+/// BAK-022, BAK-034 — what a surface is told of a restore refused.
 pub(super) fn refused(e: CandidateRefused) -> BackupError {
     tracing::warn!(target: BACKEND, err = ?e, "restore: refused");
     match e {
         CandidateRefused::Unreadable(_) => BackupError::Unreadable,
-        CandidateRefused::NotCopied(_) => BackupError::NotPutAside,
+        CandidateRefused::NotCopied(_) => BackupError::NotCopied,
         CandidateRefused::Newer { version } => BackupError::NewerVersion { version },
     }
 }

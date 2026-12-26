@@ -180,6 +180,16 @@ async fn changed_by_a_newer_version() -> tempfile::TempDir {
     folder
 }
 
+// BAK-034 — no room to read the copy offered: the copies are not said to be unreadable.
+#[tokio::test]
+async fn bak_034_no_room_to_read_the_copy_offered_is_told_so() {
+    let folder = changed_by_a_newer_version().await;
+    let start = going_back(folder.path());
+    // A file where the folder goes: no copy can be read apart.
+    std::fs::write(folder.path().join("restoring"), "").expect("file");
+    assert_eq!(start.offered_copy().await, Err(BackupError::NotCopied));
+}
+
 // UPD-S19, UPD-040, UPD-041, BAK-023, BAK-029, UPD-047 — the portfolio is refused unchanged; the
 // copy offered brings back what the older version left, what the newer recorded is put aside,
 // and the restore is kept to be told.

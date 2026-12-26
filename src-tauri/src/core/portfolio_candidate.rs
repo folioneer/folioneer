@@ -16,6 +16,9 @@ use super::portfolio_copy::last_opened_by;
 /// What the first bytes of every SQLite database say.
 const SQLITE_HEADER: &[u8] = b"SQLite format 3\0";
 
+/// The code of a database that has no room left.
+const SQLITE_FULL: &str = "13";
+
 /// BAK — what tells two portfolios apart before one replaces the other.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortfolioSummary {
@@ -57,13 +60,14 @@ impl PortfolioSummary {
     }
 }
 
-/// BAK-022 — why something cannot take the portfolio's place.
+/// BAK-022, BAK-034 — why something cannot take the portfolio's place.
 #[derive(Debug, thiserror::Error)]
 pub enum CandidateRefused {
     /// It cannot be read, is not a whole portfolio, or cannot be brought up to date.
     #[error("it cannot be read as a whole portfolio")]
     Unreadable(#[source] anyhow::Error),
-    /// This computer could not hold the copy it is read through: its disk is full.
+    /// BAK-034 — this computer could not write the copy it is read through, or had no room left
+    /// to bring it up to date.
     #[error("it could not be copied apart on this computer")]
     NotCopied(#[source] anyhow::Error),
     /// It holds data a newer version wrote that this one does not know.
@@ -72,6 +76,24 @@ pub enum CandidateRefused {
         /// That version, when the portfolio kept it.
         version: Option<String>,
     },
+}
+
+impl CandidateRefused {
+    /// BAK-034 — a disk that filled is this computer's, not what is wrong with the source.
+    fn unless_the_disk_is_full(self) -> Self {
+        match self {
+            Self::Unreadable(e) if is_disk_full(&e) => Self::NotCopied(e),
+            refused => refused,
+        }
+    }
+}
+
+/// Whether the database stopped for want of room.
+fn is_disk_full(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<sqlx::Error>()?.as_database_error())
+        .any(|cause| cause.code().as_deref() == Some(SQLITE_FULL))
 }
 
 /// A folder of this computer's data folder, removed with what it holds once let go.
@@ -129,8 +151,8 @@ impl Candidate {
             .map_err(|e| CandidateRefused::Unreadable(e.into()))?;
         let read = Self::bring_up_to_date(&mut conn, migrator).await;
         let closed = conn.close().await;
-        let summary = read?;
-        closed.map_err(|e| CandidateRefused::Unreadable(e.into()))?;
+        let summary = read.map_err(CandidateRefused::unless_the_disk_is_full)?;
+        closed.map_err(|e| CandidateRefused::Unreadable(e.into()).unless_the_disk_is_full())?;
         Ok(Self { summary, folder })
     }
 
@@ -222,3 +244,7 @@ async fn holds_a_portfolio(conn: &mut SqliteConnection) -> anyhow::Result<()> {
     anyhow::ensure!(tables == 3, "the database is no portfolio");
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "portfolio_candidate_tests.rs"]
+mod tests;

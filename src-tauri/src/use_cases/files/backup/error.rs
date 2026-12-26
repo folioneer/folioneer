@@ -1,4 +1,4 @@
-//! Wire-facing error surface for the backup (BAK-013, BAK-022, BAK-023, docs/error-model.md).
+//! Wire-facing error surface for the backup (BAK-013, BAK-022, BAK-023, BAK-034, docs/error-model.md).
 
 use serde::Serialize;
 use specta::Type;
@@ -27,8 +27,11 @@ pub enum BackupError {
     /// BAK-021 — the copy is no longer kept on this computer.
     #[error("The copy is no longer there")]
     CopyGone,
-    /// BAK-023 — the portfolio in place could not be put aside, or this computer has no room to
-    /// read what would replace it.
+    /// BAK-034 — this computer has no room to copy what is restored apart, or to bring it up to
+    /// date there.
+    #[error("What is restored could not be copied to this computer")]
+    NotCopied,
+    /// BAK-023 — the portfolio in place could not be put aside.
     #[error("The portfolio in place could not be put aside")]
     NotPutAside,
     /// BAK-024 — the replacement failed and was undone whole.

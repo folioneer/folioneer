@@ -11,7 +11,7 @@ use super::orchestrator::{
     found, kept_copy, listed, not_replaced, refused, BackupSummary, KeptCopy, RestoreSource,
 };
 use crate::core::logger::BACKEND;
-use crate::core::{Candidate, RestoredAtStart, UnopenedPortfolio, WayBack};
+use crate::core::{Candidate, CandidateRefused, RestoredAtStart, UnopenedPortfolio, WayBack};
 
 /// UPD-041 — the copy offered in place of a portfolio too recent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -50,7 +50,11 @@ impl RestoreAtStartUseCase {
     pub async fn offered_copy(&self) -> Result<Option<OfferedCopy>, BackupError> {
         let offered = self.portfolio.copy_offered().await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "restore at start: the copies could not be read");
-            BackupError::DatabaseError
+            match e {
+                // BAK-034 — nothing is wrong with the copies.
+                CandidateRefused::NotCopied(_) => BackupError::NotCopied,
+                _ => BackupError::DatabaseError,
+            }
         })?;
         Ok(offered.map(|(file, summary)| OfferedCopy {
             copy: kept_copy(&file),

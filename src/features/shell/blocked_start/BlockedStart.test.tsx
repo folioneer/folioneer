@@ -211,6 +211,18 @@ describe("BlockedStart", () => {
     expect(byId("blocked-start-restore")).toBeNull();
   });
 
+  // BAK-034 — no room to read the copy: the copies are not said to be unreadable.
+  it("says so when this computer has no room to read the copy", async () => {
+    vi.mocked(gateway.getOfferedCopy).mockResolvedValue({
+      status: "error",
+      error: { code: "NotCopied" },
+    });
+    await act(async () => {
+      render(<BlockedStart failure={TOO_RECENT} />);
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("settings.backup.failed.not_copied");
+  });
+
   // UPD-041 — copies that cannot be read leave the backup file.
   it("still takes a backup file when the copies are unreadable", async () => {
     vi.mocked(gateway.getOfferedCopy).mockRejectedValue(new Error("gone"));

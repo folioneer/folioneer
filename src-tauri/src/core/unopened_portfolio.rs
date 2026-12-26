@@ -38,8 +38,10 @@ impl UnopenedPortfolio {
 
     /// UPD-041 — the latest copy the running version left and can read, else the latest one it
     /// can read, with what it holds.
-    pub async fn copy_offered(&self) -> anyhow::Result<Option<(KeptFile, PortfolioSummary)>> {
-        let mut copies = self.kept_copies()?;
+    pub async fn copy_offered(
+        &self,
+    ) -> Result<Option<(KeptFile, PortfolioSummary)>, CandidateRefused> {
+        let mut copies = self.kept_copies().map_err(CandidateRefused::Unreadable)?;
         copies.sort_by_key(|copy| {
             let ours = copy.app_version.as_deref() == Some(self.version);
             (!ours, Reverse(copy.made_at))
@@ -48,7 +50,7 @@ impl UnopenedPortfolio {
             match self.candidate(&copy.path).await {
                 Ok(candidate) => return Ok(Some((copy, candidate.summary))),
                 // Nothing is wrong with the copy: the next one may be read.
-                Err(CandidateRefused::NotCopied(e)) => return Err(e),
+                Err(e @ CandidateRefused::NotCopied(_)) => return Err(e),
                 Err(e) => {
                     tracing::info!(target: BACKEND, err = ?e, "a kept copy is not offered (UPD-041)");
                 }
