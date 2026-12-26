@@ -187,8 +187,8 @@ than two or four ids, one of them twice, an id past AGT-048A's bound, or a `rate
 `NotTypedByOwner`: as `request_removal` (AGT-080). `NotATransfer`: the four are no transfer,
 or the two no cash transfer, the reason naming what they lack. Before asking, the transfer's refusals (TRF-010 to TRF-022)
 — among them `ArchivedAsset`, `TransferReceivedAboveSent`, `TransferRateMissing`,
-`TransferRateNotOne`, `InsufficientCash` —, `DividendBeforeHolding` (DIV-045) and
-`DatabaseError`. Answer: `{"status": "replaced", "transfer": …}`, the transfer as TRF-060
+`TransferRateNotOne`, `InsufficientCash` —, `DividendBeforeHolding` (DIV-045),
+`ReturnOfCapitalBeforeHolding` (ROC-031) and `DatabaseError`. Answer: `{"status": "replaced", "transfer": …}`, the transfer as TRF-060
 reads it, when the owner replaced them; `ReplacementRefused` when the owner refused or the
 session ended first; on a yes that replaced nothing, `TransactionChanged`,
 `TransactionNotFound`, the code of a refusal checked before asking, or `DatabaseError`; and

@@ -407,6 +407,7 @@ async fn agt_065i_a_return_of_capital_is_refused_corrected_and_cancelled_as_the_
     .expect("the correction previewed");
     assert_eq!(previewed["transaction"]["quantity"], "45");
     assert_eq!(previewed["transaction"]["total_amount"], "45");
+    assert_eq!(previewed["transaction"]["realized_pnl"], Value::Null);
     assert_eq!(previewed["before"]["cash"], "3030");
     assert_eq!(previewed["after"]["cash"], "3045");
     assert_eq!(previewed["after"]["holdings"][0]["average_price"], "19.55");
@@ -469,6 +470,53 @@ async fn agt_065i_a_return_of_capital_is_refused_corrected_and_cancelled_as_the_
     let evening = account_on(&bench, &granted, "PEA", "2026-03-02").await;
     assert_eq!(evening["cash"], "3000");
     assert_eq!(evening["holdings"][0]["average_price"], "20");
+}
+
+// AGT-072 (ROC-022) — what a return of capital brings beyond the holding's cost is read once it
+// is recorded: its preview gives no realized result, whatever the amount.
+#[tokio::test]
+async fn agt_072_a_return_beyond_the_cost_is_read_once_recorded_not_previewed() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let bought = json!({ "account": "PEA", "asset": "CW8", "quantity": 10, "price": 2, "date": "2026-02-02" });
+    call(&bench, &granted, "record_purchase", bought)
+        .await
+        .expect("bought");
+    let paid_back = json!({ "account": "PEA", "asset": "CW8", "amount": 30, "date": "2026-03-02" });
+
+    let previewed = call(
+        &bench,
+        &granted,
+        "preview_recording",
+        json!({ "tool": "record_return_of_capital", "arguments": paid_back.clone() }),
+    )
+    .await
+    .expect("previewed");
+    let transaction = previewed["transaction"].as_object().expect("an object");
+    assert_eq!(transaction.get("realized_pnl"), Some(&Value::Null));
+
+    call(&bench, &granted, "record_return_of_capital", paid_back)
+        .await
+        .expect("recorded");
+    let row = listed_return_of_capital(&bench, &granted, "PEA").await;
+    assert_eq!(row["return_of_capital"]["return_beyond_cost"], "10");
+}
+
+// AGT-077 — the description of `describe_rules` names the return of capital among the rules its
+// answer states.
+#[test]
+fn agt_077_the_description_of_the_rules_names_the_return_of_capital() {
+    let definitions = super::definitions::definitions();
+    let rules = definitions
+        .iter()
+        .find(|tool| tool.name == "describe_rules")
+        .expect("declared");
+    assert!(
+        rules.description.contains("returns of capital"),
+        "{}",
+        rules.description
+    );
 }
 
 // AGT-072, AGT-046 — `preview_recording` previews seventeen calls, the return of capital

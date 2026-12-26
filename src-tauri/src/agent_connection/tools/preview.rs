@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::context::account::TransactionView;
+use crate::context::account::{TransactionType, TransactionView};
 use crate::context::asset::preview_price_named;
 use crate::use_cases::transaction::correction::preview_agent_correction;
 
@@ -112,6 +112,12 @@ impl AgentTools {
         };
         let mut transaction = serde_json::to_value(TransactionView::from(&previewed.transaction))
             .map_err(|_| portfolio_unreadable())?;
+        // What it brings beyond the cost is read once it is recorded.
+        if previewed.transaction.transaction_type == TransactionType::ReturnOfCapital {
+            if let Some(beyond_cost) = transaction.get_mut("realized_pnl") {
+                *beyond_cost = Value::Null;
+            }
+        }
         if !keeps_its_id {
             if let Some(id) = transaction.get_mut("id") {
                 *id = Value::Null;

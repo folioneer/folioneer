@@ -8,7 +8,7 @@ pub(super) fn record_return_of_capital() -> ToolDefinition {
         name: "record_return_of_capital",
         title: "Record a return of capital",
         only_reads: false,
-        description: "Record capital an asset paid back to an account that holds it, or held it: the cash of the account receives it and the holding's cost falls by as much, never below 0 — lot by lot under FIFO — and what goes beyond the cost is realized, as a sale's result is; the quantity held does not change. It is no dividend and no income: a dividend paid in cash is recorded with record_dividend, a dividend paid in shares with record_free_shares. Read what it lowered with list_transactions once it is recorded. The recording follows the application's rules and is marked as recorded by this agent.",
+        description: "Record capital an asset paid back to an account that holds it, or held it: the cash of the account receives it and the holding's cost falls by as much, never below 0 — lot by lot under FIFO — and what goes beyond the cost is realized, as a sale's result is; the quantity held does not change. It is no dividend and no income: a dividend paid in cash is recorded with record_dividend, a dividend paid in shares with record_free_shares. A preview shows the holding's average price before and after, not the cost lowered nor what goes beyond it: read those with list_transactions once it is recorded. The recording follows the application's rules and is marked as recorded by this agent.",
         input_schema: json!({
             "type": "object",
             "properties": {
