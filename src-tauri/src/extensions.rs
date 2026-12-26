@@ -16,7 +16,7 @@ use crate::use_cases::market_data::shared::chosen_price_provider::{
     OfferedPriceProvider, PriceProviders,
 };
 #[cfg(feature = "app")]
-use crate::use_cases::update_checker::UpdateChannel;
+use crate::use_cases::support::update_checker::UpdateChannel;
 
 mod yahoo_client;
 

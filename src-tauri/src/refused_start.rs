@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::core::{StartFailure, BACKEND};
 use crate::use_cases::files::backup::RestoreAtStartUseCase;
-use crate::use_cases::update_checker::StartupFailure;
+use crate::use_cases::support::update_checker::StartupFailure;
 
 /// Tells the window that `error` stopped the portfolio of `data_dir` from opening.
 pub(crate) fn tell(

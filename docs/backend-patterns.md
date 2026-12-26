@@ -102,7 +102,7 @@ Each Tauri command takes the same `State<'_, Arc<AssetPriceFetchUseCase>>` and d
 - Group methods that share **all** dependencies under a single struct. If two methods would need a strict subset of fields, that's still fine — over-injection on one method is cheaper than the wiring duplication of a split struct.
 - Each public method returns its own wire-facing error composite (see `docs/error-model.md`). Multiple composites per orchestrator is normal and expected.
 - Helpers shared across methods (`build_scope` above) live as **private** `impl` methods, not as `pub(super)` free functions in a sibling module.
-- File naming: `use_cases/{feature}/orchestrator.rs` for the struct, `use_cases/{feature}/error.rs` for all composites + use-case-specific failure enums, `use_cases/{feature}/api.rs` for the Tauri commands.
+- File naming: `use_cases/{theme}/{use case}/orchestrator.rs` for the struct, `use_cases/{theme}/{use case}/error.rs` for all composites + use-case-specific failure enums, `use_cases/{theme}/{use case}/api.rs` for the Tauri commands.
 
 **Anti-patterns**:
 

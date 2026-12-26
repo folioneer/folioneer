@@ -28,9 +28,8 @@ context/account/     service.rs (what the service is built from, its saves and i
                      profile_access; beside it, holding_note_service.rs and split_mark_service.rs;
                      domain/recording/ (one recording, and several tried in order on an account in memory)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
-use_cases/{name}/    cross-context orchestrators: orchestrator.rs, api.rs, headless_api.rs (the agent's and the command
-                     line's entry, B50), error.rs, mod.rs
-use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds cash/ (deposit and withdrawal),
+use_cases/{theme}/{name}/  cross-context orchestrators, grouped by theme (B49): orchestrator.rs, api.rs, headless_api.rs (the
+                     agent's and the command line's entry, B50), error.rs, mod.rs; transaction/ holds cash/ (deposit and withdrawal),
                      income/ (a dividend, interest), return_of_capital/ (capital an asset pays back, recorded and corrected), write_off/ (a quantity lost without proceeds),
                      management_fee/ (a one-off fee taken in units), fee_schedule/ (a holding's schedule, once
                      its account allows it), fee_generation/ (the fees a schedule owes), account_fee/, transfer/, share_exchange/,
@@ -42,7 +41,8 @@ use_cases/{theme}/{name}/  the same, grouped by theme (B49): transaction/ holds 
                      deleted, the first steps, and shared/ (the account summaries,
                      the outdated prices);
                      performance/ holds the performance of an account and of the whole portfolio;
-                     files/ holds the account import (which finds the rows the account already holds), the data export, the backup and its restore
+                     files/ holds the account import (which finds the rows the account already holds), the data export, the backup and its restore;
+                     support/ holds the problem report and the update checker
 use_cases/shared/    what use cases share (Global Value, the cross-account performance, the entry by name and its lookup)
 core/                legacy shared bucket: db.rs, portfolio_copy.rs (the copy at each change of version),
                      portfolio_store.rs (the portfolio saved and replaced whole), portfolio_candidate.rs (what may

@@ -15,12 +15,11 @@ use crate::{
             account_creation, account_deletion, account_details, account_summary, archive_asset,
             delete_asset, first_steps, profile_in_use,
         },
-        problem_report,
+        support::{problem_report, update_checker},
         transaction::{
             self, account_fee, cash, correction, fee_generation, fraction, income, management_fee,
             return_of_capital, share_exchange, split, trade, transfer, write_off,
         },
-        update_checker,
     },
 };
 
