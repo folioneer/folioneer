@@ -14,6 +14,7 @@ mod draft;
 mod opening_balance;
 
 pub use draft::{DraftKind, TransactionDraft, TransactionPreview};
+pub use opening_balance::{OpeningBalanceDraft, OpeningBalancePreview};
 
 /// What a purchase or a sale is recorded or previewed with (TRX-027, SEL-012), as a surface
 /// sends it.
@@ -53,7 +54,6 @@ impl TradeFigures {
         }
     }
 }
-pub use opening_balance::{OpeningBalanceDraft, OpeningBalancePreview};
 
 /// Records how a position is opened, grown and reduced: an opening balance, a purchase and a
 /// sale.

@@ -652,9 +652,9 @@ impl Account {
     /// in that of the operation it names — a split, free shares or a share exchange's received
     /// side, of its asset. An operation without a group takes a new one with the Fraction,
     /// every part of a share exchange included.
-    pub fn record_fraction_alone(&mut self, entry: FractionEntry) -> Result<&Transaction> {
-        let Some(operation_id) = entry.operation_id.clone() else {
-            let group = entry.operation_group_id.clone();
+    pub fn record_fraction_alone(&mut self, mut entry: FractionEntry) -> Result<&Transaction> {
+        let Some(operation_id) = entry.operation_id.take() else {
+            let group = entry.operation_group_id.take();
             return self.record_fraction(entry.sold_in(group));
         };
         if entry.operation_group_id.is_some() {

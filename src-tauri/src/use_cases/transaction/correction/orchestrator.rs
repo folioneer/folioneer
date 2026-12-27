@@ -62,14 +62,14 @@ impl CorrectionUseCase {
         &self,
         account_id: &str,
         transaction_id: &str,
-        fields: CorrectionFields,
+        mut fields: CorrectionFields,
     ) -> Result<Transaction, AccountError> {
         self.account_service.ensure_not_archived(account_id).await?;
         // TRX-061 / DIV-040 / ROC-030 — what an asset pays is recomputed by its own correction,
         // its quantity the amount.
         let paid = AmountPaid::new(
             fields.quantity,
-            fields.currency.clone(),
+            fields.currency.take(),
             fields.exchange_rate,
         );
         if let Some(terms) = self
@@ -136,11 +136,11 @@ impl CorrectionUseCase {
         &self,
         account_id: &str,
         transaction_id: &str,
-        fields: CorrectionFields,
+        mut fields: CorrectionFields,
     ) -> Result<RecordingPreview, AccountError> {
         let paid = AmountPaid::new(
             fields.quantity,
-            fields.currency.clone(),
+            fields.currency.take(),
             fields.exchange_rate,
         );
         if let Some(terms) = self
