@@ -10,7 +10,7 @@ import {
   fractionHeldMessage,
   fractionOperationLabel,
   fractionSoldMessage,
-} from "../shared/presenter";
+} from "../shared/fractionMessages";
 import type { FractionTarget } from "../shared/types";
 import { useFractionTransaction } from "./useFractionTransaction";
 

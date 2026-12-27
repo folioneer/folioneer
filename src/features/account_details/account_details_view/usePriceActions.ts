@@ -8,7 +8,7 @@ import {
   priceHistoryBackfillErrorToI18n,
   priceHistoryBackfillOutcomeToMessage,
   priceRefreshBlockedErrorToI18n,
-} from "../shared/presenter";
+} from "../shared/priceMessages";
 
 interface PriceActionsParams {
   accountId: string;

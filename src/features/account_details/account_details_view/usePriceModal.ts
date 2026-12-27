@@ -6,7 +6,7 @@ import { decimalToNumber } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { assetPriceMutationErrorToI18n } from "../shared/presenter";
+import { assetPriceMutationErrorToI18n } from "../shared/priceMessages";
 import type { PriceableAsset } from "../shared/types";
 import { checkPriceForm } from "../shared/validatePriceForm";
 

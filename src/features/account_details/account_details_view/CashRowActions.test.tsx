@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppStore } from "@/lib/store";
-import type { HoldingRowViewModel } from "../shared/presenter";
+import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import { CashRowActions } from "./CashRowActions";
 
 vi.mock("react-i18next", () => ({

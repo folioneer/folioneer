@@ -12,11 +12,8 @@ import { TextareaField } from "@/ui/components/field/TextareaField";
 import { FormModal } from "@/ui/components/modal/FormModal";
 import { sortedByName } from "@/ui/format/choiceOptions";
 import { FractionFields } from "../shared/fraction/FractionFields";
-import {
-  fractionSoldMessage,
-  shareExchangeSummary,
-  shareExchangeValueHint,
-} from "../shared/presenter";
+import { fractionSoldMessage } from "../shared/fractionMessages";
+import { shareExchangeSummary, shareExchangeValueHint } from "../shared/shareExchangeSummary";
 import { ShareExchangeHolding } from "./ShareExchangeHolding";
 import { useReceivableAssets } from "./useReceivableAssets";
 import {

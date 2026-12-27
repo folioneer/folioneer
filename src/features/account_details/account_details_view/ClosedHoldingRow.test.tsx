@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { ClosedHoldingRowViewModel } from "../shared/presenter";
+import type { ClosedHoldingRowViewModel } from "../shared/holdingRowTypes";
 import { ClosedHoldingRow } from "./ClosedHoldingRow";
 
 vi.mock("@tanstack/react-router", () => ({

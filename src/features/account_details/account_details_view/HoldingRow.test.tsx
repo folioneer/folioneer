@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asset } from "@/bindings";
 import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import { useAppStore } from "@/lib/store";
-import type { HoldingRowViewModel } from "../shared/presenter";
+import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import { HoldingRow } from "./HoldingRow";
 
 const navigateMock = vi.fn();

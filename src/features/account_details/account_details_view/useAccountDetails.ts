@@ -6,10 +6,9 @@ import { useAppStore } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway, useCachedAssets } from "../gateway";
+import type { ClosedHoldingRowViewModel, HoldingRowViewModel } from "../shared/holdingRowTypes";
 import {
   type AccountSummaryViewModel,
-  type ClosedHoldingRowViewModel,
-  type HoldingRowViewModel,
   toAccountSummary,
   toClosedHoldingRow,
   toHoldingRow,
