@@ -23,7 +23,11 @@
   "plan-batch": {
     "owner": "folioneer",
     "number": 1,
-    "workflow": "docs/workflow.md"
+    "workflow": "docs/workflow.md",
+    "target": 30
+  },
+  "backlog": {
+    "target": 100
   },
   "review": {
     "owners": "docs/README.md",
