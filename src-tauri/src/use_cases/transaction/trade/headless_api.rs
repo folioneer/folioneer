@@ -6,8 +6,7 @@ use crate::context::account::EntryDate;
 use jiff::civil::Date;
 
 use super::error::{OpenHoldingError, OpenHoldingTask};
-use super::{OpeningBalanceDraft, TradeUseCase};
-use crate::context::account::TradeOp;
+use super::{OpeningBalanceDraft, TradeFigures, TradeUseCase};
 use crate::shared::domain::iso_date::iso_text;
 use crate::use_cases::shared::by_name::ByName;
 use crate::use_cases::transaction::shared::{
@@ -128,38 +127,14 @@ pub async fn record_named_trade(
             )
             .await
             .map_err(|error| refusal_from_open(&error))?,
-        TradeAsked::Buy(trade) => {
-            let (unit_price, total) = split(&trade);
-            uc.buy_holding(
-                &account.id,
-                found.asset_id,
-                account.date,
-                trade.target.quantity,
-                unit_price,
-                trade.rate,
-                trade.fees,
-                total,
-                trade.note,
-            )
+        TradeAsked::Buy(trade) => uc
+            .buy_holding(&account.id, figures_of(trade, found.asset_id, account.date))
             .await
-            .map_err(|error| refusal_from_account(&error))?
-        }
-        TradeAsked::Sell(trade) => {
-            let (unit_price, total) = split(&trade);
-            uc.sell_holding(
-                &account.id,
-                found.asset_id,
-                account.date,
-                trade.target.quantity,
-                unit_price,
-                trade.rate,
-                trade.fees,
-                total,
-                trade.note,
-            )
+            .map_err(|error| refusal_from_account(&error))?,
+        TradeAsked::Sell(trade) => uc
+            .sell_holding(&account.id, figures_of(trade, found.asset_id, account.date))
             .await
-            .map_err(|error| refusal_from_account(&error))?
-        }
+            .map_err(|error| refusal_from_account(&error))?,
     };
     Ok(Recorded {
         transaction: Box::new(transaction),
@@ -200,15 +175,11 @@ pub async fn preview_named_trade(
             .await
             .map_err(|error| refusal_from_open(&error))?,
         TradeAsked::Buy(trade) => uc
-            .preview_buy(&account.id, &found.asset_id, trade.rate, |rate| {
-                trade_op(&trade, &found.asset_id, account.date, rate)
-            })
+            .preview_buy(&account.id, figures_of(trade, found.asset_id, account.date))
             .await
             .map_err(|error| refusal_from_account(&error))?,
         TradeAsked::Sell(trade) => uc
-            .preview_sell(&account.id, &found.asset_id, trade.rate, |rate| {
-                trade_op(&trade, &found.asset_id, account.date, rate)
-            })
+            .preview_sell(&account.id, figures_of(trade, found.asset_id, account.date))
             .await
             .map_err(|error| refusal_from_account(&error))?,
     };
@@ -217,19 +188,18 @@ pub async fn preview_named_trade(
         .await?)
 }
 
-/// A purchase or a sale as the account records it, at `date` on `asset_id` and at the rate
-/// checked.
-fn trade_op(trade: &Trade, asset_id: &str, date: EntryDate, exchange_rate: i64) -> TradeOp {
-    let (unit_price, total_amount) = split(trade);
-    TradeOp {
-        asset_id: asset_id.to_string(),
+/// A purchase or a sale as the use case takes it, at `date` on `asset_id`.
+fn figures_of(trade: Trade, asset_id: String, date: EntryDate) -> TradeFigures {
+    let (unit_price, total_amount) = split(&trade);
+    TradeFigures {
+        asset_id,
         date,
         quantity: trade.target.quantity,
         unit_price,
-        exchange_rate,
+        exchange_rate: trade.rate,
         fees: trade.fees,
         total_amount,
-        note: trade.note.clone(),
+        note: trade.note,
     }
 }
 

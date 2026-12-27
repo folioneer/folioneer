@@ -2,6 +2,7 @@ use super::super::tests::{
     enable_management_fees, make_pool, micro, seed_cash_for_account, setup, SimulatedSaveError,
 };
 use crate::context::account::domain::entered;
+use crate::context::account::TradeOp;
 use crate::context::account::{
     Account, AccountError, AccountService, MockAccountRepository, MockHoldingRepository,
     MockTransactionRepository,
@@ -54,14 +55,16 @@ async fn fee_012_record_management_fee_persists_transaction_and_updates_holding(
     // Buy 100 units @ 50 (total cost = 5000 in account currency).
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(100)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(100)),
+            unit_price: micro(50),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -128,14 +131,16 @@ async fn fee_050_management_fee_preserves_cost_basis_and_raises_average_price() 
     // Buy 100 units @ 50 → cost basis = 100 × 50 = 5000 (account currency).
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(100)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(100)),
+            unit_price: micro(50),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -296,16 +301,16 @@ async fn fee_027_record_management_fee_returns_database_error_when_save_fails() 
             acc.management_fees_enabled = true;
             acc.record_deposit(entered("2024-01-01"), micro(1_000), None)
                 .expect("seed deposit");
-            acc.buy_holding(
-                "asset-1".to_string(),
-                entered("2024-01-01"),
-                from_surface(micro(10)),
-                micro(100),
-                micro(1),
-                0,
-                None,
-                None,
-            )
+            acc.buy_holding(TradeOp {
+                asset_id: "asset-1".to_string(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            })
             .expect("seed buy");
             acc.pending_changes.clear();
             Ok(Some(acc))
@@ -358,27 +363,31 @@ async fn fee_027_record_management_fee_rejects_one_off_downstream_oversell() {
     // Buy 100 on 2024-01-01, then sell all 100 on 2024-03-01 (closes the position).
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(100)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(100)),
+            unit_price: micro(50),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     svc.sell_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-03-01"),
-        from_surface(micro(100)),
-        micro(60),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-03-01"),
+            quantity: from_surface(micro(100)),
+            unit_price: micro(60),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();

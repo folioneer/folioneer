@@ -58,26 +58,22 @@ impl CorrectionUseCase {
     /// Seeds the system Cash Asset; the aggregate replay re-evaluates the cash holding for
     /// any cash-affecting tx (CSH-042 / CSH-051) and may raise InsufficientCash.
     /// `currency` is that of what an asset pays (DIV-040), and ignored on any other type.
-    #[allow(clippy::too_many_arguments)]
     pub async fn correct_transaction(
         &self,
         account_id: &str,
         transaction_id: &str,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        currency: Option<String>,
-        exchange_rate: Option<i64>,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
+        mut fields: CorrectionFields,
     ) -> Result<Transaction, AccountError> {
         self.account_service.ensure_not_archived(account_id).await?;
         // TRX-061 / DIV-040 / ROC-030 — what an asset pays is recomputed by its own correction,
         // its quantity the amount.
-        let paid = AmountPaid::new(quantity, currency, exchange_rate);
+        let paid = AmountPaid::new(
+            fields.quantity,
+            fields.currency.take(),
+            fields.exchange_rate,
+        );
         if let Some(terms) = self
-            .payment_terms(transaction_id, date, paid, &note)
+            .payment_terms(transaction_id, fields.date, paid, &fields.note)
             .await?
         {
             self.ensure_cash_for(account_id, "correct_payment").await?;
@@ -90,23 +86,13 @@ impl CorrectionUseCase {
             &self.account_service,
             &*self.asset_service,
             transaction_id,
-            (quantity, total_amount, exchange_rate),
+            (fields.quantity, fields.total, fields.exchange_rate),
         )
         .await?;
         self.ensure_cash_for(account_id, "correct_transaction")
             .await?;
         self.account_service
-            .correct_transaction(
-                account_id,
-                transaction_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            )
+            .correct_transaction(account_id, transaction_id, fields.at(exchange_rate))
             .await
     }
 
@@ -150,9 +136,13 @@ impl CorrectionUseCase {
         &self,
         account_id: &str,
         transaction_id: &str,
-        fields: CorrectionFields,
+        mut fields: CorrectionFields,
     ) -> Result<RecordingPreview, AccountError> {
-        let paid = AmountPaid::new(fields.quantity, fields.currency, fields.exchange_rate);
+        let paid = AmountPaid::new(
+            fields.quantity,
+            fields.currency.take(),
+            fields.exchange_rate,
+        );
         if let Some(terms) = self
             .payment_terms(transaction_id, fields.date, paid, &fields.note)
             .await?
@@ -170,17 +160,7 @@ impl CorrectionUseCase {
         )
         .await?;
         self.account_service
-            .preview_correction(
-                account_id,
-                transaction_id,
-                fields.date,
-                fields.quantity,
-                fields.unit_price,
-                exchange_rate,
-                fields.fees,
-                fields.total,
-                fields.note,
-            )
+            .preview_correction(account_id, transaction_id, fields.at(exchange_rate))
             .await
     }
 

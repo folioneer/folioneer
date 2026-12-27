@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::entered;
+use crate::context::account::AccountEntry;
 use crate::context::account::ReferencePnl;
 use crate::context::account::{
     AccountService, Holding, HoldingRepository, SqliteAccountRepository, SqliteHoldingRepository,
@@ -271,14 +272,14 @@ async fn acc_045_each_summary_carries_the_account_wrapper() {
     let pool = make_pool().await;
     let (account_svc, asset_svc) = setup(&pool).await;
     account_svc
-        .create_classified(
-            "PEA".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            Some("fr_pea".to_string()),
-        )
+        .create_classified(AccountEntry {
+            name: "PEA".to_string(),
+            bank_name: String::new(),
+            currency: "EUR".to_string(),
+            management_fees_enabled: false,
+            country: None,
+            wrapper: Some("fr_pea".to_string()),
+        })
         .await
         .unwrap();
     account_svc

@@ -1,9 +1,9 @@
 //! A Fraction sold, alone or with the operation it comes from (FRA).
 
 use super::{follow_and_check, save_account, save_accounts_marked, AccountService};
-use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{
-    Account, AgentRecording, FractionEntry, FractionPart, FractionView, RecordingOp, Transaction,
+    Account, AgentRecording, EntryDate, FractionEntry, FractionPart, FractionView, FreeSharesEntry,
+    RecordingOp, SplitEntry, Transaction,
 };
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
@@ -13,28 +13,10 @@ use uuid::Uuid;
 /// FRA-024 — an operation recorded with its Fraction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FractionOperation {
-    /// A split of `asset_id` by `factor` (SPL-010): its factor gives the whole entitlement.
-    Split {
-        /// The split asset.
-        asset_id: String,
-        /// The date.
-        date: EntryDate,
-        /// The factor (micro-units).
-        factor: i64,
-        /// The note.
-        note: Option<String>,
-    },
-    /// Free shares of `asset_id`, as delivered (FSD-021, FRA-024A).
-    FreeShares {
-        /// The distributing asset.
-        asset_id: String,
-        /// The date.
-        date: EntryDate,
-        /// The shares delivered, the fraction left out.
-        delivered: i64,
-        /// The note.
-        note: Option<String>,
-    },
+    /// A split (SPL-010): its factor gives the whole entitlement.
+    Split(SplitEntry),
+    /// Free shares, as delivered (FSD-021, FRA-024A).
+    FreeShares(FreeSharesEntry),
 }
 
 impl AccountService {
@@ -186,12 +168,12 @@ impl AccountService {
     ) -> Result<(Account, (Vec<Transaction>, Transaction)), AccountError> {
         let mut account = self.loaded_to_write(account_id).await?;
         let (op, asset_id, date) = match operation {
-            FractionOperation::Split {
+            FractionOperation::Split(SplitEntry {
                 asset_id,
                 date,
                 factor,
                 note,
-            } => (
+            }) => (
                 RecordingOp::Split {
                     asset_id: asset_id.clone(),
                     date,
@@ -201,12 +183,12 @@ impl AccountService {
                 asset_id,
                 date,
             ),
-            FractionOperation::FreeShares {
+            FractionOperation::FreeShares(FreeSharesEntry {
                 asset_id,
                 date,
                 delivered,
                 note,
-            } => (
+            }) => (
                 RecordingOp::FreeShares {
                     asset_id: asset_id.clone(),
                     date,

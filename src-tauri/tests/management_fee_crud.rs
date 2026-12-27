@@ -10,6 +10,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::CorrectionTerms;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     Account, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
@@ -26,6 +27,7 @@ use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::management_fee::ManagementFeeUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
@@ -166,14 +168,16 @@ async fn record_management_fee_does_not_create_asset_price_row() {
     ctx.use_case
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -270,14 +274,16 @@ async fn record_management_fee_performance_neutrality() {
     .unwrap();
     uc.buy_holding(
         &account.id,
-        asset.id.clone(),
-        EntryDate::on_the_day(day("2024-01-15")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-        micro(50),
-        Some(micro(1)),
-        0,
-        None,
-        None,
+        TradeFigures {
+            asset_id: asset.id.clone(),
+            date: EntryDate::on_the_day(day("2024-01-15")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+            unit_price: micro(50),
+            exchange_rate: Some(micro(1)),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -357,14 +363,16 @@ async fn account_holding(ctx: &Ctx, quantity: i64) -> (Account, String) {
     ctx.use_case
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(quantity),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(quantity),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -795,14 +803,16 @@ async fn fee_063_a_deduction_is_edited_and_deleted_through_the_replay() {
     ctx.use_case
         .sell_holding(
             &account.id,
-            asset_id.clone(),
-            EntryDate::on_the_day(day("2024-09-01")),
-            folioneer_lib::shared::domain::quantity::from_surface(22_500_000),
-            micro(60),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset_id.clone(),
+                date: EntryDate::on_the_day(day("2024-09-01")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(22_500_000),
+                unit_price: micro(60),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -812,13 +822,15 @@ async fn fee_063_a_deduction_is_edited_and_deleted_through_the_replay() {
         .correct_transaction(
             &account.id,
             &fee.id,
-            EntryDate::on_the_day(day("2024-07-01")),
-            fee.quantity,
-            0,
-            micro(1),
-            0,
-            None,
-            Some("TER".to_string()),
+            CorrectionTerms {
+                date: EntryDate::on_the_day(day("2024-07-01")),
+                quantity: fee.quantity,
+                unit_price: 0,
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: Some("TER".to_string()),
+            },
         )
         .await
         .expect("a date and a note are edited");
@@ -835,13 +847,15 @@ async fn fee_063_a_deduction_is_edited_and_deleted_through_the_replay() {
         .correct_transaction(
             &account.id,
             &fee.id,
-            EntryDate::on_the_day(day("2024-07-01")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(3)),
-            0,
-            micro(1),
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: EntryDate::on_the_day(day("2024-07-01")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(3)),
+                unit_price: 0,
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect_err("removing more starves the sale");

@@ -90,19 +90,8 @@ impl CorrectionUseCase {
             )
             .await
         } else {
-            self.correct_transaction(
-                &recorded.account_id,
-                &recorded.id,
-                fields.date,
-                fields.quantity,
-                fields.unit_price,
-                fields.currency,
-                fields.exchange_rate,
-                fields.fees,
-                fields.total,
-                fields.note,
-            )
-            .await
+            self.correct_transaction(&recorded.account_id, &recorded.id, fields)
+                .await
         };
         corrected.map_err(|error| refusal_from_account(&error))
     }

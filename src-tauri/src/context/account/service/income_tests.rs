@@ -2,6 +2,7 @@ use super::super::tests::{
     account_holding, make_pool, micro, seed_cash_for_account, setup, SimulatedSaveError,
 };
 use crate::context::account::domain::entered;
+use crate::context::account::TradeOp;
 use crate::context::account::{
     Account, AccountError, AccountService, MockAccountRepository, MockHoldingRepository,
     MockTransactionRepository, SqliteAccountRepository, SqliteHoldingRepository,
@@ -33,14 +34,16 @@ async fn fsd_022_record_free_shares_persists_transaction_and_updates_holding() {
     // Buy 10 units @ 100
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(10)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(10)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -131,14 +134,16 @@ async fn fsd_026_record_free_shares_publishes_transaction_updated_event() {
     seed_cash_for_account(&pool, &svc, &account.id, "EUR").await;
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(10)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(10)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -195,14 +200,16 @@ async fn int_025_record_interest_publishes_transaction_updated_event() {
     seed_cash_for_account(&pool, &svc, &account.id, "EUR").await;
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(10)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(10)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -248,16 +255,16 @@ async fn fsd_022_record_free_shares_returns_database_error_when_save_fails() {
             // so the holding exists.
             acc.record_deposit(entered("2024-01-01"), micro(1_000), None)
                 .expect("seed deposit");
-            acc.buy_holding(
-                "asset-1".to_string(),
-                entered("2024-01-01"),
-                from_surface(micro(5)),
-                micro(100),
-                micro(1),
-                0,
-                None,
-                None,
-            )
+            acc.buy_holding(TradeOp {
+                asset_id: "asset-1".to_string(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(5)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            })
             .expect("seed buy");
             acc.pending_changes.clear();
             Ok(Some(acc))
@@ -331,14 +338,16 @@ async fn int_022_record_interest_percent_mode_credits_and_dilutes() {
     // Buy 100 units @ 50.
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(100)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(100)),
+            unit_price: micro(50),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -422,14 +431,16 @@ async fn int_021_record_interest_quantity_mode_credits_units() {
     seed_cash_for_account(&pool, &svc, &account.id, "EUR").await;
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(100)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(100)),
+            unit_price: micro(50),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();

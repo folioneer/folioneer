@@ -3,6 +3,9 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::CorrectionTerms;
+use folioneer_lib::context::account::TradeOp;
+use folioneer_lib::context::account::TransferTerms;
 use std::sync::Arc;
 
 use folioneer_lib::context::account::{EntryDate, FractionEntry, WriteOffReason};
@@ -62,14 +65,16 @@ impl Held {
             .account_service
             .buy_holding(
                 &self.account,
-                self.asset.clone(),
-                day(date),
-                units(count),
-                price * MICRO,
-                MICRO,
-                0,
-                None,
-                None,
+                TradeOp {
+                    asset_id: self.asset.clone(),
+                    date: day(date),
+                    quantity: units(count),
+                    unit_price: price * MICRO,
+                    exchange_rate: MICRO,
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("purchase")
@@ -83,14 +88,16 @@ impl Held {
             .account_service
             .sell_holding(
                 account,
-                self.asset.clone(),
-                day(date),
-                units(count),
-                price * MICRO,
-                MICRO,
-                0,
-                None,
-                None,
+                TradeOp {
+                    asset_id: self.asset.clone(),
+                    date: day(date),
+                    quantity: units(count),
+                    unit_price: price * MICRO,
+                    exchange_rate: MICRO,
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("sale")
@@ -185,11 +192,13 @@ async fn sel_s4_a_purchase_corrected_after_its_shares_moved_moves_the_sale_there
             &held.account,
             &broker,
             held.asset.clone(),
-            day("2024-02-01"),
-            units(10),
-            units(10),
-            MICRO,
-            None,
+            TransferTerms {
+                date: day("2024-02-01"),
+                quantity_sent: units(10),
+                quantity_received: units(10),
+                exchange_rate: MICRO,
+                note: None,
+            },
         )
         .await
         .expect("transfer");
@@ -200,13 +209,15 @@ async fn sel_s4_a_purchase_corrected_after_its_shares_moved_moves_the_sale_there
         .correct_transaction(
             &held.account,
             &purchase,
-            day("2024-01-10"),
-            units(10),
-            10 * MICRO,
-            MICRO,
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: day("2024-01-10"),
+                quantity: units(10),
+                unit_price: 10 * MICRO,
+                exchange_rate: MICRO,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("correction");

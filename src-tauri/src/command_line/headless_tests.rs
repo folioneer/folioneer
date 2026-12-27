@@ -2,6 +2,7 @@ use super::*;
 use crate::command_line::args::{parse, Invocation};
 use crate::command_line::output::{REFUSED, WRONG_USAGE};
 use crate::context::account::entered;
+use crate::context::account::AccountEntry;
 use crate::context::asset::{AssetClass, CreateAssetDTO};
 use crate::shared::infrastructure::window_lock::WindowLock;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
@@ -61,12 +62,14 @@ async fn portfolio() -> TempDir {
     let account =
         AccountCreationUseCase::new(accounts, assets, Arc::clone(&container.transactions))
             .create_with_method(
-                "PEA".to_string(),
-                String::new(),
-                "EUR".to_string(),
-                false,
-                None,
-                None,
+                AccountEntry {
+                    name: "PEA".to_string(),
+                    bank_name: String::new(),
+                    currency: "EUR".to_string(),
+                    management_fees_enabled: false,
+                    country: None,
+                    wrapper: None,
+                },
                 None,
                 None,
                 None,

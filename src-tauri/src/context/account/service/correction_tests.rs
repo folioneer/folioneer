@@ -1,6 +1,8 @@
 use super::super::tests::{make_pool, micro, seed_cash_for_account, setup};
 use crate::context::account::domain::entered;
 use crate::context::account::AccountError;
+use crate::context::account::CorrectionTerms;
+use crate::context::account::TradeOp;
 use crate::shared::domain::quantity::from_surface;
 
 // TRX-034 — cancel_transaction removes the holding when it was the last transaction
@@ -16,14 +18,16 @@ async fn test_cancel_transaction_removes_holding_when_last() {
     let tx = svc
         .buy_holding(
             &account.id,
-            asset_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(1)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -53,27 +57,31 @@ async fn test_correct_purchase_rejected_when_causes_cascading_oversell() {
     let buy = svc
         .buy_holding(
             &account.id,
-            asset_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(3)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(3)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
     svc.sell_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-06-01"),
-        from_surface(micro(2)),
-        micro(120),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-06-01"),
+            quantity: from_surface(micro(2)),
+            unit_price: micro(120),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -81,13 +89,8 @@ async fn test_correct_purchase_rejected_when_causes_cascading_oversell() {
         .correct_transaction(
             &account.id,
             &buy.id,
-            entered("2024-01-01"),
-            from_surface(micro(1)),
-            micro(100),
-            micro(1),
-            0,
-            None, // total_amount (typed-total mode unused here)
-            None,
+            CorrectionTerms { date: entered("2024-01-01"), quantity: from_surface(micro(1)), unit_price: micro(100), exchange_rate: micro(1), fees: 0, total_amount: None, note: // total_amount (typed-total mode unused here)
+            None },
         )
         .await
         .unwrap_err();
@@ -110,27 +113,24 @@ async fn test_correct_transaction_updates_holding() {
     let tx = svc
         .buy_holding(
             &account.id,
-            asset_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(2)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(2)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
     svc.correct_transaction(
         &account.id,
         &tx.id,
-        entered("2024-01-01"),
-        from_surface(micro(2)),
-        micro(200),
-        micro(1),
-        0,
-        None, // total_amount (typed-total mode unused here)
-        None,
+        CorrectionTerms { date: entered("2024-01-01"), quantity: from_surface(micro(2)), unit_price: micro(200), exchange_rate: micro(1), fees: 0, total_amount: None, note: // total_amount (typed-total mode unused here)
+        None },
     )
     .await
     .unwrap();

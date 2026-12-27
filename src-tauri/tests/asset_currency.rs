@@ -14,6 +14,7 @@ use folioneer_lib::use_cases::portfolio::profile_move::ProfileMoveUseCase;
 use folioneer_lib::use_cases::portfolio::update_asset::{UpdateAssetError, UpdateAssetUseCase};
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use portfolio::Portfolio;
 use std::sync::Arc;
 
@@ -200,14 +201,16 @@ async fn ast_s6_the_last_transaction_removed_frees_the_currency() {
         .trade()
         .buy_holding(
             &account,
-            ardent.clone(),
-            on("2026-01-06"),
-            from_surface(5 * M),
-            100 * M,
-            Some(M),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: ardent.clone(),
+                date: on("2026-01-06"),
+                quantity: from_surface(5 * M),
+                unit_price: 100 * M,
+                exchange_rate: Some(M),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("purchase");

@@ -22,7 +22,9 @@ use folioneer_lib::use_cases::portfolio::account_details::{
 use folioneer_lib::use_cases::shared::performance::PerformancePeriod;
 use folioneer_lib::use_cases::transaction::account_fee::AccountFeeUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
 use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use jiff::civil::Date;
 use std::sync::Arc;
@@ -249,14 +251,16 @@ async fn afe_s3_a_wrong_amount() {
         .correct_transaction(
             &ctx.account,
             &fee.id,
-            EntryDate::on_the_day(fee.date),
-            micro(48),
-            fee.unit_price,
-            None,
-            Some(fee.exchange_rate),
-            0,
-            None,
-            fee.note.clone(),
+            CorrectionFields {
+                date: EntryDate::on_the_day(fee.date),
+                quantity: micro(48),
+                unit_price: fee.unit_price,
+                currency: None,
+                exchange_rate: Some(fee.exchange_rate),
+                fees: 0,
+                total: None,
+                note: fee.note.clone(),
+            },
         )
         .await
         .expect("corrected");
@@ -279,14 +283,16 @@ async fn afe_030_the_date_and_the_note_are_corrected_and_the_cash_judged() {
         ctx.recording.correct_transaction(
             &ctx.account,
             &fee.id,
-            EntryDate::on_the_day(day("2024-11-04")),
-            amount,
-            fee.unit_price,
-            None,
-            Some(fee.exchange_rate),
-            0,
-            None,
-            Some("Account keeping".to_string()),
+            CorrectionFields {
+                date: EntryDate::on_the_day(day("2024-11-04")),
+                quantity: amount,
+                unit_price: fee.unit_price,
+                currency: None,
+                exchange_rate: Some(fee.exchange_rate),
+                fees: 0,
+                total: None,
+                note: Some("Account keeping".to_string()),
+            },
         )
     };
 
@@ -410,14 +416,16 @@ async fn afe_s5_a_fee_typed_as_a_withdrawal_before() {
     ctx.trade
         .buy_holding(
             &ctx.account,
-            ardent.clone(),
-            EntryDate::on_the_day(day("2024-01-10")),
-            from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: ardent.clone(),
+                date: EntryDate::on_the_day(day("2024-01-10")),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("purchase");

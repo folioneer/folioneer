@@ -24,16 +24,16 @@ fn cash_seeded_account() -> Account {
 }
 
 fn buy(acc: &mut Account, date: &str, units: i64, price: i64) -> String {
-    acc.buy_holding(
-        "asset-xyz".to_string(),
-        entered(date),
-        from_surface(micro(units)),
-        micro(price),
-        micro(1),
-        0,
-        None,
-        None,
-    )
+    acc.buy_holding(TradeOp {
+        asset_id: "asset-xyz".to_string(),
+        date: entered(date),
+        quantity: from_surface(micro(units)),
+        unit_price: micro(price),
+        exchange_rate: micro(1),
+        fees: 0,
+        total_amount: None,
+        note: None,
+    })
     .unwrap()
     .id
     .clone()
@@ -46,16 +46,16 @@ fn cbm_027_a_holding_emptied_by_a_fee_keeps_its_average_price() {
     for method in [CostBasisMethod::WeightedAverage, CostBasisMethod::Fifo] {
         let mut acc = cash_seeded_account().with_cost_basis_method(method);
         buy(&mut acc, "2024-01-01", 10, 100);
-        acc.sell_holding(
-            "asset-xyz".to_string(),
-            entered("2024-02-01"),
-            from_surface(micro(5)),
-            micro(300),
-            micro(1),
-            0,
-            None,
-            None,
-        )
+        acc.sell_holding(TradeOp {
+            asset_id: "asset-xyz".to_string(),
+            date: entered("2024-02-01"),
+            quantity: from_surface(micro(5)),
+            unit_price: micro(300),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        })
         .unwrap();
         buy(&mut acc, "2024-03-01", 5, 200);
 
@@ -134,13 +134,12 @@ fn fee_023_correct_management_fee_transaction_updates_holding() {
     let corrected = acc
         .correct_transaction(
             &fee_id,
-            entered("2024-06-01"),
-            from_surface(micro(3)), // new removed quantity
-            0,                      // unit_price = 0 (no acquisition cost)
-            1_000_000,              // exchange_rate = 1.0 (no FX leg)
-            0,                      // fees = 0
-            None,                   // total_amount (typed-total mode unused here)
-            Some("Corrected fee".to_string()),
+            CorrectionTerms { date: entered("2024-06-01"), quantity: from_surface(micro(3)), unit_price: // new removed quantity
+            0, exchange_rate: // unit_price = 0 (no acquisition cost)
+            1_000_000, fees: // exchange_rate = 1.0 (no FX leg)
+            0, total_amount: // fees = 0
+            None, note: // total_amount (typed-total mode unused here)
+            Some("Corrected fee".to_string()) },
         )
         .unwrap();
 

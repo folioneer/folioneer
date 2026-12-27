@@ -8,11 +8,12 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::AccountEntry;
 use folioneer_lib::context::account::AmountPaid;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     Account, AccountError, AccountService, CostBasisMethod, EnteredAmount, FractionEntry,
-    FractionPart, TradeOp, TransactionType, TransferEnd, WriteOffReason,
+    FractionPart, TransactionType, TransferEnd, WriteOffReason,
 };
 use folioneer_lib::context::asset::{
     AssetClass, AssetServiceContract, CreateAssetDTO, SYSTEM_CATEGORY_ID,
@@ -34,6 +35,7 @@ use folioneer_lib::use_cases::shared::performance::{
     AccountPerformanceResponse, PerformancePeriod,
 };
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
 use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::fee_generation::FeeGenerationOrchestrator;
 use folioneer_lib::use_cases::transaction::fee_schedule::FeeScheduleUseCase;
@@ -44,6 +46,7 @@ use folioneer_lib::use_cases::transaction::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeUseCase,
 };
 use folioneer_lib::use_cases::transaction::split::SplitUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::{DraftKind, TradeUseCase, TransactionDraft};
 use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, ReplacementError, TransferError, TransferFigures, TransferUseCase,
@@ -154,12 +157,14 @@ impl Ctx {
             Arc::clone(&self.services.transactions),
         )
         .create_with_method(
-            name.to_string(),
-            String::new(),
-            "EUR".to_string(),
-            true,
-            None,
-            None,
+            AccountEntry {
+                name: name.to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: true,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -189,14 +194,16 @@ impl Ctx {
         self.trade
             .buy_holding(
                 account_id,
-                self.share.clone(),
-                EntryDate::on_the_day(day(date)),
-                units(quantity),
-                micro(price),
-                Some(micro(1)),
-                0,
-                None,
-                None,
+                TradeFigures {
+                    asset_id: self.share.clone(),
+                    date: EntryDate::on_the_day(day(date)),
+                    quantity: units(quantity),
+                    unit_price: micro(price),
+                    exchange_rate: Some(micro(1)),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("purchase")
@@ -207,14 +214,16 @@ impl Ctx {
         self.trade
             .sell_holding(
                 account_id,
-                self.share.clone(),
-                EntryDate::on_the_day(day(date)),
-                units(quantity),
-                micro(price),
-                Some(micro(1)),
-                0,
-                None,
-                None,
+                TradeFigures {
+                    asset_id: self.share.clone(),
+                    date: EntryDate::on_the_day(day(date)),
+                    quantity: units(quantity),
+                    unit_price: micro(price),
+                    exchange_rate: Some(micro(1)),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("sale");
@@ -507,14 +516,16 @@ async fn acc_s6_a_purchase_whose_shares_went_to_an_archived_account() {
         ctx.recording.correct_transaction(
             &bank,
             &purchase,
-            EntryDate::on_the_day(day("2019-01-03")),
-            units(10),
-            micro(price),
-            None,
-            Some(micro(1)),
-            0,
-            None,
-            note,
+            CorrectionFields {
+                date: EntryDate::on_the_day(day("2019-01-03")),
+                quantity: units(10),
+                unit_price: micro(price),
+                currency: None,
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total: None,
+                note,
+            },
         )
     };
     let error = correct(55, None).await.expect_err("refused");
@@ -556,14 +567,16 @@ async fn acc_061b_a_cost_that_follows_two_transfers_is_refused() {
         .correct_transaction(
             &bank,
             &purchase,
-            EntryDate::on_the_day(day("2019-01-03")),
-            units(10),
-            micro(55),
-            None,
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(day("2019-01-03")),
+                quantity: units(10),
+                unit_price: micro(55),
+                currency: None,
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total: None,
+                note: None,
+            },
         )
         .await
         .expect_err("refused");
@@ -619,12 +632,12 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
     let uc = &ctx.recording;
     let nowhere = || NOWHERE.to_string();
     let never = || day("1800-01-01");
-    let trade = |exchange_rate: i64| TradeOp {
+    let trade = || TradeFigures {
         asset_id: nowhere(),
         date: EntryDate::on_the_day(never()),
         quantity: 0,
         unit_price: 0,
-        exchange_rate,
+        exchange_rate: None,
         fees: 0,
         total_amount: None,
         note: None,
@@ -682,38 +695,39 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             "purchase",
             said!(ctx.trade.buy_holding(
                 &old,
-                nowhere(),
-                EntryDate::on_the_day(never()),
-                0,
-                0,
-                Some(0),
-                0,
-                None,
-                None
+                TradeFigures {
+                    asset_id: nowhere(),
+                    date: EntryDate::on_the_day(never()),
+                    quantity: 0,
+                    unit_price: 0,
+                    exchange_rate: Some(0),
+                    fees: 0,
+                    total_amount: None,
+                    note: None
+                }
             )),
         ),
         (
             "purchase preview",
-            said!(ctx.trade.preview_buy(&old, NOWHERE, None, trade)),
+            said!(ctx.trade.preview_buy(&old, trade())),
         ),
         (
             "sale",
             said!(ctx.trade.sell_holding(
                 &old,
-                nowhere(),
-                EntryDate::on_the_day(never()),
-                0,
-                0,
-                Some(0),
-                0,
-                None,
-                None
+                TradeFigures {
+                    asset_id: nowhere(),
+                    date: EntryDate::on_the_day(never()),
+                    quantity: 0,
+                    unit_price: 0,
+                    exchange_rate: Some(0),
+                    fees: 0,
+                    total_amount: None,
+                    note: None
+                }
             )),
         ),
-        (
-            "sale preview",
-            said!(ctx.trade.preview_sell(&old, NOWHERE, None, trade)),
-        ),
+        ("sale preview", said!(ctx.trade.preview_sell(&old, trade()))),
         (
             "opening balance",
             said!(ctx.trade.open_holding(
@@ -830,14 +844,16 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             said!(uc.correct_transaction(
                 &old,
                 &bought,
-                EntryDate::on_the_day(never()),
-                0,
-                0,
-                None,
-                Some(0),
-                0,
-                None,
-                None
+                CorrectionFields {
+                    date: EntryDate::on_the_day(never()),
+                    quantity: 0,
+                    unit_price: 0,
+                    currency: None,
+                    exchange_rate: Some(0),
+                    fees: 0,
+                    total: None,
+                    note: None
+                }
             )),
         ),
         ("removal", said!(uc.cancel_transaction(&old, "no-such-id"))),
@@ -889,12 +905,14 @@ async fn acc_061_every_write_in_an_archived_account_is_refused() {
             "edit",
             said!(service.update_classified(
                 old.clone(),
-                String::new(),
-                String::new(),
-                "nope".to_string(),
-                false,
-                None,
-                None
+                AccountEntry {
+                    name: String::new(),
+                    bank_name: String::new(),
+                    currency: "nope".to_string(),
+                    management_fees_enabled: false,
+                    country: None,
+                    wrapper: None
+                }
             )),
         ),
         // ACC-050A / PFL-031 — what would change nothing is refused too.
@@ -1062,14 +1080,16 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
     ctx.trade
         .sell_holding(
             &old,
-            received,
-            EntryDate::on_the_day(day("2019-03-01")),
-            units(10),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: received.clone(),
+                date: EntryDate::on_the_day(day("2019-03-01")),
+                quantity: units(10),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("sale");

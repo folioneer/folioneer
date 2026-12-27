@@ -2,7 +2,7 @@ use super::error::{FreeSharesError, FreeSharesTask, SplitError, SplitTask};
 use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountError, AccountService, AgentRecording, FractionOperation, FractionPart, FractionView,
-    RecordingOp, RecordingPreview, StockSplitPosition, Transaction,
+    FreeSharesEntry, RecordingOp, RecordingPreview, SplitEntry, StockSplitPosition, Transaction,
 };
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::core::logger::BACKEND;
@@ -205,12 +205,12 @@ impl SplitUseCase {
         self.account_service
             .record_with_fraction(
                 account_id,
-                FractionOperation::FreeShares {
+                FractionOperation::FreeShares(FreeSharesEntry {
                     asset_id,
                     date,
                     delivered,
                     note,
-                },
+                }),
                 fraction,
             )
             .await
@@ -219,33 +219,22 @@ impl SplitUseCase {
 
     /// AGT-063A — `record_free_shares_with_fraction` as an AI agent's, every line marked in the
     /// same write (AGT-045, AGT-049).
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "the operation's figures, its fraction and the agent's mark, as the window's path takes them"
-    )]
     pub async fn record_free_shares_with_fraction_by_agent(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: EntryDate,
-        delivered: i64,
-        note: Option<String>,
+        shares: FreeSharesEntry,
         fraction: FractionPart,
         mark: &AgentRecording,
     ) -> Result<Vec<Transaction>, FreeSharesError> {
-        self.ensure_distributing(account_id, &asset_id).await?;
-        self.ensure_sellable(account_id, &asset_id).await?;
+        self.ensure_distributing(account_id, &shares.asset_id)
+            .await?;
+        self.ensure_sellable(account_id, &shares.asset_id).await?;
         self.ensure_cash_for(account_id, "record_free_shares_with_fraction_by_agent")
             .await?;
         self.account_service
             .record_with_fraction_by_agent(
                 account_id,
-                FractionOperation::FreeShares {
-                    asset_id,
-                    date,
-                    delivered,
-                    note,
-                },
+                FractionOperation::FreeShares(shares),
                 fraction,
                 mark,
             )
@@ -268,12 +257,12 @@ impl SplitUseCase {
         self.account_service
             .preview_with_fraction(
                 account_id,
-                FractionOperation::FreeShares {
+                FractionOperation::FreeShares(FreeSharesEntry {
                     asset_id,
                     date,
                     delivered,
                     note: None,
-                },
+                }),
                 fraction,
             )
             .await
@@ -322,12 +311,12 @@ impl SplitUseCase {
         self.account_service
             .record_with_fraction(
                 account_id,
-                FractionOperation::Split {
+                FractionOperation::Split(SplitEntry {
                     asset_id,
                     date,
                     factor,
                     note,
-                },
+                }),
                 fraction,
             )
             .await
@@ -336,33 +325,21 @@ impl SplitUseCase {
 
     /// AGT-063A — `record_split_with_fraction` as an AI agent's, every line marked in the same
     /// write (AGT-045, AGT-049).
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "the operation's figures, its fraction and the agent's mark, as the window's path takes them"
-    )]
     pub async fn record_split_with_fraction_by_agent(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: EntryDate,
-        factor: i64,
-        note: Option<String>,
+        split: SplitEntry,
         fraction: FractionPart,
         mark: &AgentRecording,
     ) -> Result<Vec<Transaction>, SplitError> {
-        self.ensure_splittable(account_id, &asset_id).await?;
-        self.ensure_sellable(account_id, &asset_id).await?;
+        self.ensure_splittable(account_id, &split.asset_id).await?;
+        self.ensure_sellable(account_id, &split.asset_id).await?;
         self.ensure_cash_for(account_id, "record_split_with_fraction_by_agent")
             .await?;
         self.account_service
             .record_with_fraction_by_agent(
                 account_id,
-                FractionOperation::Split {
-                    asset_id,
-                    date,
-                    factor,
-                    note,
-                },
+                FractionOperation::Split(split),
                 fraction,
                 mark,
             )
@@ -385,12 +362,12 @@ impl SplitUseCase {
         self.account_service
             .preview_with_fraction(
                 account_id,
-                FractionOperation::Split {
+                FractionOperation::Split(SplitEntry {
                     asset_id,
                     date,
                     factor,
                     note: None,
-                },
+                }),
                 fraction,
             )
             .await

@@ -10,16 +10,16 @@ fn micro(v: i64) -> i64 {
 }
 
 fn buy(acc: &mut Account, date: &str, price: i64) {
-    acc.buy_holding(
-        ARDENT.to_string(),
-        entered(date),
-        from_surface(micro(10)),
-        micro(price),
-        RATE,
-        0,
-        None,
-        None,
-    )
+    acc.buy_holding(TradeOp {
+        asset_id: ARDENT.to_string(),
+        date: entered(date),
+        quantity: from_surface(micro(10)),
+        unit_price: micro(price),
+        exchange_rate: RATE,
+        fees: 0,
+        total_amount: None,
+        note: None,
+    })
     .expect("a purchase");
 }
 
@@ -40,16 +40,16 @@ fn stored_account(method: CostBasisMethod) -> (Account, String) {
         .expect("a deposit");
     buy(&mut acc, "2024-06-10", 20);
     let sale = acc
-        .sell_holding(
-            ARDENT.to_string(),
-            entered("2024-09-01"),
-            from_surface(micro(5)),
-            micro(30),
-            RATE,
-            0,
-            None,
-            None,
-        )
+        .sell_holding(TradeOp {
+            asset_id: ARDENT.to_string(),
+            date: entered("2024-09-01"),
+            quantity: from_surface(micro(5)),
+            unit_price: micro(30),
+            exchange_rate: RATE,
+            fees: 0,
+            total_amount: None,
+            note: None,
+        })
         .expect("a sale")
         .id
         .clone();

@@ -24,6 +24,7 @@ mod day;
 
 use day::day;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::context::account::TradeOp;
 use folioneer_lib::context::account::{PaidIn, PaymentTerms};
 use std::sync::Arc;
 
@@ -256,28 +257,32 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
     account_service
         .buy_holding(
             &main_eur,
-            alpha.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(50)),
-            micro(100),
-            micro(1),
-            micro(5),
-            None,
-            None,
+            TradeOp {
+                asset_id: alpha.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(50)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: micro(5),
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("buy alpha");
     account_service
         .buy_holding(
             &main_eur,
-            gamma.clone(),
-            EntryDate::on_the_day(day("2024-02-10")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(8)),
-            micro(200),
-            micro(1),
-            micro(4),
-            None,
-            None,
+            TradeOp {
+                asset_id: gamma.clone(),
+                date: EntryDate::on_the_day(day("2024-02-10")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(8)),
+                unit_price: micro(200),
+                exchange_rate: micro(1),
+                fees: micro(4),
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("buy gamma");
@@ -285,14 +290,16 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
     account_service
         .buy_holding(
             &main_eur,
-            beta.clone(),
-            EntryDate::on_the_day(day("2024-04-08")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(140),
-            price(0.90),
-            micro(1),
-            None,
-            None,
+            TradeOp {
+                asset_id: beta.clone(),
+                date: EntryDate::on_the_day(day("2024-04-08")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(140),
+                exchange_rate: price(0.90),
+                fees: micro(1),
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("buy beta in eur account");
@@ -332,14 +339,16 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
     account_service
         .sell_holding(
             &main_eur,
-            alpha.clone(),
-            EntryDate::on_the_day(day("2025-03-11")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(120),
-            micro(1),
-            micro(3),
-            None,
-            None,
+            TradeOp {
+                asset_id: alpha.clone(),
+                date: EntryDate::on_the_day(day("2025-03-11")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(120),
+                exchange_rate: micro(1),
+                fees: micro(3),
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("sell alpha");
@@ -372,14 +381,16 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
     account_service
         .buy_holding(
             &growth_usd,
-            beta.clone(),
-            EntryDate::on_the_day(day("2024-03-05")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(20)),
-            micro(140),
-            micro(1),
-            micro(2),
-            None,
-            None,
+            TradeOp {
+                asset_id: beta.clone(),
+                date: EntryDate::on_the_day(day("2024-03-05")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(20)),
+                unit_price: micro(140),
+                exchange_rate: micro(1),
+                fees: micro(2),
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("buy beta");
@@ -411,14 +422,16 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
     account_service
         .sell_holding(
             &growth_usd,
-            beta.clone(),
-            EntryDate::on_the_day(day("2025-08-20")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
-            micro(130),
-            micro(1),
-            micro(0),
-            None,
-            None,
+            TradeOp {
+                asset_id: beta.clone(),
+                date: EntryDate::on_the_day(day("2025-08-20")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
+                unit_price: micro(130),
+                exchange_rate: micro(1),
+                fees: micro(0),
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("sell beta");

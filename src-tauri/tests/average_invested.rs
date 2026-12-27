@@ -9,6 +9,7 @@
 mod day;
 
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::context::account::TradeOp;
 use std::sync::Arc;
 
 use day::day;
@@ -173,14 +174,16 @@ impl Ctx {
                 .account_service
                 .buy_holding(
                     account,
-                    self.ardent.clone(),
-                    EntryDate::on_the_day(day(date)),
-                    from_surface(worth),
-                    (total as i128 * EURO as i128 / worth as i128) as i64,
-                    EURO,
-                    0,
-                    Some(total),
-                    None,
+                    TradeOp {
+                        asset_id: self.ardent.clone(),
+                        date: EntryDate::on_the_day(day(date)),
+                        quantity: from_surface(worth),
+                        unit_price: (total as i128 * EURO as i128 / worth as i128) as i64,
+                        exchange_rate: EURO,
+                        fees: 0,
+                        total_amount: Some(total),
+                        note: None,
+                    },
                 )
                 .await,
         );
@@ -192,14 +195,16 @@ impl Ctx {
                 .account_service
                 .sell_holding(
                     account,
-                    self.ardent.clone(),
-                    EntryDate::on_the_day(day(date)),
-                    from_surface(worth),
-                    (total as i128 * EURO as i128 / worth as i128) as i64,
-                    EURO,
-                    0,
-                    Some(total),
-                    None,
+                    TradeOp {
+                        asset_id: self.ardent.clone(),
+                        date: EntryDate::on_the_day(day(date)),
+                        quantity: from_surface(worth),
+                        unit_price: (total as i128 * EURO as i128 / worth as i128) as i64,
+                        exchange_rate: EURO,
+                        fees: 0,
+                        total_amount: Some(total),
+                        note: None,
+                    },
                 )
                 .await,
         );

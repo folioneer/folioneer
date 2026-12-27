@@ -30,32 +30,32 @@ fn account(method: CostBasisMethod, cash: i64) -> Account {
 }
 
 fn buy(acc: &mut Account, date: &str, shares: i64, total: i64) -> String {
-    acc.buy_holding(
-        ARDENT.to_string(),
-        entered(date),
-        from_surface(micro(shares)),
-        0,
-        RATE,
-        0,
-        Some(micro(total)),
-        None,
-    )
+    acc.buy_holding(TradeOp {
+        asset_id: ARDENT.to_string(),
+        date: entered(date),
+        quantity: from_surface(micro(shares)),
+        unit_price: 0,
+        exchange_rate: RATE,
+        fees: 0,
+        total_amount: Some(micro(total)),
+        note: None,
+    })
     .expect("a purchase")
     .id
     .clone()
 }
 
 fn sell(acc: &mut Account, date: &str, shares: i64, total: i64) -> String {
-    acc.sell_holding(
-        ARDENT.to_string(),
-        entered(date),
-        from_surface(micro(shares)),
-        0,
-        RATE,
-        0,
-        Some(micro(total)),
-        None,
-    )
+    acc.sell_holding(TradeOp {
+        asset_id: ARDENT.to_string(),
+        date: entered(date),
+        quantity: from_surface(micro(shares)),
+        unit_price: 0,
+        exchange_rate: RATE,
+        fees: 0,
+        total_amount: Some(micro(total)),
+        note: None,
+    })
     .expect("a sale")
     .id
     .clone()
@@ -223,13 +223,15 @@ fn roc_030_it_is_corrected_by_its_own_correction_only() {
     let generic = acc
         .correct_transaction(
             &id,
-            entered("2026-03-02"),
-            micro(30),
-            0,
-            RATE,
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: entered("2026-03-02"),
+                quantity: micro(30),
+                unit_price: 0,
+                exchange_rate: RATE,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .map(|_| ());
     assert!(matches!(
@@ -249,13 +251,15 @@ fn roc_031_a_change_leaving_it_before_the_holding_is_refused() {
     let moved = acc
         .correct_transaction(
             &purchase,
-            entered("2026-06-01"),
-            from_surface(micro(100)),
-            0,
-            RATE,
-            0,
-            Some(micro(2_000)),
-            None,
+            CorrectionTerms {
+                date: entered("2026-06-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: 0,
+                exchange_rate: RATE,
+                fees: 0,
+                total_amount: Some(micro(2_000)),
+                note: None,
+            },
         )
         .map(|_| ());
     assert!(matches!(

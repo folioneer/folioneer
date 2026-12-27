@@ -1,6 +1,8 @@
 use super::response::holding_order;
 use super::*;
 use crate::context::account::entered;
+use crate::context::account::TradeOp;
+use crate::context::account::TransferTerms;
 use crate::context::account::{
     Account, AccountService, Holding, HoldingRepository, PeriodWindowStarts,
     SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
@@ -1926,11 +1928,13 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
             &sending.id,
             &receiving.id,
             stock.clone(),
-            entered(&iso(today - jiff::Span::new().days(10))),
-            from_surface(4_000_000),
-            from_surface(4_000_000),
-            1_000_000,
-            None,
+            TransferTerms {
+                date: entered(&iso(today - jiff::Span::new().days(10))),
+                quantity_sent: from_surface(4_000_000),
+                quantity_received: from_surface(4_000_000),
+                exchange_rate: 1_000_000,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3156,14 +3160,16 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
     account_svc
         .buy_holding(
             &account.id,
-            early.clone(),
-            entered("2024-02-01"),
-            from_surface(2_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: early.clone(),
+                date: entered("2024-02-01"),
+                quantity: from_surface(2_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3171,14 +3177,16 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
     account_svc
         .buy_holding(
             &account.id,
-            late.clone(),
-            entered("2024-08-01"),
-            from_surface(5_000_000),
-            50_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: late.clone(),
+                date: entered("2024-08-01"),
+                quantity: from_surface(5_000_000),
+                unit_price: 50_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3246,14 +3254,16 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
     account_svc
         .buy_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-02-01"),
-            from_surface(2_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-02-01"),
+                quantity: from_surface(2_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3319,14 +3329,16 @@ async fn as_of_partial_sell_before_date_preserves_vwap_and_realizes_pnl() {
     account_svc
         .buy_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-02-01"),
-            from_surface(4_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-02-01"),
+                quantity: from_surface(4_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3334,14 +3346,16 @@ async fn as_of_partial_sell_before_date_preserves_vwap_and_realizes_pnl() {
     account_svc
         .sell_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-03-01"),
-            from_surface(1_000_000),
-            150_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-03-01"),
+                quantity: from_surface(1_000_000),
+                unit_price: 150_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3385,14 +3399,16 @@ async fn as_of_foreign_holding_valued_with_fx_rate() {
     account_svc
         .buy_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-02-01"),
-            from_surface(2_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-02-01"),
+                quantity: from_surface(2_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3442,14 +3458,16 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
     account_svc
         .buy_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-02-01"),
-            from_surface(2_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-02-01"),
+                quantity: from_surface(2_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3457,14 +3475,16 @@ async fn as_of_fully_sold_before_date_is_closed_holding() {
     account_svc
         .sell_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-03-01"),
-            from_surface(2_000_000),
-            130_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-03-01"),
+                quantity: from_surface(2_000_000),
+                unit_price: 130_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3508,14 +3528,16 @@ async fn as_of_excludes_sells_after_the_date() {
     account_svc
         .buy_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-02-01"),
-            from_surface(3_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-02-01"),
+                quantity: from_surface(3_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3523,14 +3545,16 @@ async fn as_of_excludes_sells_after_the_date() {
     account_svc
         .sell_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-09-01"),
-            from_surface(1_000_000),
-            150_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-09-01"),
+                quantity: from_surface(1_000_000),
+                unit_price: 150_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3577,28 +3601,32 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
             account_svc
                 .sell_holding(
                     &account.id,
-                    sold.clone(),
-                    entered(date),
-                    from_surface(1_000_000),
-                    12_000_000,
-                    1_000_000,
-                    0,
-                    None,
-                    None,
+                    TradeOp {
+                        asset_id: sold.clone(),
+                        date: entered(date),
+                        quantity: from_surface(1_000_000),
+                        unit_price: 12_000_000,
+                        exchange_rate: 1_000_000,
+                        fees: 0,
+                        total_amount: None,
+                        note: None,
+                    },
                 )
                 .await
         } else {
             account_svc
                 .buy_holding(
                     &account.id,
-                    sold.clone(),
-                    entered(date),
-                    from_surface(1_000_000),
-                    10_000_000,
-                    1_000_000,
-                    0,
-                    None,
-                    None,
+                    TradeOp {
+                        asset_id: sold.clone(),
+                        date: entered(date),
+                        quantity: from_surface(1_000_000),
+                        unit_price: 10_000_000,
+                        exchange_rate: 1_000_000,
+                        fees: 0,
+                        total_amount: None,
+                        note: None,
+                    },
                 )
                 .await
         };
@@ -3609,14 +3637,16 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
     account_svc
         .buy_holding(
             &account.id,
-            bought.clone(),
-            entered(on),
-            from_surface(2_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: bought.clone(),
+                date: entered(on),
+                quantity: from_surface(2_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3783,14 +3813,16 @@ async fn as_of_excludes_dividends_after_the_date() {
     account_svc
         .buy_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-02-01"),
-            from_surface(2_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-02-01"),
+                quantity: from_surface(2_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -3963,14 +3995,9 @@ async fn fee_053_holding_detail_management_fees_sums_fee_value() {
     account_svc
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-01"),
-            from_surface(100_000_000), // 100 units
-            10_000_000,                // 10.00
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp { asset_id: asset.id.clone(), date: entered("2024-01-01"), quantity: from_surface(100_000_000), unit_price: // 100 units
+            10_000_000, exchange_rate: // 10.00
+            1_000_000, fees: 0, total_amount: None, note: None },
         )
         .await
         .unwrap();
@@ -4056,14 +4083,9 @@ async fn fee_073_management_fees_converts_foreign_currency_via_fxr() {
     account_svc
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-01"),
-            from_surface(100_000_000), // 100 units
-            10_000_000,                // 10.00
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp { asset_id: asset.id.clone(), date: entered("2024-01-01"), quantity: from_surface(100_000_000), unit_price: // 100 units
+            10_000_000, exchange_rate: // 10.00
+            1_000_000, fees: 0, total_amount: None, note: None },
         )
         .await
         .unwrap();
@@ -4147,14 +4169,9 @@ async fn fee_054_management_fees_is_zero_when_no_price_but_quantity_still_reduce
     account_svc
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-01"),
-            from_surface(100_000_000), // 100 units
-            10_000_000,                // 10.00
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp { asset_id: asset.id.clone(), date: entered("2024-01-01"), quantity: from_surface(100_000_000), unit_price: // 100 units
+            10_000_000, exchange_rate: // 10.00
+            1_000_000, fees: 0, total_amount: None, note: None },
         )
         .await
         .unwrap();
@@ -4236,14 +4253,9 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
     account_svc
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-01"),
-            from_surface(100_000_000), // 100 units
-            10_000_000,                // 10.00
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp { asset_id: asset.id.clone(), date: entered("2024-01-01"), quantity: from_surface(100_000_000), unit_price: // 100 units
+            10_000_000, exchange_rate: // 10.00
+            1_000_000, fees: 0, total_amount: None, note: None },
         )
         .await
         .unwrap();
@@ -4352,14 +4364,16 @@ async fn deposit_and_buy(
     account_svc
         .buy_holding(
             account_id,
-            asset_id.to_string(),
-            entered(date),
-            from_surface(quantity),
-            unit_price,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset_id.to_string(),
+                date: entered(date),
+                quantity: from_surface(quantity),
+                unit_price,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -4512,14 +4526,16 @@ async fn period_performance_sell_inside_window_reduces_denominator() {
     account_svc
         .sell_holding(
             &account.id,
-            stock.clone(),
-            entered(&iso(first_flow_day)),
-            from_surface(1_000_000),
-            110_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered(&iso(first_flow_day)),
+                quantity: from_surface(1_000_000),
+                unit_price: 110_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();

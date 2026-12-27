@@ -11,6 +11,7 @@ mod day;
 
 use day::day;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::context::account::TradeOp;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -491,14 +492,16 @@ async fn bak_s7_a_new_computer_gets_the_whole_portfolio() {
         .account_service
         .buy_holding(
             &account,
-            etf,
-            EntryDate::on_the_day(day("2026-03-03")),
-            from_surface(3_000_000),
-            42_500_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: etf,
+                date: EntryDate::on_the_day(day("2026-03-03")),
+                quantity: from_surface(3_000_000),
+                unit_price: 42_500_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("purchase");

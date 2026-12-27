@@ -1,28 +1,11 @@
 use crate::context::account::{
-    Account, AccountError, AccountService, AgentRecording, CostBasisMethod,
+    Account, AccountEntry, AccountError, AccountService, AgentRecording, CostBasisMethod,
 };
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
 use crate::shared::infrastructure::uow::TransactionManager;
 use std::result::Result as StdResult;
 use std::sync::Arc;
-
-/// AGT-068 — what an agent asks for an account: the window's form, and the account's
-/// management-fees parameter (FEE-075, #874).
-pub struct AccountAskedByAgent {
-    /// Its name.
-    pub name: String,
-    /// Its bank, empty for none.
-    pub bank_name: String,
-    /// Its currency's ISO code.
-    pub currency: String,
-    /// Its own country, when not the portfolio's (ACC-041).
-    pub country: Option<String>,
-    /// Its wrapper's identifier (ACC-043).
-    pub wrapper: Option<String>,
-    /// Whether its management-fees parameter is on (FEE-075).
-    pub management_fees_enabled: bool,
-}
 
 /// Orchestrates account creation across the account and asset bounded contexts
 /// (ACC-025). Injects `AccountService` + `AssetService` per B18 / B24 —
@@ -50,25 +33,22 @@ impl AccountCreationUseCase {
     /// CBM-011A — the account with its country and wrapper and the cost basis method chosen
     /// for it, or the one its country implies when none is (CBM-011), in the profile given or
     /// the profile in use (PFL-021).
-    // The account's own fields, one argument each as `create_classified` takes them, plus
-    // the method chosen, the profile and the holder (ACC-050).
-    #[allow(clippy::too_many_arguments)]
     pub async fn create_with_method(
         &self,
-        name: String,
-        bank_name: String,
-        currency: String,
-        management_fees_enabled: bool,
-        country: Option<String>,
-        wrapper: Option<String>,
+        entry: AccountEntry,
         method: Option<CostBasisMethod>,
         profile_id: Option<String>,
         holder: Option<String>,
     ) -> StdResult<Account, AccountError> {
         // ACC-002 / TRX-021 / ACC-041 — the account's own fields are checked before anything
         // is seeded for it: a value it refuses is answered with its own code.
-        let account = Account::new(name, bank_name, currency, management_fees_enabled)?
-            .classified(country, wrapper, None)?;
+        let account = Account::new(
+            entry.name,
+            entry.bank_name,
+            entry.currency,
+            entry.management_fees_enabled,
+        )?
+        .classified(entry.country, entry.wrapper, None)?;
         let account =
             account.with_implied_cost_basis(&self.account_service.portfolio_country().await?);
         let account = match method {
@@ -83,7 +63,7 @@ impl AccountCreationUseCase {
     /// line included (ACC-025), marked with the agent and its session (AGT-069).
     pub async fn create_by_agent(
         &self,
-        asked: AccountAskedByAgent,
+        asked: AccountEntry,
         mark: AgentRecording,
     ) -> StdResult<Account, AccountError> {
         let account = Account::new(
@@ -195,12 +175,14 @@ mod tests {
 
         let refused = uc
             .create_with_method(
-                "Brokerage".to_string(),
-                String::new(),
-                "EURO".to_string(),
-                false,
-                None,
-                None,
+                AccountEntry {
+                    name: "Brokerage".to_string(),
+                    bank_name: String::new(),
+                    currency: "EURO".to_string(),
+                    management_fees_enabled: false,
+                    country: None,
+                    wrapper: None,
+                },
                 None,
                 None,
                 None,
@@ -236,12 +218,14 @@ mod tests {
 
         let failed = uc
             .create_with_method(
-                "Brokerage".to_string(),
-                String::new(),
-                "EUR".to_string(),
-                false,
-                None,
-                None,
+                AccountEntry {
+                    name: "Brokerage".to_string(),
+                    bank_name: String::new(),
+                    currency: "EUR".to_string(),
+                    management_fees_enabled: false,
+                    country: None,
+                    wrapper: None,
+                },
                 None,
                 None,
                 None,
@@ -271,12 +255,14 @@ mod tests {
             .await
             .expect("drop trigger");
         uc.create_with_method(
-            "Brokerage".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "Brokerage".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -294,12 +280,14 @@ mod tests {
 
         let account = uc
             .create_with_method(
-                "Brokerage".to_string(),
-                String::new(),
-                "EUR".to_string(),
-                false,
-                None,
-                None,
+                AccountEntry {
+                    name: "Brokerage".to_string(),
+                    bank_name: String::new(),
+                    currency: "EUR".to_string(),
+                    management_fees_enabled: false,
+                    country: None,
+                    wrapper: None,
+                },
                 None,
                 None,
                 None,
@@ -335,12 +323,14 @@ mod tests {
         let uc = make_uc(&pool);
         let disabled = uc
             .create_with_method(
-                "Plain".to_string(),
-                String::new(),
-                "EUR".to_string(),
-                false,
-                None,
-                None,
+                AccountEntry {
+                    name: "Plain".to_string(),
+                    bank_name: String::new(),
+                    currency: "EUR".to_string(),
+                    management_fees_enabled: false,
+                    country: None,
+                    wrapper: None,
+                },
                 None,
                 None,
                 None,
@@ -350,12 +340,14 @@ mod tests {
         assert!(!disabled.management_fees_enabled);
         let enabled = uc
             .create_with_method(
-                "Funds".to_string(),
-                String::new(),
-                "EUR".to_string(),
-                true,
-                None,
-                None,
+                AccountEntry {
+                    name: "Funds".to_string(),
+                    bank_name: String::new(),
+                    currency: "EUR".to_string(),
+                    management_fees_enabled: true,
+                    country: None,
+                    wrapper: None,
+                },
                 None,
                 None,
                 None,
@@ -373,12 +365,14 @@ mod tests {
         let uc = make_uc(&pool);
 
         uc.create_with_method(
-            "A".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "A".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -386,12 +380,14 @@ mod tests {
         .await
         .unwrap();
         uc.create_with_method(
-            "B".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "B".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,

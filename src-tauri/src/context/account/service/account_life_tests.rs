@@ -1,6 +1,7 @@
 use super::super::tests::{
     enable_management_fees, make_pool, memory_unit, setup_service, SimulatedSaveError,
 };
+use crate::context::account::AccountEntry;
 use crate::context::account::{
     Account, AccountError, AccountService, CostBasisMethod, MockAccountRepository,
     MockHoldingRepository, MockTransactionRepository, PortfolioCountrySource,
@@ -54,14 +55,14 @@ async fn cbm_014_the_implied_method_reads_france_when_the_country_cannot_be_read
 async fn acc_044_an_account_keeps_its_country_and_wrapper() {
     let svc = setup_service().await;
     let created = svc
-        .create_classified(
-            "PEA".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            Some("fr_pea".to_string()),
-        )
+        .create_classified(AccountEntry {
+            name: "PEA".to_string(),
+            bank_name: String::new(),
+            currency: "EUR".to_string(),
+            management_fees_enabled: false,
+            country: None,
+            wrapper: Some("fr_pea".to_string()),
+        })
         .await
         .unwrap();
     let read = svc.get_by_id(&created.id).await.unwrap().unwrap();
@@ -76,12 +77,14 @@ async fn acc_044_an_account_keeps_its_country_and_wrapper() {
     let moved = svc
         .update_classified(
             created.id.clone(),
-            "Depot".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            true,
-            Some("DE".to_string()),
-            Some("de_depot".to_string()),
+            AccountEntry {
+                name: "Depot".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: true,
+                country: Some("DE".to_string()),
+                wrapper: Some("de_depot".to_string()),
+            },
         )
         .await
         .unwrap();
@@ -98,14 +101,14 @@ async fn acc_044_an_account_keeps_its_country_and_wrapper() {
 async fn acc_043_any_account_takes_a_known_wrapper_and_an_unknown_one_is_refused() {
     let svc = setup_service().await;
     let create = |name: &str, country: Option<&str>, wrapper: Option<&str>| {
-        svc.create_classified(
-            name.to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            country.map(str::to_string),
-            wrapper.map(str::to_string),
-        )
+        svc.create_classified(AccountEntry {
+            name: name.to_string(),
+            bank_name: String::new(),
+            currency: "EUR".to_string(),
+            management_fees_enabled: false,
+            country: country.map(str::to_string),
+            wrapper: wrapper.map(str::to_string),
+        })
     };
     assert!(matches!(
         create("A", Some("fra"), None).await,
@@ -129,14 +132,14 @@ async fn acc_043_any_account_takes_a_known_wrapper_and_an_unknown_one_is_refused
 async fn acc_043_an_edit_keeps_a_wrapper_the_lists_do_not_know() {
     let svc = setup_service().await;
     let created = svc
-        .create_classified(
-            "Plan".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            Some("ES".to_string()),
-            None,
-        )
+        .create_classified(AccountEntry {
+            name: "Plan".to_string(),
+            bank_name: String::new(),
+            currency: "EUR".to_string(),
+            management_fees_enabled: false,
+            country: Some("ES".to_string()),
+            wrapper: None,
+        })
         .await
         .unwrap();
     svc.account_repo
@@ -151,12 +154,14 @@ async fn acc_043_an_edit_keeps_a_wrapper_the_lists_do_not_know() {
     let renamed = svc
         .update_classified(
             created.id.clone(),
-            "Plan pensiones".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            Some("DE".to_string()),
-            Some("es_plan".to_string()),
+            AccountEntry {
+                name: "Plan pensiones".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: Some("DE".to_string()),
+                wrapper: Some("es_plan".to_string()),
+            },
         )
         .await
         .unwrap();
@@ -168,12 +173,14 @@ async fn acc_043_an_edit_keeps_a_wrapper_the_lists_do_not_know() {
     assert!(matches!(
         svc.update_classified(
             created.id.clone(),
-            "Plan pensiones".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            Some("it_pir".to_string()),
+            AccountEntry {
+                name: "Plan pensiones".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: Some("it_pir".to_string())
+            }
         )
         .await,
         Err(AccountError::WrapperNotAvailable { .. })
@@ -186,26 +193,28 @@ async fn acc_043_an_edit_keeps_a_wrapper_the_lists_do_not_know() {
 async fn acc_002a_an_update_refuses_another_currency() {
     let svc = setup_service().await;
     let created = svc
-        .create_classified(
-            "Courant".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            None,
-        )
+        .create_classified(AccountEntry {
+            name: "Courant".to_string(),
+            bank_name: String::new(),
+            currency: "EUR".to_string(),
+            management_fees_enabled: false,
+            country: None,
+            wrapper: None,
+        })
         .await
         .unwrap();
 
     let changed = svc
         .update_classified(
             created.id.clone(),
-            "Courant".to_string(),
-            String::new(),
-            "USD".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "Courant".to_string(),
+                bank_name: String::new(),
+                currency: "USD".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
         )
         .await;
 

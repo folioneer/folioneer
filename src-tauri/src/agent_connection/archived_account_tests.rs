@@ -2,6 +2,7 @@
 //! (ACC-061), and the owner asked to archive or unarchive it (AGT-110, AGT-111).
 
 use crate::context::account::entered;
+use crate::context::account::TransferTerms;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -550,11 +551,13 @@ async fn agt_087_a_cost_moved_in_an_archived_account_is_refused_before_asking() 
             &a2,
             &old,
             purchase.asset_id.clone(),
-            entered("2019-03-01"),
-            four,
-            four,
-            EURO,
-            None,
+            TransferTerms {
+                date: entered("2019-03-01"),
+                quantity_sent: four,
+                quantity_received: four,
+                exchange_rate: EURO,
+                note: None,
+            },
         )
         .await
         .expect("transfer");
@@ -707,11 +710,13 @@ async fn agt_s40_a_removal_that_would_change_an_archived_account_is_refused_unas
             &a2,
             &old,
             first.asset_id.clone(),
-            entered("2019-03-01"),
-            four,
-            four,
-            EURO,
-            None,
+            TransferTerms {
+                date: entered("2019-03-01"),
+                quantity_sent: four,
+                quantity_received: four,
+                exchange_rate: EURO,
+                note: None,
+            },
         )
         .await
         .expect("transfer");

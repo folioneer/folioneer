@@ -18,6 +18,6 @@ pub use headless_api::{
     preview_named_trade, record_named_trade, Target, Trade, TradeAmount, TradeAsked,
 };
 pub use orchestrator::{
-    DraftKind, OpeningBalanceDraft, OpeningBalancePreview, TradeUseCase, TransactionDraft,
-    TransactionPreview,
+    DraftKind, OpeningBalanceDraft, OpeningBalancePreview, TradeFigures, TradeUseCase,
+    TransactionDraft, TransactionPreview,
 };

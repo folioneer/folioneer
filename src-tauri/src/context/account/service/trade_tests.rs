@@ -2,6 +2,7 @@ use super::super::tests::{
     make_pool, micro, seed_cash_for_account, setup, setup_service, SimulatedSaveError,
 };
 use crate::context::account::domain::entered;
+use crate::context::account::TradeOp;
 use crate::context::account::{
     Account, AccountError, AccountService, MockAccountRepository, MockHoldingRepository,
     MockTransactionRepository,
@@ -21,14 +22,16 @@ async fn test_buy_holding_persists_transaction_and_holding() {
     let tx = svc
         .buy_holding(
             &account.id,
-            asset_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(2)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(2)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -58,28 +61,32 @@ async fn test_sell_holding_rejects_oversell() {
     seed_cash_for_account(&pool, &svc, &account.id, "EUR").await;
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(1)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(1)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     let err = svc
         .sell_holding(
             &account.id,
-            asset_id,
-            entered("2024-06-01"),
-            from_surface(micro(2)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id,
+                date: entered("2024-06-01"),
+                quantity: from_surface(micro(2)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap_err();
@@ -101,27 +108,31 @@ async fn test_full_sell_retains_holding_at_zero_with_last_vwap() {
     seed_cash_for_account(&pool, &svc, &account.id, "EUR").await;
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(2)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(2)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     svc.sell_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-06-01"),
-        from_surface(micro(2)),
-        micro(120),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-06-01"),
+            quantity: from_surface(micro(2)),
+            unit_price: micro(120),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -164,14 +175,16 @@ async fn test_buy_holding_returns_error_when_save_fails() {
     let result = svc
         .buy_holding(
             "any-account-id",
-            "asset-1".to_string(),
-            entered("2024-01-01"),
-            from_surface(micro(1)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: "asset-1".to_string(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await;
 
@@ -441,14 +454,16 @@ async fn test_open_holding_participates_in_vwap_alongside_purchase() {
     // Purchase: 2 units @ 100 → total = 200
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-02-01"),
-        from_surface(micro(2)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-02-01"),
+            quantity: from_surface(micro(2)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();

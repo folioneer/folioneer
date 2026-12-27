@@ -3,8 +3,8 @@
 
 use super::domain::date_entered;
 use super::domain::{
-    all_wrappers, countries_by_code, country_offers, generic_wrapper_ids, Account, CostBasisMethod,
-    HoldingNote, ThresholdDirection, Wrapper,
+    all_wrappers, countries_by_code, country_offers, generic_wrapper_ids, Account, AccountEntry,
+    CostBasisMethod, HoldingNote, ThresholdDirection, Wrapper,
 };
 use crate::context::account::{
     AccountError, AccountJournal, HoldingLots, HoldingSnapshotView, ImpliedCostBasis,
@@ -89,12 +89,14 @@ pub async fn update_account(
         .account_service
         .update_classified(
             dto.id,
-            dto.name,
-            dto.bank_name,
-            dto.currency,
-            dto.management_fees_enabled,
-            dto.country,
-            dto.wrapper,
+            AccountEntry {
+                name: dto.name,
+                bank_name: dto.bank_name,
+                currency: dto.currency,
+                management_fees_enabled: dto.management_fees_enabled,
+                country: dto.country,
+                wrapper: dto.wrapper,
+            },
         )
         .await
 }

@@ -29,6 +29,68 @@ impl FractionPart {
             .checked_add(self.quantity)
             .ok_or(AccountError::QuantityOutOfRange)
     }
+
+    /// The Fraction of the operation in `operation_group_id`, of `asset_id`, paid on
+    /// `paid_on`: it carries no note (FRA-024).
+    pub(crate) fn sold_on(
+        &self,
+        asset_id: String,
+        paid_on: EntryDate,
+        operation_group_id: &str,
+    ) -> FractionSale {
+        FractionSale {
+            asset_id,
+            date: paid_on,
+            quantity: self.quantity,
+            cash: self.cash,
+            operation_group_id: Some(operation_group_id.to_string()),
+            note: None,
+        }
+    }
+}
+
+/// FRA-010 / FRA-012 — a Fraction as the account places it: in an operation group, or in none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FractionSale {
+    /// The asset whose fraction was sold.
+    pub asset_id: String,
+    /// The day it was paid.
+    pub date: EntryDate,
+    /// The fraction sold, below one share (quantity units).
+    pub quantity: i64,
+    /// The cash credited, in the account's currency (micro-units).
+    pub cash: i64,
+    /// The operation group it joins, if any (FRA-012).
+    pub operation_group_id: Option<String>,
+    /// Optional note.
+    pub note: Option<String>,
+}
+
+/// FRA-024 — a split recorded with its Fraction (SPL-010): its factor gives the whole
+/// entitlement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SplitEntry {
+    /// The split asset.
+    pub asset_id: String,
+    /// The date.
+    pub date: EntryDate,
+    /// The factor (micro-units).
+    pub factor: i64,
+    /// The note.
+    pub note: Option<String>,
+}
+
+/// FRA-024 — free shares recorded with their Fraction, as delivered (FSD-021, FRA-024A).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FreeSharesEntry {
+    /// The distributing asset.
+    pub asset_id: String,
+    /// The date.
+    pub date: EntryDate,
+    /// The shares delivered, the fraction left out.
+    pub delivered: i64,
+    /// The note.
+    pub note: Option<String>,
 }
 
 /// FRA-025 / FRA-025A — a Fraction as recording it, with its operation or alone, would make it.
@@ -71,6 +133,20 @@ pub struct FractionEntry {
     pub operation_id: Option<String>,
     /// Optional note.
     pub note: Option<String>,
+}
+
+impl FractionEntry {
+    /// The Fraction as the account places it, in `operation_group_id`'s group or in none.
+    pub(crate) fn sold_in(self, operation_group_id: Option<String>) -> FractionSale {
+        FractionSale {
+            asset_id: self.asset_id,
+            date: self.date,
+            quantity: self.quantity,
+            cash: self.cash,
+            operation_group_id,
+            note: self.note,
+        }
+    }
 }
 
 #[cfg(test)]

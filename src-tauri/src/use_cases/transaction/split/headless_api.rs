@@ -6,7 +6,8 @@ use jiff::civil::Date;
 use super::error::{FreeSharesError, FreeSharesTask, SplitError, SplitTask};
 use super::orchestrator::SplitUseCase;
 use crate::context::account::{
-    AccountError, AgentRecording, FractionPart, FractionView, Transaction,
+    AccountError, AgentRecording, FractionPart, FractionView, FreeSharesEntry, SplitEntry,
+    Transaction,
 };
 use crate::use_cases::shared::by_name::{ByName, HoldingAsked};
 use crate::use_cases::transaction::shared::{
@@ -191,10 +192,12 @@ pub async fn record_named_split_with_fraction(
             let factor = split.factor()?;
             uc.record_split_with_fraction_by_agent(
                 &account.id,
-                found.asset_id,
-                account.date,
-                factor,
-                split.note,
+                SplitEntry {
+                    asset_id: found.asset_id,
+                    date: account.date,
+                    factor,
+                    note: split.note,
+                },
                 fraction,
                 mark,
             )
@@ -207,10 +210,12 @@ pub async fn record_named_split_with_fraction(
         SplitAsked::FreeShares(shares) => uc
             .record_free_shares_with_fraction_by_agent(
                 &account.id,
-                found.asset_id,
-                account.date,
-                shares.quantity,
-                shares.note,
+                FreeSharesEntry {
+                    asset_id: found.asset_id,
+                    date: account.date,
+                    delivered: shares.quantity,
+                    note: shares.note,
+                },
                 fraction,
                 mark,
             )

@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::entered;
+use crate::context::account::TradeOp;
 use crate::context::account::{Account, AccountService};
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
@@ -157,14 +158,16 @@ async fn fee_033_create_fee_schedule_removes_no_shares() {
     // Establish a holding of 100 units.
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        entered("2024-01-01"),
-        from_surface(micro(100)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(100)),
+            unit_price: micro(50),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();

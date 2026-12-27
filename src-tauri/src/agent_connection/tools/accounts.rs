@@ -14,10 +14,10 @@ use crate::agent_connection::sessions::Granted;
 use crate::agent_connection::under_way::spawn_until_recorded;
 use crate::context::account::{
     accounts_by_name, country_of_the_portfolio, ensure_account_archivable, latest_transaction_date,
-    Account, AccountError, AgentRecording, CostBasisMethod,
+    Account, AccountEntry, AccountError, AgentRecording, CostBasisMethod,
 };
 use crate::core::BACKEND;
-use crate::use_cases::portfolio::account_creation::{create_account_by_agent, AccountAskedByAgent};
+use crate::use_cases::portfolio::account_creation::create_account_by_agent;
 use crate::use_cases::shared::name_lookup::find_account_by_name;
 use crate::use_cases::transaction::shared::{refusal_from_account, refusal_from_lookup};
 
@@ -118,7 +118,7 @@ impl AgentTools {
         let created = spawn_until_recorded(async move {
             create_account_by_agent(
                     &creation,
-                    AccountAskedByAgent {
+                    AccountEntry {
                         name,
                         bank_name: bank_name.unwrap_or_default(),
                         currency,

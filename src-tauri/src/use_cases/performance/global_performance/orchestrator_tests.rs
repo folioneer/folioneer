@@ -1,5 +1,7 @@
 use super::*;
 use crate::context::account::entered;
+use crate::context::account::TradeOp;
+use crate::context::account::TransferTerms;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -142,14 +144,16 @@ async fn trf_028_a_transfer_between_currencies_is_no_portfolio_flow() {
     account_svc
         .buy_holding(
             &sending.id,
-            stock.clone(),
-            entered("2024-02-10"),
-            from_surface(10_000_000),
-            50_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-02-10"),
+                quantity: from_surface(10_000_000),
+                unit_price: 50_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -158,11 +162,13 @@ async fn trf_028_a_transfer_between_currencies_is_no_portfolio_flow() {
             &sending.id,
             &receiving.id,
             stock.clone(),
-            entered("2024-07-01"),
-            from_surface(4_000_000),
-            from_surface(4_000_000),
-            1_250_000,
-            None,
+            TransferTerms {
+                date: entered("2024-07-01"),
+                quantity_sent: from_surface(4_000_000),
+                quantity_received: from_surface(4_000_000),
+                exchange_rate: 1_250_000,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -444,14 +450,16 @@ async fn account_scoped_read_matches_account_performance() {
     account_svc
         .buy_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-03-01"),
-            from_surface(10_000_000),
-            1_000_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-03-01"),
+                quantity: from_surface(10_000_000),
+                unit_price: 1_000_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -511,14 +519,16 @@ async fn account_and_asset_scoped_read_matches_account_performance() {
     account_svc
         .buy_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-03-01"),
-            from_surface(10_000_000),
-            1_000_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-03-01"),
+                quantity: from_surface(10_000_000),
+                unit_price: 1_000_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -569,14 +579,16 @@ async fn cross_account_asset_scope_has_no_figure_for_a_window_not_held_at_its_st
         account_svc
             .buy_holding(
                 &account.id,
-                stock.clone(),
-                entered(date),
-                from_surface(10_000_000),
-                100_000_000,
-                1_000_000,
-                0,
-                None,
-                None,
+                TradeOp {
+                    asset_id: stock.clone(),
+                    date: entered(date),
+                    quantity: from_surface(10_000_000),
+                    unit_price: 100_000_000,
+                    exchange_rate: 1_000_000,
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .unwrap();
@@ -637,14 +649,16 @@ async fn asset_scope_sums_positions_across_accounts() {
         account_svc
             .buy_holding(
                 account_id,
-                stock.clone(),
-                entered("2024-03-01"),
-                from_surface(10_000_000),
-                100_000_000,
-                1_000_000,
-                0,
-                None,
-                None,
+                TradeOp {
+                    asset_id: stock.clone(),
+                    date: entered("2024-03-01"),
+                    quantity: from_surface(10_000_000),
+                    unit_price: 100_000_000,
+                    exchange_rate: 1_000_000,
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .unwrap();
@@ -900,14 +914,16 @@ async fn foreign_free_shares_are_a_gain_in_the_reference_currency() {
     account_svc
         .buy_holding(
             &account.id,
-            stock.clone(),
-            entered("2024-03-15"),
-            from_surface(10_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.clone(),
+                date: entered("2024-03-15"),
+                quantity: from_surface(10_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();

@@ -111,32 +111,32 @@ fn funded_account() -> Account {
 }
 
 fn buy(acc: &mut Account, asset: &str, date: &str, quantity: i64, price: i64) -> String {
-    acc.buy_holding(
-        asset.to_string(),
-        entered(date),
-        from_surface(micro(quantity)),
-        micro(price),
-        micro(1),
-        0,
-        None,
-        None,
-    )
+    acc.buy_holding(TradeOp {
+        asset_id: asset.to_string(),
+        date: entered(date),
+        quantity: from_surface(micro(quantity)),
+        unit_price: micro(price),
+        exchange_rate: micro(1),
+        fees: 0,
+        total_amount: None,
+        note: None,
+    })
     .unwrap()
     .id
     .clone()
 }
 
 fn sell(acc: &mut Account, asset: &str, date: &str, quantity: i64, price: i64) -> String {
-    acc.sell_holding(
-        asset.to_string(),
-        entered(date),
-        from_surface(micro(quantity)),
-        micro(price),
-        micro(1),
-        0,
-        None,
-        None,
-    )
+    acc.sell_holding(TradeOp {
+        asset_id: asset.to_string(),
+        date: entered(date),
+        quantity: from_surface(micro(quantity)),
+        unit_price: micro(price),
+        exchange_rate: micro(1),
+        fees: 0,
+        total_amount: None,
+        note: None,
+    })
     .unwrap()
     .id
     .clone()
@@ -204,13 +204,15 @@ fn correcting_a_purchase_recalculates_its_own_asset_only() {
 
     acc.correct_transaction(
         &first,
-        entered("2024-01-01"),
-        from_surface(micro(10)),
-        micro(60),
-        micro(1),
-        0,
-        None,
-        None,
+        CorrectionTerms {
+            date: entered("2024-01-01"),
+            quantity: from_surface(micro(10)),
+            unit_price: micro(60),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .unwrap();
 
@@ -246,13 +248,15 @@ fn a_correction_the_cash_refuses_restores_every_transaction() {
     let refused = acc
         .correct_transaction(
             &first,
-            entered("2024-01-01"),
-            from_surface(micro(10)),
-            micro(1_000_000),
-            micro(1),
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(1_000_000),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .unwrap_err();
 
@@ -284,13 +288,15 @@ fn a_correction_a_later_sale_refuses_restores_every_transaction() {
     let refused = acc
         .correct_transaction(
             &purchase,
-            entered("2024-01-01"),
-            from_surface(micro(5)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(5)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .unwrap_err();
 
@@ -419,13 +425,15 @@ fn the_as_of_read_and_the_replay_agree_on_the_same_ledger() {
             .find(|t| t.asset_id == A && t.transaction_type == TransactionType::Sell)
             .map(|t| t.id.clone())
             .unwrap(),
-        entered("2024-01-03"),
-        from_surface(micro(6)),
-        micro(155),
-        micro(1),
-        micro(2),
-        None,
-        None,
+        CorrectionTerms {
+            date: entered("2024-01-03"),
+            quantity: from_surface(micro(6)),
+            unit_price: micro(155),
+            exchange_rate: micro(1),
+            fees: micro(2),
+            total_amount: None,
+            note: None,
+        },
     )
     .unwrap();
 

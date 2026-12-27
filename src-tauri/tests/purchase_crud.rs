@@ -9,7 +9,9 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::AccountEntry;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 mod common;
 
 use common::micro;
@@ -87,7 +89,14 @@ async fn asset(ctx: &Ctx, currency: &str) -> String {
 async fn dollar_account(ctx: &Ctx, name: &str) -> String {
     let account = ctx
         .accounts
-        .create_classified(name.into(), String::new(), "USD".into(), false, None, None)
+        .create_classified(AccountEntry {
+            name: name.into(),
+            bank_name: String::new(),
+            currency: "USD".into(),
+            management_fees_enabled: false,
+            country: None,
+            wrapper: None,
+        })
         .await
         .expect("account");
     ctx.cash
@@ -113,14 +122,16 @@ async fn buy(
     ctx.trade
         .buy_holding(
             account,
-            asset.into(),
-            EntryDate::on_the_day(day("2024-02-01")),
-            from_surface(micro(10)),
-            if total.is_some() { 0 } else { micro(50) },
-            Some(rate),
-            0,
-            total,
-            None,
+            TradeFigures {
+                asset_id: asset.into(),
+                date: EntryDate::on_the_day(day("2024-02-01")),
+                quantity: from_surface(micro(10)),
+                unit_price: if total.is_some() { 0 } else { micro(50) },
+                exchange_rate: Some(rate),
+                fees: 0,
+                total_amount: total,
+                note: None,
+            },
         )
         .await
 }

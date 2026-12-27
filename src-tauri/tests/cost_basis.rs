@@ -9,6 +9,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::AccountEntry;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CostBasisMethod, SqliteAccountRepository,
@@ -25,6 +26,7 @@ use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::split::SplitUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::transfer::{TransferFigures, TransferUseCase};
 use std::sync::Arc;
@@ -112,14 +114,14 @@ async fn asset(ctx: &Ctx) -> String {
 async fn account(ctx: &Ctx, name: &str, country: Option<&str>, wrapper: Option<&str>) -> String {
     let account = ctx
         .accounts
-        .create_classified(
-            name.into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            country.map(str::to_string),
-            wrapper.map(str::to_string),
-        )
+        .create_classified(AccountEntry {
+            name: name.into(),
+            bank_name: String::new(),
+            currency: "EUR".into(),
+            management_fees_enabled: false,
+            country: country.map(str::to_string),
+            wrapper: wrapper.map(str::to_string),
+        })
         .await
         .expect("account");
     ctx.cash
@@ -138,14 +140,16 @@ async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, u
     ctx.trade
         .buy_holding(
             account,
-            asset.into(),
-            EntryDate::on_the_day(day(date)),
-            units(quantity),
-            micro(unit_price),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.into(),
+                date: EntryDate::on_the_day(day(date)),
+                quantity: units(quantity),
+                unit_price: micro(unit_price),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("purchase");
@@ -162,14 +166,16 @@ async fn sell(
     ctx.trade
         .sell_holding(
             account,
-            asset.into(),
-            EntryDate::on_the_day(day(date)),
-            units(quantity),
-            micro(unit_price),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.into(),
+                date: EntryDate::on_the_day(day(date)),
+                quantity: units(quantity),
+                unit_price: micro(unit_price),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("sale")
@@ -430,14 +436,14 @@ async fn cbm_024_converted_lots_and_one_lot_from_the_weighted_average() {
     let average = account(&ctx, "Compte", Some("FR"), None).await;
     let dollars = ctx
         .accounts
-        .create_classified(
-            "Depot US".into(),
-            String::new(),
-            "USD".into(),
-            false,
-            Some("DE".into()),
-            None,
-        )
+        .create_classified(AccountEntry {
+            name: "Depot US".into(),
+            bank_name: String::new(),
+            currency: "USD".into(),
+            management_fees_enabled: false,
+            country: Some("DE".into()),
+            wrapper: None,
+        })
         .await
         .expect("account")
         .id;
@@ -606,12 +612,14 @@ async fn cbm_030_an_account_update_keeps_its_method() {
     ctx.accounts
         .update_classified(
             id.clone(),
-            "Depot renamed".into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            Some("DE".into()),
-            None,
+            AccountEntry {
+                name: "Depot renamed".into(),
+                bank_name: String::new(),
+                currency: "EUR".into(),
+                management_fees_enabled: false,
+                country: Some("DE".into()),
+                wrapper: None,
+            },
         )
         .await
         .expect("updated");
@@ -686,12 +694,14 @@ async fn cbm_011a_a_chosen_method_is_kept() {
     );
     let chosen = creation
         .create_with_method(
-            "Depot".into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            Some("DE".into()),
-            None,
+            AccountEntry {
+                name: "Depot".into(),
+                bank_name: String::new(),
+                currency: "EUR".into(),
+                management_fees_enabled: false,
+                country: Some("DE".into()),
+                wrapper: None,
+            },
             Some(CostBasisMethod::WeightedAverage),
             None,
             None,
@@ -704,12 +714,14 @@ async fn cbm_011a_a_chosen_method_is_kept() {
     );
     let implied = creation
         .create_with_method(
-            "Depot 2".into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            Some("DE".into()),
-            None,
+            AccountEntry {
+                name: "Depot 2".into(),
+                bank_name: String::new(),
+                currency: "EUR".into(),
+                management_fees_enabled: false,
+                country: Some("DE".into()),
+                wrapper: None,
+            },
             None,
             None,
             None,

@@ -1,6 +1,8 @@
 mod account;
 /// The transactions of an account's cash line (CSH, TRF-070).
 mod cash_transaction;
+/// What an account is given when it is created and when it is edited.
+mod classified;
 #[cfg(test)]
 mod classified_tests;
 mod cost_basis;
@@ -20,6 +22,8 @@ mod replay_order;
 mod return_of_capital;
 mod share_exchange;
 mod split_mark;
+/// What a purchase, a sale and a correction are given.
+mod trade;
 mod transaction;
 mod transaction_date;
 /// The type of a transaction, and why a write-off's quantity left.
@@ -31,6 +35,7 @@ mod wrapper;
 
 pub use account::AccountChange;
 pub use account::*;
+pub use classified::AccountEntry;
 pub use cost_basis::CarriedLot;
 pub use country::{rules_of, CostBasisMethod, CountryRules, COUNTRY_RULES};
 pub use fraction::*;
@@ -46,6 +51,7 @@ pub use recording::*;
 pub use return_of_capital::{LoweredLot, ReturnOfCapitalFigures};
 pub use share_exchange::*;
 pub use split_mark::*;
+pub use trade::{CorrectionTerms, TradeOp};
 pub use transaction::*;
 pub use transaction_date::{date_entered, EntryDate};
 #[cfg(test)]

@@ -10,7 +10,9 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::CorrectionTerms;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::context::account::TransferTerms;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CashTransferFigures, RecordingOp, RecordingStep,
     SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository, TradeOp,
@@ -39,6 +41,7 @@ use folioneer_lib::use_cases::files::csv_import::{
 };
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::io::Write;
 use std::sync::Arc;
@@ -438,11 +441,13 @@ async fn acme_gone_to_an_archived_account(ctx: &Ctx) -> String {
             &account_id,
             &old,
             acme.clone(),
-            EntryDate::on_the_day(day("2024-06-01")),
-            units,
-            units,
-            micro(1),
-            None,
+            TransferTerms {
+                date: EntryDate::on_the_day(day("2024-06-01")),
+                quantity_sent: units,
+                quantity_received: units,
+                exchange_rate: micro(1),
+                note: None,
+            },
         )
         .await
         .expect("transfer");
@@ -746,14 +751,16 @@ async fn imp_036_a_row_already_recorded_is_shown_so() {
     ctx.trade
         .buy_holding(
             &account_id,
-            acme,
-            EntryDate::on_the_day(day("2024-01-03")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            12_500_000,
-            Some(micro(1)),
-            2_330_000,
-            None,
-            None,
+            TradeFigures {
+                asset_id: acme.clone(),
+                date: EntryDate::on_the_day(day("2024-01-03")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: 12_500_000,
+                exchange_rate: Some(micro(1)),
+                fees: 2_330_000,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("buy");
@@ -1257,14 +1264,16 @@ async fn imp_035_a_dividend_counts_what_was_held_on_its_date() {
         ctx.trade
             .buy_holding(
                 &account_id,
-                asset_id,
-                EntryDate::on_the_day(day(&date)),
-                quantity,
-                price,
-                Some(micro(1)),
-                0,
-                None,
-                None,
+                TradeFigures {
+                    asset_id: asset_id.clone(),
+                    date: EntryDate::on_the_day(day(&date)),
+                    quantity,
+                    unit_price: price,
+                    exchange_rate: Some(micro(1)),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("buy");
@@ -1273,14 +1282,16 @@ async fn imp_035_a_dividend_counts_what_was_held_on_its_date() {
     ctx.trade
         .sell_holding(
             &account_id,
-            asset_id,
-            EntryDate::on_the_day(day(&date)),
-            quantity,
-            price,
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset_id.clone(),
+                date: EntryDate::on_the_day(day(&date)),
+                quantity,
+                unit_price: price,
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("sell");
@@ -2619,17 +2630,8 @@ async fn imp_051a_a_corrected_added_deposit_stays_added() {
         .cloned()
         .expect("added deposit");
     ctx.account_service
-        .correct_transaction(
-            &account_id,
-            &added.id,
-            EntryDate::on_the_day(added.date),
-            micro(800), // a deposit's amount travels as its quantity
-            added.unit_price,
-            added.exchange_rate,
-            0,
-            None,
-            Some("topped up".to_string()),
-        )
+        .correct_transaction(&account_id, &added.id, CorrectionTerms { date: EntryDate::on_the_day(added.date), quantity: micro(800), unit_price: // a deposit's amount travels as its quantity
+            added.unit_price, exchange_rate: added.exchange_rate, fees: 0, total_amount: None, note: Some("topped up".to_string()) })
         .await
         .expect("corrected");
     let corrected = transactions(&ctx, &account_id)

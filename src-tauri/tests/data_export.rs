@@ -9,6 +9,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::AccountEntry;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountService, AmountPaid, FractionEntry, SqliteAccountRepository, SqliteHoldingRepository,
@@ -36,6 +37,7 @@ use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::fraction::FractionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::split::SplitUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::write_off::WriteOffUseCase;
 use std::path::Path;
@@ -159,14 +161,16 @@ async fn buy(
     p.trade
         .buy_holding(
             account,
-            asset.to_string(),
-            EntryDate::on_the_day(day(date)),
-            from_surface(micro(quantity)),
-            micro(price),
-            Some(micro(1)),
-            fees,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.to_string(),
+                date: EntryDate::on_the_day(day(date)),
+                quantity: from_surface(micro(quantity)),
+                unit_price: micro(price),
+                exchange_rate: Some(micro(1)),
+                fees,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("buy");
@@ -193,14 +197,16 @@ async fn source() -> (Portfolio, String, String, String) {
     buy(&p, &pea, &beta, "2024-02-15", 5, 50, 0).await;
     r.sell_holding(
         &pea,
-        acme.clone(),
-        EntryDate::on_the_day(day("2024-03-01")),
-        from_surface(micro(4)),
-        micro(120),
-        Some(micro(1)),
-        1_000_000,
-        None,
-        None,
+        TradeFigures {
+            asset_id: acme.clone(),
+            date: EntryDate::on_the_day(day("2024-03-01")),
+            quantity: from_surface(micro(4)),
+            unit_price: micro(120),
+            exchange_rate: Some(micro(1)),
+            fees: 1_000_000,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .expect("sell");
@@ -509,14 +515,16 @@ async fn exp_031_each_type_writes_its_own_figures() {
         .expect("write-off");
     r.buy_holding(
         &main,
-        globex.clone(),
-        EntryDate::on_the_day(day("2024-04-01")),
-        from_surface(micro(2)),
-        micro(100),
-        Some(900_000),
-        0,
-        None,
-        None,
+        TradeFigures {
+            asset_id: globex.clone(),
+            date: EntryDate::on_the_day(day("2024-04-01")),
+            quantity: from_surface(micro(2)),
+            unit_price: micro(100),
+            exchange_rate: Some(900_000),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .expect("buy");
@@ -942,14 +950,14 @@ async fn exp_026_the_lots_each_sale_took_are_exported() {
     let acme = asset(&p, "Acme World", "ACM", "FR0000000010").await;
     let fifo = p
         .accounts
-        .create_classified(
-            "Depot".into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            Some("DE".into()),
-            None,
-        )
+        .create_classified(AccountEntry {
+            name: "Depot".into(),
+            bank_name: String::new(),
+            currency: "EUR".into(),
+            management_fees_enabled: false,
+            country: Some("DE".into()),
+            wrapper: None,
+        })
         .await
         .expect("account")
         .id;
@@ -968,28 +976,32 @@ async fn exp_026_the_lots_each_sale_took_are_exported() {
         for (date, price) in [("2024-02-01", 100), ("2024-03-01", 200)] {
             r.buy_holding(
                 id,
-                acme.clone(),
-                EntryDate::on_the_day(day(date)),
-                from_surface(micro(10)),
-                micro(price),
-                Some(micro(1)),
-                0,
-                None,
-                None,
+                TradeFigures {
+                    asset_id: acme.clone(),
+                    date: EntryDate::on_the_day(day(date)),
+                    quantity: from_surface(micro(10)),
+                    unit_price: micro(price),
+                    exchange_rate: Some(micro(1)),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("buy");
         }
         r.sell_holding(
             id,
-            acme.clone(),
-            EntryDate::on_the_day(day("2024-04-01")),
-            from_surface(micro(15)),
-            micro(200),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: acme.clone(),
+                date: EntryDate::on_the_day(day("2024-04-01")),
+                quantity: from_surface(micro(15)),
+                unit_price: micro(200),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("sale");
@@ -1077,14 +1089,14 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
         .id;
     let depot = p
         .accounts
-        .create_classified(
-            "Depot".into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            Some("DE".into()),
-            None,
-        )
+        .create_classified(AccountEntry {
+            name: "Depot".into(),
+            bank_name: String::new(),
+            currency: "EUR".into(),
+            management_fees_enabled: false,
+            country: Some("DE".into()),
+            wrapper: None,
+        })
         .await
         .expect("account")
         .id;
@@ -1125,14 +1137,16 @@ async fn exp_031_a_share_exchange_is_exported_with_its_raw_values() {
     p.trade
         .sell_holding(
             &depot,
-            new,
-            EntryDate::on_the_day(day("2024-07-01")),
-            from_surface(micro(1)),
-            micro(250),
-            Some(800_000),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: new.clone(),
+                date: EntryDate::on_the_day(day("2024-07-01")),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(250),
+                exchange_rate: Some(800_000),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("sold");
@@ -1253,14 +1267,14 @@ async fn exp_031_a_spin_off_is_exported_with_its_percentage() {
     let new = asset(&p, "New Co", "NEW", "US0378331005").await;
     let depot = p
         .accounts
-        .create_classified(
-            "Depot".into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            Some("DE".into()),
-            None,
-        )
+        .create_classified(AccountEntry {
+            name: "Depot".into(),
+            bank_name: String::new(),
+            currency: "EUR".into(),
+            management_fees_enabled: false,
+            country: Some("DE".into()),
+            wrapper: None,
+        })
         .await
         .expect("account")
         .id;
@@ -1340,14 +1354,14 @@ async fn fra_051_a_fraction_is_exported_as_a_sale() {
     let acme = asset(&p, "Acme World", "ACM", "FR0000000010").await;
     let fifo = p
         .accounts
-        .create_classified(
-            "Depot".into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            Some("DE".into()),
-            None,
-        )
+        .create_classified(AccountEntry {
+            name: "Depot".into(),
+            bank_name: String::new(),
+            currency: "EUR".into(),
+            management_fees_enabled: false,
+            country: Some("DE".into()),
+            wrapper: None,
+        })
         .await
         .expect("account")
         .id;
@@ -1363,14 +1377,16 @@ async fn fra_051_a_fraction_is_exported_as_a_sale() {
         .expect("deposit");
     r.buy_holding(
         &fifo,
-        acme.clone(),
-        EntryDate::on_the_day(day("2024-02-01")),
-        from_surface(micro(10)),
-        micro(100),
-        Some(micro(1)),
-        0,
-        None,
-        None,
+        TradeFigures {
+            asset_id: acme.clone(),
+            date: EntryDate::on_the_day(day("2024-02-01")),
+            quantity: from_surface(micro(10)),
+            unit_price: micro(100),
+            exchange_rate: Some(micro(1)),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .expect("buy");

@@ -8,5 +8,5 @@ mod op;
 mod simulation;
 
 pub(crate) use day_trials::DayTrials;
-pub use op::{RecordingOp, TradeOp};
+pub use op::RecordingOp;
 pub use simulation::{RecordingJudgment, RecordingStep};

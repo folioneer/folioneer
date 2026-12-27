@@ -24,16 +24,16 @@ fn funded() -> Account {
 }
 
 fn buy(acc: &mut Account, date: &str, quantity: i64, price: i64) {
-    acc.buy_holding(
-        COIN.to_string(),
-        entered(date),
-        from_surface(micro(quantity)),
-        micro(price),
-        micro(1),
-        0,
-        None,
-        None,
-    )
+    acc.buy_holding(TradeOp {
+        asset_id: COIN.to_string(),
+        date: entered(date),
+        quantity: from_surface(micro(quantity)),
+        unit_price: micro(price),
+        exchange_rate: micro(1),
+        fees: 0,
+        total_amount: None,
+        note: None,
+    })
     .unwrap();
 }
 
@@ -160,16 +160,16 @@ fn wof_010_a_write_off_is_refused_where_nothing_or_too_little_is_held() {
 fn wof_012_a_backdated_write_off_that_oversells_a_later_sale_is_refused() {
     let mut acc = funded();
     buy(&mut acc, "2024-01-02", 10, 100);
-    acc.sell_holding(
-        COIN.into(),
-        entered("2024-06-01"),
-        from_surface(micro(8)),
-        micro(120),
-        micro(1),
-        0,
-        None,
-        None,
-    )
+    acc.sell_holding(TradeOp {
+        asset_id: COIN.into(),
+        date: entered("2024-06-01"),
+        quantity: from_surface(micro(8)),
+        unit_price: micro(120),
+        exchange_rate: micro(1),
+        fees: 0,
+        total_amount: None,
+        note: None,
+    })
     .unwrap();
     assert!(matches!(
         error_of(write_off(
@@ -202,13 +202,15 @@ fn wof_032_an_edit_that_oversells_a_later_write_off_is_refused() {
         .clone();
     let corrected = acc.correct_transaction(
         &purchase,
-        entered("2024-01-02"),
-        from_surface(micro(5)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        CorrectionTerms {
+            date: entered("2024-01-02"),
+            quantity: from_surface(micro(5)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     );
     assert!(matches!(
         corrected.unwrap_err().downcast_ref::<AccountError>(),
@@ -285,13 +287,15 @@ fn wof_033_a_write_off_without_a_reason_is_never_given_one() {
     let refusal = acc
         .correct_transaction(
             &tx.id,
-            entered("2024-03-01"),
-            from_surface(micro(3)),
-            0,
-            micro(1),
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: entered("2024-03-01"),
+                quantity: from_surface(micro(3)),
+                unit_price: 0,
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .unwrap_err();
     assert!(matches!(
@@ -365,16 +369,16 @@ fn wof_030_a_correction_is_refused_as_the_recording_is() {
         correct(&mut acc, "2023-12-31", micro(1)),
         AccountError::ClosedPosition
     ));
-    acc.sell_holding(
-        COIN.into(),
-        entered("2024-06-01"),
-        from_surface(micro(7)),
-        micro(120),
-        micro(1),
-        0,
-        None,
-        None,
-    )
+    acc.sell_holding(TradeOp {
+        asset_id: COIN.into(),
+        date: entered("2024-06-01"),
+        quantity: from_surface(micro(7)),
+        unit_price: micro(120),
+        exchange_rate: micro(1),
+        fees: 0,
+        total_amount: None,
+        note: None,
+    })
     .unwrap();
     assert!(matches!(
         correct(&mut acc, "2024-03-01", micro(4)),
@@ -397,27 +401,29 @@ fn sel_030_a_sale_is_refused_against_what_was_held_then() {
     buy(&mut acc, "2024-01-02", 10, 100);
     buy(&mut acc, "2024-05-02", 10, 100);
     let sale = acc
-        .sell_holding(
-            COIN.into(),
-            entered("2024-03-01"),
-            from_surface(micro(4)),
-            micro(120),
-            micro(1),
-            0,
-            None,
-            None,
-        )
+        .sell_holding(TradeOp {
+            asset_id: COIN.into(),
+            date: entered("2024-03-01"),
+            quantity: from_surface(micro(4)),
+            unit_price: micro(120),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        })
         .unwrap()
         .clone();
     let corrected = acc.correct_transaction(
         &sale.id,
-        entered("2024-03-01"),
-        from_surface(micro(12)),
-        micro(120),
-        micro(1),
-        0,
-        None,
-        None,
+        CorrectionTerms {
+            date: entered("2024-03-01"),
+            quantity: from_surface(micro(12)),
+            unit_price: micro(120),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     );
     assert!(matches!(
         error_of(corrected.cloned()),
@@ -427,16 +433,16 @@ fn sel_030_a_sale_is_refused_against_what_was_held_then() {
         }
     ));
     // Sixteen held today, six on 2024-04-01: a backdated sale names the six.
-    let backdated = acc.sell_holding(
-        COIN.into(),
-        entered("2024-04-01"),
-        from_surface(micro(11)),
-        micro(120),
-        micro(1),
-        0,
-        None,
-        None,
-    );
+    let backdated = acc.sell_holding(TradeOp {
+        asset_id: COIN.into(),
+        date: entered("2024-04-01"),
+        quantity: from_surface(micro(11)),
+        unit_price: micro(120),
+        exchange_rate: micro(1),
+        fees: 0,
+        total_amount: None,
+        note: None,
+    });
     assert!(matches!(
         error_of(backdated.cloned()),
         AccountError::Oversell {
