@@ -10,7 +10,7 @@ Where that program is, as the release installs it:
   - the Windows installer (NSIS, for the current user): `%LOCALAPPDATA%\\<productName>\\
     <binary>.exe`, written from `${HOME}` since the manifest knows no `%LOCALAPPDATA%`;
   - the `.deb`: `/usr/bin/<binary>`.
-The AppImage is wherever its owner saved it: it keeps the block of JSON (README § Agents).
+The AppImage is wherever its owner saved it: it keeps the block of JSON (docs/ai-agents.md).
 
 The product name and the version are read from `src-tauri/tauri.conf.json`, the binary's
 name from `src-tauri/Cargo.toml`, so the bundle follows the release it is built for.
