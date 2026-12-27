@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAppStore } from "@/lib/store";
 import { getWhatsNewLastSeenVersion, setWhatsNewLastSeenVersion } from "@/lib/whatsNewStorage";
-import { type ChangelogSection, extractSectionFor, extractSectionsBetween } from "./parseChangelog";
+import { type ChangelogSection, extractSectionsBetween } from "./parseChangelog";
 
 /** The store's initial appVersion before getVersion() resolves. */
 const UNRESOLVED_APP_VERSION = "...";
 
 /**
  * Decides whether the What's-new dialog opens on this launch (WNW-020) and holds the
- * changelog sections to show. Waits for the app version to resolve; a fresh start
- * (no stored last-seen version) shows the current version's section (WNW-030); a
- * changelog with no matching section seeds silently (WNW-070). Dismissing
+ * changelog sections to show. Waits for the app version to resolve; a first start
+ * (no stored last-seen version) shows nothing (WNW-030), and neither does a changelog
+ * with no matching section (WNW-070): both store the current version. Dismissing
  * acknowledges the current version (WNW-050).
  */
 export function useWhatsNewDialog(changelogText: string) {
@@ -23,7 +23,7 @@ export function useWhatsNewDialog(changelogText: string) {
     if (lastSeenVersion === appVersion) return;
     const found =
       lastSeenVersion === null
-        ? extractSectionFor(changelogText, appVersion)
+        ? []
         : extractSectionsBetween(changelogText, lastSeenVersion, appVersion);
     if (found.length === 0) {
       setWhatsNewLastSeenVersion(appVersion);

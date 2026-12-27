@@ -72,8 +72,7 @@ export const config: Options.Testrunner = {
   // across E2E runs — FOLIONEER_E2E_DATA_DIR redirects only the SQLite data
   // dir. If the app version bumped since the last run, the stored What's-new
   // last-seen version would open the WNW dialog over the UI and intercept every
-  // click — and so would a missing key, since the fresh-start path now shows the
-  // current version's section (WNW-030). Seeding a sentinel above any real
+  // click (WNW-020). Seeding a sentinel above any real
   // version leaves no changelog section in the (stored, current] interval, so
   // the launch silently re-seeds the current version (WNW-070) and shows nothing.
   before: async () => {

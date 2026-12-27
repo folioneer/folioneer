@@ -169,8 +169,7 @@ export function extractSectionsBetween(
 
 /**
  * The single changelog section matching `version`, or `[]` when the version is
- * unparseable or has no section — the fresh-start content (WNW-030), degrading
- * to silent seeding per WNW-070.
+ * unparseable or has no section — what is read again on demand (WNW-080).
  */
 export function extractSectionFor(changelogText: string, version: string): ChangelogSection[] {
   const wanted = parseVersion(version);

@@ -47,19 +47,29 @@ describe("useWhatsNewDialog", () => {
     expect(getWhatsNewLastSeenVersion()).toBeNull();
   });
 
-  it("shows the current version's section on a fresh start (WNW-030)", () => {
+  it("WNW-S1 — a first start shows nothing, and neither does the next one (WNW-030)", () => {
     useAppStore.setState({ appVersion: "0.34.0" });
-    const { result } = renderHook(() => useWhatsNewDialog(CHANGELOG_FIXTURE));
-    expect(result.current.sections?.map((section) => section.version)).toEqual(["0.34.0"]);
-    // The dialog is pending — the stored version only advances on dismiss.
-    expect(getWhatsNewLastSeenVersion()).toBeNull();
+    const first = renderHook(() => useWhatsNewDialog(CHANGELOG_FIXTURE));
+    expect(first.result.current.sections).toBeNull();
+    expect(getWhatsNewLastSeenVersion()).toBe("0.34.0");
+    first.unmount();
+
+    const next = renderHook(() => useWhatsNewDialog(CHANGELOG_FIXTURE));
+    expect(next.result.current.sections).toBeNull();
   });
 
-  it("seeds silently on a fresh start when the current version has no section", () => {
-    useAppStore.setState({ appVersion: "0.35.0" });
-    const { result } = renderHook(() => useWhatsNewDialog(CHANGELOG_FIXTURE));
-    expect(result.current.sections).toBeNull();
-    expect(getWhatsNewLastSeenVersion()).toBe("0.35.0");
+  it("WNW-S2 — the first update after a first start shows its notes, until they are closed", () => {
+    useAppStore.setState({ appVersion: "0.33.0" });
+    renderHook(() => useWhatsNewDialog(CHANGELOG_FIXTURE)).unmount();
+
+    useAppStore.setState({ appVersion: "0.34.0" });
+    const updated = renderHook(() => useWhatsNewDialog(CHANGELOG_FIXTURE));
+    expect(updated.result.current.sections?.map((section) => section.version)).toEqual(["0.34.0"]);
+    act(() => updated.result.current.dismiss());
+    updated.unmount();
+
+    const next = renderHook(() => useWhatsNewDialog(CHANGELOG_FIXTURE));
+    expect(next.result.current.sections).toBeNull();
   });
 
   it("shows nothing when the stored version matches the current version", () => {

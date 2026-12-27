@@ -10,7 +10,7 @@ import changelogText from "../../../CHANGELOG.md?raw";
 /**
  * Shell-level mount for the What's-new dialog. Two entry paths:
  *
- * - Launch (WNW-020/030): once the app version resolves, compares it against the
+ * - Launch (WNW-020): once the app version resolves, compares it against the
  *   last acknowledged version and overlays the pending changelog sections;
  *   dismissing acknowledges the current version (WNW-050).
  * - On demand (WNW-080): `?modal=whats-new` re-opens the current version's
