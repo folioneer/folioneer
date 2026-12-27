@@ -1541,7 +1541,8 @@ async fn test_archive_asset_returns_database_error_when_load_fails() {
 // record_daily_closes (SPF-030/031/032/034)
 // -------------------------------------------------------------------------
 
-// No rule — a stored label that already clashes is accepted unchanged.
+// CAT-001 — a stored label that already clashes is accepted unchanged: two labels an accented
+// capital alone told apart could be stored before the comparison folded it.
 #[tokio::test]
 async fn update_category_accepts_the_unchanged_label_even_when_it_already_clashes() {
     let mut cr = MockAssetCategoryRepository::new();

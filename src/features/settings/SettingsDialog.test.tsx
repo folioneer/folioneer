@@ -165,8 +165,8 @@ describe("SettingsDialog", () => {
     expect(screen.queryByTestId("scheduled-fetch-section-mounted")).toBeNull();
   });
 
-  // #1077 — Settings offers these four sections, none of them about sync.
-  it("offers no sync section", () => {
+  // #1077 — Settings offers these four sections and no other.
+  it("offers its four sections and no other", () => {
     render(<SettingsDialog isOpen onClose={vi.fn()} />);
 
     const sections = Array.from(document.querySelectorAll("nav button")).map((button) => button.id);

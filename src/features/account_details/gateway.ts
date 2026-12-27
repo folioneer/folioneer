@@ -78,7 +78,7 @@ export const accountDetailsGateway = {
     return commands.getAccountDetails(accountId, asOfDate ?? null);
   },
 
-  // MKT-221 — why this device's last fetch left each asset unpriced.
+  // MKT-221 — why this computer's last fetch left each asset unpriced.
   async getPriceFetchFailures(): Promise<Result<PriceFetchFailure[], PriceFetchFailuresError>> {
     return commands.getPriceFetchFailures();
   },

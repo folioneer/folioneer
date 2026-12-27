@@ -263,8 +263,9 @@ impl AccountService {
         })?;
         current.ensure_not_archived()?;
         account.keeps_currency_of(&current)?;
-        // ACC-003 — a rename into another account's name is rejected. No rule: a stored name
-        // that already clashes is accepted unchanged, so its account stays editable.
+        // ACC-003 — a rename into another account's name is rejected. A stored name that
+        // already clashes is accepted unchanged, so its account stays editable: two names an
+        // accented capital alone told apart could be stored before the comparison folded it.
         let name_changes = !same_name(&current.name, &account.name);
         if name_changes {
             if let Some(existing) =

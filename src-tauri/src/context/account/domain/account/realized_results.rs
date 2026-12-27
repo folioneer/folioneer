@@ -31,8 +31,8 @@ impl Account {
 
     /// SEL-039 / ROC-031 — gives every sale, Fraction, write-off and return of capital of this
     /// account the realized result the replay now gives it: a write that left it with another
-    /// cost, or with less held, at its place moves it. The replays tolerate a ledger already
-    /// inconsistent.
+    /// cost, or with less held, at its place moves it. The replays refuse nothing: the
+    /// write they follow was judged before them.
     pub fn restate_realized_results(&mut self) {
         for asset_id in self.assets_realizing() {
             let pair_txs: Vec<&Transaction> = self

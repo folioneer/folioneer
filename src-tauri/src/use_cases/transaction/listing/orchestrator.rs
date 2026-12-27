@@ -20,7 +20,7 @@ pub const TRANSACTIONS_PER_PAGE: usize = 100;
 /// Who recorded the transactions a listing keeps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RecordedBy {
-    /// The owner: a transaction with no mark on this computer (AGT-045).
+    /// The owner: a transaction with no mark (AGT-045, AGT-070).
     Owner,
     /// An agent, whatever its session.
     Agent,

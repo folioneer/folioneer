@@ -46,8 +46,8 @@ impl AgentTools {
             .into_iter()
             .map(|row| {
                 let transaction = row.transaction;
-                // The words `recorded_by` filters with: no mark on this computer is the
-                // owner's, this session's mark is `session`, any other `agent`.
+                // The words `recorded_by` filters with: no mark is the owner's (AGT-070),
+                // this session's mark is `session`, any other `agent`.
                 let recorded_by = match row.recorded_by {
                     None => serde_json::json!({ "by": "owner" }),
                     Some(mark) => serde_json::json!({

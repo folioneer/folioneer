@@ -171,7 +171,7 @@ export interface HoldingRowViewModel {
   priceOutdated: boolean;
   /** MKT-233 — the splits the provider reports that the account has not recorded (MKT-231). */
   unrecordedSplits: UnrecordedSplit[];
-  /** MKT-222 — why this device's last fetch did not update the price; null when it did. */
+  /** MKT-222 — why this computer's last fetch did not update the price; null when it did. */
   fetchFailure: I18nMessage | null;
   /** MKT-222 — the date (`YYYY-MM-DD`) of that fetch; null with no failure. */
   fetchFailedOn: string | null;
@@ -465,7 +465,7 @@ export function toClosedHoldingRow(detail: ClosedHoldingDetail): ClosedHoldingRo
 }
 
 /**
- * MKT-222 — the row with the reason this device's last fetch gave for not updating its
+ * MKT-222 — the row with the reason this computer's last fetch gave for not updating its
  * price, when it gave one.
  */
 export function withFetchFailure(

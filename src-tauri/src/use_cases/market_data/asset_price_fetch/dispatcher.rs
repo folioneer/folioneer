@@ -242,7 +242,7 @@ impl Dispatcher {
                 });
             }
 
-            // MKT-201 — a task that priced at least one asset is a fetch on this device,
+            // MKT-201 — a task that priced at least one asset is a fetch on this computer,
             // recorded before the completion event so a reader woken by the event finds
             // the new moment. A failed write never fails the task.
             if let Some((fetch_log, now)) = self.fetch_log.as_ref().filter(|_| ok > 0) {

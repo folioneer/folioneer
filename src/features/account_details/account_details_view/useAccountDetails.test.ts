@@ -374,7 +374,7 @@ describe("useAccountDetails — market price events (MKT)", () => {
     });
     expect(mockGetAccountDetails.mock.calls.length).toBeGreaterThan(firstCallCount);
 
-    // FXR-056 — a pair removed elsewhere takes its rates with it; the valuation must follow.
+    // FXR-056 — a declared pair is announced; the valuation must follow.
     const afterNote = mockGetAccountDetails.mock.calls.length;
     await act(async () => {
       capturedCallback?.("CurrencyPairUpdated");

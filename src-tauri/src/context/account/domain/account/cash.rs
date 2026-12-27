@@ -5,6 +5,17 @@ use super::super::journal::CashEffect;
 use super::*;
 use jiff::civil::Date;
 
+/// Whether a replay of the cash enforces the insufficient-cash guard, as every write does, or
+/// sets it aside while a day's recordings are tried together (IMP-035A): the balance may
+/// then read below zero, until the day's cash is judged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Invariants {
+    /// Reject the write that would break the guard.
+    Enforced,
+    /// Keep every transaction; the Cash Holding shows the break.
+    Tolerated,
+}
+
 /// IMP-035A — a debit a day's recordings left in the ledger, as the day's cash judges it.
 #[derive(Debug, Clone)]
 pub struct DayDebit {
@@ -62,13 +73,6 @@ impl Account {
         self.pending_changes
             .push(AccountChange::HoldingUpserted(holding.clone()));
         self.upsert_holding_in_memory(holding);
-    }
-
-    /// CSH-080 / IMP-035A — the refusal the cash guard gives this ledger, if any, the
-    /// transactions `left_out` not counted.
-    pub fn cash_shortfall(&self, left_out: &[String]) -> Option<AccountError> {
-        self.cash_replayed(Invariants::Enforced, left_out, None)
-            .err()
     }
 
     /// IMP-035A / IMP-038 — the cash's ruling on each of `debits`, a day's debits already in

@@ -18,7 +18,7 @@ import {
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 
-/** MKT-222 — the reasons of this device's last fetch; none when they cannot be read. */
+/** MKT-222 — the reasons of this computer's last fetch; none when they cannot be read. */
 async function readFetchFailures(): Promise<PriceFetchFailure[]> {
   try {
     const result = await accountDetailsGateway.getPriceFetchFailures();
@@ -97,8 +97,8 @@ export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountD
 
   // ACD-039/040/MKT-036/FXR-036/FEE-064/HNO-020 — re-fetch on AccountUpdated (the
   // header renders the account's own name), TransactionUpdated, AssetUpdated,
-  // AssetPriceUpdated, CurrencyRateUpdated, CurrencyPairUpdated (a removed pair
-  // takes its rates with it), FeeScheduleUpdated, or HoldingNoteUpdated.
+  // AssetPriceUpdated, CurrencyRateUpdated, CurrencyPairUpdated, FeeScheduleUpdated, or
+  // HoldingNoteUpdated.
   useEffect(() => {
     const unlistenPromise = accountDetailsGateway.subscribeToEvents((type) => {
       // MKT-181 — while a bulk price fetch runs, per-asset AssetPriceUpdated

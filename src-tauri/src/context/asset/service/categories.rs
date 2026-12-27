@@ -52,8 +52,9 @@ impl AssetService {
         label: &str,
     ) -> StdResult<AssetCategory, AssetError> {
         let existing = load_category_for_crud(&*self.category_repo, id).await?;
-        // CAT-001 — a rename into another category's label is rejected. No rule: a stored label
-        // that already clashes is accepted unchanged.
+        // CAT-001 — a rename into another category's label is rejected. A stored label that
+        // already clashes is accepted unchanged, so its category stays editable: two labels an
+        // accented capital alone told apart could be stored before the comparison folded it.
         let label_changes = !same_name(&existing.name, label);
         let candidate = existing.update_from(label.to_string())?;
         if label_changes {

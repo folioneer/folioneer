@@ -417,8 +417,8 @@ async fn delete_removes_the_account_s_transactions() {
         .unwrap();
 }
 
-// No rule — an account whose stored name already clashes stays editable. This test isolates the service guard on a mock repository; the schema side
-// (duplicate names coexisting) is covered by the repository tests.
+// ACC-003 — an account whose stored name already clashes stays editable: two names an accented
+// capital alone told apart could be stored before the comparison folded it.
 #[tokio::test]
 async fn update_accepts_editing_other_fields_when_the_unchanged_name_already_clashes() {
     let mut mock_repo = MockAccountRepository::new();

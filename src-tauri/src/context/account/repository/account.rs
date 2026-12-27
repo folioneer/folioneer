@@ -22,7 +22,8 @@ struct AccountRow {
     wrapper: Option<String>,
     cost_basis_method: String,
     /// Read as the default profile ('default-profile', DEFAULT_PROFILE_ID) when the profile it
-    /// names is gone; the stored value is left as it is.
+    /// names is gone — one removed between the check of an account's creation or move and its
+    /// write (PFL-021, PFL-031); the stored value is left as it is.
     profile_id: String,
     holder: Option<String>,
     archived: bool,
@@ -355,6 +356,9 @@ impl AccountRepository for SqliteAccountRepository {
         Ok(row.map(Account::from))
     }
 
+    // ACC-003 — this lookup alone guards the name: its index is plain, not unique. A unique
+    // one would hold for the whole table, not one profile (PFL-022), SQLite's `LOWER()` does
+    // not fold accented capitals, and a portfolio holding two clashing names would fail it.
     async fn find_by_name(&self, name: &str, profile_id: &str) -> Result<Option<Account>> {
         account_by_name(&self.pool, name, profile_id).await
     }

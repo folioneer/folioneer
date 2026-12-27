@@ -382,7 +382,7 @@ pub fn run() {
                     Arc::clone(&currency_service),
                 )));
                 // MKT-200/201 — the header's price item. It reads prices already
-                // recorded and this device's fetch log, so it is built whether or not
+                // recorded and this computer's fetch log, so it is built whether or not
                 // anything can fetch.
                 app_handle.manage(Arc::new(PriceFreshnessUseCase::new(
                     account_service.clone(),
@@ -404,7 +404,7 @@ pub fn run() {
                     Arc::new(move || provider_chosen.is_on()),
                     Arc::clone(&portfolio_store) as _,
                 )));
-                // MKT-220 — why this device's last fetch left each asset unpriced,
+                // MKT-220 — why this computer's last fetch left each asset unpriced,
                 // written by both fetch paths and read whether or not anything can fetch.
                 let price_fetch_failures: Arc<dyn PriceFetchFailureRepository> =
                     Arc::new(SqlitePriceFetchFailureRepository::new(db.pool.clone()));

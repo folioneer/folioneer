@@ -7365,12 +7365,12 @@ export type RowStatus =
  */
 { status: "JoinedTradeTax"; purchase_line: number; operation: OperationRead }
 /**
- * The device-wide configuration of the daily download (SPF-010). Exactly one
+ * The computer-wide configuration of the daily download (SPF-010). Exactly one
  * configuration exists (singleton row, migration-seeded).
  */
 export type ScheduledFetchConfiguration = { 
 /**
- * Whether the daily download is active on this device. Off by default (SPF-010).
+ * Whether the daily download is active on this computer. Off by default (SPF-010).
  */
 enabled: boolean; 
 /**
@@ -7453,7 +7453,7 @@ skipped_count: number }
  */
 export type ScheduledFetchStatus = { 
 /**
- * The current device configuration.
+ * The current configuration of this computer.
  */
 configuration: ScheduledFetchConfiguration; 
 /**

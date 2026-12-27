@@ -86,7 +86,9 @@ impl AssetCategoryRepository for SqliteAssetCategoryRepository {
     }
 
     async fn find_by_name(&self, name: &str) -> Result<Option<AssetCategory>> {
-        // CAT-001 — compared here, the case ignored for every letter.
+        // CAT-001 — compared here, the case ignored for every letter. This lookup alone guards
+        // the name: its index is plain, not unique, since SQLite's `LOWER()` does not fold
+        // accented capitals and a portfolio holding two clashing names would fail a unique one.
         let rows = sqlx::query_as!(
             CategoryRow,
             r#"

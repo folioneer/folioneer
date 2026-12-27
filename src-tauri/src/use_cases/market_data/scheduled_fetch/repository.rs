@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::str::FromStr;
 
-/// The device-wide configuration of the daily download (SPF-010). Exactly one
+/// The computer-wide configuration of the daily download (SPF-010). Exactly one
 /// configuration exists (singleton row, migration-seeded).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub struct ScheduledFetchConfiguration {
-    /// Whether the daily download is active on this device. Off by default (SPF-010).
+    /// Whether the daily download is active on this computer. Off by default (SPF-010).
     pub enabled: bool,
     /// Local wall-clock time of day the download runs, "HH:MM" (SPF-014).
     pub trigger_time: String,
@@ -132,7 +132,7 @@ impl ScheduledFetchRun {
 /// Wire-facing status returned by `get_scheduled_fetch_status` (SPF-052).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub struct ScheduledFetchStatus {
-    /// The current device configuration.
+    /// The current configuration of this computer.
     pub configuration: ScheduledFetchConfiguration,
     /// The most recent run, or `None` when no run has ever executed (SPF-052 — fresh install).
     pub last_run: Option<ScheduledFetchRun>,
