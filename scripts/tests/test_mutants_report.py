@@ -1,4 +1,4 @@
-"""Tests for scripts/mutants-report.py (#1004) — run with `just test-scripts`."""
+"""Tests for scripts/mutants-report.py — run with `just test-scripts`."""
 
 import contextlib
 import importlib.util
@@ -23,13 +23,14 @@ test result: FAILED. 18 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 """
 
 
-def shard(root: Path, number: int, *, measured: bool, caught=(), missed=(), baseline: str | None = None) -> None:
+def shard(root: Path, number: int, *, measured: bool | str, caught=(), missed=(), baseline: str | None = None) -> None:
+    """A shard's folder; `measured` is the line its job writes, True for a bare result."""
     folder = root / f"mutants-out-{number}"
     (folder / "log").mkdir(parents=True)
     (folder / "caught.txt").write_text("".join(f"{line}\n" for line in caught))
     (folder / "missed.txt").write_text("".join(f"{line}\n" for line in missed))
     if measured:
-        (folder / "measured").write_text("0\n")
+        (folder / "measured").write_text("0\n" if measured is True else f"{measured}\n")
     if baseline is not None:
         (folder / "log" / "baseline.log").write_text(baseline)
 
@@ -101,6 +102,54 @@ class Body(unittest.TestCase):
         self.assertNotIn("- a.rs:150: x", text)
         self.assertIn("- … 2 more in the artifacts", text)
 
+    def test_a_shard_stopped_at_its_time_limit_keeps_what_it_tested_and_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shard(root, 0, measured="0 1000 4000 2", caught=["a.rs:1: x", "c.rs:3: z"])
+            shard(root, 1, measured="time 1000 17200 200", caught=["d.rs:4: w"], missed=["b.rs:2: y"])
+            text, complete = self.body(root, 2)
+        self.assertFalse(complete)
+        self.assertNotIn("measured nothing", text)
+        self.assertIn("❌ shard 1 stopped at its time limit: 198 mutants were not tested.", text)
+        self.assertIn("| 3 | 1 | 0 | 0 | 1 of 2 |", text)
+        self.assertIn("- b.rs:2: y", text)
+
+    def test_several_shards_stopped_at_their_time_limit_share_the_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shard(root, 0, measured="time 0 60 10", caught=["a.rs:1: x"])
+            shard(root, 1, measured="time 0 60 10")
+            text, _ = self.body(root, 2)
+        self.assertIn("❌ shards 0, 1 stopped at their time limit: 19 mutants were not tested.", text)
+
+    def test_each_shard_is_listed_with_its_mutants_and_its_duration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shard(root, 0, measured="0 1000 4000 2", caught=["a.rs:1: x", "c.rs:3: z"])
+            shard(root, 1, measured="time 1000 17200 200", caught=["d.rs:4: w"], missed=["b.rs:2: y"])
+            shard(root, 2, measured=False, baseline=BASELINE)
+            text, _ = self.body(root, 3)
+        self.assertIn("| shard | mutants tested | minutes | seconds per mutant |", text)
+        self.assertIn("| 0 | 2 of 2 | 50 | 1500 |", text)
+        self.assertIn("| 1 | 2 of 200 | 270 | 8100 |", text)
+        self.assertIn("| 2 | — | — | — |", text)
+
+    def test_a_shard_that_wrote_its_result_alone_is_listed_without_figures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shard(root, 0, measured=True, caught=["a.rs:1: x"])
+            text, complete = self.body(root, 1)
+        self.assertTrue(complete)
+        self.assertIn("| 0 | 1 | — | — |", text)
+
+    def test_the_command_exits_one_when_a_shard_stopped_at_its_time_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shard(root, 0, measured="time 1000 17200 200", caught=["a.rs:1: x"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = report.main(["body", str(root), "1", RUN, "abc1234"])
+        self.assertEqual(code, 1)
+
     def test_the_command_exits_one_when_a_shard_measured_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -117,6 +166,13 @@ class Workflow(unittest.TestCase):
         matrix = re.search(r"^\s+shard: \[([0-9, ]+)\]$", text, re.M)
         fallback = re.search(r"needs\.mutants\.outputs\.total \|\| '(\d+)'", text)
         self.assertEqual(int(fallback.group(1)), len(matrix.group(1).split(",")))
+
+    def test_a_shard_stops_itself_before_the_job_is_cancelled(self):
+        text = (Path(__file__).resolve().parents[2] / ".github/workflows/mutants.yml").read_text(encoding="utf-8")
+        limit = int(re.search(r"^    timeout-minutes: (\d+)$", text, re.M).group(1))
+        budget = int(re.search(r"MINUTES: \$\{\{ inputs\.minutes \|\| '(\d+)' \}\}", text).group(1))
+        self.assertIn('timeout --signal=INT --kill-after=120 "${MINUTES}m" cargo mutants', text)
+        self.assertGreaterEqual(limit - budget, 30, "the build's setup, the stop and the upload need the rest")
 
 
 class Sticky(unittest.TestCase):

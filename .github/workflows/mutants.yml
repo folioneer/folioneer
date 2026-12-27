@@ -8,6 +8,10 @@ on:
   schedule:
     - cron: "13 3 1 * *" # the 1st of each month, 03:13 UTC
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Minutes a shard runs before it stops itself (a short trial measures the pace)"
+        default: "270"
 
 concurrency:
   group: mutants
@@ -23,10 +27,18 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
+      # Twelve at a time: the organisation runs twenty jobs at once, and the
+      # pull requests' checks keep the rest.
+      max-parallel: 12
       matrix:
-        # Twelve is a first guess for ~2100 mutants (`cargo mutants --list |
-        # wc -l`); tune it from the first run's shard durations.
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        # 4781 mutants on 2026-12-27 (`cargo mutants --list | wc -l`), 80 a
+        # shard. Measured that day on 24 shards of 50 minutes (run 52106698162):
+        # 15 to 37 mutants a shard, 578 in all, so 81 to 200 seconds a mutant
+        # with the setup and the unmutated suite counted (that suite: 5 minutes
+        # in the shard read). At the slowest, 80 mutants fit in the 270 minutes.
+        # The sticky issue lists what each shard tested and in how long: the
+        # count is tuned from there.
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]
     outputs:
       # The report job reads the shard count from here, never from a copy.
       total: ${{ strategy.job-total }}
@@ -56,17 +68,8 @@ jobs:
         # The version and its components: rust-toolchain.toml.
         shell: bash
         run: rustup toolchain install
-      - name: Cache Rust
-        # Same prefix as the Quality backend job so the warm build is reused;
-        # the shards never save (nothing new to keep, twelve writers otherwise).
-        # reviewer-infra FP: this is the commit tag v2.9.1 peels to
-        # (`git ls-remote --tags`, 2026-09-13); the older workflows pin another
-        # commit under the same label — DEBT-021.
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
-        with:
-          workspaces: src-tauri
-          prefix-key: linux-rust
-          save-if: false
+      # No Rust cache: RUSTFLAGS differs from every job that saves one, so none
+      # would be found, and a build made with other flags would not be reused.
       - name: Install cargo-mutants
         # Pinned to full SHA — mutable tags are a supply-chain risk.
         uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b  # v2.91.7
@@ -77,12 +80,16 @@ jobs:
         shell: bash
         # Scope and timeouts come from .cargo/mutants.toml. Exit 2 = missed
         # mutants, 3 = timeouts: findings, not failures; the shard then writes
-        # `measured` in its output, which the report counts. Exit 4 = the
+        # `measured` in its output, which the report reads: the result, when it
+        # started and ended, and the mutants it was given. Exit 4 = the
         # unmutated suite fails, so the shard proved nothing and fails; anything
         # else is a broken run. Exit 4 and any other code write no `measured`,
         # and the report names the shard.
+        # The shard stops itself after MINUTES, before the job's limit cancels
+        # it and loses its output: cargo-mutants is interrupted (124; 137 when
+        # it had to be killed, two minutes later), the result is `time`, what
+        # it tested is kept and the report says how many mutants are left.
         # The runner's bash has -e, so the exit code is caught on the same line.
-        # Measured: ~40 s per mutant, 2–3.5 h per shard of 175.
         #
         # The test binaries run under an 8 GB address-space cap (cargo's runner
         # hook): a mutant that allocates without end then dies as a caught
@@ -92,11 +99,21 @@ jobs:
         # fail the shard loudly rather than make every mutant look caught.
         env:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --as=8589934592
+          MINUTES: ${{ inputs.minutes || '270' }}
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
           set -u
+          [[ "$MINUTES" =~ ^[0-9]+$ ]] && (( MINUTES >= 1 && MINUTES <= 270 )) || { echo "::error::minutes is not a number from 1 to 270: $MINUTES"; exit 1; }
+          listed=$(cargo mutants --list --shard "$SHARD" | wc -l)
+          started=$(date +%s)
           status=0
-          cargo mutants --in-place --shard "${{ matrix.shard }}/${{ strategy.job-total }}" --output .. || status=$?
-          case "$status" in 0|2|3) echo "$status" > ../mutants.out/measured ;; *) exit "$status" ;; esac
+          timeout --signal=INT --kill-after=120 "${MINUTES}m" cargo mutants --in-place --shard "$SHARD" --output .. || status=$?
+          ended=$(date +%s)
+          # 137 is a kill: the limit's own only once the time is up, a broken run before.
+          if [[ "$status" == 124 ]] || { [[ "$status" == 137 ]] && (( ended - started >= MINUTES * 60 )); }; then status=time; fi
+          case "$status" in 0|2|3|time) ;; *) exit "$status" ;; esac
+          mkdir -p ../mutants.out
+          echo "$status $started $ended $listed" > ../mutants.out/measured
       - name: Upload the shard's mutants.out
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -132,14 +149,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TITLE: "Mutation sweep — surviving mutants"
-          # The matrix's own count; 12, its length, when no shard lived to say it
+          # The matrix's own count; 60, its length, when no shard lived to say it
           # (scripts/tests/test_mutants_report.py holds the two together).
-          EXPECTED: ${{ needs.mutants.outputs.total || '12' }}
+          EXPECTED: ${{ needs.mutants.outputs.total || '60' }}
         run: |
           set -euo pipefail
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          # scripts/mutants-report.py writes the body; exit 1 = a shard measured nothing:
-          # the issue says which and why, then this job fails.
+          # scripts/mutants-report.py writes the body; exit 1 = a shard measured nothing
+          # or stopped at its time limit: the issue says which and why, then this job fails.
           partial=0
           python3 scripts/mutants-report.py body shards "$EXPECTED" "$run_url" "${GITHUB_SHA::7}" > body.md || partial=$?
           [[ "$partial" -le 1 ]] || exit "$partial"
@@ -152,4 +169,4 @@ jobs:
           else
             gh api --method POST "repos/${GITHUB_REPOSITORY}/issues" -f title="$TITLE" -F body=@body.md -f 'labels[]=task' --jq '.html_url'
           fi
-          [[ "$partial" == 0 ]] || { echo "::error::a shard measured nothing: the sticky issue names it"; exit 1; }
+          [[ "$partial" == 0 ]] || { echo "::error::a shard did not test all its mutants: the sticky issue names it"; exit 1; }

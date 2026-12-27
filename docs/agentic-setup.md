@@ -101,4 +101,5 @@ The pieces only this repository has: the tools of its build.
 - `scripts/publish-release.sh` — the owner publishes the newest draft release, after
   checking its tag and release run, on a yes. Never: run by the agent, or without a terminal.
 - `scripts/mutants-report.py` — writes the mutation sweep's sticky issue from its shards'
-  output and finds that issue. Never: counts a shard that measured nothing.
+  output and finds that issue. Never: counts a shard that measured nothing, nor calls
+  complete a sweep with a shard stopped at its time limit.
