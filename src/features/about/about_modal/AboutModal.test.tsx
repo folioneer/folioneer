@@ -32,6 +32,16 @@ describe("AboutModal — the build's channel beside its version (UPD-030)", () =
     expect(screen.getByTestId("about-channel")).toHaveTextContent("about.channel_alpha");
   });
 
+  it("leaves its place to the release notes, read again on demand (WNW-080)", () => {
+    const close = vi.fn();
+    render(<AboutModal isOpen onClose={close} />);
+    fireEvent.click(document.getElementById("about-whats-new") as HTMLElement);
+
+    expect(close).toHaveBeenCalledTimes(1);
+    const target = navigate.mock.calls.at(-1)?.[0] as { search: (p: object) => object } | undefined;
+    expect(target?.search({})).toEqual({ modal: "whats-new" });
+  });
+
   it("leaves its place to the problem report (#1031)", () => {
     const close = vi.fn();
     render(<AboutModal isOpen onClose={close} />);

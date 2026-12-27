@@ -99,7 +99,7 @@ describe("extractSectionsBetween", () => {
 });
 
 describe("extractSectionFor", () => {
-  it("returns exactly the requested version's section (WNW-030)", () => {
+  it("returns exactly the requested version's section (WNW-080)", () => {
     const sections = extractSectionFor(CHANGELOG_FIXTURE, "0.33.0");
     expect(sections.map((section) => section.version)).toEqual(["0.33.0"]);
     expect(sections[0]?.date).toBe("2026-07-04");
