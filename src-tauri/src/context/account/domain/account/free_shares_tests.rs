@@ -17,16 +17,16 @@ fn holder() -> Account {
         .record_deposit(entered("2025-01-02"), 5_000_000_000, None)
         .expect("a deposit");
     account
-        .buy_holding(
-            ARDENT.to_string(),
-            entered("2026-03-02"),
-            units(100),
-            10_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
-        )
+        .buy_holding(TradeOp {
+            asset_id: ARDENT.to_string(),
+            date: entered("2026-03-02"),
+            quantity: units(100),
+            unit_price: 10_000_000,
+            exchange_rate: 1_000_000,
+            fees: 0,
+            total_amount: None,
+            note: None,
+        })
         .expect("a purchase");
     account
 }
@@ -46,29 +46,31 @@ fn corrected(account: &mut Account, id: &str, date: &str, quantity: i64) -> Resu
     account
         .correct_transaction(
             id,
-            entered(date),
-            units(quantity),
-            0,
-            1_000_000,
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: entered(date),
+                quantity: units(quantity),
+                unit_price: 0,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .cloned()
 }
 
 fn sell_all(account: &mut Account, date: &str, quantity: i64) {
     account
-        .sell_holding(
-            ARDENT.to_string(),
-            entered(date),
-            units(quantity),
-            12_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
-        )
+        .sell_holding(TradeOp {
+            asset_id: ARDENT.to_string(),
+            date: entered(date),
+            quantity: units(quantity),
+            unit_price: 12_000_000,
+            exchange_rate: 1_000_000,
+            fees: 0,
+            total_amount: None,
+            note: None,
+        })
         .expect("a sale");
 }
 
@@ -159,13 +161,15 @@ fn fsd_040_another_transactions_change_does_not_ask_it() {
     account
         .correct_transaction(
             &purchase,
-            entered("2026-07-01"),
-            units(100),
-            10_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: entered("2026-07-01"),
+                quantity: units(100),
+                unit_price: 10_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .expect("the purchase moves after them");
 
@@ -190,13 +194,15 @@ fn spl_s1_a_split_is_corrected_after_everything_was_sold() {
     let moved = account
         .correct_transaction(
             &split.id,
-            entered("2026-05-01"),
-            2_000_000,
-            0,
-            1_000_000,
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: entered("2026-05-01"),
+                quantity: 2_000_000,
+                unit_price: 0,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .expect("the correction")
         .date;
@@ -223,13 +229,15 @@ fn spl_030_a_split_is_not_moved_before_the_first_purchase() {
         account
             .correct_transaction(
                 &split.id,
-                entered("2026-01-05"),
-                2_000_000,
-                0,
-                1_000_000,
-                0,
-                None,
-                None,
+                CorrectionTerms {
+                    date: entered("2026-01-05"),
+                    quantity: 2_000_000,
+                    unit_price: 0,
+                    exchange_rate: 1_000_000,
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .cloned(),
     );

@@ -1,5 +1,7 @@
 use super::*;
 use crate::context::account::entered;
+use crate::context::account::CorrectionTerms;
+use crate::context::account::TradeOp;
 use crate::context::account::{
     Account, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository, TransactionType,
@@ -187,14 +189,16 @@ async fn fee_040_completed_periods_are_generated_at_launch() {
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -252,14 +256,16 @@ async fn monthly_removals_from_a_thousand_shares(annual_rate: i64) -> Vec<i64> {
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(1000)),
-            micro(1),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(1000)),
+                unit_price: micro(1),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -423,14 +429,16 @@ async fn fee_043_a_second_run_generates_nothing_more() {
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -499,14 +507,16 @@ async fn fee_044_backfills_all_elapsed_periods_sequentially() {
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -601,14 +611,16 @@ async fn fee_045_no_deductions_past_end_date() {
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -688,14 +700,16 @@ async fn fee_045_inactive_schedule_generates_nothing() {
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -776,42 +790,48 @@ async fn fee_047_oversell_period_is_skipped_and_generation_continues() {
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
     account_svc
         .sell_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-03-15"),
-            from_surface(micro(100)),
-            micro(60),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-03-15"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(60),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-04-10"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-04-10"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -899,28 +919,32 @@ async fn fee_047_a_period_the_rules_refuse_is_skipped_and_generation_continues()
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("1899-06-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("1899-06-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect_err("the rules take no date before 1900");
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1073,14 +1097,16 @@ async fn fee_061_reactivating_a_schedule_generates_nothing_for_the_pause() {
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1165,14 +1191,16 @@ async fn scheduled_account(
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1334,13 +1362,15 @@ async fn fee_043_a_deleted_or_edited_generated_deduction_is_not_generated_again(
         .correct_transaction(
             &account.id,
             &generated[1].id,
-            entered("2024-02-28"),
-            generated[1].quantity,
-            0,
-            micro(1),
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: entered("2024-02-28"),
+                quantity: generated[1].quantity,
+                unit_price: 0,
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1394,14 +1424,16 @@ async fn fee_070_the_schedule_stays_active_and_resumes_when_the_asset_is_held_ag
     account_svc
         .sell_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-20"),
-            from_surface(micro(100)),
-            micro(60),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-20"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(60),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1417,14 +1449,16 @@ async fn fee_070_the_schedule_stays_active_and_resumes_when_the_asset_is_held_ag
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-03-20"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-03-20"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1738,14 +1772,16 @@ async fn fee_078_disabled_account_pauses_generation_and_reenabling_backfills() {
     account_svc
         .buy_holding(
             &account.id,
-            stock_id.clone(),
-            entered("2024-01-01"),
-            from_surface(micro(100)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock_id.clone(),
+                date: entered("2024-01-01"),
+                quantity: from_surface(micro(100)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();

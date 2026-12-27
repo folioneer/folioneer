@@ -3,29 +3,10 @@
 
 use crate::context::account::domain::EntryDate;
 
-use crate::context::account::domain::{Account, PaymentTerms, Transaction, WriteOffReason};
+use crate::context::account::domain::{
+    Account, PaymentTerms, TradeOp, Transaction, WriteOffReason,
+};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
-
-/// A purchase or a sale as recording takes it (TRX-027, SEL-012).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TradeOp {
-    /// The asset traded.
-    pub asset_id: String,
-    /// The date (YYYY-MM-DD).
-    pub date: EntryDate,
-    /// The quantity (micro-units).
-    pub quantity: i64,
-    /// The unit price (micro-units).
-    pub unit_price: i64,
-    /// The exchange rate (micro-units).
-    pub exchange_rate: i64,
-    /// The fees (micro-units).
-    pub fees: i64,
-    /// A typed all-in total, which the unit price then follows.
-    pub total_amount: Option<i64>,
-    /// The note.
-    pub note: Option<String>,
-}
 
 /// A recording an agent previews (AGT-072): what the account's recording takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,33 +110,14 @@ impl RecordingOp {
 
     /// A recording applied to `account` in memory — what recording saves and
     /// a preview drops (AGT-072).
-    #[expect(clippy::too_many_lines, reason = "one match: a branch per operation")]
     pub(crate) fn apply_to(self, account: &mut Account) -> Result<Transaction, AccountError> {
         match self {
             Self::Buy(trade) => account
-                .buy_holding(
-                    trade.asset_id,
-                    trade.date,
-                    trade.quantity,
-                    trade.unit_price,
-                    trade.exchange_rate,
-                    trade.fees,
-                    trade.total_amount,
-                    trade.note,
-                )
+                .buy_holding(trade)
                 .map_err(to_holding_tx_error)
                 .cloned(),
             Self::Sell(trade) => account
-                .sell_holding(
-                    trade.asset_id,
-                    trade.date,
-                    trade.quantity,
-                    trade.unit_price,
-                    trade.exchange_rate,
-                    trade.fees,
-                    trade.total_amount,
-                    trade.note,
-                )
+                .sell_holding(trade)
                 .map_err(to_holding_tx_error)
                 .cloned(),
             Self::Deposit { date, amount, note } => {

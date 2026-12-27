@@ -25,6 +25,7 @@ use folioneer_lib::context::currency::{
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
 use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::fraction::FractionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
@@ -32,6 +33,7 @@ use folioneer_lib::use_cases::transaction::share_exchange::{
     ShareExchangeCorrection, ShareExchangeError, ShareExchangeRequest, ShareExchangeTask,
     ShareExchangeUseCase,
 };
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
@@ -162,14 +164,16 @@ async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, p
     ctx.trade
         .buy_holding(
             account,
-            asset.to_string(),
-            EntryDate::on_the_day(day(date)),
-            units(quantity),
-            micro(price),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.to_string(),
+                date: EntryDate::on_the_day(day(date)),
+                quantity: units(quantity),
+                unit_price: micro(price),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -401,14 +405,16 @@ async fn shx_012_the_quantity_given_is_held_and_stays_held() {
         .trade
         .sell_holding(
             &account,
-            a.clone(),
-            EntryDate::on_the_day(day("2024-03-01")),
-            units(1),
-            micro(60),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: a.clone(),
+                date: EntryDate::on_the_day(day("2024-03-01")),
+                quantity: units(1),
+                unit_price: micro(60),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await;
     assert!(
@@ -447,14 +453,16 @@ async fn shx_040_an_exchange_is_read_and_cancelled_as_one() {
     ctx.trade
         .sell_holding(
             &account,
-            b.clone(),
-            EntryDate::on_the_day(day("2024-07-01")),
-            units(5),
-            micro(120),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: b.clone(),
+                date: EntryDate::on_the_day(day("2024-07-01")),
+                quantity: units(5),
+                unit_price: micro(120),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("sold");
@@ -617,14 +625,16 @@ async fn shx_031_a_part_is_not_corrected_alone() {
         .correct_transaction(
             &account,
             &received.id,
-            EntryDate::on_the_day(day("2024-06-01")),
-            units(6),
-            micro(100),
-            None,
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(day("2024-06-01")),
+                quantity: units(6),
+                unit_price: micro(100),
+                currency: None,
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total: None,
+                note: None,
+            },
         )
         .await;
     assert!(
@@ -1096,14 +1106,16 @@ async fn shx_030_a_correction_leaving_a_later_sale_short_is_refused() {
     ctx.trade
         .sell_holding(
             &account,
-            b.clone(),
-            EntryDate::on_the_day(day("2024-07-01")),
-            units(5),
-            micro(120),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: b.clone(),
+                date: EntryDate::on_the_day(day("2024-07-01")),
+                quantity: units(5),
+                unit_price: micro(120),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("sold");
@@ -1466,14 +1478,16 @@ async fn shx_012a_the_original_stays_held_on_a_spin_offs_date() {
         .trade
         .sell_holding(
             &account,
-            a.clone(),
-            EntryDate::on_the_day(day("2024-03-01")),
-            units(10),
-            micro(60),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: a.clone(),
+                date: EntryDate::on_the_day(day("2024-03-01")),
+                quantity: units(10),
+                unit_price: micro(60),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await;
     assert!(

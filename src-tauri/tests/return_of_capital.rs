@@ -7,6 +7,8 @@ mod portfolio;
 
 use folioneer_lib::context::account::AmountPaid;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -88,14 +90,16 @@ impl Held {
             .trade()
             .buy_holding(
                 &self.account,
-                self.asset.clone(),
-                EntryDate::on_the_day(day(date)),
-                from_surface(shares * EURO),
-                0,
-                Some(RATE_OF_ONE),
-                0,
-                Some(total * EURO),
-                None,
+                TradeFigures {
+                    asset_id: self.asset.clone(),
+                    date: EntryDate::on_the_day(day(date)),
+                    quantity: from_surface(shares * EURO),
+                    unit_price: 0,
+                    exchange_rate: Some(RATE_OF_ONE),
+                    fees: 0,
+                    total_amount: Some(total * EURO),
+                    note: None,
+                },
             )
             .await
             .expect("a purchase")
@@ -106,14 +110,16 @@ impl Held {
             .trade()
             .sell_holding(
                 &self.account,
-                self.asset.clone(),
-                EntryDate::on_the_day(day(date)),
-                from_surface(shares * EURO),
-                0,
-                Some(RATE_OF_ONE),
-                0,
-                Some(total * EURO),
-                None,
+                TradeFigures {
+                    asset_id: self.asset.clone(),
+                    date: EntryDate::on_the_day(day(date)),
+                    quantity: from_surface(shares * EURO),
+                    unit_price: 0,
+                    exchange_rate: Some(RATE_OF_ONE),
+                    fees: 0,
+                    total_amount: Some(total * EURO),
+                    note: None,
+                },
             )
             .await
             .expect("a sale")
@@ -354,14 +360,16 @@ async fn roc_s7_paid_in_dollars() {
         .trade()
         .buy_holding(
             &hector.account,
-            hector.asset.clone(),
-            EntryDate::on_the_day(day("2026-01-12")),
-            from_surface(10 * EURO),
-            0,
-            Some(800_000),
-            0,
-            Some(500 * EURO),
-            None,
+            TradeFigures {
+                asset_id: hector.asset.clone(),
+                date: EntryDate::on_the_day(day("2026-01-12")),
+                quantity: from_surface(10 * EURO),
+                unit_price: 0,
+                exchange_rate: Some(800_000),
+                fees: 0,
+                total_amount: Some(500 * EURO),
+                note: None,
+            },
         )
         .await
         .expect("a purchase");
@@ -454,14 +462,16 @@ async fn roc_s10_the_purchase_moved_after_it() {
         .correct_transaction(
             &katia.account,
             &purchase.id,
-            EntryDate::on_the_day(day("2026-06-01")),
-            from_surface(100 * EURO),
-            0,
-            None,
-            Some(RATE_OF_ONE),
-            0,
-            Some(2_000 * EURO),
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(day("2026-06-01")),
+                quantity: from_surface(100 * EURO),
+                unit_price: 0,
+                currency: None,
+                exchange_rate: Some(RATE_OF_ONE),
+                fees: 0,
+                total: Some(2_000 * EURO),
+                note: None,
+            },
         )
         .await;
 
@@ -865,14 +875,16 @@ async fn trx_061_the_generic_correction_recomputes_a_return_of_capital() {
         .correct_transaction(
             &hector.account,
             &recorded.id,
-            EntryDate::on_the_day(day("2026-03-03")),
-            45 * EURO,
-            0,
-            Some("USD".to_string()),
-            Some(920_000),
-            0,
-            Some(999 * EURO),
-            Some("in dollars".to_string()),
+            CorrectionFields {
+                date: EntryDate::on_the_day(day("2026-03-03")),
+                quantity: 45 * EURO,
+                unit_price: 0,
+                currency: Some("USD".to_string()),
+                exchange_rate: Some(920_000),
+                fees: 0,
+                total: Some(999 * EURO),
+                note: Some("in dollars".to_string()),
+            },
         )
         .await;
 

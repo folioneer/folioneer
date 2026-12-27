@@ -1,7 +1,8 @@
 use super::cost_basis::{CarriedLot, MICRO};
 use super::country::CostBasisMethod;
-use super::fraction::{FractionEntry, FractionPart, FractionView};
+use super::fraction::{FractionEntry, FractionPart, FractionSale, FractionView};
 use super::holding::{Holding, HoldingAsOfReconstruction, HoldingSnapshot, StockSplitPosition};
+use super::trade::{CorrectionTerms, TradeOp};
 use super::transaction::{
     AgentRecording, EnteredAmount, Transaction, TransactionType, WriteOffReason,
 };
@@ -444,18 +445,17 @@ impl Account {
     /// When `total_amount` is provided (TRX-060), the typed all-in total (fees
     /// included, account currency) is stored verbatim and `unit_price` is derived
     /// from it; the caller-supplied `unit_price` is ignored.
-    #[allow(clippy::too_many_arguments)]
-    pub fn buy_holding(
-        &mut self,
-        asset_id: String,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
-    ) -> Result<&Transaction> {
+    pub fn buy_holding(&mut self, trade: TradeOp) -> Result<&Transaction> {
+        let TradeOp {
+            asset_id,
+            date,
+            quantity,
+            unit_price,
+            exchange_rate,
+            fees,
+            total_amount,
+            note,
+        } = trade;
         Self::ensure_tradable(&asset_id)?;
         let (unit_price, total_amount) = match total_amount {
             // TRX-060 — the typed total is ground truth; the unit price is derived.
@@ -513,18 +513,17 @@ impl Account {
     /// When `total_amount` is provided (SEL-050), the typed all-in net proceeds
     /// (after fees, account currency) are stored verbatim and `unit_price` is
     /// derived from them; the caller-supplied `unit_price` is ignored.
-    #[allow(clippy::too_many_arguments)]
-    pub fn sell_holding(
-        &mut self,
-        asset_id: String,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
-    ) -> Result<&Transaction> {
+    pub fn sell_holding(&mut self, trade: TradeOp) -> Result<&Transaction> {
+        let TradeOp {
+            asset_id,
+            date,
+            quantity,
+            unit_price,
+            exchange_rate,
+            fees,
+            total_amount,
+            note,
+        } = trade;
         Self::ensure_tradable(&asset_id)?;
         // SEL-012 / SEL-021 — what was held on the sale's date; the replay below refuses a
         // backdated sale that leaves a later one short (SEL-032).
@@ -569,14 +568,7 @@ impl Account {
         if paid_on.date() < operation_date.date() {
             return Err(AccountError::FractionBeforeItsOperation.into());
         }
-        self.record_fraction(
-            asset_id,
-            paid_on,
-            fraction.quantity,
-            fraction.cash,
-            Some(operation_group_id.to_string()),
-            None,
-        )
+        self.record_fraction(fraction.sold_on(asset_id, paid_on, operation_group_id))
     }
 
     /// SEL-020 to SEL-024 — places a sale or a Fraction (FRA-020, FRA-021): its asset replayed
@@ -619,16 +611,15 @@ impl Account {
     /// FRA-010 / FRA-011 / FRA-020 — a Fraction: `quantity`, below one share, sold for `cash`
     /// credited in the account's currency, as a sale's quantity leaves (no fees, a rate of
     /// one), optionally in the operation group `operation_group_id` (FRA-012).
-    #[allow(clippy::too_many_arguments)]
-    pub fn record_fraction(
-        &mut self,
-        asset_id: String,
-        date: EntryDate,
-        quantity: i64,
-        cash: i64,
-        operation_group_id: Option<String>,
-        note: Option<String>,
-    ) -> Result<&Transaction> {
+    pub fn record_fraction(&mut self, sale: FractionSale) -> Result<&Transaction> {
+        let FractionSale {
+            asset_id,
+            date,
+            quantity,
+            cash,
+            operation_group_id,
+            note,
+        } = sale;
         Self::ensure_tradable(&asset_id)?;
         if quantity <= 0 {
             return Err(AccountError::QuantityNotPositive.into());
@@ -662,19 +653,11 @@ impl Account {
     /// side, of its asset. An operation without a group takes a new one with the Fraction,
     /// every part of a share exchange included.
     pub fn record_fraction_alone(&mut self, entry: FractionEntry) -> Result<&Transaction> {
-        let FractionEntry {
-            asset_id,
-            date,
-            quantity,
-            cash,
-            operation_group_id,
-            operation_id,
-            note,
-        } = entry;
-        let Some(operation_id) = operation_id else {
-            return self.record_fraction(asset_id, date, quantity, cash, operation_group_id, note);
+        let Some(operation_id) = entry.operation_id.clone() else {
+            let group = entry.operation_group_id.clone();
+            return self.record_fraction(entry.sold_in(group));
         };
-        if operation_group_id.is_some() {
+        if entry.operation_group_id.is_some() {
             return Err(AccountError::FractionGroupAndOperation.into());
         }
         let operation = self
@@ -685,7 +668,7 @@ impl Account {
         if !Self::takes_a_fraction(operation.transaction_type) {
             return Err(AccountError::FractionOperationOfAnotherType.into());
         }
-        if operation.asset_id != asset_id {
+        if operation.asset_id != entry.asset_id {
             return Err(AccountError::FractionOperationOfAnotherAsset.into());
         }
         let (group, ungrouped) = match &operation.operation_group_id {
@@ -703,7 +686,7 @@ impl Account {
             }
         };
         let sold = self
-            .record_fraction(asset_id, date, quantity, cash, Some(group.clone()), note)?
+            .record_fraction(entry.sold_in(Some(group.clone())))?
             .id
             .clone();
         self.give_group(&ungrouped, &group);
@@ -765,18 +748,21 @@ impl Account {
     /// restored — derived state already mutated by the attempt (sibling sells'
     /// realized P&L, the upserted holding) is not rolled back. Callers must
     /// discard the aggregate on `Err` and reload, as `AccountService` does.
-    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub fn correct_transaction(
         &mut self,
         tx_id: &str,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
+        corrected: CorrectionTerms,
     ) -> Result<&Transaction> {
+        let CorrectionTerms {
+            date,
+            quantity,
+            unit_price,
+            exchange_rate,
+            fees,
+            total_amount,
+            note,
+        } = corrected;
         let existing = self
             .transactions
             .iter()

@@ -25,6 +25,7 @@ use folioneer_lib::use_cases::performance::account_performance::AccountPerforman
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::split::{FreeSharesError, FreeSharesTask, SplitUseCase};
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
@@ -147,14 +148,16 @@ async fn record_free_shares_end_to_end_persists_correct_fields() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -268,14 +271,16 @@ async fn record_free_shares_does_not_create_asset_price_row() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -440,14 +445,16 @@ async fn record_free_shares_publishes_transaction_updated_event() {
     trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -516,14 +523,16 @@ async fn record_free_shares_then_cancel_restores_holding_exactly() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -666,14 +675,16 @@ async fn record_free_shares_performance_neutrality() {
     trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();

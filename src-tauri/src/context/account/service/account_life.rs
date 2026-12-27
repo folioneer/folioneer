@@ -2,7 +2,7 @@
 
 use super::{save_accounts, AccountService, UNSET_PORTFOLIO_COUNTRY};
 use crate::context::account::domain::{
-    implied_cost_basis, Account, AccountRepository, AgentRecording, CostBasisMethod,
+    implied_cost_basis, Account, AccountEntry, AccountRepository, AgentRecording, CostBasisMethod,
     ImpliedCostBasis,
 };
 use crate::context::account::error::{to_holding_tx_error, AccountError};
@@ -29,22 +29,16 @@ impl AccountService {
     }
 
     /// ACC-041 — creates a new account with its country and wrapper, both optional.
-    // The account's own fields, one argument each as `create`/`update` take them, plus
-    // its country and wrapper (ACC-041).
-    #[allow(clippy::too_many_arguments)]
-    pub async fn create_classified(
-        &self,
-        name: String,
-        bank_name: String,
-        currency: String,
-        management_fees_enabled: bool,
-        country: Option<String>,
-        wrapper: Option<String>,
-    ) -> Result<Account, AccountError> {
+    pub async fn create_classified(&self, entry: AccountEntry) -> Result<Account, AccountError> {
         let portfolio_country = self.portfolio_country().await?;
-        let account = Account::new(name, bank_name, currency, management_fees_enabled)?
-            .classified(country, wrapper, None)?
-            .with_implied_cost_basis(&portfolio_country);
+        let account = Account::new(
+            entry.name,
+            entry.bank_name,
+            entry.currency,
+            entry.management_fees_enabled,
+        )?
+        .classified(entry.country, entry.wrapper, None)?
+        .with_implied_cost_basis(&portfolio_country);
         self.create_account(account).await
     }
 
@@ -220,18 +214,10 @@ impl AccountService {
     }
 
     /// ACC-041 — updates an existing account, its country and wrapper included.
-    // The account's own fields, one argument each as `create`/`update` take them, plus
-    // its country and wrapper (ACC-041).
-    #[allow(clippy::too_many_arguments)]
     pub async fn update_classified(
         &self,
         id: String,
-        name: String,
-        bank_name: String,
-        currency: String,
-        management_fees_enabled: bool,
-        country: Option<String>,
-        wrapper: Option<String>,
+        entry: AccountEntry,
     ) -> Result<Account, AccountError> {
         // ACC-043 — read apart from the write: the worst case of another process writing in
         // between keeps the wrapper it set, which ACC-040 allows anyway.
@@ -246,11 +232,17 @@ impl AccountService {
         let (method, profile_id, holder) = stored
             .map(|stored| (stored.cost_basis_method, stored.profile_id, stored.holder))
             .unwrap_or_else(|| (CostBasisMethod::default(), default_profile_id(), None));
-        let account = Account::with_id(id, name, bank_name, currency, management_fees_enabled)?
-            .classified(country, wrapper, stored_wrapper.as_deref())?
-            .with_cost_basis_method(method)
-            .with_profile(profile_id)
-            .with_holder(holder);
+        let account = Account::with_id(
+            id,
+            entry.name,
+            entry.bank_name,
+            entry.currency,
+            entry.management_fees_enabled,
+        )?
+        .classified(entry.country, entry.wrapper, stored_wrapper.as_deref())?
+        .with_cost_basis_method(method)
+        .with_profile(profile_id)
+        .with_holder(holder);
         self.update_account(account).await
     }
 

@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::entered;
+use crate::context::account::TradeOp;
 use crate::context::account::{
     AccountService, HoldingNote, HoldingNoteRepository, SqliteAccountRepository,
     SqliteHoldingNoteRepository, SqliteHoldingRepository, SqliteTransactionRepository,
@@ -287,14 +288,16 @@ async fn test_get_summary_one_buy_returns_one_holding_one_transaction() {
     account_svc
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2026-01-01"),
-            from_surface(1_000_000),
-            10_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2026-01-01"),
+                quantity: from_surface(1_000_000),
+                unit_price: 10_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -333,28 +336,32 @@ async fn test_get_summary_closed_holding_not_counted_as_active() {
     account_svc
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2026-01-01"),
-            from_surface(1_000_000),
-            10_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2026-01-01"),
+                quantity: from_surface(1_000_000),
+                unit_price: 10_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
     account_svc
         .sell_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2026-01-02"),
-            from_surface(1_000_000),
-            12_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2026-01-02"),
+                quantity: from_surface(1_000_000),
+                unit_price: 12_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();

@@ -14,6 +14,45 @@ mod draft;
 mod opening_balance;
 
 pub use draft::{DraftKind, TransactionDraft, TransactionPreview};
+
+/// What a purchase or a sale is recorded or previewed with (TRX-027, SEL-012), as a surface
+/// sends it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TradeFigures {
+    /// The asset traded.
+    pub asset_id: String,
+    /// The date.
+    pub date: EntryDate,
+    /// The quantity (micro-units).
+    pub quantity: i64,
+    /// The unit price (micro-units).
+    pub unit_price: i64,
+    /// The exchange rate given (micro-units); `None` takes the one the recording resolves
+    /// (TRX-014).
+    pub exchange_rate: Option<i64>,
+    /// The fees (micro-units).
+    pub fees: i64,
+    /// A typed all-in total, which the unit price then follows.
+    pub total_amount: Option<i64>,
+    /// The note.
+    pub note: Option<String>,
+}
+
+impl TradeFigures {
+    /// What the account records, at the rate resolved.
+    fn at(self, exchange_rate: i64) -> TradeOp {
+        TradeOp {
+            asset_id: self.asset_id,
+            date: self.date,
+            quantity: self.quantity,
+            unit_price: self.unit_price,
+            exchange_rate,
+            fees: self.fees,
+            total_amount: self.total_amount,
+            note: self.note,
+        }
+    }
+}
 pub use opening_balance::{OpeningBalanceDraft, OpeningBalancePreview};
 
 /// Records how a position is opened, grown and reduced: an opening balance, a purchase and a
@@ -44,16 +83,14 @@ impl TradeUseCase {
     pub async fn preview_buy(
         &self,
         account_id: &str,
-        asset_id: &str,
-        exchange_rate: Option<i64>,
-        trade: impl FnOnce(i64) -> TradeOp,
+        trade: TradeFigures,
     ) -> Result<RecordingPreview, AccountError> {
         self.ensure_account(account_id).await?;
         let rate = self
-            .exchange_rate_for(account_id, asset_id, exchange_rate)
+            .exchange_rate_for(account_id, &trade.asset_id, trade.exchange_rate)
             .await?;
         self.account_service
-            .preview_recording(account_id, RecordingOp::Buy(trade(rate)))
+            .preview_recording(account_id, RecordingOp::Buy(trade.at(rate)))
             .await
     }
 
@@ -61,95 +98,53 @@ impl TradeUseCase {
     pub async fn preview_sell(
         &self,
         account_id: &str,
-        asset_id: &str,
-        exchange_rate: Option<i64>,
-        trade: impl FnOnce(i64) -> TradeOp,
+        trade: TradeFigures,
     ) -> Result<RecordingPreview, AccountError> {
-        self.ensure_sellable(account_id, asset_id).await?;
+        self.ensure_sellable(account_id, &trade.asset_id).await?;
         self.ensure_account(account_id).await?;
         let rate = self
-            .exchange_rate_for(account_id, asset_id, exchange_rate)
+            .exchange_rate_for(account_id, &trade.asset_id, trade.exchange_rate)
             .await?;
         self.account_service
-            .preview_recording(account_id, RecordingOp::Sell(trade(rate)))
+            .preview_recording(account_id, RecordingOp::Sell(trade.at(rate)))
             .await
     }
 
-    /// Records a purchase of an asset into an account (TRX-027).
+    /// Records a purchase of an asset into an account (TRX-027), at the rate given or the one
+    /// the recording takes (TRX-014).
     /// Seeds the system Cash Asset for the account's currency (CSH-010) before delegating;
     /// the aggregate replays the cash holding inside `Account::buy_holding` (CSH-040 / CSH-041).
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "the trade's figures as the window's form sends them"
-    )]
     pub async fn buy_holding(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: Option<i64>,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
+        trade: TradeFigures,
     ) -> Result<Transaction, AccountError> {
         self.ensure_account(account_id).await?;
-        let exchange_rate = self
-            .exchange_rate_for(account_id, &asset_id, exchange_rate)
+        let rate = self
+            .exchange_rate_for(account_id, &trade.asset_id, trade.exchange_rate)
             .await?;
         self.ensure_cash_for(account_id, "buy_holding").await?;
         self.account_service
-            .buy_holding(
-                account_id,
-                asset_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            )
+            .buy_holding(account_id, trade.at(rate))
             .await
     }
 
-    /// Records a sale of an asset from an account (SEL-012, SEL-021, SEL-023, SEL-024).
+    /// Records a sale of an asset from an account (SEL-012, SEL-021, SEL-023, SEL-024), at the
+    /// rate given or the one the recording takes (TRX-014).
     /// Seeds the system Cash Asset (CSH-010); the aggregate lazy-creates the Cash Holding
     /// when this is the first cash-affecting transaction (CSH-050 / CSH-012).
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "the trade's figures as the window's form sends them"
-    )]
     pub async fn sell_holding(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: Option<i64>,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
+        trade: TradeFigures,
     ) -> Result<Transaction, AccountError> {
-        self.ensure_sellable(account_id, &asset_id).await?;
-        let exchange_rate = self
-            .exchange_rate_for(account_id, &asset_id, exchange_rate)
+        self.ensure_sellable(account_id, &trade.asset_id).await?;
+        let rate = self
+            .exchange_rate_for(account_id, &trade.asset_id, trade.exchange_rate)
             .await?;
         self.ensure_cash_for(account_id, "sell_holding").await?;
         self.account_service
-            .sell_holding(
-                account_id,
-                asset_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            )
+            .sell_holding(account_id, trade.at(rate))
             .await
     }
 

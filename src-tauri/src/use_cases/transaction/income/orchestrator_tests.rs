@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::EntryDate;
+use crate::context::account::TradeOp;
 use crate::context::account::{entered, entered_the_day_before};
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
@@ -119,14 +120,16 @@ async fn record_dividend_happy_path() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -191,14 +194,16 @@ async fn div_022a_a_rate_other_than_one_within_one_currency_is_refused() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -265,14 +270,16 @@ async fn div_029_a_rate_of_one_between_two_currencies_credits_the_amount_as_it_i
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -403,14 +410,16 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
         uc.account_service
             .buy_holding(
                 &account.id,
-                asset_id.clone(),
-                entered(date),
-                from_surface(micro(1)),
-                micro(100),
-                micro(1),
-                0,
-                None,
-                None,
+                TradeOp {
+                    asset_id: asset_id.clone(),
+                    date: entered(date),
+                    quantity: from_surface(micro(1)),
+                    unit_price: micro(100),
+                    exchange_rate: micro(1),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .unwrap();
@@ -418,14 +427,16 @@ async fn record_dividend_counts_what_was_held_on_its_date_or_before() {
     uc.account_service
         .sell_holding(
             &account.id,
-            closed.id.clone(),
-            entered("2024-05-01"),
-            from_surface(micro(1)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: closed.id.clone(),
+                date: entered("2024-05-01"),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -477,27 +488,31 @@ async fn record_dividend_refuses_only_a_date_before_the_first_holding() {
     let buy = |date: &str| {
         uc.account_service.buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered(date),
-            from_surface(micro(1)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered(date),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
     };
     let sell = |date: &str| {
         uc.account_service.sell_holding(
             &account.id,
-            asset.id.clone(),
-            entered(date),
-            from_surface(micro(1)),
-            micro(100),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered(date),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(100),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
     };
     buy("2024-02-01").await.unwrap();
@@ -571,14 +586,16 @@ async fn record_dividend_rejects_zero_amount() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -620,14 +637,16 @@ async fn record_dividend_rejects_zero_exchange_rate() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -671,14 +690,16 @@ async fn record_dividend_does_not_create_asset_price() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -722,14 +743,8 @@ async fn record_dividend_converts_amount_at_exchange_rate() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            900_000, // 0.9 EUR/USD
-            0,
-            None,
-            None,
+            TradeOp { asset_id: asset.id.clone(), date: entered("2024-01-15"), quantity: from_surface(micro(10)), unit_price: micro(50), exchange_rate: 900_000, fees: // 0.9 EUR/USD
+            0, total_amount: None, note: None },
         )
         .await
         .unwrap();
@@ -784,14 +799,16 @@ async fn record_interest_happy_path_percent_mode() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -947,14 +964,16 @@ async fn record_interest_rejects_non_interest_bearing_asset() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1051,14 +1070,16 @@ async fn record_interest_rejects_zero_quantity() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1105,14 +1126,16 @@ async fn record_interest_rejects_invalid_amount_specs() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1196,14 +1219,16 @@ async fn record_interest_rejects_future_date() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1247,14 +1272,16 @@ async fn record_interest_percent_on_cash_uses_cash_balance_base() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();

@@ -261,19 +261,8 @@ impl CorrectionUseCase {
         if !shown.stands_in_full(&typed.transaction) {
             return Err(transaction_changed());
         }
-        self.correct_transaction(
-            &typed.transaction.account_id,
-            &typed.transaction.id,
-            fields.date,
-            fields.quantity,
-            fields.unit_price,
-            fields.currency,
-            fields.exchange_rate,
-            fields.fees,
-            fields.total,
-            fields.note,
-        )
-        .await
-        .map_err(|error| refusal_from_account(&error))
+        self.correct_transaction(&typed.transaction.account_id, &typed.transaction.id, fields)
+            .await
+            .map_err(|error| refusal_from_account(&error))
     }
 }

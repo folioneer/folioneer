@@ -15,32 +15,14 @@ impl AccountService {
     /// atomically. Returns a typed `AccountError` — same composite as
     /// the cash methods, since cash deposit/withdrawal and asset buy/sell are
     /// all kinds of holding transaction.
-    #[allow(clippy::too_many_arguments)]
     pub async fn buy_holding(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
+        trade: TradeOp,
     ) -> Result<Transaction, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "buy_holding");
+        info!(target: BACKEND, account_id = %account_id, asset_id = %trade.asset_id, "buy_holding");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = RecordingOp::Buy(TradeOp {
-            asset_id,
-            date,
-            quantity,
-            unit_price,
-            exchange_rate,
-            fees,
-            total_amount,
-            note,
-        })
-        .apply_to(&mut account)?;
+        let tx = RecordingOp::Buy(trade).apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
@@ -49,32 +31,14 @@ impl AccountService {
     /// Records a sale of an asset from the account (SEL-012, SEL-021, SEL-023, SEL-024, SEL-050).
     ///
     /// Loads the Account aggregate, delegates to `Account::sell_holding`, saves atomically.
-    #[allow(clippy::too_many_arguments)]
     pub async fn sell_holding(
         &self,
         account_id: &str,
-        asset_id: String,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
+        trade: TradeOp,
     ) -> Result<Transaction, AccountError> {
-        info!(target: BACKEND, account_id = %account_id, asset_id = %asset_id, "sell_holding");
+        info!(target: BACKEND, account_id = %account_id, asset_id = %trade.asset_id, "sell_holding");
         let mut account = self.loaded_to_write(account_id).await?;
-        let tx = RecordingOp::Sell(TradeOp {
-            asset_id,
-            date,
-            quantity,
-            unit_price,
-            exchange_rate,
-            fees,
-            total_amount,
-            note,
-        })
-        .apply_to(&mut account)?;
+        let tx = RecordingOp::Sell(trade).apply_to(&mut account)?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)

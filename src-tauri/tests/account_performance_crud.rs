@@ -8,7 +8,9 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::CorrectionTerms;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::context::account::TradeOp;
 use folioneer_lib::context::account::{
     AccountError, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
     SqliteTransactionRepository,
@@ -190,14 +192,16 @@ async fn get_account_performance_priced_stock_included_in_end_value() {
     ctx.account_service
         .buy_holding(
             &account.id,
-            stock.id.clone(),
-            EntryDate::on_the_day(day("2024-01-10")),
-            folioneer_lib::shared::domain::quantity::from_surface(2_000_000),
-            1_000_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-10")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(2_000_000),
+                unit_price: 1_000_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -292,14 +296,16 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
     ctx.account_service
         .sell_holding(
             &account.id,
-            stock.id.clone(),
-            EntryDate::on_the_day(day("2019-01-10")),
-            folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
-            100_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: stock.id.clone(),
+                date: EntryDate::on_the_day(day("2019-01-10")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -363,13 +369,15 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
         .correct_transaction(
             &account.id,
             &opening.id,
-            EntryDate::on_the_day(day("2019-01-02")),
-            folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
-            0,
-            1_000_000,
-            0,
-            Some(1_000_000_000),
-            None,
+            CorrectionTerms {
+                date: EntryDate::on_the_day(day("2019-01-02")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(10_000_000),
+                unit_price: 0,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: Some(1_000_000_000),
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -485,14 +493,16 @@ async fn prf_022a_an_unpriced_holding_is_worth_its_cost() {
     ctx.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-06-01")),
-            one,
-            14_000_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-06-01")),
+                quantity: one,
+                unit_price: 14_000_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -513,14 +523,16 @@ async fn prf_022a_an_unpriced_holding_is_worth_its_cost() {
     ctx.account_service
         .sell_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-09-01")),
-            one,
-            20_000_000_000,
-            1_000_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-09-01")),
+                quantity: one,
+                unit_price: 20_000_000_000,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();

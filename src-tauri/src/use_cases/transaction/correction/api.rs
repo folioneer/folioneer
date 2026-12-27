@@ -1,7 +1,7 @@
 // Allow unreachable lint as tauri::command and specta::specta macros generate false positives
 #![allow(clippy::unreachable)]
 
-use super::CorrectionUseCase;
+use super::{CorrectionFields, CorrectionUseCase};
 use crate::context::account::{AccountError, TransactionView, WriteOffReason};
 use crate::shared::domain::quantity::stored_non_cash_quantity;
 use crate::use_cases::shared::entered_today::entered_today;
@@ -89,14 +89,16 @@ pub async fn correct_transaction(
     uc.correct_transaction(
         &dto.account_id,
         &dto.transaction_id,
-        entered_today(&dto.date)?,
-        quantity,
-        dto.unit_price,
-        dto.currency,
-        dto.exchange_rate,
-        dto.fees,
-        dto.total_amount,
-        dto.note,
+        CorrectionFields {
+            date: entered_today(&dto.date)?,
+            quantity,
+            unit_price: dto.unit_price,
+            currency: dto.currency,
+            exchange_rate: dto.exchange_rate,
+            fees: dto.fees,
+            total: dto.total_amount,
+            note: dto.note,
+        },
     )
     .await
     .map(|transaction| TransactionView::from(&transaction))

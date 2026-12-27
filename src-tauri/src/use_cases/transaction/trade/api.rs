@@ -3,8 +3,8 @@
 
 use super::error::OpenHoldingError;
 use super::{
-    DraftKind, OpeningBalanceDraft, OpeningBalancePreview, TradeUseCase, TransactionDraft,
-    TransactionPreview,
+    DraftKind, OpeningBalanceDraft, OpeningBalancePreview, TradeFigures, TradeUseCase,
+    TransactionDraft, TransactionPreview,
 };
 use crate::context::account::{AccountError, EnteredAmount, TransactionView};
 use crate::shared::domain::quantity::{
@@ -120,14 +120,16 @@ pub async fn buy_holding(
     let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
     uc.buy_holding(
         &dto.account_id,
-        dto.asset_id,
-        entered_today(&dto.date)?,
-        quantity,
-        dto.unit_price,
-        Some(dto.exchange_rate),
-        dto.fees,
-        dto.total_amount,
-        dto.note,
+        TradeFigures {
+            asset_id: dto.asset_id,
+            date: entered_today(&dto.date)?,
+            quantity,
+            unit_price: dto.unit_price,
+            exchange_rate: Some(dto.exchange_rate),
+            fees: dto.fees,
+            total_amount: dto.total_amount,
+            note: dto.note,
+        },
     )
     .await
     .map(|transaction| TransactionView::from(&transaction))
@@ -143,14 +145,16 @@ pub async fn sell_holding(
     let quantity = read_quantity(&dto.asset_id, &dto.quantity)?;
     uc.sell_holding(
         &dto.account_id,
-        dto.asset_id,
-        entered_today(&dto.date)?,
-        quantity,
-        dto.unit_price,
-        Some(dto.exchange_rate),
-        dto.fees,
-        dto.total_amount,
-        dto.note,
+        TradeFigures {
+            asset_id: dto.asset_id,
+            date: entered_today(&dto.date)?,
+            quantity,
+            unit_price: dto.unit_price,
+            exchange_rate: Some(dto.exchange_rate),
+            fees: dto.fees,
+            total_amount: dto.total_amount,
+            note: dto.note,
+        },
     )
     .await
     .map(|transaction| TransactionView::from(&transaction))

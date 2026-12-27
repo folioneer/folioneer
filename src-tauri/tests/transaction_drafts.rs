@@ -15,6 +15,7 @@ use folioneer_lib::use_cases::transaction::shared::{SplitSize, TransactionDraftE
 use folioneer_lib::use_cases::transaction::split::{
     SplitUseCase, StockSplitDraft, StockSplitPreview,
 };
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::{
     DraftKind, OpeningBalanceDraft, OpeningBalancePreview, TradeUseCase, TransactionDraft,
     TransactionPreview,
@@ -64,14 +65,16 @@ async fn desk(entries: &[(&str, i64, i64)]) -> Desk {
             checks
                 .sell_holding(
                     &account,
-                    asset.clone(),
-                    date,
-                    sold,
-                    price,
-                    Some(M),
-                    0,
-                    None,
-                    None,
+                    TradeFigures {
+                        asset_id: asset.clone(),
+                        date,
+                        quantity: sold,
+                        unit_price: price,
+                        exchange_rate: Some(M),
+                        fees: 0,
+                        total_amount: None,
+                        note: None,
+                    },
                 )
                 .await
                 .expect("sale");

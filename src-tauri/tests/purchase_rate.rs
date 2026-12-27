@@ -8,6 +8,7 @@ mod day;
 mod portfolio;
 
 use day::day;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 
 use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
@@ -50,14 +51,16 @@ async fn bought(p: &Portfolio, account: &str, asset: &str, date: &str, units: i6
     p.trade()
         .buy_holding(
             account,
-            asset.into(),
-            date,
-            from_surface(units * 1_000_000),
-            100_000_000,
-            Some(rate),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.into(),
+                date,
+                quantity: from_surface(units * 1_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: Some(rate),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("purchase");

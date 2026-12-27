@@ -2,7 +2,7 @@ use super::error::{TransferError, TransferTask};
 use crate::context::account::EntryDate;
 use crate::context::account::{
     AccountError, AccountService, AgentRecording, CashTransferFigures, Transaction,
-    TransferPreview, TransferView,
+    TransferPreview, TransferTerms, TransferView,
 };
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
@@ -23,6 +23,19 @@ pub struct TransferFigures {
     pub exchange_rate: Option<i64>,
     /// Note carried by every part.
     pub note: Option<String>,
+}
+
+impl TransferFigures {
+    /// What the accounts place the transfer from, at the rate resolved.
+    pub(super) fn at(self, exchange_rate: i64) -> TransferTerms {
+        TransferTerms {
+            date: self.date,
+            quantity_sent: self.quantity_sent,
+            quantity_received: self.quantity_received,
+            exchange_rate,
+            note: self.note,
+        }
+    }
 }
 
 /// What a cash transfer is recorded or corrected with (TRF-071).
@@ -100,16 +113,7 @@ impl TransferUseCase {
         let rate = self.rate(from_account_id, to_account_id, &figures).await?;
         Ok(self
             .account_service
-            .record_transfer(
-                from_account_id,
-                to_account_id,
-                asset_id,
-                figures.date,
-                figures.quantity_sent,
-                figures.quantity_received,
-                rate,
-                figures.note,
-            )
+            .record_transfer(from_account_id, to_account_id, asset_id, figures.at(rate))
             .await?)
     }
 
@@ -139,11 +143,7 @@ impl TransferUseCase {
                 from_account_id,
                 to_account_id,
                 asset_id,
-                figures.date,
-                figures.quantity_sent,
-                figures.quantity_received,
-                rate,
-                figures.note,
+                figures.at(rate),
                 mark,
             )
             .await
@@ -171,16 +171,7 @@ impl TransferUseCase {
         let rate = self.rate(from_account_id, to_account_id, &figures).await?;
         Ok(self
             .account_service
-            .preview_transfer(
-                from_account_id,
-                to_account_id,
-                asset_id,
-                figures.date,
-                figures.quantity_sent,
-                figures.quantity_received,
-                rate,
-                figures.note,
-            )
+            .preview_transfer(from_account_id, to_account_id, asset_id, figures.at(rate))
             .await?)
     }
 
@@ -199,14 +190,7 @@ impl TransferUseCase {
         let rate = self.rate(&from, &to, &figures).await?;
         Ok(self
             .account_service
-            .correct_transfer(
-                transfer_id,
-                figures.date,
-                figures.quantity_sent,
-                figures.quantity_received,
-                rate,
-                figures.note,
-            )
+            .correct_transfer(transfer_id, figures.at(rate))
             .await?)
     }
 

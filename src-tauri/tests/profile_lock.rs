@@ -8,6 +8,7 @@
 #[path = "common/day.rs"]
 mod day;
 
+use folioneer_lib::context::account::AccountEntry;
 use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
@@ -102,12 +103,14 @@ impl Ctx {
             Arc::clone(&self.services.transactions),
         )
         .create_with_method(
-            name.into(),
-            String::new(),
-            "EUR".into(),
-            true,
-            None,
-            None,
+            AccountEntry {
+                name: name.into(),
+                bank_name: String::new(),
+                currency: "EUR".into(),
+                management_fees_enabled: true,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,

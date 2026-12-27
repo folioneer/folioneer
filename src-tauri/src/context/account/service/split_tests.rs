@@ -1,6 +1,7 @@
 use super::super::tests::{account_holding, make_pool, micro, setup};
 use crate::context::account::domain::entered;
 use crate::context::account::AccountError;
+use crate::context::account::TradeOp;
 use crate::shared::domain::quantity::from_surface;
 
 // SPL-012 — a one-off fee that removes the whole position before a later split leaves
@@ -64,14 +65,16 @@ async fn spl_021_a_fee_or_a_sale_before_a_split_that_then_collapses_is_refused()
     let sale = svc
         .sell_holding(
             &account.id,
-            asset_id.clone(),
-            entered("2024-02-01"),
-            from_surface(1),
-            micro(60),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset_id.clone(),
+                date: entered("2024-02-01"),
+                quantity: from_surface(1),
+                unit_price: micro(60),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap_err();

@@ -6,10 +6,13 @@ mod portfolio;
 
 use folioneer_lib::context::account::AmountPaid;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::context::account::TradeOp;
 use folioneer_lib::context::account::{AccountError, Transaction};
 use folioneer_lib::shared::domain::quantity::from_surface;
+use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
 use folioneer_lib::use_cases::transaction::shared::{code_of, ensure_cash_asset};
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use portfolio::Portfolio;
 use std::sync::Arc;
 
@@ -37,27 +40,31 @@ async fn trx_014_a_missing_rate_is_refused_before_what_the_account_holds() {
 
     let sold = trade.sell_holding(
         &account,
-        ardent.clone(),
-        EntryDate::on_the_day(day()),
-        one,
-        EURO,
-        None,
-        0,
-        None,
-        None,
+        TradeFigures {
+            asset_id: ardent.clone(),
+            date: EntryDate::on_the_day(day()),
+            quantity: one,
+            unit_price: EURO,
+            exchange_rate: None,
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     );
     let sold = sold.await.expect_err("sale");
     assert_eq!(code_of(&sold), "ExchangeRateMissing");
     let bought = trade.buy_holding(
         &account,
-        ardent.clone(),
-        EntryDate::on_the_day(day()),
-        one,
-        EURO,
-        None,
-        0,
-        None,
-        None,
+        TradeFigures {
+            asset_id: ardent.clone(),
+            date: EntryDate::on_the_day(day()),
+            quantity: one,
+            unit_price: EURO,
+            exchange_rate: None,
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     );
     let bought = bought.await.expect_err("purchase");
     assert_eq!(code_of(&bought), "ExchangeRateMissing");
@@ -98,14 +105,16 @@ async fn trx_014_a_corrected_purchase_keeps_the_rate_recorded() {
     let bought = accounts
         .buy_holding(
             &account,
-            local,
-            EntryDate::on_the_day(day()),
-            ten,
-            50 * EURO,
-            900_000,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: local,
+                date: EntryDate::on_the_day(day()),
+                quantity: ten,
+                unit_price: 50 * EURO,
+                exchange_rate: 900_000,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("bought before the rule");
@@ -117,14 +126,16 @@ async fn trx_014_a_corrected_purchase_keeps_the_rate_recorded() {
                 .correct_transaction(
                     account,
                     &bought.id,
-                    EntryDate::on_the_day(bought.date),
-                    from_surface(4 * EURO),
-                    50 * EURO,
-                    None,
-                    rate,
-                    0,
-                    None,
-                    None,
+                    CorrectionFields {
+                        date: EntryDate::on_the_day(bought.date),
+                        quantity: from_surface(4 * EURO),
+                        unit_price: 50 * EURO,
+                        currency: None,
+                        exchange_rate: rate,
+                        fees: 0,
+                        total: None,
+                        note: None,
+                    },
                 )
                 .await;
             corrected
@@ -156,14 +167,16 @@ async fn trx_015_recording_refuses_a_rate_as_the_draft_does() {
         let one = from_surface(EURO);
         let bought = trade.buy_holding(
             &account,
-            local.clone(),
-            EntryDate::on_the_day(day()),
-            one,
-            EURO,
-            Some(rate),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: local.clone(),
+                date: EntryDate::on_the_day(day()),
+                quantity: one,
+                unit_price: EURO,
+                exchange_rate: Some(rate),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         );
         let refused = bought.await.expect_err("refused");
         assert_eq!(code_of(&refused), refusal);

@@ -4,10 +4,9 @@
 use super::account_archiving::end_of;
 use super::{follow_and_check, load_account, save_accounts, save_accounts_marked, AccountService};
 use crate::context::account::domain;
-use crate::context::account::domain::EntryDate;
 use crate::context::account::domain::{
-    Account, AccountRepository, AgentRecording, Transaction, TransactionType, TransferEnd,
-    TransferView, WriteOffReason,
+    Account, AccountRepository, AgentRecording, EntryDate, Transaction, TransactionType,
+    TransferEnd, TransferTerms, TransferView, WriteOffReason,
 };
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
@@ -34,17 +33,12 @@ impl AccountService {
     /// fee in kind included when less is received than sent, at the rate the caller
     /// resolved (micro-units; one between accounts of one currency). Both accounts are
     /// written together; asset existence and archiving are the caller's (TRF-010).
-    #[allow(clippy::too_many_arguments, reason = "the fields of a transfer")]
     pub async fn record_transfer(
         &self,
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: EntryDate,
-        quantity_sent: i64,
-        quantity_received: i64,
-        exchange_rate: i64,
-        note: Option<String>,
+        terms: TransferTerms,
     ) -> Result<Vec<Transaction>, AccountError> {
         info!(target: BACKEND, from = %from_account_id, to = %to_account_id, asset_id = %asset_id, "record_transfer");
         let transfer_id = Uuid::new_v4().to_string();
@@ -53,14 +47,8 @@ impl AccountService {
                 &transfer_id,
                 from_account_id,
                 to_account_id,
-                TransferFigures {
-                    asset_id,
-                    date,
-                    quantity_sent,
-                    quantity_received,
-                    exchange_rate,
-                    note,
-                },
+                asset_id,
+                terms,
                 None,
             )
             .await?;
@@ -71,20 +59,12 @@ impl AccountService {
     /// AGT-045 / AGT-049 — records a transfer as `record_transfer` does, every part marked
     /// with the agent's session in the same write: a mark that cannot be written leaves
     /// nothing recorded.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "a transfer's fields, as `record_transfer` takes them, and the session"
-    )]
     pub async fn record_transfer_by_agent(
         &self,
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: EntryDate,
-        quantity_sent: i64,
-        quantity_received: i64,
-        exchange_rate: i64,
-        note: Option<String>,
+        terms: TransferTerms,
         mark: &AgentRecording,
     ) -> Result<Vec<Transaction>, AccountError> {
         info!(target: BACKEND, from = %from_account_id, to = %to_account_id, asset_id = %asset_id, "record_transfer_by_agent");
@@ -94,14 +74,8 @@ impl AccountService {
                 &transfer_id,
                 from_account_id,
                 to_account_id,
-                TransferFigures {
-                    asset_id,
-                    date,
-                    quantity_sent,
-                    quantity_received,
-                    exchange_rate,
-                    note,
-                },
+                asset_id,
+                terms,
                 Some(mark),
             )
             .await?;
@@ -111,33 +85,15 @@ impl AccountService {
 
     /// TRF-030 — corrects the transfer `transfer_id` as one operation: its date, quantities,
     /// rate and note; its accounts and asset stay. Checked again on the history without it.
-    #[allow(clippy::too_many_arguments, reason = "the fields of a transfer")]
     pub async fn correct_transfer(
         &self,
         transfer_id: &str,
-        date: EntryDate,
-        quantity_sent: i64,
-        quantity_received: i64,
-        exchange_rate: i64,
-        note: Option<String>,
+        terms: TransferTerms,
     ) -> Result<Vec<Transaction>, AccountError> {
         info!(target: BACKEND, transfer_id = %transfer_id, "correct_transfer");
         let (from, to, asset_id) = self.transfer_sides(transfer_id).await?;
         let parts = self
-            .place_transfer(
-                transfer_id,
-                &from,
-                &to,
-                TransferFigures {
-                    asset_id,
-                    date,
-                    quantity_sent,
-                    quantity_received,
-                    exchange_rate,
-                    note,
-                },
-                None,
-            )
+            .place_transfer(transfer_id, &from, &to, asset_id, terms, None)
             .await?;
         self.emit_transaction_updated();
         Ok(parts)
@@ -229,17 +185,12 @@ impl AccountService {
 
     /// AGT-065A — what recording a transfer would make of its two accounts: the checks of
     /// `record_transfer`, nothing written.
-    #[allow(clippy::too_many_arguments, reason = "the fields of a transfer")]
     pub async fn preview_transfer(
         &self,
         from_account_id: &str,
         to_account_id: &str,
         asset_id: String,
-        date: EntryDate,
-        quantity_sent: i64,
-        quantity_received: i64,
-        exchange_rate: i64,
-        note: Option<String>,
+        terms: TransferTerms,
     ) -> Result<TransferPreview, AccountError> {
         let transfer_id = Uuid::new_v4().to_string();
         let staged = self
@@ -247,31 +198,26 @@ impl AccountService {
                 &transfer_id,
                 from_account_id,
                 to_account_id,
-                TransferFigures {
-                    asset_id,
-                    date,
-                    quantity_sent,
-                    quantity_received,
-                    exchange_rate,
-                    note,
-                },
+                asset_id,
+                terms,
             )
             .await?;
         staged.into_preview(&*self.account_repo).await
     }
 
-    /// Places the parts of `transfer_id` in both accounts from `figures` (TRF-020 to
+    /// Places the parts of `transfer_id` in both accounts from `terms` (TRF-020 to
     /// TRF-022, TRF-030) and writes both, with what re-costing follows (TRF-025).
     async fn place_transfer(
         &self,
         transfer_id: &str,
         from_account_id: &str,
         to_account_id: &str,
-        figures: TransferFigures,
+        asset_id: String,
+        terms: TransferTerms,
         mark: Option<&AgentRecording>,
     ) -> Result<Vec<Transaction>, AccountError> {
         let mut staged = self
-            .stage_transfer(transfer_id, from_account_id, to_account_id, figures)
+            .stage_transfer(transfer_id, from_account_id, to_account_id, asset_id, terms)
             .await?;
         let ids: Vec<String> = staged.parts.iter().map(|part| part.id.clone()).collect();
         let mut written = vec![&mut staged.sending, &mut staged.receiving];
@@ -284,14 +230,15 @@ impl AccountService {
         Ok(staged.parts)
     }
 
-    /// Both accounts with the parts of `transfer_id` placed from `figures`, checked and
+    /// Both accounts with the parts of `transfer_id` placed from `terms`, checked and
     /// replayed (TRF-010 to TRF-022, TRF-030), nothing written.
     async fn stage_transfer(
         &self,
         transfer_id: &str,
         from_account_id: &str,
         to_account_id: &str,
-        figures: TransferFigures,
+        asset_id: String,
+        terms: TransferTerms,
     ) -> Result<StagedTransfer, AccountError> {
         let (sending, receiving) = self
             .loaded_transfer_ends(from_account_id, to_account_id)
@@ -299,28 +246,19 @@ impl AccountService {
         if from_account_id == to_account_id {
             return Err(AccountError::TransferToSameAccount);
         }
-        stage_on(transfer_id, sending, receiving, figures)
+        stage_on(transfer_id, sending, receiving, asset_id, terms)
     }
 }
 
-/// The figures a transfer is placed from (TRF entity).
-pub(super) struct TransferFigures {
-    pub(super) asset_id: String,
-    pub(super) date: EntryDate,
-    pub(super) quantity_sent: i64,
-    pub(super) quantity_received: i64,
-    pub(super) exchange_rate: i64,
-    pub(super) note: Option<String>,
-}
-
-/// Both accounts, as loaded, with the parts of `transfer_id` placed from `figures`, checked
-/// and replayed (TRF-010 to TRF-022, TRF-030), nothing written.
+/// Both accounts, as loaded, with the parts of `transfer_id` of `asset_id` placed from `terms`,
+/// checked and replayed (TRF-010 to TRF-022, TRF-030), nothing written.
 #[expect(clippy::too_many_lines, reason = "not cut yet")]
 pub(super) fn stage_on(
     transfer_id: &str,
     mut sending: Account,
     mut receiving: Account,
-    figures: TransferFigures,
+    asset_id: String,
+    terms: TransferTerms,
 ) -> Result<StagedTransfer, AccountError> {
     // PFL-033 / PFL-051B — a transfer links two accounts of one profile: should another be
     // chosen between the two reads, the receiving account is an unknown one.
@@ -333,14 +271,13 @@ pub(super) fn stage_on(
     let (from_account_id, to_account_id) = (from_account_id.as_str(), to_account_id.as_str());
     let sending_before = sending.transactions.clone();
     let receiving_before = receiving.transactions.clone();
-    let TransferFigures {
-        asset_id,
+    let TransferTerms {
         date,
         quantity_sent,
         quantity_received,
         exchange_rate,
         note,
-    } = figures;
+    } = terms;
     if quantity_sent <= 0 || quantity_received <= 0 {
         return Err(AccountError::QuantityNotPositive);
     }

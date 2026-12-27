@@ -1,6 +1,7 @@
 //! What the tests of the service's files share: a database, an account and its data.
 
 use crate::context::account::domain::entered;
+use crate::context::account::TradeOp;
 use crate::context::account::{
     Account, AccountService, MockAccountRepository, SqliteAccountRepository,
     SqliteHoldingRepository, SqliteTransactionRepository,
@@ -151,14 +152,16 @@ pub(super) async fn account_holding(
     seed_cash_for_account(pool, svc, &account.id, "EUR").await;
     svc.buy_holding(
         &account.id,
-        asset_id.to_string(),
-        entered("2024-01-01"),
-        from_surface(quantity),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.to_string(),
+            date: entered("2024-01-01"),
+            quantity: from_surface(quantity),
+            unit_price: micro(50),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();

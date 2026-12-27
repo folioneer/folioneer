@@ -20,6 +20,7 @@ pub use recording_batch::{PreparedRecordings, RecordingPreview};
 pub use share_exchange::ShareExchangePreview;
 use transfer::follow_transfers;
 pub use transfer::TransferPreview;
+pub use transfer_replacement::ShownReplacement;
 
 /// ACC-060 to ACC-065 — an emptied account archived, and refused every write.
 mod account_archiving;

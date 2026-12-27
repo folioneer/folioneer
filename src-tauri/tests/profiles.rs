@@ -8,6 +8,7 @@
 #[path = "common/day.rs"]
 mod day;
 use day::day;
+use folioneer_lib::context::account::AccountEntry;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, SqliteAccountRepository, SqliteHoldingRepository,
@@ -458,12 +459,14 @@ async fn pfl_021_a_new_account_goes_into_the_profile_in_use() {
     ctx.profiles.choose(&parent).await.expect("chosen");
     let create = |name: &'static str, profile: Option<String>| {
         ctx.creation.create_with_method(
-            name.into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: name.into(),
+                bank_name: String::new(),
+                currency: "EUR".into(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             profile,
             None,
@@ -501,12 +504,14 @@ async fn two_profiles_parent_in_use(ctx: &Ctx) -> String {
     let theirs = ctx
         .creation
         .create_with_method(
-            "PEA".into(),
-            String::new(),
-            "EUR".into(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "PEA".into(),
+                bank_name: String::new(),
+                currency: "EUR".into(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -864,12 +869,14 @@ async fn agt_100_scoped_work_reads_its_profile_not_the_windows() {
         let created = ctx
             .creation
             .create_with_method(
-                "CTO".into(),
-                String::new(),
-                "EUR".into(),
-                false,
-                None,
-                None,
+                AccountEntry {
+                    name: "CTO".into(),
+                    bank_name: String::new(),
+                    currency: "EUR".into(),
+                    management_fees_enabled: false,
+                    country: None,
+                    wrapper: None,
+                },
                 None,
                 None,
                 None,
@@ -911,12 +918,14 @@ async fn agt_100b_a_removed_profile_lists_nothing_and_creates_nothing() {
         let created = ctx
             .creation
             .create_with_method(
-                "CTO".into(),
-                String::new(),
-                "EUR".into(),
-                false,
-                None,
-                None,
+                AccountEntry {
+                    name: "CTO".into(),
+                    bank_name: String::new(),
+                    currency: "EUR".into(),
+                    management_fees_enabled: false,
+                    country: None,
+                    wrapper: None,
+                },
                 None,
                 None,
                 None,

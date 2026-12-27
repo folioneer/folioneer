@@ -8,6 +8,7 @@ mod day;
 mod portfolio;
 
 use day::day;
+use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
 
 use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
@@ -82,14 +83,16 @@ impl Held {
             .correct_transaction(
                 &self.account,
                 &stored.id,
-                EntryDate::on_the_day(stored.date),
-                from_surface(units * EURO),
-                0,
-                None,
-                rate,
-                0,
-                total,
-                None,
+                CorrectionFields {
+                    date: EntryDate::on_the_day(stored.date),
+                    quantity: from_surface(units * EURO),
+                    unit_price: 0,
+                    currency: None,
+                    exchange_rate: rate,
+                    fees: 0,
+                    total,
+                    note: None,
+                },
             )
             .await
     }
@@ -345,14 +348,16 @@ async fn trx_066_recording_and_correcting_refuse_what_the_draft_refuses_first() 
             .correct_transaction(
                 &held.account,
                 &stored.id,
-                EntryDate::on_the_day(stored.date),
-                quantity,
-                0,
-                None,
-                Some(rate),
-                0,
-                None,
-                None,
+                CorrectionFields {
+                    date: EntryDate::on_the_day(stored.date),
+                    quantity,
+                    unit_price: 0,
+                    currency: None,
+                    exchange_rate: Some(rate),
+                    fees: 0,
+                    total: None,
+                    note: None,
+                },
             )
             .await;
         assert_eq!(code_of(&corrected.expect_err("refused")), refusal);

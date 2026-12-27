@@ -3,7 +3,7 @@
 
 use super::owner_request::TypedTransaction;
 use crate::context::account::EntryDate;
-use crate::context::account::{Transaction, TransactionType, WriteOffReason};
+use crate::context::account::{CorrectionTerms, Transaction, TransactionType, WriteOffReason};
 use crate::use_cases::shared::entered_today::kept_today;
 use crate::use_cases::transaction::shared::{refusal_from_account, Refusal, SplitSize};
 use jiff::civil::Date;
@@ -68,6 +68,21 @@ pub struct CorrectionFields {
     pub total: Option<i64>,
     /// The note.
     pub note: Option<String>,
+}
+
+impl CorrectionFields {
+    /// What the account corrects the transaction with, at the rate resolved.
+    pub(super) fn at(self, exchange_rate: i64) -> CorrectionTerms {
+        CorrectionTerms {
+            date: self.date,
+            quantity: self.quantity,
+            unit_price: self.unit_price,
+            exchange_rate,
+            fees: self.fees,
+            total_amount: self.total,
+            note: self.note,
+        }
+    }
 }
 
 /// A change of a transaction the owner typed, ready to be asked (AGT-087): the transaction

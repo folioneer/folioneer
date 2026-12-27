@@ -25,8 +25,10 @@ use folioneer_lib::context::currency::{
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
 use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
@@ -157,14 +159,16 @@ async fn record_dividend_end_to_end_persists_correct_fields() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -230,14 +234,16 @@ async fn record_dividend_leaves_paying_asset_holding_unchanged() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -322,14 +328,16 @@ async fn record_dividend_does_not_create_asset_price_row() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -502,14 +510,16 @@ async fn record_dividend_publishes_transaction_updated_event() {
     trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -576,14 +586,16 @@ async fn dividends_received_is_zero_when_no_dividend() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -637,14 +649,16 @@ async fn dividends_received_sums_all_dividends_for_the_holding() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -726,28 +740,32 @@ async fn dividends_received_scoped_to_account_asset_pair() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset_a.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset_a.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
-            asset_b.id.clone(),
-            EntryDate::on_the_day(day("2024-01-16")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
-            micro(100),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset_b.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-16")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
+                unit_price: micro(100),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -817,14 +835,16 @@ async fn total_return_pct_is_none_when_no_price_recorded() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -896,14 +916,16 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1022,28 +1044,32 @@ async fn total_dividends_received_sums_all_account_dividends() {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset_a.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset_a.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
     ctx.trade
         .buy_holding(
             &account.id,
-            asset_b.id.clone(),
-            EntryDate::on_the_day(day("2024-01-16")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
-            micro(100),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset_b.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-16")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(5)),
+                unit_price: micro(100),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -1096,28 +1122,32 @@ async fn trade(ctx: &Ctx, account_id: &str, asset_id: &str, date: &str, buy: boo
         ctx.trade
             .buy_holding(
                 account_id,
-                id,
-                EntryDate::on_the_day(day(&date)),
-                quantity,
-                micro(100),
-                Some(micro(1)),
-                0,
-                None,
-                None,
+                TradeFigures {
+                    asset_id: id.clone(),
+                    date: EntryDate::on_the_day(day(&date)),
+                    quantity,
+                    unit_price: micro(100),
+                    exchange_rate: Some(micro(1)),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
     } else {
         ctx.trade
             .sell_holding(
                 account_id,
-                id,
-                EntryDate::on_the_day(day(&date)),
-                quantity,
-                micro(100),
-                Some(micro(1)),
-                0,
-                None,
-                None,
+                TradeFigures {
+                    asset_id: id.clone(),
+                    date: EntryDate::on_the_day(day(&date)),
+                    quantity,
+                    unit_price: micro(100),
+                    exchange_rate: Some(micro(1)),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
     };
@@ -1144,14 +1174,16 @@ async fn move_to(
         .correct_transaction(
             account_id,
             transaction_id,
-            EntryDate::on_the_day(day(date)),
-            quantity,
-            unit_price,
-            None,
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(day(date)),
+                quantity,
+                unit_price,
+                currency: None,
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total: None,
+                note: None,
+            },
         )
         .await
         .map(|_| ())
@@ -1312,14 +1344,16 @@ async fn account_with_a_dividend(ctx: &Ctx) -> (String, String) {
     ctx.trade
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();

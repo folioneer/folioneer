@@ -5,10 +5,13 @@
 #[path = "common/portfolio.rs"]
 mod portfolio;
 
+use folioneer_lib::context::account::CorrectionTerms;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::context::account::ShownReplacement;
+use folioneer_lib::context::account::TransferTerms;
 use folioneer_lib::context::account::{
     Account, AccountError, AccountService, FractionEntry, FractionOperation, FractionPart,
-    RecordingOp, ShareExchangeEntry, TradeOp, Transaction,
+    RecordingOp, ShareExchangeEntry, SplitEntry, TradeOp, Transaction,
 };
 use folioneer_lib::shared::domain::quantity::from_surface;
 use jiff::civil::Date;
@@ -87,14 +90,16 @@ impl Accounts {
         self.service()
             .buy_holding(
                 account,
-                t.asset_id,
-                t.date,
-                t.quantity,
-                t.unit_price,
-                ONE,
-                0,
-                None,
-                None,
+                TradeOp {
+                    asset_id: t.asset_id,
+                    date: t.date,
+                    quantity: t.quantity,
+                    unit_price: t.unit_price,
+                    exchange_rate: ONE,
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("purchase")
@@ -147,12 +152,12 @@ fn exchange(given: &str, received: &str, date: &str, quantities: (i64, i64)) -> 
 }
 
 fn split(asset: &str, date: &str, factor: i64) -> FractionOperation {
-    FractionOperation::Split {
+    FractionOperation::Split(SplitEntry {
         asset_id: asset.to_string(),
         date: EntryDate::on_the_day(day(date)),
         factor,
         note: None,
-    }
+    })
 }
 
 fn split_op(asset: &str, date: &str, factor: i64) -> RecordingOp {
@@ -194,14 +199,16 @@ impl GoneToArchived {
         let sale = service
             .sell_holding(
                 third,
-                share.clone(),
-                EntryDate::on_the_day(day("2019-01-04")),
-                units(5),
-                50 * ONE,
-                ONE,
-                0,
-                None,
-                None,
+                TradeOp {
+                    asset_id: share.clone(),
+                    date: EntryDate::on_the_day(day("2019-01-04")),
+                    quantity: units(5),
+                    unit_price: 50 * ONE,
+                    exchange_rate: ONE,
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("sale");
@@ -223,11 +230,13 @@ impl GoneToArchived {
                 bank,
                 &old,
                 share.clone(),
-                EntryDate::on_the_day(day("2019-02-01")),
-                units(4),
-                units(4),
-                ONE,
-                None,
+                TransferTerms {
+                    date: EntryDate::on_the_day(day("2019-02-01")),
+                    quantity_sent: units(4),
+                    quantity_received: units(4),
+                    exchange_rate: ONE,
+                    note: None,
+                },
             )
             .await
             .expect("transfer");
@@ -287,14 +296,16 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
             service.preview_recording(bank, RecordingOp::Buy(t.clone())),
             service.buy_holding(
                 bank,
-                t.asset_id.clone(),
-                t.date,
-                t.quantity,
-                t.unit_price,
-                ONE,
-                0,
-                None,
-                None
+                TradeOp {
+                    asset_id: t.asset_id.clone(),
+                    date: t.date,
+                    quantity: t.quantity,
+                    unit_price: t.unit_price,
+                    exchange_rate: ONE,
+                    fees: 0,
+                    total_amount: None,
+                    note: None
+                }
             )
         ),
         asked!(
@@ -302,24 +313,28 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
             service.preview_correction(
                 bank,
                 &purchase.id,
-                EntryDate::on_the_day(purchase.date),
-                units(10),
-                55 * ONE,
-                ONE,
-                0,
-                None,
-                None
+                CorrectionTerms {
+                    date: EntryDate::on_the_day(purchase.date),
+                    quantity: units(10),
+                    unit_price: 55 * ONE,
+                    exchange_rate: ONE,
+                    fees: 0,
+                    total_amount: None,
+                    note: None
+                }
             ),
             service.correct_transaction(
                 bank,
                 &purchase.id,
-                EntryDate::on_the_day(purchase.date),
-                units(10),
-                55 * ONE,
-                ONE,
-                0,
-                None,
-                None
+                CorrectionTerms {
+                    date: EntryDate::on_the_day(purchase.date),
+                    quantity: units(10),
+                    unit_price: 55 * ONE,
+                    exchange_rate: ONE,
+                    fees: 0,
+                    total_amount: None,
+                    note: None
+                }
             )
         ),
         asked!(
@@ -373,21 +388,25 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
                 third,
                 bank,
                 share.clone(),
-                EntryDate::on_the_day(day(on)),
-                units(2),
-                units(2),
-                ONE,
-                None
+                TransferTerms {
+                    date: EntryDate::on_the_day(day(on)),
+                    quantity_sent: units(2),
+                    quantity_received: units(2),
+                    exchange_rate: ONE,
+                    note: None
+                }
             ),
             service.record_transfer(
                 third,
                 bank,
                 share.clone(),
-                EntryDate::on_the_day(day(on)),
-                units(2),
-                units(2),
-                ONE,
-                None
+                TransferTerms {
+                    date: EntryDate::on_the_day(day(on)),
+                    quantity_sent: units(2),
+                    quantity_received: units(2),
+                    exchange_rate: ONE,
+                    note: None
+                }
             )
         ),
         asked!(
@@ -397,21 +416,29 @@ async fn agt_072_a_preview_refuses_a_cost_moved_in_an_archived_account() {
                 third,
                 bank,
                 share.clone(),
-                EntryDate::on_the_day(day("2019-01-04")),
-                units(5),
-                units(5),
-                ONE
+                TransferTerms {
+                    date: EntryDate::on_the_day(day("2019-01-04")),
+                    quantity_sent: units(5),
+                    quantity_received: units(5),
+                    exchange_rate: ONE,
+                    note: None
+                }
             ),
             service.replace_with_transfer(
-                &four,
+                ShownReplacement {
+                    replaced: &four,
+                    cost: 400 * ONE
+                },
                 third,
                 bank,
                 share.clone(),
-                EntryDate::on_the_day(day("2019-01-04")),
-                units(5),
-                units(5),
-                ONE,
-                400 * ONE,
+                TransferTerms {
+                    date: EntryDate::on_the_day(day("2019-01-04")),
+                    quantity_sent: units(5),
+                    quantity_received: units(5),
+                    exchange_rate: ONE,
+                    note: None
+                },
                 None
             )
         ),
@@ -493,21 +520,25 @@ async fn agt_072_a_preview_refuses_a_figure_past_the_limit() {
                 bank,
                 &dollars,
                 share.clone(),
-                EntryDate::on_the_day(day(on)),
-                units(10),
-                units(10),
-                rate,
-                None
+                TransferTerms {
+                    date: EntryDate::on_the_day(day(on)),
+                    quantity_sent: units(10),
+                    quantity_received: units(10),
+                    exchange_rate: rate,
+                    note: None
+                }
             ),
             service.record_transfer(
                 bank,
                 &dollars,
                 share.clone(),
-                EntryDate::on_the_day(day(on)),
-                units(10),
-                units(10),
-                rate,
-                None
+                TransferTerms {
+                    date: EntryDate::on_the_day(day(on)),
+                    quantity_sent: units(10),
+                    quantity_received: units(10),
+                    exchange_rate: rate,
+                    note: None
+                }
             )
         ),
     ];

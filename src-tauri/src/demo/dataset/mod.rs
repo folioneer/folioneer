@@ -6,8 +6,7 @@ mod france;
 mod germany;
 mod united_kingdom;
 
-use crate::context::account::AmountPaid;
-use crate::context::account::EntryDate;
+use crate::context::account::{AccountEntry, AmountPaid, EntryDate};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -21,7 +20,7 @@ use crate::shared::domain::quantity::from_surface;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
 use crate::use_cases::transaction::income::IncomeUseCase;
-use crate::use_cases::transaction::trade::TradeUseCase;
+use crate::use_cases::transaction::trade::{TradeFigures, TradeUseCase};
 
 /// The demos shipped, one per country (DEM-011).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -257,12 +256,14 @@ impl<'a> Book<'a> {
         self.services
             .creation
             .create_with_method(
-                name.to_string(),
-                bank.to_string(),
-                self.demo.currency().to_string(),
-                false,
-                Some(self.demo.country().to_string()),
-                wrapper.map(str::to_string),
+                AccountEntry {
+                    name: name.to_string(),
+                    bank_name: bank.to_string(),
+                    currency: self.demo.currency().to_string(),
+                    management_fees_enabled: false,
+                    country: Some(self.demo.country().to_string()),
+                    wrapper: wrapper.map(str::to_string),
+                },
                 None,
                 None,
                 None,
@@ -292,14 +293,16 @@ impl<'a> Book<'a> {
             .trade
             .buy_holding(
                 account,
-                self.id_of(asset)?,
-                entered(date),
-                units(quantity),
-                micros(price_on(asset, date)),
-                Some(RATE_ONE),
-                micros(FEES),
-                None,
-                None,
+                TradeFigures {
+                    asset_id: self.id_of(asset)?,
+                    date: entered(date),
+                    quantity: units(quantity),
+                    unit_price: micros(price_on(asset, date)),
+                    exchange_rate: Some(RATE_ONE),
+                    fees: micros(FEES),
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .map(|_| ())
@@ -329,14 +332,16 @@ impl<'a> Book<'a> {
             .trade
             .sell_holding(
                 account,
-                self.id_of(asset)?,
-                entered(date),
-                units(quantity),
-                micros(price_on(asset, date)),
-                Some(RATE_ONE),
-                micros(FEES),
-                None,
-                None,
+                TradeFigures {
+                    asset_id: self.id_of(asset)?,
+                    date: entered(date),
+                    quantity: units(quantity),
+                    unit_price: micros(price_on(asset, date)),
+                    exchange_rate: Some(RATE_ONE),
+                    fees: micros(FEES),
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .map(|_| ())

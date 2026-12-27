@@ -3,8 +3,12 @@
 //! portfolio.
 
 use crate::context::account::entered;
+use crate::context::account::AccountEntry;
+use crate::context::account::CorrectionTerms;
 use crate::context::account::EntryDate;
+use crate::context::account::TradeOp;
 use crate::shared::domain::iso_date::day;
+use crate::use_cases::transaction::correction::CorrectionFields;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -69,12 +73,14 @@ async fn application_with_accounts(
             Arc::clone(&container.transactions),
         )
         .create_with_method(
-            "PEA".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "PEA".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -600,13 +606,15 @@ async fn agt_044_an_agent_records_through_the_rules_and_its_recordings_are_marke
         .correct_transaction(
             &account.id,
             &sale.id,
-            EntryDate::on_the_day(sale.date),
-            sale.quantity,
-            sale.unit_price,
-            sale.exchange_rate,
-            2 * M,
-            None,
-            Some("corrected by the owner".to_string()),
+            CorrectionTerms {
+                date: EntryDate::on_the_day(sale.date),
+                quantity: sale.quantity,
+                unit_price: sale.unit_price,
+                exchange_rate: sale.exchange_rate,
+                fees: 2 * M,
+                total_amount: None,
+                note: Some("corrected by the owner".to_string()),
+            },
         )
         .await
         .expect("corrected");
@@ -1889,14 +1897,16 @@ async fn agt_053_the_owner_removes_everything_a_session_recorded() {
         .accounts
         .sell_holding(
             &account.id,
-            asset_id,
-            entered("2026-04-01"),
-            2 * M,
-            130 * M,
-            M,
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id,
+                date: entered("2026-04-01"),
+                quantity: 2 * M,
+                unit_price: 130 * M,
+                exchange_rate: M,
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("the owner's sale");
@@ -5626,14 +5636,16 @@ async fn agt_080_a_removal_is_refused_before_asking_or_once_the_transaction_chan
         .correct_transaction(
             &sold.account_id,
             &sold.id,
-            EntryDate::on_the_day(sold.date),
-            7 * M,
-            sold.unit_price,
-            None,
-            Some(sold.exchange_rate),
-            sold.fees,
-            None,
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(sold.date),
+                quantity: 7 * M,
+                unit_price: sold.unit_price,
+                currency: None,
+                exchange_rate: Some(sold.exchange_rate),
+                fees: sold.fees,
+                total: None,
+                note: None,
+            },
         )
         .await
         .expect("corrected in the journal");
@@ -6744,14 +6756,16 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
-            EntryDate::on_the_day(deposit.date),
-            4_800 * M,
-            deposit.unit_price,
-            None,
-            Some(deposit.exchange_rate),
-            deposit.fees,
-            None,
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(deposit.date),
+                quantity: 4_800 * M,
+                unit_price: deposit.unit_price,
+                currency: None,
+                exchange_rate: Some(deposit.exchange_rate),
+                fees: deposit.fees,
+                total: None,
+                note: None,
+            },
         )
         .await
         .expect("corrected in the journal");
@@ -6782,14 +6796,16 @@ async fn agt_088_a_change_answers_what_was_shown_and_requests_share_one_order() 
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
-            EntryDate::on_the_day(deposit.date),
-            4_800 * M,
-            deposit.unit_price,
-            None,
-            Some(deposit.exchange_rate),
-            deposit.fees,
-            None,
-            Some("typed meanwhile".to_string()),
+            CorrectionFields {
+                date: EntryDate::on_the_day(deposit.date),
+                quantity: 4_800 * M,
+                unit_price: deposit.unit_price,
+                currency: None,
+                exchange_rate: Some(deposit.exchange_rate),
+                fees: deposit.fees,
+                total: None,
+                note: Some("typed meanwhile".to_string()),
+            },
         )
         .await
         .expect("noted in the journal");
@@ -7380,12 +7396,14 @@ async fn agt_072_the_cash_of_an_account_built_from_opening_balances_is_previewed
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
-            "CTO".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "CTO".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -7825,12 +7843,14 @@ async fn agt_065a_a_session_records_a_transfer() {
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
-            "Wallet".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "Wallet".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -8014,12 +8034,14 @@ async fn agt_065a_a_session_records_a_transfer() {
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
-            "US Broker".to_string(),
-            String::new(),
-            "USD".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "US Broker".to_string(),
+                bank_name: String::new(),
+                currency: "USD".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -8074,12 +8096,14 @@ async fn agt_065a_a_transfer_fits_within_the_limit() {
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
-            "Wallet".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "Wallet".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -8133,12 +8157,14 @@ async fn agt_065a_a_transfer_that_cannot_be_marked_is_not_recorded() {
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
-            "Wallet".to_string(),
-            String::new(),
-            "EUR".to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: "Wallet".to_string(),
+                bank_name: String::new(),
+                currency: "EUR".to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -8208,12 +8234,14 @@ pub(super) async fn account_in(bench: &Workbench, name: &str, currency: &str) ->
     let assets: Arc<dyn AssetServiceContract> = Arc::clone(&bench.assets) as _;
     AccountCreationUseCase::new(accounts, assets, Arc::clone(&bench.transactions))
         .create_with_method(
-            name.to_string(),
-            String::new(),
-            currency.to_string(),
-            false,
-            None,
-            None,
+            AccountEntry {
+                name: name.to_string(),
+                bank_name: String::new(),
+                currency: currency.to_string(),
+                management_fees_enabled: false,
+                country: None,
+                wrapper: None,
+            },
             None,
             None,
             None,
@@ -8821,13 +8849,15 @@ async fn agt_091_a_refusal_or_a_change_since_replaces_nothing() {
         .correct_transaction(
             &deposit.account_id,
             &deposit.id,
-            EntryDate::on_the_day(deposit.date),
-            deposit.quantity,
-            deposit.unit_price,
-            deposit.exchange_rate,
-            deposit.fees,
-            Some(deposit.total_amount),
-            Some("typed again".to_string()),
+            CorrectionTerms {
+                date: EntryDate::on_the_day(deposit.date),
+                quantity: deposit.quantity,
+                unit_price: deposit.unit_price,
+                exchange_rate: deposit.exchange_rate,
+                fees: deposit.fees,
+                total_amount: Some(deposit.total_amount),
+                note: Some("typed again".to_string()),
+            },
         )
         .await
         .expect("corrected");

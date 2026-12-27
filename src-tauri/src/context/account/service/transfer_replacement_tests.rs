@@ -1,5 +1,7 @@
 use super::super::tests::{make_pool, micro, seed_cash_asset_row, seed_cash_for_account, setup};
 use crate::context::account::domain::entered;
+use crate::context::account::TradeOp;
+use crate::context::account::TransferTerms;
 use crate::shared::domain::quantity::from_surface;
 
 // DIV-045B (#734, from #852) — a dividend the ledger already holds dated before any
@@ -26,28 +28,32 @@ async fn div_045b_a_dividend_already_before_any_holding_does_not_refuse_a_replac
         .unwrap();
     svc.buy_holding(
         sending,
-        asset_id.clone(),
-        entered("2024-01-02"),
-        from_surface(micro(4)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: entered("2024-01-02"),
+            quantity: from_surface(micro(4)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     ids.push(
         svc.sell_holding(
             sending,
-            asset_id.clone(),
-            entered("2024-04-01"),
-            from_surface(micro(4)),
-            micro(150),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset_id.clone(),
+                date: entered("2024-04-01"),
+                quantity: from_surface(micro(4)),
+                unit_price: micro(150),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap()
@@ -68,14 +74,16 @@ async fn div_045b_a_dividend_already_before_any_holding_does_not_refuse_a_replac
     ids.push(
         svc.buy_holding(
             receiving,
-            asset_id.clone(),
-            entered("2024-02-02"),
-            from_surface(micro(4)),
-            micro(150),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset_id.clone(),
+                date: entered("2024-02-02"),
+                quantity: from_surface(micro(4)),
+                unit_price: micro(150),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap()
@@ -99,10 +107,13 @@ async fn div_045b_a_dividend_already_before_any_holding_does_not_refuse_a_replac
         sending,
         receiving,
         asset_id,
-        entered("2024-04-01"),
-        from_surface(micro(4)),
-        from_surface(micro(4)),
-        micro(1),
+        TransferTerms {
+            date: entered("2024-04-01"),
+            quantity_sent: from_surface(micro(4)),
+            quantity_received: from_surface(micro(4)),
+            exchange_rate: micro(1),
+            note: None,
+        },
     )
     .await
     .expect("a dividend already before any holding refuses nothing");

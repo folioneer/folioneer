@@ -33,6 +33,7 @@ use folioneer_lib::use_cases::market_data::asset_price_fetch::{
     movement_capture::PriceMovementCapture, AssetPriceFetchUseCase, FetchGuard, FetchTrigger,
 };
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use portfolio::Portfolio;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -511,14 +512,16 @@ async fn fxr_s1_a_first_price_is_converted_at_the_purchase_rate() {
     p.trade()
         .buy_holding(
             &broker,
-            stock.clone(),
-            EntryDate::on_the_day(day("2026-09-01")),
-            from_surface(10_000_000),
-            100_000_000,
-            Some(900_000),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: stock.clone(),
+                date: EntryDate::on_the_day(day("2026-09-01")),
+                quantity: from_surface(10_000_000),
+                unit_price: 100_000_000,
+                exchange_rate: Some(900_000),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("purchase");

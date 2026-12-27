@@ -1,6 +1,7 @@
 use super::*;
 use crate::context::account::entered;
 use crate::context::account::EntryDate;
+use crate::context::account::TradeOp;
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
@@ -139,14 +140,16 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -168,14 +171,16 @@ async fn div_022a_a_correction_at_a_rate_other_than_one_within_one_currency_is_r
         .correct_transaction(
             &account.id,
             &recorded.id,
-            EntryDate::on_the_day(recorded.date),
-            micro(300),
-            recorded.unit_price,
-            None,
-            Some(1_085_000),
-            0,
-            None,
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(recorded.date),
+                quantity: micro(300),
+                unit_price: recorded.unit_price,
+                currency: None,
+                exchange_rate: Some(1_085_000),
+                fees: 0,
+                total: None,
+                note: None,
+            },
         )
         .await;
     assert!(

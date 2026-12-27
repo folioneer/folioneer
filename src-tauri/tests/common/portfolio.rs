@@ -3,6 +3,7 @@
 #![allow(dead_code)] // each test binary compiles this file and uses its own part of it
 
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use std::sync::Arc;
 
 use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
@@ -105,14 +106,16 @@ impl Portfolio {
         self.trade()
             .sell_holding(
                 account,
-                asset.into(),
-                EntryDate::on_the_day(date.parse().expect("a date written YYYY-MM-DD")),
-                from_surface(units * 1_000_000),
-                price * 1_000_000,
-                Some(1_000_000),
-                0,
-                None,
-                None,
+                TradeFigures {
+                    asset_id: asset.into(),
+                    date: EntryDate::on_the_day(date.parse().expect("a date written YYYY-MM-DD")),
+                    quantity: from_surface(units * 1_000_000),
+                    unit_price: price * 1_000_000,
+                    exchange_rate: Some(1_000_000),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("sale");

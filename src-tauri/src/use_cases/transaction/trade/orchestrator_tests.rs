@@ -10,6 +10,7 @@ use crate::context::asset::{
 };
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
+use crate::use_cases::transaction::trade::TradeFigures;
 use crate::use_cases::transaction::trade::{OpenHoldingError, OpenHoldingTask};
 use sqlx::sqlite::SqlitePoolOptions;
 
@@ -171,14 +172,16 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
     let bought = uc
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-02"),
-            from_surface(micro(10)),
-            micro(100),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-02"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(100),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .expect("a purchase on an archived asset is saved");
@@ -192,14 +195,16 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
     let refused = uc
         .sell_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-03"),
-            from_surface(micro(1)),
-            micro(100),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-03"),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(100),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap_err();
@@ -211,14 +216,16 @@ async fn an_archived_asset_is_bought_and_stays_archived_and_is_not_sold() {
     asset_svc.unarchive_asset(&asset.id).await.unwrap();
     uc.sell_holding(
         &account.id,
-        asset.id.clone(),
-        entered("2024-01-03"),
-        from_surface(micro(1)),
-        micro(100),
-        Some(micro(1)),
-        0,
-        None,
-        None,
+        TradeFigures {
+            asset_id: asset.id.clone(),
+            date: entered("2024-01-03"),
+            quantity: from_surface(micro(1)),
+            unit_price: micro(100),
+            exchange_rate: Some(micro(1)),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .expect("sold once unarchived");
@@ -326,14 +333,16 @@ async fn buy_holding_orchestrator_happy_path() {
     let tx = uc
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(2)),
-            micro(100),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(2)),
+                unit_price: micro(100),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -355,14 +364,16 @@ async fn buy_holding_orchestrator_unknown_account_returns_application() {
     let err = uc
         .buy_holding(
             "nonexistent-account-id",
-            "irrelevant-asset".to_string(),
-            entered("2024-01-15"),
-            from_surface(micro(1)),
-            micro(100),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: "irrelevant-asset".to_string(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(100),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap_err();

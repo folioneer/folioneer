@@ -9,7 +9,9 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::CorrectionTerms;
 use folioneer_lib::context::account::EntryDate;
+use folioneer_lib::context::account::TradeOp;
 mod common;
 
 use common::micro;
@@ -257,14 +259,16 @@ async fn test_get_holding_by_account_asset_returns_none_then_some() {
 
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-01-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-01-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -296,40 +300,46 @@ async fn test_get_transactions_returns_chronological_order() {
 
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-03-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-03-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-01-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(80),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-01-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(80),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-02-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(90),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-02-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(90),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -372,40 +382,46 @@ async fn test_get_all_transactions_for_account_spans_assets_chronologically() {
     // Interleave two assets across non-monotonic dates to prove ordering + cross-asset span.
     svc.buy_holding(
         &account.id,
-        asset_a.clone(),
-        EntryDate::on_the_day(day("2020-03-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_a.clone(),
+            date: EntryDate::on_the_day(day("2020-03-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     svc.buy_holding(
         &account.id,
-        asset_b.clone(),
-        EntryDate::on_the_day(day("2020-01-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(50),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_b.clone(),
+            date: EntryDate::on_the_day(day("2020-01-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(50),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     svc.buy_holding(
         &account.id,
-        asset_a.clone(),
-        EntryDate::on_the_day(day("2020-02-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(90),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_a.clone(),
+            date: EntryDate::on_the_day(day("2020-02-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(90),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -451,14 +467,16 @@ async fn test_get_transaction_by_id_returns_some_or_none() {
 
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-04-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
-        micro(150),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-04-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
+            unit_price: micro(150),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -503,27 +521,31 @@ async fn test_get_asset_ids_for_account_deduplicates() {
     // Two buys on the same asset — must deduplicate to a single ID.
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-01-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-01-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-02-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(110),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-02-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(110),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -555,27 +577,31 @@ async fn test_get_deletion_summary_counts_holdings_and_transactions() {
 
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-01-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-01-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-02-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-        micro(110),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-02-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+            unit_price: micro(110),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
@@ -610,28 +636,32 @@ async fn correct_transaction_rejects_moving_sell_before_buy_end_to_end() {
 
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2024-06-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2024-06-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();
     let sell = svc
         .sell_holding(
             &account.id,
-            asset_id.clone(),
-            EntryDate::on_the_day(day("2024-07-01")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-            micro(150),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset_id.clone(),
+                date: EntryDate::on_the_day(day("2024-07-01")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+                unit_price: micro(150),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -640,13 +670,8 @@ async fn correct_transaction_rejects_moving_sell_before_buy_end_to_end() {
         .correct_transaction(
             &account.id,
             &sell.id,
-            EntryDate::on_the_day(day("2024-05-01")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-            micro(150),
-            micro(1),
-            0,
-            None, // total_amount (typed-total mode unused here)
-            None,
+            CorrectionTerms { date: EntryDate::on_the_day(day("2024-05-01")), quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)), unit_price: micro(150), exchange_rate: micro(1), fees: 0, total_amount: None, note: // total_amount (typed-total mode unused here)
+            None },
         )
         .await
         .expect_err("moving a sell before its buy must be rejected");
@@ -688,14 +713,16 @@ async fn txl_060_account_journal_reads_the_stored_transactions() {
     seed_cash_for_account(&pool, &svc, &account.id, "EUR").await;
     svc.buy_holding(
         &account.id,
-        asset_id.clone(),
-        EntryDate::on_the_day(day("2020-03-01")),
-        folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
-        micro(100),
-        micro(1),
-        0,
-        None,
-        None,
+        TradeOp {
+            asset_id: asset_id.clone(),
+            date: EntryDate::on_the_day(day("2020-03-01")),
+            quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(2)),
+            unit_price: micro(100),
+            exchange_rate: micro(1),
+            fees: 0,
+            total_amount: None,
+            note: None,
+        },
     )
     .await
     .unwrap();

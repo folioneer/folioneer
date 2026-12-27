@@ -3,7 +3,25 @@ use serde::Serialize;
 use specta::Type;
 
 use super::transaction::{Transaction, TransactionType};
+use super::EntryDate;
 use crate::shared::domain::quantity::quantity_text;
+
+/// What a transfer is placed from (TRF-020 to TRF-022), its rate resolved: what recording,
+/// previewing and correcting one are given.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransferTerms {
+    /// The day of the transfer.
+    pub date: EntryDate,
+    /// The quantity leaving the sending account (hundred-millionths).
+    pub quantity_sent: i64,
+    /// The quantity reaching the receiving account (hundred-millionths).
+    pub quantity_received: i64,
+    /// The rate from the sending account's currency to the receiving one's (micro-units);
+    /// one between accounts of one currency.
+    pub exchange_rate: i64,
+    /// The note every part carries.
+    pub note: Option<String>,
+}
 
 /// A transfer read as one from its parts (TRF-060): it is not stored on its own. A cash
 /// transfer is read the same way (TRF-077): its asset is the sending account's Cash Asset,

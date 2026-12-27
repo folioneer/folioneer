@@ -9,6 +9,7 @@ mod day;
 mod portfolio;
 
 use day::day;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 
 use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
@@ -75,14 +76,16 @@ impl Euros {
             .trade()
             .buy_holding(
                 account,
-                asset.into(),
-                EntryDate::on_the_day(date(day)),
-                from_surface(micro(units)),
-                micro(price),
-                Some(micro(1)),
-                0,
-                None,
-                None,
+                TradeFigures {
+                    asset_id: asset.into(),
+                    date: EntryDate::on_the_day(date(day)),
+                    quantity: from_surface(micro(units)),
+                    unit_price: micro(price),
+                    exchange_rate: Some(micro(1)),
+                    fees: 0,
+                    total_amount: None,
+                    note: None,
+                },
             )
             .await
             .expect("purchase");

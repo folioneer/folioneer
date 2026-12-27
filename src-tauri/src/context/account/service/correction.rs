@@ -2,8 +2,7 @@
 
 use super::recording_batch::RecordingPreview;
 use super::{follow_and_check, save_account, AccountService};
-use crate::context::account::domain::EntryDate;
-use crate::context::account::domain::{Account, Transaction};
+use crate::context::account::domain::{Account, CorrectionTerms, Transaction};
 use crate::context::account::error::{to_holding_tx_error, AccountError};
 use crate::core::logger::BACKEND;
 use tracing::info;
@@ -13,33 +12,14 @@ impl AccountService {
     /// (TRX-031, SEL-031, TRX-061, SEL-051).
     ///
     /// Loads the Account aggregate, delegates to `Account::correct_transaction`, saves atomically.
-    #[allow(clippy::too_many_arguments)]
     pub async fn correct_transaction(
         &self,
         account_id: &str,
         tx_id: &str,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
+        corrected: CorrectionTerms,
     ) -> Result<Transaction, AccountError> {
         info!(target: BACKEND, account_id = %account_id, tx_id = %tx_id, "correct_transaction");
-        let (_, mut account, tx) = self
-            .corrected(
-                account_id,
-                tx_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            )
-            .await?;
+        let (_, mut account, tx) = self.corrected(account_id, tx_id, corrected).await?;
         save_account(&*self.account_repo, &mut account).await?;
         self.emit_transaction_updated();
         Ok(tx)
@@ -48,32 +28,14 @@ impl AccountService {
     /// The transaction as `correct_transaction` would make it, with its refusals, and the
     /// account's transactions without and with the correction; nothing written: the
     /// corrected account is dropped (AGT-072, AGT-087).
-    #[allow(clippy::too_many_arguments)]
     pub async fn preview_correction(
         &self,
         account_id: &str,
         tx_id: &str,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
+        corrected: CorrectionTerms,
     ) -> Result<RecordingPreview, AccountError> {
-        let (before, mut account, transaction) = self
-            .corrected(
-                account_id,
-                tx_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            )
-            .await?;
+        let (before, mut account, transaction) =
+            self.corrected(account_id, tx_id, corrected).await?;
         follow_and_check(&*self.account_repo, &mut [&mut account]).await?;
         Ok(RecordingPreview {
             transaction,
@@ -85,32 +47,16 @@ impl AccountService {
     /// The account's transactions before the correction, the account with the transaction
     /// corrected in memory, and the transaction as corrected: what `correct_transaction`
     /// saves and `preview_correction` drops.
-    #[allow(clippy::too_many_arguments)]
     async fn corrected(
         &self,
         account_id: &str,
         tx_id: &str,
-        date: EntryDate,
-        quantity: i64,
-        unit_price: i64,
-        exchange_rate: i64,
-        fees: i64,
-        total_amount: Option<i64>,
-        note: Option<String>,
+        corrected: CorrectionTerms,
     ) -> Result<(Vec<Transaction>, Account, Transaction), AccountError> {
         let mut account = self.loaded_to_write(account_id).await?;
         let before = account.transactions.clone();
         let tx = account
-            .correct_transaction(
-                tx_id,
-                date,
-                quantity,
-                unit_price,
-                exchange_rate,
-                fees,
-                total_amount,
-                note,
-            )
+            .correct_transaction(tx_id, corrected)
             .map_err(to_holding_tx_error)?
             .clone();
         Ok((before, account, tx))

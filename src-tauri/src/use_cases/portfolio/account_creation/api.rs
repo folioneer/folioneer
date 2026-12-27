@@ -2,7 +2,7 @@
 #![allow(clippy::unreachable)]
 
 use super::AccountCreationUseCase;
-use crate::context::account::{Account, AccountError, CostBasisMethod};
+use crate::context::account::{Account, AccountEntry, AccountError, CostBasisMethod};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
@@ -44,12 +44,14 @@ pub async fn add_account(
     dto: CreateAccountDTO,
 ) -> Result<Account, AccountError> {
     uc.create_with_method(
-        dto.name,
-        dto.bank_name,
-        dto.currency,
-        dto.management_fees_enabled,
-        dto.country,
-        dto.wrapper,
+        AccountEntry {
+            name: dto.name,
+            bank_name: dto.bank_name,
+            currency: dto.currency,
+            management_fees_enabled: dto.management_fees_enabled,
+            country: dto.country,
+            wrapper: dto.wrapper,
+        },
         dto.cost_basis_method,
         dto.profile_id,
         dto.holder,

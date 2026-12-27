@@ -6,6 +6,7 @@ use crate::context::account::domain::{
     Account, CostBasisMethod, Transaction, TransactionType, WriteOffReason,
 };
 use crate::context::account::error::AccountError;
+use crate::context::account::CorrectionTerms;
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 
@@ -57,13 +58,15 @@ fn correct_sale(account: &mut Account, units: i64) -> anyhow::Result<Transaction
     account
         .correct_transaction(
             "c-sale",
-            entered("2024-02-01"),
-            from_surface(micro(units)),
-            micro(300),
-            micro(1),
-            0,
-            None,
-            None,
+            CorrectionTerms {
+                date: entered("2024-02-01"),
+                quantity: from_surface(micro(units)),
+                unit_price: micro(300),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .cloned()
 }

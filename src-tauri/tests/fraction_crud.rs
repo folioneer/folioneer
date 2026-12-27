@@ -10,6 +10,7 @@
 mod day;
 
 use day::day;
+use folioneer_lib::context::account::CorrectionTerms;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, CostBasisMethod, FractionEntry, FractionPart,
@@ -24,6 +25,7 @@ use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
 use folioneer_lib::use_cases::transaction::fraction::FractionUseCase;
 use folioneer_lib::use_cases::transaction::split::{FreeSharesError, SplitError, SplitUseCase};
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use std::sync::Arc;
 
@@ -142,14 +144,16 @@ async fn buy(ctx: &Ctx, account: &str, asset: &str, date: &str, quantity: i64, p
     ctx.trade
         .buy_holding(
             account,
-            asset.to_string(),
-            EntryDate::on_the_day(day(date)),
-            units(quantity),
-            micro(price),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.to_string(),
+                date: EntryDate::on_the_day(day(date)),
+                quantity: units(quantity),
+                unit_price: micro(price),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -337,13 +341,15 @@ async fn fra_030_a_fraction_is_corrected_and_removed_alone() {
         .correct_transaction(
             &account,
             &sold.id,
-            EntryDate::on_the_day(day("2024-06-01")),
-            half(),
-            0,
-            1_000_000,
-            0,
-            Some(micro(40)),
-            None,
+            CorrectionTerms {
+                date: EntryDate::on_the_day(day("2024-06-01")),
+                quantity: half(),
+                unit_price: 0,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: Some(micro(40)),
+                note: None,
+            },
         )
         .await
         .expect("corrected");
@@ -451,13 +457,15 @@ async fn fra_030_a_corrected_fraction_keeps_its_group_and_its_bounds() {
         ctx.account_service.correct_transaction(
             &account,
             &sold.id,
-            EntryDate::on_the_day(day("2024-06-01")),
-            quantity,
-            0,
-            rate,
-            fees,
-            Some(micro(40)),
-            None,
+            CorrectionTerms {
+                date: EntryDate::on_the_day(day("2024-06-01")),
+                quantity,
+                unit_price: 0,
+                exchange_rate: rate,
+                fees,
+                total_amount: Some(micro(40)),
+                note: None,
+            },
         )
     };
 
@@ -893,13 +901,15 @@ async fn fra_031_its_operation_corrected_leaves_the_fraction() {
         .correct_transaction(
             &account,
             &lines[0].id,
-            EntryDate::on_the_day(day("2024-06-01")),
-            2_000_000,
-            0,
-            1_000_000,
-            0,
-            None,
-            Some("corrected".to_string()),
+            CorrectionTerms {
+                date: EntryDate::on_the_day(day("2024-06-01")),
+                quantity: 2_000_000,
+                unit_price: 0,
+                exchange_rate: 1_000_000,
+                fees: 0,
+                total_amount: None,
+                note: Some("corrected".to_string()),
+            },
         )
         .await
         .expect("the split corrected");

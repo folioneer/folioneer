@@ -69,16 +69,16 @@ fn trx_024_a_satoshi_survives_recording_replay_and_sale() {
     );
 
     account
-        .sell_holding(
-            "btc".into(),
-            entered("2026-01-03"),
-            1,
-            50_000 * M,
-            M,
-            0,
-            None,
-            None,
-        )
+        .sell_holding(TradeOp {
+            asset_id: "btc".into(),
+            date: entered("2026-01-03"),
+            quantity: 1,
+            unit_price: 50_000 * M,
+            exchange_rate: M,
+            fees: 0,
+            total_amount: None,
+            note: None,
+        })
         .expect("one satoshi sold");
     assert_eq!(account.holding_quantity("btc"), 299);
     let sale = account.transactions.last().expect("recorded");

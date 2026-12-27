@@ -27,8 +27,10 @@ use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
 use folioneer_lib::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::portfolio::account_deletion::AccountDeletionUseCase;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
 use folioneer_lib::use_cases::transaction::correction::CorrectionUseCase;
 use folioneer_lib::use_cases::transaction::income::IncomeUseCase;
+use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use folioneer_lib::use_cases::transaction::trade::TradeUseCase;
 use folioneer_lib::use_cases::transaction::transfer::{
     CashTransferEntry, TransferError, TransferFigures, TransferTask, TransferUseCase,
@@ -163,14 +165,16 @@ async fn seed(ctx: &Ctx, to_currency: &str) -> (String, String, String) {
     ctx.trade
         .buy_holding(
             &from,
-            asset.id.clone(),
-            EntryDate::on_the_day(day("2024-01-15")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(50),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.id.clone(),
+                date: EntryDate::on_the_day(day("2024-01-15")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -631,14 +635,16 @@ async fn trf_s3_an_archived_assets_transfer_is_corrected_once_it_is_unarchived()
     ctx.trade
         .sell_holding(
             &broker,
-            ardent.clone(),
-            EntryDate::on_the_day(day("2024-09-02")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(60),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: ardent.clone(),
+                date: EntryDate::on_the_day(day("2024-09-02")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(60),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -684,14 +690,16 @@ async fn trf_040_a_removal_leaving_the_receiving_account_short_is_refused() {
     ctx.trade
         .sell_holding(
             &to,
-            asset.clone(),
-            EntryDate::on_the_day(day("2024-04-01")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(3)),
-            micro(60),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.clone(),
+                date: EntryDate::on_the_day(day("2024-04-01")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(3)),
+                unit_price: micro(60),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -798,14 +806,16 @@ async fn trf_031_a_part_is_not_corrected_alone() {
         .correct_transaction(
             &from,
             &out.id,
-            EntryDate::on_the_day(out.date),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-            micro(50),
-            None,
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(out.date),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+                unit_price: micro(50),
+                currency: None,
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total: None,
+                note: None,
+            },
         )
         .await
         .unwrap_err();
@@ -862,14 +872,16 @@ async fn trf_025_the_receiving_cost_follows_the_sending_cost() {
         .correct_transaction(
             &from,
             &purchase.id,
-            EntryDate::on_the_day(purchase.date),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(60),
-            None,
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(purchase.date),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(60),
+                currency: None,
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -903,14 +915,16 @@ async fn trf_012_a_backdated_transfer_keeps_later_sales_covered() {
     ctx.trade
         .sell_holding(
             &from,
-            asset.clone(),
-            EntryDate::on_the_day(day("2024-04-01")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(8)),
-            micro(60),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.clone(),
+                date: EntryDate::on_the_day(day("2024-04-01")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(8)),
+                unit_price: micro(60),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -936,14 +950,16 @@ async fn trf_012_a_backdated_transfer_keeps_later_sales_covered() {
         .trade
         .sell_holding(
             &from,
-            asset.clone(),
-            EntryDate::on_the_day(day("2024-02-01")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
-            micro(60),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.clone(),
+                date: EntryDate::on_the_day(day("2024-02-01")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(1)),
+                unit_price: micro(60),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap_err();
@@ -1938,14 +1954,16 @@ async fn trf_074_a_cash_transfer_is_corrected_by_its_own_correction() {
         .correct_transaction(
             &from,
             &out.id,
-            EntryDate::on_the_day(out.date),
-            micro(1),
-            micro(1),
-            None,
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            CorrectionFields {
+                date: EntryDate::on_the_day(out.date),
+                quantity: micro(1),
+                unit_price: micro(1),
+                currency: None,
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total: None,
+                note: None,
+            },
         )
         .await
         .unwrap_err();
@@ -2460,14 +2478,16 @@ async fn trf_070_a_later_write_leaves_a_cash_transfers_sides_as_they_are() {
     ctx.trade
         .buy_holding(
             &from,
-            asset,
-            EntryDate::on_the_day(day("2024-01-20")),
-            folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
-            micro(70),
-            Some(micro(1)),
-            0,
-            None,
-            None,
+            TradeFigures {
+                asset_id: asset.clone(),
+                date: EntryDate::on_the_day(day("2024-01-20")),
+                quantity: folioneer_lib::shared::domain::quantity::from_surface(micro(10)),
+                unit_price: micro(70),
+                exchange_rate: Some(micro(1)),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();

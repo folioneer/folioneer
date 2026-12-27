@@ -5,6 +5,7 @@
 #[path = "common/day.rs"]
 mod day;
 
+use folioneer_lib::use_cases::transaction::correction::CorrectionFields;
 use std::sync::Arc;
 
 use day::day;
@@ -124,14 +125,16 @@ impl Desk {
             .correct_transaction(
                 &self.account,
                 &dividend.id,
-                on(PAID_ON),
-                80 * M,
-                dividend.unit_price,
-                currency,
-                rate,
-                0,
-                None,
-                None,
+                CorrectionFields {
+                    date: on(PAID_ON),
+                    quantity: 80 * M,
+                    unit_price: dividend.unit_price,
+                    currency,
+                    exchange_rate: rate,
+                    fees: 0,
+                    total: None,
+                    note: None,
+                },
             )
             .await
     }

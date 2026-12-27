@@ -1,7 +1,9 @@
 use super::cash_replacement::CashReplacement;
 use super::error::TransferError;
 use super::orchestrator::{TransferFigures, TransferUseCase};
-use crate::context::account::{AgentRecording, Transaction, TransactionType, TransferPreview};
+use crate::context::account::{
+    AgentRecording, ShownReplacement, Transaction, TransactionType, TransferPreview,
+};
 use crate::use_cases::shared::entered_today::kept_today;
 
 /// AGT-090 / AGT-093 — four transactions that record a transfer the four-step way, in the
@@ -142,10 +144,7 @@ impl TransferUseCase {
                 &from,
                 &to,
                 asset_id,
-                figures.date,
-                figures.quantity_sent,
-                figures.quantity_received,
-                exchange_rate,
+                figures.at(exchange_rate),
             )
             .await
             .map_err(TransferError::from)?;
@@ -178,15 +177,14 @@ impl TransferUseCase {
         Ok(self
             .account_service()
             .replace_with_transfer(
-                &shown,
+                ShownReplacement {
+                    replaced: &shown,
+                    cost: asked.cost(),
+                },
                 &from,
                 &to,
                 asset_id,
-                figures.date,
-                figures.quantity_sent,
-                figures.quantity_received,
-                asked.exchange_rate,
-                asked.cost(),
+                figures.at(asked.exchange_rate),
                 mark,
             )
             .await?)

@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::account::EntryDate;
+use crate::context::account::TradeOp;
 use crate::context::account::{entered, entered_the_day_before};
 use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
@@ -109,14 +110,16 @@ async fn record_free_shares_happy_path() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -404,14 +407,16 @@ async fn record_free_shares_rejects_zero_quantity() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
@@ -457,14 +462,16 @@ async fn record_free_shares_rejects_future_date() {
     uc.account_service
         .buy_holding(
             &account.id,
-            asset.id.clone(),
-            entered("2024-01-15"),
-            from_surface(micro(10)),
-            micro(50),
-            micro(1),
-            0,
-            None,
-            None,
+            TradeOp {
+                asset_id: asset.id.clone(),
+                date: entered("2024-01-15"),
+                quantity: from_surface(micro(10)),
+                unit_price: micro(50),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
         )
         .await
         .unwrap();
