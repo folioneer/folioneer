@@ -31,6 +31,7 @@ pub struct HeadlessProviders {
 /// service graph, runs [`ScheduledFetchOrchestrator::run_scheduled_fetch`],
 /// and returns a process exit code — `0` unless the run record itself could
 /// not be written.
+#[expect(clippy::print_stderr, reason = "the log itself could not start")]
 pub async fn run(build_providers: impl FnOnce() -> anyhow::Result<HeadlessProviders>) -> i32 {
     // SPF-072 — no External provider chosen, nothing to fetch. The schedule goes with the
     // choice and at start-up (SPF-070), so reaching here means one fired before anything

@@ -23,7 +23,7 @@ use super::args::Listed;
 
 /// What a command did.
 #[derive(Debug, Clone)]
-pub enum Outcome {
+pub(super) enum Outcome {
     /// It recorded this transaction, in this account and currency, on this asset — none
     /// for cash; an opening balance of zero cost is said so (TRX-065).
     Recorded {
@@ -53,7 +53,7 @@ pub enum Outcome {
 
 /// What a list command found.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Listing {
+pub(super) enum Listing {
     /// CLI-018 — the accounts.
     Accounts(Vec<AccountRow>),
     /// CLI-019 — the assets a command can name.
@@ -62,7 +62,7 @@ pub enum Listing {
 
 /// An account as `--account` names it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct AccountRow {
+pub(super) struct AccountRow {
     /// The account's name.
     pub name: String,
     /// The account's currency.
@@ -71,7 +71,7 @@ pub struct AccountRow {
 
 /// An asset as `--asset` names it, with what the text output leaves out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct AssetRow {
+pub(super) struct AssetRow {
     /// The asset's name.
     pub name: String,
     /// The asset's reference.
@@ -92,7 +92,7 @@ pub struct AssetRow {
 
 /// CLI-011/012 — asks each use case for what a command names, then records through it: a
 /// transaction through the same use case the window calls. An interface adapter, like the Tauri commands.
-pub struct CommandRunner {
+pub(super) struct CommandRunner {
     by_name: ByName,
     /// CLI-012 — the opening balance, the purchase and the sale.
     trade: TradeUseCase,
@@ -106,7 +106,7 @@ pub struct CommandRunner {
 
 impl CommandRunner {
     /// Wires the runner over the account and asset services.
-    pub fn new(
+    pub(super) fn new(
         account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
     ) -> Self {
@@ -124,7 +124,7 @@ impl CommandRunner {
     }
 
     /// CLI-026 — adds an asset through the core, which decides what the command left out.
-    pub async fn add_asset(&self, named: NamedAsset) -> Outcome {
+    pub(super) async fn add_asset(&self, named: NamedAsset) -> Outcome {
         match add_asset_by_name(&*self.asset_service, named).await {
             Ok(added) => Outcome::AssetAdded {
                 asset: row_of(added.asset),
@@ -145,7 +145,7 @@ impl CommandRunner {
     }
 
     /// CLI-018 / CLI-019 — what a list command asks for, in the core's order.
-    pub async fn list(&self, listed: Listed) -> Outcome {
+    pub(super) async fn list(&self, listed: Listed) -> Outcome {
         match listed {
             Listed::Accounts => match accounts_by_name(&self.account_service).await {
                 Ok(accounts) => Outcome::Listed(Listing::Accounts(
@@ -177,7 +177,7 @@ impl CommandRunner {
     }
 
     /// CLI-029 — records a price of the asset named, as the owner's own.
-    pub async fn record_price(&self, price: PriceAt, today: Date) -> Outcome {
+    pub(super) async fn record_price(&self, price: PriceAt, today: Date) -> Outcome {
         match record_price_named(&*self.asset_service, price, today).await {
             Ok(recorded) => Outcome::PriceRecorded {
                 price: recorded.price,
@@ -190,18 +190,18 @@ impl CommandRunner {
 
     /// CLI-012 — records an opening balance, a purchase or a sale; `today` is the date used when
     /// the command gives none.
-    pub async fn run(&self, asked: TradeAsked, today: Date) -> Outcome {
+    pub(super) async fn run(&self, asked: TradeAsked, today: Date) -> Outcome {
         recorded(record_named_trade(&self.by_name, &self.trade, asked, today).await)
     }
 
     /// CLI-027 — moves cash into or out of the account named; `today` as `run` takes it.
-    pub async fn run_cash(&self, cash: CashAmount, way: Cash, today: Date) -> Outcome {
+    pub(super) async fn run_cash(&self, cash: CashAmount, way: Cash, today: Date) -> Outcome {
         let outcome = record_cash(&self.by_name, &self.cash, cash, way, today).await;
         recorded(outcome.map_err(Refusal::from))
     }
 
     /// `command-line.md § holding dividend` — records a dividend; `today` as `run` takes it.
-    pub async fn run_dividend(&self, dividend: DividendAmount, today: Date) -> Outcome {
+    pub(super) async fn run_dividend(&self, dividend: DividendAmount, today: Date) -> Outcome {
         recorded(record_named_dividend(&self.by_name, &self.income, dividend, today).await)
     }
 }
@@ -243,7 +243,7 @@ fn unreadable() -> Refusal {
 }
 
 /// Which way a recorded transaction reads in a sentence.
-pub fn verb(transaction_type: TransactionType) -> &'static str {
+pub(super) fn verb(transaction_type: TransactionType) -> &'static str {
     match transaction_type {
         TransactionType::OpeningBalance => "opened",
         TransactionType::Purchase => "bought",

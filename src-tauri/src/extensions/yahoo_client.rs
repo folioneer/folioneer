@@ -19,7 +19,7 @@ const MAX_SPLIT_TERM: f64 = 1_000_000.0;
 
 /// Production [`PriceProvider`] backed by the keyless Yahoo Finance chart endpoint
 /// (ADR-024).
-pub struct ReqwestYahooClient {
+pub(super) struct ReqwestYahooClient {
     client: reqwest::Client,
 }
 
@@ -27,7 +27,7 @@ impl ReqwestYahooClient {
     /// Creates a new client with a 10-second per-request timeout. Fails only if
     /// the TLS backend cannot be initialised — an unrecoverable environment
     /// fault surfaced at startup rather than panicked on.
-    pub fn new() -> Result<Self> {
+    pub(super) fn new() -> Result<Self> {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
             .build()

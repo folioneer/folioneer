@@ -4,7 +4,7 @@
 use super::CountryRules;
 
 /// The United States' rules.
-pub struct UnitedStates;
+pub(super) struct UnitedStates;
 
 impl CountryRules for UnitedStates {
     fn code(&self) -> &'static str {

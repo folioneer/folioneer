@@ -51,6 +51,7 @@ impl Account {
     /// a no-op when a Cash Holding already exists. Enqueues a `HoldingUpserted`
     /// change so the eager 0-balance holding is persisted alongside the account.
     /// `average_price` is `1_000_000` (1.0 micros — cash is its own unit, ADR-001).
+    #[expect(clippy::expect_used, reason = "a zero holding passes every check")]
     pub fn seed_cash_holding(&mut self) {
         let cash_asset_id = self.cash_asset_id();
         if self.holdings.iter().any(|h| h.asset_id == cash_asset_id) {

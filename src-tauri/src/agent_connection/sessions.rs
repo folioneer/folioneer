@@ -17,7 +17,7 @@ use crate::context::account::TransactionType;
 
 /// A connected agent client (AGT-033), with what its session did (AGT-052).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct AgentSession {
+pub(crate) struct AgentSession {
     /// Identifies the session when the owner disconnects it.
     pub id: u32,
     /// The name the agent client gave for itself.
@@ -47,7 +47,7 @@ pub struct AgentSession {
 
 /// The last asset a session added, as the window names it (AGT-064).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct LastAsset {
+pub(crate) struct LastAsset {
     /// The asset's name.
     pub name: String,
     /// The asset's reference.
@@ -56,7 +56,7 @@ pub struct LastAsset {
 
 /// The last transaction a session recorded, as the window names it (AGT-052).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct LastRecording {
+pub(crate) struct LastRecording {
     /// What kind of transaction.
     pub kind: TransactionType,
     /// The asset's reference.
@@ -101,7 +101,7 @@ impl Facts {
 
 /// A session the owner allowed, as the connection serving it holds it.
 #[derive(Debug, Clone)]
-pub struct Granted {
+pub(crate) struct Granted {
     /// The session.
     pub session_id: u32,
     /// The name the agent gave for itself, cleaned (AGT-037).
@@ -122,51 +122,51 @@ pub struct Granted {
 }
 
 /// AGT-047 — how many transactions one session may record.
-pub const MAX_RECORDINGS: u32 = 500;
+pub(crate) const MAX_RECORDINGS: u32 = 500;
 
 impl Granted {
     /// AGT-047 — whether the session is still under its limit of recordings.
-    pub fn may_record_one_more(&self) -> bool {
+    pub(crate) fn may_record_one_more(&self) -> bool {
         self.may_record(1)
     }
 
     /// AGT-047 / AGT-065A — `count` more transactions fit within the session's limit.
-    pub fn may_record(&self, count: u32) -> bool {
+    pub(crate) fn may_record(&self, count: u32) -> bool {
         self.recorded.load(Ordering::SeqCst) + count <= MAX_RECORDINGS
     }
 
     /// Counts one transaction the session recorded.
-    pub fn count_recording(&self) {
+    pub(crate) fn count_recording(&self) {
         self.recorded.fetch_add(1, Ordering::SeqCst);
     }
 
     /// AGT-047 / AGT-084 — the session recorded and marked one more transaction: one more
     /// place of its limit taken, and one more recording for the window to say.
-    pub fn count_marked_transaction(&self) {
+    pub(crate) fn count_marked_transaction(&self) {
         self.count_recording();
         self.facts.recorded.fetch_add(1, Ordering::SeqCst);
     }
 
     /// AGT-052 — one call that read the portfolio was answered.
-    pub fn count_read(&self) {
+    pub(crate) fn count_read(&self) {
         self.facts.reads.fetch_add(1, Ordering::SeqCst);
     }
 
     /// AGT-068 — the session created an account: one more, and the last of them.
-    pub fn count_account(&self, name: String) {
+    pub(crate) fn count_account(&self, name: String) {
         let mut accounts = self.facts.accounts();
         *accounts = (accounts.0 + 1, Some(name));
     }
 
     /// AGT-064 — the session added an asset: one more, and the last of them.
-    pub fn count_asset(&self, name: String, reference: String) {
+    pub(crate) fn count_asset(&self, name: String, reference: String) {
         let mut assets = self.facts.assets();
         *assets = (assets.0 + 1, Some(LastAsset { name, reference }));
     }
 
     /// AGT-052 — what the session recorded and that still exists, as the portfolio has it
     /// now: how many, and the last of them.
-    pub fn recordings_are(&self, count: u32, last: Option<LastRecording>) {
+    pub(crate) fn recordings_are(&self, count: u32, last: Option<LastRecording>) {
         *self.facts.recordings() = (count, last);
     }
 }
@@ -215,7 +215,7 @@ pub(super) struct State {
 
 /// The requests waiting and the sessions open. `changed` is called after every change, so
 /// the window can be told (AGT-036).
-pub struct AgentConnections {
+pub(crate) struct AgentConnections {
     state: Mutex<State>,
     /// The tool calls under way, until the last recording they started ends (AGT-049).
     calls: CallsUnderWay,
@@ -231,7 +231,7 @@ impl State {
 impl AgentConnections {
     /// No request, no session, and nobody admitted until `admit`; `changed` is called after
     /// every change.
-    pub fn new(changed: impl Fn() + Send + Sync + 'static) -> Self {
+    pub(crate) fn new(changed: impl Fn() + Send + Sync + 'static) -> Self {
         Self {
             state: Mutex::new(State::default()),
             calls: CallsUnderWay::default(),
@@ -244,12 +244,12 @@ impl AgentConnections {
     }
 
     /// Tells the window that something it shows changed (AGT-036).
-    pub fn notify(&self) {
+    pub(crate) fn notify(&self) {
         (self.changed)();
     }
 
     /// AGT-022 — the owner's setting lets agents ask to connect.
-    pub fn admit(&self) {
+    pub(crate) fn admit(&self) {
         self.state().admitting = true;
     }
 
@@ -322,7 +322,7 @@ impl AgentConnections {
 
     /// AGT-034 — ends a session, on the owner's word or because its connection closed;
     /// `false` when no such session is open. The connection serving it is told.
-    pub fn end(&self, session_id: u32) -> bool {
+    pub(crate) fn end(&self, session_id: u32) -> bool {
         let ended = {
             let mut state = self.state();
             let position = state
@@ -359,7 +359,7 @@ impl AgentConnections {
 
     /// AGT-035 — stops admitting agents, refuses every request and ends every session.
     /// Whether agents were admitted until then.
-    pub fn end_all(&self) -> bool {
+    pub(crate) fn end_all(&self) -> bool {
         let (admitted, pending, open, removals, changes, replacements, archivings) = {
             let mut state = self.state();
             (
@@ -397,12 +397,12 @@ impl AgentConnections {
     }
 
     /// The sessions open, oldest first, each with what it did so far (AGT-052).
-    pub fn sessions(&self) -> Vec<AgentSession> {
+    pub(crate) fn sessions(&self) -> Vec<AgentSession> {
         self.state().open.iter().map(Open::told).collect()
     }
 
     /// AGT-053 — what identifies an open session in what it recorded; `None` once it ended.
-    pub fn key_of(&self, session_id: u32) -> Option<String> {
+    pub(crate) fn key_of(&self, session_id: u32) -> Option<String> {
         self.state()
             .open
             .iter()
@@ -412,7 +412,7 @@ impl AgentConnections {
 
     /// AGT-053 — the owner removed what an open session recorded: what is left of its
     /// recordings, as the portfolio has it now. The window is told.
-    pub fn recordings_are(&self, session_id: u32, count: u32, last: Option<LastRecording>) {
+    pub(crate) fn recordings_are(&self, session_id: u32, count: u32, last: Option<LastRecording>) {
         let found = {
             let state = self.state();
             state

@@ -19,7 +19,7 @@ const INVALID_REQUEST: i64 = -32600;
 
 /// What calling a tool gave: the text an agent reads, and whether it is a refusal.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ToolOutcome {
+pub(super) struct ToolOutcome {
     /// The result, or the reason of the refusal.
     pub text: String,
     /// Whether the call was refused.
@@ -28,7 +28,7 @@ pub struct ToolOutcome {
 
 impl ToolOutcome {
     /// A refusal with `reason`.
-    pub fn refusal(reason: impl Into<String>) -> Self {
+    pub(super) fn refusal(reason: impl Into<String>) -> Self {
         Self {
             text: reason.into(),
             refused: true,
@@ -38,20 +38,20 @@ impl ToolOutcome {
 
 /// Who runs the tools: the running application, reached by the bridge.
 #[async_trait::async_trait]
-pub trait ToolHost: Send {
+pub(super) trait ToolHost: Send {
     /// Calls `tool` with `arguments` for the agent client named `client`.
     async fn call(&mut self, client: &str, tool: &str, arguments: Value) -> ToolOutcome;
 }
 
 /// One agent client's conversation: what it said it is, and the tools it is offered.
-pub struct Conversation {
+pub(super) struct Conversation {
     client: String,
     tools: Vec<ToolDefinition>,
 }
 
 impl Conversation {
     /// A conversation offering `tools`.
-    pub fn new(tools: Vec<ToolDefinition>) -> Self {
+    pub(super) fn new(tools: Vec<ToolDefinition>) -> Self {
         Self {
             client: super::wire::UNNAMED_AGENT.to_string(),
             tools,
@@ -59,7 +59,11 @@ impl Conversation {
     }
 
     /// Answers one message of the client: `None` for a notification, which takes no answer.
-    pub async fn answer(&mut self, message: &Value, host: &mut dyn ToolHost) -> Option<Value> {
+    pub(super) async fn answer(
+        &mut self,
+        message: &Value,
+        host: &mut dyn ToolHost,
+    ) -> Option<Value> {
         let id = message.get("id").cloned();
         let Some(method) = message.get("method").and_then(Value::as_str) else {
             return id.map(|id| failure(id, INVALID_REQUEST, "not a request"));

@@ -9,18 +9,18 @@
 #![cfg_attr(not(any(unix, windows)), allow(dead_code))]
 
 #[cfg(feature = "app")]
-pub mod api;
-pub mod bridge;
-pub mod channel;
+pub(crate) mod api;
+pub(crate) mod bridge;
+pub(crate) mod channel;
 mod definitions;
-pub mod gate;
+pub(crate) mod gate;
 mod mcp;
-pub mod requests;
-pub mod restore;
+pub(crate) mod requests;
+pub(crate) mod restore;
 mod rules;
-pub mod server;
-pub mod sessions;
-pub mod tools;
+pub(crate) mod server;
+pub(crate) mod sessions;
+pub(crate) mod tools;
 mod under_way;
 mod wire;
 

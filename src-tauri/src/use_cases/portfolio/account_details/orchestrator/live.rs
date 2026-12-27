@@ -23,6 +23,7 @@ use std::result::Result as StdResult;
 impl AccountDetailsUseCase {
     /// Live view: holdings as they stand today, read from the stored Holding
     /// aggregates (ACD-012 to ACD-050).
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub(super) async fn get_account_details_live(
         &self,
         account_id: &str,

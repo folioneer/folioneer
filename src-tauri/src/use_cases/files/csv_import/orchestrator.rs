@@ -418,6 +418,7 @@ fn unreadable(e: std::io::Error) -> CsvImportTask {
 
 /// A row read: its status when matching or the currency settles it (IMP-032, IMP-037),
 /// otherwise the step the account judges.
+#[expect(clippy::too_many_lines, reason = "not cut yet")]
 fn pend(read: RowRead, matches: &[AssetMatch], assets: &[Asset], currency: &str) -> Pending {
     let operation = match read {
         RowRead::Operation(operation) => operation,

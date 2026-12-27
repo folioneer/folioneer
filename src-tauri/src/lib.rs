@@ -4,8 +4,12 @@
 //! including assets, accounts, and exchange rates.
 
 #![deny(missing_docs)]
-#![cfg_attr(not(test), deny(clippy::unwrap_used))]
-#![cfg_attr(not(test), deny(clippy::panic))]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)] // BE-23
+#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))] // BE-29
+#![cfg_attr(not(test), warn(clippy::too_many_lines, unreachable_pub))] // BE-40, BE-5
 #![cfg_attr(not(test), deny(clippy::indexing_slicing))]
 #![cfg_attr(not(test), deny(clippy::unreachable))]
 #![cfg_attr(not(test), deny(clippy::todo))]
@@ -132,6 +136,11 @@ pub fn starts_command_line(args: &[String]) -> bool {
 }
 
 /// Runs a command on a runtime of its own, prints its result and returns its exit code.
+#[expect(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "the command line's answer"
+)]
 fn execute_command_line(program: &str, args: &[String]) -> i32 {
     exit_code_on_new_runtime(async {
         let printed = command_line::headless::run(program, args).await;
@@ -147,6 +156,7 @@ fn execute_command_line(program: &str, args: &[String]) -> i32 {
 
 /// Runs a headless entry to completion on a runtime of its own and returns its exit
 /// code; 1 when no runtime can be started.
+#[expect(clippy::print_stderr, reason = "no runtime, so no log")]
 fn exit_code_on_new_runtime(entry: impl std::future::Future<Output = i32>) -> i32 {
     match tokio::runtime::Runtime::new() {
         Ok(runtime) => runtime.block_on(entry),

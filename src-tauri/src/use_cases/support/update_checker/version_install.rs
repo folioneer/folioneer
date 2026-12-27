@@ -30,7 +30,7 @@ pub struct VersionInstalls {
 
 /// UPD-046 — whether this build can be replaced by another version: not one installed from a
 /// package of the system, nor one that was never bundled.
-pub fn replaces_itself() -> bool {
+pub(super) fn replaces_itself() -> bool {
     use tauri::utils::{config::BundleType, platform::bundle_type};
     matches!(bundle_type(), Some(BundleType::AppImage | BundleType::Nsis))
 }
@@ -38,7 +38,7 @@ pub fn replaces_itself() -> bool {
 /// UPD-042, UPD-045 — installs the version that last opened the portfolio `failure` is about,
 /// then restarts: only a refusal is answered. An `automatic` one tried again in the same launch
 /// answers as the first did.
-pub async fn install_last_version<R: Runtime>(
+pub(super) async fn install_last_version<R: Runtime>(
     app_handle: &AppHandle<R>,
     installs: &VersionInstalls,
     failure: Option<StartFailure>,
@@ -230,7 +230,7 @@ pub(super) async fn keep_installers<R: Runtime>(app_handle: &AppHandle<R>, next:
 }
 
 /// UPD-046 — opens the download page in the browser.
-pub async fn open_download_page(in_french: bool) -> Result<(), UpdateError> {
+pub(super) async fn open_download_page(in_french: bool) -> Result<(), UpdateError> {
     site::open(site::DOWNLOAD_PAGE, in_french)
         .await
         .map_err(|error| {

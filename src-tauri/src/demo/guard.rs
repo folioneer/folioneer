@@ -82,7 +82,7 @@ const OUTSIDE_THE_DEMO: &[&str] = &[
 ];
 
 /// Whether `command`, called with `arguments`, runs while the demo is open.
-pub fn allowed_while_open(command: &str, arguments: &Value) -> bool {
+pub(crate) fn allowed_while_open(command: &str, arguments: &Value) -> bool {
     if READS_OF_THE_DEMO.contains(&command) || OUTSIDE_THE_DEMO.contains(&command) {
         return true;
     }

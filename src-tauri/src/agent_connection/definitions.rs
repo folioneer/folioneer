@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 
 /// A tool as an agent client is told of it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ToolDefinition {
+pub(super) struct ToolDefinition {
     /// The tool's name.
     pub name: &'static str,
     /// A few words a person reads in the agent client (AGT-013).
@@ -33,7 +33,11 @@ pub struct ToolDefinition {
 }
 
 /// AGT-040 — the tools offered, in the order they are listed.
-pub fn definitions() -> Vec<ToolDefinition> {
+#[expect(
+    clippy::too_many_lines,
+    reason = "one list: every tool an agent is given"
+)]
+pub(super) fn definitions() -> Vec<ToolDefinition> {
     let nothing = || json!({ "type": "object", "properties": {}, "additionalProperties": false });
     vec![
         ToolDefinition {
@@ -567,7 +571,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
 }
 
 /// AGT-052 — whether `tool` is one that only reads, as its definition says.
-pub fn only_reads(tool: &str) -> bool {
+pub(super) fn only_reads(tool: &str) -> bool {
     definitions()
         .iter()
         .any(|definition| definition.name == tool && definition.only_reads)

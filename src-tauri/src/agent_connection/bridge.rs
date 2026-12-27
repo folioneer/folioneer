@@ -16,23 +16,23 @@ use super::mcp::{Conversation, ToolHost, ToolOutcome};
 use super::wire::{read_frame, write_frame, Answer, Request, DEMO_OPEN, MAX_FRAME_BYTES};
 
 /// AGT-011 — what an agent reads when no application answers.
-pub const NOT_OPEN: &str = "Folioneer is not open, or AI agents are not allowed to connect: open Folioneer and switch on \"Allow AI agents to connect\" in its settings.";
+pub(crate) const NOT_OPEN: &str = "Folioneer is not open, or AI agents are not allowed to connect: open Folioneer and switch on \"Allow AI agents to connect\" in its settings.";
 /// AGT-032 — what an agent reads when the owner refuses the connection.
-pub const NOT_ALLOWED: &str = "The connection was refused in Folioneer.";
+pub(crate) const NOT_ALLOWED: &str = "The connection was refused in Folioneer.";
 /// AGT-034 — what an agent reads when the application ends the connection.
-pub const CLOSED: &str = "Folioneer closed the connection.";
+pub(crate) const CLOSED: &str = "Folioneer closed the connection.";
 
 /// Both directions of the channel to the running application.
-pub trait Channel: AsyncRead + AsyncWrite + Unpin + Send {}
+pub(crate) trait Channel: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Channel for T {}
 
 /// Opens the channel to the running application; `None` when none answers.
-pub type Connector =
+pub(crate) type Connector =
     Box<dyn Fn() -> Pin<Box<dyn Future<Output = Option<Box<dyn Channel>>> + Send>> + Send>;
 
 /// The running application, reached over the channel: connected at the first tool call,
 /// then kept until either side closes it.
-pub struct Application {
+pub(crate) struct Application {
     connector: Connector,
     channel: Option<BufReader<Box<dyn Channel>>>,
     /// Whether the owner allowed the connection the channel holds (AGT-085).
@@ -41,7 +41,7 @@ pub struct Application {
 
 impl Application {
     /// The application `connector` reaches.
-    pub fn new(connector: Connector) -> Self {
+    pub(crate) fn new(connector: Connector) -> Self {
         Self {
             connector,
             channel: None,
@@ -125,7 +125,11 @@ const WAITING_LINES: usize = 64;
 /// what it says meanwhile waits its turn, a cancel of the tool call waiting for the owner's
 /// answer to its connection abandons that call (AGT-085), and a client that leaves ends
 /// the bridge.
-pub async fn serve<I, O>(input: I, mut output: O, connector: Connector) -> std::io::Result<()>
+pub(crate) async fn serve<I, O>(
+    input: I,
+    mut output: O,
+    connector: Connector,
+) -> std::io::Result<()>
 where
     I: AsyncRead + Unpin,
     O: AsyncWrite + Unpin,

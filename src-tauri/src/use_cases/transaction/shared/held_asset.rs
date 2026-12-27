@@ -7,7 +7,7 @@ use crate::core::logger::BACKEND;
 use jiff::civil::Date;
 
 /// Why an asset a dividend or free shares name is refused (DIV-011, FSD-011).
-pub enum HeldAsset {
+pub(crate) enum HeldAsset {
     /// The account is not found, or the portfolio cannot be read.
     Refused(AccountError),
     /// No asset has this id.
@@ -21,7 +21,7 @@ pub enum HeldAsset {
 /// DIV-011 / FSD-011 — what a dividend and free shares both check: the account exists,
 /// the asset exists, is not the cash line and is held — on `held_on` or before it when
 /// given (a dividend's date), today otherwise. The account is returned.
-pub async fn ensure_held_asset(
+pub(crate) async fn ensure_held_asset(
     account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account_id: &str,

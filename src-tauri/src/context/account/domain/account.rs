@@ -766,7 +766,7 @@ impl Account {
     /// restored — derived state already mutated by the attempt (sibling sells'
     /// realized P&L, the upserted holding) is not rolled back. Callers must
     /// discard the aggregate on `Err` and reload, as `AccountService` does.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub fn correct_transaction(
         &mut self,
         tx_id: &str,

@@ -108,7 +108,7 @@ use write_off::write_off_reason;
 
 /// Why a tool call is refused: a stable code and a reason for the agent to read.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refusal {
+pub(crate) struct Refusal {
     /// A stable code for the reason.
     pub code: String,
     /// The reason; it names only what the agent sent (AGT-042).
@@ -156,7 +156,7 @@ impl From<Asset> for AssetRow {
 }
 
 /// AGT-052 — a session's last recording as the window names it.
-pub fn last_recording(
+pub(crate) fn last_recording(
     (transaction, asset): (crate::context::account::Transaction, String),
 ) -> LastRecording {
     LastRecording {
@@ -167,7 +167,7 @@ pub fn last_recording(
 }
 
 /// Runs the tools in the running application, through the queries the window uses.
-pub struct AgentTools {
+pub(crate) struct AgentTools {
     correction: Arc<CorrectionUseCase>,
     /// AGT-070, AGT-076 — the transactions and the lots listed.
     listing: Arc<ListingUseCase>,
@@ -210,7 +210,7 @@ pub struct AgentTools {
 
 impl AgentTools {
     /// DEM-032 — in the demo no call and no new connection is answered; a session stays open.
-    pub fn answers_now(&self) -> Result<(), Refusal> {
+    pub(crate) fn answers_now(&self) -> Result<(), Refusal> {
         match &self.demo {
             Some(switch) if switch.is_open() => Err(Refusal {
                 code: wire::DEMO_OPEN.to_string(),

@@ -184,6 +184,7 @@ impl Transaction {
     /// `share_exchange_id` in `account_id` — the given side, the received side and, with cash
     /// paid, the cash part. Their costs are the replay's (SHX-020 to SHX-022); the cash part
     /// credits the cash paid converted at its rate.
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub fn share_exchange_parts(
         share_exchange_id: &str,
         account_id: &str,

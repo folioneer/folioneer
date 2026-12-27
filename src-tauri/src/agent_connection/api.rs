@@ -32,7 +32,7 @@ use crate::AppState;
 /// Failures of the agent connection commands.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, Type)]
 #[serde(tag = "code")]
-pub enum AgentConnectionError {
+pub(crate) enum AgentConnectionError {
     /// This system has no agent connection yet (AGT-023).
     #[error("The agent connection is not available on this system")]
     NoAgentChannel,
@@ -138,7 +138,7 @@ impl From<GateError> for AgentConnectionError {
 
 /// What the window shows of the agent connection (AGT-036).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct AgentConnectionState {
+pub(crate) struct AgentConnectionState {
     /// Whether this system has an agent connection (AGT-023).
     pub available: bool,
     /// Whether the owner allows agents to connect (AGT-022).
@@ -164,7 +164,7 @@ pub struct AgentConnectionState {
 }
 
 /// The state of `gate`, as the window reads it.
-pub fn state_of(gate: &AgentGate) -> AgentConnectionState {
+pub(crate) fn state_of(gate: &AgentGate) -> AgentConnectionState {
     AgentConnectionState {
         available: channel::AVAILABLE,
         allowed: gate.is_allowed(),
@@ -185,7 +185,7 @@ pub fn state_of(gate: &AgentGate) -> AgentConnectionState {
 /// what the application holds in memory.
 #[tauri::command]
 #[specta::specta]
-pub fn get_agent_connection_state(gate: State<'_, Arc<AgentGate>>) -> AgentConnectionState {
+pub(crate) fn get_agent_connection_state(gate: State<'_, Arc<AgentGate>>) -> AgentConnectionState {
     state_of(&gate)
 }
 
@@ -193,7 +193,7 @@ pub fn get_agent_connection_state(gate: State<'_, Arc<AgentGate>>) -> AgentConne
 /// settings to write in what the owner copies.
 #[tauri::command]
 #[specta::specta]
-pub fn get_agent_program_path() -> Result<String, AgentConnectionError> {
+pub(crate) fn get_agent_program_path() -> Result<String, AgentConnectionError> {
     path_text(program_path())
 }
 
@@ -213,7 +213,7 @@ fn path_text(path: anyhow::Result<PathBuf>) -> Result<String, AgentConnectionErr
 /// AGT-022 — the owner allows or stops allowing agents to connect.
 #[tauri::command]
 #[specta::specta]
-pub async fn set_agents_allowed(
+pub(crate) async fn set_agents_allowed(
     gate: State<'_, Arc<AgentGate>>,
     allowed: bool,
 ) -> Result<AgentConnectionState, AgentConnectionError> {
@@ -224,7 +224,7 @@ pub async fn set_agents_allowed(
 /// AGT-032 — the owner's answer to a connection request.
 #[tauri::command]
 #[specta::specta]
-pub fn answer_agent_connection(
+pub(crate) fn answer_agent_connection(
     gate: State<'_, Arc<AgentGate>>,
     request_id: u32,
     allow: bool,
@@ -240,7 +240,7 @@ pub fn answer_agent_connection(
 /// deletion of the window, or refusing. The agent that asked is told what became of it.
 #[tauri::command]
 #[specta::specta]
-pub async fn answer_removal_request(
+pub(crate) async fn answer_removal_request(
     gate: State<'_, Arc<AgentGate>>,
     correction: State<'_, CorrectionUseCase>,
     request_id: u32,
@@ -255,7 +255,7 @@ pub async fn answer_removal_request(
 /// correction of the window, or refusing. The agent that asked is told what became of it.
 #[tauri::command]
 #[specta::specta]
-pub async fn answer_change_request(
+pub(crate) async fn answer_change_request(
     gate: State<'_, Arc<AgentGate>>,
     correction: State<'_, CorrectionUseCase>,
     request_id: u32,
@@ -271,7 +271,7 @@ pub async fn answer_change_request(
 /// became of it.
 #[tauri::command]
 #[specta::specta]
-pub async fn answer_replacement_request(
+pub(crate) async fn answer_replacement_request(
     gate: State<'_, Arc<AgentGate>>,
     transfers: State<'_, TransferUseCase>,
     request_id: u32,
@@ -286,7 +286,7 @@ pub async fn answer_replacement_request(
 /// through the window's rules, or refusing. The agent that asked is told what became of it.
 #[tauri::command]
 #[specta::specta]
-pub async fn answer_archiving_request(
+pub(crate) async fn answer_archiving_request(
     gate: State<'_, Arc<AgentGate>>,
     state: State<'_, AppState>,
     request_id: u32,
@@ -305,7 +305,7 @@ pub async fn answer_archiving_request(
 /// AGT-034 — the owner disconnects an agent client.
 #[tauri::command]
 #[specta::specta]
-pub fn disconnect_agent(
+pub(crate) fn disconnect_agent(
     gate: State<'_, Arc<AgentGate>>,
     session_id: u32,
 ) -> Result<(), AgentConnectionError> {
@@ -320,7 +320,7 @@ pub fn disconnect_agent(
 /// nothing else. A recording a later transaction depends on is kept and counted.
 #[tauri::command]
 #[specta::specta]
-pub async fn remove_agent_recordings(
+pub(crate) async fn remove_agent_recordings(
     gate: State<'_, Arc<AgentGate>>,
     correction: State<'_, CorrectionUseCase>,
     session_id: u32,

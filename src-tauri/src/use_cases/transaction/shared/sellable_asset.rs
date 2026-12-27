@@ -6,7 +6,7 @@ use crate::core::logger::BACKEND;
 
 /// SEL-037 — an archived asset is not sold: it is unarchived first (AST-018). An asset that
 /// does not exist is left to the recording's own refusal.
-pub async fn ensure_sellable(
+pub(crate) async fn ensure_sellable(
     account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account_id: &str,

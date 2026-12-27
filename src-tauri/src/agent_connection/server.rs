@@ -16,11 +16,11 @@ use super::under_way::serving;
 use super::wire::{read_frame, shown_name, write_frame, Answer, Request};
 
 /// AGT-038 — how long a connection may stay without asking to connect.
-pub const CONNECT_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
+pub(crate) const CONNECT_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Who runs a tool for a connected agent.
 #[async_trait::async_trait]
-pub trait ToolRunner: Send + Sync {
+pub(crate) trait ToolRunner: Send + Sync {
     /// Runs `tool` with `arguments` for the session `granted`.
     async fn run(&self, granted: &Granted, tool: &str, arguments: &Value)
         -> Result<Value, Refusal>;
@@ -76,7 +76,7 @@ fn refused(code: &str, message: &str) -> Answer {
 /// Serves one bridge over `stream` until it closes, sends what is no request, or the owner
 /// ends its session, or the channel closes: `closing` then has no sender left (AGT-035).
 /// Nothing is run before the owner allowed the connection (AGT-031).
-pub async fn serve_connection<S>(
+pub(crate) async fn serve_connection<S>(
     stream: S,
     connections: Arc<AgentConnections>,
     tools: Arc<dyn ToolRunner>,

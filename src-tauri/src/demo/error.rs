@@ -6,7 +6,7 @@ use specta::Type;
 /// Flat error enum for the demo's commands; serializes as `{ "code": "..." }`.
 #[derive(Debug, thiserror::Error, Serialize, Type, Clone, PartialEq)]
 #[serde(tag = "code")]
-pub enum DemoError {
+pub(crate) enum DemoError {
     /// DEM-011, DEM-011A — no demo exists for the portfolio's country or, from the welcome with
     /// none chosen, for this computer's language.
     #[error("No demo is available for the portfolio's country")]
@@ -26,7 +26,7 @@ pub enum DemoError {
 /// open: nothing is recorded, fetched or written out in it.
 #[derive(Debug, thiserror::Error, Serialize, Type, Clone, PartialEq)]
 #[serde(tag = "code")]
-pub enum DemoRefusal {
+pub(crate) enum DemoRefusal {
     /// The demo is open, and it is read-only.
     #[error("The demo is open: it is read-only")]
     DemoOpen,

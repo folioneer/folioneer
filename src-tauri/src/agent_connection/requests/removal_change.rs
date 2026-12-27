@@ -12,7 +12,7 @@ use crate::use_cases::transaction::correction::CorrectionFields;
 
 /// An agent asking the owner to remove a transaction the owner typed (AGT-080).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct RemovalRequest {
+pub(crate) struct RemovalRequest {
     /// Identifies the request in the owner's answer.
     pub id: u32,
     /// The session that asks.
@@ -27,7 +27,7 @@ pub struct RemovalRequest {
 
 /// What became of a removal request, as the agent that asked is told (AGT-080).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RemovalAnswer {
+pub(crate) enum RemovalAnswer {
     /// The owner removed the transaction.
     Removed,
     /// The owner refused, or the session ended before an answer.
@@ -43,7 +43,7 @@ pub enum RemovalAnswer {
 
 /// An agent asking the owner to change a transaction the owner typed (AGT-087).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct ChangeRequest {
+pub(crate) struct ChangeRequest {
     /// Identifies the request in the owner's answer; removal and change requests share one
     /// order (AGT-088).
     pub id: u32,
@@ -63,7 +63,7 @@ pub struct ChangeRequest {
 
 /// What became of a change request, as the agent that asked is told (AGT-087).
 #[derive(Debug, Clone)]
-pub enum ChangeAnswer {
+pub(crate) enum ChangeAnswer {
     /// The owner changed the transaction: as it now stands.
     Changed(Box<Transaction>),
     /// The owner refused, or the session ended before an answer.
@@ -78,11 +78,11 @@ pub enum ChangeAnswer {
 }
 
 /// A removal request waiting for the owner's answer (AGT-080).
-pub type WaitingRemoval = Waiting<RemovalRequest, RemovalAnswer>;
+pub(crate) type WaitingRemoval = Waiting<RemovalRequest, RemovalAnswer>;
 
 /// A change request waiting for the owner's answer, with what its correction is given
 /// (AGT-087).
-pub type WaitingChange = Waiting<ChangeRequest, ChangeAnswer, CorrectionFields>;
+pub(crate) type WaitingChange = Waiting<ChangeRequest, ChangeAnswer, CorrectionFields>;
 
 impl State {
     fn withdraw_removal(&mut self, request_id: u32) -> bool {
@@ -108,7 +108,11 @@ impl AgentConnections {
     /// No limit is kept here: a session's connection serves its calls one after the other
     /// (`server.rs`), so at most one request waits per session, and sessions are limited
     /// (AGT-038).
-    pub async fn ask_removal(&self, granted: &Granted, shown: TransactionShown) -> RemovalAnswer {
+    pub(crate) async fn ask_removal(
+        &self,
+        granted: &Granted,
+        shown: TransactionShown,
+    ) -> RemovalAnswer {
         let (answer, answered) = oneshot::channel();
         let request_id = {
             let mut state = self.state();
@@ -143,7 +147,7 @@ impl AgentConnections {
     /// `becomes`, and waits for the answer: `Refused` when the session is no longer open, or
     /// ends before an answer. `fields` is what the correction is given on a yes. A caller
     /// that stops waiting withdraws its request.
-    pub async fn ask_change(
+    pub(crate) async fn ask_change(
         &self,
         granted: &Granted,
         shown: TransactionShown,
@@ -184,7 +188,7 @@ impl AgentConnections {
 
     /// AGT-088 — takes the change request the owner answered from those waiting; `None`
     /// when no such request waits. The window is told it is gone.
-    pub fn take_change(&self, request_id: u32) -> Option<WaitingChange> {
+    pub(crate) fn take_change(&self, request_id: u32) -> Option<WaitingChange> {
         let taken = {
             let mut state = self.state();
             let position = state
@@ -198,7 +202,7 @@ impl AgentConnections {
     }
 
     /// The change requests waiting, oldest first (AGT-088).
-    pub fn changes(&self) -> Vec<ChangeRequest> {
+    pub(crate) fn changes(&self) -> Vec<ChangeRequest> {
         self.state()
             .changes
             .iter()
@@ -208,7 +212,7 @@ impl AgentConnections {
 
     /// AGT-081 — takes the removal request the owner answered from those waiting; `None`
     /// when no such request waits. The window is told it is gone.
-    pub fn take_removal(&self, request_id: u32) -> Option<WaitingRemoval> {
+    pub(crate) fn take_removal(&self, request_id: u32) -> Option<WaitingRemoval> {
         let taken = {
             let mut state = self.state();
             let position = state
@@ -222,7 +226,7 @@ impl AgentConnections {
     }
 
     /// The removal requests waiting, oldest first (AGT-081).
-    pub fn removals(&self) -> Vec<RemovalRequest> {
+    pub(crate) fn removals(&self) -> Vec<RemovalRequest> {
         self.state()
             .removals
             .iter()

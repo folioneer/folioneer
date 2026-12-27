@@ -263,6 +263,7 @@ pub fn read_rows(
 }
 
 /// One line read, or the reason it is rejected.
+#[expect(clippy::too_many_lines, reason = "not cut yet")]
 fn read_line(
     line: &FileLine,
     header_length: usize,

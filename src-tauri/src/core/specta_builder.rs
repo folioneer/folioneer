@@ -65,6 +65,10 @@ fn with_sorted_constants(bindings: &str) -> String {
 }
 
 /// create the Specta builder for standard and generate_bindings
+#[expect(
+    clippy::too_many_lines,
+    reason = "one list: every command of the window"
+)]
 pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         // ----- asset BC -----

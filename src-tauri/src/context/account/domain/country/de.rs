@@ -4,7 +4,7 @@ use super::{CostBasisMethod, CountryRules};
 use crate::context::account::domain::wrapper::{wrapper, Wrapper};
 
 /// Germany's rules.
-pub struct Germany;
+pub(super) struct Germany;
 
 const WRAPPERS: &[Wrapper] = &[
     wrapper("de_depot", Some("DE"), ["Depot", "Compte-titres", "Depot"]),

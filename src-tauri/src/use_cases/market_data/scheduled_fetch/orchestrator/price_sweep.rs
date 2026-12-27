@@ -82,6 +82,7 @@ impl ScheduledFetchOrchestrator {
     /// unreachable, not missing data — the whole sweep retries up to
     /// [`MAX_RETRY_ATTEMPTS`] with increasing delay before the run is `Failed`
     /// (SPF-051). Returns `(outcome, updated_count, skipped_count)`.
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub(super) async fn sweep_prices_with_retry(
         &self,
         scope: &[(Asset, String)],

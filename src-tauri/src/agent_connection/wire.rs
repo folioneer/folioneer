@@ -5,12 +5,12 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 
 /// The longest line either side reads: a request or an answer beyond it ends the exchange.
-pub const MAX_FRAME_BYTES: usize = 4 * 1024 * 1024;
+pub(super) const MAX_FRAME_BYTES: usize = 4 * 1024 * 1024;
 
 /// What the bridge asks of the application.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum Request {
+pub(super) enum Request {
     /// An agent client asks to connect; the owner answers in the window (AGT-030).
     Connect {
         /// The name the agent client gave for itself.
@@ -28,7 +28,7 @@ pub enum Request {
 /// What the application answers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum Answer {
+pub(super) enum Answer {
     /// The owner allowed the connection.
     Granted,
     /// The tool ran; `content` is its result.
@@ -46,17 +46,17 @@ pub enum Answer {
 }
 
 /// DEM-032 — the code of a connection or a call refused because the demo is open.
-pub const DEMO_OPEN: &str = "DemoOpen";
+pub(super) const DEMO_OPEN: &str = "DemoOpen";
 
 /// The name an agent is shown under when it gives none.
-pub const UNNAMED_AGENT: &str = "An AI agent";
+pub(super) const UNNAMED_AGENT: &str = "An AI agent";
 /// The longest agent name kept, in characters.
-pub const AGENT_NAME_LENGTH: usize = 60;
+pub(super) const AGENT_NAME_LENGTH: usize = 60;
 
 /// AGT-037 — the name an agent gave for itself, as the window and the log may show it. It is
 /// text this program did not write: control characters and the invisible characters that
 /// reorder or hide text are removed, the length is bounded, and an empty name is replaced.
-pub fn shown_name(given: &str) -> String {
+pub(super) fn shown_name(given: &str) -> String {
     let name: String = given
         .chars()
         .filter(|character| !character.is_control() && !is_invisible(*character))
@@ -73,7 +73,7 @@ pub fn shown_name(given: &str) -> String {
 /// AGT-064 — whether text an agent wrote can be kept and shown as it is: no control
 /// character, none of the invisible ones that reorder or hide text, and `longest`
 /// characters at most.
-pub fn shows_as_written(text: &str, longest: usize) -> bool {
+pub(super) fn shows_as_written(text: &str, longest: usize) -> bool {
     text.chars().count() <= longest
         && !text
             .chars()
@@ -97,7 +97,7 @@ fn is_invisible(character: char) -> bool {
 }
 
 /// Writes `frame` as one line.
-pub async fn write_frame<W, T>(writer: &mut W, frame: &T) -> std::io::Result<()>
+pub(super) async fn write_frame<W, T>(writer: &mut W, frame: &T) -> std::io::Result<()>
 where
     W: AsyncWrite + Unpin,
     T: Serialize,
@@ -110,7 +110,7 @@ where
 
 /// Reads the next line as a frame: `Ok(None)` when the other side closed, an error when
 /// the line is too long or is not such a frame.
-pub async fn read_frame<R, T>(reader: &mut R) -> std::io::Result<Option<T>>
+pub(super) async fn read_frame<R, T>(reader: &mut R) -> std::io::Result<Option<T>>
 where
     R: AsyncBufRead + Unpin,
     T: for<'de> Deserialize<'de>,
@@ -124,7 +124,7 @@ where
 }
 
 /// Reads the next line, at most `MAX_FRAME_BYTES` long: `Ok(None)` at the end of the input.
-pub async fn read_line<R>(reader: &mut R) -> std::io::Result<Option<String>>
+pub(super) async fn read_line<R>(reader: &mut R) -> std::io::Result<Option<String>>
 where
     R: AsyncBufRead + Unpin,
 {

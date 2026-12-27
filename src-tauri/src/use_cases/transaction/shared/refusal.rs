@@ -119,6 +119,7 @@ pub fn code_of(error: &(impl Serialize + std::fmt::Debug)) -> String {
 
 /// CLI-021 — a recording rejection keeps its code; the sentence is the command line's. Every
 /// variant is named, so a new one fails to compile until it has a sentence.
+#[expect(clippy::too_many_lines, reason = "one match: a sentence per refusal")]
 pub fn refusal_from_account(error: &AccountError) -> Refusal {
     let message = match error {
         AccountError::ArchivedAssetSell => {

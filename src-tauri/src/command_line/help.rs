@@ -3,7 +3,7 @@
 
 /// A page of help.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HelpTopic {
+pub(super) enum HelpTopic {
     /// The commands, with examples.
     Overview,
     /// `holding open`.
@@ -47,13 +47,13 @@ const LISTING_EXIT_CODES: &str = "Exit codes: 0 listed, 1 refused, 2 wrong usage
 const EXIT_CODES: &str = "Exit codes: 0 recorded or listed, 1 refused, 2 wrong usage.";
 
 /// The commands, as typed after the program name.
-pub fn commands() -> Vec<&'static str> {
+pub(super) fn commands() -> Vec<&'static str> {
     PAGES.iter().map(|(command, _)| *command).collect()
 }
 
 impl HelpTopic {
     /// The page of a command as typed, or the overview when it names none.
-    pub fn of(group: Option<&str>, verb: Option<&str>) -> Self {
+    pub(super) fn of(group: Option<&str>, verb: Option<&str>) -> Self {
         let typed = format!("{} {}", group.unwrap_or(""), verb.unwrap_or(""));
         PAGES
             .iter()
@@ -62,7 +62,7 @@ impl HelpTopic {
     }
 
     /// What to type to read this page.
-    pub fn invocation(self, program: &str) -> String {
+    pub(super) fn invocation(self, program: &str) -> String {
         match PAGES.iter().find(|(_, topic)| *topic == self) {
             Some((command, _)) => format!("{program} {command} --help"),
             None => format!("{program} --help"),
@@ -71,7 +71,8 @@ impl HelpTopic {
 }
 
 /// CLI-016 — the page of help for `topic`, naming the program as the user types it.
-pub fn help(program: &str, topic: HelpTopic) -> String {
+#[expect(clippy::too_many_lines, reason = "one match: a text per topic")]
+pub(super) fn help(program: &str, topic: HelpTopic) -> String {
     match topic {
         HelpTopic::Overview => overview(program),
         HelpTopic::Open => page(
@@ -382,7 +383,7 @@ Example:
 
 /// CLI-025 — the candidate closest to what was typed, when it is close enough to be a
 /// typing mistake: at most two letters apart, and fewer than the letters typed.
-pub fn closest<'a>(typed: &str, candidates: &[&'a str]) -> Option<&'a str> {
+pub(super) fn closest<'a>(typed: &str, candidates: &[&'a str]) -> Option<&'a str> {
     candidates
         .iter()
         .map(|candidate| (distance(typed, candidate), *candidate))

@@ -9,15 +9,15 @@ use crate::use_cases::transaction::shared::{decimal, figures_as_text};
 use super::orchestrator::{verb, AssetRow, Listing, Outcome};
 
 /// A command recorded.
-pub const RECORDED: i32 = 0;
+pub(super) const RECORDED: i32 = 0;
 /// A command was refused.
-pub const REFUSED: i32 = 1;
+pub(super) const REFUSED: i32 = 1;
 /// The command line itself is wrong.
-pub const WRONG_USAGE: i32 = 2;
+pub(super) const WRONG_USAGE: i32 = 2;
 
 /// What to print, where, and the exit code.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Printed {
+pub(crate) struct Printed {
     /// Text for standard output.
     pub stdout: Option<String>,
     /// Text for standard error.
@@ -35,7 +35,8 @@ fn money(micros: i64) -> String {
 }
 
 /// CLI-020/021/022 — renders an outcome as text or JSON with its exit code.
-pub fn render(outcome: &Outcome, json: bool) -> Printed {
+#[expect(clippy::too_many_lines, reason = "one match: a rendering per outcome")]
+pub(super) fn render(outcome: &Outcome, json: bool) -> Printed {
     match (outcome, json) {
         (
             Outcome::Recorded {
@@ -259,7 +260,7 @@ fn printable(text: &str) -> String {
 }
 
 /// A refusal as text on standard error, or as JSON on standard output.
-pub fn refused(refusal: &Refusal, json: bool) -> Printed {
+pub(super) fn refused(refusal: &Refusal, json: bool) -> Printed {
     if json {
         Printed {
             stdout: Some(

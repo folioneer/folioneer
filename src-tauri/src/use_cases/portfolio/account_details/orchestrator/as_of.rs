@@ -21,6 +21,7 @@ impl AccountDetailsUseCase {
     /// arithmetic (i128 intermediates, Option-on-missing-price/FX), substituting
     /// per-asset replay for the stored Holding aggregates and carry-forward
     /// price/FX lookups for the live "latest" ones.
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub(super) async fn get_account_details_as_of(
         &self,
         account_id: &str,

@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 /// Whether this system has a channel.
-pub const AVAILABLE: bool = cfg!(any(unix, windows));
+pub(crate) const AVAILABLE: bool = cfg!(any(unix, windows));
 
 const CHANNEL_DIR: &str = "agent";
 #[cfg(not(windows))]
@@ -21,12 +21,12 @@ fn channel_dir(data_dir: &Path) -> PathBuf {
 
 /// What a bridge opens in `data_dir` to reach the channel: the socket itself on Unix, the
 /// file that names the pipe on Windows.
-pub fn entry_path(data_dir: &Path) -> PathBuf {
+pub(crate) fn entry_path(data_dir: &Path) -> PathBuf {
     channel_dir(data_dir).join(ENTRY_FILE)
 }
 
 /// AGT-022 — removes the channel: nothing is left for a bridge to reach.
-pub fn close(data_dir: &Path) {
+pub(crate) fn close(data_dir: &Path) {
     let _ = std::fs::remove_file(entry_path(data_dir));
     let _ = std::fs::remove_dir(channel_dir(data_dir));
 }
@@ -42,15 +42,15 @@ mod unix {
     use super::{channel_dir, entry_path};
 
     /// The application's end of a connection.
-    pub type Stream = UnixStream;
+    pub(super) type Stream = UnixStream;
 
     /// The application's end of the channel.
     #[derive(Debug)]
-    pub struct Listener(UnixListener);
+    pub(crate) struct Listener(UnixListener);
 
     impl Listener {
         /// The next bridge that connects.
-        pub async fn accept(&mut self) -> io::Result<Stream> {
+        pub(crate) async fn accept(&mut self) -> io::Result<Stream> {
             self.0.accept().await.map(|(stream, _)| stream)
         }
     }
@@ -59,7 +59,7 @@ mod unix {
     /// owner's user alone, so no other user can reach the socket. A folder that is a
     /// symbolic link is refused; a socket left by an earlier run is replaced, one a running
     /// application still answers on is not.
-    pub fn listen(data_dir: &Path) -> io::Result<Listener> {
+    pub(crate) fn listen(data_dir: &Path) -> io::Result<Listener> {
         let dir = channel_dir(data_dir);
         match std::fs::symlink_metadata(&dir) {
             Ok(metadata) if !metadata.is_dir() || metadata.file_type().is_symlink() => {
@@ -91,20 +91,20 @@ mod unix {
 
     /// AGT-021 — whether the program at the other end of `stream` runs as the user who
     /// owns the channel in `data_dir`.
-    pub fn same_user(stream: &Stream, data_dir: &Path) -> bool {
+    pub(crate) fn same_user(stream: &Stream, data_dir: &Path) -> bool {
         let owner = std::fs::metadata(channel_dir(data_dir)).map(|metadata| metadata.uid());
         let peer = stream.peer_cred().map(|credentials| credentials.uid());
         matches!((owner, peer), (Ok(owner), Ok(peer)) if is_owner(owner, peer))
     }
 
     /// Whether `peer` is the user `owner`.
-    pub fn is_owner(owner: u32, peer: u32) -> bool {
+    pub(super) fn is_owner(owner: u32, peer: u32) -> bool {
         owner == peer
     }
 
     /// The bridge's end: connects to the channel in `data_dir`; `None` when there is none
     /// or no application answers on it.
-    pub async fn connect(data_dir: &Path) -> Option<UnixStream> {
+    pub(crate) async fn connect(data_dir: &Path) -> Option<UnixStream> {
         UnixStream::connect(entry_path(data_dir)).await.ok()
     }
 }
@@ -113,13 +113,13 @@ mod unix {
 mod windows;
 
 #[cfg(unix)]
-pub use unix::{connect, listen, same_user, Listener};
+pub(crate) use unix::{connect, listen, same_user, Listener};
 #[cfg(windows)]
 pub use windows::{connect, listen, same_user, Listener};
 
 /// The bridge's end of the channel to the application running over `data_dir`; `None`
 /// when none answers, or on a system without a channel (AGT-023).
-pub async fn reach(data_dir: &Path) -> Option<Box<dyn super::bridge::Channel>> {
+pub(crate) async fn reach(data_dir: &Path) -> Option<Box<dyn super::bridge::Channel>> {
     #[cfg(any(unix, windows))]
     {
         let stream = connect(data_dir).await?;

@@ -21,7 +21,7 @@ const FOLDER_PREFIX: &str = "folioneer-demo-";
 
 /// DEM-018 — what the interface is told about the demo.
 #[derive(Debug, Clone, Serialize, Type, PartialEq)]
-pub struct DemoState {
+pub(crate) struct DemoState {
     /// Whether a demo exists for the portfolio's country (DEM-011).
     pub available: bool,
     /// Whether the welcome offers one: the country's or, while none was chosen, the one of
@@ -34,7 +34,7 @@ pub struct DemoState {
 }
 
 /// Opens and leaves the demo.
-pub struct DemoPortfolio {
+pub(crate) struct DemoPortfolio {
     switch: Arc<PortfolioSwitch>,
     /// Where a demo's database is made: the system's temporary folder.
     folder: PathBuf,
@@ -45,7 +45,7 @@ pub struct DemoPortfolio {
 
 impl DemoPortfolio {
     /// The demo, made under `folder`, offered for the country `settings` keeps.
-    pub fn new(
+    pub(crate) fn new(
         switch: Arc<PortfolioSwitch>,
         folder: PathBuf,
         settings: Arc<CurrencyService>,
@@ -59,7 +59,7 @@ impl DemoPortfolio {
     }
 
     /// Tells the window when the demo opens or is left (DEM-018).
-    pub fn with_event_bus(mut self, bus: Arc<SideEffectEventBus>) -> Self {
+    pub(crate) fn with_event_bus(mut self, bus: Arc<SideEffectEventBus>) -> Self {
         self.event_bus = Some(bus);
         self
     }
@@ -67,7 +67,7 @@ impl DemoPortfolio {
     /// DEM-015 — the demos a previous run left behind, when it ended without leaving one (a
     /// crash, a kill), are removed: a launch starts on the user's portfolio. Called once at
     /// launch, before any demo opens.
-    pub fn sweep_leftovers(&self) {
+    pub(crate) fn sweep_leftovers(&self) {
         let Ok(entries) = std::fs::read_dir(&self.folder) else {
             return;
         };
@@ -104,7 +104,7 @@ impl DemoPortfolio {
 
     /// DEM-018 — whether a demo is available, for the portfolio's country and for the welcome
     /// on a computer in `language` (a BCP 47 tag), whether it is open, and its date.
-    pub async fn state(&self, language: &str) -> DemoState {
+    pub(crate) async fn state(&self, language: &str) -> DemoState {
         DemoState {
             available: self.offered(None).await.is_some(),
             welcome_available: self.offered(Some(language)).await.is_some(),
@@ -115,7 +115,7 @@ impl DemoPortfolio {
 
     /// DEM-010 to DEM-016 — makes the demo's database, read-only, and puts it in use.
     /// `welcome_language` is this computer's language when the welcome asks (DEM-011A).
-    pub async fn open(&self, welcome_language: Option<&str>) -> Result<(), DemoError> {
+    pub(crate) async fn open(&self, welcome_language: Option<&str>) -> Result<(), DemoError> {
         let Some(demo) = self.offered(welcome_language).await else {
             return Err(DemoError::NotAvailable);
         };
@@ -155,7 +155,7 @@ impl DemoPortfolio {
     }
 
     /// DEM-013 — puts the user's portfolio back in use.
-    pub fn leave(&self) -> Result<(), DemoError> {
+    pub(crate) fn leave(&self) -> Result<(), DemoError> {
         if !self.switch.leave() {
             return Err(DemoError::NotOpen);
         }
