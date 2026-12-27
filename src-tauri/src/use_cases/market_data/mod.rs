@@ -9,7 +9,7 @@ pub mod asset_web_lookup;
 pub mod capabilities;
 /// Why this installation's last fetch left each asset unpriced (MKT-221).
 pub mod price_fetch_failures;
-/// Price freshness: newest price date among held assets and the last fetch on this device (MKT-200–203).
+/// Price freshness: newest price date among held assets and the last fetch on this computer (MKT-200–203).
 pub mod price_freshness;
 /// Price history backfill of one holding over the period the account held it (MKT-190–199).
 pub mod price_history_backfill;

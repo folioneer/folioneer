@@ -238,7 +238,7 @@ mod tests {
         repo.upsert(position("acc-1", "asset-1", "2026-08-31"))
             .await
             .unwrap();
-        // A long-paused device publishes an older position — must not regress August.
+        // An older position never replaces a newer one: August stays.
         repo.upsert(position("acc-1", "asset-1", "2026-07-31"))
             .await
             .unwrap();

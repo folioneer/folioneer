@@ -35,7 +35,7 @@ pub(super) fn recorded_in(accounts: &[&mut Account]) -> Vec<String> {
 }
 
 impl AccountService {
-    /// AGT-069 — the mark of every account an agent created on this computer, by account id.
+    /// AGT-069 — the mark of every account an agent created, by account id.
     pub async fn agent_creations(&self) -> Result<HashMap<String, AgentRecording>, AccountError> {
         let marks = self.account_repo.agent_creations().await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "agent_creations: repository failure");

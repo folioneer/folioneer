@@ -123,7 +123,7 @@ mod tests {
         );
     }
 
-    // MKT-201 — the migration starts a device from its last successful scheduled download,
+    // MKT-201 — the migration starts a computer from its last successful scheduled download,
     // and running it again changes nothing.
     #[tokio::test]
     async fn the_migration_seeds_the_log_from_the_last_successful_scheduled_run() {

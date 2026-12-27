@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT\n                a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,\n                c.id as \"category_id?: String\",\n                c.name as \"category_name?: String\",\n                a.is_archived as \"is_archived: bool\",\n                a.exchange_code,\n                a.price_refresh_blocked as \"price_refresh_blocked: bool\",\n                a.interest_bearing as \"interest_bearing: bool\"\n            FROM assets a\n            LEFT JOIN categories c ON a.category_id = c.id AND c.is_deleted = 0\n            WHERE a.id = ? AND a.is_deleted = 0\n            ",
+  "query": "\n            SELECT\n                a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,\n                c.id as \"category_id!: String\",\n                c.name as \"category_name!: String\",\n                a.is_archived as \"is_archived: bool\",\n                a.exchange_code,\n                a.price_refresh_blocked as \"price_refresh_blocked: bool\",\n                a.interest_bearing as \"interest_bearing: bool\"\n            FROM assets a\n            JOIN categories c ON a.category_id = c.id\n            WHERE a.is_deleted = 0\n            ",
   "describe": {
     "columns": [
       {
@@ -92,7 +92,7 @@
         }
       },
       {
-        "name": "category_id?: String",
+        "name": "category_id!: String",
         "ordinal": 8,
         "type_info": "Text",
         "origin": {
@@ -103,7 +103,7 @@
         }
       },
       {
-        "name": "category_name?: String",
+        "name": "category_name!: String",
         "ordinal": 9,
         "type_info": "Text",
         "origin": {
@@ -159,7 +159,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
@@ -170,13 +170,13 @@
       false,
       false,
       false,
-      true,
-      true,
+      false,
+      false,
       false,
       true,
       false,
       false
     ]
   },
-  "hash": "83091957faa8be069c7825a5ce157009170616333e88588ece2f9ee1e90d428a"
+  "hash": "b731503d0a961ec666c71643917e24e6446d1245b9403a1c89f3dc4f43116f29"
 }

@@ -63,8 +63,8 @@ impl Account {
 
     /// CBM-030 — the account on `method`: every holding replayed under it and every sale's
     /// and write-off's realized P&L refreshed; the transfers out are re-costed by
-    /// `restate_transfers_out`, which the caller follows (TRF-025). The replay tolerates a
-    /// ledger already inconsistent: the quantities do not move (CBM-026).
+    /// `restate_transfers_out`, which the caller follows (TRF-025). The quantities do not
+    /// move (CBM-026).
     /// The method it has already changes nothing (CBM-031).
     pub fn change_cost_basis_method(&mut self, method: CostBasisMethod) -> Result<()> {
         if self.cost_basis_method == method {
@@ -79,8 +79,7 @@ impl Account {
                 .iter()
                 .filter(|t| t.asset_id == asset_id)
                 .collect();
-            let (holding, pnl_map) =
-                self.replay_holding(&asset_id, &pair_txs, Invariants::Tolerated)?;
+            let (holding, pnl_map) = self.recalculate_holding(&asset_id, &pair_txs)?;
             // No transfer is left out: every sale and write-off follows the new method.
             self.refresh_leaving(&asset_id, &pnl_map, "");
             self.pending_changes

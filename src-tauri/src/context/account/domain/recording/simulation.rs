@@ -121,18 +121,6 @@ fn try_day(
         })
         .collect();
     let (places, debits): (Vec<usize>, Vec<DayDebit>) = debits.into_iter().unzip();
-    let debit_ids: Vec<String> = debits.iter().map(|debit| debit.id.clone()).collect();
-    // The ledger short without the day's debits: no row of the day cures it, and
-    // each that moves cash is refused as manual entry refuses it.
-    if let Some(refusal) = account.cash_shortfall(&debit_ids) {
-        if moves.is_empty() {
-            return Ok(judgments);
-        }
-        return Err(moves
-            .iter()
-            .map(|moved| (moved.step, CashRuling::Refused(refusal.clone())))
-            .collect());
-    }
     let Some(date) = day.first().map(|first| first.op.date()) else {
         return Ok(judgments);
     };

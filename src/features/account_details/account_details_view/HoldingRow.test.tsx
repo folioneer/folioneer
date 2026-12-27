@@ -662,6 +662,24 @@ describe("HoldingRow — why a price was not updated (MKT-222)", () => {
     expect(document.getElementById("holding-price-fetch-failure-asset-1")).toBeInTheDocument();
   });
 
+  it("mkt_222 tells on hover the day of the fetch that failed, and nothing without one", () => {
+    const failure = { key: "mkt.fetch_failure.ProviderUnreachable" };
+    const { unmount } = renderInTable({
+      ...baseRow,
+      fetchFailure: failure,
+      fetchFailedOn: "2026-03-02",
+    });
+    expect(document.getElementById("holding-price-fetch-failure-asset-1")).toHaveAttribute(
+      "title",
+      "mkt.fetch_failure.tooltip",
+    );
+    unmount();
+    renderInTable({ ...baseRow, fetchFailure: failure, fetchFailedOn: null });
+    expect(document.getElementById("holding-price-fetch-failure-asset-1")).not.toHaveAttribute(
+      "title",
+    );
+  });
+
   it("says nothing when the last fetch priced it", () => {
     renderInTable(baseRow);
     expect(document.getElementById("holding-price-fetch-failure-asset-1")).toBeNull();

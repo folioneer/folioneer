@@ -6,7 +6,7 @@
 pub mod api;
 /// Flat wire-facing error enum (`PriceFreshnessError`).
 pub mod error;
-/// Orchestrator reading the newest held price date and the last fetch on this device.
+/// Orchestrator reading the newest held price date and the last fetch on this computer.
 pub mod orchestrator;
 
 #[cfg(feature = "app")]

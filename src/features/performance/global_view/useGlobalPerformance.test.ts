@@ -423,7 +423,7 @@ describe("useGlobalPerformance", () => {
     expect(result.current.viewMode).toBe("year");
   });
 
-  // GPF-016 — toggling the view mode persists the choice on the device
+  // GPF-016 — toggling the view mode persists the choice on the computer
   it("persists the view mode when the user toggles it (GPF-016)", async () => {
     vi.mocked(gateway.globalPerformanceGateway.getGlobalPerformance).mockResolvedValue({
       status: "ok",

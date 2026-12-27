@@ -25,7 +25,8 @@ impl SqliteProfileRepository {
 impl ProfileRepository for SqliteProfileRepository {
     async fn list(&self) -> Result<Vec<ProfileSummary>> {
         // PFL-023 — archived accounts are counted apart; an account whose profile is gone counts
-        // in the default profile ('default-profile', DEFAULT_PROFILE_ID).
+        // in the default profile ('default-profile', DEFAULT_PROFILE_ID): one removed between
+        // the check of an account's creation or move and its write (PFL-021, PFL-031).
         let rows = sqlx::query!(
             r#"SELECT p.id AS "id!", p.name, 
                       COUNT(a.id) FILTER (WHERE a.archived = 0) AS "account_count!: i64",

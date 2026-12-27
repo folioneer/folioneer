@@ -152,9 +152,8 @@ function labelIn(wrapper: Wrapper, language: string): string {
 }
 
 /**
- * ACC-045/046 — a wrapper as the window names it; a wrapper the lists do not know (another
- * device's newer lists, ACC-040) is shown by its identifier. Null without a wrapper, and
- * until the lists are read.
+ * ACC-045/046 — a wrapper as the window names it; a wrapper the lists do not know (ACC-040)
+ * is shown by its identifier. Null without a wrapper, and until the lists are read.
  */
 export function wrapperLabel(
   lists: WrapperLists | null,

@@ -272,7 +272,7 @@ impl ScheduledFetchOrchestrator {
         self.refresh_rates(fx_pairs, from, to).await;
 
         self.record(run.clone()).await?;
-        // MKT-201 — a run that updated at least one asset is a fetch on this device. A
+        // MKT-201 — a run that updated at least one asset is a fetch on this computer. A
         // failed write never fails the run, which is already recorded.
         if run.updated_count > 0 {
             if let Some(fetch_log) = &self.fetch_log {

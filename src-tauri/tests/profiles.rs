@@ -431,6 +431,26 @@ async fn pfl_014_a_profile_in_use_removed_gives_way_to_the_default() {
     );
 }
 
+// PFL-021 / PFL-031 — a profile removed between the check of an account's creation or move
+// and its write leaves the account naming a profile that is gone: it reads in the default one.
+#[tokio::test]
+async fn pfl_021_an_account_whose_profile_went_meanwhile_reads_in_the_default_one() {
+    let ctx = ctx().await;
+    let id = account(&ctx, "PEA").await;
+    sqlx::query("UPDATE accounts SET profile_id = 'gone-meanwhile' WHERE id = ?")
+        .bind(&id)
+        .execute(&ctx.pool)
+        .await
+        .expect("the account names a profile that is gone");
+
+    assert_eq!(profile_of(&ctx, &id).await, DEFAULT_PROFILE_ID);
+    let listed = ctx.profiles.list().await.expect("listed");
+    let counts: Vec<u32> = listed.profiles.iter().map(|s| s.account_count).collect();
+    assert_eq!(counts, [1]);
+    let in_use = ctx.accounts.get_all().await.expect("the accounts in use");
+    assert_eq!(in_use.len(), 1);
+}
+
 // PFL-021 — a new account goes into the profile in use, or the one given; an unknown one
 // given is rejected and creates nothing.
 #[tokio::test]

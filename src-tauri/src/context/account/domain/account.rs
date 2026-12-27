@@ -52,7 +52,6 @@ pub use cost_basis_method::{implied_cost_basis, ImpliedCostBasis};
 pub use opening_balance::OpeningBalanceNotice;
 pub use percentage::{InterestAmount, ManagementFeeRemoval, Percentage};
 pub(crate) use reference_cost::{reference_costs, ReferencePnl};
-use replay::Invariants;
 
 /// A single change produced by an aggregate operation, applied atomically by the repository.
 #[derive(Debug, Clone)]
@@ -1179,8 +1178,7 @@ impl Account {
     /// IMP-035A — a day's recordings tried together: `record` as `attempt` limits it, run with
     /// the cash guard set aside, so a debit the day's cash does not cover yet is taken and the
     /// Cash Holding may read below zero meanwhile. Refused by `record`, the account is left as
-    /// it was; `record` returns `Ok` only once `cash_shortfall` finds the ledger covered, or as
-    /// short as it was.
+    /// it was; `record` returns `Ok` only once the day's cash covers every debit it took.
     pub fn attempt_cash_aside<T, E>(
         &mut self,
         record: impl FnOnce(&mut Self) -> StdResult<T, E>,
@@ -1389,7 +1387,7 @@ impl Account {
             // DIV-045 — a dividend of either asset left before any holding refuses it.
             self.ensure_paid_after_holding(&given.asset_id, &unheld_given)?;
             self.ensure_paid_after_holding(&received_asset, &unheld_received)?;
-            self.settle_share_exchange(share_exchange_id, Invariants::Enforced)?;
+            self.settle_share_exchange(share_exchange_id, true)?;
             self.replay_cash_holding()?;
             Ok(self
                 .share_exchange_parts(share_exchange_id)
@@ -1605,8 +1603,7 @@ impl Account {
     /// SHX-025 — gives every share exchange of this account the figures its given holding
     /// now gives, in date order so a chain of exchanges follows to its end: a write that
     /// changed the given holding's cost or lots before one rewrites its parts and replays the
-    /// holding received. The replays tolerate a ledger already inconsistent. Returns whether any
-    /// exchange moved.
+    /// holding received. Returns whether any exchange moved.
     pub fn restate_share_exchanges(&mut self) -> bool {
         let mut exchanges: Vec<(Date, String, String)> = self
             .transactions
@@ -1621,9 +1618,9 @@ impl Account {
         exchanges.sort();
         let mut moved = false;
         for (_, _, id) in exchanges {
-            // A tolerated replay raises no ledger guard; an exchange that lost a side is
-            // left as it stands, and said so.
-            match self.settle_share_exchange(&id, Invariants::Tolerated) {
+            // An exchange that lost a side, or whose given holding a guard refuses, is left as it
+            // stands, and said so.
+            match self.settle_share_exchange(&id, false) {
                 Ok(settled) => moved |= settled,
                 Err(e) => {
                     tracing::error!(target: crate::core::logger::BACKEND, share_exchange_id = %id, err = ?e, "restate_share_exchanges: not settled");
@@ -1636,12 +1633,9 @@ impl Account {
     /// SHX-020 to SHX-023 — replays the given holding to the cost and lots the given side of
     /// `share_exchange_id` takes, gives the cash part its share and realized result and the
     /// received side the rest, then replays both holdings; each part whose figures moved is
-    /// queued as updated. Returns whether any moved.
-    fn settle_share_exchange(
-        &mut self,
-        share_exchange_id: &str,
-        invariants: Invariants,
-    ) -> Result<bool> {
+    /// queued as updated. Returns whether any moved. `placing`, both holdings are saved
+    /// whatever moved.
+    fn settle_share_exchange(&mut self, share_exchange_id: &str, placing: bool) -> Result<bool> {
         let part = |kind: TransactionType| {
             self.transactions
                 .iter()
@@ -1663,7 +1657,7 @@ impl Account {
             .filter(|t| t.asset_id == given.asset_id)
             .collect();
         let (_, pnl_map, mut carried) =
-            self.replay_holding_with_lots(&given.asset_id, &pair_txs, invariants)?;
+            self.replay_holding_with_lots(&given.asset_id, &pair_txs)?;
         let cost_given = pnl_map.get(&given.id).copied().unwrap_or(0);
         let taken = carried.remove(&given.id).unwrap_or_default();
         let value = received.value_received.map_or(0, |per_share| {
@@ -1736,9 +1730,9 @@ impl Account {
                 .iter()
                 .filter(|t| t.asset_id == asset)
                 .collect();
-            let (holding, pnl_map) = self.replay_holding(&asset, &pair_txs, invariants)?;
+            let (holding, pnl_map) = self.recalculate_holding(&asset, &pair_txs)?;
             self.refresh_leaving(&asset, &pnl_map, "");
-            if moved || invariants == Invariants::Enforced {
+            if moved || placing {
                 self.pending_changes
                     .push(AccountChange::HoldingUpserted(holding.clone()));
                 self.upsert_holding_in_memory(holding);
@@ -2338,7 +2332,7 @@ pub trait AccountRepository: Send + Sync {
         account: &mut Account,
         mark: Option<AgentRecording>,
     ) -> Result<()>;
-    /// AGT-068 — the mark of every account an agent created on this computer, by account id.
+    /// AGT-068 — the mark of every account an agent created, by account id.
     async fn agent_creations(&self) -> Result<Vec<(String, AgentRecording)>>;
     /// Updates an existing account.
     async fn update(&self, account: Account) -> Result<Account>;

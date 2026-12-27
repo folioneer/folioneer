@@ -5,17 +5,6 @@ use super::super::cost_basis::{CostBasis, LotTake, PaidBack};
 use super::*;
 use jiff::civil::Date;
 
-/// Whether a holding replay enforces the ledger invariants (oversell, insufficient cash,
-/// split guards) as every write does, or tolerates them where the ledger may already break
-/// them: an inconsistent holding is kept, with its negative figures.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Invariants {
-    /// Reject the write that would break an invariant.
-    Enforced,
-    /// Keep every transaction; the holding shows the break.
-    Tolerated,
-}
-
 /// CBM-024 — the lots each transfer out carries, by transaction id.
 pub(super) type CarriedByTransfer = std::collections::HashMap<String, Vec<CarriedLot>>;
 
@@ -51,36 +40,21 @@ impl Account {
         asset_id: &str,
         transactions: &[&Transaction],
     ) -> Result<(Holding, std::collections::HashMap<String, i64>)> {
-        self.replay_holding(asset_id, transactions, Invariants::Enforced)
-    }
-
-    /// `recalculate_holding` with the holding invariants either enforced (every write)
-    /// or tolerated (a change of method, a day's rows tried): tolerated, a sell beyond the position drives
-    /// the quantity negative, a withdrawal beyond the balance overdraws it, and a split on a
-    /// closed or collapsing position leaves the quantity as the arithmetic says.
-    pub(super) fn replay_holding(
-        &self,
-        asset_id: &str,
-        transactions: &[&Transaction],
-        invariants: Invariants,
-    ) -> Result<(Holding, std::collections::HashMap<String, i64>)> {
-        self.replay_holding_with_lots(asset_id, transactions, invariants)
+        self.replay_holding_with_lots(asset_id, transactions)
             .map(|(holding, pnl_map, _)| (holding, pnl_map))
     }
 
-    /// `replay_holding`, with the lots each transfer out carries (CBM-024).
+    /// `recalculate_holding`, with the lots each transfer out carries (CBM-024).
     pub(super) fn replay_holding_with_lots(
         &self,
         asset_id: &str,
         transactions: &[&Transaction],
-        invariants: Invariants,
     ) -> Result<(
         Holding,
         std::collections::HashMap<String, i64>,
         CarriedByTransfer,
     )> {
-        let enforced = invariants == Invariants::Enforced;
-        let replayed = Self::replay_pair(transactions, self.cost_basis_method, enforced)?;
+        let replayed = Self::replay_pair(transactions, self.cost_basis_method, true)?;
         let total_quantity = replayed.quantity;
         let average_price = replayed.average_price;
         let total_realized_pnl = replayed.total_realized_pnl;
@@ -88,20 +62,17 @@ impl Account {
         let pnl_map = replayed.pnl_map;
         let carried = replayed.carried;
 
-        // TRX-024C — a holding past what storage holds is refused; tolerated, it stands at it.
-        let quantity = match i64::try_from(total_quantity) {
-            Ok(quantity) => quantity,
-            Err(_) if enforced => return Err(AccountError::QuantityOutOfRange.into()),
-            Err(_) => total_quantity.clamp(i64::MIN as i128, i64::MAX as i128) as i64,
-        };
+        // TRX-024C — a holding past what storage holds is refused.
+        let quantity =
+            i64::try_from(total_quantity).map_err(|_| AccountError::QuantityOutOfRange)?;
 
         let existing_id = self
             .holdings
             .iter()
             .find(|h| h.asset_id == asset_id)
             .map(|existing| existing.id.clone());
-        let holding = match (invariants, existing_id) {
-            (Invariants::Enforced, Some(id)) => Holding::with_id(
+        let holding = match existing_id {
+            Some(id) => Holding::with_id(
                 id,
                 self.id.clone(),
                 asset_id.to_string(),
@@ -110,7 +81,7 @@ impl Account {
                 total_realized_pnl,
                 last_sold_date,
             )?,
-            (Invariants::Enforced, None) => Holding::new(
+            None => Holding::new(
                 self.id.clone(),
                 asset_id.to_string(),
                 quantity,
@@ -118,16 +89,6 @@ impl Account {
                 total_realized_pnl,
                 last_sold_date,
             )?,
-            // A negative quantity is the inconsistency itself, kept as it stands.
-            (Invariants::Tolerated, id) => Holding::restore(
-                id.unwrap_or_else(|| Uuid::new_v4().to_string()),
-                self.id.clone(),
-                asset_id.to_string(),
-                quantity,
-                average_price,
-                total_realized_pnl,
-                last_sold_date,
-            ),
         };
 
         Ok((holding, pnl_map, carried))

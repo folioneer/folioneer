@@ -515,7 +515,7 @@ fn a_converted_cost_and_a_realized_pnl_never_wrap() {
 }
 
 // TRX-020 / TRX-060 — a unit price a small quantity gives a typed total, past what every
-// device reads, is refused as the price it is; a purchase total past i64 does not wrap
+// computer reads, is refused as the price it is; a purchase total past i64 does not wrap
 // into a figure that would pass.
 #[test]
 fn a_derived_price_or_total_past_the_limit_is_refused_not_wrapped() {
@@ -2105,11 +2105,8 @@ fn imp_035a_a_day_tried_with_the_cash_aside_is_undone_when_refused() {
 
     let tried: StdResult<(), bool> = acc.attempt_cash_aside(|account| {
         let taken = account.apply_cash_debit(withdrawal).is_ok();
-        let short = account.cash_shortfall(&[]).is_some();
-        let covered = account
-            .cash_shortfall(&[account.transactions[transactions].id.clone()])
-            .is_none();
-        Err(taken && short && covered)
+        let short = account.cash_holding_quantity() < 0;
+        Err(taken && short)
     });
 
     assert_eq!(tried, Err(true));

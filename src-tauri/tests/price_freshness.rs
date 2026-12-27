@@ -190,7 +190,7 @@ async fn mkt_201_the_freshness_read_woken_by_the_completion_event_sees_the_new_f
     );
 }
 
-/// MKT-201 — a task that priced nothing is not a fetch: the device still never fetched.
+/// MKT-201 — a task that priced nothing is not a fetch: the computer still never fetched.
 #[tokio::test]
 async fn mkt_201_a_fetch_task_that_priced_nothing_records_no_moment() {
     assert_eq!(

@@ -44,7 +44,7 @@
  *     tests in src-tauri/tests/.
  *
  * Seed strategy:
- *   None. `ScheduledFetchConfiguration` is a device-wide singleton — exactly
+ *   None. `ScheduledFetchConfiguration` is a computer-wide singleton — exactly
  *   one row exists per database — so the ephemeral E2E database (B36) already
  *   starts in the spec's default state (disabled, no run ever recorded) with
  *   no IPC seeding required. The scenario is self-cleaning: it re-disables the
@@ -52,7 +52,7 @@
  *   test file that runs afterward in the same session.
  *
  * Why one scenario:
- *   Because the configuration is a device-wide singleton (not a per-entity
+ *   Because the configuration is a computer-wide singleton (not a per-entity
  *   row keyed by a seeded id), splitting this into independent `it` blocks
  *   would make them order-dependent on each other in a much less legible way
  *   than a single sequential walk. Following the holding_note.test.ts /

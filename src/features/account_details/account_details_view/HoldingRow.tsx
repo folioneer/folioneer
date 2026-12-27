@@ -609,7 +609,7 @@ export function HoldingRow({
               {t("mkt.price_state.no_price_available")}
             </span>
           )}
-          {/* MKT-222 — why this device's last fetch did not update the price */}
+          {/* MKT-222 — why this computer's last fetch did not update the price */}
           {row.fetchFailure && (
             <span
               id={`holding-price-fetch-failure-${row.assetId}`}

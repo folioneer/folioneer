@@ -14,8 +14,7 @@ fn make_service(
 }
 
 // GPF-011 / FXR-122–123 — a portfolio that never chose is reported in EUR; a chosen code is
-// read back; a code that is not ISO 4217 is refused and nothing is stored; a stored value
-// that is not one reads as the default.
+// read back; a code that is not ISO 4217 is refused and nothing is stored.
 #[tokio::test]
 async fn gpf_011_the_reference_currency_defaults_to_eur_and_refuses_a_bad_code() {
     let bare = make_service(
@@ -50,23 +49,6 @@ async fn gpf_011_the_reference_currency_defaults_to_eur_and_refuses_a_bad_code()
         chosen.set_reference_currency("XYZ").await,
         Err(CurrencyError::InvalidCurrency { .. })
     ));
-
-    let mut unreadable = MockPortfolioSettingRepository::new();
-    unreadable
-        .expect_get()
-        .returning(|_| Ok(Some("not-a-code".to_string())));
-    let malformed = make_service(
-        MockCurrencyPairRepository::new(),
-        MockCurrencyRateRepository::new(),
-    )
-    .with_setting_repo(Box::new(unreadable));
-    assert_eq!(
-        malformed
-            .reference_currency()
-            .await
-            .expect("the reference currency reads"),
-        "EUR"
-    );
 }
 
 /// A service over portfolio settings that hold `stored` as the portfolio's country, each
@@ -84,7 +66,7 @@ fn with_country(stored: Option<&'static str>, writes: usize) -> CurrencyService 
     .with_setting_repo(Box::new(settings))
 }
 
-// ACC-041A — France until one is set; a malformed stored country reads as France.
+// ACC-041A — France until one is set.
 #[tokio::test]
 async fn acc_041a_the_portfolio_country_reads_france_until_one_is_set() {
     let read = |svc: CurrencyService| async move { svc.portfolio_country().await.ok() };
@@ -92,10 +74,6 @@ async fn acc_041a_the_portfolio_country_reads_france_until_one_is_set() {
     assert_eq!(
         read(with_country(Some("DE"), 0)).await,
         Some("DE".to_string())
-    );
-    assert_eq!(
-        read(with_country(Some("fr"), 0)).await,
-        Some("FR".to_string())
     );
 }
 

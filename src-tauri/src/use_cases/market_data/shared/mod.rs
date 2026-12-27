@@ -1,5 +1,5 @@
 //! What the market data use cases share — owned by none of them, so no use case has to
-//! import from another (B18): among them the device's price fetch log (ddd-divergences #14).
+//! import from another (B18): among them the computer's price fetch log (ddd-divergences #14).
 
 /// The External provider this computer chose (MKT-214), which every fetching use case goes
 /// through and whose choice `price_provider_choice` changes.

@@ -108,7 +108,7 @@ impl Account {
             .filter(|t| t.asset_id == asset_id)
             .collect();
         let (holding, pnl_map, mut carried) =
-            match self.replay_holding_with_lots(asset_id, &pair_txs, Invariants::Enforced) {
+            match self.replay_holding_with_lots(asset_id, &pair_txs) {
                 Ok(result) => result,
                 Err(e) => {
                     self.transactions = before;

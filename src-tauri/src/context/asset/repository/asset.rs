@@ -18,8 +18,8 @@ struct AssetRow {
     asset_class: String,
     currency: String,
     risk_level: i64,
-    category_id: Option<String>,
-    category_name: Option<String>,
+    category_id: String,
+    category_name: String,
     is_archived: bool,
     exchange_code: Option<String>,
     price_refresh_blocked: bool,
@@ -38,12 +38,7 @@ impl From<AssetRow> for Asset {
             AssetKind::of(&asset_class, row.isin.as_deref())
         });
         let exchange = row.exchange_code.as_deref().and_then(exchange::lookup);
-        // An asset whose category stands removed is shown in the default category,
-        // derived on read; the stored category id is left as it is.
-        let category = match (row.category_id, row.category_name) {
-            (Some(id), Some(name)) => AssetCategory::from_storage(id, name),
-            _ => AssetCategory::default(),
-        };
+        let category = AssetCategory::from_storage(row.category_id, row.category_name);
         Asset::restore(
             row.id,
             kind,
@@ -124,14 +119,14 @@ async fn asset_by_id<'e>(
         r#"
             SELECT
                 a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,
-                c.id as "category_id?: String",
-                c.name as "category_name?: String",
+                c.id as "category_id!: String",
+                c.name as "category_name!: String",
                 a.is_archived as "is_archived: bool",
                 a.exchange_code,
                 a.price_refresh_blocked as "price_refresh_blocked: bool",
                 a.interest_bearing as "interest_bearing: bool"
             FROM assets a
-            LEFT JOIN categories c ON a.category_id = c.id AND c.is_deleted = 0
+            JOIN categories c ON a.category_id = c.id
             WHERE a.id = ? AND a.is_deleted = 0
             "#,
         id
@@ -151,14 +146,14 @@ impl AssetRepository for SqliteAssetRepository {
             r#"
             SELECT
                 a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,
-                c.id as "category_id?: String",
-                c.name as "category_name?: String",
+                c.id as "category_id!: String",
+                c.name as "category_name!: String",
                 a.is_archived as "is_archived: bool",
                 a.exchange_code,
                 a.price_refresh_blocked as "price_refresh_blocked: bool",
                 a.interest_bearing as "interest_bearing: bool"
             FROM assets a
-            LEFT JOIN categories c ON a.category_id = c.id AND c.is_deleted = 0
+            JOIN categories c ON a.category_id = c.id
             WHERE a.is_deleted = 0 AND a.is_archived = 0
             "#
         )
@@ -175,14 +170,14 @@ impl AssetRepository for SqliteAssetRepository {
             r#"
             SELECT
                 a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,
-                c.id as "category_id?: String",
-                c.name as "category_name?: String",
+                c.id as "category_id!: String",
+                c.name as "category_name!: String",
                 a.is_archived as "is_archived: bool",
                 a.exchange_code,
                 a.price_refresh_blocked as "price_refresh_blocked: bool",
                 a.interest_bearing as "interest_bearing: bool"
             FROM assets a
-            LEFT JOIN categories c ON a.category_id = c.id AND c.is_deleted = 0
+            JOIN categories c ON a.category_id = c.id
             WHERE a.is_deleted = 0
             "#
         )
@@ -449,77 +444,5 @@ mod tests {
 
         let after = repo.get_by_id("a1").await.unwrap().unwrap();
         assert!(!after.price_refresh_blocked);
-    }
-
-    // An asset whose category stands removed reads with the default category, derived by a
-    // `LEFT JOIN`, nothing rewritten, instead of disappearing.
-
-    use crate::context::asset::SYSTEM_CATEGORY_ID;
-
-    async fn seed_asset_in_a_removed_category(pool: &Pool<Sqlite>, asset_id: &str) {
-        sqlx::query(
-            "INSERT INTO categories (id, name, is_deleted) VALUES ('cat-removed', 'Tech', 0)",
-        )
-        .execute(pool)
-        .await
-        .expect("seed category");
-        sqlx::query(
-            "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, category_id, is_archived)
-             VALUES (?, 'Orphaned Asset', 'REF', 'Stocks', 'USD', 3, 'cat-removed', 0)",
-        )
-        .bind(asset_id)
-        .execute(pool)
-        .await
-        .expect("seed asset");
-        // The category goes without its assets being reassigned.
-        sqlx::query("UPDATE categories SET is_deleted = 1 WHERE id = 'cat-removed'")
-            .execute(pool)
-            .await
-            .expect("mark category removed");
-    }
-
-    // get_all still returns the asset, with the default category resolved.
-    #[tokio::test]
-    async fn get_all_resolves_a_removed_category_to_the_default_instead_of_dropping_the_asset() {
-        let pool = setup_pool().await;
-        seed_asset_in_a_removed_category(&pool, "asset-orphaned").await;
-        let repo = SqliteAssetRepository::new(pool);
-
-        let assets = repo.get_all().await.unwrap();
-        let orphaned = assets
-            .iter()
-            .find(|asset| asset.id == "asset-orphaned")
-            .expect("the asset must not disappear when its category is removed");
-        assert_eq!(orphaned.category.id, SYSTEM_CATEGORY_ID);
-    }
-
-    // get_all_including_archived likewise.
-    #[tokio::test]
-    async fn get_all_including_archived_resolves_a_removed_category() {
-        let pool = setup_pool().await;
-        seed_asset_in_a_removed_category(&pool, "asset-orphaned").await;
-        let repo = SqliteAssetRepository::new(pool);
-
-        let assets = repo.get_all_including_archived().await.unwrap();
-        let orphaned = assets
-            .iter()
-            .find(|asset| asset.id == "asset-orphaned")
-            .expect("the asset must not disappear when its category is removed");
-        assert_eq!(orphaned.category.id, SYSTEM_CATEGORY_ID);
-    }
-
-    // get_by_id likewise.
-    #[tokio::test]
-    async fn get_by_id_resolves_a_removed_category() {
-        let pool = setup_pool().await;
-        seed_asset_in_a_removed_category(&pool, "asset-orphaned").await;
-        let repo = SqliteAssetRepository::new(pool);
-
-        let asset = repo
-            .get_by_id("asset-orphaned")
-            .await
-            .unwrap()
-            .expect("the asset must still be found by id");
-        assert_eq!(asset.category.id, SYSTEM_CATEGORY_ID);
     }
 }

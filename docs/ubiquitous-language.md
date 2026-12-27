@@ -241,7 +241,7 @@ The date a price is _for_ — the trading day its value reflects — as distinct
 
 ### Price freshness
 
-How recent the portfolio's prices are, told by two figures. The **newest price date** is the latest observation date among the prices of the assets currently held. The **last fetch on this device** is the moment this device itself last fetched at least one price, in the app or by a scheduled download; it is kept per device.
+How recent the portfolio's prices are, told by two figures. The **newest price date** is the latest observation date among the prices of the assets currently held. The **last fetch on this computer** is the moment this computer itself last fetched at least one price, in the app or by a scheduled download; each computer keeps its own.
 
 > Status: confirmed
 
