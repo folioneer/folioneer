@@ -370,6 +370,22 @@ impl Asset {
         Ok(())
     }
 
+    /// AST-042 — an asset that has a transaction keeps its currency. Asked before the edit
+    /// itself: the refusals of a Cash Asset (CSH-016) and of an archived asset (AST-006)
+    /// come first, every other after.
+    pub(crate) fn ensure_keeps_currency(
+        &self,
+        currency: &str,
+        has_transaction: bool,
+    ) -> Result<(), AssetError> {
+        self.ensure_user_managed()?;
+        self.ensure_not_archived()?;
+        if has_transaction && currency != self.currency {
+            return Err(AssetError::CurrencyNotEditable);
+        }
+        Ok(())
+    }
+
     /// Aggregate root method: applies an edit to this asset. Enforces the
     /// system-asset (CSH-016) and not-archived (R6) invariants on the loaded
     /// state, refuses an edit into the application's cash (AST-031), then

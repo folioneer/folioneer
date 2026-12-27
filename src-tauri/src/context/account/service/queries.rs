@@ -269,9 +269,8 @@ impl AccountService {
             })
     }
 
-    /// Returns true if any transaction references the given asset.
-    /// Used by the delete_asset use case to block hard-deletion when history
-    /// exists. Translates raw infra failure into
+    /// Returns true if any transaction references the given asset, in any account of any
+    /// profile. Translates raw infra failure into
     /// `AccountError::DatabaseError` per the gold infra-translation rule.
     pub async fn has_holding_entries_for_asset(
         &self,

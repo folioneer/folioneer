@@ -66,6 +66,23 @@ describe("useEditAssetModal", () => {
     expect(result.current.formData.risk_level).toBe(4);
   });
 
+  // The currency field shows capitals whatever is typed: the form sends what it shows.
+  it("sends the currency in the capitals the field shows", async () => {
+    mockUpdateAsset.mockResolvedValue({ data: mockAsset, error: null });
+    const { result } = renderHook(() => useEditAssetModal({ asset: mockAsset, onClose: vi.fn() }));
+    act(() => {
+      result.current.handleChange({
+        target: { name: "currency", value: " usd " },
+      } as React.ChangeEvent<HTMLInputElement>);
+    });
+
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+
+    expect(mockUpdateAsset).toHaveBeenLastCalledWith(expect.objectContaining({ currency: "USD" }));
+  });
+
   // AST-031 — the asset keeps its kind unless the user changes it; a kind without an ISIN
   // or an exchange sends neither, whatever the fields still hold.
   it("sends the kind chosen and only the fields that kind has", async () => {

@@ -163,19 +163,22 @@ async fn test_update_asset_rejected_when_archived() {
     svc.archive_asset(&asset.id).await.unwrap();
 
     let err = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: asset.id,
-            name: "NewName".to_string(),
-            reference: "REF".to_string(),
-            isin: None,
-            class: AssetClass::Stocks,
-            currency: "USD".to_string(),
-            risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: None,
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: asset.id,
+                name: "NewName".to_string(),
+                reference: "REF".to_string(),
+                isin: None,
+                class: AssetClass::Stocks,
+                currency: "USD".to_string(),
+                risk_level: 1,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: None,
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .unwrap_err();
 
@@ -194,19 +197,22 @@ async fn test_update_asset_rejected_when_category_not_found() {
     let asset = svc.create_asset(base_create_dto("CatCheck")).await.unwrap();
 
     let err = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: asset.id,
-            name: "CatCheck".to_string(),
-            reference: "REF".to_string(),
-            isin: None,
-            class: AssetClass::Stocks,
-            currency: "USD".to_string(),
-            risk_level: 1,
-            category_id: "nonexistent-category-id".to_string(),
-            exchange: None,
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: asset.id,
+                name: "CatCheck".to_string(),
+                reference: "REF".to_string(),
+                isin: None,
+                class: AssetClass::Stocks,
+                currency: "USD".to_string(),
+                risk_level: 1,
+                category_id: "nonexistent-category-id".to_string(),
+                exchange: None,
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .unwrap_err();
 
@@ -419,19 +425,22 @@ async fn test_update_asset_sets_exchange_from_none() {
     assert!(asset.exchange.is_none());
 
     let updated = svc
-        .update_asset(UpdateAssetDTO {
-            kind: Some(AssetKind::Listed),
-            asset_id: asset.id.clone(),
-            name: "SetExchange".to_string(),
-            reference: "REF".to_string(),
-            isin: Some("US0378331005".to_string()),
-            class: AssetClass::Stocks,
-            currency: "USD".to_string(),
-            risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: Some(xpar()),
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: Some(AssetKind::Listed),
+                asset_id: asset.id.clone(),
+                name: "SetExchange".to_string(),
+                reference: "REF".to_string(),
+                isin: Some("US0378331005".to_string()),
+                class: AssetClass::Stocks,
+                currency: "USD".to_string(),
+                risk_level: 1,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: Some(xpar()),
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .expect("update_asset to set exchange should succeed");
 
@@ -466,19 +475,22 @@ async fn test_update_asset_changes_exchange_to_different_canonical_value() {
         .expect("seed asset with XNAS");
 
     let updated = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: asset.id.clone(),
-            name: "ChangeExchange".to_string(),
-            reference: "REF".to_string(),
-            isin: Some("US0378331005".to_string()),
-            class: AssetClass::Stocks,
-            currency: "USD".to_string(),
-            risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: Some(xpar()),
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: asset.id.clone(),
+                name: "ChangeExchange".to_string(),
+                reference: "REF".to_string(),
+                isin: Some("US0378331005".to_string()),
+                class: AssetClass::Stocks,
+                currency: "USD".to_string(),
+                risk_level: 3,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: Some(xpar()),
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .expect("update_asset to change exchange should succeed");
 
@@ -510,19 +522,22 @@ async fn test_update_asset_clears_exchange() {
         .expect("seed asset with XPAR");
 
     let updated = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: asset.id.clone(),
-            name: "ClearExchange".to_string(),
-            reference: "REF".to_string(),
-            isin: Some("US0378331005".to_string()),
-            class: AssetClass::Stocks,
-            currency: "USD".to_string(),
-            risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: None,
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: asset.id.clone(),
+                name: "ClearExchange".to_string(),
+                reference: "REF".to_string(),
+                isin: Some("US0378331005".to_string()),
+                class: AssetClass::Stocks,
+                currency: "USD".to_string(),
+                risk_level: 3,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: None,
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .expect("update_asset to clear exchange should succeed");
 
@@ -543,22 +558,25 @@ async fn test_update_asset_with_non_curated_exchange_returns_invalid_exchange() 
         .expect("seed asset");
 
     let err = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: asset.id,
-            name: "InvalidExchangeUpdate".to_string(),
-            reference: "REF".to_string(),
-            isin: Some("US0378331005".to_string()),
-            class: AssetClass::Stocks,
-            currency: "USD".to_string(),
-            risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: Some(Exchange {
-                code: "BOGUS".to_string(),
-                label: "Bogus Exchange".to_string(),
-            }),
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: asset.id,
+                name: "InvalidExchangeUpdate".to_string(),
+                reference: "REF".to_string(),
+                isin: Some("US0378331005".to_string()),
+                class: AssetClass::Stocks,
+                currency: "USD".to_string(),
+                risk_level: 1,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: Some(Exchange {
+                    code: "BOGUS".to_string(),
+                    label: "Bogus Exchange".to_string(),
+                }),
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .unwrap_err();
 
@@ -590,19 +608,22 @@ async fn test_interest_bearing_round_trips_through_create_and_update() {
     assert!(loaded.interest_bearing);
 
     let updated = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: asset.id.clone(),
-            name: "EuroFund".to_string(),
-            reference: "REF".to_string(),
-            isin: None,
-            class: AssetClass::Stocks,
-            currency: "USD".to_string(),
-            risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: None,
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: asset.id.clone(),
+                name: "EuroFund".to_string(),
+                reference: "REF".to_string(),
+                isin: None,
+                class: AssetClass::Stocks,
+                currency: "USD".to_string(),
+                risk_level: 1,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: None,
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .expect("update_asset to clear interest_bearing should succeed");
     assert!(!updated.interest_bearing);

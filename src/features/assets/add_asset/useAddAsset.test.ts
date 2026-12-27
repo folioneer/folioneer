@@ -173,6 +173,19 @@ describe("useAddAsset", () => {
     });
   });
 
+  // The currency field shows capitals whatever is typed: the form sends what it shows.
+  it("sends the currency in the capitals the field shows", async () => {
+    mockAddAsset.mockResolvedValue({ data: { id: "new" }, error: null });
+    const { result } = renderHook(() => useAddAsset({ kind: "Listed", prefill: lookupResult }));
+    type(result, "currency", " eur ");
+
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+
+    expect(mockAddAsset).toHaveBeenCalledWith(expect.objectContaining({ currency: "EUR" }));
+  });
+
   it("sends an empty ISIN as none", async () => {
     mockAddAsset.mockResolvedValue({ data: { id: "new" }, error: null });
     const { result } = renderHook(() => useAddAsset({ kind: "Listed" }));

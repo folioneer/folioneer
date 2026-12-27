@@ -337,6 +337,35 @@ fn update_from_check_order_cash_before_archived() {
     assert!(matches!(err, AssetError::CashAssetNotEditable));
 }
 
+// AST-042 — an asset that has a transaction keeps its currency; one that has none changes it,
+// and the currency it already has is no change.
+#[test]
+fn ast_042_an_asset_with_a_transaction_keeps_its_currency() {
+    let ardent = equity("a1", false);
+    assert_eq!(ardent.currency, "USD");
+
+    let refused = ardent.ensure_keeps_currency("EUR", true);
+    assert!(
+        matches!(refused, Err(AssetError::CurrencyNotEditable)),
+        "{refused:?}"
+    );
+    assert!(ardent.ensure_keeps_currency("USD", true).is_ok());
+    assert!(ardent.ensure_keeps_currency("EUR", false).is_ok());
+}
+
+// AST-042 — the refusals of a Cash Asset (CSH-016) and of an archived asset (AST-006) come
+// before the currency's.
+#[test]
+fn ast_042_a_cash_or_archived_asset_is_refused_before_its_currency() {
+    let refused = cash().ensure_keeps_currency("EUR", true);
+    assert!(
+        matches!(refused, Err(AssetError::CashAssetNotEditable)),
+        "{refused:?}"
+    );
+    let refused = equity("a1", true).ensure_keeps_currency("EUR", true);
+    assert!(matches!(refused, Err(AssetError::Archived)), "{refused:?}");
+}
+
 // archive preserves all other fields (only is_archived flips).
 #[test]
 fn archive_preserves_other_fields() {

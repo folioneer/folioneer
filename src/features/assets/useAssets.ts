@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
+import { updateAssetErrorToI18n } from "./edit_asset_modal/presenter";
 import { assetGateway } from "./gateway";
 import { assetMutationErrorToI18n } from "./shared/presenter";
 
@@ -45,7 +46,7 @@ export function useAssets() {
           showSnackbar(t("asset.success_updated"), "success");
           return { data: res.data, error: null };
         }
-        return { data: null, error: assetMutationErrorToI18n(res.error, assets) };
+        return { data: null, error: updateAssetErrorToI18n(res.error, assets) };
       } catch (e) {
         logger.error("Failed to update asset", { error: e });
         return { data: null, error: UNKNOWN_ERROR };

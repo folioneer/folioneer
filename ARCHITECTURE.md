@@ -37,7 +37,7 @@ use_cases/{theme}/{name}/  cross-context orchestrators, grouped by theme (B49): 
                      the preview's account as of a date, the agent's mark, the fraction sent with an operation);
                      market_data/ holds the price and rate fetches, backfills and readings, and shared/
                      (price movement, fetch scope, the chosen External provider, the fetch log and failures);
-                     portfolio/ holds the accounts, assets and profiles created, chosen, read, archived and
+                     portfolio/ holds the accounts, assets and profiles created, chosen, read, edited, archived and
                      deleted, the first steps, and shared/ (the account summaries,
                      the outdated prices);
                      performance/ holds the performance of an account and of the whole portfolio;

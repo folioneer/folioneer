@@ -46,6 +46,7 @@ use crate::use_cases::portfolio::archive_asset::ArchiveAssetUseCase;
 use crate::use_cases::portfolio::delete_asset::DeleteAssetUseCase;
 use crate::use_cases::portfolio::first_steps::FirstStepsUseCase;
 use crate::use_cases::portfolio::profile_in_use::ProfileInUseUseCase;
+use crate::use_cases::portfolio::update_asset::UpdateAssetUseCase;
 use crate::use_cases::support::problem_report;
 use crate::use_cases::support::update_checker;
 use crate::use_cases::transaction::account_fee::AccountFeeUseCase;
@@ -251,6 +252,11 @@ pub fn run() {
                     asset_service.clone(),
                 );
 
+                let update_asset_uc = UpdateAssetUseCase::new(
+                    account_service.clone(),
+                    asset_service.clone(),
+                );
+
                 let account_deletion_uc = AccountDeletionUseCase::new(
                     account_service.clone(),
                     Arc::clone(&transactions),
@@ -345,6 +351,7 @@ pub fn run() {
                 app_handle.manage(global_performance_uc);
                 app_handle.manage(archive_asset_uc);
                 app_handle.manage(delete_asset_uc);
+                app_handle.manage(update_asset_uc);
                 app_handle.manage(account_deletion_uc);
                 app_handle.manage(account_creation_uc);
                 app_handle.manage(correction_uc);
