@@ -3,7 +3,7 @@
 use crate::context::account::{Account, PeriodWindowStarts, Transaction};
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::valuation::{
-    at_rate, holding_metric_for_span, position_transactions, PricedAsset, RateMap,
+    at_rate, holding_metric_for_span, position_transactions, PricedAsset, RateMap, ValuedSpan,
 };
 use jiff::civil::Date;
 use serde::Serialize;
@@ -115,9 +115,11 @@ fn window_position_pct(
         inputs.priced_assets,
         inputs.rate_map,
         inputs.account_currency,
-        start_value,
-        end_value,
-        flow_window_start,
-        inputs.today,
+        ValuedSpan {
+            start_value,
+            end_value,
+            period_start: flow_window_start,
+            period_end: inputs.today,
+        },
     )
 }

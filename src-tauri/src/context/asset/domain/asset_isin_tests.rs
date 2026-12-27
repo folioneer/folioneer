@@ -100,34 +100,34 @@ fn update_from_can_set_and_clear_isin() {
     // Set
     let with_isin = base
         .clone()
-        .update_from(
-            AssetKind::Listed,
-            "Apple".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "AAPL".into(),
-            Some("US0378331005".into()),
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Listed,
+            name: "Apple".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "AAPL".into(),
+            isin: Some("US0378331005".into()),
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap();
     assert_eq!(with_isin.isin.as_deref(), Some("US0378331005"));
     // Clear
     let cleared = with_isin
-        .update_from(
-            AssetKind::Custom,
-            "Apple".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "AAPL".into(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Apple".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "AAPL".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap();
     assert!(cleared.isin.is_none());
 }

@@ -126,8 +126,15 @@ fn negative_dietz_denominator_yields_absent_pct_not_sign_flip() {
         amount: -12_000_000_000,
     };
 
-    let metric =
-        metric_for_span_over_flows(&[withdrawal], 10_000_000_000, 0, period_start, period_end);
+    let metric = metric_for_span_over_flows(
+        &[withdrawal],
+        ValuedSpan {
+            start_value: 10_000_000_000,
+            end_value: 0,
+            period_start,
+            period_end,
+        },
+    );
 
     assert_eq!(metric.gain, 2_000_000_000, "realized gain must be reported");
     assert_eq!(
@@ -155,7 +162,15 @@ fn lifetime_weighted_withdrawals_above_deposits_yield_absent_pct() {
         },
     ];
 
-    let metric = metric_for_span_over_flows(&flows, 0, 500_000_000, inception, period_end);
+    let metric = metric_for_span_over_flows(
+        &flows,
+        ValuedSpan {
+            start_value: 0,
+            end_value: 500_000_000,
+            period_start: inception,
+            period_end,
+        },
+    );
 
     assert_eq!(metric.gain, 2_500_000_000);
     assert_eq!(metric.pct, None);
@@ -393,10 +408,12 @@ fn a_flow_weighs_by_the_days_it_was_present() {
     };
     let year = metric_for_span_over_flows(
         &[deposit],
-        100_000_000,
-        230_000_000,
-        day("2023-01-01"),
-        day("2023-12-31"),
+        ValuedSpan {
+            start_value: 100_000_000,
+            end_value: 230_000_000,
+            period_start: day("2023-01-01"),
+            period_end: day("2023-12-31"),
+        },
     );
     assert_eq!(year.gain, 30_000_000);
     assert_eq!(year.pct, Some(20_000_000));
@@ -406,10 +423,12 @@ fn a_flow_weighs_by_the_days_it_was_present() {
             date: day("2023-07-02"),
             amount: 100_000_000,
         }],
-        100_000_000,
-        230_000_000,
-        day("2023-07-02"),
-        day("2023-07-02"),
+        ValuedSpan {
+            start_value: 100_000_000,
+            end_value: 230_000_000,
+            period_start: day("2023-07-02"),
+            period_end: day("2023-07-02"),
+        },
     );
     assert_eq!(same_day.pct, Some(30_000_000));
 }
@@ -432,10 +451,12 @@ fn a_dividend_outside_the_period_adds_nothing_to_the_gain() {
             dividend("2023-12-31"),
             dividend("2024-01-01"),
         ],
-        100_000_000,
-        100_000_000,
-        day("2023-01-01"),
-        day("2023-12-31"),
+        ValuedSpan {
+            start_value: 100_000_000,
+            end_value: 100_000_000,
+            period_start: day("2023-01-01"),
+            period_end: day("2023-12-31"),
+        },
     );
     assert_eq!(metric.gain, 21_000_000);
 }

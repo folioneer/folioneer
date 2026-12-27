@@ -82,10 +82,12 @@ fn window(transactions: &[Transaction], start: (&str, i64), end: (&str, i64)) ->
         &at_price(EURO),
         &HashMap::new(),
         "EUR",
-        start.1,
-        end.1,
-        day(start.0).tomorrow().expect("day"),
-        day(end.0),
+        ValuedSpan {
+            start_value: start.1,
+            end_value: end.1,
+            period_start: day(start.0).tomorrow().expect("day"),
+            period_end: day(end.0),
+        },
     )
 }
 
