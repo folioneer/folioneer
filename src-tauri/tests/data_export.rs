@@ -234,7 +234,7 @@ async fn source() -> (Portfolio, String, String, String) {
         .expect("deposit");
     buy(&p, &cto, &beta, "2024-01-10", 3, 40, 0).await;
     p.assets
-        .record_asset_price(&acme, "2024-03-01", 120.0)
+        .record_asset_price(&acme, day("2024-03-01"), 120.0)
         .await
         .expect("price");
     (p, pea, acme, beta)
@@ -453,7 +453,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
         .id;
     let old = asset(&p, "Old Co", "OLD", "FR0000120073").await;
     p.assets
-        .record_asset_price(&old, "2024-01-02", 5.0)
+        .record_asset_price(&old, day("2024-01-02"), 5.0)
         .await
         .expect("price");
     p.assets.archive_asset(&old).await.expect("archived");

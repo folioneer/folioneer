@@ -146,7 +146,11 @@ impl Portfolio {
     pub async fn priced(&self, asset: &str, date: &str, price: f64) {
         self.services
             .asset_service
-            .record_asset_price(asset, date, price)
+            .record_asset_price(
+                asset,
+                date.parse().expect("a date written YYYY-MM-DD"),
+                price,
+            )
             .await
             .expect("price");
     }
@@ -157,7 +161,7 @@ impl Portfolio {
         let mut days: Vec<String> = prices
             .expect("prices")
             .into_iter()
-            .map(|price| price.date)
+            .map(|price| price.date.to_string())
             .collect();
         days.sort();
         days

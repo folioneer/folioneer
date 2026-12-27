@@ -230,7 +230,7 @@ impl AccountDetailsUseCase {
                 };
                 (
                     Some(latest.price),
-                    stored_date(&latest.date),
+                    Some(latest.date),
                     Some(latest.source.clone()),
                     unrealized_pnl,
                     performance_pct,
@@ -290,9 +290,9 @@ impl AccountDetailsUseCase {
                 .map(|note| note.alarm_triggered(current_price))
                 .unwrap_or(false);
             // MKT-205/206 — judged on the latest price's observation date.
-            let price_outdated = current_price_date
-                .map(to_chrono)
-                .is_some_and(|date| is_price_outdated(&asset.kind, &asset.class, date, today_date));
+            let price_outdated = current_price_date.is_some_and(|date| {
+                is_price_outdated(&asset.kind, &asset.class, date, from_chrono(today_date))
+            });
             // MKT-231 — the reported splits this account held through without recording;
             // MKT-235 — those that carry a split mark set aside.
             let (unrecorded_splits, marked_splits) = if is_cash {

@@ -81,7 +81,7 @@ impl PriceProvider for FixedQuotes {
         };
         Ok(Some(Quote {
             price: price(quoted),
-            date: Some(REFRESH_DAY.to_string()),
+            date: Some(day(REFRESH_DAY)),
         }))
     }
 }
@@ -223,16 +223,16 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         let date = month_end(month);
         let m = f64::from(month);
         asset_service
-            .record_asset_price(&alpha, &date, 100.0 + m * 1.5)
+            .record_asset_price(&alpha, day(&date), 100.0 + m * 1.5)
             .await
             .expect("alpha price");
         asset_service
-            .record_asset_price(&beta, &date, 150.0 - m * 0.5)
+            .record_asset_price(&beta, day(&date), 150.0 - m * 0.5)
             .await
             .expect("beta price");
         if !month.is_multiple_of(7) {
             asset_service
-                .record_asset_price(&gamma, &date, 200.0 + f64::from(month % 5) * 3.0)
+                .record_asset_price(&gamma, day(&date), 200.0 + f64::from(month % 5) * 3.0)
                 .await
                 .expect("gamma price");
         }

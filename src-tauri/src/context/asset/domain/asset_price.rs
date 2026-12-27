@@ -1,8 +1,9 @@
 use super::reported_split::{DatedSplitFactor, ReportedSplit};
 use crate::context::asset::error::AssetError;
-use crate::shared::domain::iso_date::to_chrono;
+use crate::shared::domain::iso_date::{parse_iso_date, to_chrono};
 use anyhow::Result;
 use async_trait::async_trait;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::result::Result as StdResult;
@@ -14,7 +15,8 @@ pub struct AssetPrice {
     /// ID of the asset whose market price this record describes.
     pub asset_id: String,
     /// ISO 8601 calendar date of the price observation (e.g. "2026-04-26").
-    pub date: String,
+    #[specta(type = String)]
+    pub date: Date,
     /// Market price per unit in the asset's native currency (i64 micro-units, ADR-001).
     pub price: i64,
     /// Provenance of this price record (MKT-100).
@@ -26,10 +28,10 @@ impl AssetPrice {
     // Its identity is the composite natural key (asset_id, date).
 
     /// Creates a new AssetPrice after validating price > 0 (MKT-021) and
-    /// date is well-formed ISO 8601 and not in the future (MKT-022).
+    /// date is not in the future (MKT-022).
     pub fn new(
         asset_id: String,
-        date: String,
+        date: Date,
         price: i64,
         source: AssetPriceSource,
     ) -> StdResult<Self, AssetError> {
@@ -40,10 +42,8 @@ impl AssetPrice {
         if price > crate::shared::domain::amount::LARGEST_AMOUNT {
             return Err(AssetError::PriceOutOfRange);
         }
-        let parsed = crate::shared::domain::iso_date::parse_iso_date(&date)
-            .ok_or_else(|| AssetError::InvalidDateFormat { date: date.clone() })?;
         let today = chrono::Local::now().date_naive();
-        if to_chrono(parsed) > today {
+        if to_chrono(date) > today {
             return Err(AssetError::DateInFuture);
         }
         Ok(Self {
@@ -55,7 +55,7 @@ impl AssetPrice {
     }
 
     /// Restores an AssetPrice from storage without validation (B1 — restore factory).
-    pub fn restore(asset_id: String, date: String, price: i64, source: AssetPriceSource) -> Self {
+    pub fn restore(asset_id: String, date: Date, price: i64, source: AssetPriceSource) -> Self {
         Self {
             asset_id,
             date,
@@ -63,6 +63,14 @@ impl AssetPrice {
             source,
         }
     }
+}
+
+/// MKT-022 — a price's date given from outside, read once as it enters: `InvalidDateFormat`
+/// unless it is written `YYYY-MM-DD`.
+pub fn date_entered(text: &str) -> StdResult<Date, AssetError> {
+    parse_iso_date(text).ok_or_else(|| AssetError::InvalidDateFormat {
+        date: text.to_string(),
+    })
 }
 
 /// Provenance qualifier for an AssetPrice record (MKT-100).
@@ -92,17 +100,17 @@ pub enum AssetPriceSource {
 pub struct Quote {
     /// Market price per unit in the asset's native currency (i64 micros, ADR-001).
     pub price: i64,
-    /// Observation date as the provider reported it, ISO `yyyy-mm-dd`. `None` when
-    /// the provider supplies no date; the dispatcher then falls back to today (MKT-118).
-    pub date: Option<String>,
+    /// Observation date as the provider reported it. `None` when the provider supplies no
+    /// date; the dispatcher then falls back to today (MKT-118).
+    pub date: Option<Date>,
 }
 
 /// A single day's closing price (SPF-030) — always a completed trading day's
 /// close, never a live/intraday quote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DatedClose {
-    /// ISO 8601 calendar date this close is for (e.g. "2026-04-26").
-    pub date: String,
+    /// The calendar date this close is for.
+    pub date: Date,
     /// Closing price per unit in the asset's native currency (i64 micros, ADR-001).
     pub price: i64,
 }
@@ -135,7 +143,7 @@ pub trait PriceProvider: Send + Sync {
     async fn fetch_price(&self, symbol: &str) -> anyhow::Result<Option<Quote>>;
 
     /// Fetches the daily-close series for `symbol` covering `[from, to]`
-    /// inclusive (ISO dates), for the scheduled-fetch backfill window
+    /// inclusive, for the scheduled-fetch backfill window
     /// (SPF-030/031) and the price history backfill (MKT-193). Non-trading days
     /// (weekends, holidays) are simply absent from the series (SPF-032) — not an
     /// error. Each close is the price as traded on its date: a provider whose history
@@ -153,8 +161,8 @@ pub trait PriceProvider: Send + Sync {
     async fn fetch_daily_closes(
         &self,
         symbol: &str,
-        from: &str,
-        to: &str,
+        from: Date,
+        to: Date,
     ) -> anyhow::Result<Option<Vec<DatedClose>>> {
         let _ = (from, to);
         Err(anyhow::anyhow!(
@@ -162,7 +170,7 @@ pub trait PriceProvider: Send + Sync {
         ))
     }
 
-    /// Fetches the splits the provider reports for `symbol` from `from` (ISO date)
+    /// Fetches the splits the provider reports for `symbol` from `from`
     /// through today, oldest first (MKT-230).
     ///
     /// - `Ok(splits)` — what the provider reports; empty when it reports none.
@@ -174,7 +182,7 @@ pub trait PriceProvider: Send + Sync {
     async fn fetch_splits(
         &self,
         symbol: &str,
-        from: &str,
+        from: Date,
     ) -> anyhow::Result<Vec<DatedSplitFactor>> {
         let _ = (symbol, from);
         Ok(Vec::new())
@@ -192,17 +200,17 @@ pub trait AssetPriceRepository: Send + Sync {
     /// Returns all recorded prices for the given asset, ordered by date descending (MKT-072).
     async fn get_all_for_asset(&self, asset_id: &str) -> Result<Vec<AssetPrice>>;
     /// Returns the price record for the given (asset_id, date) pair, or None (MKT-083).
-    async fn get_by_asset_and_date(&self, asset_id: &str, date: &str)
+    async fn get_by_asset_and_date(&self, asset_id: &str, date: Date)
         -> Result<Option<AssetPrice>>;
     /// Deletes the price record for the given (asset_id, date) pair; no-op if absent (MKT-090).
-    async fn delete(&self, asset_id: &str, date: &str) -> Result<()>;
+    async fn delete(&self, asset_id: &str, date: Date) -> Result<()>;
     /// MKT-230 — makes `splits` the reported splits of `asset_id` dated from `from` on, in
     /// one transaction: an unchanged split writes nothing, a changed one is overwritten, one
     /// no longer reported is removed. Returns whether anything changed.
     async fn record_reported_splits(
         &self,
         asset_id: &str,
-        from: &str,
+        from: Date,
         splits: &[DatedSplitFactor],
     ) -> Result<bool>;
     /// MKT-230 — the reported splits of `asset_id`, oldest first.
@@ -211,7 +219,7 @@ pub trait AssetPriceRepository: Send + Sync {
     async fn replace_atomic(
         &self,
         asset_id: &str,
-        original_date: &str,
+        original_date: Date,
         new_price: AssetPrice,
     ) -> Result<()>;
 }
@@ -219,6 +227,7 @@ pub trait AssetPriceRepository: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
 
     // -------------------------------------------------------------------------
     // MKT-100 / MKT-101 — AssetPriceSource enum + new() fourth param
@@ -232,7 +241,7 @@ mod tests {
     fn new_accepts_source_manual() {
         let ap = AssetPrice::new(
             "asset-1".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             100_000_000,
             AssetPriceSource::Manual,
         )
@@ -245,7 +254,7 @@ mod tests {
     fn new_accepts_source_yahoo_finance() {
         let ap = AssetPrice::new(
             "asset-1".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             100_000_000,
             AssetPriceSource::YahooFinance,
         )
@@ -258,7 +267,7 @@ mod tests {
     fn restore_roundtrips_source() {
         let ap = AssetPrice::restore(
             "x".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             1_000_000,
             AssetPriceSource::YahooFinance,
         );
@@ -272,7 +281,7 @@ mod tests {
         let price = |price| {
             AssetPrice::new(
                 "a".to_string(),
-                "2026-01-01".to_string(),
+                day("2026-01-01"),
                 price,
                 AssetPriceSource::Manual,
             )
@@ -287,7 +296,7 @@ mod tests {
     fn new_rejects_non_positive_price() {
         let err = AssetPrice::new(
             "a".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             0,
             AssetPriceSource::Manual,
         )
@@ -295,7 +304,7 @@ mod tests {
         assert!(matches!(err, AssetError::NotPositive), "got: {err:?}");
         let err = AssetPrice::new(
             "a".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             -1,
             AssetPriceSource::Manual,
         )
@@ -303,16 +312,10 @@ mod tests {
         assert!(matches!(err, AssetError::NotPositive), "got: {err:?}");
     }
 
-    // MKT-022 — new() rejects a malformed date string with the offending input echoed back
+    // MKT-022 — a malformed date is refused as it enters, the offending input echoed back
     #[test]
-    fn new_rejects_malformed_date() {
-        let err = AssetPrice::new(
-            "a".to_string(),
-            "not-a-date".to_string(),
-            1_000_000,
-            AssetPriceSource::Manual,
-        )
-        .unwrap_err();
+    fn mkt_022_a_malformed_date_is_refused_as_it_enters() {
+        let err = date_entered("not-a-date").unwrap_err();
         assert!(
             matches!(&err, AssetError::InvalidDateFormat { date } if date == "not-a-date"),
             "got: {err:?}"
@@ -321,14 +324,8 @@ mod tests {
 
     // MKT-022 — a date written without its zeros would be a second key for that day.
     #[test]
-    fn new_rejects_a_date_written_without_its_zeros() {
-        let err = AssetPrice::new(
-            "a".to_string(),
-            "2026-4-6".to_string(),
-            1_000_000,
-            AssetPriceSource::Agent,
-        )
-        .unwrap_err();
+    fn mkt_022_a_date_written_without_its_zeros_is_refused_as_it_enters() {
+        let err = date_entered("2026-4-6").unwrap_err();
         assert!(
             matches!(&err, AssetError::InvalidDateFormat { date } if date == "2026-4-6"),
             "got: {err:?}"
@@ -340,7 +337,7 @@ mod tests {
     fn new_rejects_future_date() {
         let err = AssetPrice::new(
             "a".to_string(),
-            "2099-12-31".to_string(),
+            day("2099-12-31"),
             1_000_000,
             AssetPriceSource::Manual,
         )
@@ -353,13 +350,13 @@ mod tests {
     fn new_accepts_valid_past_price_and_date() {
         let ap = AssetPrice::new(
             "asset-1".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             100_000_000,
             AssetPriceSource::Manual,
         )
         .unwrap();
         assert_eq!(ap.asset_id, "asset-1");
-        assert_eq!(ap.date, "2026-01-01");
+        assert_eq!(ap.date, day("2026-01-01"));
         assert_eq!(ap.price, 100_000_000);
     }
 
@@ -368,12 +365,12 @@ mod tests {
     fn restore_roundtrips_without_validation() {
         let ap = AssetPrice::restore(
             "x".to_string(),
-            "2099-01-01".to_string(),
+            day("2099-01-01"),
             -1,
             AssetPriceSource::Manual,
         );
         assert_eq!(ap.asset_id, "x");
-        assert_eq!(ap.date, "2099-01-01");
+        assert_eq!(ap.date, day("2099-01-01"));
         assert_eq!(ap.price, -1);
     }
 }
@@ -381,6 +378,7 @@ mod tests {
 #[cfg(test)]
 mod provider_default_tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
 
     /// A provider of latest prices only.
     struct LatestOnly;
@@ -397,7 +395,7 @@ mod provider_default_tests {
     #[tokio::test]
     async fn a_provider_without_daily_closes_fails_instead_of_answering_no_data() {
         let answer = LatestOnly
-            .fetch_daily_closes("AAPL", "2026-01-01", "2026-01-31")
+            .fetch_daily_closes("AAPL", day("2026-01-01"), day("2026-01-31"))
             .await;
         assert!(answer.is_err());
     }

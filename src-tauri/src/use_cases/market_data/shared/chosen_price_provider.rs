@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
+use jiff::civil::Date;
 
 use crate::context::asset::{DatedClose, DatedSplitFactor, PriceProvider, Quote};
 use crate::core::logger::BACKEND;
@@ -153,13 +154,13 @@ impl PriceProvider for ChosenPriceProvider {
     async fn fetch_daily_closes(
         &self,
         symbol: &str,
-        from: &str,
-        to: &str,
+        from: Date,
+        to: Date,
     ) -> Result<Option<Vec<DatedClose>>> {
         self.provider()?.fetch_daily_closes(symbol, from, to).await
     }
 
-    async fn fetch_splits(&self, symbol: &str, from: &str) -> Result<Vec<DatedSplitFactor>> {
+    async fn fetch_splits(&self, symbol: &str, from: Date) -> Result<Vec<DatedSplitFactor>> {
         self.provider()?.fetch_splits(symbol, from).await
     }
 }
@@ -168,6 +169,7 @@ impl PriceProvider for ChosenPriceProvider {
 mod tests {
     use super::*;
     use crate::context::asset::MockPriceProvider;
+    use crate::shared::domain::iso_date::day;
 
     /// A provider that answers `times` quotes of `price`, and panics on one more.
     fn quoting(price: i64, times: usize) -> Arc<dyn PriceProvider> {
@@ -232,10 +234,10 @@ mod tests {
         assert!(!chosen.is_on());
         assert!(chosen.fetch_price("X").await.is_err());
         assert!(chosen
-            .fetch_daily_closes("X", "2026-01-01", "2026-01-31")
+            .fetch_daily_closes("X", day("2026-01-01"), day("2026-01-31"))
             .await
             .is_err());
-        assert!(chosen.fetch_splits("X", "2026-01-01").await.is_err());
+        assert!(chosen.fetch_splits("X", day("2026-01-01")).await.is_err());
     }
 
     // MKT-214 — never chosen: the build's default. Chosen: what the file holds, off included.

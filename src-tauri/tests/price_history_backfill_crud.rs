@@ -4,8 +4,12 @@
 /// → AccountService / AssetService → real in-memory SQLite. The external provider
 /// is a scripted adapter serving a fixed daily-close series, the network being the
 /// one boundary a Tier 3 test cannot cross.
+#[path = "common/day.rs"]
+mod day;
 #[path = "common/portfolio.rs"]
 mod portfolio;
+
+use day::day;
 
 use std::sync::{Arc, Mutex};
 
@@ -62,30 +66,32 @@ impl PriceProvider for ScriptedProvider {
     async fn fetch_daily_closes(
         &self,
         symbol: &str,
-        from: &str,
-        to: &str,
+        from: jiff::civil::Date,
+        to: jiff::civil::Date,
     ) -> anyhow::Result<Option<Vec<DatedClose>>> {
         assert_eq!(symbol, "AI");
         self.requested_windows
             .lock()
             .expect("windows lock")
             .push((from.to_string(), to.to_string()));
-        if self.unreachable_from.is_some_and(|start| from >= start) {
+        if self
+            .unreachable_from
+            .is_some_and(|start| from >= day(start))
+        {
             anyhow::bail!("provider unreachable");
         }
         if self.unknown_symbol {
             return Ok(None);
         }
-        let asked = |close: &&DatedClose| {
-            self.window_ignored || (close.date.as_str() >= from && close.date.as_str() <= to)
-        };
+        let asked =
+            |close: &&DatedClose| self.window_ignored || (close.date >= from && close.date <= to);
         Ok(Some(self.closes.iter().filter(asked).cloned().collect()))
     }
 
     async fn fetch_splits(
         &self,
         symbol: &str,
-        from: &str,
+        from: jiff::civil::Date,
     ) -> anyhow::Result<Vec<DatedSplitFactor>> {
         assert_eq!(symbol, "AI");
         let mut requests = self.split_requests.lock().expect("splits lock");
@@ -99,14 +105,14 @@ impl PriceProvider for ScriptedProvider {
 
 fn close(date: &str, price: i64) -> DatedClose {
     DatedClose {
-        date: date.to_string(),
+        date: day(date),
         price,
     }
 }
 
 fn two_for_one(date: &str) -> DatedSplitFactor {
     DatedSplitFactor {
-        date: date.to_string(),
+        date: day(date),
         new: 2,
         old: 1,
     }
@@ -177,7 +183,7 @@ impl Ctx {
     async fn split_days(&self) -> Vec<String> {
         let splits = self.asset_service.reported_splits(&self.asset_id).await;
         let splits = splits.expect("splits").into_iter();
-        splits.map(|split| split.date).collect()
+        splits.map(|split| split.date.to_string()).collect()
     }
 }
 
@@ -203,7 +209,7 @@ async fn backfill_records_only_the_days_without_a_price() {
     )
     .await;
     ctx.asset_service
-        .record_asset_price(&ctx.asset_id, "2024-01-03", 50.0)
+        .record_asset_price(&ctx.asset_id, day("2024-01-03"), 50.0)
         .await
         .expect("seed a manual price");
 
@@ -226,18 +232,18 @@ async fn backfill_records_only_the_days_without_a_price() {
         "one price per trading day through yesterday"
     );
     assert!(
-        prices.iter().all(|price| price.date != "2024-01-05"),
+        prices.iter().all(|price| price.date != day("2024-01-05")),
         "the provider serves a close for today (2024-01-05) and it must not be recorded"
     );
     let manual = prices
         .iter()
-        .find(|price| price.date == "2024-01-03")
+        .find(|price| price.date == day("2024-01-03"))
         .expect("the manual price is kept");
     assert_eq!(manual.price, 50_000_000);
     assert_eq!(manual.source, AssetPriceSource::Manual);
     let filled = prices
         .iter()
-        .find(|price| price.date == "2024-01-04")
+        .find(|price| price.date == day("2024-01-04"))
         .expect("the missing day is filled");
     assert_eq!(filled.price, 12_000_000);
     assert_eq!(filled.source, AssetPriceSource::YahooFinance);

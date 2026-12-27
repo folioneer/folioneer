@@ -1,4 +1,5 @@
-use chrono::{Datelike, Duration, NaiveDate, Weekday};
+use jiff::civil::{Date, Weekday};
+use jiff::ToSpan;
 
 use super::asset_kind::{AssetClass, AssetKind};
 
@@ -8,8 +9,8 @@ use super::asset_kind::{AssetClass, AssetKind};
 pub fn is_price_outdated(
     kind: &AssetKind,
     class: &AssetClass,
-    price_date: NaiveDate,
-    today: NaiveDate,
+    price_date: Date,
+    today: Date,
 ) -> bool {
     match outdated_after(kind, class) {
         Some(threshold) => business_days_after(price_date, today) > threshold,
@@ -29,15 +30,15 @@ fn outdated_after(kind: &AssetKind, class: &AssetClass) -> Option<i64> {
 }
 
 /// The business days after `from` up to `to` included; 0 when `to` is not after `from`.
-fn business_days_after(from: NaiveDate, to: NaiveDate) -> i64 {
-    let days = (to - from).num_days();
+fn business_days_after(from: Date, to: Date) -> i64 {
+    let days = i64::from((to - from).get_days());
     if days <= 0 {
         return 0;
     }
     let weeks = days / 7;
     let rest = (1..=days % 7)
-        .map(|offset| from + Duration::days(weeks * 7 + offset))
-        .filter(|day| !matches!(day.weekday(), Weekday::Sat | Weekday::Sun))
+        .map(|offset| from.saturating_add((weeks * 7 + offset).days()))
+        .filter(|day| !matches!(day.weekday(), Weekday::Saturday | Weekday::Sunday))
         .count() as i64;
     weeks * 5 + rest
 }
@@ -46,9 +47,7 @@ fn business_days_after(from: NaiveDate, to: NaiveDate) -> i64 {
 mod tests {
     use super::*;
 
-    fn date(text: &str) -> NaiveDate {
-        NaiveDate::parse_from_str(text, "%Y-%m-%d").expect("a test date")
-    }
+    use crate::shared::domain::iso_date::day as date;
 
     // MKT-205 — a Friday's price is current the next Friday and outdated the Monday after.
     #[test]

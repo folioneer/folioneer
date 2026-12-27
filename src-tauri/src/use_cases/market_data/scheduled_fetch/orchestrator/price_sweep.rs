@@ -5,6 +5,7 @@ use super::{ScheduledFetchOrchestrator, ScheduledFetchOutcome};
 use crate::context::asset::Asset;
 use crate::context::currency::CurrencyPair;
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::{from_chrono, to_chrono};
 use crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailureReason;
 use crate::use_cases::market_data::shared::scope::{
     build_fx_pairs, build_scope, with_reference_pairs,
@@ -90,8 +91,7 @@ impl ScheduledFetchOrchestrator {
         to: NaiveDate,
     ) -> (ScheduledFetchOutcome, u32, u32) {
         let run_day = to;
-        let from = from.to_string();
-        let to = to.to_string();
+        let (from, to) = (from_chrono(from), from_chrono(to));
         let mut attempt: u32 = 0;
         loop {
             attempt += 1;
@@ -104,14 +104,14 @@ impl ScheduledFetchOrchestrator {
             for (asset, symbol) in scope {
                 match self
                     .price_provider
-                    .fetch_daily_closes(symbol, &from, &to)
+                    .fetch_daily_closes(symbol, from, to)
                     .await
                 {
                     Ok(Some(closes)) => {
                         // MKT-230 — the window's reported splits are read beside its closes,
                         // an empty answer included; a failed reading skips the asset as a
                         // failed close request does (MKT-193B, SPF-041).
-                        let splits = match self.price_provider.fetch_splits(symbol, &from).await {
+                        let splits = match self.price_provider.fetch_splits(symbol, from).await {
                             Ok(splits) => splits,
                             Err(error) => {
                                 outcomes.push((
@@ -126,7 +126,7 @@ impl ScheduledFetchOrchestrator {
                         let no_close = closes.is_empty();
                         let recorded = match self
                             .asset_service
-                            .record_reported_splits(&asset.id, &from, &splits)
+                            .record_reported_splits(&asset.id, from, &splits)
                             .await
                         {
                             Ok(()) if no_close => Ok(0),
@@ -238,8 +238,7 @@ impl ScheduledFetchOrchestrator {
         const QUOTE_STOPPED_DAYS: i64 = 7;
         match self.asset_service.get_latest_price(asset_id).await {
             Ok(None) => true,
-            Ok(Some(price)) => NaiveDate::parse_from_str(&price.date, "%Y-%m-%d")
-                .is_ok_and(|date| (run_day - date).num_days() >= QUOTE_STOPPED_DAYS),
+            Ok(Some(price)) => (run_day - to_chrono(price.date)).num_days() >= QUOTE_STOPPED_DAYS,
             Err(error) => {
                 tracing::warn!(target: BACKEND, asset_id = %asset_id, err = ?error, "scheduled run: latest price unreadable, an empty answer counts nothing");
                 false

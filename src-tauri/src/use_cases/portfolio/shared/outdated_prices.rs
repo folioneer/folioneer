@@ -12,7 +12,7 @@ use super::account_summaries::SummaryReader;
 use crate::context::account::{Account, AccountError};
 use crate::context::asset::is_price_outdated;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{from_chrono, stored_date, to_chrono};
+use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::domain::name::order_of;
 use crate::shared::domain::quantity::worth;
 use crate::use_cases::shared::usable_rate::UsableRates;
@@ -88,11 +88,10 @@ impl SummaryReader {
                     continue;
                 }
             };
-            let Some(price_date) = stored_date(&latest.date).filter(|date| {
-                is_price_outdated(&asset.kind, &asset.class, to_chrono(*date), today)
-            }) else {
+            let price_date = latest.date;
+            if !is_price_outdated(&asset.kind, &asset.class, price_date, from_chrono(today)) {
                 continue;
-            };
+            }
             let rate = match rates.get(&asset.currency) {
                 Some(rate) => *rate,
                 None => {

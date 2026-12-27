@@ -342,7 +342,7 @@ fn price_row(asset: &Asset, price: &AssetPrice) -> Vec<Cell> {
     vec![
         text(&asset.id),
         text(&asset.reference),
-        text(&price.date),
+        text(iso_text(price.date)),
         figure(Some(money(price.price))),
         text(&asset.currency),
         text(price.source.to_string()),

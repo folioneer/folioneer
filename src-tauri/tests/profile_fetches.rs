@@ -45,18 +45,18 @@ impl PriceProvider for Prices {
     async fn fetch_price(&self, _symbol: &str) -> anyhow::Result<Option<Quote>> {
         Ok(Some(Quote {
             price: 120_000_000,
-            date: Some(TODAY.to_string()),
+            date: Some(day(TODAY)),
         }))
     }
 
     async fn fetch_daily_closes(
         &self,
         _symbol: &str,
-        _from: &str,
-        _to: &str,
+        _from: jiff::civil::Date,
+        _to: jiff::civil::Date,
     ) -> anyhow::Result<Option<Vec<DatedClose>>> {
         Ok(Some(vec![DatedClose {
-            date: TODAY.to_string(),
+            date: day(TODAY),
             price: 120_000_000,
         }]))
     }
@@ -146,7 +146,7 @@ impl Ctx {
             .await
             .expect("prices")
             .into_iter()
-            .map(|price| price.date)
+            .map(|price| price.date.to_string())
             .collect()
     }
 

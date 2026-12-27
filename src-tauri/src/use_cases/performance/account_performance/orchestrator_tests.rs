@@ -8,6 +8,7 @@ use crate::context::asset::{
     AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
     SqliteAssetRepository, SYSTEM_CATEGORY_ID,
 };
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use chrono::Datelike;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -570,7 +571,7 @@ async fn simple_dietz_pct_is_some_when_value_appreciates() {
     // This test only verifies the pct formula direction, not a specific numeric value.
     // The PRF-032 worked example is covered by the unit-level Dietz formula test below.
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-31", 1350.0)
+        .record_asset_price(&stock.id, day("2024-03-31"), 1350.0)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -855,7 +856,7 @@ async fn bridge_terms_on_the_active_year_row() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-31", 1350.0)
+        .record_asset_price(&stock.id, day("2024-03-31"), 1350.0)
         .await
         .unwrap();
     account_svc
@@ -1000,7 +1001,7 @@ async fn asset_flow_captures_opening_balance() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-02-01", 1000.0)
+        .record_asset_price(&stock.id, day("2024-02-01"), 1000.0)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -1059,7 +1060,7 @@ async fn opening_balance_is_windowed_neutral_but_keeps_lifetime_gain() {
     // 5 units bought years ago for 1 000 EUR total, worth 1 000 EUR/unit on
     // the 2024-03-01 entry date (market value 5 000), price flat afterwards.
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-01", 1000.0)
+        .record_asset_price(&stock.id, day("2024-03-01"), 1000.0)
         .await
         .unwrap();
     account_svc
@@ -1145,7 +1146,7 @@ async fn split_is_performance_neutral() {
     // 5 units transferred in at 1 000 EUR/unit (entry market 5 000), then a
     // 2-for-1 split on 2024-06-01 with the post-split price recorded (500).
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-01", 1000.0)
+        .record_asset_price(&stock.id, day("2024-03-01"), 1000.0)
         .await
         .unwrap();
     account_svc
@@ -1170,7 +1171,7 @@ async fn split_is_performance_neutral() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-06-01", 500.0)
+        .record_asset_price(&stock.id, day("2024-06-01"), 500.0)
         .await
         .unwrap();
 
@@ -1249,11 +1250,11 @@ async fn opening_balance_latent_pnl_after_entry_counts_in_performance() {
     // 5 units, typed cost 1 000 EUR, worth 1 000 EUR/unit at entry (5 000),
     // then the price rises to 1 200 EUR/unit by year end (6 000).
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-01", 1000.0)
+        .record_asset_price(&stock.id, day("2024-03-01"), 1000.0)
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-12-30", 1200.0)
+        .record_asset_price(&stock.id, day("2024-12-30"), 1200.0)
         .await
         .unwrap();
     account_svc
@@ -1341,7 +1342,7 @@ async fn opening_balance_without_entry_price_falls_back_to_cost() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-06-30", 1000.0)
+        .record_asset_price(&stock.id, day("2024-06-30"), 1000.0)
         .await
         .unwrap();
 
@@ -1411,7 +1412,7 @@ async fn free_shares_are_a_gain_not_an_in_out_flow() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-01", 1150.0)
+        .record_asset_price(&stock.id, day("2024-03-01"), 1150.0)
         .await
         .unwrap();
     account_svc
@@ -1425,7 +1426,7 @@ async fn free_shares_are_a_gain_not_an_in_out_flow() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-31", 1200.0)
+        .record_asset_price(&stock.id, day("2024-03-31"), 1200.0)
         .await
         .unwrap();
     let uc = AccountPerformanceUseCase::new(
@@ -1647,7 +1648,7 @@ async fn fxr_034_foreign_currency_holding_without_rate_contributes_its_cost_to_e
         .unwrap();
     // USD stock has a price in USD, the account is EUR → contributes its cost
     asset_svc
-        .record_asset_price(&usd_stock.id, "2024-03-31", 1200.0)
+        .record_asset_price(&usd_stock.id, day("2024-03-31"), 1200.0)
         .await
         .unwrap();
     // end_value = cash(2000−1000=1000 EUR) + usd_stock(cost 1000 EUR)
@@ -1910,7 +1911,7 @@ async fn free_shares_excluded_from_net_flow_but_units_enter_valuation() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-31", 1000.0)
+        .record_asset_price(&stock.id, day("2024-03-31"), 1000.0)
         .await
         .unwrap();
     // end_value = cash(1000 EUR) + 3 units × 1000 EUR = 4000 EUR. The 3000 EUR
@@ -2058,7 +2059,7 @@ async fn carry_forward_price_used_when_no_price_in_period() {
         .unwrap();
     // Price recorded in March only; April has no price → April carries March's price.
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-31", 1100.0)
+        .record_asset_price(&stock.id, day("2024-03-31"), 1100.0)
         .await
         .unwrap();
     account_svc
@@ -2418,7 +2419,7 @@ async fn foreign_holding_contributes_converted_market_value_to_period_end_value(
 
     // Asset price at 2024-12-31 = 110.00 USD
     asset_svc
-        .record_asset_price(&stock.id, "2024-12-31", 110.0)
+        .record_asset_price(&stock.id, day("2024-12-31"), 110.0)
         .await
         .unwrap();
 
@@ -2500,7 +2501,7 @@ async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_period_end
         .unwrap();
 
     asset_svc
-        .record_asset_price(&stock.id, "2024-12-31", 110.0)
+        .record_asset_price(&stock.id, day("2024-12-31"), 110.0)
         .await
         .unwrap();
 
@@ -2578,7 +2579,7 @@ async fn setup_single_stock_account(
         .unwrap();
     for (date, price) in price_points {
         asset_svc
-            .record_asset_price(&stock.id, date, *price)
+            .record_asset_price(&stock.id, day(date), *price)
             .await
             .unwrap();
     }
@@ -2928,11 +2929,11 @@ async fn setup_two_stock_account() -> (
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock_a, "2024-12-31", 120.0)
+        .record_asset_price(&stock_a, day("2024-12-31"), 120.0)
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock_b, "2024-12-31", 250.0)
+        .record_asset_price(&stock_b, day("2024-12-31"), 250.0)
         .await
         .unwrap();
     (account_svc, asset_svc, account.id, stock_a, stock_b)
@@ -2991,7 +2992,7 @@ async fn closed_position_cumulative_metrics_freeze_at_the_close_date() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2023-12-31", 1_000.0)
+        .record_asset_price(&stock.id, day("2023-12-31"), 1_000.0)
         .await
         .unwrap();
     account_svc
@@ -3138,7 +3139,7 @@ async fn rebuy_after_close_resumes_period_end_metrics() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2025-03-01", 1_100.0)
+        .record_asset_price(&stock.id, day("2025-03-01"), 1_100.0)
         .await
         .unwrap();
 
@@ -3461,11 +3462,11 @@ async fn scoped_month_rows_attribute_dividends_to_the_scoped_asset_only() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock_a, "2024-01-31", 100.0)
+        .record_asset_price(&stock_a, day("2024-01-31"), 100.0)
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock_a, "2024-05-31", 110.0)
+        .record_asset_price(&stock_a, day("2024-05-31"), 110.0)
         .await
         .unwrap();
     // Dividend of 100 EUR on A and 999 EUR on B, both in May 2024.
@@ -3588,7 +3589,7 @@ async fn scoped_free_shares_are_a_gain_of_the_position() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-01", 1150.0)
+        .record_asset_price(&stock.id, day("2024-03-01"), 1150.0)
         .await
         .unwrap();
     account_svc
@@ -3602,7 +3603,7 @@ async fn scoped_free_shares_are_a_gain_of_the_position() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-31", 1200.0)
+        .record_asset_price(&stock.id, day("2024-03-31"), 1200.0)
         .await
         .unwrap();
 
@@ -3686,7 +3687,7 @@ async fn credit_disposed_within_period_carries_no_phantom_pnl() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-03-01", 1150.0)
+        .record_asset_price(&stock.id, day("2024-03-01"), 1150.0)
         .await
         .unwrap();
     account_svc
@@ -3716,7 +3717,7 @@ async fn credit_disposed_within_period_carries_no_phantom_pnl() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock.id, "2024-12-31", 2000.0)
+        .record_asset_price(&stock.id, day("2024-12-31"), 2000.0)
         .await
         .unwrap();
 

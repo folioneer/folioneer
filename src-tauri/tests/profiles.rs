@@ -630,7 +630,7 @@ async fn pfl_050_the_newest_price_date_reads_the_profile_in_use() {
         .await
         .expect("opening balance");
         ctx.assets
-            .record_asset_price_in_micros(&asset, date, micro(12))
+            .record_asset_price_in_micros(&asset, day(date), micro(12))
             .await
             .expect("price");
     }

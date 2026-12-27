@@ -196,7 +196,7 @@ async fn mkt_s5_a_fund_yahoo_cannot_be_asked_for_is_listed_unpriced() {
     let ardent = ctx.hold("Ardent", "ARD").await;
     let fund = ctx.hold("Fund 2030", "FONDS_2030").await;
     ctx.assets
-        .record_asset_price(&fund, "2026-06-01", 98.5)
+        .record_asset_price(&fund, day("2026-06-01"), 98.5)
         .await
         .expect("fund's price");
 
@@ -272,7 +272,7 @@ async fn mkt_s7_a_fund_typed_by_hand_is_not_listed() {
     ctx.hold("Ardent", "ARD").await;
     let fund = ctx.hold("Fund 2030", "FONDS_2030").await;
     ctx.assets
-        .record_asset_price(&fund, "2026-06-01", 104.2)
+        .record_asset_price(&fund, day("2026-06-01"), 104.2)
         .await
         .expect("typed price");
     ctx.assets

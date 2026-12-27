@@ -37,7 +37,7 @@ fn service() -> AssetService {
             .map(|(date, price)| {
                 AssetPrice::restore(
                     "ardent".to_string(),
-                    date.to_string(),
+                    day(date),
                     price,
                     AssetPriceSource::Manual,
                 )
@@ -94,7 +94,12 @@ async fn agt_071_a_future_date_or_an_unknown_name_is_refused() {
 async fn agt_075_a_period_keeps_both_its_days_oldest_first() {
     let service = service();
     let dates = |listed: ListedPrices| -> Vec<String> {
-        listed.page.prices.into_iter().map(|p| p.date).collect()
+        listed
+            .page
+            .prices
+            .into_iter()
+            .map(|p| p.date.to_string())
+            .collect()
     };
     let all = service
         .prices_listed("Ardent", None, Some(day("2024-01-09")), 1)
@@ -112,7 +117,7 @@ async fn agt_075_a_period_keeps_both_its_days_oldest_first() {
 fn make_price(asset_id: &str, date: &str, price: i64) -> AssetPrice {
     AssetPrice::restore(
         asset_id.to_string(),
-        date.to_string(),
+        day(date),
         price,
         AssetPriceSource::Manual,
     )
@@ -139,7 +144,7 @@ async fn test_record_asset_price_rejects_unknown_asset() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .record_asset_price("nonexistent-id", "2026-01-01", 100.0)
+        .record_asset_price("nonexistent-id", day("2026-01-01"), 100.0)
         .await
         .unwrap_err();
     assert!(
@@ -165,7 +170,7 @@ async fn test_record_asset_price_rejects_archived_asset() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .record_asset_price("archived-id", "2026-01-01", 100.0)
+        .record_asset_price("archived-id", day("2026-01-01"), 100.0)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::Archived), "got: {err:?}");
@@ -185,14 +190,14 @@ async fn mkt_103_an_agents_price_is_upserted_with_the_source_agent() {
         .times(1)
         .withf(|price| {
             price.source == AssetPriceSource::Agent
-                && price.date == "2019-12-31"
+                && price.date == day("2019-12-31")
                 && price.price == 512_300_000
         })
         .returning(|_| Ok(()));
     let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
 
     let recorded = svc
-        .record_asset_price_by_agent("asset-id", "2019-12-31", 512_300_000)
+        .record_asset_price_by_agent("asset-id", day("2019-12-31"), 512_300_000)
         .await
         .expect("recorded");
     assert_eq!(
@@ -221,7 +226,7 @@ async fn mkt_103_an_agents_price_is_refused_like_any_price() {
     let refused = |asset: &'static str, date: &'static str, price: i64| {
         let svc = &svc;
         async move {
-            svc.record_asset_price_by_agent(asset, date, price)
+            svc.record_asset_price_by_agent(asset, day(date), price)
                 .await
                 .expect_err("refused")
         }
@@ -260,7 +265,7 @@ async fn cli_029_a_typed_price_in_micros_is_manual_and_replaces() {
         .returning(|_| Ok(()));
     let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
     let recorded = svc
-        .record_asset_price_in_micros("asset-id", "2019-12-31", 512_300_000)
+        .record_asset_price_in_micros("asset-id", day("2019-12-31"), 512_300_000)
         .await
         .expect("recorded");
     assert_eq!(recorded.price, 512_300_000);
@@ -279,7 +284,7 @@ async fn test_record_asset_price_rejects_non_positive_price() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .record_asset_price("asset-id", "2026-01-01", 0.0)
+        .record_asset_price("asset-id", day("2026-01-01"), 0.0)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::NotPositive), "got: {err:?}");
@@ -298,7 +303,7 @@ async fn test_record_asset_price_rejects_future_date() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .record_asset_price("asset-id", "2099-12-31", 100.0)
+        .record_asset_price("asset-id", day("2099-12-31"), 100.0)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::DateInFuture), "got: {err:?}");
@@ -315,11 +320,13 @@ async fn test_record_asset_price_upserts_and_publishes_event_on_success() {
         .return_once(|_| Ok(Some(make_asset("asset-id", false))));
     let mut pr = MockAssetPriceRepository::new();
     pr.expect_upsert()
-        .withf(|p| p.asset_id == "asset-id" && p.date == "2026-01-01" && p.price == 150_500_000)
+        .withf(|p| {
+            p.asset_id == "asset-id" && p.date == day("2026-01-01") && p.price == 150_500_000
+        })
         .times(1)
         .return_once(|_| Ok(()));
     let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr).with_event_bus(bus);
-    svc.record_asset_price("asset-id", "2026-01-01", 150.5)
+    svc.record_asset_price("asset-id", day("2026-01-01"), 150.5)
         .await
         .unwrap();
     let event = rx.drain().pop().expect("event not received within 200ms");
@@ -369,7 +376,7 @@ async fn get_latest_price_returns_latest_price_when_one_exists() {
         pr,
     );
     let latest = svc.get_latest_price("asset-id").await.unwrap().unwrap();
-    assert_eq!(latest.date, "2026-01-03");
+    assert_eq!(latest.date, day("2026-01-03"));
     assert_eq!(latest.price, 120_000_000);
 }
 
@@ -448,9 +455,9 @@ async fn test_get_asset_prices_returns_all_records_sorted_date_descending() {
     let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
     let prices = svc.get_asset_prices("asset-id").await.unwrap();
     assert_eq!(prices.len(), 3);
-    assert_eq!(prices[0].date, "2026-01-03");
-    assert_eq!(prices[1].date, "2026-01-02");
-    assert_eq!(prices[2].date, "2026-01-01");
+    assert_eq!(prices[0].date, day("2026-01-03"));
+    assert_eq!(prices[1].date, day("2026-01-02"));
+    assert_eq!(prices[2].date, day("2026-01-01"));
     assert_eq!(prices[0].price, 130_000_000);
     assert_eq!(prices[1].price, 120_000_000);
     assert_eq!(prices[2].price, 100_000_000);
@@ -488,7 +495,7 @@ async fn test_update_asset_price_rejects_non_positive_price() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .update_asset_price("asset-id", "2026-01-01", "2026-01-01", 0.0)
+        .update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), 0.0)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::NotPositive), "got: {err:?}");
@@ -503,7 +510,7 @@ async fn test_update_asset_price_rejects_non_finite_price() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .update_asset_price("asset-id", "2026-01-01", "2026-01-01", f64::NAN)
+        .update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), f64::NAN)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::NonFinite), "got: {err:?}");
@@ -518,7 +525,7 @@ async fn test_update_asset_price_rejects_future_date() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .update_asset_price("asset-id", "2026-01-01", "2099-12-31", 150.0)
+        .update_asset_price("asset-id", day("2026-01-01"), day("2099-12-31"), 150.0)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::DateInFuture), "got: {err:?}");
@@ -537,7 +544,7 @@ async fn test_update_asset_price_rejects_archived_asset() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .update_asset_price("archived-id", "2026-01-01", "2026-01-01", 100.0)
+        .update_asset_price("archived-id", day("2026-01-01"), day("2026-01-01"), 100.0)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::Archived), "got: {err:?}");
@@ -556,36 +563,41 @@ async fn test_update_asset_price_returns_not_found_for_missing_record() {
         pr,
     );
     let err = svc
-        .update_asset_price("asset-id", "2026-01-01", "2026-01-01", 100.0)
+        .update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), 100.0)
         .await
         .unwrap_err();
     assert!(
         matches!(
             &err,
             AssetError::PriceNotFound { asset_id, date }
-                if asset_id == "asset-id" && date == "2026-01-01"
+                if asset_id == "asset-id" && date.to_string() == "2026-01-01"
         ),
         "got: {err:?}"
     );
 }
 
-// MKT-083 — same original_date and new_date: service calls upsert (not replace_atomic)
+// MKT-083 — an edit that keeps the date replaces the day's record too, never writes beside it.
 #[tokio::test]
-async fn test_update_asset_price_same_date_updates_price_in_place() {
+async fn mkt_083_an_edit_that_keeps_the_date_replaces_the_record_of_the_day() {
     let mut pr = MockAssetPriceRepository::new();
     pr.expect_get_by_asset_and_date()
         .times(1)
         .return_once(|_, _| Ok(Some(make_price("asset-id", "2026-01-01", 100_000_000))));
-    pr.expect_upsert()
-        .withf(|p| p.date == "2026-01-01" && p.price == 150_000_000)
+    pr.expect_replace_atomic()
+        .withf(|id, original, price| {
+            id == "asset-id"
+                && *original == day("2026-01-01")
+                && price.date == day("2026-01-01")
+                && price.price == 150_000_000
+        })
         .times(1)
-        .return_once(|_| Ok(()));
+        .return_once(|_, _, _| Ok(()));
     let svc = make_svc(
         ar_with_writable_asset("asset-id"),
         MockAssetCategoryRepository::new(),
         pr,
     );
-    svc.update_asset_price("asset-id", "2026-01-01", "2026-01-01", 150.0)
+    svc.update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), 150.0)
         .await
         .unwrap();
 }
@@ -600,8 +612,8 @@ async fn test_update_asset_price_date_change_deletes_old_and_upserts_new() {
     pr.expect_replace_atomic()
         .withf(|id, orig, new_p| {
             id == "asset-id"
-                && orig == "2026-01-01"
-                && new_p.date == "2026-01-02"
+                && orig.to_string() == "2026-01-01"
+                && new_p.date == day("2026-01-02")
                 && new_p.price == 110_000_000
         })
         .times(1)
@@ -611,7 +623,7 @@ async fn test_update_asset_price_date_change_deletes_old_and_upserts_new() {
         MockAssetCategoryRepository::new(),
         pr,
     );
-    svc.update_asset_price("asset-id", "2026-01-01", "2026-01-02", 110.0)
+    svc.update_asset_price("asset-id", day("2026-01-01"), day("2026-01-02"), 110.0)
         .await
         .unwrap();
 }
@@ -626,8 +638,8 @@ async fn test_update_asset_price_date_change_overwrites_existing_target_date() {
     pr.expect_replace_atomic()
         .withf(|id, orig, new_p| {
             id == "asset-id"
-                && orig == "2026-01-01"
-                && new_p.date == "2026-01-02"
+                && orig.to_string() == "2026-01-01"
+                && new_p.date == day("2026-01-02")
                 && new_p.price == 200_000_000
         })
         .times(1)
@@ -637,7 +649,7 @@ async fn test_update_asset_price_date_change_overwrites_existing_target_date() {
         MockAssetCategoryRepository::new(),
         pr,
     );
-    svc.update_asset_price("asset-id", "2026-01-01", "2026-01-02", 200.0)
+    svc.update_asset_price("asset-id", day("2026-01-01"), day("2026-01-02"), 200.0)
         .await
         .unwrap();
 }
@@ -651,14 +663,16 @@ async fn test_update_asset_price_publishes_asset_price_updated_event() {
     pr.expect_get_by_asset_and_date()
         .times(1)
         .return_once(|_, _| Ok(Some(make_price("asset-id", "2026-01-01", 100_000_000))));
-    pr.expect_upsert().times(1).return_once(|_| Ok(()));
+    pr.expect_replace_atomic()
+        .times(1)
+        .return_once(|_, _, _| Ok(()));
     let svc = make_svc(
         ar_with_writable_asset("asset-id"),
         MockAssetCategoryRepository::new(),
         pr,
     )
     .with_event_bus(bus);
-    svc.update_asset_price("asset-id", "2026-01-01", "2026-01-01", 150.0)
+    svc.update_asset_price("asset-id", day("2026-01-01"), day("2026-01-01"), 150.0)
         .await
         .unwrap();
     let event = rx.drain().pop().expect("event not received within 200ms");
@@ -682,7 +696,7 @@ async fn test_delete_asset_price_rejects_archived_asset() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .delete_asset_price("archived-id", "2026-01-01")
+        .delete_asset_price("archived-id", day("2026-01-01"))
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::Archived), "got: {err:?}");
@@ -701,14 +715,14 @@ async fn delete_asset_price_returns_not_found_for_missing_record() {
         pr,
     );
     let err = svc
-        .delete_asset_price("asset-id", "2026-01-01")
+        .delete_asset_price("asset-id", day("2026-01-01"))
         .await
         .unwrap_err();
     assert!(
         matches!(
             &err,
             AssetError::PriceNotFound { asset_id, date }
-                if asset_id == "asset-id" && date == "2026-01-01"
+                if asset_id == "asset-id" && date.to_string() == "2026-01-01"
         ),
         "got: {err:?}"
     );
@@ -722,7 +736,7 @@ async fn delete_asset_price_removes_the_record() {
         .times(1)
         .return_once(|_, _| Ok(Some(make_price("asset-id", "2026-01-01", 100_000_000))));
     pr.expect_delete()
-        .withf(|id, date| id == "asset-id" && date == "2026-01-01")
+        .withf(|id, date| id == "asset-id" && date.to_string() == "2026-01-01")
         .times(1)
         .return_once(|_, _| Ok(()));
     let svc = make_svc(
@@ -730,7 +744,7 @@ async fn delete_asset_price_removes_the_record() {
         MockAssetCategoryRepository::new(),
         pr,
     );
-    svc.delete_asset_price("asset-id", "2026-01-01")
+    svc.delete_asset_price("asset-id", day("2026-01-01"))
         .await
         .unwrap();
 }
@@ -751,7 +765,7 @@ async fn delete_asset_price_publishes_asset_price_updated_event() {
         pr,
     )
     .with_event_bus(bus);
-    svc.delete_asset_price("asset-id", "2026-01-01")
+    svc.delete_asset_price("asset-id", day("2026-01-01"))
         .await
         .unwrap();
     let event = rx.drain().pop().expect("event not received within 200ms");
@@ -775,7 +789,7 @@ async fn record_asset_price_translates_asset_repo_failure_to_database_error() {
         MockAssetPriceRepository::new(),
     );
     let err = svc
-        .record_asset_price("asset-id", "2026-01-01", 100.0)
+        .record_asset_price("asset-id", day("2026-01-01"), 100.0)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::DatabaseError), "got: {err:?}");
@@ -792,7 +806,7 @@ async fn record_asset_price_translates_price_repo_failure_to_database_error() {
     pr.expect_upsert().times(1).return_once(|_| Err(db_err()));
     let svc = make_svc(ar, MockAssetCategoryRepository::new(), pr);
     let err = svc
-        .record_asset_price("asset-id", "2026-01-01", 150.0)
+        .record_asset_price("asset-id", day("2026-01-01"), 150.0)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::DatabaseError), "got: {err:?}");
@@ -830,7 +844,7 @@ async fn update_asset_price_translates_replace_atomic_failure_to_database_error(
         pr,
     );
     let err = svc
-        .update_asset_price("asset-id", "2026-01-01", "2026-01-02", 110.0)
+        .update_asset_price("asset-id", day("2026-01-01"), day("2026-01-02"), 110.0)
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::DatabaseError), "got: {err:?}");
@@ -852,33 +866,10 @@ async fn delete_asset_price_translates_repo_failure_to_database_error() {
         pr,
     );
     let err = svc
-        .delete_asset_price("asset-id", "2026-01-01")
+        .delete_asset_price("asset-id", day("2026-01-01"))
         .await
         .unwrap_err();
     assert!(matches!(err, AssetError::DatabaseError), "got: {err:?}");
-}
-
-// update_asset_price surfaces InvalidDateFormat for a malformed new_date,
-// echoing the offending input on the wire (boyscout: previously surfaced as opaque Unknown).
-#[tokio::test]
-async fn update_asset_price_surfaces_invalid_date_format() {
-    let svc = make_svc(
-        MockAssetRepository::new(),
-        MockAssetCategoryRepository::new(),
-        MockAssetPriceRepository::new(),
-    );
-    let err = svc
-        .update_asset_price("asset-id", "2026-01-01", "not-a-date", 100.0)
-        .await
-        .unwrap_err();
-    assert!(
-        matches!(
-            &err,
-            AssetError::InvalidDateFormat { date }
-                if date == "not-a-date"
-        ),
-        "got: {err:?}"
-    );
 }
 
 // ── Mock-based unit tests for event bus branches and error paths ──────────
@@ -892,7 +883,7 @@ async fn record_daily_closes_upserts_each_entry_with_yahoo_finance_source() {
         .withf(|p| {
             p.asset_id == "asset-id"
                 && p.source == AssetPriceSource::YahooFinance
-                && (p.date == "2026-06-08" || p.date == "2026-06-09")
+                && (p.date == day("2026-06-08") || p.date == day("2026-06-09"))
         })
         .times(2)
         .returning(|_| Ok(()));
@@ -906,11 +897,11 @@ async fn record_daily_closes_upserts_each_entry_with_yahoo_finance_source() {
             "asset-id",
             vec![
                 DatedClose {
-                    date: "2026-06-08".to_string(),
+                    date: day("2026-06-08"),
                     price: 290_000_000,
                 },
                 DatedClose {
-                    date: "2026-06-09".to_string(),
+                    date: day("2026-06-09"),
                     price: 291_000_000,
                 },
             ],
@@ -928,11 +919,11 @@ async fn a_close_past_the_limit_is_skipped() {
     let closes = || {
         vec![
             DatedClose {
-                date: "2026-06-08".to_string(),
+                date: day("2026-06-08"),
                 price: LARGEST_AMOUNT + 1,
             },
             DatedClose {
-                date: "2026-06-09".to_string(),
+                date: day("2026-06-09"),
                 price: LARGEST_AMOUNT,
             },
         ]
@@ -940,7 +931,7 @@ async fn a_close_past_the_limit_is_skipped() {
     let mut pr = MockAssetPriceRepository::new();
     pr.expect_get_all_for_asset().return_once(|_| Ok(vec![]));
     pr.expect_upsert()
-        .withf(|p| p.date == "2026-06-09" && p.price == LARGEST_AMOUNT)
+        .withf(|p| p.date == day("2026-06-09") && p.price == LARGEST_AMOUNT)
         .times(2)
         .returning(|_| Ok(()));
     let svc = make_svc(
@@ -990,7 +981,7 @@ async fn record_daily_closes_surfaces_database_error_on_upsert_failure() {
         .record_daily_closes(
             "asset-id",
             vec![DatedClose {
-                date: "2026-06-08".to_string(),
+                date: day("2026-06-08"),
                 price: 290_000_000,
             }],
         )
@@ -1001,7 +992,7 @@ async fn record_daily_closes_surfaces_database_error_on_upsert_failure() {
 
 fn backfill_close(date: &str) -> DatedClose {
     DatedClose {
-        date: date.to_string(),
+        date: day(date),
         price: 100_000_000,
     }
 }
@@ -1014,7 +1005,7 @@ async fn record_missing_daily_closes_writes_only_the_dates_without_a_price() {
     pr.expect_get_all_for_asset().times(1).return_once(|_| {
         Ok(vec![AssetPrice::restore(
             "asset-id".to_string(),
-            "2026-06-09".to_string(),
+            day("2026-06-09"),
             50_000_000,
             AssetPriceSource::Manual,
         )])
@@ -1023,7 +1014,7 @@ async fn record_missing_daily_closes_writes_only_the_dates_without_a_price() {
         .withf(|p| {
             p.asset_id == "asset-id"
                 && p.source == AssetPriceSource::YahooFinance
-                && (p.date == "2026-06-08" || p.date == "2026-06-10")
+                && (p.date == day("2026-06-08") || p.date == day("2026-06-10"))
         })
         .times(2)
         .returning(|_| Ok(()));
@@ -1087,7 +1078,7 @@ async fn record_missing_daily_closes_publishes_nothing_when_every_date_had_a_pri
     pr.expect_get_all_for_asset().return_once(|_| {
         Ok(vec![AssetPrice::restore(
             "asset-id".to_string(),
-            "2026-06-08".to_string(),
+            day("2026-06-08"),
             50_000_000,
             AssetPriceSource::YahooFinance,
         )])

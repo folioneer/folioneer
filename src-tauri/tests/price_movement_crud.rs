@@ -68,7 +68,7 @@ impl folioneer_lib::context::asset::PriceProvider for ThirdPartyWritingProvider 
         let repo = SqliteAssetPriceRepository::new(self.pool.clone());
         repo.upsert(folioneer_lib::context::asset::AssetPrice::restore(
             self.asset_id.clone(),
-            "2026-09-12".to_string(),
+            day("2026-09-12"),
             999_000_000,
             folioneer_lib::context::asset::AssetPriceSource::Manual,
         ))
@@ -87,7 +87,7 @@ impl folioneer_lib::context::asset::PriceProvider for OkProvider {
     ) -> anyhow::Result<Option<folioneer_lib::context::asset::Quote>> {
         Ok(Some(folioneer_lib::context::asset::Quote {
             price: 120_000_000,
-            date: Some("2026-09-11".to_string()),
+            date: Some(day("2026-09-11")),
         }))
     }
 }
@@ -139,7 +139,7 @@ where
         .expect("seed asset");
     // A baseline price recorded before the refresh, so the "before" reading is non-zero.
     asset_service
-        .record_asset_price(&asset.id, "2026-09-01", 100.0)
+        .record_asset_price(&asset.id, day("2026-09-01"), 100.0)
         .await
         .expect("seed baseline price");
 

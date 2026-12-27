@@ -545,7 +545,7 @@ async fn fetch_publishes_completion_event_with_counts() {
         ) -> anyhow::Result<Option<folioneer_lib::context::asset::Quote>> {
             Ok(Some(folioneer_lib::context::asset::Quote {
                 price: 100_000_000,
-                date: Some("2026-01-02".to_string()),
+                date: Some(day("2026-01-02")),
             }))
         }
     }
@@ -714,7 +714,7 @@ async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_p
     // last_price_date are populated. `record_asset_price` stamps source = Manual
     // automatically (MKT-101).
     asset_service
-        .record_asset_price(&asset.id, "2026-06-01", 50.0)
+        .record_asset_price(&asset.id, day("2026-06-01"), 50.0)
         .await
         .expect("seed prior price");
 
@@ -963,7 +963,7 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
         ) -> anyhow::Result<Option<folioneer_lib::context::asset::Quote>> {
             Ok(Some(folioneer_lib::context::asset::Quote {
                 price: 150_000_000,
-                date: Some("2026-06-01".to_string()),
+                date: Some(day("2026-06-01")),
             }))
         }
     }

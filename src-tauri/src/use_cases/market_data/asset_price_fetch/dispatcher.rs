@@ -5,7 +5,9 @@ use crate::context::profile::across_profiles;
 use crate::core::event_bus::{Event, UnpricedAsset};
 use crate::core::logger::BACKEND;
 use crate::core::SideEffectEventBus;
+use crate::shared::domain::iso_date::{from_chrono, iso_text};
 use chrono::NaiveDate;
+use jiff::civil::Date;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -171,7 +173,7 @@ impl Dispatcher {
                         // asset is left unpriced, as one that could not be saved.
                         let saved = match AssetPrice::new(
                             asset.id.clone(),
-                            resolve_observation_date(quote.date.as_deref(), today),
+                            resolve_observation_date(quote.date, today),
                             quote.price,
                             AssetPriceSource::YahooFinance,
                         ) {
@@ -277,26 +279,22 @@ impl Dispatcher {
             isin: asset.isin.clone(),
             currency: asset.currency.clone(),
             last_price: latest.as_ref().map(|price| price.price),
-            last_price_date: latest.map(|price| price.date),
+            last_price_date: latest.map(|price| iso_text(price.date)),
         }
     }
 }
 
 /// Resolves the date a fetched price is stored under (MKT-118): the provider's
-/// observation date when it is a well-formed ISO `yyyy-mm-dd` not after `today`,
-/// otherwise `today`. Always returns a valid, non-future ISO date.
-fn resolve_observation_date(provider_date: Option<&str>, today: NaiveDate) -> String {
-    provider_date
-        .and_then(|raw| NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok())
-        .filter(|parsed| *parsed <= today)
-        .unwrap_or(today)
-        .format("%Y-%m-%d")
-        .to_string()
+/// observation date when it is not after `today`, otherwise `today`.
+fn resolve_observation_date(provider_date: Option<Date>, today: NaiveDate) -> Date {
+    let today = from_chrono(today);
+    provider_date.filter(|date| *date <= today).unwrap_or(today)
 }
 
 #[cfg(test)]
 mod tests {
     use super::resolve_observation_date;
+    use crate::shared::domain::iso_date::day;
     use chrono::NaiveDate;
 
     fn today() -> NaiveDate {
@@ -304,43 +302,31 @@ mod tests {
     }
 
     #[test]
-    fn uses_a_valid_past_observation_date() {
+    fn mkt_118_a_past_observation_date_is_kept() {
         assert_eq!(
-            resolve_observation_date(Some("2026-06-05"), today()),
-            "2026-06-05"
+            resolve_observation_date(Some(day("2026-06-05")), today()),
+            day("2026-06-05")
         );
     }
 
     #[test]
-    fn uses_an_observation_date_equal_to_today() {
+    fn mkt_118_an_observation_date_of_today_is_kept() {
         assert_eq!(
-            resolve_observation_date(Some("2026-06-07"), today()),
-            "2026-06-07"
+            resolve_observation_date(Some(day("2026-06-07")), today()),
+            day("2026-06-07")
         );
     }
 
     #[test]
-    fn falls_back_to_today_when_date_absent() {
-        assert_eq!(resolve_observation_date(None, today()), "2026-06-07");
+    fn mkt_118_a_quote_without_a_date_is_dated_today() {
+        assert_eq!(resolve_observation_date(None, today()), day("2026-06-07"));
     }
 
     #[test]
-    fn falls_back_to_today_when_date_malformed() {
+    fn mkt_118_a_quote_dated_after_today_is_dated_today() {
         assert_eq!(
-            resolve_observation_date(Some("not-a-date"), today()),
-            "2026-06-07"
-        );
-        assert_eq!(
-            resolve_observation_date(Some("2026-13-40"), today()),
-            "2026-06-07"
-        );
-    }
-
-    #[test]
-    fn falls_back_to_today_when_date_in_future() {
-        assert_eq!(
-            resolve_observation_date(Some("2026-06-08"), today()),
-            "2026-06-07"
+            resolve_observation_date(Some(day("2026-06-08")), today()),
+            day("2026-06-07")
         );
     }
 }

@@ -12,6 +12,7 @@ use crate::context::asset::{
 use crate::context::currency::domain::{
     CurrencyRate, CurrencyRateSource, MockCurrencyPairRepository, MockCurrencyRateRepository,
 };
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
 use crate::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use crate::use_cases::shared::global_performance::reference_rate_dates;
@@ -456,7 +457,7 @@ async fn account_scoped_read_matches_account_performance() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, "2024-03-31", 1350.0)
+        .record_asset_price(&stock, day("2024-03-31"), 1350.0)
         .await
         .unwrap();
     account_svc
@@ -523,7 +524,7 @@ async fn account_and_asset_scoped_read_matches_account_performance() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, "2024-03-31", 1350.0)
+        .record_asset_price(&stock, day("2024-03-31"), 1350.0)
         .await
         .unwrap();
 
@@ -582,7 +583,7 @@ async fn cross_account_asset_scope_has_no_figure_for_a_window_not_held_at_its_st
             .unwrap();
     }
     asset_svc
-        .record_asset_price(&stock, "2024-12-31", 110.0)
+        .record_asset_price(&stock, day("2024-12-31"), 110.0)
         .await
         .unwrap();
     let global_uc =
@@ -650,7 +651,7 @@ async fn asset_scope_sums_positions_across_accounts() {
             .unwrap();
     }
     asset_svc
-        .record_asset_price(&stock, "2024-06-30", 120.0)
+        .record_asset_price(&stock, day("2024-06-30"), 120.0)
         .await
         .unwrap();
 
@@ -912,7 +913,7 @@ async fn foreign_free_shares_are_a_gain_in_the_reference_currency() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, "2024-03-20", 100.0)
+        .record_asset_price(&stock, day("2024-03-20"), 100.0)
         .await
         .unwrap();
     account_svc
@@ -926,7 +927,7 @@ async fn foreign_free_shares_are_a_gain_in_the_reference_currency() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, "2024-03-31", 100.0)
+        .record_asset_price(&stock, day("2024-03-31"), 100.0)
         .await
         .unwrap();
 

@@ -2,9 +2,11 @@ use super::super::domain::{
     AssetPrice, AssetPriceRepository, AssetPriceSource, DatedSplitFactor, ReportedSplit,
 };
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::{iso_text, stored_date};
 use crate::shared::infrastructure::uow::begin_write;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
+use jiff::civil::Date;
 use sqlx::{Pool, Sqlite, SqliteConnection};
 use std::collections::HashSet;
 use std::str::FromStr;
@@ -44,10 +46,18 @@ fn first_sighting(value: &str) -> bool {
         .insert(value.to_string())
 }
 
-impl From<AssetPriceRow> for AssetPrice {
-    fn from(row: AssetPriceRow) -> Self {
+/// The date a row holds, refused when the text is none (ADR-028).
+fn date_in_row(text: &str) -> Result<Date> {
+    stored_date(text).ok_or_else(|| anyhow::anyhow!("unreadable date in DB: '{text}'"))
+}
+
+impl TryFrom<AssetPriceRow> for AssetPrice {
+    type Error = anyhow::Error;
+
+    fn try_from(row: AssetPriceRow) -> Result<Self> {
         let source = source_from_storage(&row.source);
-        AssetPrice::restore(row.asset_id, row.date, row.price, source)
+        let date = date_in_row(&row.date)?;
+        Ok(AssetPrice::restore(row.asset_id, date, row.price, source))
     }
 }
 
@@ -69,11 +79,12 @@ impl SqliteAssetPriceRepository {
         price: &AssetPrice,
     ) -> Result<()> {
         let source = price.source.to_string();
+        let date = iso_text(price.date);
         sqlx::query!(
             "INSERT INTO asset_prices (asset_id, date, price, source) VALUES (?, ?, ?, ?)
              ON CONFLICT(asset_id, date) DO UPDATE SET price = excluded.price, source = excluded.source",
             price.asset_id,
-            price.date,
+            date,
             price.price,
             source,
         )
@@ -83,23 +94,47 @@ impl SqliteAssetPriceRepository {
         Ok(())
     }
 
-    /// Deletes the `(asset_id, date)` row on `executor`.
-    async fn delete_price<'e>(
+    /// Deletes the asset's row of that day on `connection`.
+    async fn delete_price(
         &self,
-        executor: impl sqlx::Executor<'e, Database = Sqlite>,
+        connection: &mut SqliteConnection,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> Result<()> {
+        let Some(key) = stored_key(&mut *connection, asset_id, date).await? else {
+            return Ok(());
+        };
         sqlx::query!(
             "DELETE FROM asset_prices WHERE asset_id = ? AND date = ?",
             asset_id,
-            date,
+            key,
         )
-        .execute(executor)
+        .execute(connection)
         .await
         .context("Failed to delete asset price")?;
         Ok(())
     }
+}
+
+/// The text the asset's row of that day is stored under, when it has one. Until 0.28 a date
+/// typed `2026-4-6` was stored as typed and is its row's key: the row is found by the day it
+/// names, after the one written `YYYY-MM-DD`.
+async fn stored_key<'e>(
+    executor: impl sqlx::Executor<'e, Database = Sqlite>,
+    asset_id: &str,
+    date: Date,
+) -> Result<Option<String>> {
+    let written = iso_text(date);
+    let keys = sqlx::query_scalar!(
+        "SELECT date FROM asset_prices WHERE asset_id = ? AND (date = ? OR length(date) < 10)
+         ORDER BY length(date) DESC",
+        asset_id,
+        written,
+    )
+    .fetch_all(executor)
+    .await
+    .context("Failed to look for the price of a day")?;
+    Ok(keys.into_iter().find(|key| stored_date(key) == Some(date)))
 }
 
 #[derive(sqlx::FromRow)]
@@ -110,9 +145,12 @@ struct ReportedSplitRow {
     old: i64,
 }
 
-impl From<ReportedSplitRow> for ReportedSplit {
-    fn from(row: ReportedSplitRow) -> Self {
-        ReportedSplit::restore(row.asset_id, row.date, row.new, row.old)
+impl TryFrom<ReportedSplitRow> for ReportedSplit {
+    type Error = anyhow::Error;
+
+    fn try_from(row: ReportedSplitRow) -> Result<Self> {
+        let date = date_in_row(&row.date)?;
+        Ok(ReportedSplit::restore(row.asset_id, date, row.new, row.old))
     }
 }
 
@@ -123,11 +161,12 @@ impl SqliteAssetPriceRepository {
         conn: &mut SqliteConnection,
         split: &ReportedSplit,
     ) -> Result<()> {
+        let date = iso_text(split.date);
         sqlx::query!(
             "INSERT INTO reported_splits (asset_id, date, new, old) VALUES (?, ?, ?, ?)
              ON CONFLICT(asset_id, date) DO UPDATE SET new = excluded.new, old = excluded.old",
             split.asset_id,
-            split.date,
+            date,
             split.new,
             split.old,
         )
@@ -142,8 +181,9 @@ impl SqliteAssetPriceRepository {
         &self,
         conn: &mut SqliteConnection,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> Result<()> {
+        let date = iso_text(date);
         sqlx::query!(
             "DELETE FROM reported_splits WHERE asset_id = ? AND date = ?",
             asset_id,
@@ -172,7 +212,7 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
         .await
         .context("Failed to fetch latest asset price")?;
 
-        Ok(row.map(AssetPrice::from))
+        row.map(AssetPrice::try_from).transpose()
     }
 
     async fn get_all_for_asset(&self, asset_id: &str) -> Result<Vec<AssetPrice>> {
@@ -185,53 +225,67 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
         .await
         .context("Failed to fetch asset prices")?;
 
-        Ok(rows.into_iter().map(AssetPrice::from).collect())
+        rows.into_iter().map(AssetPrice::try_from).collect()
     }
 
     async fn get_by_asset_and_date(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> Result<Option<AssetPrice>> {
+        let Some(key) = stored_key(&self.pool, asset_id, date).await? else {
+            return Ok(None);
+        };
         let row = sqlx::query_as!(
             AssetPriceRow,
             "SELECT asset_id, date, price, source FROM asset_prices WHERE asset_id = ? AND date = ?",
             asset_id,
-            date,
+            key,
         )
         .fetch_optional(&self.pool)
         .await
         .context("Failed to fetch asset price by date")?;
 
-        Ok(row.map(AssetPrice::from))
+        row.map(AssetPrice::try_from).transpose()
     }
 
-    async fn delete(&self, asset_id: &str, date: &str) -> Result<()> {
-        self.delete_price(&self.pool, asset_id, date).await
+    async fn delete(&self, asset_id: &str, date: Date) -> Result<()> {
+        let mut tx = begin_write(&self.pool)
+            .await
+            .context("Failed to begin transaction")?;
+        self.delete_price(&mut tx, asset_id, date).await?;
+        tx.commit()
+            .await
+            .context("Failed to commit price deletion")?;
+        Ok(())
     }
 
     async fn record_reported_splits(
         &self,
         asset_id: &str,
-        from: &str,
+        from: Date,
         splits: &[DatedSplitFactor],
     ) -> Result<bool> {
         let mut tx = begin_write(&self.pool)
             .await
             .context("Failed to begin reported splits write")?;
-        let held = sqlx::query!(
+        let from_text = iso_text(from);
+        let rows = sqlx::query!(
             "SELECT date, new, old FROM reported_splits WHERE asset_id = ? AND date >= ?",
             asset_id,
-            from
+            from_text
         )
         .fetch_all(&mut *tx)
         .await
         .context("Failed to read reported splits")?;
+        let mut held: Vec<(Date, i64, i64)> = Vec::with_capacity(rows.len());
+        for row in rows {
+            held.push((date_in_row(&row.date)?, row.new, row.old));
+        }
         let mut changed = false;
-        for row in &held {
-            if !splits.iter().any(|split| split.date == row.date) {
-                self.remove_reported_split(&mut tx, asset_id, &row.date)
-                    .await?;
+        for (date, ..) in &held {
+            if !splits.iter().any(|split| split.date == *date) {
+                self.remove_reported_split(&mut tx, asset_id, *date).await?;
                 changed = true;
             }
         }
@@ -239,15 +293,13 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
         let mut read: Vec<&DatedSplitFactor> = Vec::new();
         // A split dated before the range is not the range's to keep: a later reading of
         // that range could not remove it.
-        for factor in splits.iter().filter(|factor| factor.date.as_str() >= from) {
+        for factor in splits.iter().filter(|factor| factor.date >= from) {
             read.retain(|kept| kept.date != factor.date);
             read.push(factor);
         }
         for factor in read {
             let split = ReportedSplit::of_asset(asset_id, factor);
-            let unchanged = held
-                .iter()
-                .any(|row| row.date == split.date && row.new == split.new && row.old == split.old);
+            let unchanged = held.contains(&(split.date, split.new, split.old));
             if unchanged {
                 continue;
             }
@@ -269,13 +321,13 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
         .fetch_all(&self.pool)
         .await
         .context("Failed to fetch reported splits")?;
-        Ok(rows.into_iter().map(ReportedSplit::from).collect())
+        rows.into_iter().map(ReportedSplit::try_from).collect()
     }
 
     async fn replace_atomic(
         &self,
         asset_id: &str,
-        original_date: &str,
+        original_date: Date,
         new_price: AssetPrice,
     ) -> Result<()> {
         debug_assert_eq!(
@@ -286,7 +338,7 @@ impl AssetPriceRepository for SqliteAssetPriceRepository {
             .await
             .context("Failed to begin transaction")?;
 
-        self.delete_price(&mut *tx, asset_id, original_date).await?;
+        self.delete_price(&mut tx, asset_id, original_date).await?;
         self.write_price(&mut *tx, &new_price).await?;
 
         tx.commit()

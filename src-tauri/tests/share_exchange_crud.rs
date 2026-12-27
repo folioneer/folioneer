@@ -522,7 +522,7 @@ async fn shx_011_the_value_is_the_price_recorded_on_the_date() {
     );
 
     ctx.asset_service
-        .record_asset_price_in_micros(&b, "2024-06-01", micro(200))
+        .record_asset_price_in_micros(&b, day("2024-06-01"), micro(200))
         .await
         .unwrap();
     let parts = ctx
@@ -994,7 +994,7 @@ async fn shx_011a_a_default_price_without_its_rate_leaves_no_value() {
     let account = account(&ctx, CostBasisMethod::WeightedAverage).await;
     buy(&ctx, &account, &a, "2024-01-15", 10, 50).await;
     ctx.asset_service
-        .record_asset_price_in_micros(&b, "2024-06-01", micro(250))
+        .record_asset_price_in_micros(&b, day("2024-06-01"), micro(250))
         .await
         .unwrap();
 
@@ -1129,11 +1129,11 @@ async fn shx_030_a_date_moved_reads_the_price_of_the_new_date() {
     let ctx = build_ctx().await;
     let (account, a, b) = seed(&ctx).await;
     ctx.asset_service
-        .record_asset_price_in_micros(&b, "2024-06-01", micro(200))
+        .record_asset_price_in_micros(&b, day("2024-06-01"), micro(200))
         .await
         .unwrap();
     ctx.asset_service
-        .record_asset_price_in_micros(&b, "2024-06-03", micro(400))
+        .record_asset_price_in_micros(&b, day("2024-06-03"), micro(400))
         .await
         .unwrap();
     let parts = ctx
@@ -1250,7 +1250,7 @@ async fn shx_052_an_exchange_previews_as_one_with_nothing_written() {
     let ctx = build_ctx().await;
     let (account, a, b) = seed(&ctx).await;
     ctx.asset_service
-        .record_asset_price_in_micros(&b, "2024-06-01", micro(200))
+        .record_asset_price_in_micros(&b, day("2024-06-01"), micro(200))
         .await
         .unwrap();
     let with_cash = ShareExchangeRequest {

@@ -128,8 +128,8 @@ impl SplitUseCase {
             });
         let price_after_split = prices
             .into_iter()
-            .filter(|price| price.date < draft.date)
-            .max_by(|a, b| a.date.cmp(&b.date))
+            .filter(|price| price.date < date.date())
+            .max_by_key(|price| price.date)
             .and_then(|latest| rounded(i128::from(latest.price) * MICRO_WIDE, i128::from(factor)));
         Ok(StockSplitPreview {
             factor,

@@ -7,7 +7,6 @@ use jiff::civil::Date;
 use super::AccountDetailsUseCase;
 use crate::context::account::{Account, AccountError, Transaction, TransactionType};
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::iso_text;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::convert_at_rate;
@@ -47,9 +46,8 @@ impl AccountDetailsUseCase {
                 tracing::error!(target: BACKEND, asset_id = %t.asset_id, err = ?e, "compute_management_fees: get_asset_prices failed");
                 AccountError::DatabaseError
             })?;
-            let fee_date = iso_text(t.date);
             // PRF-022 carry-forward: latest recorded price dated ≤ the fee's date (prices are date-desc).
-            let Some(price) = prices.iter().find(|p| p.date <= fee_date) else {
+            let Some(price) = prices.iter().find(|p| p.date <= t.date) else {
                 continue; // FEE-054 — no recorded price → contributes 0
             };
             let value_asset_ccy = (t.quantity as i128 * price.price as i128 / QUANTITY_UNIT) as i64;

@@ -52,7 +52,7 @@ impl PriceProvider for DatedProvider {
     async fn fetch_price(&self, _symbol: &str) -> anyhow::Result<Option<Quote>> {
         Ok(Some(Quote {
             price: 100_000_000,
-            date: Some("2026-09-15".to_string()),
+            date: Some(day("2026-09-15")),
         }))
     }
 }

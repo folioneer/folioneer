@@ -30,8 +30,8 @@ pub use asset::*;
 pub use asset_kind::*;
 pub use asset_name::asset_named;
 pub use asset_price::{
-    AssetPrice, AssetPriceRepository, AssetPriceSource, DatedClose, PriceHistoryBackfillOutcome,
-    PriceProvider, Quote,
+    date_entered, AssetPrice, AssetPriceRepository, AssetPriceSource, DatedClose,
+    PriceHistoryBackfillOutcome, PriceProvider, Quote,
 };
 pub use category::*;
 pub use exchange::Exchange;

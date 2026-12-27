@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::asset::{AssetClass, AssetPriceSource};
+use crate::shared::domain::iso_date::day;
 use crate::use_cases::shared::global_value::AssetValuationFacts;
 
 fn account(id: &str, name: &str, currency: &str) -> Account {
@@ -27,7 +28,7 @@ fn holding(asset_id: &str, quantity: i64) -> Holding {
 fn price(asset_id: &str, date: &str, price_micros: i64) -> AssetPrice {
     AssetPrice::restore(
         asset_id.to_string(),
-        date.to_string(),
+        day(date),
         price_micros,
         AssetPriceSource::YahooFinance,
     )

@@ -518,7 +518,7 @@ async fn pfl_s4_what_serves_every_profile_still_does() {
     let today = chrono::Local::now().date_naive().to_string();
     ctx.services
         .asset_service
-        .record_asset_price_in_micros(&ctx.fund, &today, micro(200))
+        .record_asset_price_in_micros(&ctx.fund, day(&today), micro(200))
         .await
         .expect("price");
 

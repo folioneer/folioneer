@@ -553,7 +553,7 @@ pub trait AssetServiceContract: Send + Sync {
     async fn price_as_of(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<Option<AssetPrice>, AssetError>;
     /// AGT-071 — the price the asset named has on `date`, or the closest earlier one.
     async fn price_named(
@@ -574,21 +574,21 @@ pub trait AssetServiceContract: Send + Sync {
     async fn record_asset_price_in_micros(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
     ) -> StdResult<AssetPrice, AssetError>;
     /// See [`AssetService::preview_price_by_agent`].
     async fn preview_price_by_agent(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
     ) -> StdResult<(AssetPrice, Option<AssetPrice>), AssetError>;
     /// See [`AssetService::record_asset_price_by_agent`].
     async fn record_asset_price_by_agent(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
     ) -> StdResult<AssetPrice, AssetError>;
     /// Records a daily-close series for an asset with source=YahooFinance (SPF-034); no event published (SPF-024).
@@ -607,7 +607,7 @@ pub trait AssetServiceContract: Send + Sync {
     async fn record_reported_splits(
         &self,
         asset_id: &str,
-        from: &str,
+        from: Date,
         splits: &[DatedSplitFactor],
     ) -> StdResult<(), AssetError>;
     /// The reported splits of `asset_id`, oldest first (MKT-230).
@@ -669,7 +669,7 @@ impl AssetServiceContract for AssetService {
     async fn price_as_of(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<Option<AssetPrice>, AssetError> {
         AssetService::price_as_of(self, asset_id, date).await
     }
@@ -695,7 +695,7 @@ impl AssetServiceContract for AssetService {
     async fn record_asset_price_in_micros(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
     ) -> StdResult<AssetPrice, AssetError> {
         AssetService::record_asset_price_in_micros(self, asset_id, date, price_micros).await
@@ -703,7 +703,7 @@ impl AssetServiceContract for AssetService {
     async fn preview_price_by_agent(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
     ) -> StdResult<(AssetPrice, Option<AssetPrice>), AssetError> {
         AssetService::preview_price_by_agent(self, asset_id, date, price_micros).await
@@ -712,7 +712,7 @@ impl AssetServiceContract for AssetService {
     async fn record_asset_price_by_agent(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
     ) -> StdResult<AssetPrice, AssetError> {
         AssetService::record_asset_price_by_agent(self, asset_id, date, price_micros).await
@@ -737,7 +737,7 @@ impl AssetServiceContract for AssetService {
     async fn record_reported_splits(
         &self,
         asset_id: &str,
-        from: &str,
+        from: Date,
         splits: &[DatedSplitFactor],
     ) -> StdResult<(), AssetError> {
         AssetService::record_reported_splits(self, asset_id, from, splits).await

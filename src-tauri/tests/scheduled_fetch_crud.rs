@@ -6,8 +6,12 @@
 /// `NoopScheduler` — the same adapter used by E2E runs — so these tests never
 /// touch the host's real task scheduler. No mocks — per test-rules.md
 /// Tier 3 constraint.
+#[path = "common/day.rs"]
+mod day;
 #[path = "common/portfolio.rs"]
 mod portfolio;
+
+use day::day;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -80,13 +84,18 @@ impl PriceProvider for Provider {
     async fn fetch_daily_closes(
         &self,
         symbol: &str,
-        from: &str,
-        to: &str,
+        from: jiff::civil::Date,
+        to: jiff::civil::Date,
     ) -> anyhow::Result<Option<Vec<DatedClose>>> {
-        let window = (Instant::now(), symbol.into(), from.into(), to.into());
+        let window = (
+            Instant::now(),
+            symbol.into(),
+            from.to_string(),
+            to.to_string(),
+        );
         self.asked.lock().expect("asked").push(window);
         let close = |price: i64| DatedClose {
-            date: TODAY.to_string(),
+            date: day(TODAY),
             price,
         };
         match self.closes.get(symbol) {
@@ -102,7 +111,7 @@ impl PriceProvider for Provider {
     async fn fetch_splits(
         &self,
         symbol: &str,
-        _from: &str,
+        _from: jiff::civil::Date,
     ) -> anyhow::Result<Vec<DatedSplitFactor>> {
         if self.splits_unreachable == Some(symbol) {
             anyhow::bail!("split request failed");
@@ -528,7 +537,7 @@ async fn mkt_230_a_run_keeps_the_splits_with_or_without_a_close() {
     for (closes, updated) in [(Closes::One, 1), (Closes::Empty, 0)] {
         let download = Download::holding(Provider {
             splits: vec![DatedSplitFactor {
-                date: "2026-06-02".to_string(),
+                date: day("2026-06-02"),
                 new: 2,
                 old: 1,
             }],
@@ -558,7 +567,7 @@ async fn mkt_230_a_split_reading_that_fails_skips_the_asset() {
     ] {
         let download = Download::holding(Provider {
             splits: vec![DatedSplitFactor {
-                date: "2026-06-02".to_string(),
+                date: day("2026-06-02"),
                 new: 2,
                 old: 1,
             }],

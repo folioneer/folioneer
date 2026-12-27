@@ -3,7 +3,7 @@
 //! closes in consecutive windows, and hands them to the asset service, which
 //! records them on the dates that carry no price.
 
-use crate::shared::domain::iso_date::iso_text;
+use crate::shared::domain::iso_date::{from_chrono, iso_text};
 use std::sync::Arc;
 
 use chrono::{Duration, NaiveDate};
@@ -98,17 +98,17 @@ impl PriceHistoryBackfillUseCase {
         // MKT-230 — the splits the provider reports from the held period's start, read
         // before anything is kept, a period with no close included: a failed reading
         // rejects the backfill as a failed close request does (MKT-193B, MKT-195).
-        let from = from.to_string();
+        let from = from_chrono(from);
         let splits = self
             .price_provider
-            .fetch_splits(&symbol, &from)
+            .fetch_splits(&symbol, from)
             .await
             .map_err(|error| {
                 tracing::warn!(target: BACKEND, symbol = %symbol, from = %from, err = ?error, "price history backfill: split request failed");
                 PriceHistoryBackfillTask::ProviderUnreachable
             })?;
         self.asset_service
-            .record_reported_splits(asset_id, &from, &splits)
+            .record_reported_splits(asset_id, from, &splits)
             .await?;
         if closes.is_empty() {
             return Ok(PriceHistoryBackfillOutcome {
@@ -179,7 +179,7 @@ impl PriceHistoryBackfillUseCase {
         for (window_from, window_to) in held_period_windows(from, to) {
             let served = self
                 .price_provider
-                .fetch_daily_closes(symbol, &window_from.to_string(), &window_to.to_string())
+                .fetch_daily_closes(symbol, from_chrono(window_from), from_chrono(window_to))
                 .await
                 .map_err(|error| {
                     tracing::warn!(target: BACKEND, symbol = %symbol, from = %window_from, to = %window_to, err = ?error, "price history backfill: daily-close request failed");
@@ -191,9 +191,9 @@ impl PriceHistoryBackfillUseCase {
             };
             closes.extend(served);
         }
-        let (from, to) = (from.to_string(), to.to_string());
+        let (from, to) = (from_chrono(from), from_chrono(to));
         closes.retain(|close| close.date >= from && close.date <= to);
-        closes.sort_by(|left, right| left.date.cmp(&right.date));
+        closes.sort_by_key(|close| close.date);
         closes.dedup_by(|left, right| left.date == right.date);
         Ok(closes)
     }
