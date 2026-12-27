@@ -7,8 +7,6 @@
 
 #[path = "common/day.rs"]
 mod day;
-
-use chrono::Datelike;
 use day::day;
 use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
@@ -643,9 +641,9 @@ async fn pfl_050_the_newest_price_date_reads_the_profile_in_use() {
         let freshness = &freshness;
         async move { freshness.read().await.expect(label).newest_price_date }
     };
-    assert_eq!(read("default in use").await.as_deref(), Some("2025-06-01"));
+    assert_eq!(read("default in use").await, Some(day("2025-06-01")));
     ctx.profiles.choose(&parent).await.expect("chosen");
-    assert_eq!(read("parent in use").await.as_deref(), Some("2025-03-01"));
+    assert_eq!(read("parent in use").await, Some(day("2025-03-01")));
 }
 
 // PFL-034 / PFL-032A — creating, renaming, choosing and removing a profile are signalled by
@@ -724,16 +722,11 @@ async fn pfl_055_every_profile_has_its_own_figures() {
 #[tokio::test]
 async fn pfl_055_a_profile_started_this_year_has_a_year_to_date_percentage() {
     let ctx = ctx().await;
-    let today = chrono::Local::now().date_naive();
-    let start = today.with_ordinal(1).expect("first of the year");
+    let today = jiff::ZonedDateTime::now().date();
+    let start = today.first_of_year();
     let id = account(&ctx, "PEA").await;
     ctx.cash
-        .record_deposit(
-            &id,
-            EntryDate::on_the_day(day(&start.format("%Y-%m-%d").to_string())),
-            micro(1_000),
-            None,
-        )
+        .record_deposit(&id, EntryDate::on_the_day(start), micro(1_000), None)
         .await
         .expect("deposit");
     let overview = ProfileOverviewUseCase::new(

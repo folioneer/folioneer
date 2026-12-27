@@ -40,7 +40,7 @@ impl FeeGenerationOrchestrator {
     }
 
     async fn apply_due_within_reach(&self) -> Result<(), FeeGenerationError> {
-        let today = crate::core::civil_today();
+        let today = crate::core::today();
         let schedules = self.fee_schedules.active().await?;
         // FEE-078 / ACC-062 — schedules of archived accounts, and of accounts with
         // management fees disabled, are paused: skipped without advancing the cursor, so re-enabling

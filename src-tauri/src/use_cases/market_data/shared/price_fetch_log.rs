@@ -3,17 +3,23 @@
 
 use anyhow::Context;
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
+use jiff::civil::DateTime;
 
 /// Injectable source of the local wall-clock "now" so tests can fix the recorded moment.
-pub type FetchMomentClock = std::sync::Arc<dyn Fn() -> NaiveDateTime + Send + Sync>;
+pub type FetchMomentClock = std::sync::Arc<dyn Fn() -> DateTime + Send + Sync>;
+
+/// A local wall-clock moment as the fetch log and the scheduled runs write it:
+/// `YYYY-MM-DDTHH:MM:SS`.
+pub(crate) fn moment_text(moment: DateTime) -> String {
+    moment.strftime("%Y-%m-%dT%H:%M:%S").to_string()
+}
 
 /// Remembers when this installation last completed a price fetch (MKT-201).
 #[async_trait]
 pub trait PriceFetchLogRepository: Send + Sync {
     /// Records `completed_at`, a local wall-clock moment, as the moment a fetch completed.
     /// An earlier moment never replaces a later one.
-    async fn record_completed(&self, completed_at: NaiveDateTime) -> anyhow::Result<()>;
+    async fn record_completed(&self, completed_at: DateTime) -> anyhow::Result<()>;
     /// The moment the last fetch completed (`YYYY-MM-DDTHH:MM:SS`), if any ever did.
     async fn last_completed_at(&self) -> anyhow::Result<Option<String>>;
 }
@@ -32,9 +38,9 @@ impl SqlitePriceFetchLogRepository {
 
 #[async_trait]
 impl PriceFetchLogRepository for SqlitePriceFetchLogRepository {
-    async fn record_completed(&self, completed_at: NaiveDateTime) -> anyhow::Result<()> {
+    async fn record_completed(&self, completed_at: DateTime) -> anyhow::Result<()> {
         // The format scheduled runs use, so the moments the migration seeds compare as text.
-        let completed_at = completed_at.format("%Y-%m-%dT%H:%M:%S").to_string();
+        let completed_at = moment_text(completed_at);
         sqlx::query!(
             "INSERT INTO price_fetch_log (id, last_completed_at) VALUES (1, ?)
              ON CONFLICT (id) DO UPDATE
@@ -60,10 +66,8 @@ impl PriceFetchLogRepository for SqlitePriceFetchLogRepository {
 mod tests {
     use super::*;
 
-    fn moment(month: u32, day: u32, hour: u32, minute: u32, second: u32) -> NaiveDateTime {
-        chrono::NaiveDate::from_ymd_opt(2026, month, day)
-            .and_then(|date| date.and_hms_opt(hour, minute, second))
-            .expect("valid moment")
+    fn moment(month: i8, day: i8, hour: i8, minute: i8, second: i8) -> DateTime {
+        jiff::civil::date(2026, month, day).at(hour, minute, second, 0)
     }
 
     async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {

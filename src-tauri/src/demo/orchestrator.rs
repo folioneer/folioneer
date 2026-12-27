@@ -10,6 +10,7 @@ use specta::Type;
 use crate::context::currency::{CurrencyService, DEFAULT_PORTFOLIO_COUNTRY};
 use crate::core::logger::BACKEND;
 use crate::core::{Database, Event, SideEffectEventBus};
+use crate::shared::domain::iso_date::iso_text;
 
 use super::dataset::{demo_date, Demo};
 use super::error::DemoError;
@@ -109,7 +110,7 @@ impl DemoPortfolio {
             available: self.offered(None).await.is_some(),
             welcome_available: self.offered(Some(language)).await.is_some(),
             open: self.switch.is_open(),
-            date: demo_date().format("%Y-%m-%d").to_string(),
+            date: iso_text(demo_date()),
         }
     }
 

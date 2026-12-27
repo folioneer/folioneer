@@ -84,7 +84,7 @@ fn window(transactions: &[Transaction], start: (&str, i64), end: (&str, i64)) ->
         "EUR",
         start.1,
         end.1,
-        day(start.0).succ_opt().expect("day"),
+        day(start.0).tomorrow().expect("day"),
         day(end.0),
     )
 }

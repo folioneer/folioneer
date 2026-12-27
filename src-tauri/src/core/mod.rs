@@ -42,7 +42,8 @@ pub mod log_lines;
 
 /// The date taken as today (DEM-017).
 pub mod today;
-pub use today::{civil_today, today};
+pub use today::today;
+pub(crate) use today::{this_computers_day, this_computers_moment};
 
 /// Specta type serialization documentation.
 pub mod specta_types;

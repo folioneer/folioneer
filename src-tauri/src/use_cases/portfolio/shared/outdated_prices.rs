@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 
-use chrono::NaiveDate;
 use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
@@ -12,7 +11,6 @@ use super::account_summaries::SummaryReader;
 use crate::context::account::{Account, AccountError};
 use crate::context::asset::is_price_outdated;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::domain::name::order_of;
 use crate::shared::domain::quantity::worth;
 use crate::use_cases::shared::usable_rate::UsableRates;
@@ -60,7 +58,7 @@ impl SummaryReader {
         &self,
         usable_rates: &UsableRates<'_>,
         account: &Account,
-        today: NaiveDate,
+        today: Date,
     ) -> Result<Vec<OutdatedHoldingPrice>, AccountError> {
         let holdings = self
             .account_service
@@ -89,14 +87,14 @@ impl SummaryReader {
                 }
             };
             let price_date = latest.date;
-            if !is_price_outdated(&asset.kind, &asset.class, price_date, from_chrono(today)) {
+            if !is_price_outdated(&asset.kind, &asset.class, price_date, today) {
                 continue;
             }
             let rate = match rates.get(&asset.currency) {
                 Some(rate) => *rate,
                 None => {
                     let rate = usable_rates
-                        .rate_to_account(account, &asset.currency, from_chrono(today))
+                        .rate_to_account(account, &asset.currency, today)
                         .await?
                         .map(|rate| rate.rate_micros);
                     rates.insert(asset.currency.clone(), rate);

@@ -1,7 +1,7 @@
 use super::*;
 
-fn date(iso: &str) -> NaiveDate {
-    NaiveDate::parse_from_str(iso, "%Y-%m-%d").expect("valid ISO date")
+fn date(iso: &str) -> Date {
+    crate::shared::domain::iso_date::day(iso)
 }
 
 // MKT-193 — a period shorter than a year is one window.

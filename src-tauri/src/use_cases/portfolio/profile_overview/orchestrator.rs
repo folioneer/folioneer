@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use chrono::Datelike;
 use serde::Serialize;
 use specta::Type;
 
@@ -75,7 +74,7 @@ impl ProfileOverviewUseCase {
     /// PFL-055 — every profile with its own figures; nothing is summed across them.
     pub async fn read(&self) -> Result<ProfileOverview, ProfileOverviewError> {
         let list = self.profiles.list().await?;
-        let year = crate::core::today().year();
+        let year = i32::from(crate::core::today().year());
         let mut rows = Vec::with_capacity(list.profiles.len());
         let mut currency = String::new();
         for summary in list.profiles {

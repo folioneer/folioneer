@@ -1,7 +1,5 @@
 //! The German demo: a Depot with an ETF savings plan, and a cash account that earns interest.
 
-use chrono::Datelike;
-
 use super::*;
 
 const WORLD: DemoAsset = asset("Welt Aktien ETF", "WLTA", AssetClass::ETF, 71.4, 98.6);
@@ -55,7 +53,7 @@ pub(super) async fn record(services: Recorders<'_>) -> anyhow::Result<()> {
             book.deposit(&savings, month, 2_000.0).await?;
             balance += 2_000.0;
         }
-        if month.month().is_multiple_of(3) {
+        if month.month() % 3 == 0 {
             // 2 % a year, paid by quarter.
             let interest = (balance * 0.5).round() / 100.0;
             book.cash_interest(&savings, month, interest).await?;

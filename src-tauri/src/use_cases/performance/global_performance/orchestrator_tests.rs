@@ -17,7 +17,6 @@ use crate::shared::domain::quantity::from_surface;
 use crate::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use crate::use_cases::shared::global_performance::reference_rate_dates;
 use crate::use_cases::shared::performance::PerformancePeriod;
-use crate::use_cases::shared::valuation::parse_date;
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
@@ -831,7 +830,7 @@ fn reference_rate_dates_narrow_to_flow_relevant_types_per_scope() {
         tx(TransactionType::FreeShares, "2024-07-01"),
         tx(TransactionType::Interest, "2024-08-01"),
     ];
-    let date = |raw: &str| parse_date(raw).unwrap();
+    let date = crate::shared::domain::iso_date::day;
 
     let unscoped = reference_rate_dates(&transactions, None);
     assert!(unscoped.contains(&date("2024-01-01")), "deposit converts");

@@ -13,6 +13,7 @@ use crate::core::{
     Candidate, CandidateRefused, CopyOrigin, KeptFile, PortfolioStore, PortfolioSummary,
     ReplaceRefused, SideEffectEventBus,
 };
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::infrastructure::chosen_folder::write_file;
 use crate::use_cases::shared::agents_connected::AgentsConnected;
 
@@ -145,7 +146,7 @@ impl BackupUseCase {
             tracing::error!(target: BACKEND, err = ?e, "backup: the portfolio could not be read whole");
             BackupError::WriteFailed
         })?;
-        let today = chrono::Local::now().format("%Y-%m-%d");
+        let today = iso_text(crate::core::this_computers_day());
         let stem = format!("folioneer-backup-v{}-{today}", self.store.version());
         let written_to = write_file(folder, &stem, EXTENSION, &backup)
             .await

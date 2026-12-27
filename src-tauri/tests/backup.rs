@@ -753,7 +753,7 @@ async fn bak_s14_two_backups_on_the_same_day() {
     marc.deposit(&account, "2026-03-02").await;
     marc.backup.save(key.path()).await.expect("saved");
 
-    let today = chrono::Local::now().format("%Y-%m-%d");
+    let today = jiff::ZonedDateTime::now().date();
     let first = format!("folioneer-backup-v{VERSION}-{today}.folioneer");
     let second = format!("folioneer-backup-v{VERSION}-{today} (2).folioneer");
     assert_eq!(names_in(key.path()), [second.clone(), first.clone()]);

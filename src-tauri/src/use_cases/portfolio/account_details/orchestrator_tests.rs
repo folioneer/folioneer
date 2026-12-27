@@ -13,9 +13,9 @@ use crate::context::asset::{
     SYSTEM_CATEGORY_ID,
 };
 use crate::core::cash::{is_cash_asset, system_cash_asset_id};
-use crate::shared::domain::iso_date::{day, from_chrono, to_chrono};
+use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn setup(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<AssetService>) {
@@ -1195,15 +1195,14 @@ async fn mkt_231_a_holding_lists_its_unrecorded_splits_in_the_live_view_only() {
         )
         .await
         .unwrap();
-    let today = chrono::Local::now().date_naive();
-    let split_date = today.format("%Y-%m-%d").to_string();
+    let today = jiff::ZonedDateTime::now().date();
     asset_svc
         .record_reported_splits(
             &asset_id,
             day("2000-01-01"),
             &[
                 crate::context::asset::DatedSplitFactor {
-                    date: from_chrono(today),
+                    date: today,
                     new: 2,
                     old: 1,
                 },
@@ -1228,17 +1227,14 @@ async fn mkt_231_a_holding_lists_its_unrecorded_splits_in_the_live_view_only() {
     assert_eq!(
         holding.unrecorded_splits,
         vec![UnrecordedSplit {
-            date: split_date,
+            date: today,
             new: 2,
             old: 1
         }],
         "today's split is unrecorded, a split dated after today not yet"
     );
     let past = uc
-        .get_account_details(
-            &account.id,
-            Some(day(&today.format("%Y-%m-%d").to_string())),
-        )
+        .get_account_details(&account.id, Some(today))
         .await
         .unwrap();
     assert!(past.holdings.iter().all(|h| h.unrecorded_splits.is_empty()));
@@ -1251,10 +1247,7 @@ async fn mkt_206_each_holding_says_whether_its_price_is_outdated_and_the_account
     let pool = make_pool().await;
     let (account_svc, asset_svc) = setup(&pool).await;
     let account = make_eur_account(&account_svc).await;
-    let today = chrono::Local::now()
-        .date_naive()
-        .format("%Y-%m-%d")
-        .to_string();
+    let today = jiff::ZonedDateTime::now().date().to_string();
     held_crypto_priced_on(&pool, &asset_svc, &account.id, "OLD", "2026-01-02").await;
     held_crypto_priced_on(&pool, &asset_svc, &account.id, "NEW", &today).await;
     held_asset(
@@ -1791,12 +1784,12 @@ async fn acd_058_capital_brought_in_counts_opening_balances_at_their_cost() {
     let account = make_eur_account(&account_svc).await;
     let stock = make_stock(&asset_svc, "Opened EUR Stock", "EUR").await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     account_svc
         .open_holding(
             &account.id,
             stock.clone(),
-            entered(&iso(today - chrono::Duration::days(30))),
+            entered(&iso(today - jiff::Span::new().days(30))),
             from_surface(100_000_000),
             50_000_000_000,
             1_000_000,
@@ -1806,7 +1799,7 @@ async fn acd_058_capital_brought_in_counts_opening_balances_at_their_cost() {
     account_svc
         .record_deposit(
             &account.id,
-            entered(&iso(today - chrono::Duration::days(20))),
+            entered(&iso(today - jiff::Span::new().days(20))),
             500_000_000,
             None,
         )
@@ -1821,7 +1814,7 @@ async fn acd_058_capital_brought_in_counts_opening_balances_at_their_cost() {
     let before_the_deposit = uc
         .get_account_details(
             &account.id,
-            Some(day(&iso(today - chrono::Duration::days(25)))),
+            Some(day(&iso(today - jiff::Span::new().days(25)))),
         )
         .await
         .unwrap();
@@ -1848,11 +1841,11 @@ async fn trf_076_the_capital_brought_in_counts_a_cash_transfer() {
         .await
         .unwrap();
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     account_svc
         .record_deposit(
             &sending.id,
-            entered(&iso(today - chrono::Duration::days(30))),
+            entered(&iso(today - jiff::Span::new().days(30))),
             1_000_000_000,
             None,
         )
@@ -1863,7 +1856,7 @@ async fn trf_076_the_capital_brought_in_counts_a_cash_transfer() {
             &sending.id,
             &receiving.id,
             CashTransferFigures {
-                date: entered(&iso(today - chrono::Duration::days(10))),
+                date: entered(&iso(today - jiff::Span::new().days(10))),
                 amount: 300_000_000,
                 exchange_rate: 1_000_000,
                 note: None,
@@ -1890,7 +1883,7 @@ async fn trf_076_the_capital_brought_in_counts_a_cash_transfer() {
     let before_the_transfer = uc
         .get_account_details(
             &sending.id,
-            Some(day(&iso(today - chrono::Duration::days(20)))),
+            Some(day(&iso(today - jiff::Span::new().days(20)))),
         )
         .await
         .unwrap();
@@ -1916,12 +1909,12 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
         .unwrap();
     let stock = make_stock(&asset_svc, "Moved EUR Stock", "EUR").await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     account_svc
         .open_holding(
             &sending.id,
             stock.clone(),
-            entered(&iso(today - chrono::Duration::days(30))),
+            entered(&iso(today - jiff::Span::new().days(30))),
             from_surface(10_000_000),
             1_000_000_000,
             1_000_000,
@@ -1933,7 +1926,7 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
             &sending.id,
             &receiving.id,
             stock.clone(),
-            entered(&iso(today - chrono::Duration::days(10))),
+            entered(&iso(today - jiff::Span::new().days(10))),
             from_surface(4_000_000),
             from_surface(4_000_000),
             1_000_000,
@@ -1951,7 +1944,7 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
     let before_the_transfer = uc
         .get_account_details(
             &sending.id,
-            Some(day(&iso(today - chrono::Duration::days(20)))),
+            Some(day(&iso(today - jiff::Span::new().days(20)))),
         )
         .await
         .unwrap();
@@ -1959,7 +1952,7 @@ async fn acd_058_capital_brought_in_counts_a_transfer_at_its_cost() {
     let received_as_of = uc
         .get_account_details(
             &receiving.id,
-            Some(day(&iso(today - chrono::Duration::days(5)))),
+            Some(day(&iso(today - jiff::Span::new().days(5)))),
         )
         .await
         .unwrap();
@@ -3671,7 +3664,7 @@ async fn as_of_counts_what_is_dated_on_the_day_itself() {
         .collect();
     assert_eq!(cash, vec!["755"]);
 
-    let today = chrono::Local::now().date_naive().to_string();
+    let today = jiff::ZonedDateTime::now().date().to_string();
     assert!(uc
         .get_account_details(&account.id, Some(day(&today)))
         .await
@@ -4325,8 +4318,8 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
 
 // ── ACD-054–057 — windowed position performance ──────────────────────────
 
-fn iso(date: NaiveDate) -> String {
-    date.format("%Y-%m-%d").to_string()
+fn iso(date: Date) -> String {
+    date.to_string()
 }
 
 async fn make_eur_account(account_svc: &AccountService) -> Account {
@@ -4410,27 +4403,23 @@ async fn period_performance_purchase_before_window_is_pure_price_return() {
     let account = make_eur_account(&account_svc).await;
     let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     deposit_and_buy(
         &account_svc,
         &account.id,
         &stock,
-        &iso(today - chrono::Duration::days(500)),
+        &iso(today - jiff::Span::new().days(500)),
         1_000_000,
         100_000_000,
     )
     .await;
     // 100.00 carries forward into the 1y window start; 110.00 is today's value.
     asset_svc
-        .record_asset_price(
-            &stock,
-            from_chrono(today - chrono::Duration::days(400)),
-            100.0,
-        )
+        .record_asset_price(&stock, today - jiff::Span::new().days(400), 100.0)
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, from_chrono(today), 110.0)
+        .record_asset_price(&stock, today, 110.0)
         .await
         .unwrap();
 
@@ -4456,18 +4445,18 @@ async fn acd_057_a_window_opening_before_the_position_was_held_has_no_figure() {
     let account = make_eur_account(&account_svc).await;
     let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     deposit_and_buy(
         &account_svc,
         &account.id,
         &stock,
-        &iso(today - chrono::Duration::days(9)),
+        &iso(today - jiff::Span::new().days(9)),
         1_000_000,
         100_000_000,
     )
     .await;
     asset_svc
-        .record_asset_price(&stock, from_chrono(today), 1.0)
+        .record_asset_price(&stock, today, 1.0)
         .await
         .unwrap();
 
@@ -4497,35 +4486,29 @@ async fn period_performance_sell_inside_window_reduces_denominator() {
     let account = make_eur_account(&account_svc).await;
     let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     deposit_and_buy(
         &account_svc,
         &account.id,
         &stock,
-        &iso(today - chrono::Duration::days(500)),
+        &iso(today - jiff::Span::new().days(500)),
         2_000_000,
         100_000_000,
     )
     .await;
     asset_svc
-        .record_asset_price(
-            &stock,
-            from_chrono(today - chrono::Duration::days(400)),
-            100.0,
-        )
+        .record_asset_price(&stock, today - jiff::Span::new().days(400), 100.0)
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, from_chrono(today), 110.0)
+        .record_asset_price(&stock, today, 110.0)
         .await
         .unwrap();
     // Sell 1 unit @ 110.00 on the first flow day → full-weight −110.00 flow.
-    let first_flow_day = to_chrono(
-        PeriodWindowStarts::ending_at(from_chrono(today))
-            .one_year
-            .tomorrow()
-            .unwrap(),
-    );
+    let first_flow_day = PeriodWindowStarts::ending_at(today)
+        .one_year
+        .tomorrow()
+        .unwrap();
     account_svc
         .sell_holding(
             &account.id,
@@ -4563,27 +4546,23 @@ async fn period_performance_dividend_adds_to_gain() {
     let account = make_eur_account(&account_svc).await;
     let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     deposit_and_buy(
         &account_svc,
         &account.id,
         &stock,
-        &iso(today - chrono::Duration::days(500)),
+        &iso(today - jiff::Span::new().days(500)),
         1_000_000,
         100_000_000,
     )
     .await;
     // Flat price across the window → the dividend is the only gain.
     asset_svc
-        .record_asset_price(
-            &stock,
-            from_chrono(today - chrono::Duration::days(400)),
-            100.0,
-        )
+        .record_asset_price(&stock, today - jiff::Span::new().days(400), 100.0)
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, from_chrono(today), 100.0)
+        .record_asset_price(&stock, today, 100.0)
         .await
         .unwrap();
     account_svc
@@ -4591,7 +4570,7 @@ async fn period_performance_dividend_adds_to_gain() {
             &account.id,
             stock.clone(),
             PaymentTerms::new(
-                entered(&iso(today - chrono::Duration::days(30))),
+                entered(&iso(today - jiff::Span::new().days(30))),
                 5_000_000,
                 PaidIn::new("EUR", 1_000_000),
                 None,
@@ -4622,19 +4601,19 @@ async fn period_performance_none_when_no_price_at_window_start() {
     let account = make_eur_account(&account_svc).await;
     let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     deposit_and_buy(
         &account_svc,
         &account.id,
         &stock,
-        &iso(today - chrono::Duration::days(500)),
+        &iso(today - jiff::Span::new().days(500)),
         1_000_000,
         100_000_000,
     )
     .await;
     // The only recorded price is today's — nothing carries into the window start.
     asset_svc
-        .record_asset_price(&stock, from_chrono(today), 110.0)
+        .record_asset_price(&stock, today, 110.0)
         .await
         .unwrap();
 
@@ -4660,26 +4639,22 @@ async fn period_performance_none_when_no_fx_rate_at_window_start() {
     let account = make_eur_account(&account_svc).await;
     let stock = make_stock(&asset_svc, "Windowed US Stock", "USD").await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     deposit_and_buy(
         &account_svc,
         &account.id,
         &stock,
-        &iso(today - chrono::Duration::days(500)),
+        &iso(today - jiff::Span::new().days(500)),
         1_000_000,
         100_000_000,
     )
     .await;
     asset_svc
-        .record_asset_price(
-            &stock,
-            from_chrono(today - chrono::Duration::days(400)),
-            100.0,
-        )
+        .record_asset_price(&stock, today - jiff::Span::new().days(400), 100.0)
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, from_chrono(today), 110.0)
+        .record_asset_price(&stock, today, 110.0)
         .await
         .unwrap();
 
@@ -4703,11 +4678,11 @@ async fn period_performance_cash_row_is_all_none() {
     let (account_svc, asset_svc) = setup(&pool).await;
     let account = make_eur_account(&account_svc).await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     account_svc
         .record_deposit(
             &account.id,
-            entered(&iso(today - chrono::Duration::days(500))),
+            entered(&iso(today - jiff::Span::new().days(500))),
             100_000_000,
             None,
         )
@@ -4738,9 +4713,9 @@ async fn period_performance_ytd_baseline_is_prior_december_31() {
     let account = make_eur_account(&account_svc).await;
     let stock = make_stock(&asset_svc, "Windowed EUR Stock", "EUR").await;
     asset_svc.seed_cash_asset("EUR").await.unwrap();
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     let prior_year = today.year() - 1;
-    let prior_october_first = NaiveDate::from_ymd_opt(prior_year, 10, 1).expect("valid date");
+    let prior_october_first = jiff::civil::date(prior_year, 10, 1);
     deposit_and_buy(
         &account_svc,
         &account.id,
@@ -4753,19 +4728,11 @@ async fn period_performance_ytd_baseline_is_prior_december_31() {
     // Baseline price on the prior 31 December; a 1 January observation is the
     // latest price and would be a wrong baseline pick.
     asset_svc
-        .record_asset_price(
-            &stock,
-            from_chrono(NaiveDate::from_ymd_opt(prior_year, 12, 31).expect("valid date")),
-            100.0,
-        )
+        .record_asset_price(&stock, jiff::civil::date(prior_year, 12, 31), 100.0)
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(
-            &stock,
-            from_chrono(NaiveDate::from_ymd_opt(today.year(), 1, 1).expect("valid date")),
-            105.0,
-        )
+        .record_asset_price(&stock, jiff::civil::date(today.year(), 1, 1), 105.0)
         .await
         .unwrap();
 

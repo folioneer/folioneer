@@ -30,9 +30,7 @@ impl AccountDetailsUseCase {
         let marks = self.marks_of(account_id).await?;
         let raw = self.reported_unrecorded(account_id, asset_id).await?;
         let (unrecorded, _) = sort_by_marks(asset_id, raw, &marks);
-        let is_unrecorded = unrecorded
-            .iter()
-            .any(|split| split.date.parse::<Date>().ok() == Some(mark.date()));
+        let is_unrecorded = unrecorded.iter().any(|split| split.date == mark.date());
         if !is_unrecorded {
             return Err(AccountError::SplitNotUnrecorded);
         }
@@ -129,12 +127,8 @@ pub(super) fn sort_by_marks(
     raw: Vec<UnrecordedSplit>,
     marks: &Marks,
 ) -> (Vec<UnrecordedSplit>, Vec<UnrecordedSplit>) {
-    raw.into_iter().partition(|split| {
-        !split
-            .date
-            .parse::<Date>()
-            .is_ok_and(|date| marks.contains(&(asset_id.to_string(), date)))
-    })
+    raw.into_iter()
+        .partition(|split| !marks.contains(&(asset_id.to_string(), split.date)))
 }
 
 #[cfg(test)]

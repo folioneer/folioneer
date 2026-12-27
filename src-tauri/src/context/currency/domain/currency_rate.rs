@@ -1,5 +1,5 @@
 use crate::context::currency::error::CurrencyError;
-use crate::shared::domain::iso_date::{parse_iso_date, to_chrono};
+use crate::shared::domain::iso_date::parse_iso_date;
 use anyhow::Result;
 use async_trait::async_trait;
 use jiff::civil::Date;
@@ -46,8 +46,8 @@ impl CurrencyRate {
         if rate_micros > crate::shared::domain::amount::LARGEST_AMOUNT {
             return Err(CurrencyError::RateOutOfRange);
         }
-        let today = chrono::Local::now().date_naive();
-        if to_chrono(date) > today {
+        let today = jiff::ZonedDateTime::now().date();
+        if date > today {
             return Err(CurrencyError::DateInFuture);
         }
         validate_iso4217(&from_currency)?;

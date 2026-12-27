@@ -5,14 +5,14 @@
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 use super::services::DemoServices;
 
 /// The open demo: its services, its date, and the folder its database lives in.
 pub struct OpenDemo {
     /// The demo's date, at which every read of it is made (DEM-017).
-    pub date: NaiveDate,
+    pub date: Date,
     /// The demo's reads (DEM-016).
     pub services: DemoServices,
     /// The folder its database was made in, removed with it.

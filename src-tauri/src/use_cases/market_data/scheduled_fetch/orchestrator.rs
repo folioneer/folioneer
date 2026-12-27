@@ -7,11 +7,13 @@ use crate::context::account::AccountService;
 use crate::context::asset::{AssetServiceContract, PriceProvider};
 use crate::context::currency::CurrencyService;
 use crate::context::profile::across_profiles;
-use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::infrastructure::scheduler::DailyFetchScheduler;
 use crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailureRepository;
-use crate::use_cases::market_data::shared::price_fetch_log::PriceFetchLogRepository;
-use chrono::{NaiveDate, NaiveDateTime};
+use crate::use_cases::market_data::shared::price_fetch_log::{
+    moment_text, PriceFetchLogRepository,
+};
+use jiff::civil::{Date, DateTime, Time};
+use jiff::ToSpan;
 use std::sync::Arc;
 
 use super::error::ScheduledFetchError;
@@ -29,7 +31,7 @@ pub use price_sweep::MAX_RETRY_ATTEMPTS;
 /// deterministically (mirrors `use_cases::market_data::asset_price_fetch::dispatcher::Clock`,
 /// extended to a full timestamp — SPF-021's guard needs to know whether
 /// *today's* trigger time has already passed, not just the calendar date).
-pub type Clock = Arc<dyn Fn() -> NaiveDateTime + Send + Sync>;
+pub type Clock = Arc<dyn Fn() -> DateTime + Send + Sync>;
 
 /// Maximum number of days the daily-close / rate backfill looks back (SPF-031/036).
 pub const BACKFILL_CAP_DAYS: i64 = 30;
@@ -197,7 +199,7 @@ impl ScheduledFetchOrchestrator {
             })?;
         let now = (self.clock)();
         let trigger_date = latest_pending_trigger(now, &configuration.trigger_time);
-        let executed_at = now.format("%Y-%m-%dT%H:%M:%S").to_string();
+        let executed_at = moment_text(now);
 
         let last_success = self.repository.last_successful_run().await.map_err(|error| {
             tracing::error!(target: crate::core::logger::BACKEND, err = ?error, "scheduled run: last-successful-run read failed");
@@ -208,11 +210,11 @@ impl ScheduledFetchOrchestrator {
         // a successful run already settled this trigger day.
         if last_success
             .as_ref()
-            .is_some_and(|run| run.trigger_date >= trigger_date.to_string())
+            .is_some_and(|run| run.trigger_date >= trigger_date)
         {
             let run = ScheduledFetchRun::new(
                 executed_at,
-                trigger_date.to_string(),
+                trigger_date,
                 ScheduledFetchOutcome::SkippedAlreadyRun,
                 0,
                 0,
@@ -221,9 +223,7 @@ impl ScheduledFetchOrchestrator {
             return Ok(run);
         }
 
-        let last_success_date = last_success
-            .as_ref()
-            .and_then(|run| run.trigger_date.parse::<NaiveDate>().ok());
+        let last_success_date = last_success.as_ref().map(|run| run.trigger_date);
         let (from, to) = backfill_window(last_success_date, trigger_date);
 
         // SPF-040 — scope: active holdings across all accounts, minus cash /
@@ -237,7 +237,7 @@ impl ScheduledFetchOrchestrator {
                 self.refresh_rates(Vec::new(), from, to).await;
                 let run = ScheduledFetchRun::new(
                     executed_at,
-                    trigger_date.to_string(),
+                    trigger_date,
                     ScheduledFetchOutcome::Failed,
                     0,
                     0,
@@ -251,7 +251,7 @@ impl ScheduledFetchOrchestrator {
             // SPF-042 — an empty scope is a quiet success.
             ScheduledFetchRun::new(
                 executed_at,
-                trigger_date.to_string(),
+                trigger_date,
                 ScheduledFetchOutcome::Succeeded,
                 0,
                 0,
@@ -261,7 +261,7 @@ impl ScheduledFetchOrchestrator {
                 self.sweep_prices_with_retry(&scope, from, to).await;
             ScheduledFetchRun::new(
                 executed_at,
-                trigger_date.to_string(),
+                trigger_date,
                 outcome,
                 updated_count,
                 skipped_count,
@@ -290,12 +290,12 @@ impl ScheduledFetchOrchestrator {
     async fn refresh_rates(
         &self,
         pairs: Vec<crate::context::currency::CurrencyPair>,
-        from: NaiveDate,
-        to: NaiveDate,
+        from: Date,
+        to: Date,
     ) {
         if let Err(error) = self
             .currency_service
-            .refresh_all_rates_range(pairs, from_chrono(from), from_chrono(to))
+            .refresh_all_rates_range(pairs, from, to)
             .await
         {
             tracing::warn!(target: crate::core::logger::BACKEND, err = ?error, "scheduled run: FX range refresh failed (SPF-039 — price outcome unaffected)");
@@ -315,13 +315,12 @@ impl ScheduledFetchOrchestrator {
 /// configured trigger time has already passed at `now`, otherwise yesterday.
 /// A malformed stored trigger time (impossible after SPF-019 validation)
 /// falls back to treating the trigger as already passed.
-fn latest_pending_trigger(now: NaiveDateTime, trigger_time: &str) -> NaiveDate {
-    let trigger =
-        chrono::NaiveTime::parse_from_str(trigger_time, "%H:%M").unwrap_or(chrono::NaiveTime::MIN);
+fn latest_pending_trigger(now: DateTime, trigger_time: &str) -> Date {
+    let trigger = Time::strptime("%H:%M", trigger_time).unwrap_or(Time::MIN);
     if now.time() >= trigger {
         now.date()
     } else {
-        now.date() - chrono::Duration::days(1)
+        now.date().saturating_sub(1.day())
     }
 }
 
@@ -330,13 +329,10 @@ fn latest_pending_trigger(now: NaiveDateTime, trigger_time: &str) -> NaiveDate {
 /// still open at that trigger — a session dated the day before it, east of the market —
 /// has its close written now (SPF-033). Capped at [`BACKFILL_CAP_DAYS`] days back when
 /// `last_success` is absent or older than the cap.
-pub fn backfill_window(
-    last_success: Option<NaiveDate>,
-    today: NaiveDate,
-) -> (NaiveDate, NaiveDate) {
-    let capped_from = today - chrono::Duration::days(BACKFILL_CAP_DAYS);
+pub fn backfill_window(last_success: Option<Date>, today: Date) -> (Date, Date) {
+    let capped_from = today.saturating_sub(BACKFILL_CAP_DAYS.days());
     let from = match last_success {
-        Some(date) => (date - chrono::Duration::days(1)).max(capped_from),
+        Some(date) => date.saturating_sub(1.day()).max(capped_from),
         None => capped_from,
     };
     (from, today)

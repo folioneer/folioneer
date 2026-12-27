@@ -15,7 +15,7 @@ pub(super) struct ConvertedAccount {
     pub(super) transactions: Vec<Transaction>,
     pub(super) priced_assets: HashMap<String, PricedAsset>,
     pub(super) rate_map: RateMap,
-    pub(super) reference_rate_by_date: HashMap<NaiveDate, i64>,
+    pub(super) reference_rate_by_date: HashMap<Date, i64>,
     /// Lifetime Simple Dietz flows in reference-currency micros: the
     /// account-level external flows (PRF-030), or the position trade flows in
     /// asset scope (PRF-083), converted per GPF-030. Opening balances carry
@@ -33,7 +33,7 @@ impl ConvertedAccount {
     /// The account-currency → reference-currency rate as of `date`: identity
     /// for reference-currency accounts, the carry-forward resolution otherwise;
     /// `None` when no usable rate exists (FXR-034).
-    fn reference_rate(&self, date: NaiveDate) -> Option<i64> {
+    fn reference_rate(&self, date: Date) -> Option<i64> {
         if self.currency == self.reference_currency {
             Some(IDENTITY_RATE_MICROS)
         } else {
@@ -44,11 +44,7 @@ impl ConvertedAccount {
     /// GPF-020 — the account's own-currency end value at `period_end` (Global
     /// Value, or the scoped position value) converted at the period-end rate;
     /// 0 when no usable rate exists.
-    pub(super) fn end_value_reference(
-        &self,
-        asset_scope: Option<&str>,
-        period_end: NaiveDate,
-    ) -> i64 {
+    pub(super) fn end_value_reference(&self, asset_scope: Option<&str>, period_end: Date) -> i64 {
         let own_currency_value = match asset_scope {
             None => end_value_as_of(
                 &self.transactions,
@@ -84,15 +80,15 @@ impl ConvertedAccount {
     pub(super) fn bridge_reference(
         &self,
         asset_scope: Option<&str>,
-        period_start: NaiveDate,
-        period_end: NaiveDate,
+        period_start: Date,
+        period_end: Date,
     ) -> PeriodBridge {
         let mut cash_flow: i128 = 0;
         let mut asset_flow: i128 = 0;
         let mut dividends: i128 = 0;
 
         for transaction in &self.transactions {
-            let date = to_chrono(transaction.date);
+            let date = transaction.date;
             if date < period_start || date > period_end {
                 continue;
             }

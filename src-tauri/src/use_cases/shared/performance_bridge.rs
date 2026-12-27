@@ -3,11 +3,10 @@
 
 use std::collections::HashMap;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 use crate::context::account::{Transaction, TransactionType};
 use crate::core::cash::is_cash_asset;
-use crate::shared::domain::iso_date::to_chrono;
 use crate::use_cases::shared::valuation::{
     opening_balance_flow_value, share_exchange_flow_value, PricedAsset, RateMap,
 };
@@ -34,15 +33,15 @@ fn period_bridge(
     priced_assets: &HashMap<String, PricedAsset>,
     rate_map: &RateMap,
     account_currency: &str,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PeriodBridge {
     let mut cash_flow: i128 = 0;
     let mut asset_flow: i128 = 0;
     let mut dividends: i128 = 0;
 
     for transaction in transactions {
-        let date = to_chrono(transaction.date);
+        let date = transaction.date;
         if date < period_start || date > period_end {
             continue;
         }
@@ -124,8 +123,8 @@ pub(super) fn bridge_for_scope(
     priced_assets: &HashMap<String, PricedAsset>,
     rate_map: &RateMap,
     account_currency: &str,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
     asset_scope: Option<&str>,
 ) -> PeriodBridge {
     match asset_scope {
@@ -164,15 +163,15 @@ fn holding_period_bridge(
     priced_assets: &HashMap<String, PricedAsset>,
     rate_map: &RateMap,
     account_currency: &str,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PeriodBridge {
     let mut cash_flow: i128 = 0;
     let mut asset_flow: i128 = 0;
     let mut dividends: i128 = 0;
 
     for transaction in transactions {
-        let date = to_chrono(transaction.date);
+        let date = transaction.date;
         if date < period_start || date > period_end {
             continue;
         }

@@ -17,7 +17,7 @@ pub(crate) enum Transfers {
 
 /// One day with transactions of a position, all the accounts read together.
 struct PositionDay {
-    date: NaiveDate,
+    date: Date,
     /// The units held at the end of the day.
     quantity: i128,
     /// The units the day's inflows brought in; none on a day without an inflow (PRF-083).
@@ -117,7 +117,7 @@ impl<'a> PositionDays<'a> {
                 }
             }
             days.push(PositionDay {
-                date: to_chrono(date),
+                date,
                 quantity: held.values().sum(),
                 brought_in: (!brought_in.is_empty()).then(|| brought_in.values().sum()),
                 units_left: units_left || transferred < 0,
@@ -129,7 +129,7 @@ impl<'a> PositionDays<'a> {
 
     /// PRF-083C — what `quantity` units are worth on `date`, in the asset's currency: at the
     /// recorded price of the day (PRF-022), else at the latest trade's.
-    fn worth(&self, quantity: i128, date: NaiveDate, trade_price: Option<i64>) -> Reading {
+    fn worth(&self, quantity: i128, date: Date, trade_price: Option<i64>) -> Reading {
         if quantity <= 0 {
             return Some(0);
         }
@@ -146,8 +146,8 @@ impl<'a> PositionDays<'a> {
         &self,
         trades: &[DatedFlow],
         start_value: i64,
-        period_start: NaiveDate,
-        period_end: NaiveDate,
+        period_start: Date,
+        period_end: Date,
     ) -> Option<Invested> {
         let mut invested = start_value as i128;
         // A span of one day: the value at its start, else what came in and out that day
@@ -161,7 +161,7 @@ impl<'a> PositionDays<'a> {
             .iter()
             .filter(|day| day.date >= period_start && day.date <= period_end)
             .collect();
-        let start_reading = match (at_start, period_start.pred_opt()) {
+        let start_reading = match (at_start, period_start.yesterday().ok()) {
             (Some(day), Some(baseline)) => self.worth(day.quantity, baseline, day.trade_price),
             _ => Some(0),
         };
@@ -190,7 +190,7 @@ impl<'a> PositionDays<'a> {
             let net: i128 = flows().map(|flow| flow.amount as i128).sum();
             let reading = ends(day);
             if !dust {
-                let opened = (day.date - reached).num_days() as i128;
+                let opened = i128::from((day.date - reached).get_days());
                 total += invested * opened;
                 counted += opened;
                 invested += net;
@@ -207,7 +207,7 @@ impl<'a> PositionDays<'a> {
             reached = day.date;
         }
         if !dust {
-            let left = (period_end - reached).num_days() as i128;
+            let left = i128::from((period_end - reached).get_days());
             total += invested * left;
             counted += left;
         }

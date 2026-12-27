@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -22,6 +23,7 @@ use crate::context::currency::{CurrencyRate, CurrencyService};
 use crate::context::profile::across_profiles;
 use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::infrastructure::chosen_folder::{write_file, write_folder};
 
 /// EXP-010 — the export's form.
@@ -184,16 +186,13 @@ impl DataExportUseCase {
             return Err(DataExportError::FolderUnavailable);
         }
         let snapshot = across_profiles(self.read()).await?;
-        let today = chrono::Local::now()
-            .date_naive()
-            .format("%Y-%m-%d")
-            .to_string();
+        let today = crate::core::this_computers_day();
         let exported_at = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         let tables = tables(&snapshot);
-        let stem = format!("folioneer-export-{today}");
+        let stem = format!("folioneer-export-{}", iso_text(today));
         let written_to = match format {
             ExportFormat::Csv => {
-                let files = csv_files(&tables, &snapshot, &exported_at, &today)?;
+                let files = csv_files(&tables, &snapshot, &exported_at, today)?;
                 write_folder(folder, &stem, files).await
             }
             ExportFormat::Json => {
@@ -387,7 +386,7 @@ fn csv_files(
     tables: &[Table],
     snapshot: &Snapshot,
     exported_at: &str,
-    today: &str,
+    today: Date,
 ) -> Result<Vec<(String, Vec<u8>)>, DataExportError> {
     let mut files: Vec<(String, Vec<u8>)> = tables
         .iter()

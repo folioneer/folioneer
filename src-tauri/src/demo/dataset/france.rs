@@ -1,7 +1,5 @@
 //! The French demo: a PEA, a securities account and a life insurance contract.
 
-use chrono::Datelike;
-
 use super::*;
 
 const ATLAS: DemoAsset = asset("Atlas Industries", "ATLS", AssetClass::Stocks, 42.0, 51.3);
@@ -53,7 +51,7 @@ pub(super) async fn record(services: Recorders<'_>) -> anyhow::Result<()> {
     for month in monthly(day(2023, 4, 5)) {
         book.deposit(&pea, month, 400.0).await?;
         book.buy(&pea, &WORLD, month, 10.0).await?;
-        if month.month().is_multiple_of(3) {
+        if month.month() % 3 == 0 {
             book.buy(&pea, &EUROPE, month, 3.0).await?;
         }
     }

@@ -17,7 +17,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use chrono::{NaiveDate, NaiveDateTime};
 use folioneer_lib::context::asset::{DatedClose, DatedSplitFactor, PriceProvider, Quote};
 use folioneer_lib::context::currency::{CurrencyRateSource, EurSnapshot, RateHistoryProvider};
 use folioneer_lib::shared::infrastructure::scheduler::NoopScheduler;
@@ -31,6 +30,7 @@ use folioneer_lib::use_cases::market_data::shared::price_fetch_failures::{
 use folioneer_lib::use_cases::market_data::shared::price_fetch_log::{
     PriceFetchLogRepository, SqlitePriceFetchLogRepository,
 };
+use jiff::civil::DateTime;
 use portfolio::{Outside, Portfolio};
 
 const TODAY: &str = "2026-06-10";
@@ -151,9 +151,8 @@ struct Download {
     held: HashMap<&'static str, String>,
 }
 
-fn at(hour: u32) -> NaiveDateTime {
-    let today: NaiveDate = TODAY.parse().expect("date");
-    today.and_hms_opt(hour, 0, 0).expect("time")
+fn at(hour: i8) -> DateTime {
+    day(TODAY).at(hour, 0, 0, 0)
 }
 
 impl Download {
@@ -190,7 +189,7 @@ impl Download {
         }
     }
 
-    fn at(&self, now: NaiveDateTime) -> ScheduledFetchOrchestrator {
+    fn at(&self, now: DateTime) -> ScheduledFetchOrchestrator {
         let pool = &self.portfolio.pool;
         ScheduledFetchOrchestrator::new(
             Arc::clone(&self.portfolio.services.account_service),
@@ -222,10 +221,10 @@ impl Download {
     }
 
     /// A run that succeeded on `day`, at its trigger.
-    async fn succeeded_on(&self, day: &str) {
+    async fn succeeded_on(&self, on: &str) {
         let run = ScheduledFetchRun::new(
-            format!("{day}T22:15:00"),
-            day.to_string(),
+            format!("{on}T22:15:00"),
+            day(on),
             ScheduledFetchOutcome::Succeeded,
             3,
             0,
@@ -371,7 +370,7 @@ async fn spf_022_a_catch_up_settles_only_the_latest_pending_trigger() {
     download.succeeded_on("2026-06-05").await;
     let run = download.at(at(20)).run_scheduled_fetch().await;
     let run = run.expect("a run");
-    assert_eq!(run.trigger_date, "2026-06-09");
+    assert_eq!(run.trigger_date, day("2026-06-09"));
 }
 
 // #729 / SPF-033 — the day before's run may have found a session still open, dated that day

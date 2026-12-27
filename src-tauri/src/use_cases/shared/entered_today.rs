@@ -8,5 +8,5 @@ pub(crate) fn entered_today(text: &str) -> Result<EntryDate, AccountError> {
 
 /// A date read elsewhere — a recorded transaction's, a file's — entered on the core's day.
 pub(crate) fn kept_today(date: Date) -> EntryDate {
-    EntryDate::new(date, crate::core::civil_today())
+    EntryDate::new(date, crate::core::today())
 }

@@ -13,7 +13,6 @@ use day::day;
 
 use std::sync::{Arc, Mutex};
 
-use chrono::NaiveDate;
 use folioneer_lib::context::asset::{
     AssetPriceSource, AssetService, DatedClose, DatedSplitFactor, PriceHistoryBackfillOutcome,
     PriceProvider, Quote,
@@ -21,6 +20,7 @@ use folioneer_lib::context::asset::{
 use folioneer_lib::use_cases::market_data::price_history_backfill::{
     PriceHistoryBackfillError, PriceHistoryBackfillTask, PriceHistoryBackfillUseCase,
 };
+use jiff::civil::Date;
 use portfolio::Portfolio;
 
 /// Serves a fixed daily-close series. Every request whose window starts on or after
@@ -118,8 +118,8 @@ fn two_for_one(date: &str) -> DatedSplitFactor {
     }
 }
 
-fn date(iso: &str) -> NaiveDate {
-    NaiveDate::parse_from_str(iso, "%Y-%m-%d").expect("valid ISO date")
+fn date(iso: &str) -> Date {
+    day(iso)
 }
 
 struct Ctx {
@@ -354,14 +354,14 @@ async fn backfill_requests_a_long_period_in_consecutive_windows() {
     assert_eq!(windows.last().map(|w| w.1.as_str()), Some("2024-06-29"));
     for (from, to) in &windows {
         assert!(
-            (date(to) - date(from)).num_days() < 365,
+            (date(to) - date(from)).get_days() < 365,
             "window {from}..{to} is longer than 365 days"
         );
     }
     for pair in windows.windows(2) {
         assert_eq!(
             date(&pair[1].0),
-            date(&pair[0].1).succ_opt().expect("next day"),
+            date(&pair[0].1).tomorrow().expect("next day"),
             "windows must be consecutive"
         );
     }

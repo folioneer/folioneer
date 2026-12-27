@@ -8,7 +8,6 @@ use crate::context::account::{
 };
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
-use crate::shared::domain::iso_date::{from_chrono, iso_text, to_chrono};
 use crate::use_cases::shared::performance_periods::{build_monthly, build_yearly, keep_rows_until};
 use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::{
@@ -17,7 +16,7 @@ use crate::use_cases::shared::valuation::{
     load_rate_map, metric_for_span, metric_for_span_windowed, month_periods, position_held_as_of,
     position_transactions, year_periods, PerformanceMetric, PricedAsset, RateMap, PERCENT_SCALE,
 };
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 use std::collections::HashMap;
@@ -85,7 +84,8 @@ pub enum LifetimeUnavailable {
         /// Asset of the opening balance.
         asset_id: String,
         /// Its date (`YYYY-MM-DD`).
-        date: String,
+        #[specta(type = String)]
+        date: Date,
     },
     /// More was taken out than was ever put in: no invested capital to measure against.
     NoInvestedCapital,
@@ -135,7 +135,7 @@ pub(crate) async fn account_performance_series(
     // whatever the asset read.
     let ends_on = account
         .archived
-        .then(|| transactions.iter().map(|t| to_chrono(t.date)).max())
+        .then(|| transactions.iter().map(|t| t.date).max())
         .flatten();
     // PRF-080/081 — an asset scope narrows the whole computation to that one
     // asset's transactions; every downstream figure derives from this set.
@@ -146,7 +146,7 @@ pub(crate) async fn account_performance_series(
 
     // PRF-043 / PRF-081 — no transactions in scope means no data span and an
     // empty result.
-    let earliest_date = match transactions.iter().map(|t| to_chrono(t.date)).min() {
+    let earliest_date = match transactions.iter().map(|t| t.date).min() {
         Some(date) => date,
         None => {
             return Ok(AccountPerformanceResponse {
@@ -223,8 +223,8 @@ pub(crate) async fn account_performance_series(
 pub(crate) fn explain_lifetime(
     [yearly, monthly]: [&mut [PerformancePeriod]; 2],
     transactions: &[Transaction],
-    earliest_date: NaiveDate,
-    today: NaiveDate,
+    earliest_date: Date,
+    today: Date,
 ) -> Option<LifetimeUnavailable> {
     let zero_cost = transactions
         .iter()
@@ -234,7 +234,7 @@ pub(crate) fn explain_lifetime(
         })
         .min_by(|a, b| a.replay_order(b));
     let first_day_explained =
-        zero_cost.is_some_and(|transaction| transaction.date == from_chrono(earliest_date));
+        zero_cost.is_some_and(|transaction| transaction.date == earliest_date);
     let year_ends_that_day = year_periods(earliest_date, today)
         .first()
         .is_some_and(|period| period.period_end == earliest_date);
@@ -262,7 +262,7 @@ pub(crate) fn explain_lifetime(
         Some(transaction) => LifetimeUnavailable::ZeroCostOpeningBalance {
             account_id: transaction.account_id.clone(),
             asset_id: transaction.asset_id.clone(),
-            date: iso_text(transaction.date),
+            date: transaction.date,
         },
         None => LifetimeUnavailable::NoInvestedCapital,
     })
@@ -277,7 +277,7 @@ pub(super) fn end_value_for_scope(
     rate_map: &RateMap,
     account_currency: &str,
     method: CostBasisMethod,
-    period_end: NaiveDate,
+    period_end: Date,
     asset_scope: Option<&str>,
 ) -> i64 {
     match asset_scope {
@@ -316,8 +316,8 @@ pub(super) fn windowed_metric_for_scope(
     account_currency: &str,
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
     asset_scope: Option<&str>,
 ) -> Option<PerformanceMetric> {
     match asset_scope {
@@ -332,7 +332,7 @@ pub(super) fn windowed_metric_for_scope(
             period_end,
         )),
         Some(asset_id) => {
-            let baseline = period_start.pred_opt()?;
+            let baseline = period_start.yesterday().ok()?;
             if !position_held_as_of(transactions, asset_id, baseline) {
                 return None;
             }
@@ -359,8 +359,8 @@ fn lifetime_metric_for_scope(
     priced_assets: &HashMap<String, PricedAsset>,
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
     asset_scope: Option<&str>,
 ) -> PerformanceMetric {
     match asset_scope {
@@ -391,9 +391,9 @@ fn lifetime_metric_for_scope(
 /// freezes (its since-inception flows are deposits/withdrawals, not trades).
 pub(super) fn cumulative_metric_end(
     transactions: &[Transaction],
-    period_end: NaiveDate,
+    period_end: Date,
     asset_scope: Option<&str>,
-) -> NaiveDate {
+) -> Date {
     match asset_scope {
         None => period_end,
         Some(_) => holding_close_date_as_of(transactions, period_end).unwrap_or(period_end),
@@ -406,8 +406,8 @@ pub(super) fn since_inception_metric(
     transactions: &[Transaction],
     priced_assets: &HashMap<String, PricedAsset>,
     end_value: i64,
-    earliest_date: NaiveDate,
-    period_end: NaiveDate,
+    earliest_date: Date,
+    period_end: Date,
     asset_scope: Option<&str>,
 ) -> PerformanceMetric {
     lifetime_metric_for_scope(
@@ -435,8 +435,8 @@ pub(super) fn since_inception_metric(
 /// would overstate the return — so the cumulative is reported as-is.
 pub(crate) fn annualized_yield_metric(
     since_inception: &PerformanceMetric,
-    earliest_date: NaiveDate,
-    period_end: NaiveDate,
+    earliest_date: Date,
+    period_end: Date,
 ) -> Option<PerformanceMetric> {
     // Cumulative since-inception return as a fraction (micro-percent → ratio).
     let cumulative = since_inception.pct? as f64 / PERCENT_SCALE as f64;
@@ -444,7 +444,7 @@ pub(crate) fn annualized_yield_metric(
     if base <= 0.0 {
         return None;
     }
-    let years = (period_end - earliest_date).num_days() as f64 / DAYS_PER_YEAR;
+    let years = f64::from((period_end - earliest_date).get_days()) / DAYS_PER_YEAR;
     let cagr = if years >= 1.0 {
         base.powf(1.0 / years) - 1.0
     } else {

@@ -11,7 +11,6 @@ mod day;
 use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
 
-use chrono::{Duration, Local, NaiveDate};
 use day::day;
 use folioneer_lib::context::account::AccountError;
 use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
@@ -29,11 +28,17 @@ use folioneer_lib::use_cases::shared::performance::{
 };
 use folioneer_lib::use_cases::shared::valuation::PerformanceMetric;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
+use jiff::civil::Date;
 
 const EURO: i64 = 1_000_000;
 
+/// This computer's day.
+fn this_day() -> Date {
+    jiff::ZonedDateTime::now().date()
+}
+
 /// The today a read is made on.
-fn date(text: &str) -> NaiveDate {
+fn date(text: &str) -> Date {
     text.parse().expect("a date written YYYY-MM-DD")
 }
 
@@ -252,7 +257,7 @@ fn shown(metric: &Option<PerformanceMetric>) -> (i64, Option<i64>) {
 #[tokio::test]
 async fn acd_s1_a_line_reads_its_windows_on_what_was_invested() {
     let ctx = Ctx::new().await;
-    let on = |days_ago: i64| (Local::now().date_naive() - Duration::days(days_ago)).to_string();
+    let on = |days_ago: i64| (this_day() - jiff::Span::new().days(days_ago)).to_string();
     let broker = ctx.account("Broker", "2015-01-02", 10_000).await;
     ctx.buy(&broker, "2015-01-05", 20_000, 20_000).await;
     ctx.buy(&broker, &on(600), 3_000 * EURO, 3_000 * EURO).await;
@@ -272,13 +277,16 @@ async fn acd_s1_a_line_reads_its_windows_on_what_was_invested() {
 #[tokio::test]
 async fn acd_s3_a_window_longer_than_the_line_has_no_figure() {
     let ctx = Ctx::new().await;
-    let today = Local::now().date_naive();
-    let bought_on = (today - Duration::days(1_095)).to_string();
+    let today = this_day();
+    let bought_on = (today - jiff::Span::new().days(1_095)).to_string();
     let broker = ctx.account("Broker", &bought_on, 10_000).await;
     ctx.buy(&broker, &bought_on, 1_000 * EURO, 1_000 * EURO)
         .await;
-    ctx.priced(&(today - Duration::days(800)).to_string(), 1_100_000)
-        .await;
+    ctx.priced(
+        &(today - jiff::Span::new().days(800)).to_string(),
+        1_100_000,
+    )
+    .await;
     ctx.priced(&today.to_string(), 1_210_000).await;
 
     let ardent = ctx.line(&broker).await;

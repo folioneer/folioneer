@@ -58,7 +58,7 @@ impl<'a> ScopedPosition<'a> {
     }
 
     /// ACD-057, PRF-083 — whether an included account holds the asset at the end of `as_of`.
-    fn held_as_of(&self, as_of: NaiveDate) -> bool {
+    fn held_as_of(&self, as_of: Date) -> bool {
         self.accounts
             .iter()
             .any(|account| position_held_as_of(&account.transactions, self.asset_id, as_of))
@@ -66,7 +66,7 @@ impl<'a> ScopedPosition<'a> {
 
     /// PRF-085 — the end of the cumulative metrics: the date the last included account closed
     /// its position, or `period_end` while one of them holds the asset.
-    pub(super) fn cumulative_end(&self, period_end: NaiveDate) -> NaiveDate {
+    pub(super) fn cumulative_end(&self, period_end: Date) -> Date {
         if self.held_as_of(period_end) {
             return period_end;
         }
@@ -89,8 +89,8 @@ pub(super) fn aggregated_metric(
     scope: Option<&ScopedPosition>,
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PerformanceMetric {
     match scope {
         None => {
@@ -117,11 +117,11 @@ pub(super) fn windowed_aggregated_metric(
     scope: Option<&ScopedPosition>,
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> Option<PerformanceMetric> {
     if let Some(position) = scope {
-        let baseline = period_start.pred_opt()?;
+        let baseline = period_start.yesterday().ok()?;
         if !position.held_as_of(baseline) {
             return None;
         }

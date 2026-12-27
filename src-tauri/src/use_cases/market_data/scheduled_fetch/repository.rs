@@ -5,7 +5,10 @@
 //! bounded context — recorded in `docs/ddd-divergences.md` at implementation.
 
 use super::error::ScheduledFetchError;
+use crate::shared::domain::iso_date::{iso_text, stored_date};
+use anyhow::Context;
 use async_trait::async_trait;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::str::FromStr;
@@ -83,7 +86,8 @@ pub struct ScheduledFetchRun {
     pub executed_at: String,
     /// The calendar day this run settles — always the latest pending trigger
     /// at execution time (SPF-021, SPF-022).
-    pub trigger_date: String,
+    #[specta(type = String)]
+    pub trigger_date: Date,
     /// Whether the run succeeded, failed, or was guard-skipped.
     pub outcome: ScheduledFetchOutcome,
     /// Number of assets whose prices were written by this run (SPF-050).
@@ -97,7 +101,7 @@ impl ScheduledFetchRun {
     /// use-case-owned operational record — every field is orchestrator-derived.
     pub fn new(
         executed_at: String,
-        trigger_date: String,
+        trigger_date: Date,
         outcome: ScheduledFetchOutcome,
         updated_count: u32,
         skipped_count: u32,
@@ -114,7 +118,7 @@ impl ScheduledFetchRun {
     /// Restores a run from storage (B7 — no validation).
     pub fn restore(
         executed_at: String,
-        trigger_date: String,
+        trigger_date: Date,
         outcome: ScheduledFetchOutcome,
         updated_count: u32,
         skipped_count: u32,
@@ -176,8 +180,12 @@ struct ScheduledFetchRunRow {
     skipped_count: i64,
 }
 
-impl From<ScheduledFetchRunRow> for ScheduledFetchRun {
-    fn from(row: ScheduledFetchRunRow) -> Self {
+impl TryFrom<ScheduledFetchRunRow> for ScheduledFetchRun {
+    type Error = anyhow::Error;
+
+    fn try_from(row: ScheduledFetchRunRow) -> anyhow::Result<Self> {
+        let trigger_date = stored_date(&row.trigger_date)
+            .with_context(|| format!("unreadable trigger date {:?}", row.trigger_date))?;
         let outcome = ScheduledFetchOutcome::from_str(&row.outcome).unwrap_or_else(|_| {
             tracing::warn!(
                 target: crate::core::logger::BACKEND,
@@ -186,13 +194,13 @@ impl From<ScheduledFetchRunRow> for ScheduledFetchRun {
             );
             ScheduledFetchOutcome::Failed
         });
-        ScheduledFetchRun::restore(
+        Ok(ScheduledFetchRun::restore(
             row.executed_at,
-            row.trigger_date,
+            trigger_date,
             outcome,
             row.updated_count as u32,
             row.skipped_count as u32,
-        )
+        ))
     }
 }
 
@@ -243,7 +251,7 @@ impl ScheduledFetchRepository for SqliteScheduledFetchRepository {
         )
         .fetch_optional(&self.pool)
         .await?;
-        Ok(row.map(Into::into))
+        row.map(ScheduledFetchRun::try_from).transpose()
     }
 
     async fn last_successful_run(&self) -> anyhow::Result<Option<ScheduledFetchRun>> {
@@ -258,7 +266,7 @@ impl ScheduledFetchRepository for SqliteScheduledFetchRepository {
         )
         .fetch_optional(&self.pool)
         .await?;
-        Ok(row.map(Into::into))
+        row.map(ScheduledFetchRun::try_from).transpose()
     }
 
     async fn record_run(&self, run: ScheduledFetchRun) -> anyhow::Result<()> {
@@ -266,13 +274,14 @@ impl ScheduledFetchRepository for SqliteScheduledFetchRepository {
         let outcome = run.outcome.to_string();
         let updated_count = i64::from(run.updated_count);
         let skipped_count = i64::from(run.skipped_count);
+        let trigger_date = iso_text(run.trigger_date);
         sqlx::query!(
             "INSERT INTO scheduled_fetch_runs
                  (id, executed_at, trigger_date, outcome, updated_count, skipped_count)
              VALUES (?, ?, ?, ?, ?, ?)",
             id,
             run.executed_at,
-            run.trigger_date,
+            trigger_date,
             outcome,
             updated_count,
             skipped_count,
@@ -390,7 +399,7 @@ mod tests {
         let repo = SqliteScheduledFetchRepository::new(pool);
         let run = ScheduledFetchRun::new(
             "2026-06-08T22:15:00".to_string(),
-            "2026-06-08".to_string(),
+            crate::shared::domain::iso_date::day("2026-06-08"),
             ScheduledFetchOutcome::Succeeded,
             12,
             2,
@@ -398,6 +407,29 @@ mod tests {
         repo.record_run(run.clone()).await.unwrap();
         let last = repo.last_run().await.unwrap().expect("a run must exist");
         assert_eq!(last, run);
+    }
+
+    // ADR-028 — a run whose stored trigger date names no day fails the read: it is never
+    // passed on as text.
+    #[tokio::test]
+    async fn adr_028_a_stored_trigger_date_that_names_no_day_fails_the_read() {
+        let pool = make_pool().await;
+        sqlx::query(
+            "INSERT INTO scheduled_fetch_runs
+                 (id, executed_at, trigger_date, outcome, updated_count, skipped_count)
+             VALUES ('run', '2026-06-08T22:15:00', 'sometime', 'Succeeded', 1, 0)",
+        )
+        .execute(&pool)
+        .await
+        .expect("a run");
+        let repo = SqliteScheduledFetchRepository::new(pool);
+
+        let error = repo.last_run().await.unwrap_err();
+        assert!(
+            error.to_string().contains("unreadable trigger date"),
+            "{error}"
+        );
+        assert!(repo.last_successful_run().await.is_err());
     }
 
     // SPF-021 — last_successful_run only returns Succeeded runs, skipping a
@@ -408,14 +440,14 @@ mod tests {
         let repo = SqliteScheduledFetchRepository::new(pool);
         let succeeded = ScheduledFetchRun::new(
             "2026-06-07T22:15:00".to_string(),
-            "2026-06-07".to_string(),
+            crate::shared::domain::iso_date::day("2026-06-07"),
             ScheduledFetchOutcome::Succeeded,
             5,
             0,
         );
         let failed = ScheduledFetchRun::new(
             "2026-06-08T22:15:00".to_string(),
-            "2026-06-08".to_string(),
+            crate::shared::domain::iso_date::day("2026-06-08"),
             ScheduledFetchOutcome::Failed,
             0,
             0,

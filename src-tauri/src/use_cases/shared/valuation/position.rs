@@ -20,8 +20,8 @@ pub(crate) fn holding_performance_for_span(
     priced_assets: &HashMap<String, PricedAsset>,
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PerformanceMetric {
     let flows = position_flows(asset_transactions);
     holding_performance_for_span_over_flows(
@@ -60,8 +60,8 @@ pub(crate) fn holding_performance_for_span_over_flows(
     dividends: &[DatedFlow],
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PerformanceMetric {
     let net_flow: i128 = trades
         .iter()
@@ -100,8 +100,8 @@ pub(crate) fn holding_performance_for_span_windowed(
     account_currency: &str,
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PerformanceMetric {
     let flows = position_flows_windowed(
         asset_transactions,
@@ -131,8 +131,8 @@ pub(crate) fn holding_metric_for_span(
     account_currency: &str,
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> Option<i64> {
     holding_performance_for_span_windowed(
         asset_transactions,
@@ -152,9 +152,9 @@ pub(crate) fn holding_metric_for_span(
 pub(crate) fn position_held_as_of(
     asset_transactions: &[Transaction],
     asset_id: &str,
-    as_of: NaiveDate,
+    as_of: Date,
 ) -> bool {
-    Account::quantity_held_as_of(asset_transactions, asset_id, from_chrono(as_of)) > 0
+    Account::quantity_held_as_of(asset_transactions, asset_id, as_of) > 0
 }
 
 /// PRF-022 / PRF-022A — what one unit of a holding is worth in the account's currency as
@@ -169,7 +169,7 @@ pub(crate) fn unit_value_as_of(
     account_currency: &str,
     method: CostBasisMethod,
     rate: Option<i64>,
-    date: NaiveDate,
+    date: Date,
 ) -> Option<i128> {
     let price = priced.price_as_of(date).map(|price| price as i128);
     let converted = if priced.currency == account_currency {
@@ -180,8 +180,7 @@ pub(crate) fn unit_value_as_of(
     if converted.is_some() {
         return converted;
     }
-    let held =
-        Account::reconstruct_holding_as_of(transactions, asset_id, from_chrono(date), method);
+    let held = Account::reconstruct_holding_as_of(transactions, asset_id, date, method);
     (held.quantity > 0).then_some(held.average_price as i128)
 }
 
@@ -199,10 +198,9 @@ pub(crate) fn holding_end_value_as_of(
     rate_map: &RateMap,
     account_currency: &str,
     method: CostBasisMethod,
-    period_end: NaiveDate,
+    period_end: Date,
 ) -> i64 {
-    let quantity =
-        Account::quantity_held_as_of(asset_transactions, asset_id, from_chrono(period_end));
+    let quantity = Account::quantity_held_as_of(asset_transactions, asset_id, period_end);
     if quantity <= 0 {
         return 0;
     }
@@ -244,16 +242,16 @@ pub(crate) fn holding_end_value_as_of(
 /// `asset_transactions` must be pre-filtered to the asset being measured.
 pub(crate) fn holding_close_date_as_of(
     asset_transactions: &[Transaction],
-    period_end: NaiveDate,
-) -> Option<NaiveDate> {
+    period_end: Date,
+) -> Option<Date> {
     let mut dated: Vec<&Transaction> = asset_transactions
         .iter()
-        .filter(|t| parse_date(&iso_text(t.date)).is_some_and(|d| d <= period_end))
+        .filter(|t| t.date <= period_end)
         .collect();
     dated.sort_by(|a, b| a.replay_order(b));
 
     let mut quantity: i128 = 0;
-    let mut close_date: Option<NaiveDate> = None;
+    let mut close_date: Option<Date> = None;
     for transaction in dated {
         let before = quantity;
         match transaction.transaction_type.unit_move() {
@@ -263,7 +261,7 @@ pub(crate) fn holding_close_date_as_of(
             UnitMove::Unmoved => {}
         }
         if before > 0 && quantity <= 0 {
-            close_date = parse_date(&iso_text(transaction.date));
+            close_date = Some(transaction.date);
         }
     }
     if quantity <= 0 {

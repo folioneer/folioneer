@@ -136,15 +136,11 @@ async fn freshness_read_on_completion(provider: Arc<dyn PriceProvider>) -> Price
             provider,
             Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
             Arc::clone(&bus),
-            Arc::new(|| chrono::NaiveDate::from_ymd_opt(2026, 9, 19).expect("valid date")),
+            Arc::new(|| jiff::civil::date(2026, 9, 19)),
         )
         .with_fetch_log(
             fetch_log,
-            Arc::new(|| {
-                chrono::NaiveDate::from_ymd_opt(2026, 9, 19)
-                    .and_then(|date| date.and_hms_opt(8, 14, 0))
-                    .expect("valid moment")
-            }),
+            Arc::new(|| jiff::civil::date(2026, 9, 19).at(8, 14, 0, 0)),
         ),
     );
     let use_case = AssetPriceFetchUseCase::new(
@@ -184,7 +180,7 @@ async fn mkt_201_the_freshness_read_woken_by_the_completion_event_sees_the_new_f
     assert_eq!(
         freshness_read_on_completion(Arc::new(DatedProvider)).await,
         PriceFreshness {
-            newest_price_date: Some("2026-09-15".to_string()),
+            newest_price_date: Some(day("2026-09-15")),
             last_fetch_at: Some("2026-09-19T08:14:00".to_string()),
         }
     );
@@ -211,7 +207,8 @@ fn freshness(p: &Portfolio) -> PriceFreshnessUseCase {
 }
 
 async fn newest_price_date(p: &Portfolio) -> Option<String> {
-    freshness(p).read().await.expect("read").newest_price_date
+    let read = freshness(p).read().await.expect("read");
+    read.newest_price_date.map(|date| date.to_string())
 }
 
 /// MKT-200 — the newest date among the held assets' latest prices; none while nothing held is

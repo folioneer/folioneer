@@ -86,7 +86,7 @@ async fn ctx() -> Ctx {
         }),
         Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case = AssetPriceFetchUseCase::new(
         accounts.clone(),

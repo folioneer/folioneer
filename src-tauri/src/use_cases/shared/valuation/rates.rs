@@ -3,12 +3,11 @@
 use std::collections::{BTreeSet, HashMap};
 use std::result::Result as StdResult;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
-use super::{month_periods, parse_date, year_periods, PricedAsset};
+use super::{month_periods, year_periods, PricedAsset};
 use crate::context::account::{Account, AccountError, Transaction, TransactionType};
 use crate::context::asset::AssetClass;
-use crate::shared::domain::iso_date::{from_chrono, iso_text};
 use crate::use_cases::shared::usable_rate::UsableRates;
 
 /// FX conversion rates pre-resolved per `(asset_currency, valuation_date)` in
@@ -16,7 +15,7 @@ use crate::use_cases::shared::usable_rate::UsableRates;
 /// on or before the date appear; a missing entry means "no usable rate" → the
 /// holding contributes its cost (FXR-034). Pre-resolved up front because the per-period
 /// valuation runs in a synchronous loop.
-pub(crate) type RateMap = HashMap<(String, NaiveDate), i64>;
+pub(crate) type RateMap = HashMap<(String, Date), i64>;
 
 /// Pre-resolves FX rates for each foreign holding currency at every period-end
 /// the synchronous valuation loop will visit (FXR-038/042). Identity pairs are
@@ -26,21 +25,21 @@ pub(crate) async fn load_rate_map(
     account: &Account,
     priced_assets: &HashMap<String, PricedAsset>,
     transactions: &[Transaction],
-    earliest_date: NaiveDate,
-    today: NaiveDate,
+    earliest_date: Date,
+    today: Date,
 ) -> StdResult<RateMap, AccountError> {
     let mut dates = period_end_dates(earliest_date, today);
     // PRF-086 — opening balances and transfers are valued at their own
     // transaction date, so those dates need a pre-resolved rate too.
     dates.extend(market_valued_flow_dates(transactions));
-    let dates: Vec<NaiveDate> = dates.into_iter().collect();
+    let dates: Vec<Date> = dates.into_iter().collect();
     load_rate_map_for_dates(rates, account, priced_assets, &dates).await
 }
 
 /// PRF-086 — the transaction dates of the flows valued at their own-date market
 /// price: opening balances and transfers (the dates `opening_balance_flow_value`
 /// resolves). Free shares and interest are earned, no flow (PRF-076).
-pub(crate) fn market_valued_flow_dates(transactions: &[Transaction]) -> BTreeSet<NaiveDate> {
+pub(crate) fn market_valued_flow_dates(transactions: &[Transaction]) -> BTreeSet<Date> {
     transactions
         .iter()
         .filter(|t| {
@@ -51,7 +50,7 @@ pub(crate) fn market_valued_flow_dates(transactions: &[Transaction]) -> BTreeSet
                     | TransactionType::TransferOut
             )
         })
-        .filter_map(|t| parse_date(&iso_text(t.date)))
+        .map(|t| t.date)
         .collect()
 }
 
@@ -62,7 +61,7 @@ pub(crate) async fn load_rate_map_for_dates(
     rates: &UsableRates<'_>,
     account: &Account,
     priced_assets: &HashMap<String, PricedAsset>,
-    dates: &[NaiveDate],
+    dates: &[Date],
 ) -> StdResult<RateMap, AccountError> {
     let mut foreign_currencies: Vec<String> = priced_assets
         .values()
@@ -79,10 +78,7 @@ pub(crate) async fn load_rate_map_for_dates(
 
     for date in dates {
         for currency in &foreign_currencies {
-            if let Some(rate) = rates
-                .rate_to_account(account, currency, from_chrono(*date))
-                .await?
-            {
+            if let Some(rate) = rates.rate_to_account(account, currency, *date).await? {
                 rate_map.insert((currency.clone(), *date), rate.rate_micros);
             }
         }
@@ -94,7 +90,7 @@ pub(crate) async fn load_rate_map_for_dates(
 /// same `year_periods` / `month_periods` the `build_*` methods iterate (including
 /// the prior-year-end YTD baseline) so FX rates can be pre-resolved for the
 /// synchronous valuation (FXR-035/042) without drifting from the series.
-pub(super) fn period_end_dates(earliest_date: NaiveDate, today: NaiveDate) -> BTreeSet<NaiveDate> {
+pub(super) fn period_end_dates(earliest_date: Date, today: Date) -> BTreeSet<Date> {
     // A set deduplicates the prior-year-end baselines (one per month in a year)
     // and any overlap between the yearly and monthly series.
     let mut dates = BTreeSet::new();

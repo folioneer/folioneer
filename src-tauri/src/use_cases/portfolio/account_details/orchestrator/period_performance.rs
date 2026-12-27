@@ -1,12 +1,10 @@
 //! ACD-054 to ACD-057 — the returns of a holding over the standard windows ending today.
 
 use crate::context::account::{Account, PeriodWindowStarts, Transaction};
-use crate::shared::domain::iso_date::to_chrono;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::valuation::{
     at_rate, holding_metric_for_span, position_transactions, PricedAsset, RateMap,
 };
-use chrono::NaiveDate;
 use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
@@ -39,7 +37,7 @@ pub(super) struct PeriodPerformanceInputs<'a> {
     pub(super) rate_map: &'a RateMap,
     pub(super) account_currency: &'a str,
     pub(super) window_starts: PeriodWindowStarts,
-    pub(super) today: NaiveDate,
+    pub(super) today: Date,
 }
 
 /// ACD-054/056/057 — the five windowed Simple Dietz position returns for one
@@ -92,7 +90,7 @@ fn window_position_pct(
     let priced = inputs.priced_assets.get(asset_id)?;
     // ACD-057 — a held position with no recorded price on or before the
     // window start cannot be valued (PRF-022 carry-forward finds nothing).
-    let price = priced.price_as_of(to_chrono(window_start))? as i128;
+    let price = priced.price_as_of(window_start)? as i128;
     let converted_price = if priced.currency == inputs.account_currency {
         price
     } else {
@@ -102,7 +100,7 @@ fn window_position_pct(
             price,
             *inputs
                 .rate_map
-                .get(&(priced.currency.clone(), to_chrono(window_start)))?,
+                .get(&(priced.currency.clone(), window_start))?,
         )
     };
     let value = quantity_at_start as i128 * converted_price / QUANTITY_UNIT;
@@ -111,7 +109,7 @@ fn window_position_pct(
         "window_position_pct start_value i64 overflow: {value}"
     );
     let start_value = value as i64;
-    let flow_window_start = to_chrono(window_start.tomorrow().ok()?);
+    let flow_window_start = window_start.tomorrow().ok()?;
     holding_metric_for_span(
         asset_transactions,
         inputs.priced_assets,

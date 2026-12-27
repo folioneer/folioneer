@@ -284,7 +284,7 @@ async fn dem_016_dem_017_a_read_answers_from_the_demo_at_its_date() {
     let read_at = crate::in_portfolio!(switch, user, account_summary, |_summaries| {
         crate::core::today()
     });
-    assert_eq!(read_at, chrono::Local::now().date_naive());
+    assert_eq!(read_at, jiff::ZonedDateTime::now().date());
 }
 
 // DEM-018 — opening publishes `DemoOpened`, leaving `DemoLeft`; a refused one publishes

@@ -11,12 +11,12 @@ use crate::context::account::EntryDate;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use chrono::{Months, NaiveDate};
+use jiff::civil::Date;
+use jiff::ToSpan;
 
 use crate::context::asset::{AssetClass, AssetService, CreateAssetDTO, SYSTEM_CATEGORY_ID};
 use crate::context::currency::CurrencyService;
 use crate::core::cash::system_cash_asset_id;
-use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::domain::quantity::from_surface;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use crate::use_cases::transaction::cash::CashUseCase;
@@ -88,12 +88,12 @@ impl Demo {
 }
 
 /// DEM-017 — the demos' date: their prices stop there, and every read is made as of it.
-pub(super) fn demo_date() -> NaiveDate {
+pub(super) fn demo_date() -> Date {
     day(2026, 6, 30)
 }
 
 /// The first month the demos hold prices for.
-fn start_date() -> NaiveDate {
+fn start_date() -> Date {
     day(2023, 1, 2)
 }
 
@@ -131,10 +131,10 @@ const fn asset(
 
 /// An asset's invented price on `date`: a steady path from its start to its end price, with
 /// a small wave so the charts are not straight lines.
-fn price_on(asset: &DemoAsset, date: NaiveDate) -> f64 {
-    let total = (demo_date() - start_date()).num_days().max(1);
-    let elapsed = (date - start_date()).num_days().clamp(0, total) as f64;
-    let progress = elapsed / total as f64;
+fn price_on(asset: &DemoAsset, date: Date) -> f64 {
+    let total = (demo_date() - start_date()).get_days().max(1);
+    let elapsed = f64::from((date - start_date()).get_days().clamp(0, total));
+    let progress = elapsed / f64::from(total);
     let base = asset.start_price + (asset.end_price - asset.start_price) * progress;
     let wave = (elapsed / 45.0).sin() * 0.03 * base * (1.0 - progress * 0.8);
     ((base + wave) * 100.0).round() / 100.0
@@ -150,18 +150,18 @@ fn units(quantity: f64) -> i64 {
 }
 
 /// A date of the demo, entered on the day itself.
-fn entered(date: NaiveDate) -> EntryDate {
-    EntryDate::on_the_day(from_chrono(date))
+fn entered(date: Date) -> EntryDate {
+    EntryDate::on_the_day(date)
 }
 
-fn day(year: i32, month: u32, d: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(year, month, d).unwrap_or_default()
+fn day(year: i16, month: i8, d: i8) -> Date {
+    Date::new(year, month, d).unwrap_or_default()
 }
 
 /// The `day` of each month from `first` to the demo's date.
-fn monthly(first: NaiveDate) -> impl Iterator<Item = NaiveDate> {
+fn monthly(first: Date) -> impl Iterator<Item = Date> {
     (0..)
-        .map(move |months| first + Months::new(months))
+        .map(move |months: i32| first.saturating_add(months.months()))
         .take_while(|date| *date <= demo_date())
 }
 
@@ -240,10 +240,10 @@ impl<'a> Book<'a> {
             .ok_or_else(|| anyhow::anyhow!("demo asset {} not created", asset.reference))
     }
 
-    async fn price(&self, asset: &DemoAsset, date: NaiveDate, price: f64) -> anyhow::Result<()> {
+    async fn price(&self, asset: &DemoAsset, date: Date, price: f64) -> anyhow::Result<()> {
         self.services
             .asset_service
-            .record_asset_price(&self.id_of(asset)?, from_chrono(date), price)
+            .record_asset_price(&self.id_of(asset)?, date, price)
             .await
             .map_err(|e| anyhow::anyhow!("demo price {} {date}: {e:?}", asset.reference))
     }
@@ -272,7 +272,7 @@ impl<'a> Book<'a> {
             .map_err(|e| anyhow::anyhow!("demo account {name}: {e:?}"))
     }
 
-    async fn deposit(&self, account: &str, date: NaiveDate, amount: f64) -> anyhow::Result<()> {
+    async fn deposit(&self, account: &str, date: Date, amount: f64) -> anyhow::Result<()> {
         self.services
             .cash
             .record_deposit(account, entered(date), micros(amount), None)
@@ -285,7 +285,7 @@ impl<'a> Book<'a> {
         &self,
         account: &str,
         asset: &DemoAsset,
-        date: NaiveDate,
+        date: Date,
         quantity: f64,
     ) -> anyhow::Result<()> {
         self.services
@@ -311,7 +311,7 @@ impl<'a> Book<'a> {
         &self,
         account: &str,
         asset: &DemoAsset,
-        date: NaiveDate,
+        date: Date,
         amount: f64,
     ) -> anyhow::Result<()> {
         let quantity = (amount / price_on(asset, date) * 100.0).floor() / 100.0;
@@ -322,7 +322,7 @@ impl<'a> Book<'a> {
         &self,
         account: &str,
         asset: &DemoAsset,
-        date: NaiveDate,
+        date: Date,
         quantity: f64,
     ) -> anyhow::Result<()> {
         self.services
@@ -347,7 +347,7 @@ impl<'a> Book<'a> {
         &self,
         account: &str,
         asset: &DemoAsset,
-        date: NaiveDate,
+        date: Date,
         amount: f64,
     ) -> anyhow::Result<()> {
         self.services
@@ -365,12 +365,7 @@ impl<'a> Book<'a> {
     }
 
     /// Interest of `amount` credited on the account's cash (INT-023).
-    async fn cash_interest(
-        &self,
-        account: &str,
-        date: NaiveDate,
-        amount: f64,
-    ) -> anyhow::Result<()> {
+    async fn cash_interest(&self, account: &str, date: Date, amount: f64) -> anyhow::Result<()> {
         self.services
             .income
             .record_interest(

@@ -62,15 +62,15 @@ pub(super) fn manage_price_fetching<R: tauri::Runtime>(
             Arc::clone(&price_provider),
             price_repo_for_fetch,
             Arc::clone(&event_bus),
-            Arc::new(|| chrono::Local::now().date_naive()),
+            Arc::new(crate::core::this_computers_day),
         )
         .with_fetch_log(
             Arc::clone(&price_fetch_log),
-            Arc::new(|| chrono::Local::now().naive_local()),
+            Arc::new(crate::core::this_computers_moment),
         )
         .with_fetch_failures(
             Arc::clone(&price_fetch_failures),
-            Arc::new(|| chrono::Local::now().naive_local()),
+            Arc::new(crate::core::this_computers_moment),
         ),
     );
     app_handle.manage(Arc::new(AssetPriceFetchUseCase::new(
@@ -90,7 +90,7 @@ pub(super) fn manage_price_fetching<R: tauri::Runtime>(
             Arc::clone(&currency_service),
             Arc::new(SqliteScheduledFetchRepository::new(pool)),
             platform_scheduler(),
-            Arc::new(|| chrono::Local::now().naive_local()),
+            Arc::new(crate::core::this_computers_moment),
         )
         .with_fetch_log(price_fetch_log)
         .with_fetch_failures(price_fetch_failures),
@@ -118,7 +118,7 @@ pub(super) fn manage_price_fetching<R: tauri::Runtime>(
         account_service,
         asset_service,
         price_provider,
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(crate::core::this_computers_day),
     )));
 }
 

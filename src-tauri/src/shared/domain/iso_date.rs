@@ -26,37 +26,6 @@ pub fn stored_date(text: &str) -> Option<Date> {
     Date::new(year.parse().ok()?, month.parse().ok()?, day.parse().ok()?).ok()
 }
 
-/// The same day in chrono's type, for the modules that still carry it (#1065). Every day
-/// of jiff's years (±9999) is one of chrono's: no day is lost.
-pub fn to_chrono(date: Date) -> chrono::NaiveDate {
-    chrono::NaiveDate::from_ymd_opt(
-        i32::from(date.year()),
-        date.month().unsigned_abs().into(),
-        date.day().unsigned_abs().into(),
-    )
-    .unwrap_or_else(|| out_of_range(date, chrono::NaiveDate::MIN))
-}
-
-/// The same day from chrono's type, for the modules that still carry it (#1065). Its days
-/// come from this computer's clock or from rows the application wrote, all within jiff's
-/// years (±9999); one past them is a defect, logged, never a day the core keeps quietly.
-pub fn from_chrono(date: chrono::NaiveDate) -> Date {
-    use chrono::Datelike;
-    i16::try_from(date.year())
-        .ok()
-        .zip(i8::try_from(date.month()).ok())
-        .zip(i8::try_from(date.day()).ok())
-        .and_then(|((year, month), day)| Date::new(year, month, day).ok())
-        .unwrap_or_else(|| out_of_range(date, Date::MIN))
-}
-
-/// A day the other type cannot hold: a defect, told in the log and stopped in a debug build.
-fn out_of_range<T>(date: impl std::fmt::Display, fallback: T) -> T {
-    tracing::error!(target: crate::core::logger::BACKEND, %date, "BUG: a day past the years both date types hold");
-    debug_assert!(false, "a day past the years both date types hold: {date}");
-    fallback
-}
-
 /// A date of a test, written `YYYY-MM-DD`.
 #[cfg(test)]
 pub fn day(text: &str) -> Date {

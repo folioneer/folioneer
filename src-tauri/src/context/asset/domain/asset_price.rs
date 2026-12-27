@@ -1,6 +1,6 @@
 use super::reported_split::{DatedSplitFactor, ReportedSplit};
 use crate::context::asset::error::AssetError;
-use crate::shared::domain::iso_date::{parse_iso_date, to_chrono};
+use crate::shared::domain::iso_date::parse_iso_date;
 use anyhow::Result;
 use async_trait::async_trait;
 use jiff::civil::Date;
@@ -42,8 +42,8 @@ impl AssetPrice {
         if price > crate::shared::domain::amount::LARGEST_AMOUNT {
             return Err(AssetError::PriceOutOfRange);
         }
-        let today = chrono::Local::now().date_naive();
-        if to_chrono(date) > today {
+        let today = jiff::ZonedDateTime::now().date();
+        if date > today {
             return Err(AssetError::DateInFuture);
         }
         Ok(Self {

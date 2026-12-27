@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use jiff::civil::Date;
 use strum::IntoEnumIterator;
 
 use crate::context::account::TransactionType;
@@ -11,6 +12,7 @@ use crate::context::account_import::{
     DateFormat, DecimalMark, Encoding, ImportMapperDraft, MappedColumns, MapperInfo,
     OperationLabel, OperationType, Separator,
 };
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::domain::quantity::{quantity_text, scaled_text};
 
 /// EXP-032 — the format's name and version, in the JSON file and in `format.json`.
@@ -253,7 +255,7 @@ fn imported_as(kind: TransactionType) -> OperationType {
 }
 
 /// EXP-051 — the import mapper that reads the per-account files of the export of `date`.
-pub fn import_mapper_file(date: &str) -> serde_json::Result<Vec<u8>> {
+pub fn import_mapper_file(date: Date) -> serde_json::Result<Vec<u8>> {
     let column = |name: &str| Some(name.to_string());
     let operation_types = TransactionType::iter()
         .map(|kind| OperationLabel {
@@ -263,7 +265,7 @@ pub fn import_mapper_file(date: &str) -> serde_json::Result<Vec<u8>> {
         .collect();
     let draft = ImportMapperDraft {
         info: MapperInfo {
-            provider: format!("Folioneer export {date}"),
+            provider: format!("Folioneer export {}", iso_text(date)),
         },
         separator: Separator::Comma,
         decimal_mark: DecimalMark::Dot,
@@ -428,7 +430,8 @@ mod tests {
     // EXP-051 — the mapper written beside the export is one the import takes.
     #[test]
     fn the_mapper_is_one_the_import_takes() {
-        let bytes = import_mapper_file("2026-11-07").expect("file");
+        let bytes =
+            import_mapper_file(crate::shared::domain::iso_date::day("2026-11-07")).expect("file");
         let draft =
             crate::context::account_import::ImportMapperDraft::from_file(&bytes).expect("reads");
         let mapper = crate::context::account_import::ImportMapper::with_id(String::new(), draft)
