@@ -11,6 +11,7 @@ import {
   type LookupMode,
   type Result,
   type UpdateAssetDTO,
+  type UpdateAssetError,
   type WebLookupError,
 } from "../../bindings";
 
@@ -31,7 +32,7 @@ export const assetGateway = {
     return await commands.addAsset(dto);
   },
 
-  async updateAsset(dto: UpdateAssetDTO): Promise<Result<Asset, AssetError>> {
+  async updateAsset(dto: UpdateAssetDTO): Promise<Result<Asset, UpdateAssetError>> {
     return await commands.updateAsset(dto);
   },
 

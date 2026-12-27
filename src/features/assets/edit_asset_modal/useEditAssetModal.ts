@@ -103,7 +103,7 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
       reference: formData.reference,
       isin: kindForm?.has_isin && formData.isin.trim() ? formData.isin.trim() : null,
       class: formData.class,
-      currency: formData.currency,
+      currency: formData.currency.trim().toUpperCase(),
       risk_level: formData.risk_level,
       category_id: formData.category_id,
       exchange: kindForm?.has_exchange ? formData.exchange : null,

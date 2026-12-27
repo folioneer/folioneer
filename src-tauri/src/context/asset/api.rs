@@ -10,7 +10,7 @@ use tauri::State;
 use super::domain::{
     exchange, Asset, AssetCategory, AssetListings, AssetPrice, AssetToSettle, Exchange,
 };
-use super::dto::{CreateAssetDTO, UpdateAssetDTO};
+use super::dto::CreateAssetDTO;
 
 // --- Assets ---
 
@@ -92,16 +92,6 @@ pub async fn add_asset(
     dto: CreateAssetDTO,
 ) -> Result<Asset, AssetError> {
     state.asset_service.create_asset(dto).await
-}
-
-/// Updates an existing asset.
-#[tauri::command]
-#[specta::specta]
-pub async fn update_asset(
-    state: State<'_, AppState>,
-    dto: UpdateAssetDTO,
-) -> Result<Asset, AssetError> {
-    state.asset_service.update_asset(dto).await
 }
 
 /// Unarchives an asset (R18).

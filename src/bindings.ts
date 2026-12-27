@@ -84,17 +84,6 @@ async proposeAssetReference(name: string) : Promise<string> {
     return await TAURI_INVOKE("propose_asset_reference", { name });
 },
 /**
- * Updates an existing asset.
- */
-async updateAsset(dto: UpdateAssetDTO) : Promise<Result<Asset, AssetError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("update_asset", { dto }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
  * Unarchives an asset (R18).
  */
 async unarchiveAsset(id: string) : Promise<Result<null, AssetError>> {
@@ -772,6 +761,17 @@ async archiveAsset(id: string) : Promise<Result<null, ArchiveAssetError>> {
 async deleteAsset(id: string) : Promise<Result<null, DeleteAssetError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_asset", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Edits an asset; its currency stays once it has a transaction (AST-042).
+ */
+async updateAsset(dto: UpdateAssetDTO) : Promise<Result<Asset, UpdateAssetError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_asset", { dto }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -3149,6 +3149,10 @@ export type AssetError =
  * The asset is archived and cannot be edited, nor can its prices be mutated.
  */
 { code: "Archived" } | 
+/**
+ * The asset has a transaction and keeps its currency (AST-042).
+ */
+{ code: "CurrencyNotEditable" } | 
 /**
  * The asset is a system Cash Asset and cannot be edited, archived, unarchived, or deleted (CSH-016).
  */
@@ -8578,6 +8582,20 @@ exchange: Exchange | null;
  * New Interest-credit eligibility (AST-024).
  */
 interest_bearing: boolean }
+/**
+ * What the `update_asset` command answers when it refuses: each leaf serializes with
+ * `#[serde(tag = "code")]`, and `#[serde(untagged)]` makes one union of them for the window.
+ */
+export type UpdateAssetError = 
+/**
+ * The asset refuses the edit: `CurrencyNotEditable` (AST-042) and every other refusal
+ * of an edit.
+ */
+AssetError | 
+/**
+ * The accounts could not say whether the asset has a transaction (`DatabaseError`).
+ */
+AccountError
 /**
  * Failures the update-checker commands can surface to the renderer.
  * 

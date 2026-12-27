@@ -9,6 +9,7 @@ import type {
   CreateAssetDTO,
   DeleteAssetTask,
   UpdateAssetDTO,
+  UpdateAssetError,
   WebLookupError,
 } from "@/bindings";
 
@@ -181,6 +182,13 @@ describe("asset gateway — CRUD", () => {
       asset_id: "system-cash-eur",
       exchange: null,
     });
+    expect(result).toEqual({ status: "error", error: err });
+  });
+
+  it("updateAsset surfaces the refusal of another currency (AST-042)", async () => {
+    const err: UpdateAssetError = { code: "CurrencyNotEditable" };
+    mockInvoke.mockRejectedValue(err);
+    const result = await assetGateway.updateAsset({ ...baseUpdateDto, currency: "EUR" });
     expect(result).toEqual({ status: "error", error: err });
   });
 

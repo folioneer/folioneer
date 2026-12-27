@@ -41,6 +41,7 @@
     "also_held_as": "auch notiert als {{listings}}",
     "add_modal_title": "Neue Anlage",
     "edit_modal_title": "Anlage bearbeiten",
+    "edit_error_currency_kept": "Die Währung einer Anlage mit einer Transaktion kann nicht geändert werden.",
     "form_name_label": "Name",
     "form_name_placeholder": "z. B. Apple Inc., SCPI Pierval",
     "form_reference_label": "Kürzel",

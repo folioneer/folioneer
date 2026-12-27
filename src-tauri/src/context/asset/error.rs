@@ -35,6 +35,9 @@ pub enum AssetError {
     /// The asset is archived and cannot be edited, nor can its prices be mutated.
     #[error("Cannot modify an archived asset")]
     Archived,
+    /// The asset has a transaction and keeps its currency (AST-042).
+    #[error("Cannot change the currency of an asset that has a transaction")]
+    CurrencyNotEditable,
     /// The asset is a system Cash Asset and cannot be edited, archived, unarchived, or deleted (CSH-016).
     #[error("Cannot edit a system Cash Asset")]
     CashAssetNotEditable,
@@ -224,6 +227,10 @@ mod tests {
         assert_eq!(
             to_value(AssetError::Archived).unwrap(),
             json!({ "code": "Archived" })
+        );
+        assert_eq!(
+            to_value(AssetError::CurrencyNotEditable).unwrap(),
+            json!({ "code": "CurrencyNotEditable" })
         );
         assert_eq!(
             to_value(AssetError::CashAssetNotEditable).unwrap(),

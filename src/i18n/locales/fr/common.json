@@ -41,6 +41,7 @@
     "also_held_as": "aussi détenu comme {{listings}}",
     "add_modal_title": "Nouvel asset",
     "edit_modal_title": "Modifier l'asset",
+    "edit_error_currency_kept": "La devise d'un actif qui a une transaction ne peut pas être modifiée.",
     "form_name_label": "Nom",
     "form_name_placeholder": "Ex. Apple Inc., SCPI Pierval",
     "form_reference_label": "Référence",

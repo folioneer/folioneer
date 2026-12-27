@@ -361,11 +361,16 @@ impl AssetService {
             .collect())
     }
 
-    /// Updates an existing asset. Rejects if the asset is the system Cash Asset
-    /// (CSH-016) or archived (R6) — both invariants are enforced inside
-    /// `Asset::update_from` on the loaded aggregate (single source of truth).
-    pub async fn update_asset(&self, dto: UpdateAssetDTO) -> StdResult<Asset, AssetError> {
+    /// Updates an existing asset, told whether it has a transaction. The loaded aggregate
+    /// refuses the system Cash Asset (CSH-016), an archived asset (R6), then another currency
+    /// for an asset that has a transaction (AST-042), before any other check of the edit.
+    pub async fn update_asset(
+        &self,
+        dto: UpdateAssetDTO,
+        has_transaction: bool,
+    ) -> StdResult<Asset, AssetError> {
         let existing = load_asset_for_crud(&*self.asset_repo, &dto.asset_id).await?;
+        existing.ensure_keeps_currency(&dto.currency, has_transaction)?;
         let category = find_category_for_asset_crud(&*self.category_repo, &dto.category_id).await?;
 
         let kind = dto.kind.unwrap_or(existing.kind);

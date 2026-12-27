@@ -303,14 +303,14 @@ async fn ast_032_an_edit_is_refused_when_it_makes_the_asset_the_same_as_another(
         interest_bearing: false,
     };
 
-    let refused = svc().update_asset(edit("XAMS")).await.unwrap_err();
+    let refused = svc().update_asset(edit("XAMS"), false).await.unwrap_err();
     assert!(matches!(
         refused,
         AssetError::AssetAlreadyExists { existing_id, .. } if existing_id == "other"
     ));
 
     let kept = svc()
-        .update_asset(edit("XNAS"))
+        .update_asset(edit("XNAS"), false)
         .await
         .expect("an asset is not the same as itself");
     assert_eq!(kept.kind, AssetKind::Listed);
@@ -744,19 +744,22 @@ async fn test_update_archived_asset_is_rejected() {
         .return_once(|_| Ok(Some(make_category())));
     let svc = make_svc(ar, cr, MockAssetPriceRepository::new());
     let err = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: "asset-id".to_string(),
-            name: "Apple Updated".to_string(),
-            reference: "AAPL".to_string(),
-            isin: None,
-            class: AssetClass::Stocks,
-            currency: "USD".to_string(),
-            risk_level: 4,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: None,
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: "asset-id".to_string(),
+                name: "Apple Updated".to_string(),
+                reference: "AAPL".to_string(),
+                isin: None,
+                class: AssetClass::Stocks,
+                currency: "USD".to_string(),
+                risk_level: 4,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: None,
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .unwrap_err();
     assert!(matches!(&err, AssetError::Archived), "got: {err}");
@@ -1030,25 +1033,65 @@ async fn update_asset_returns_archived_error() {
     let svc = make_svc(ar, cr, MockAssetPriceRepository::new());
 
     let err = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: "a-id".to_string(),
-            name: "New".to_string(),
-            reference: "REF".to_string(),
-            isin: None,
-            class: AssetClass::Cash,
-            currency: "USD".to_string(),
-            risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: None,
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: "a-id".to_string(),
+                name: "New".to_string(),
+                reference: "REF".to_string(),
+                isin: None,
+                class: AssetClass::Cash,
+                currency: "USD".to_string(),
+                risk_level: 1,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: None,
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .unwrap_err();
 
     assert!(
         matches!(&err, AssetError::Archived),
         "expected Archived, got: {err}"
+    );
+}
+
+// AST-042 — the currency's refusal comes before any other of the edit: the category is not
+// looked up, and nothing is written.
+#[tokio::test]
+async fn ast_042_another_currency_is_refused_before_any_other_check() {
+    let mut ar = MockAssetRepository::new();
+    ar.expect_get_by_id()
+        .return_once(|_| Ok(Some(make_asset("a-id", false))));
+    ar.expect_update().never();
+    let mut cr = MockAssetCategoryRepository::new();
+    cr.expect_get_by_id().never();
+    let svc = make_svc(ar, cr, MockAssetPriceRepository::new());
+
+    let refused = svc
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: "a-id".to_string(),
+                name: String::new(),
+                reference: "REF".to_string(),
+                isin: None,
+                class: AssetClass::Stocks,
+                currency: "CHF".to_string(),
+                risk_level: 1,
+                category_id: "missing".to_string(),
+                exchange: None,
+                interest_bearing: false,
+            },
+            true,
+        )
+        .await;
+
+    assert!(
+        matches!(refused, Err(AssetError::CurrencyNotEditable)),
+        "{refused:?}"
     );
 }
 
@@ -1063,19 +1106,22 @@ async fn update_asset_returns_category_not_found() {
     let svc = make_svc(ar, cr, MockAssetPriceRepository::new());
 
     let err = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: "a-id".to_string(),
-            name: "New".to_string(),
-            reference: "REF".to_string(),
-            isin: None,
-            class: AssetClass::Cash,
-            currency: "USD".to_string(),
-            risk_level: 1,
-            category_id: "missing-cat".to_string(),
-            exchange: None,
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: "a-id".to_string(),
+                name: "New".to_string(),
+                reference: "REF".to_string(),
+                isin: None,
+                class: AssetClass::Cash,
+                currency: "USD".to_string(),
+                risk_level: 1,
+                category_id: "missing-cat".to_string(),
+                exchange: None,
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .unwrap_err();
 
@@ -1160,19 +1206,22 @@ async fn test_update_asset_rejects_cash_asset() {
     let svc = make_svc(ar, cr, MockAssetPriceRepository::new());
 
     let err = svc
-        .update_asset(UpdateAssetDTO {
-            kind: None,
-            asset_id: "system-cash-USD".to_string(),
-            name: "Renamed".to_string(),
-            reference: "USD".to_string(),
-            isin: None,
-            class: AssetClass::Cash,
-            currency: "USD".to_string(),
-            risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
-            exchange: None,
-            interest_bearing: false,
-        })
+        .update_asset(
+            UpdateAssetDTO {
+                kind: None,
+                asset_id: "system-cash-USD".to_string(),
+                name: "Renamed".to_string(),
+                reference: "USD".to_string(),
+                isin: None,
+                class: AssetClass::Cash,
+                currency: "USD".to_string(),
+                risk_level: 1,
+                category_id: SYSTEM_CATEGORY_ID.to_string(),
+                exchange: None,
+                interest_bearing: false,
+            },
+            false,
+        )
         .await
         .unwrap_err();
     assert!(

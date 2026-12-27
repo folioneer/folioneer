@@ -24,3 +24,5 @@ pub mod profile_move;
 pub mod profile_overview;
 /// What the theme's use cases share.
 pub mod shared;
+/// Update asset: an asset that has a transaction keeps its currency (AST-042).
+pub mod update_asset;

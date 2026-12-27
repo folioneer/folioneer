@@ -145,7 +145,7 @@ export function useAddAsset({ kind, onSubmitSuccess, prefill }: UseAddAssetProps
       reference: fields.reference,
       isin: kindForm?.has_isin && fields.isin.trim() ? fields.isin.trim() : null,
       class: fields.class,
-      currency: fields.currency,
+      currency: fields.currency.trim().toUpperCase(),
       risk_level: fields.risk_level,
       category_id: fields.category_id || DEFAULT_CATEGORY_ID,
       exchange: kindForm?.has_exchange ? fields.exchange : null,

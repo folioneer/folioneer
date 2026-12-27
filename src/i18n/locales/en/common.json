@@ -41,6 +41,7 @@
     "also_held_as": "also held as {{listings}}",
     "add_modal_title": "New asset",
     "edit_modal_title": "Edit asset",
+    "edit_error_currency_kept": "The currency of an asset that has a transaction cannot be changed.",
     "form_name_label": "Name",
     "form_name_placeholder": "e.g. Apple Inc., SCPI Pierval",
     "form_reference_label": "Reference",

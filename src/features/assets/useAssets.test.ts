@@ -208,6 +208,18 @@ describe("useAssets", () => {
     expect(ret.error).toEqual({ key: "error.NameAlreadyExists" });
   });
 
+  it("ast_042 updateAsset says a refused currency in the edit form's words", async () => {
+    mockUpdateAsset.mockResolvedValue({ status: "error", error: { code: "CurrencyNotEditable" } });
+    const { result } = renderHook(() => useAssets());
+
+    let said: I18nMessage | null = null;
+    await act(async () => {
+      said = (await result.current.updateAsset({ asset_id: "a1" } as UpdateAssetDTO)).error;
+    });
+
+    expect(said).toEqual({ key: "asset.edit_error_currency_kept" });
+  });
+
   // ── archiveAsset ──────────────────────────────────────────────────────────────
 
   it("archiveAsset calls gateway and shows snackbar on success", async () => {
