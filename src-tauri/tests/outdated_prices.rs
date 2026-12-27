@@ -1,8 +1,12 @@
 //! MKT-206 / MKT-209 — the holdings whose price is outdated, read with the account summaries:
 //! which, where, worth what, and since when.
 
+#[path = "common/day.rs"]
+mod day;
 #[path = "common/portfolio.rs"]
 mod portfolio;
+
+use day::day;
 
 use std::sync::Arc;
 
@@ -198,7 +202,7 @@ async fn mkt_s10_a_price_no_rate_converts_is_listed_at_cost() {
 
     p.services
         .currency_service
-        .record_currency_rate("CHF".into(), "EUR".into(), "2026-11-30".into(), 2_000_000)
+        .record_currency_rate("CHF".into(), "EUR".into(), day("2026-11-30"), 2_000_000)
         .await
         .expect("rate");
     let with = read(&p, None).await;

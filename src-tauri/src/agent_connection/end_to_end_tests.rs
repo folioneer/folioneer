@@ -9507,7 +9507,7 @@ async fn agt_103_104_an_agent_reads_and_records_a_currency_rate() {
         .record_currency_rate(
             "USD".to_string(),
             "EUR".to_string(),
-            "2026-03-02".to_string(),
+            day("2026-03-02"),
             920_000,
         )
         .await
@@ -9697,10 +9697,10 @@ async fn agt_105_an_agent_lists_a_pairs_rates_over_a_period() {
                 .to_string()
         })
         .collect();
-    for day in days.iter().rev() {
+    for on in days.iter().rev() {
         bench
             .currencies
-            .record_currency_rate("USD".to_string(), "EUR".to_string(), day.clone(), 900_000)
+            .record_currency_rate("USD".to_string(), "EUR".to_string(), day(on), 900_000)
             .await
             .expect("a rate");
     }

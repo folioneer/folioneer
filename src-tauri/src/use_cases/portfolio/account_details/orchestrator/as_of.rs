@@ -8,7 +8,7 @@ use super::{
 use crate::context::account::{Account, AccountError, TransactionType};
 use crate::core::cash::{is_cash_asset, system_cash_asset_id};
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{from_chrono, stored_date};
+use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::valuation::convert_at_rate;
 use jiff::civil::Date;
@@ -156,9 +156,7 @@ impl AccountDetailsUseCase {
                 .await?;
             let conversion_rate: Option<i64> =
                 resolved_rate.as_ref().map(|resolved| resolved.rate_micros);
-            let fx_rate_date: Option<Date> = resolved_rate
-                .and_then(|resolved| resolved.rate_date)
-                .and_then(|date| stored_date(&date));
+            let fx_rate_date: Option<Date> = resolved_rate.and_then(|resolved| resolved.rate_date);
 
             // Carry-forward price: latest recorded price dated on or before the
             // as-of date (asset native currency). get_asset_prices is date DESC,

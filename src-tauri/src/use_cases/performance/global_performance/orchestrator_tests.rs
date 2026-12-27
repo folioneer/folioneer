@@ -68,7 +68,7 @@ fn make_currency_service_with_usd_rate_by_date() -> Arc<CurrencyService> {
         .expect_latest_rate_on_or_before()
         .times(0..)
         .returning(|from_currency, to_currency, as_of| {
-            let rate_micros = if as_of < "2024-06-01" {
+            let rate_micros = if as_of < day("2024-06-01") {
                 800_000
             } else {
                 900_000
@@ -76,7 +76,7 @@ fn make_currency_service_with_usd_rate_by_date() -> Arc<CurrencyService> {
             Ok(Some(CurrencyRate::from_storage(
                 from_currency.to_string(),
                 to_currency.to_string(),
-                as_of.to_string(),
+                as_of,
                 rate_micros,
                 CurrencyRateSource::Manual,
             )))

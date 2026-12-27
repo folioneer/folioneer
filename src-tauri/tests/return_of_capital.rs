@@ -994,7 +994,7 @@ async fn gpf_040_a_return_of_capital_is_cash_out_of_its_position_at_its_dates_ra
         .expect("the pair");
     for (date, rate) in [("2024-01-02", 500_000), ("2024-06-10", 800_000)] {
         currencies
-            .record_currency_rate("USD".into(), "EUR".into(), date.into(), rate)
+            .record_currency_rate("USD".into(), "EUR".into(), day(date), rate)
             .await
             .expect("a rate");
     }

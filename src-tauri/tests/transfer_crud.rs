@@ -402,7 +402,7 @@ async fn trf_022_between_currencies_the_cost_converts_at_the_dates_rate() {
         .record_currency_rate(
             "EUR".to_string(),
             "USD".to_string(),
-            "2024-02-20".to_string(),
+            day("2024-02-20"),
             1_100_000,
         )
         .await
@@ -985,7 +985,7 @@ async fn trf_030_a_correction_without_a_rate_reads_the_rate_of_its_date() {
     let (from, to, asset) = seed(&ctx, "USD").await;
     for (date, rate) in [("2024-02-20", 1_100_000), ("2024-03-05", 1_200_000)] {
         ctx.currency_service
-            .record_currency_rate("EUR".to_string(), "USD".to_string(), date.to_string(), rate)
+            .record_currency_rate("EUR".to_string(), "USD".to_string(), day(date), rate)
             .await
             .unwrap();
     }
@@ -1206,7 +1206,7 @@ async fn trf_061_the_rate_a_transfer_would_take() {
         .record_currency_rate(
             "EUR".to_string(),
             "USD".to_string(),
-            "2024-02-20".to_string(),
+            day("2024-02-20"),
             1_100_000,
         )
         .await
@@ -1481,7 +1481,7 @@ async fn trf_072_between_currencies_the_amount_converts_rounded_down() {
         .record_currency_rate(
             "EUR".to_string(),
             "USD".to_string(),
-            "2024-02-20".to_string(),
+            day("2024-02-20"),
             1_100_000,
         )
         .await
@@ -1817,7 +1817,7 @@ async fn trf_074_a_cash_transfer_is_corrected_as_one() {
     let (from, to) = cash_accounts(&ctx, "USD").await;
     for (date, rate) in [("2024-02-20", 1_100_000), ("2024-03-05", 1_200_000)] {
         ctx.currency_service
-            .record_currency_rate("EUR".to_string(), "USD".to_string(), date.to_string(), rate)
+            .record_currency_rate("EUR".to_string(), "USD".to_string(), day(date), rate)
             .await
             .unwrap();
     }
@@ -2282,7 +2282,7 @@ async fn trf_072b_a_cash_transfer_is_previewed_and_nothing_written() {
         .record_currency_rate(
             "EUR".to_string(),
             "USD".to_string(),
-            "2024-02-20".to_string(),
+            day("2024-02-20"),
             1_100_000,
         )
         .await

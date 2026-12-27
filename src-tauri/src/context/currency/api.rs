@@ -5,7 +5,7 @@
 
 use crate::context::currency::application::CurrencyService;
 use crate::context::currency::domain::{
-    CurrencyPair, CurrencyPairSummary, CurrencyRate, ReferenceCurrency,
+    date_entered, CurrencyPair, CurrencyPairSummary, CurrencyRate, ReferenceCurrency,
 };
 use crate::context::currency::error::CurrencyError;
 use crate::demo::PortfolioSwitch;
@@ -54,13 +54,13 @@ pub async fn record_currency_rate(
     rate: f64,
 ) -> StdResult<CurrencyRate, CurrencyError> {
     let rate_micros = rate_f64_to_micros(rate)?;
+    let date = date_entered(&date)?;
     svc.record_currency_rate(from_currency, to_currency, date, rate_micros)
         .await
 }
 
-/// Updates an existing rate (FXR-052). Same-date = in-place overwrite;
-/// changed-date = delete-old + upsert-new. Returns `RateNotFound` when the
-/// original record does not exist.
+/// Updates an existing rate (FXR-052). Returns `RateNotFound` when the original
+/// record does not exist.
 #[tauri::command]
 #[specta::specta]
 pub async fn update_currency_rate(
@@ -72,6 +72,7 @@ pub async fn update_currency_rate(
     new_rate: f64,
 ) -> StdResult<(), CurrencyError> {
     let new_rate_micros = rate_f64_to_micros(new_rate)?;
+    let (original_date, new_date) = (date_entered(&original_date)?, date_entered(&new_date)?);
     svc.update_currency_rate(
         from_currency,
         to_currency,
@@ -92,6 +93,7 @@ pub async fn delete_currency_rate(
     to_currency: String,
     date: String,
 ) -> StdResult<(), CurrencyError> {
+    let date = date_entered(&date)?;
     svc.delete_currency_rate(from_currency, to_currency, date)
         .await
 }

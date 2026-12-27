@@ -1,5 +1,6 @@
 use crate::context::currency::domain::rate_provider::{EurSnapshot, RateProvider};
 use crate::context::currency::domain::CurrencyRateSource;
+use crate::shared::domain::iso_date::parse_iso_date;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use quick_xml::events::Event;
@@ -108,6 +109,7 @@ pub(crate) fn parse_ecb_snapshot(body: &str) -> Result<EurSnapshot> {
     }
 
     let date = date.context("ECB feed contained no dated Cube element")?;
+    let date = parse_iso_date(&date).with_context(|| format!("ECB feed dated '{date}'"))?;
     Ok(EurSnapshot {
         date,
         rates,
@@ -119,6 +121,7 @@ pub(crate) fn parse_ecb_snapshot(body: &str) -> Result<EurSnapshot> {
 mod tests {
     use super::*;
     use crate::context::currency::domain::CurrencyRateSource;
+    use crate::shared::domain::iso_date::day;
 
     const FIXTURE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
@@ -141,7 +144,7 @@ mod tests {
     #[test]
     fn parse_ecb_snapshot_parses_date_and_source() {
         let snapshot = parse_ecb_snapshot(FIXTURE).expect("should parse");
-        assert_eq!(snapshot.date, "2026-06-01");
+        assert_eq!(snapshot.date, day("2026-06-01"));
         assert_eq!(snapshot.source, CurrencyRateSource::Ecb);
     }
 
@@ -164,6 +167,14 @@ mod tests {
     fn parse_ecb_snapshot_jpy_rate_to_micros() {
         let snapshot = parse_ecb_snapshot(FIXTURE).expect("should parse");
         assert_eq!(snapshot.rates.get("JPY").copied(), Some(185_740_000));
+    }
+
+    // ADR-028 — a feed the provider does not date `YYYY-MM-DD` is no answer.
+    #[test]
+    fn adr_028_a_feed_dated_otherwise_is_refused() {
+        let body = FIXTURE.replace("2026-06-01", "2026-6-1");
+        assert_ne!(body, FIXTURE);
+        assert!(parse_ecb_snapshot(&body).is_err());
     }
 
     // FXR-070 — malformed XML body → Err

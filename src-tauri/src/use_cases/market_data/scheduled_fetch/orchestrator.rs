@@ -7,6 +7,7 @@ use crate::context::account::AccountService;
 use crate::context::asset::{AssetServiceContract, PriceProvider};
 use crate::context::currency::CurrencyService;
 use crate::context::profile::across_profiles;
+use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::infrastructure::scheduler::DailyFetchScheduler;
 use crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailureRepository;
 use crate::use_cases::market_data::shared::price_fetch_log::PriceFetchLogRepository;
@@ -294,7 +295,7 @@ impl ScheduledFetchOrchestrator {
     ) {
         if let Err(error) = self
             .currency_service
-            .refresh_all_rates_range(pairs, &from.to_string(), &to.to_string())
+            .refresh_all_rates_range(pairs, from_chrono(from), from_chrono(to))
             .await
         {
             tracing::warn!(target: crate::core::logger::BACKEND, err = ?error, "scheduled run: FX range refresh failed (SPF-039 — price outcome unaffected)");

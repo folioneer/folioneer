@@ -1,5 +1,5 @@
 use crate::context::currency::error::CurrencyError;
-use crate::shared::domain::iso_date::{iso_text, to_chrono};
+use crate::shared::domain::iso_date::{parse_iso_date, to_chrono};
 use anyhow::Result;
 use async_trait::async_trait;
 use jiff::civil::Date;
@@ -17,8 +17,9 @@ pub struct CurrencyRate {
     pub from_currency: String,
     /// ISO 4217 target currency.
     pub to_currency: String,
-    /// ISO 8601 date `YYYY-MM-DD` of this observation.
-    pub date: String,
+    /// The date of this observation, answered `YYYY-MM-DD`.
+    #[specta(type = String)]
+    pub date: Date,
     /// Units of `to_currency` per one unit of `from_currency`, as i64 micros (ADR-001, FXR-010).
     pub rate: i64,
     /// Provenance of this rate (FXR-100).
@@ -28,13 +29,13 @@ pub struct CurrencyRate {
 impl CurrencyRate {
     /// Creates a new CurrencyRate after full validation (FXR-021/022/023):
     /// - `rate_micros > 0`
-    /// - `date` is well-formed ISO 8601 and not in the future
+    /// - `date` is not in the future
     /// - `from_currency` and `to_currency` are recognised ISO 4217 codes
     /// - `from_currency != to_currency`
     pub fn new(
         from_currency: String,
         to_currency: String,
-        date: String,
+        date: Date,
         rate_micros: i64,
         source: CurrencyRateSource,
     ) -> StdResult<Self, CurrencyError> {
@@ -45,10 +46,8 @@ impl CurrencyRate {
         if rate_micros > crate::shared::domain::amount::LARGEST_AMOUNT {
             return Err(CurrencyError::RateOutOfRange);
         }
-        let parsed = crate::shared::domain::iso_date::parse_iso_date(&date)
-            .ok_or_else(|| CurrencyError::InvalidDateFormat { date: date.clone() })?;
         let today = chrono::Local::now().date_naive();
-        if to_chrono(parsed) > today {
+        if to_chrono(date) > today {
             return Err(CurrencyError::DateInFuture);
         }
         validate_iso4217(&from_currency)?;
@@ -69,7 +68,7 @@ impl CurrencyRate {
     pub fn from_storage(
         from_currency: String,
         to_currency: String,
-        date: String,
+        date: Date,
         rate_micros: i64,
         source: CurrencyRateSource,
     ) -> Self {
@@ -83,11 +82,18 @@ impl CurrencyRate {
     }
 }
 
+/// FXR-022 — a rate's date given from outside, read once as it enters: `InvalidDateFormat`
+/// unless it is written `YYYY-MM-DD`.
+pub fn date_entered(text: &str) -> StdResult<Date, CurrencyError> {
+    parse_iso_date(text).ok_or_else(|| CurrencyError::InvalidDateFormat {
+        date: text.to_string(),
+    })
+}
+
 /// FXR-035 — the latest of a pair's `rates`, given the latest first (FXR-050), recorded on or
 /// before `date`.
 pub(crate) fn latest_on_or_before(rates: &[CurrencyRate], date: Date) -> Option<i64> {
-    let day = iso_text(date);
-    let at = rates.partition_point(|one| one.date > day);
+    let at = rates.partition_point(|one| one.date > date);
     rates.get(at).map(|one| one.rate)
 }
 
@@ -124,7 +130,11 @@ pub trait CurrencyRateRepository: Send + Sync {
 
     /// Deletes the rate for the given `(from_currency, to_currency, date)`.
     /// Returns `Ok(())` regardless of whether the row existed (no-op when absent).
-    async fn delete_rate(&self, from_currency: &str, to_currency: &str, date: &str) -> Result<()>;
+    async fn delete_rate(&self, from_currency: &str, to_currency: &str, date: Date) -> Result<()>;
+
+    /// Replaces the rate the pair holds on `original_date` by `rate`, in one write: the
+    /// original day's row goes, and `rate` is written as `upsert_rate` writes it.
+    async fn replace_rate(&self, original_date: Date, rate: CurrencyRate) -> Result<()>;
 
     /// Returns all rates for the given pair, ordered by `date` descending (FXR-050).
     async fn list_rates_for_pair(
@@ -139,7 +149,7 @@ pub trait CurrencyRateRepository: Send + Sync {
         &self,
         from_currency: &str,
         to_currency: &str,
-        date: &str,
+        date: Date,
     ) -> Result<Option<CurrencyRate>>;
 
     /// Returns the most-recent rate for the pair whose date is on or before
@@ -149,13 +159,14 @@ pub trait CurrencyRateRepository: Send + Sync {
         &self,
         from_currency: &str,
         to_currency: &str,
-        as_of: &str,
+        as_of: Date,
     ) -> Result<Option<CurrencyRate>>;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
 
     // FXR-021 — new() rejects rate == 0
     #[test]
@@ -163,7 +174,7 @@ mod tests {
         let err = CurrencyRate::new(
             "USD".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             0,
             CurrencyRateSource::Manual,
         )
@@ -179,7 +190,7 @@ mod tests {
             CurrencyRate::new(
                 "USD".to_string(),
                 "EUR".to_string(),
-                "2026-01-01".to_string(),
+                day("2026-01-01"),
                 rate,
                 CurrencyRateSource::Manual,
             )
@@ -195,7 +206,7 @@ mod tests {
         let err = CurrencyRate::new(
             "USD".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             -1,
             CurrencyRateSource::Manual,
         )
@@ -203,18 +214,11 @@ mod tests {
         assert!(matches!(err, CurrencyError::NotPositive), "got: {err:?}");
     }
 
-    // FXR-022 — new() rejects a malformed date, one written without its zeros included
+    // FXR-022 — a malformed date is refused as it enters, one written without its zeros included
     #[test]
-    fn new_rejects_malformed_date() {
+    fn fxr_022_a_malformed_date_is_refused_as_it_enters() {
         for malformed in ["not-a-date", "2026-4-6"] {
-            let err = CurrencyRate::new(
-                "USD".to_string(),
-                "EUR".to_string(),
-                malformed.to_string(),
-                920_000,
-                CurrencyRateSource::Manual,
-            )
-            .unwrap_err();
+            let err = date_entered(malformed).unwrap_err();
             assert!(
                 matches!(&err, CurrencyError::InvalidDateFormat { date } if date == malformed),
                 "got: {err:?}"
@@ -228,7 +232,7 @@ mod tests {
         let err = CurrencyRate::new(
             "USD".to_string(),
             "EUR".to_string(),
-            "2099-12-31".to_string(),
+            day("2099-12-31"),
             920_000,
             CurrencyRateSource::Manual,
         )
@@ -242,7 +246,7 @@ mod tests {
         let err = CurrencyRate::new(
             "XX".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             920_000,
             CurrencyRateSource::Manual,
         )
@@ -259,7 +263,7 @@ mod tests {
         let err = CurrencyRate::new(
             "USD".to_string(),
             "ZZ".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             920_000,
             CurrencyRateSource::Manual,
         )
@@ -276,7 +280,7 @@ mod tests {
         let err = CurrencyRate::new(
             "EUR".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             920_000,
             CurrencyRateSource::Manual,
         )
@@ -290,14 +294,14 @@ mod tests {
         let rate = CurrencyRate::new(
             "USD".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             920_000,
             CurrencyRateSource::Manual,
         )
         .unwrap();
         assert_eq!(rate.from_currency, "USD");
         assert_eq!(rate.to_currency, "EUR");
-        assert_eq!(rate.date, "2026-01-01");
+        assert_eq!(rate.date, day("2026-01-01"));
         assert_eq!(rate.rate, 920_000);
         assert_eq!(rate.source, CurrencyRateSource::Manual);
     }
@@ -308,13 +312,13 @@ mod tests {
         let rate = CurrencyRate::from_storage(
             "XX".to_string(),
             "XX".to_string(),
-            "2099-01-01".to_string(),
+            day("2099-01-01"),
             -1,
             CurrencyRateSource::Ecb,
         );
         assert_eq!(rate.from_currency, "XX");
         assert_eq!(rate.to_currency, "XX");
-        assert_eq!(rate.date, "2099-01-01");
+        assert_eq!(rate.date, day("2099-01-01"));
         assert_eq!(rate.rate, -1);
         assert_eq!(rate.source, CurrencyRateSource::Ecb);
     }
@@ -325,7 +329,7 @@ mod tests {
         let rate = CurrencyRate::new(
             "USD".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             920_000,
             CurrencyRateSource::Frankfurter,
         )
@@ -339,7 +343,7 @@ mod tests {
         let rate = CurrencyRate::new(
             "USD".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             920_000,
             CurrencyRateSource::Ecb,
         )
@@ -352,10 +356,10 @@ mod tests {
     fn fxr_035_the_latest_rate_on_or_before_a_date() {
         let rate = |date: &str, rate| {
             let source = CurrencyRateSource::Manual;
-            CurrencyRate::from_storage("USD".into(), "EUR".into(), date.into(), rate, source)
+            CurrencyRate::from_storage("USD".into(), "EUR".into(), day(date), rate, source)
         };
         let rates = [rate("2024-07-01", 900_000), rate("2024-01-02", 800_000)];
-        let on = |date: &str| latest_on_or_before(&rates, date.parse().expect("a date"));
+        let on = |date: &str| latest_on_or_before(&rates, day(date));
         assert_eq!(on("2024-07-01"), Some(900_000));
         assert_eq!(on("2024-06-30"), Some(800_000));
         assert_eq!(on("2024-01-01"), None);

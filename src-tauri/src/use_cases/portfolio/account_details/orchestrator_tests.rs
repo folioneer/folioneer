@@ -2793,7 +2793,7 @@ fn make_currency_service_with_fixed_rate(rate_micros: i64) -> Arc<CurrencyServic
                 crate::context::currency::domain::CurrencyRate::from_storage(
                     "USD".to_string(),
                     "EUR".to_string(),
-                    "2026-01-01".to_string(),
+                    day("2026-01-01"),
                     rate_micros,
                     crate::context::currency::domain::CurrencyRateSource::Manual,
                 ),
@@ -4377,6 +4377,7 @@ async fn deposit_and_buy(
 fn make_currency_service_with_rate_only_on(date: String, rate_micros: i64) -> Arc<CurrencyService> {
     let pair_repo = MockCurrencyPairRepository::new();
     let mut rate_repo = MockCurrencyRateRepository::new();
+    let date = day(&date);
     rate_repo
         .expect_latest_rate_on_or_before()
         .returning(move |_, _, as_of| {
@@ -4385,7 +4386,7 @@ fn make_currency_service_with_rate_only_on(date: String, rate_micros: i64) -> Ar
                     crate::context::currency::domain::CurrencyRate::from_storage(
                         "USD".to_string(),
                         "EUR".to_string(),
-                        date.clone(),
+                        date,
                         rate_micros,
                         crate::context::currency::domain::CurrencyRateSource::Manual,
                     ),

@@ -1,3 +1,5 @@
+use jiff::civil::Date;
+
 /// Single flat error enum for the `currency` bounded context (gold error model).
 ///
 /// Every failure the BC can raise — validation, lookup, and infrastructure —
@@ -57,7 +59,8 @@ pub enum CurrencyError {
         /// Target currency of the missing rate.
         to_currency: String,
         /// Date of the missing rate.
-        date: String,
+        #[specta(type = String)]
+        date: Date,
     },
 
     /// The external rate provider could not be reached at all during a
@@ -76,6 +79,7 @@ pub enum CurrencyError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
     use serde_json::{json, to_value};
 
     /// Verifies the `#[serde(tag = "code")]` contract: every variant emits a
@@ -133,7 +137,7 @@ mod tests {
             to_value(CurrencyError::RateNotFound {
                 from_currency: "USD".into(),
                 to_currency: "EUR".into(),
-                date: "2026-01-01".into(),
+                date: day("2026-01-01"),
             })
             .unwrap(),
             json!({

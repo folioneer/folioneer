@@ -7,7 +7,6 @@ use crate::context::account::{
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::iso_text;
 use std::sync::Arc;
 
 /// What a transfer is recorded or corrected with (TRF-011, TRF-022).
@@ -349,7 +348,7 @@ impl TransferUseCase {
         Transaction::validate_date(date)?;
         Ok(self
             .currency_service
-            .resolve_rate_micros(&from, &to, &iso_text(date.date()))
+            .resolve_rate_micros(&from, &to, date.date())
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, from = %from, to = %to, err = ?e, "transfer_rate: resolve_rate failed");
@@ -411,7 +410,7 @@ impl TransferUseCase {
         }
         let resolved = self
             .currency_service
-            .resolve_rate_micros(&from, &to, &iso_text(date.date()))
+            .resolve_rate_micros(&from, &to, date.date())
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, from = %from, to = %to, err = ?e, "transfer rate: resolve_rate failed");

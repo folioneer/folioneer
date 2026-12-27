@@ -1,6 +1,7 @@
 use crate::context::currency::domain::CurrencyRateSource;
 use anyhow::Result;
 use async_trait::async_trait;
+use jiff::civil::Date;
 use std::collections::HashMap;
 
 /// A EUR-base snapshot returned by an external rate provider (ADR-009, FXR-070).
@@ -10,8 +11,8 @@ use std::collections::HashMap;
 /// base (EUR→EUR = 1_000_000 and is supplied by the caller when needed).
 #[derive(Debug, Clone)]
 pub struct EurSnapshot {
-    /// ISO 8601 date this snapshot applies to (e.g. `"2026-06-01"`).
-    pub date: String,
+    /// The date this snapshot applies to.
+    pub date: Date,
     /// EUR-base rates: ISO 4217 code → micros.
     pub rates: HashMap<String, i64>,
     /// Which provider produced this snapshot (FXR-102).
@@ -38,7 +39,7 @@ pub trait RateProvider: Send + Sync {
 #[async_trait]
 pub trait RateHistoryProvider: Send + Sync {
     /// Fetches one dated EUR-base snapshot per published day in `[from, to]`
-    /// inclusive (ISO dates). Days with no published reference rate (weekends,
+    /// inclusive. Days with no published reference rate (weekends,
     /// ECB holidays) are simply absent from the result (SPF-037) — not an error.
-    async fn fetch_eur_range(&self, from: &str, to: &str) -> Result<Vec<EurSnapshot>>;
+    async fn fetch_eur_range(&self, from: Date, to: Date) -> Result<Vec<EurSnapshot>>;
 }

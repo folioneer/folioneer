@@ -2,8 +2,12 @@
 //! (FXR-S2 to FXR-S8, FXR-038, FXR-039, FXR-043). FXR-S1 is with the price movement report,
 //! in `price_movement_crud.rs`.
 
+#[path = "common/day.rs"]
+mod day;
 #[path = "common/portfolio.rs"]
 mod portfolio;
+
+use day::day;
 
 use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
@@ -62,7 +66,7 @@ async fn bought(p: &Portfolio, account: &str, asset: &str, date: &str, units: i6
 async fn rated(p: &Portfolio, date: &str, rate: i64) {
     p.services
         .currency_service
-        .record_currency_rate("USD".into(), "EUR".into(), date.into(), rate)
+        .record_currency_rate("USD".into(), "EUR".into(), day(date), rate)
         .await
         .expect("rate");
 }
@@ -141,7 +145,7 @@ async fn fxr_s2_a_recorded_rate_takes_over_from_the_purchase() {
 
     p.services
         .currency_service
-        .delete_currency_rate("USD".into(), "EUR".into(), TODAY.into())
+        .delete_currency_rate("USD".into(), "EUR".into(), day(TODAY))
         .await
         .expect("deleted");
     assert_eq!(worth(&p, &account).await, 1_080 * EURO);

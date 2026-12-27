@@ -471,7 +471,7 @@ async fn pmv_s3_an_account_only_the_dollar_moved_is_not_listed() {
     let currencies = &p.services.currency_service;
     for (date, rate) in [("2026-09-10", 900_000), ("2026-09-11", 950_000)] {
         currencies
-            .record_currency_rate("USD".into(), "EUR".into(), date.into(), rate)
+            .record_currency_rate("USD".into(), "EUR".into(), day(date), rate)
             .await
             .expect("rate");
     }

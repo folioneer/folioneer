@@ -3,7 +3,7 @@
 //! all accounts (FXR-111) and delegates the dated-series fetch/write to the
 //! currency service.
 
-use crate::shared::domain::iso_date::iso_text;
+use crate::shared::domain::iso_date::from_chrono;
 use jiff::civil::Date;
 use jiff::ToSpan;
 use std::sync::Arc;
@@ -77,8 +77,8 @@ impl RateHistoryBackfillUseCase {
             return Ok(0);
         };
         // FXR-111 — a first transaction dated on a day without a rate takes the last before it.
-        let from = iso_text(earliest.saturating_sub(7_i64.days()));
-        let to = chrono::Local::now().date_naive().to_string();
+        let from = earliest.saturating_sub(7_i64.days());
+        let to = from_chrono(chrono::Local::now().date_naive());
         // FXR-112 — follow the pairs of active foreign holdings before fetching.
         let reference = self.currency_service.reference_currency().await.map_err(|error| {
             tracing::error!(target: BACKEND, err = ?error, "rate backfill: reference currency not read");
@@ -96,7 +96,7 @@ impl RateHistoryBackfillUseCase {
         })?;
 
         self.currency_service
-            .backfill_rates_range(pairs, &from, &to)
+            .backfill_rates_range(pairs, from, to)
             .await
             .map_err(|error| match error {
                 CurrencyError::ProviderUnreachable => RateHistoryBackfillError::ProviderUnreachable,

@@ -137,7 +137,7 @@ fn rate_row(rate: &CurrencyRate) -> Vec<Cell> {
     vec![
         text(&rate.from_currency),
         text(&rate.to_currency),
-        text(&rate.date),
+        text(iso_text(rate.date)),
         figure(Some(money(rate.rate))),
         text(rate.source.to_string()),
     ]

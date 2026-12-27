@@ -188,7 +188,7 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
         ("2025-07-01", 0.93),
     ] {
         currency_service
-            .record_currency_rate("USD".into(), "EUR".into(), date.into(), price(rate))
+            .record_currency_rate("USD".into(), "EUR".into(), day(date), price(rate))
             .await
             .expect("rate");
     }

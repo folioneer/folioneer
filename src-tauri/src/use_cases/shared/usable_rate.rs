@@ -12,7 +12,6 @@ use crate::context::account::{Account, AccountError, AccountService, Transaction
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::{CurrencyService, ResolvedRate};
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::iso_text;
 
 /// A purchase or an opening balance between two currencies that gives a rate.
 struct GivenRate {
@@ -56,7 +55,7 @@ impl<'a> UsableRates<'a> {
     ) -> StdResult<Option<ResolvedRate>, AccountError> {
         let recorded = self
             .currency_service
-            .resolve_rate(from_currency, &account.currency, &iso_text(as_of))
+            .resolve_rate(from_currency, &account.currency, as_of)
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, from = %from_currency, to = %account.currency, as_of = %as_of, err = ?e, "usable rate: resolve_rate failed");
@@ -76,7 +75,7 @@ impl<'a> UsableRates<'a> {
             .max_by(|a, b| a.transaction.replay_order(&b.transaction))
             .map(|given| ResolvedRate {
                 rate_micros: given.rate_micros,
-                rate_date: Some(iso_text(given.transaction.date)),
+                rate_date: Some(given.transaction.date),
             }))
     }
 

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO currency_rates (from_currency, to_currency, date, rate, source)\n         VALUES (?, ?, ?, ?, ?)\n         ON CONFLICT(from_currency, to_currency, date)\n         DO UPDATE SET rate = excluded.rate, source = excluded.source",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "f70bd0270b65c213d2da945c39657e083dbbdee2f738d5be77b0112584585e49"
+}

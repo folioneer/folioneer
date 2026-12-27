@@ -2,8 +2,12 @@
 //! account holds and never changes its cost (TRX-S4, TRX-S5, TRX-S7, FXR-S9, TRX-014, TRX-015,
 //! TRX-047, TRX-051, TRX-066).
 
+#[path = "common/day.rs"]
+mod day;
 #[path = "common/portfolio.rs"]
 mod portfolio;
+
+use day::day;
 
 use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
@@ -372,7 +376,7 @@ async fn fxr_s9_an_old_position_is_worth_its_cost_until_a_rate_is_known() {
     held.p
         .services
         .currency_service
-        .record_currency_rate("USD".into(), "EUR".into(), TODAY.into(), 900_000)
+        .record_currency_rate("USD".into(), "EUR".into(), day(TODAY), 900_000)
         .await
         .expect("rate");
     let line = held.line().await;

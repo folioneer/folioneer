@@ -867,7 +867,7 @@ async fn exp_027_the_exchange_rates_are_exported() {
         ("GBP", "2024-01-01", 1_150_000),
     ] {
         p.currencies
-            .record_currency_rate(from.into(), "EUR".into(), date.into(), rate)
+            .record_currency_rate(from.into(), "EUR".into(), day(date), rate)
             .await
             .expect("rate");
     }

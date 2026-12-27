@@ -556,9 +556,8 @@ async recordCurrencyRate(fromCurrency: string, toCurrency: string, date: string,
 }
 },
 /**
- * Updates an existing rate (FXR-052). Same-date = in-place overwrite;
- * changed-date = delete-old + upsert-new. Returns `RateNotFound` when the
- * original record does not exist.
+ * Updates an existing rate (FXR-052). Returns `RateNotFound` when the original
+ * record does not exist.
  */
 async updateCurrencyRate(fromCurrency: string, toCurrency: string, originalDate: string, newDate: string, newRate: number) : Promise<Result<null, CurrencyError>> {
     try {
@@ -4175,7 +4174,7 @@ to_currency: string;
  */
 latest_rate: number | null; 
 /**
- * ISO date of the most-recent rate; `None` when `latest_rate` is `None`.
+ * Date of the most-recent rate, answered `YYYY-MM-DD`; `None` when `latest_rate` is `None`.
  */
 latest_rate_date: string | null; 
 /**
@@ -4196,7 +4195,7 @@ from_currency: string;
  */
 to_currency: string; 
 /**
- * ISO 8601 date `YYYY-MM-DD` of this observation.
+ * The date of this observation, answered `YYYY-MM-DD`.
  */
 date: string; 
 /**

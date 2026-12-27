@@ -10,7 +10,7 @@ use super::{
 use crate::context::account::{AccountError, PeriodWindowStarts, TransactionType};
 use crate::context::asset::is_price_outdated;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{from_chrono, stored_date, to_chrono};
+use crate::shared::domain::iso_date::{from_chrono, to_chrono};
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::valuation::{
     convert_at_rate, load_priced_assets, load_rate_map_for_dates, market_valued_flow_dates,
@@ -184,9 +184,7 @@ impl AccountDetailsUseCase {
             // FXR-090 — date of the FX rate used; None for identity (same-currency)
             // and no-rate holdings, so the staleness label shows only on a
             // converted foreign value.
-            let fx_rate_date: Option<Date> = resolved_rate
-                .and_then(|resolved| resolved.rate_date)
-                .and_then(|date| stored_date(&date));
+            let fx_rate_date: Option<Date> = resolved_rate.and_then(|resolved| resolved.rate_date);
 
             // MKT-031 — fetch latest price, degrade gracefully on failure
             let latest_price = self
