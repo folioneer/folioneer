@@ -5,7 +5,7 @@ import { logger } from "@/lib/logger";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
 import { useFractionPart } from "../shared/fraction/useFractionPart";
-import { fractionHeldMessage, fractionSoldMessage } from "../shared/presenter";
+import { fractionHeldMessage, fractionSoldMessage } from "../shared/fractionMessages";
 import { fractionRefusalToI18n } from "../shared/recordingErrors";
 import { splitFractionErrorToI18n } from "./presenter";
 

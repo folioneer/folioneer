@@ -9,7 +9,7 @@ import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
 import { useFractionPart } from "../shared/fraction/useFractionPart";
-import { fractionSoldMessage, freeSharesWithFractionMessage } from "../shared/presenter";
+import { fractionSoldMessage, freeSharesWithFractionMessage } from "../shared/fractionMessages";
 import { fractionRefusalToI18n, freeSharesErrorToI18n } from "../shared/recordingErrors";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
 

@@ -4,9 +4,9 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { formatIsoDateNumeric } from "@/ui/format/date";
+import type { ClosedHoldingRowViewModel } from "../shared/holdingRowTypes";
 import { PnlCell } from "../shared/PnlCell";
 import { PINNED_ACTIONS_CELL, PINNED_ASSET_CELL } from "../shared/pinnedColumns";
-import type { ClosedHoldingRowViewModel } from "../shared/presenter";
 
 type ClosedHoldingRowProps = {
   row: ClosedHoldingRowViewModel;

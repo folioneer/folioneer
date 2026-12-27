@@ -4,22 +4,14 @@ import type {
   AssetPriceSource,
   ClosedHoldingDetail,
   HoldingDetail,
-  Transaction,
 } from "@/bindings";
-import { formatQuantity, microToFormatted, microToFormattedFactor } from "@/lib/microUnits";
+import { microToFormatted } from "@/lib/microUnits";
+import type { HoldingRowViewModel } from "./holdingRowTypes";
 import {
-  assetPriceMutationErrorToI18n,
   formatSource,
-  fractionOperationLabel,
-  type HoldingRowViewModel,
   hasNoPeriodFigure,
   performanceColumnKey,
-  priceHistoryBackfillErrorToI18n,
-  priceHistoryBackfillOutcomeToMessage,
-  priceRefreshBlockedErrorToI18n,
   selectPerformanceCell,
-  shareExchangeSummary,
-  shareExchangeValueHint,
   toAccountSummary,
   toClosedHoldingRow,
   toHoldingRow,
@@ -27,7 +19,6 @@ import {
   transferAveragePriceMicro,
   writeOffAveragePriceMicro,
 } from "./presenter";
-import { shareExchangeErrorToI18n } from "./takeOutErrors";
 
 const makeHolding = (overrides: Partial<HoldingDetail> = {}): HoldingDetail => ({
   asset_id: "asset-1",
@@ -523,62 +514,6 @@ describe("toHoldingRow — staleness and sourceLabel fields (MKT-140, MKT-142)",
   });
 });
 
-// F27 layer-3 presenter — variant coverage across the AssetError price surface.
-// One payload-bearing variant (`InvalidDateFormat { date }`) gets interpolation;
-// the rest fall through to the flat error key.
-describe("assetPriceMutationErrorToI18n", () => {
-  it("InvalidDateFormat interpolates the offending date payload", () => {
-    expect(
-      assetPriceMutationErrorToI18n({ code: "InvalidDateFormat", date: "2024/13/45" }),
-    ).toEqual({
-      key: "error.InvalidDateFormat",
-      vars: { date: "2024/13/45" },
-    });
-  });
-
-  it("AssetNotFound (carries id payload) maps to its flat key", () => {
-    expect(assetPriceMutationErrorToI18n({ code: "AssetNotFound", id: "asset-1" })).toEqual({
-      key: "error.AssetNotFound",
-    });
-  });
-
-  it("PriceNotFound (carries asset_id + date payload) maps to its flat key", () => {
-    expect(
-      assetPriceMutationErrorToI18n({
-        code: "PriceNotFound",
-        asset_id: "asset-1",
-        date: "2024-01-15",
-      }),
-    ).toEqual({ key: "error.PriceNotFound" });
-  });
-
-  it.each([
-    "DatabaseError",
-    "NotPositive",
-    "PriceOutOfRange",
-    "NonFinite",
-    "DateInFuture",
-  ] as const)("%s unit variant maps to its flat error key", (code) => {
-    expect(assetPriceMutationErrorToI18n({ code })).toEqual({ key: `error.${code}` });
-  });
-});
-
-// MKT-156 — F27 presenter for the price-refresh lock commands' error surface
-describe("priceRefreshBlockedErrorToI18n", () => {
-  it("AssetNotFound (carries id payload) maps to its flat key", () => {
-    expect(priceRefreshBlockedErrorToI18n({ code: "AssetNotFound", id: "asset-1" })).toEqual({
-      key: "error.AssetNotFound",
-    });
-  });
-
-  it.each(["CashAssetNotEditable", "DatabaseError"] as const)(
-    "%s unit variant maps to its flat error key",
-    (code) => {
-      expect(priceRefreshBlockedErrorToI18n({ code })).toEqual({ key: `error.${code}` });
-    },
-  );
-});
-
 describe("toHoldingRow — management fees (FEE-052)", () => {
   it("formats a holding's cumulative management fees", () => {
     const row = toHoldingRow(makeHolding({ management_fees: 4_250_000 }));
@@ -838,63 +773,6 @@ describe("toHoldingRow — note fields (HNO-041)", () => {
   });
 });
 
-// MKT-197 — the backfill outcome and its rejections, as snackbar messages.
-describe("priceHistoryBackfillOutcomeToMessage (MKT-197)", () => {
-  it("states both counts as a success when at least one close was written", () => {
-    expect(priceHistoryBackfillOutcomeToMessage({ written: 12, already_priced: 3 })).toEqual({
-      key: "mkt.backfill.success",
-      vars: { written: 12, already_priced: 3 },
-      variant: "success",
-    });
-  });
-
-  it("states that nothing was left to fill as information when no close was written", () => {
-    expect(priceHistoryBackfillOutcomeToMessage({ written: 0, already_priced: 40 })).toEqual({
-      key: "mkt.backfill.nothing_missing",
-      variant: "info",
-    });
-  });
-});
-
-describe("priceHistoryBackfillErrorToI18n (MKT-196)", () => {
-  it.each([
-    "AssetNeverHeld",
-    "PriceRefreshBlocked",
-    "TickerNotResolved",
-    "ProviderUnreachable",
-  ] as const)("%s maps to its backfill-specific key", (code) => {
-    expect(priceHistoryBackfillErrorToI18n({ code })).toEqual({
-      key: `mkt.backfill.error.${code}`,
-    });
-  });
-
-  // MKT-210 — with no External provider chosen.
-  it("NoExternalProvider maps to its flat key", () => {
-    expect(priceHistoryBackfillErrorToI18n({ code: "NoExternalProvider" })).toEqual({
-      key: "error.NoExternalProvider",
-    });
-  });
-
-  it("AccountNotFound (carries account_id payload) maps to its flat key", () => {
-    expect(
-      priceHistoryBackfillErrorToI18n({ code: "AccountNotFound", account_id: "acc-1" }),
-    ).toEqual({ key: "error.AccountNotFound" });
-  });
-
-  it("AssetNotFound (carries id payload) maps to its flat key", () => {
-    expect(priceHistoryBackfillErrorToI18n({ code: "AssetNotFound", id: "asset-1" })).toEqual({
-      key: "error.AssetNotFound",
-    });
-  });
-
-  it.each(["CashAssetNotEditable", "Archived", "DatabaseError"] as const)(
-    "%s maps to its flat error key",
-    (code) => {
-      expect(priceHistoryBackfillErrorToI18n({ code })).toEqual({ key: `error.${code}` });
-    },
-  );
-});
-
 describe("hasNoPeriodFigure (ACD-057)", () => {
   it("is true only for a windowed period without a figure", () => {
     const row = toHoldingRow(makeHolding());
@@ -944,206 +822,6 @@ describe("writeOffAveragePriceMicro", () => {
 
   it("is zero for no quantity", () => {
     expect(writeOffAveragePriceMicro({ quantity: "0", realized_pnl: 0 } as never)).toBe(0);
-  });
-});
-
-// #521 (window.md § share-exchange-form) — the exchange form's refusals, summary and the line
-// under an empty value.
-describe("share exchange form messages (#521)", () => {
-  const view = {
-    share_exchange_id: "preview",
-    account_id: "acc-1",
-    asset_given_id: "a",
-    asset_received_id: "b",
-    date: "2026-06-15",
-    quantity_given: "121",
-    quantity_received: "181",
-    cost_given: 5_469_200_000,
-    cost_received: 5_248_270_000,
-    cash_paid: 240_000_000,
-    cash_rate: 1_000_000,
-    cash_credited: 240_000_000,
-    cash_share: 220_930_000,
-    cash_realized: 19_070_000,
-    value_received: 31_500_000,
-    spin_off_percentage: null,
-    fraction: null,
-    value_rate: 1_000_000,
-    spin_off: false,
-    note: null,
-  };
-
-  it("maps a refusal for lack of units under the quantity, the others below the form", () => {
-    expect(
-      shareExchangeErrorToI18n({ code: "QuantityNotPositive" }, "ALP", "2026-06-15", "en"),
-    ).toEqual({ message: { key: "error.QuantityNotPositive" }, onQuantity: true });
-    expect(
-      shareExchangeErrorToI18n({ code: "ShareExchangeSameAsset" }, "ALP", "2026-06-15", "en"),
-    ).toEqual({
-      message: { key: "share_exchange.error_ShareExchangeSameAsset" },
-      onQuantity: false,
-    });
-    expect(
-      shareExchangeErrorToI18n(
-        { code: "ShareExchangeRateMissing", from_currency: "USD", to_currency: "EUR" },
-        "ALP",
-        "2026-06-15",
-        "en",
-      ).message,
-    ).toEqual({
-      key: "share_exchange.error_ShareExchangeRateMissing",
-      vars: { from: "USD", to: "EUR" },
-    });
-    expect(
-      shareExchangeErrorToI18n({ code: "DatabaseError" }, "ALP", "2026-06-15", "en").message,
-    ).toEqual({ key: "error.DatabaseError" });
-  });
-
-  it("shows a shortage under the quantity, and an archived asset or a cash shortfall below", () => {
-    expect(
-      shareExchangeErrorToI18n(
-        { code: "Oversell", available: "100", requested: "120" },
-        "ALP",
-        "2026-06-15",
-        "en",
-      ).onQuantity,
-    ).toBe(true);
-    expect(
-      shareExchangeErrorToI18n({ code: "ArchivedAsset" }, "ALP", "2026-06-15", "en").message,
-    ).toEqual({ key: "share_exchange.error_ArchivedAsset" });
-    expect(
-      shareExchangeErrorToI18n(
-        { code: "InsufficientCash", current_balance_micros: 10_000_000, currency: "EUR" },
-        "ALP",
-        "2026-06-15",
-        "en",
-      ).message,
-    ).toEqual({
-      key: "cash.insufficient_cash_inline",
-      vars: { balance: microToFormatted(10_000_000, 2), currency: "EUR" },
-    });
-  });
-
-  // SHX-052 — what moves and what the cash part realizes, from the core's figures.
-  it("summarizes the preview, with the cash part's line when there is one", () => {
-    const lines = shareExchangeSummary(view, "ALP", "BET", "EUR");
-    expect(lines.map((l) => l.key)).toEqual([
-      "share_exchange.summary_moved",
-      "share_exchange.summary_cash",
-    ]);
-    expect(lines[1]?.vars).toEqual({
-      cash: microToFormatted(240_000_000, 2),
-      share: microToFormatted(220_930_000, 2),
-      realized: microToFormatted(19_070_000, 2),
-      currency: "EUR",
-    });
-    const plain = shareExchangeSummary(
-      {
-        ...view,
-        cash_paid: null,
-        cash_rate: null,
-        cash_credited: null,
-        cash_share: null,
-        cash_realized: null,
-      },
-      "ALP",
-      "BET",
-      "EUR",
-    );
-    expect(plain.map((l) => l.key)).toEqual(["share_exchange.summary_moved_nothing_realized"]);
-  });
-
-  // #524 — a spin-off's summary: what is received, at the cost moved; nothing realized.
-  it("summarizes a spin-off in one line", () => {
-    const lines = shareExchangeSummary(
-      {
-        ...view,
-        spin_off: true,
-        quantity_given: "0",
-        cash_paid: null,
-        cash_rate: null,
-        cash_credited: null,
-        cash_share: null,
-        cash_realized: null,
-        spin_off_percentage: 12_500_000,
-        fraction: null,
-      },
-      "ALP",
-      "NEW",
-      "EUR",
-    );
-    expect(lines.map((l) => l.key)).toEqual(["share_exchange.summary_spin_off"]);
-    expect(lines[0]?.vars).toEqual(
-      expect.objectContaining({ givenReference: "ALP", receivedReference: "NEW", currency: "EUR" }),
-    );
-    expect(
-      shareExchangeErrorToI18n({ code: "SpinOffWithCash" }, "ALP", "2026-06-15", "en").message,
-    ).toEqual({ key: "share_exchange.error_SpinOffWithCash" });
-  });
-
-  // SHX-011A — the price of the date the core took, or none recorded.
-  it("says which price an empty value takes", () => {
-    expect(shareExchangeValueHint(null, "BET", "2026-06-15", "EUR", "en")).toBeNull();
-    expect(shareExchangeValueHint(view, "BET", "2026-06-15", "EUR", "en")?.key).toBe(
-      "share_exchange.value_default",
-    );
-    expect(
-      shareExchangeValueHint({ ...view, value_received: null }, "BET", "2026-06-15", "EUR", "en")
-        ?.key,
-    ).toBe("share_exchange.value_none");
-  });
-});
-
-// FRA-013A — an operation a Fraction may name reads as what it is, its figure and its date.
-describe("fractionOperationLabel", () => {
-  const operation = (fields: Partial<Transaction>) =>
-    ({
-      id: "op-1",
-      date: "2026-06-12",
-      quantity: "1.5",
-      split_factor: null,
-      ...fields,
-    }) as Transaction;
-
-  it("names a split by its factor", () => {
-    expect(
-      fractionOperationLabel(
-        operation({ transaction_type: "Split", split_factor: 1_500_000 }),
-        "en",
-      ),
-    ).toEqual({
-      key: "fraction.operation_split",
-      vars: { factor: microToFormattedFactor(1_500_000), date: "6/12/2026" },
-    });
-  });
-
-  // A split read without `split_factor` carries its factor as its quantity, as the core
-  // reads it (`Transaction::factor`) and the journal writes it.
-  it("names a split without its factor field by the factor its quantity carries", () => {
-    expect(
-      fractionOperationLabel(operation({ transaction_type: "Split", quantity: "2" }), "en"),
-    ).toEqual({
-      key: "fraction.operation_split",
-      vars: { factor: microToFormattedFactor(2_000_000), date: "6/12/2026" },
-    });
-  });
-
-  it("names free shares and a share exchange's received side by their quantity", () => {
-    expect(
-      fractionOperationLabel(operation({ transaction_type: "FreeShares", quantity: "3" }), "en"),
-    ).toEqual({
-      key: "fraction.operation_free_shares",
-      vars: { quantity: formatQuantity("3"), date: "6/12/2026" },
-    });
-    expect(
-      fractionOperationLabel(
-        operation({ transaction_type: "ShareExchangeReceived", quantity: "4.5" }),
-        "en",
-      ),
-    ).toEqual({
-      key: "fraction.operation_share_exchange",
-      vars: { quantity: formatQuantity("4.5"), date: "6/12/2026" },
-    });
   });
 });
 

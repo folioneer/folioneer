@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Asset } from "@/bindings";
-import type { ClosedHoldingRowViewModel } from "../shared/presenter";
+import type { ClosedHoldingRowViewModel } from "../shared/holdingRowTypes";
 import type { PayingAsset } from "../shared/types";
 
 interface HoldingPaymentsInput {

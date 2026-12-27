@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { decimalToNumber, microToFieldDecimal } from "@/lib/microUnits";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { assetPriceMutationErrorToI18n } from "../shared/presenter";
+import { assetPriceMutationErrorToI18n } from "../shared/priceMessages";
 import { checkPriceForm } from "../shared/validatePriceForm";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };

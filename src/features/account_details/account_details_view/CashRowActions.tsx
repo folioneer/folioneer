@@ -11,7 +11,7 @@ import { otherAccounts } from "@/lib/accountChoices";
 import { isPositiveQuantity } from "@/lib/microUnits";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { useCachedAccounts } from "../gateway";
-import type { HoldingRowViewModel } from "../shared/presenter";
+import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import type { CashTransferTarget } from "../shared/types";
 
 type CashRowActionsProps = {

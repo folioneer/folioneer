@@ -3,7 +3,7 @@ import type { AssetPrice } from "@/bindings";
 import { logger } from "@/lib/logger";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { accountDetailsGateway } from "../gateway";
-import { assetPriceMutationErrorToI18n } from "../shared/presenter";
+import { assetPriceMutationErrorToI18n } from "../shared/priceMessages";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 
