@@ -21,6 +21,6 @@ fn a_first_start_shows_the_accounts_table_whole_beside_the_open_menu() {
 }
 
 #[test]
-fn a_first_start_on_a_smaller_screen_fits_the_screen() {
+fn the_first_window_is_declared_to_prevent_overflow() {
     assert_eq!(main_window()["preventOverflow"], Value::Bool(true));
 }
