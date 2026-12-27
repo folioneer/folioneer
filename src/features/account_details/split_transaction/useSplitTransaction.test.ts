@@ -214,12 +214,15 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
     expect(mockValidateStockSplitDraft).toHaveBeenCalledTimes(asked);
   });
 
-  // TRX-067 — any other problem (a date, a position not held then) is said, not only
+  // SPL-061 — any other problem (a date, a position not held then) is said, not only
   // shown by a disabled button; so is a check that could not run.
   it("says why when the core reports another problem or the check fails", async () => {
     mockValidateStockSplitDraft.mockResolvedValue(problem("ClosedPosition"));
     const closed = renderHook(() => useSplitTransaction(BASE_PROPS));
-    await waitFor(() => expect(closed.result.current.error).not.toBeNull());
+    // SPL-012 — nothing held on the date: the split's own sentence, not a sale's.
+    await waitFor(() =>
+      expect(closed.result.current.error).toEqual({ key: "split.error_nothing_held" }),
+    );
     expect(closed.result.current.isFormValid).toBe(false);
     closed.unmount();
 
@@ -359,7 +362,8 @@ describe("useSplitTransaction — create mode (SPL-061/062/040)", () => {
 
     await act(async () => result.current.handleSubmit(fakeSubmit));
 
-    expect(result.current.error).not.toBeNull();
+    // SPL-012 — nothing held on the date: the split's own sentence, not a sale's.
+    expect(result.current.error).toEqual({ key: "split.error_nothing_held" });
     expect(BASE_PROPS.onSubmitSuccess).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalled();
   });
@@ -436,6 +440,20 @@ describe("useSplitTransaction — edit mode (SPL-030)", () => {
     });
     expect(mockRecordAssetPrice).not.toHaveBeenCalled();
     expect(mockShowSnackbar).toHaveBeenCalledWith("split.updated", "success");
+  });
+
+  // SPL-012 — a corrected split refused because nothing was held on its date says so.
+  it("says a correction dated when nothing was held in the split's words", async () => {
+    mockCorrectTransaction.mockResolvedValue({
+      status: "error",
+      error: { code: "ClosedPosition" },
+    });
+    const { result } = renderHook(() => useSplitTransaction(EDIT_PROPS));
+    await waitFor(() => expect(result.current.isFormValid).toBe(true));
+
+    await act(async () => result.current.handleSubmit(fakeSubmit));
+
+    expect(result.current.error).toEqual({ key: "split.error_nothing_held" });
   });
 
   it("flags a factor the core refuses and blocks the submit", async () => {

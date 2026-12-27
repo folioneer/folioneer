@@ -16,9 +16,9 @@ import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
-import { fractionRefusalToI18n, transactionDraftErrorToI18n } from "../shared/recordingErrors";
+import { fractionRefusalToI18n } from "../shared/recordingErrors";
 import type { SplitTarget } from "../shared/types";
-import { splitErrorToI18n, splitRatioProblemToI18n } from "./presenter";
+import { splitDraftProblemToI18n, splitErrorToI18n, splitRatioProblemToI18n } from "./presenter";
 import { useSplitFraction } from "./useSplitFraction";
 
 /** Edit-mode context (SPL-030): the split being corrected; the asset is immutable. */
@@ -134,7 +134,7 @@ export function useSplitTransaction({
   const problemMessage = useMemo<I18nMessage | null>(() => {
     if (check.failed) return CHECK_FAILED;
     if (check.error === null || ratioError !== null) return null;
-    return transactionDraftErrorToI18n(check.error);
+    return splitDraftProblemToI18n(check.error);
   }, [check.failed, check.error, ratioError]);
 
   // SPL-061 — read-only preview of the rescaled position, as the core returns it.

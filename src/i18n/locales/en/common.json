@@ -1140,7 +1140,8 @@
     "updated": "Stock split updated.",
     "error_factor_too_large": "This split is too large: it multiplies the quantity by more than a trillion.",
     "error_average_price_too_large": "This split would take the average price above a trillion.",
-    "error_quantity_too_large": "This split would take the quantity held beyond what can be recorded."
+    "error_quantity_too_large": "This split would take the quantity held beyond what can be recorded.",
+    "error_nothing_held": "No shares of this asset were held in this account on this date."
   },
   "holding_note": {
     "modal_title": "Note on {{asset}}",

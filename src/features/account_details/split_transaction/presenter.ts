@@ -1,6 +1,10 @@
-import type { AccountError, SplitError } from "@/bindings";
+import type { AccountError, SplitError, TransactionDraftError } from "@/bindings";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
+import { transactionDraftErrorToI18n } from "../shared/recordingErrors";
+
+/** SPL-012 — nothing was held on the split's date: the split's own sentence, not a sale's. */
+const NOTHING_HELD: I18nMessage = { key: "split.error_nothing_held" };
 
 /** MKT-237 — why a split could not be marked as handled, or its mark removed. */
 export function splitMarkErrorToI18n(err: AccountError): I18nMessage {
@@ -48,12 +52,18 @@ export function splitErrorToI18n(err: SplitError | AccountError): I18nMessage {
   return splitRatioProblemToI18n(err.code) ?? splitFractionErrorToI18n(err);
 }
 
+/** SPL-061 / SPL-064 — a problem of the draft that is not the ratio's, stated in the modal's alert. */
+export function splitDraftProblemToI18n(err: TransactionDraftError): I18nMessage {
+  return err.code === "ClosedPosition" ? NOTHING_HELD : transactionDraftErrorToI18n(err);
+}
+
 /**
  * FRA-025 — the Fraction sold with a split refused on its preview, which runs once the split
  * itself checks out: a figure out of range is the Fraction's, never the ratio's.
  */
 export function splitFractionErrorToI18n(err: SplitError | AccountError): I18nMessage {
   if (err.code === "ArchivedAccount") return archivedAccountToI18n(err);
+  if (err.code === "ClosedPosition") return NOTHING_HELD;
   if (err.code === "NegativeQuantity" || err.code === "NegativeAveragePrice") {
     return { key: "error.Unknown" };
   }
