@@ -66,7 +66,7 @@ jobs:
       # that read documents run here, on every pull request.
       - name: Assert each rule has one home
         run: python3 scripts/rule-homes.py
-      - uses: phileggel/tauri-ci/actions/setup-node@d4e24aee4aa2877db7b14c2e4fec1143846d6241 # v0.7.1
+      - uses: phileggel/tauri-ci/actions/setup-node@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9 # v0.8.0
       - name: Assert the documents are formatted
         # The command of scripts/check.py.
         run: npx prettier --check "**/*.md" --ignore-path .gitignore
@@ -95,7 +95,7 @@ jobs:
   # request that changes only documents (`*.md`, `docs/`) skips them all; on any other,
   # Windows waits for the run of main, or for a run started by hand on its branch.
   quality:
-    uses: phileggel/tauri-ci/.github/workflows/quality.yml@d4e24aee4aa2877db7b14c2e4fec1143846d6241 # v0.7.1
+    uses: phileggel/tauri-ci/.github/workflows/quality.yml@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9 # v0.8.0
     permissions:
       contents: read
     with:
