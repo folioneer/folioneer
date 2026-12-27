@@ -72,6 +72,14 @@ describe("useHeaderConfig", () => {
     expect(result.current.onBack).toBeDefined();
   });
 
+  // #1536 — these two pages name themselves and hold their own way back.
+  it.each(["performance", "journal"])("names the account on its %s page", (page) => {
+    makeLocation(`/accounts/acc-1/${page}`);
+    const { result } = renderHook(() => useHeaderConfig());
+    expect(result.current.title).toBe("Savings");
+    expect(result.current.onBack).toBeUndefined();
+  });
+
   it("returns fallback title for unknown account id", () => {
     makeLocation("/accounts/unknown-id");
     const { result } = renderHook(() => useHeaderConfig());
