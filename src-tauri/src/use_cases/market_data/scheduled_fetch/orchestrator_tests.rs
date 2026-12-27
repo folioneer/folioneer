@@ -51,8 +51,8 @@ async fn a_scheduler_that_fails_does_not_break_the_start_up() {
     drop_schedule_without_provider(&stubborn).await;
 }
 
-fn today() -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 6, 10).expect("valid date")
+fn today() -> Date {
+    jiff::civil::date(2026, 6, 10)
 }
 
 /// The orchestrator over the given configuration and scheduler: the portfolio is empty, and the
@@ -72,7 +72,7 @@ fn make_orchestrator(
         services.currency_service,
         Arc::new(repository),
         Arc::new(scheduler),
-        Arc::new(|| today().and_hms_opt(23, 0, 0).expect("valid time")),
+        Arc::new(|| today().at(23, 0, 0, 0)),
     )
 }
 
@@ -84,7 +84,7 @@ fn make_orchestrator(
 #[test]
 fn backfill_window_defaults_to_30_days_back_when_no_prior_success() {
     let (from, to) = backfill_window(None, today());
-    assert_eq!(from, today() - chrono::Duration::days(30));
+    assert_eq!(from, today() - jiff::Span::new().days(30));
     assert_eq!(to, today());
 }
 
@@ -93,9 +93,9 @@ fn backfill_window_defaults_to_30_days_back_when_no_prior_success() {
 // by this run.
 #[test]
 fn backfill_window_starts_the_day_before_the_last_success_trigger_day() {
-    let last_success = today() - chrono::Duration::days(5);
+    let last_success = today() - jiff::Span::new().days(5);
     let (from, to) = backfill_window(Some(last_success), today());
-    assert_eq!(from, last_success - chrono::Duration::days(1));
+    assert_eq!(from, last_success - jiff::Span::new().days(1));
     assert_eq!(to, today());
 }
 
@@ -103,9 +103,9 @@ fn backfill_window_starts_the_day_before_the_last_success_trigger_day() {
 // further back than the 30-day window.
 #[test]
 fn backfill_window_caps_at_30_days_when_last_success_is_older() {
-    let last_success = today() - chrono::Duration::days(40);
+    let last_success = today() - jiff::Span::new().days(40);
     let (from, _to) = backfill_window(Some(last_success), today());
-    assert_eq!(from, today() - chrono::Duration::days(30));
+    assert_eq!(from, today() - jiff::Span::new().days(30));
 }
 
 // -------------------------------------------------------------------------
@@ -402,7 +402,7 @@ async fn status_returns_configuration_with_none_last_run_on_fresh_install() {
 async fn status_returns_the_most_recent_run_when_one_exists() {
     let run = ScheduledFetchRun::new(
         "2026-06-09T22:15:00".to_string(),
-        "2026-06-09".to_string(),
+        crate::shared::domain::iso_date::day("2026-06-09"),
         ScheduledFetchOutcome::Succeeded,
         12,
         2,

@@ -96,7 +96,7 @@ pub async fn run(build_providers: impl FnOnce() -> anyhow::Result<HeadlessProvid
         container.currency_service,
         repository,
         platform_scheduler(),
-        Arc::new(|| chrono::Local::now().naive_local()),
+        Arc::new(crate::core::this_computers_moment),
     )
     .with_fetch_log(fetch_log)
     .with_fetch_failures(fetch_failures);

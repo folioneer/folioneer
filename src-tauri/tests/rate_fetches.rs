@@ -210,7 +210,7 @@ async fn fxr_111_the_history_starts_a_week_before_the_earliest_transaction_of_al
     p.opened(&second, &euro_stock, "2026-08-10", 1, 100).await;
     assert_eq!(pairs(&p).await, []);
 
-    let today = || chrono::Local::now().date_naive().to_string();
+    let today = || jiff::ZonedDateTime::now().date().to_string();
     let before = today();
     let written = backfill(&p).await.expect("backfill");
     assert_eq!(written, 1);

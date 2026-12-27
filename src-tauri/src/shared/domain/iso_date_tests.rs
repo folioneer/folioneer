@@ -38,17 +38,6 @@ fn a_stored_date_is_read_as_the_day_it_names() {
     }
 }
 
-// #1065 — the bridge to chrono's type keeps the day.
-#[test]
-fn the_bridge_to_chrono_keeps_the_day() {
-    let day = date(2024, 2, 29);
-    assert_eq!(
-        to_chrono(day),
-        chrono::NaiveDate::from_ymd_opt(2024, 2, 29).expect("a date")
-    );
-    assert_eq!(from_chrono(to_chrono(day)), day);
-}
-
 // A stored date is read only from digits: a sign or a space is no part of a date.
 #[test]
 fn a_stored_date_is_read_from_digits_only() {

@@ -11,7 +11,6 @@ use crate::context::asset::{
 };
 use crate::shared::domain::iso_date::day;
 use crate::use_cases::portfolio::shared::account_summaries::portfolio_total;
-use chrono::Datelike;
 use sqlx::sqlite::SqlitePoolOptions;
 use std::collections::HashMap;
 
@@ -311,10 +310,7 @@ async fn mkt_206_each_account_and_the_portfolio_total_count_outdated_prices() {
         .create("X".to_string(), String::new(), "EUR".to_string(), false)
         .await
         .unwrap();
-    let today = chrono::Local::now()
-        .date_naive()
-        .format("%Y-%m-%d")
-        .to_string();
+    let today = jiff::ZonedDateTime::now().date().to_string();
     for (symbol, price_date) in [("OLD", "2026-01-02"), ("NEW", today.as_str())] {
         let asset = asset_svc
             .create_asset(CreateAssetDTO {
@@ -855,7 +851,7 @@ async fn first_calendar_year_account_has_present_ytd_performance_pct() {
 
     let uc =
         AccountSummaryUseCase::new(account_svc, asset_svc, make_currency_service_with_no_rate());
-    let in_march = chrono::NaiveDate::from_ymd_opt(2026, 3, 2).expect("a date");
+    let in_march = jiff::civil::date(2026, 3, 2);
     let summaries = crate::core::today::reading_at(in_march, uc.get_account_summaries())
         .await
         .unwrap()
@@ -911,7 +907,7 @@ async fn prior_year_baseline_account_has_present_ytd_performance_pct() {
         .await
         .unwrap();
     // Seed a deposit in the current year so the current-YTD denominator > 0
-    let current_year = chrono::Local::now().date_naive().year();
+    let current_year = jiff::ZonedDateTime::now().date().year();
     let this_year_flow_date = format!("{current_year}-01-02");
     account_svc
         .record_deposit(
@@ -968,7 +964,7 @@ async fn ytd_performance_pct_matches_account_performance_ytd() {
         .await
         .unwrap();
     // Flow in the current year (Jan 2 so days_remaining > 0 → denominator > 0)
-    let current_year = chrono::Local::now().date_naive().year();
+    let current_year = i32::from(jiff::ZonedDateTime::now().date().year());
     let this_year_flow_date = format!("{current_year}-01-02");
     account_svc
         .record_deposit(
@@ -1011,7 +1007,7 @@ async fn ytd_performance_pct_matches_account_performance_ytd() {
         .get_account_performance(&account.id, None)
         .await
         .unwrap();
-    let current_month = chrono::Local::now().date_naive().month() as u8;
+    let current_month = jiff::ZonedDateTime::now().date().month() as u8;
     let latest_month_row = perf_resp
         .monthly
         .iter()

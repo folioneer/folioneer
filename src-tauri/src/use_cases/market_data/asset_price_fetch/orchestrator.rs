@@ -183,7 +183,6 @@ mod tests {
         CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
     };
     use crate::core::SideEffectEventBus;
-    use chrono::NaiveDate;
     use sqlx::sqlite::SqlitePoolOptions;
 
     async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
@@ -225,7 +224,7 @@ mod tests {
             Arc::new(MockPriceProvider::new()),
             Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
             Arc::clone(&bus),
-            Arc::new(|| NaiveDate::from_ymd_opt(2026, 6, 1).expect("valid date")),
+            Arc::new(|| jiff::civil::date(2026, 6, 1)),
         ));
         AssetPriceFetchUseCase::new(
             account_service,
@@ -286,7 +285,7 @@ mod tests {
             Arc::new(MockPriceProvider::new()),
             Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
             Arc::clone(&bus),
-            Arc::new(|| NaiveDate::from_ymd_opt(2026, 6, 1).expect("valid date")),
+            Arc::new(|| jiff::civil::date(2026, 6, 1)),
         ));
         let use_case = AssetPriceFetchUseCase::new(
             account_service,

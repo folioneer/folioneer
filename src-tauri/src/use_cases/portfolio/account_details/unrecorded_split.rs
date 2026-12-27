@@ -1,7 +1,6 @@
 //! MKT-231 — which reported splits an account holding the asset has not recorded. Pure.
 
-use crate::shared::domain::iso_date::{from_chrono, iso_text, to_chrono};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 
@@ -17,7 +16,8 @@ const MATCHING_DAYS: i64 = 5;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct UnrecordedSplit {
     /// The reported split's date, ISO `yyyy-mm-dd`.
-    pub date: String,
+    #[specta(type = String)]
+    pub date: Date,
     /// New shares of its split factor (SPL-062).
     pub new: i64,
     /// Old shares of its split factor (SPL-062).
@@ -34,47 +34,44 @@ pub(super) fn unrecorded_splits(
     transactions: &[Transaction],
     asset_id: &str,
     reported: &[ReportedSplit],
-    today: NaiveDate,
+    today: Date,
 ) -> Vec<UnrecordedSplit> {
     let mut unrecorded: Vec<UnrecordedSplit> = reported
         .iter()
         .filter(|split| split.asset_id == asset_id)
         .filter_map(|split| {
-            let date = to_chrono(split.date);
-            let day_before = from_chrono(date.pred_opt()?);
+            let date = split.date;
+            let day_before = date.yesterday().ok()?;
             let recorded = transactions.iter().any(|transaction| {
                 transaction.asset_id == asset_id
                     && matches!(
                         transaction.transaction_type,
                         TransactionType::Split | TransactionType::FreeShares
                     )
-                    && (to_chrono(transaction.date) - date).num_days().abs() <= MATCHING_DAYS
+                    && i64::from((transaction.date - date).get_days().abs()) <= MATCHING_DAYS
             });
             let held = Account::quantity_held_as_of(transactions, asset_id, day_before) > 0;
-            (date <= today && held && !recorded).then(|| UnrecordedSplit {
-                date: iso_text(split.date),
+            (date <= today && held && !recorded).then_some(UnrecordedSplit {
+                date: split.date,
                 new: split.new,
                 old: split.old,
             })
         })
         .collect();
-    unrecorded.sort_by(|left, right| left.date.cmp(&right.date));
+    unrecorded.sort_by_key(|split| split.date);
     unrecorded
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
     use crate::use_cases::shared::valuation::test_fixtures::transaction_on;
 
     const ASSET: &str = "asset-1";
 
-    fn day(raw: &str) -> NaiveDate {
-        NaiveDate::parse_from_str(raw, "%Y-%m-%d").expect("date")
-    }
-
     fn reported(date: &str, new: i64, old: i64) -> ReportedSplit {
-        ReportedSplit::restore(ASSET.to_string(), from_chrono(day(date)), new, old)
+        ReportedSplit::restore(ASSET.to_string(), day(date), new, old)
     }
 
     fn bought_on(date: &str) -> Transaction {
@@ -94,7 +91,7 @@ mod tests {
         assert_eq!(
             found,
             vec![UnrecordedSplit {
-                date: "2022-07-18".into(),
+                date: day("2022-07-18"),
                 new: 20,
                 old: 1
             }]
@@ -212,7 +209,7 @@ mod tests {
             ],
             day("2026-10-19"),
         );
-        let dates: Vec<&str> = found.iter().map(|split| split.date.as_str()).collect();
+        let dates: Vec<String> = found.iter().map(|split| split.date.to_string()).collect();
         assert_eq!(dates, vec!["2022-07-18", "2024-03-04"]);
     }
 }

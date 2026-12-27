@@ -10,12 +10,10 @@ use super::{
 use crate::context::account::{AccountError, PeriodWindowStarts, TransactionType};
 use crate::context::asset::is_price_outdated;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{from_chrono, to_chrono};
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::valuation::{
     convert_at_rate, load_priced_assets, load_rate_map_for_dates, market_valued_flow_dates,
 };
-use chrono::NaiveDate;
 use jiff::civil::Date;
 use std::collections::{BTreeSet, HashMap};
 use std::result::Result as StdResult;
@@ -119,14 +117,13 @@ impl AccountDetailsUseCase {
         // ACD-054/055 — the windowed position returns value each holding at the
         // five window-start dates, so historical prices and FX rates for those
         // dates are preloaded once for all holdings.
-        let window_starts = PeriodWindowStarts::ending_at(from_chrono(today_date));
+        let window_starts = PeriodWindowStarts::ending_at(today_date);
         let priced_assets = load_priced_assets(self.asset_service.as_ref(), &all_txs).await?;
         // PRF-086 — opening balances are valued at their entry date inside the
         // window flows, so those dates join the pre-resolved set.
-        let mut window_rate_dates: BTreeSet<NaiveDate> =
-            window_starts.valuation_dates().map(to_chrono).into();
+        let mut window_rate_dates: BTreeSet<Date> = window_starts.valuation_dates().into();
         window_rate_dates.extend(market_valued_flow_dates(&all_txs));
-        let window_rate_dates: Vec<NaiveDate> = window_rate_dates.into_iter().collect();
+        let window_rate_dates: Vec<Date> = window_rate_dates.into_iter().collect();
         let window_rate_map =
             load_rate_map_for_dates(&rates, &account, &priced_assets, &window_rate_dates).await?;
         let period_performance_inputs = PeriodPerformanceInputs {
@@ -176,7 +173,7 @@ impl AccountDetailsUseCase {
                 None
             } else {
                 rates
-                    .rate_to_account(&account, &asset.currency, from_chrono(today_date))
+                    .rate_to_account(&account, &asset.currency, today_date)
                     .await?
             };
             let conversion_rate: Option<i64> =
@@ -288,9 +285,8 @@ impl AccountDetailsUseCase {
                 .map(|note| note.alarm_triggered(current_price))
                 .unwrap_or(false);
             // MKT-205/206 — judged on the latest price's observation date.
-            let price_outdated = current_price_date.is_some_and(|date| {
-                is_price_outdated(&asset.kind, &asset.class, date, from_chrono(today_date))
-            });
+            let price_outdated = current_price_date
+                .is_some_and(|date| is_price_outdated(&asset.kind, &asset.class, date, today_date));
             // MKT-231 — the reported splits this account held through without recording;
             // MKT-235 — those that carry a split mark set aside.
             let (unrecorded_splits, marked_splits) = if is_cash {

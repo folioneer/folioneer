@@ -338,16 +338,15 @@ async fn cli_028_a_dividend_counts_what_was_held_on_its_date_or_before() {
 #[tokio::test]
 async fn cli_014_a_command_without_a_date_records_today() {
     let dir = portfolio().await;
-    let before = chrono::Local::now().date_naive();
+    let before = jiff::ZonedDateTime::now().date();
     let recorded = run_line(&dir, "account deposit --account PEA --amount 10 --json").await;
-    let after = chrono::Local::now().date_naive();
+    let after = jiff::ZonedDateTime::now().date();
     assert_eq!(recorded.exit_code, RECORDED);
     let value: serde_json::Value =
         serde_json::from_str(recorded.stdout.as_deref().expect("json")).expect("valid json");
     let date = value["transaction"]["date"].as_str().expect("a date");
     assert!(
-        date == before.format("%Y-%m-%d").to_string()
-            || date == after.format("%Y-%m-%d").to_string(),
+        date == before.to_string() || date == after.to_string(),
         "{date}"
     );
 }

@@ -8,7 +8,6 @@ use super::{
 use crate::context::account::{Account, AccountError, TransactionType};
 use crate::core::cash::{is_cash_asset, system_cash_asset_id};
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::valuation::convert_at_rate;
 use jiff::civil::Date;
@@ -27,7 +26,7 @@ impl AccountDetailsUseCase {
         account_id: &str,
         as_of_date: Date,
     ) -> StdResult<AccountDetailsResponse, AccountError> {
-        if as_of_date > from_chrono(crate::core::today()) {
+        if as_of_date > crate::core::today() {
             return Err(AccountError::DateInFuture);
         }
 

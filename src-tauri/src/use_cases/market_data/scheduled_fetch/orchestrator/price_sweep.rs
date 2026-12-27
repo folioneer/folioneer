@@ -5,12 +5,11 @@ use super::{ScheduledFetchOrchestrator, ScheduledFetchOutcome};
 use crate::context::asset::Asset;
 use crate::context::currency::CurrencyPair;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{from_chrono, to_chrono};
 use crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailureReason;
 use crate::use_cases::market_data::shared::scope::{
     build_fx_pairs, build_scope, with_reference_pairs,
 };
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use std::collections::HashSet;
 
 /// Number of provider-connectivity attempts before a run is recorded as
@@ -87,11 +86,10 @@ impl ScheduledFetchOrchestrator {
     pub(super) async fn sweep_prices_with_retry(
         &self,
         scope: &[(Asset, String)],
-        from: NaiveDate,
-        to: NaiveDate,
+        from: Date,
+        to: Date,
     ) -> (ScheduledFetchOutcome, u32, u32) {
         let run_day = to;
-        let (from, to) = (from_chrono(from), from_chrono(to));
         let mut attempt: u32 = 0;
         loop {
             attempt += 1;
@@ -234,11 +232,11 @@ impl ScheduledFetchOrchestrator {
     /// quoted when the asset's latest recorded price is 7 days or more before the run's day,
     /// or it has none: a week always holds a trading day (MKT-196). A price that cannot be
     /// read counts nothing, as a shorter gap does.
-    async fn quote_stopped(&self, asset_id: &str, run_day: NaiveDate) -> bool {
+    async fn quote_stopped(&self, asset_id: &str, run_day: Date) -> bool {
         const QUOTE_STOPPED_DAYS: i64 = 7;
         match self.asset_service.get_latest_price(asset_id).await {
             Ok(None) => true,
-            Ok(Some(price)) => (run_day - to_chrono(price.date)).num_days() >= QUOTE_STOPPED_DAYS,
+            Ok(Some(price)) => i64::from((run_day - price.date).get_days()) >= QUOTE_STOPPED_DAYS,
             Err(error) => {
                 tracing::warn!(target: BACKEND, asset_id = %asset_id, err = ?error, "scheduled run: latest price unreadable, an empty answer counts nothing");
                 false

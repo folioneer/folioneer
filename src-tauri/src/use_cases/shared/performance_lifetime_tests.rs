@@ -47,12 +47,7 @@ fn cause(
     transactions: &[Transaction],
 ) -> Option<LifetimeUnavailable> {
     let earliest = transactions.iter().map(|t| t.date).min().expect("one");
-    explain_lifetime(
-        [rows, &mut []],
-        transactions,
-        to_chrono(earliest),
-        to_chrono(day("2026-12-26")),
-    )
+    explain_lifetime([rows, &mut []], transactions, earliest, day("2026-12-26"))
 }
 
 // PRF-087 — nothing to explain while every since-inception percentage is present.
@@ -79,7 +74,7 @@ fn prf_087_names_the_earliest_zero_cost_opening_balance() {
         Some(LifetimeUnavailable::ZeroCostOpeningBalance {
             account_id: "acc-1".to_string(),
             asset_id: "aapl".to_string(),
-            date: "2024-01-05".to_string(),
+            date: day("2024-01-05"),
         })
     );
     assert_eq!(rows.map(|row| row.since_inception_explained), [true, false]);

@@ -5206,13 +5206,9 @@ async fn agt_075_an_agent_lists_an_assets_prices_over_a_period() {
     );
 
     // One more price than a page holds, the newest typed first so the order is the read's.
-    let first_day = chrono::NaiveDate::from_ymd_opt(2020, 1, 1).expect("a day");
-    let days: Vec<String> = (0..=PRICES_PER_PAGE as u64)
-        .map(|offset| {
-            (first_day + chrono::Days::new(offset))
-                .format("%Y-%m-%d")
-                .to_string()
-        })
+    let first_day = jiff::civil::date(2020, 1, 1);
+    let days: Vec<String> = (0..=PRICES_PER_PAGE as i64)
+        .map(|offset| (first_day + jiff::Span::new().days(offset)).to_string())
         .collect();
     for (index, on) in days.iter().enumerate().rev() {
         bench
@@ -5822,13 +5818,7 @@ async fn agt_071_the_edges_of_a_price_read() {
     let read = call("get_price", json!({ "asset": "CW8" }))
         .await
         .expect("answered");
-    assert_eq!(
-        read["date"],
-        chrono::Local::now()
-            .date_naive()
-            .format("%Y-%m-%d")
-            .to_string()
-    );
+    assert_eq!(read["date"], jiff::ZonedDateTime::now().date().to_string());
     assert_eq!(
         read["price"],
         json!({ "date": "2020-01-02", "price": "300", "source": "YahooFinance" })
@@ -9689,13 +9679,9 @@ async fn agt_105_an_agent_lists_a_pairs_rates_over_a_period() {
         (json!(0), json!(0), json!([]))
     );
 
-    let first_day = chrono::NaiveDate::from_ymd_opt(2020, 1, 1).expect("a day");
-    let days: Vec<String> = (0..=RATES_PER_PAGE as u64)
-        .map(|offset| {
-            (first_day + chrono::Days::new(offset))
-                .format("%Y-%m-%d")
-                .to_string()
-        })
+    let first_day = jiff::civil::date(2020, 1, 1);
+    let days: Vec<String> = (0..=RATES_PER_PAGE as i64)
+        .map(|offset| (first_day + jiff::Span::new().days(offset)).to_string())
         .collect();
     for on in days.iter().rev() {
         bench

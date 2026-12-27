@@ -92,7 +92,7 @@ async fn build_ctx() -> Ctx {
             Arc::new(NoOpProvider),
             price_repo,
             Arc::clone(&bus),
-            Arc::new(|| chrono::Local::now().date_naive()),
+            Arc::new(|| jiff::ZonedDateTime::now().date()),
         ));
 
         AssetPriceFetchUseCase::new(
@@ -277,7 +277,7 @@ async fn fetch_for_account_passes_exchange_qualified_symbol_to_provider() {
         provider,
         price_repo,
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case = AssetPriceFetchUseCase::new(
         account_service.clone(),
@@ -397,7 +397,7 @@ async fn fetch_for_account_skips_locked_asset() {
         Arc::new(NoOpProvider),
         price_repo,
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case = AssetPriceFetchUseCase::new(
         account_service.clone(),
@@ -508,7 +508,7 @@ async fn fetch_for_account_includes_unblocked_asset() {
         Arc::new(NoOpProvider),
         price_repo,
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case = AssetPriceFetchUseCase::new(
         account_service.clone(),
@@ -602,7 +602,7 @@ async fn fetch_publishes_completion_event_with_counts() {
         Arc::new(OkProvider),
         Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case = AssetPriceFetchUseCase::new(
         account_service.clone(),
@@ -742,7 +742,7 @@ async fn fetch_completion_event_unpriced_list_contains_skipped_asset_with_last_p
         Arc::new(NoDataProvider),
         Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case =
         folioneer_lib::use_cases::market_data::asset_price_fetch::AssetPriceFetchUseCase::new(
@@ -899,7 +899,7 @@ async fn fetch_completion_unpriced_entry_has_none_last_price_when_never_priced()
         Arc::new(NoDataProvider),
         Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case =
         folioneer_lib::use_cases::market_data::asset_price_fetch::AssetPriceFetchUseCase::new(
@@ -1024,7 +1024,7 @@ async fn fetch_completion_unpriced_list_excludes_successfully_fetched_asset() {
         Arc::new(OkProvider),
         Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case =
         folioneer_lib::use_cases::market_data::asset_price_fetch::AssetPriceFetchUseCase::new(
@@ -1172,7 +1172,7 @@ async fn fetch_completion_unpriced_len_equals_skipped_count_in_mixed_outcome() {
         Arc::new(ErrForSymbolProvider { err_symbol: "AERR" }),
         Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case =
         folioneer_lib::use_cases::market_data::asset_price_fetch::AssetPriceFetchUseCase::new(
@@ -1318,7 +1318,7 @@ async fn fetch_completion_locked_asset_absent_from_unpriced_list() {
             Arc::new(NoDataProvider),
             Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
             Arc::clone(&bus),
-            Arc::new(|| chrono::Local::now().date_naive()),
+            Arc::new(|| jiff::ZonedDateTime::now().date()),
         ),
     );
     let use_case =
@@ -1420,7 +1420,7 @@ async fn a_price_fetch_leaves_exchange_rates_alone() {
         Arc::new(PricedProvider),
         Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let fetch_guard = Arc::new(FetchGuard::new());
     let use_case = AssetPriceFetchUseCase::new(

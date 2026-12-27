@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 
@@ -11,7 +12,6 @@ use super::error::PriceFreshnessError;
 use crate::context::account::AccountService;
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::iso_text;
 use crate::use_cases::market_data::shared::price_fetch_log::PriceFetchLogRepository;
 
 /// The two figures behind the header's price item (MKT-202).
@@ -19,7 +19,8 @@ use crate::use_cases::market_data::shared::price_fetch_log::PriceFetchLogReposit
 pub struct PriceFreshness {
     /// Date (`YYYY-MM-DD`) of the newest price recorded for a currently held asset
     /// (MKT-200); `None` without a held, priced asset.
-    pub newest_price_date: Option<String>,
+    #[specta(type = Option<String>)]
+    pub newest_price_date: Option<Date>,
     /// Local wall-clock moment (`YYYY-MM-DDTHH:MM:SS`) this installation last fetched
     /// prices, in the app or by a scheduled download (MKT-201); `None` if it never did.
     pub last_fetch_at: Option<String>,
@@ -56,7 +57,7 @@ impl PriceFreshnessUseCase {
     }
 
     /// MKT-200 — the newest price date among the assets held in any account of the profile in use.
-    async fn newest_price_date(&self) -> Result<Option<String>, PriceFreshnessError> {
+    async fn newest_price_date(&self) -> Result<Option<Date>, PriceFreshnessError> {
         let accounts = self.account_service.accounts_in_use().await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "price_freshness: listing accounts failed");
             PriceFreshnessError::DatabaseError
@@ -78,14 +79,14 @@ impl PriceFreshnessUseCase {
                     .map(|holding| holding.asset_id),
             );
         }
-        let mut newest: Option<String> = None;
+        let mut newest: Option<Date> = None;
         for asset_id in &held_asset_ids {
             let latest = self.asset_service.get_latest_price(asset_id).await.map_err(|e| {
                 tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "price_freshness: reading the latest price failed");
                 PriceFreshnessError::DatabaseError
             })?;
-            // ISO dates order as text, and no date orders before any.
-            newest = newest.max(latest.map(|price| iso_text(price.date)));
+            // No date orders before any.
+            newest = newest.max(latest.map(|price| price.date));
         }
         Ok(newest)
     }

@@ -2,10 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 use crate::context::account::{Transaction, TransactionType};
-use crate::shared::domain::iso_date::to_chrono;
 
 /// GPF-030/040 — the transaction dates whose reference-currency rate the
 /// conversion actually reads, per scope. Unscoped: Deposit/Withdrawal (flows +
@@ -17,7 +16,7 @@ use crate::shared::domain::iso_date::to_chrono;
 pub(crate) fn reference_rate_dates(
     transactions: &[Transaction],
     asset_scope: Option<&str>,
-) -> BTreeSet<NaiveDate> {
+) -> BTreeSet<Date> {
     transactions
         .iter()
         .filter(|transaction| match transaction.transaction_type {
@@ -46,6 +45,6 @@ pub(crate) fn reference_rate_dates(
             | TransactionType::ShareExchangeReceived
             | TransactionType::ShareExchangeCash => asset_scope.is_some(),
         })
-        .map(|transaction| to_chrono(transaction.date))
+        .map(|transaction| transaction.date)
         .collect()
 }

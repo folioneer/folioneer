@@ -9,7 +9,7 @@ use crate::context::account::date_entered;
 use crate::shared::domain::iso_date::stored_date;
 
 /// Today, for what an agent records and reads.
-pub(in crate::agent_connection) use crate::core::civil_today as today;
+pub(in crate::agent_connection) use crate::core::today;
 
 /// AGT-043 — a date that is not one, refused as a read refuses it.
 pub(super) fn not_a_date(name: &str) -> Refusal {

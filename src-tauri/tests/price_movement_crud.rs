@@ -167,7 +167,7 @@ where
         provider(asset.id.clone()),
         Arc::new(SqliteAssetPriceRepository::new(pool.clone())),
         Arc::clone(&bus),
-        Arc::new(|| chrono::Local::now().date_naive()),
+        Arc::new(|| jiff::ZonedDateTime::now().date()),
     ));
     let use_case = AssetPriceFetchUseCase::new(
         account_service,
@@ -385,7 +385,7 @@ async fn a_price_written_by_another_writer_during_the_refresh_is_excluded() {
 
 /// Every held asset refreshed by hand, each quoted at 120.00: the report, if there is one.
 async fn refreshed(p: &Portfolio, bus: &Arc<SideEffectEventBus>) -> Option<PriceMovementReport> {
-    let today = chrono::NaiveDate::from_ymd_opt(2026, 9, 11).expect("date");
+    let today = jiff::civil::date(2026, 9, 11);
     AssetPriceFetchUseCase::new(
         Arc::clone(&p.services.account_service),
         Arc::clone(&p.services.asset_service) as _,
@@ -578,7 +578,7 @@ async fn pmv_014_a_failed_rate_reading_gives_no_report_and_the_prices_are_kept()
 /// assets held, their prices.
 #[tokio::test]
 async fn pmv_014_an_unreadable_portfolio_gives_no_report() {
-    let today = chrono::NaiveDate::from_ymd_opt(2026, 9, 11).expect("date");
+    let today = jiff::civil::date(2026, 9, 11);
     for table in [
         "portfolio_settings",
         "accounts",

@@ -5,7 +5,6 @@ use crate::context::account::{Account, AccountError, AccountService, AgentRecord
 use crate::context::asset::{AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::from_chrono;
 use crate::shared::domain::name::order_of;
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use std::collections::HashMap;
@@ -18,6 +17,7 @@ use crate::use_cases::shared::global_value::{
 };
 use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::{compute_current_ytd_pct, convert_at_rate};
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 use std::result::Result as StdResult;
@@ -206,7 +206,7 @@ impl SummaryReader {
             }
             let rate = self
                 .currency_service
-                .resolve_rate_micros(&summary.currency, &reference, from_chrono(today))
+                .resolve_rate_micros(&summary.currency, &reference, today)
                 .await
                 .map_err(|e| {
                     tracing::error!(target: BACKEND, currency = %summary.currency, err = ?e, "get_account_summaries: resolve_rate_micros failed (portfolio total)");
@@ -255,7 +255,7 @@ impl SummaryReader {
         &self,
         usable_rates: &UsableRates<'_>,
         account: &Account,
-        today: chrono::NaiveDate,
+        today: Date,
     ) -> StdResult<Option<UnrealizedPnl>, AccountError> {
         let holdings = self
             .account_service
@@ -264,7 +264,6 @@ impl SummaryReader {
         // FXR-035 — valuation date is "today" (snapshotted once by the caller);
         // future-dated rates are forbidden (FXR-022), so the latest rate on or
         // before today is the latest rate.
-        let today = from_chrono(today);
         let mut total = UnrealizedPnl {
             amount: 0,
             value: 0,
@@ -335,7 +334,7 @@ impl SummaryReader {
             .await?;
         // FXR-035 — valuation date is "today"; future-dated rates are forbidden
         // (FXR-022), so the latest rate on or before today is the latest rate.
-        let today = from_chrono(crate::core::today());
+        let today = crate::core::today();
 
         let mut assets = HashMap::new();
         let mut prices = HashMap::new();

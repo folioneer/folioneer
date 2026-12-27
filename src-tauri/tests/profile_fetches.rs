@@ -11,7 +11,6 @@ use folioneer_lib::context::account::EntryDate;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use chrono::NaiveDate;
 use day::day;
 use folioneer_lib::context::asset::{
     AssetClass, CreateAssetDTO, DatedClose, PriceProvider, Quote, SqliteAssetPriceRepository,
@@ -224,7 +223,7 @@ async fn pfl_051c_a_price_refresh_serves_every_profile() {
             Arc::new(Prices),
             Arc::new(SqliteAssetPriceRepository::new(ctx.pool.clone())),
             Arc::clone(&ctx.bus),
-            Arc::new(|| TODAY.parse::<NaiveDate>().expect("date")),
+            Arc::new(|| day(TODAY)),
         )),
         Arc::clone(&ctx.services.currency_service),
     );
@@ -260,11 +259,7 @@ async fn pfl_051c_a_price_refresh_serves_every_profile() {
 #[tokio::test]
 async fn pfl_051c_the_scheduled_download_serves_every_profile() {
     let ctx = Ctx::new().await;
-    let now = TODAY
-        .parse::<NaiveDate>()
-        .expect("date")
-        .and_hms_opt(23, 0, 0)
-        .expect("time");
+    let now = day(TODAY).at(23, 0, 0, 0);
     let run = ScheduledFetchOrchestrator::new(
         Arc::clone(&ctx.services.account_service),
         Arc::clone(&ctx.services.asset_service) as _,

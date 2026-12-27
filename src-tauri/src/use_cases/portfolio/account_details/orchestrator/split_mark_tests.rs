@@ -164,13 +164,13 @@ impl Fixture {
     }
 }
 
-fn dates(splits: &[UnrecordedSplit]) -> Vec<&str> {
-    splits.iter().map(|split| split.date.as_str()).collect()
+fn dates(splits: &[UnrecordedSplit]) -> Vec<String> {
+    splits.iter().map(|split| split.date.to_string()).collect()
 }
 
 fn split(day: &str) -> UnrecordedSplit {
     UnrecordedSplit {
-        date: day.to_string(),
+        date: crate::shared::domain::iso_date::day(day),
         new: 11,
         old: 10,
     }
@@ -224,7 +224,7 @@ async fn mkt_s1_free_shares_delivered_late_are_marked_as_handled_in_their_accoun
     assert_eq!(
         marked.marked_splits,
         vec![UnrecordedSplit {
-            date: SPLIT_DAY.to_string(),
+            date: crate::shared::domain::iso_date::day(SPLIT_DAY),
             new: 11,
             old: 10,
         }]
@@ -349,7 +349,7 @@ async fn mkt_s3_a_corrected_factor_keeps_the_split_handled() {
     assert_eq!(
         holding.marked_splits,
         vec![UnrecordedSplit {
-            date: SPLIT_DAY.to_string(),
+            date: crate::shared::domain::iso_date::day(SPLIT_DAY),
             new: 21,
             old: 20,
         }]

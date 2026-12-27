@@ -54,8 +54,8 @@ fn shx_027_without_a_value_the_sides_take_the_received_cost() {
 // superset of every valued date the shared period series exposes.
 #[test]
 fn period_end_dates_cover_every_valued_date() {
-    let earliest = NaiveDate::from_ymd_opt(2022, 3, 15).expect("valid date");
-    let today = NaiveDate::from_ymd_opt(2024, 6, 10).expect("valid date");
+    let earliest = jiff::civil::date(2022, 3, 15);
+    let today = jiff::civil::date(2024, 6, 10);
 
     // Yearly ends, monthly ends and YTD baselines.
     let dates = rates::period_end_dates(earliest, today);
@@ -85,11 +85,11 @@ fn period_end_dates_cover_every_valued_date() {
 // exact, ending on today.
 #[test]
 fn month_periods_are_a_bounded_range_ending_today() {
-    let today = NaiveDate::from_ymd_opt(2026, 9, 14).expect("valid date");
-    let next_month = NaiveDate::from_ymd_opt(2026, 10, 1).expect("valid date");
+    let today = jiff::civil::date(2026, 9, 14);
+    let next_month = jiff::civil::date(2026, 10, 1);
     assert!(month_periods(next_month, today).is_empty());
 
-    let earliest = NaiveDate::from_ymd_opt(2025, 11, 20).expect("valid date");
+    let earliest = jiff::civil::date(2025, 11, 20);
     let periods = month_periods(earliest, today);
     let months: Vec<(i32, u32)> = periods.iter().map(|p| (p.year, p.month)).collect();
     assert_eq!(
@@ -108,10 +108,7 @@ fn month_periods_are_a_bounded_range_ending_today() {
             (2026, 9),
         ]
     );
-    assert_eq!(
-        periods[0].period_start,
-        NaiveDate::from_ymd_opt(2025, 11, 1).expect("valid date")
-    );
+    assert_eq!(periods[0].period_start, jiff::civil::date(2025, 11, 1));
     assert_eq!(periods.last().map(|p| p.period_end), Some(today));
 }
 
@@ -122,10 +119,10 @@ fn month_periods_are_a_bounded_range_ending_today() {
 // capital base for the rest of the window.
 #[test]
 fn negative_dietz_denominator_yields_absent_pct_not_sign_flip() {
-    let period_start = NaiveDate::from_ymd_opt(2026, 1, 1).expect("valid date");
-    let period_end = NaiveDate::from_ymd_opt(2026, 12, 31).expect("valid date");
+    let period_start = jiff::civil::date(2026, 1, 1);
+    let period_end = jiff::civil::date(2026, 12, 31);
     let withdrawal = DatedFlow {
-        date: NaiveDate::from_ymd_opt(2026, 1, 5).expect("valid date"),
+        date: jiff::civil::date(2026, 1, 5),
         amount: -12_000_000_000,
     };
 
@@ -143,8 +140,8 @@ fn negative_dietz_denominator_yields_absent_pct_not_sign_flip() {
 // exceed weighted deposits over a since-inception span (start value 0).
 #[test]
 fn lifetime_weighted_withdrawals_above_deposits_yield_absent_pct() {
-    let inception = NaiveDate::from_ymd_opt(2020, 1, 1).expect("valid date");
-    let period_end = NaiveDate::from_ymd_opt(2026, 12, 31).expect("valid date");
+    let inception = jiff::civil::date(2020, 1, 1);
+    let period_end = jiff::civil::date(2026, 12, 31);
     // Deposit on day one (weight 1), withdraw more shortly after (weight ≈ 1):
     // net weighted flow is negative while the account still gained overall.
     let flows = [
@@ -153,7 +150,7 @@ fn lifetime_weighted_withdrawals_above_deposits_yield_absent_pct() {
             amount: 10_000_000_000,
         },
         DatedFlow {
-            date: NaiveDate::from_ymd_opt(2020, 1, 10).expect("valid date"),
+            date: jiff::civil::date(2020, 1, 10),
             amount: -12_000_000_000,
         },
     ];
@@ -185,7 +182,7 @@ fn holding_close_date_tracks_the_last_transition_to_zero() {
         )
         .unwrap()
     };
-    let date = |raw: &str| parse_date(raw).unwrap();
+    let date = crate::shared::domain::iso_date::day;
     let transactions = vec![
         tx(TransactionType::Purchase, "2024-01-10", 10_000_000),
         tx(TransactionType::Sell, "2024-03-01", 10_000_000),
@@ -328,7 +325,7 @@ fn cash_interest_adds_to_the_end_value_and_a_withdrawal_is_a_negative_flow() {
         ),
         105_000_000
     );
-    let flows: Vec<(NaiveDate, i64)> =
+    let flows: Vec<(Date, i64)> =
         external_cash_flows_windowed(&transactions, &no_assets, &no_rates, "EUR")
             .iter()
             .map(|flow| (flow.date, flow.amount))
@@ -663,25 +660,25 @@ fn price_as_of_returns_latest_price_on_or_before_date() {
     ]);
 
     // Between two observations — carries the earlier one forward.
-    let mid = NaiveDate::from_ymd_opt(2024, 4, 1).expect("valid date");
+    let mid = jiff::civil::date(2024, 4, 1);
     assert_eq!(priced.price_as_of(mid), Some(120_000_000));
 
     // Exact-match date qualifies (boundary is inclusive).
-    let exact = NaiveDate::from_ymd_opt(2024, 6, 1).expect("valid date");
+    let exact = jiff::civil::date(2024, 6, 1);
     assert_eq!(priced.price_as_of(exact), Some(130_000_000));
 }
 
 #[test]
 fn price_as_of_returns_none_when_all_prices_postdate() {
     let priced = priced_with(vec![price_at("2024-03-15", 120_000_000)]);
-    let before = NaiveDate::from_ymd_opt(2024, 1, 1).expect("valid date");
+    let before = jiff::civil::date(2024, 1, 1);
     assert_eq!(priced.price_as_of(before), None);
 }
 
 #[test]
 fn price_as_of_returns_none_on_empty_price_list() {
     let priced = priced_with(Vec::new());
-    let date = NaiveDate::from_ymd_opt(2024, 1, 1).expect("valid date");
+    let date = jiff::civil::date(2024, 1, 1);
     assert_eq!(priced.price_as_of(date), None);
 }
 
@@ -767,8 +764,8 @@ async fn load_rate_map_for_dates_resolves_only_the_requested_pairs() {
         priced_asset("EUR", AssetClass::Cash),
     );
 
-    let baseline = NaiveDate::from_ymd_opt(2025, 12, 31).expect("valid date");
-    let today = NaiveDate::from_ymd_opt(2026, 6, 15).expect("valid date");
+    let baseline = jiff::civil::date(2025, 12, 31);
+    let today = jiff::civil::date(2026, 6, 15);
     let rate_map =
         load_rate_map_for_dates(&rates, &euro_account(), &priced_assets, &[baseline, today])
             .await
@@ -799,7 +796,7 @@ async fn load_rate_map_for_dates_returns_empty_map_without_foreign_currencies() 
         priced_asset("EUR", AssetClass::Cash),
     );
 
-    let today = NaiveDate::from_ymd_opt(2026, 6, 15).expect("valid date");
+    let today = jiff::civil::date(2026, 6, 15);
     let rate_map = load_rate_map_for_dates(&rates, &euro_account(), &priced_assets, &[today])
         .await
         .expect("rate map");
@@ -898,7 +895,7 @@ async fn compute_current_ytd_pct_values_foreign_holding_at_baseline_and_today_on
         )
         .expect("valid purchase"),
     ];
-    let today = NaiveDate::from_ymd_opt(2026, 6, 15).expect("valid date");
+    let today = jiff::civil::date(2026, 6, 15);
 
     let ytd_pct = compute_current_ytd_pct(
         &euro_account(),
@@ -979,8 +976,8 @@ pub(crate) mod test_fixtures {
         .expect("transaction")
     }
 
-    pub(crate) fn day(raw: &str) -> NaiveDate {
-        parse_date(raw).expect("date")
+    pub(crate) fn day(raw: &str) -> Date {
+        crate::shared::domain::iso_date::day(raw)
     }
 
     /// A dollar stock at 10 and a euro stock at 10, both priced since 2023.

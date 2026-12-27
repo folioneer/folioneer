@@ -8,13 +8,13 @@ use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 use crate::context::account::{AccountService, Holding};
 use crate::context::asset::{AssetClass, AssetPrice, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{from_chrono, iso_text};
+use crate::shared::domain::iso_date::iso_text;
 use crate::use_cases::market_data::shared::price_movement::{
     PriceMovementBaseline, ReferenceRates,
 };
@@ -59,7 +59,7 @@ impl PriceMovementCapture {
     pub async fn capture(
         &self,
         scope_asset_ids: &HashSet<String>,
-        today: NaiveDate,
+        today: Date,
     ) -> Option<PriceMovementBaseline> {
         let reference_currency = match self.currency_service.reference_currency().await {
             Ok(reference_currency) => reference_currency,
@@ -108,7 +108,7 @@ impl PriceMovementCapture {
             if let Entry::Vacant(e) = reference_rates.entry(account.currency.clone()) {
                 match self
                     .currency_service
-                    .resolve_rate_micros(&account.currency, &reference_currency, from_chrono(today))
+                    .resolve_rate_micros(&account.currency, &reference_currency, today)
                     .await
                 {
                     Ok(Some(rate)) => {
@@ -144,7 +144,7 @@ impl PriceMovementCapture {
                     let holding_key = (asset.currency.clone(), account.currency.clone());
                     if let Entry::Vacant(e) = rates.entry(holding_key) {
                         match usable_rates
-                            .rate_to_account(account, &asset.currency, from_chrono(today))
+                            .rate_to_account(account, &asset.currency, today)
                             .await
                         {
                             Ok(Some(rate)) => {

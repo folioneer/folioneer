@@ -7,10 +7,10 @@ use super::performance::{
 };
 use super::performance_bridge::{bridge_for_scope, residual_pnl};
 use super::valuation::{
-    month_periods, year_periods, MonthPeriod, PricedAsset, RateMap, YearPeriod,
+    month_of, month_periods, year_of, year_periods, MonthPeriod, PricedAsset, RateMap, YearPeriod,
 };
 use crate::context::account::{CostBasisMethod, Transaction};
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use std::collections::HashMap;
 
 /// Builds the yearly series, most-recent first (PRF-012, PRF-040, PRF-041).
@@ -21,15 +21,15 @@ pub(super) fn build_yearly(
     rate_map: &RateMap,
     account_currency: &str,
     method: CostBasisMethod,
-    earliest_date: NaiveDate,
-    today: NaiveDate,
+    earliest_date: Date,
+    today: Date,
     asset_scope: Option<&str>,
 ) -> Vec<PerformancePeriod> {
     // PRF-040 — the span opens on the period containing the first transaction.
     // PRF-042 — that earliest row has no preceding period, so its
     // period_over_period is None; its performance is carried by since_inception.
     let periods = year_periods(earliest_date, today);
-    let first_year = earliest_date.year();
+    let first_year = year_of(earliest_date);
     let mut rows = Vec::with_capacity(periods.len());
     let mut previous_end_value: i64 = 0;
     for YearPeriod {
@@ -120,15 +120,15 @@ pub(super) fn build_monthly(
     rate_map: &RateMap,
     account_currency: &str,
     method: CostBasisMethod,
-    earliest_date: NaiveDate,
-    today: NaiveDate,
+    earliest_date: Date,
+    today: Date,
     asset_scope: Option<&str>,
 ) -> Vec<PerformancePeriod> {
     // PRF-040 — the span opens on the month containing the first transaction.
     // PRF-042 — that earliest row has no preceding period, so its
     // period_over_period is None; its performance is carried by since_inception.
     let periods = month_periods(earliest_date, today);
-    let (first_year, first_month) = (earliest_date.year(), earliest_date.month());
+    let (first_year, first_month) = (year_of(earliest_date), month_of(earliest_date));
     let mut rows = Vec::with_capacity(periods.len());
     let mut previous_end_value: i64 = 0;
     for MonthPeriod {
@@ -236,9 +236,9 @@ pub(super) fn build_monthly(
 }
 
 /// PRF-040A — keeps the rows up to the period containing `ends_on`, their figures unchanged.
-pub(super) fn keep_rows_until(rows: &mut Vec<PerformancePeriod>, ends_on: NaiveDate) {
+pub(super) fn keep_rows_until(rows: &mut Vec<PerformancePeriod>, ends_on: Date) {
     rows.retain(|row| match row.month {
-        None => row.year <= ends_on.year(),
-        Some(month) => (row.year, u32::from(month)) <= (ends_on.year(), ends_on.month()),
+        None => row.year <= year_of(ends_on),
+        Some(month) => (row.year, u32::from(month)) <= (year_of(ends_on), month_of(ends_on)),
     });
 }

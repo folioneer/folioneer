@@ -5,8 +5,7 @@ use crate::context::profile::across_profiles;
 use crate::core::event_bus::{Event, UnpricedAsset};
 use crate::core::logger::BACKEND;
 use crate::core::SideEffectEventBus;
-use crate::shared::domain::iso_date::{from_chrono, iso_text};
-use chrono::NaiveDate;
+use crate::shared::domain::iso_date::iso_text;
 use jiff::civil::Date;
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,7 +23,7 @@ use crate::use_cases::market_data::shared::price_fetch_log::{
 use crate::use_cases::market_data::shared::price_movement::build_report;
 
 /// Injectable source of "today" so tests can fix the date deterministically.
-pub type Clock = Arc<dyn Fn() -> NaiveDate + Send + Sync>;
+pub type Clock = Arc<dyn Fn() -> Date + Send + Sync>;
 
 /// Politeness delay inserted between successive provider requests in a fetch task.
 /// Spacing requests out keeps a launch fetch of a large portfolio from looking like
@@ -286,8 +285,7 @@ impl Dispatcher {
 
 /// Resolves the date a fetched price is stored under (MKT-118): the provider's
 /// observation date when it is not after `today`, otherwise `today`.
-fn resolve_observation_date(provider_date: Option<Date>, today: NaiveDate) -> Date {
-    let today = from_chrono(today);
+fn resolve_observation_date(provider_date: Option<Date>, today: Date) -> Date {
     provider_date.filter(|date| *date <= today).unwrap_or(today)
 }
 
@@ -295,10 +293,10 @@ fn resolve_observation_date(provider_date: Option<Date>, today: NaiveDate) -> Da
 mod tests {
     use super::resolve_observation_date;
     use crate::shared::domain::iso_date::day;
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
 
-    fn today() -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 6, 7).expect("valid date")
+    fn today() -> Date {
+        jiff::civil::date(2026, 6, 7)
     }
 
     #[test]
@@ -394,7 +392,7 @@ mod task_tests {
             Arc::new(provider),
             Arc::new(price_repo),
             Arc::clone(&bus),
-            Arc::new(|| NaiveDate::from_ymd_opt(2026, 6, 10).expect("date")),
+            Arc::new(|| jiff::civil::date(2026, 6, 10)),
         ));
         let lease = Arc::new(FetchGuard::new()).try_acquire().expect("lease");
 
@@ -491,15 +489,11 @@ mod task_tests {
                 Arc::new(provider),
                 Arc::new(price_repo),
                 Arc::clone(&bus),
-                Arc::new(|| NaiveDate::from_ymd_opt(2026, 6, 10).expect("date")),
+                Arc::new(|| jiff::civil::date(2026, 6, 10)),
             )
             .with_fetch_failures(
                 Arc::new(failures),
-                Arc::new(|| {
-                    NaiveDate::from_ymd_opt(2026, 6, 10)
-                        .and_then(|date| date.and_hms_opt(8, 0, 0))
-                        .expect("moment")
-                }),
+                Arc::new(|| jiff::civil::date(2026, 6, 10).at(8, 0, 0, 0)),
             ),
         );
         let lease = Arc::new(FetchGuard::new()).try_acquire().expect("lease");

@@ -7,7 +7,6 @@ use crate::context::account::{
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{from_chrono, to_chrono};
 use crate::use_cases::shared::performance::{
     annualized_yield_metric, explain_lifetime, AccountPerformanceResponse, PerformancePeriod,
 };
@@ -16,12 +15,12 @@ use crate::use_cases::shared::usable_rate::UsableRates;
 use crate::use_cases::shared::valuation::{
     at_rate, convert_at_rate, end_value_as_of, external_cash_flows, external_cash_flows_windowed,
     holding_close_date_as_of, holding_end_value_as_of, load_priced_assets, load_rate_map_for_dates,
-    market_valued_flow_dates, metric_for_span_over_flows, month_periods,
+    market_valued_flow_dates, metric_for_span_over_flows, month_of, month_periods,
     opening_balance_flow_value, position_flows, position_flows_windowed, position_held_as_of,
-    position_transactions, share_exchange_flow_value, year_periods, DatedFlow, MonthPeriod,
-    PerformanceMetric, PricedAsset, RateMap, YearPeriod,
+    position_transactions, share_exchange_flow_value, year_of, year_periods, DatedFlow,
+    MonthPeriod, PerformanceMetric, PricedAsset, RateMap, YearPeriod,
 };
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use std::collections::{BTreeSet, HashMap};
 use std::result::Result as StdResult;
 use std::sync::Arc;
@@ -95,11 +94,7 @@ impl PerformanceAggregator {
         // GPF-015 — an empty portfolio (no included account) has no data span.
         let earliest_date = included
             .iter()
-            .flat_map(|(_, transactions)| {
-                transactions
-                    .iter()
-                    .map(|transaction| to_chrono(transaction.date))
-            })
+            .flat_map(|(_, transactions)| transactions.iter().map(|transaction| transaction.date))
             .min();
         let Some(earliest_date) = earliest_date else {
             return Ok(empty_response(&reference));
@@ -107,7 +102,7 @@ impl PerformanceAggregator {
 
         // Every date the aggregation values: yearly and monthly period ends, and the
         // monthly periods' prior-year-end YTD baselines (FXR-035/042 pre-resolution set).
-        let mut valued_dates: BTreeSet<NaiveDate> = BTreeSet::new();
+        let mut valued_dates: BTreeSet<Date> = BTreeSet::new();
         for period in year_periods(earliest_date, today) {
             valued_dates.insert(period.period_end);
         }
@@ -115,7 +110,7 @@ impl PerformanceAggregator {
             valued_dates.insert(period.period_end);
             valued_dates.insert(period.year_start_baseline);
         }
-        let valued_dates: Vec<NaiveDate> = valued_dates.into_iter().collect();
+        let valued_dates: Vec<Date> = valued_dates.into_iter().collect();
 
         let rates = UsableRates::new(
             &self.account_service,
@@ -190,27 +185,27 @@ impl PerformanceAggregator {
         rates: &UsableRates<'_>,
         account: Account,
         transactions: Vec<Transaction>,
-        valued_dates: &[NaiveDate],
+        valued_dates: &[Date],
         asset_scope: Option<&str>,
         reference: &str,
     ) -> StdResult<ConvertedAccount, AccountError> {
         let priced_assets = load_priced_assets(self.asset_service.as_ref(), &transactions).await?;
         // PRF-086 — opening balances and transfers are valued at their entry date,
         // so those dates join the valued-date set for this account's own rate map.
-        let mut asset_rate_dates: BTreeSet<NaiveDate> = valued_dates.iter().copied().collect();
+        let mut asset_rate_dates: BTreeSet<Date> = valued_dates.iter().copied().collect();
         asset_rate_dates.extend(market_valued_flow_dates(&transactions));
-        let asset_rate_dates: Vec<NaiveDate> = asset_rate_dates.into_iter().collect();
+        let asset_rate_dates: Vec<Date> = asset_rate_dates.into_iter().collect();
         let rate_map =
             load_rate_map_for_dates(rates, &account, &priced_assets, &asset_rate_dates).await?;
 
-        let mut reference_rate_by_date: HashMap<NaiveDate, i64> = HashMap::new();
+        let mut reference_rate_by_date: HashMap<Date, i64> = HashMap::new();
         if account.currency != reference {
-            let mut dates: BTreeSet<NaiveDate> = valued_dates.iter().copied().collect();
+            let mut dates: BTreeSet<Date> = valued_dates.iter().copied().collect();
             dates.extend(reference_rate_dates(&transactions, asset_scope));
             for date in dates {
                 if let Some(rate) = self
                     .currency_service
-                    .resolve_rate_micros(&account.currency, reference, from_chrono(date))
+                    .resolve_rate_micros(&account.currency, reference, date)
                     .await
                     .map_err(|e| {
                         tracing::error!(target: BACKEND, currency = %account.currency, as_of = %date, err = ?e, "prepare_account: resolve_rate_micros failed");
@@ -298,7 +293,7 @@ fn empty_response(reference: &str) -> AccountPerformanceResponse {
 fn summed_end_value(
     accounts: &[ConvertedAccount],
     asset_scope: Option<&str>,
-    period_end: NaiveDate,
+    period_end: Date,
 ) -> i64 {
     let total: i128 = accounts
         .iter()
@@ -315,8 +310,8 @@ fn summed_end_value(
 fn summed_bridge(
     accounts: &[ConvertedAccount],
     asset_scope: Option<&str>,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PeriodBridge {
     let mut cash_flow: i128 = 0;
     let mut asset_flow: i128 = 0;
@@ -347,11 +342,11 @@ fn build_yearly_aggregated(
     flows: &AggregatedFlows,
     position: Option<&ScopedPosition>,
     asset_scope: Option<&str>,
-    earliest_date: NaiveDate,
-    today: NaiveDate,
+    earliest_date: Date,
+    today: Date,
 ) -> Vec<PerformancePeriod> {
     let periods = year_periods(earliest_date, today);
-    let first_year = earliest_date.year();
+    let first_year = year_of(earliest_date);
     let mut rows = Vec::with_capacity(periods.len());
     let mut previous_end_value: i64 = 0;
     for YearPeriod {
@@ -424,11 +419,11 @@ fn build_monthly_aggregated(
     flows: &AggregatedFlows,
     position: Option<&ScopedPosition>,
     asset_scope: Option<&str>,
-    earliest_date: NaiveDate,
-    today: NaiveDate,
+    earliest_date: Date,
+    today: Date,
 ) -> Vec<PerformancePeriod> {
     let periods = month_periods(earliest_date, today);
-    let (first_year, first_month) = (earliest_date.year(), earliest_date.month());
+    let (first_year, first_month) = (year_of(earliest_date), month_of(earliest_date));
     let mut rows = Vec::with_capacity(periods.len());
     let mut previous_end_value: i64 = 0;
     for MonthPeriod {

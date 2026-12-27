@@ -2,13 +2,12 @@
 //! position's (PRF-030, PRF-083, PRF-086).
 
 use super::*;
-use crate::shared::domain::iso_date::iso_text;
 
 /// One signed dated flow feeding a Simple Dietz computation, in the metric's
 /// reporting-currency micros. Inflows are positive, outflows negative.
 #[derive(Clone, Copy)]
 pub(crate) struct DatedFlow {
-    pub(crate) date: NaiveDate,
+    pub(crate) date: Date,
     pub(crate) amount: i64,
 }
 
@@ -22,9 +21,7 @@ pub(crate) struct DatedFlow {
 pub(crate) fn external_cash_flows(transactions: &[Transaction]) -> Vec<DatedFlow> {
     let mut flows = Vec::new();
     for transaction in transactions {
-        let Some(date) = parse_date(&iso_text(transaction.date)) else {
-            continue;
-        };
+        let date = transaction.date;
         let amount = match transaction.transaction_type {
             // TRF-026 — a transfer enters and leaves at its cost moved in lifetime metrics.
             TransactionType::Deposit
@@ -65,9 +62,7 @@ pub(crate) fn external_cash_flows_windowed(
 ) -> Vec<DatedFlow> {
     let mut flows = Vec::new();
     for transaction in transactions {
-        let Some(date) = parse_date(&iso_text(transaction.date)) else {
-            continue;
-        };
+        let date = transaction.date;
         let amount = match transaction.transaction_type {
             TransactionType::Deposit => transaction.total_amount,
             // TRF-026 — a transfer is valued as an opening balance, in and out.
@@ -171,9 +166,7 @@ pub(crate) fn position_flows(asset_transactions: &[&Transaction]) -> PositionFlo
     let mut trades = Vec::new();
     let mut dividends = Vec::new();
     for transaction in asset_transactions {
-        let Some(date) = parse_date(&iso_text(transaction.date)) else {
-            continue;
-        };
+        let date = transaction.date;
         match transaction.transaction_type {
             // TRF-076A — a cash transfer is no flow of a position, as a deposit is not.
             TransactionType::TransferIn | TransactionType::TransferOut
@@ -232,9 +225,7 @@ pub(crate) fn position_flows_windowed(
     let mut trades = Vec::new();
     let mut dividends = Vec::new();
     for transaction in asset_transactions {
-        let Some(date) = parse_date(&iso_text(transaction.date)) else {
-            continue;
-        };
+        let date = transaction.date;
         match transaction.transaction_type {
             // TRF-076A — a cash transfer is no flow of a position, as a deposit is not.
             TransactionType::TransferIn | TransactionType::TransferOut

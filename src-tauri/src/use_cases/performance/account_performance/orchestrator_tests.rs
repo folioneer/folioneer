@@ -10,7 +10,6 @@ use crate::context::asset::{
 };
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
-use chrono::Datelike;
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {
@@ -188,7 +187,7 @@ async fn yearly_rows_span_from_first_transaction_year_to_current_year() {
         years.contains(&2022),
         "yearly must include 2022 (first transaction year)"
     );
-    let current_year = chrono::Local::now().date_naive().year();
+    let current_year = i32::from(jiff::ZonedDateTime::now().date().year());
     assert!(
         years.contains(&current_year),
         "yearly must include current year {current_year}"
@@ -2684,7 +2683,7 @@ async fn annualized_yield_one_year_equals_cumulative() {
 //     — the cumulative is reported as-is, never extrapolated upward.
 #[tokio::test]
 async fn annualized_yield_sub_year_not_extrapolated() {
-    let today = chrono::Local::now().date_naive();
+    let today = jiff::ZonedDateTime::now().date();
     let inception = format!("{}-01-05", today.year());
     let price_date = format!("{}-01-06", today.year());
     let (account_svc, asset_svc, account_id) =
@@ -2699,7 +2698,7 @@ async fn annualized_yield_sub_year_not_extrapolated() {
     let current = resp
         .yearly
         .iter()
-        .find(|p| p.year == today.year())
+        .find(|p| p.year == i32::from(today.year()))
         .expect("current year row");
     let cumulative = current
         .since_inception

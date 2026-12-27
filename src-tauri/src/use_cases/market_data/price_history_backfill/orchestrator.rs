@@ -3,10 +3,10 @@
 //! closes in consecutive windows, and hands them to the asset service, which
 //! records them on the dates that carry no price.
 
-use crate::shared::domain::iso_date::{from_chrono, iso_text};
 use std::sync::Arc;
 
-use chrono::{Duration, NaiveDate};
+use jiff::civil::Date;
+use jiff::ToSpan;
 
 use crate::context::account::{AccountError, AccountService};
 use crate::context::asset::{
@@ -22,7 +22,7 @@ use super::error::{PriceHistoryBackfillError, PriceHistoryBackfillTask};
 const WINDOW_DAYS: i64 = 365;
 
 /// Supplies today's local date; injected so the held period's end is testable.
-pub type Today = Arc<dyn Fn() -> NaiveDate + Send + Sync>;
+pub type Today = Arc<dyn Fn() -> Date + Send + Sync>;
 
 /// Orchestrates the price history backfill behind the holding-row action.
 pub struct PriceHistoryBackfillUseCase {
@@ -91,14 +91,13 @@ impl PriceHistoryBackfillUseCase {
         // MKT-196 — a period of a week or more always holds a trading day, so a known
         // symbol without any close there has no history with the provider.
         const TRADING_WEEK_DAYS: i64 = 7;
-        if closes.is_empty() && (to - from).num_days() + 1 >= TRADING_WEEK_DAYS {
+        if closes.is_empty() && i64::from((to - from).get_days()) + 1 >= TRADING_WEEK_DAYS {
             return Err(PriceHistoryBackfillTask::TickerNotResolved.into());
         }
 
         // MKT-230 — the splits the provider reports from the held period's start, read
         // before anything is kept, a period with no close included: a failed reading
         // rejects the backfill as a failed close request does (MKT-193B, MKT-195).
-        let from = from_chrono(from);
         let splits = self
             .price_provider
             .fetch_splits(&symbol, from)
@@ -131,7 +130,7 @@ impl PriceHistoryBackfillUseCase {
         &self,
         account_id: &str,
         asset_id: &str,
-    ) -> Result<Option<(NaiveDate, NaiveDate)>, PriceHistoryBackfillError> {
+    ) -> Result<Option<(Date, Date)>, PriceHistoryBackfillError> {
         let transactions = self
             .account_service
             .get_all_transactions_for_account(account_id)
@@ -139,9 +138,7 @@ impl PriceHistoryBackfillUseCase {
         let mut dates = transactions
             .iter()
             .filter(|transaction| transaction.asset_id == asset_id)
-            .filter_map(|transaction| {
-                NaiveDate::parse_from_str(&iso_text(transaction.date), "%Y-%m-%d").ok()
-            });
+            .map(|transaction| transaction.date);
         let first = dates
             .next()
             .ok_or(PriceHistoryBackfillTask::AssetNeverHeld)?;
@@ -154,7 +151,7 @@ impl PriceHistoryBackfillUseCase {
             .get_holding_by_account_asset(account_id, asset_id)
             .await?
             .is_some_and(|holding| holding.is_active());
-        let Some(yesterday) = (self.today)().pred_opt() else {
+        let Some(yesterday) = (self.today)().yesterday().ok() else {
             return Ok(None);
         };
         let end = if active {
@@ -172,14 +169,14 @@ impl PriceHistoryBackfillUseCase {
     async fn fetch_closes(
         &self,
         symbol: &str,
-        from: NaiveDate,
-        to: NaiveDate,
+        from: Date,
+        to: Date,
     ) -> Result<Vec<DatedClose>, PriceHistoryBackfillError> {
         let mut closes: Vec<DatedClose> = Vec::new();
         for (window_from, window_to) in held_period_windows(from, to) {
             let served = self
                 .price_provider
-                .fetch_daily_closes(symbol, from_chrono(window_from), from_chrono(window_to))
+                .fetch_daily_closes(symbol, window_from, window_to)
                 .await
                 .map_err(|error| {
                     tracing::warn!(target: BACKEND, symbol = %symbol, from = %window_from, to = %window_to, err = ?error, "price history backfill: daily-close request failed");
@@ -191,7 +188,6 @@ impl PriceHistoryBackfillUseCase {
             };
             closes.extend(served);
         }
-        let (from, to) = (from_chrono(from), from_chrono(to));
         closes.retain(|close| close.date >= from && close.date <= to);
         closes.sort_by_key(|close| close.date);
         closes.dedup_by(|left, right| left.date == right.date);
@@ -201,13 +197,13 @@ impl PriceHistoryBackfillUseCase {
 
 /// Splits `[from, to]` into consecutive windows of at most [`WINDOW_DAYS`] days
 /// (MKT-193).
-fn held_period_windows(from: NaiveDate, to: NaiveDate) -> Vec<(NaiveDate, NaiveDate)> {
+fn held_period_windows(from: Date, to: Date) -> Vec<(Date, Date)> {
     let mut windows = Vec::new();
     let mut start = from;
     while start <= to {
-        let end = (start + Duration::days(WINDOW_DAYS - 1)).min(to);
+        let end = start.saturating_add((WINDOW_DAYS - 1).days()).min(to);
         windows.push((start, end));
-        let Some(next) = end.succ_opt() else {
+        let Some(next) = end.tomorrow().ok() else {
             break;
         };
         start = next;

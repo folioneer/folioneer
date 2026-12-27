@@ -8,10 +8,9 @@ use crate::context::account::{
 use crate::context::asset::{AssetClass, AssetPrice, AssetServiceContract};
 use crate::core::cash::is_cash_asset;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{from_chrono, iso_text, to_chrono};
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::usable_rate::UsableRates;
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 use std::collections::{BTreeSet, HashMap};
@@ -66,11 +65,11 @@ impl PricedAsset {
     /// PRF-022 carry-forward: the most recent recorded price (asset-currency micros)
     /// dated on or before `date`, or `None` when no recorded price qualifies. Prices
     /// are stored ascending, so the reverse scan yields the latest qualifying match.
-    pub(crate) fn price_as_of(&self, date: NaiveDate) -> Option<i64> {
+    pub(crate) fn price_as_of(&self, date: Date) -> Option<i64> {
         self.prices
             .iter()
             .rev()
-            .find(|p| to_chrono(p.date) <= date)
+            .find(|p| p.date <= date)
             .map(|p| p.price)
     }
 }
@@ -159,7 +158,7 @@ pub(crate) fn opening_balance_flow_value(
     account_currency: &str,
 ) -> i64 {
     let market_value = || -> Option<i64> {
-        let entry_date = parse_date(&iso_text(transaction.date))?;
+        let entry_date = transaction.date;
         let priced = priced_assets.get(transaction.asset_id.as_str())?;
         if priced.class == AssetClass::Cash {
             return None;
@@ -194,20 +193,20 @@ pub(crate) async fn compute_current_ytd_pct(
     asset_service: &dyn AssetServiceContract,
     rates: &UsableRates<'_>,
     transactions: &[Transaction],
-    today: NaiveDate,
+    today: Date,
 ) -> StdResult<Option<i64>, AccountError> {
     // PRF-043 — no transactions means no data span and no YTD period.
-    let Some(earliest_date) = transactions.iter().map(|t| to_chrono(t.date)).min() else {
+    let Some(earliest_date) = transactions.iter().map(|t| t.date).min() else {
         return Ok(None);
     };
 
     let priced_assets = load_priced_assets(asset_service, transactions).await?;
     // The current-year YTD valuation values the prior 31 December (year-start
     // baseline), today (period end), and the market-valued flow dates (PRF-086).
-    let year_start_baseline_date = last_day_of_year(today.year() - 1);
-    let mut dates: BTreeSet<NaiveDate> = [year_start_baseline_date, today].into_iter().collect();
+    let year_start_baseline_date = last_day_of_year(year_of(today) - 1);
+    let mut dates: BTreeSet<Date> = [year_start_baseline_date, today].into_iter().collect();
     dates.extend(market_valued_flow_dates(transactions));
-    let dates: Vec<NaiveDate> = dates.into_iter().collect();
+    let dates: Vec<Date> = dates.into_iter().collect();
     let rate_map = load_rate_map_for_dates(rates, account, &priced_assets, &dates).await?;
     let (account_currency, method) = (account.currency.as_str(), account.cost_basis_method);
 
@@ -236,23 +235,34 @@ pub(crate) async fn compute_current_ytd_pct(
         account_currency,
         year_start_baseline,
         end_value,
-        year_to_date_start(today.year(), earliest_date),
+        year_to_date_start(year_of(today), earliest_date),
         today,
     );
     Ok(metric.pct)
 }
 
-/// Parses an ISO `YYYY-MM-DD` date, returning None on malformed input.
-pub(crate) fn parse_date(raw: &str) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()
+/// A date's year, as the periods count it.
+pub(crate) fn year_of(date: Date) -> i32 {
+    i32::from(date.year())
+}
+
+/// A date's month, from 1, as the periods count it.
+pub(crate) fn month_of(date: Date) -> u32 {
+    u32::from(date.month().unsigned_abs())
+}
+
+/// The day `year`-`month`-`day`, when the calendar has it.
+fn day_of(year: i32, month: u32, day: u32) -> Option<Date> {
+    let (year, month, day) = (i16::try_from(year), i8::try_from(month), i8::try_from(day));
+    Date::new(year.ok()?, month.ok()?, day.ok()?).ok()
 }
 
 /// One yearly valuation period (PRF-040, PRF-041). The current year clamps its
 /// end to `today`.
 pub(crate) struct YearPeriod {
     pub(crate) year: i32,
-    pub(crate) period_start: NaiveDate,
-    pub(crate) period_end: NaiveDate,
+    pub(crate) period_start: Date,
+    pub(crate) period_end: Date,
 }
 
 /// One monthly valuation period (PRF-040, PRF-041). The current month clamps its
@@ -261,21 +271,21 @@ pub(crate) struct YearPeriod {
 pub(crate) struct MonthPeriod {
     pub(crate) year: i32,
     pub(crate) month: u32,
-    pub(crate) period_start: NaiveDate,
-    pub(crate) period_end: NaiveDate,
-    pub(crate) year_start: NaiveDate,
-    pub(crate) year_start_baseline: NaiveDate,
+    pub(crate) period_start: Date,
+    pub(crate) period_end: Date,
+    pub(crate) year_start: Date,
+    pub(crate) year_start_baseline: Date,
 }
 
 /// The single source of truth for the yearly period iteration, from the first
 /// transaction year through the current year, oldest first. `build_yearly` and
 /// `period_end_dates` both derive their dates from this so they cannot drift.
-pub(crate) fn year_periods(earliest_date: NaiveDate, today: NaiveDate) -> Vec<YearPeriod> {
-    (earliest_date.year()..=today.year())
+pub(crate) fn year_periods(earliest_date: Date, today: Date) -> Vec<YearPeriod> {
+    (year_of(earliest_date)..=year_of(today))
         .map(|year| YearPeriod {
             year,
             period_start: first_day_of_year(year),
-            period_end: if year == today.year() {
+            period_end: if year == year_of(today) {
                 today
             } else {
                 last_day_of_year(year)
@@ -287,11 +297,11 @@ pub(crate) fn year_periods(earliest_date: NaiveDate, today: NaiveDate) -> Vec<Ye
 /// The single source of truth for the monthly period iteration, from the month of
 /// the first transaction through the current month, oldest first. `build_monthly`
 /// and `period_end_dates` both derive their dates from this so they cannot drift.
-pub(crate) fn month_periods(earliest_date: NaiveDate, today: NaiveDate) -> Vec<MonthPeriod> {
+pub(crate) fn month_periods(earliest_date: Date, today: Date) -> Vec<MonthPeriod> {
     // A bounded range of month indices: a first date after today yields no
     // period, and no arithmetic slip can turn the walk into an endless loop.
-    let first_month = earliest_date.year() * 12 + earliest_date.month0() as i32;
-    let last_month = today.year() * 12 + today.month0() as i32;
+    let month_index = |date: Date| year_of(date) * 12 + i32::from(date.month()) - 1;
+    let (first_month, last_month) = (month_index(earliest_date), month_index(today));
     (first_month..=last_month)
         .map(|index| {
             let (year, month) = (index.div_euclid(12), index.rem_euclid(12) as u32 + 1);
@@ -310,42 +320,42 @@ pub(crate) fn month_periods(earliest_date: NaiveDate, today: NaiveDate) -> Vec<M
 
 /// PRF-034 — the year-to-date span of `year` starts on its 1 January, or on the first
 /// transaction's day in the first year.
-fn year_to_date_start(year: i32, earliest_date: NaiveDate) -> NaiveDate {
+fn year_to_date_start(year: i32, earliest_date: Date) -> Date {
     first_day_of_year(year).max(earliest_date)
 }
 
-fn first_day_of_year(year: i32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or_else(|| {
+fn first_day_of_year(year: i32) -> Date {
+    day_of(year, 1, 1).unwrap_or_else(|| {
         tracing::error!(target: BACKEND, year, "first_day_of_year: unreachable invalid date");
-        NaiveDate::MIN
+        Date::MIN
     })
 }
 
-fn last_day_of_year(year: i32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(year, 12, 31).unwrap_or_else(|| {
+fn last_day_of_year(year: i32) -> Date {
+    day_of(year, 12, 31).unwrap_or_else(|| {
         tracing::error!(target: BACKEND, year, "last_day_of_year: unreachable invalid date");
-        NaiveDate::MAX
+        Date::MAX
     })
 }
 
-fn first_day_of_month(year: i32, month: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(year, month, 1).unwrap_or_else(|| {
+fn first_day_of_month(year: i32, month: u32) -> Date {
+    day_of(year, month, 1).unwrap_or_else(|| {
         tracing::error!(target: BACKEND, year, month, "first_day_of_month: unreachable invalid date");
-        NaiveDate::MIN
+        Date::MIN
     })
 }
 
-fn last_day_of_month(year: i32, month: u32) -> NaiveDate {
+fn last_day_of_month(year: i32, month: u32) -> Date {
     let (next_year, next_month) = if month == 12 {
         (year + 1, 1)
     } else {
         (year, month + 1)
     };
     first_day_of_month(next_year, next_month)
-        .pred_opt()
+        .yesterday().ok()
         .unwrap_or_else(|| {
             tracing::error!(target: BACKEND, year, month, "last_day_of_month: unreachable invalid date");
-            NaiveDate::MAX
+            Date::MAX
         })
 }
 
@@ -358,15 +368,14 @@ pub(crate) fn end_value_as_of(
     rate_map: &RateMap,
     account_currency: &str,
     method: CostBasisMethod,
-    period_end: NaiveDate,
+    period_end: Date,
 ) -> i64 {
     // Quantity per asset and cash balance reconstructed from transactions ≤ period_end.
     let mut quantity_by_asset: HashMap<&str, i128> = HashMap::new();
     let mut cash_balance: i128 = 0;
     for transaction in transactions {
-        match parse_date(&iso_text(transaction.date)) {
-            Some(date) if date <= period_end => {}
-            _ => continue,
+        if transaction.date > period_end {
+            continue;
         }
         // The cash each transaction moves, as the account's cash guard reads it (CSH-082):
         // a cash transfer's sides included (TRF-073).
@@ -454,10 +463,10 @@ pub(crate) fn end_value_as_of(
 /// (`amount × days_remaining / days_in_period`; 0 for a period of no day).
 fn net_and_weighted_flow(
     flows: &[DatedFlow],
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> (i128, i128) {
-    let days_in_period = (period_end - period_start).num_days();
+    let days_in_period = (period_end - period_start).get_days();
     let mut net_flow: i128 = 0;
     let mut weighted_flow: i128 = 0;
     for flow in flows {
@@ -466,8 +475,8 @@ fn net_and_weighted_flow(
         }
         net_flow += flow.amount as i128;
         if days_in_period > 0 {
-            let days_remaining = (period_end - flow.date).num_days() as i128;
-            weighted_flow += flow.amount as i128 * days_remaining / days_in_period as i128;
+            let days_remaining = i128::from((period_end - flow.date).get_days());
+            weighted_flow += flow.amount as i128 * days_remaining / i128::from(days_in_period);
         }
     }
     (net_flow, weighted_flow)
@@ -481,8 +490,8 @@ pub(crate) fn metric_for_span(
     transactions: &[Transaction],
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PerformanceMetric {
     metric_for_span_over_flows(
         &external_cash_flows(transactions),
@@ -504,8 +513,8 @@ pub(crate) fn metric_for_span_windowed(
     account_currency: &str,
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PerformanceMetric {
     metric_for_span_over_flows(
         &external_cash_flows_windowed(transactions, priced_assets, rate_map, account_currency),
@@ -525,8 +534,8 @@ pub(crate) fn metric_for_span_over_flows(
     flows: &[DatedFlow],
     start_value: i64,
     end_value: i64,
-    period_start: NaiveDate,
-    period_end: NaiveDate,
+    period_start: Date,
+    period_end: Date,
 ) -> PerformanceMetric {
     let (net_flow, weighted_flow) = net_and_weighted_flow(flows, period_start, period_end);
 

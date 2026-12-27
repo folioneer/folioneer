@@ -297,6 +297,14 @@ async fn exp_050_an_account_comes_back_through_the_import() {
         (2, 2, 8, 1)
     );
     let folder = Path::new(&report.written_to);
+    let today = jiff::ZonedDateTime::now().date();
+    assert!(
+        report
+            .written_to
+            .ends_with(&format!("folioneer-export-{today}")),
+        "{}",
+        report.written_to
+    );
     for file in [
         "accounts.csv",
         "assets.csv",
@@ -550,10 +558,7 @@ async fn exp_031_each_type_writes_its_own_figures() {
         .export(ExportFormat::Json, out.path())
         .await
         .expect("exported");
-    let today = chrono::Local::now()
-        .date_naive()
-        .format("%Y-%m-%d")
-        .to_string();
+    let today = jiff::ZonedDateTime::now().date().to_string();
     assert!(report
         .written_to
         .ends_with(&format!("folioneer-export-{today}.json")));

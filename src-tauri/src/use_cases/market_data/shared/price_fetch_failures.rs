@@ -4,7 +4,7 @@
 
 use anyhow::Context;
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
+use jiff::civil::DateTime;
 use serde::Serialize;
 use specta::Type;
 
@@ -49,7 +49,7 @@ pub trait PriceFetchFailureRepository: Send + Sync {
         &self,
         asset_id: &str,
         reason: PriceFetchFailureReason,
-        failed_at: NaiveDateTime,
+        failed_at: DateTime,
     ) -> anyhow::Result<()>;
     /// Forgets the failure of `asset_id`: a fetch priced it.
     async fn clear(&self, asset_id: &str) -> anyhow::Result<()>;
@@ -75,10 +75,10 @@ impl PriceFetchFailureRepository for SqlitePriceFetchFailureRepository {
         &self,
         asset_id: &str,
         reason: PriceFetchFailureReason,
-        failed_at: NaiveDateTime,
+        failed_at: DateTime,
     ) -> anyhow::Result<()> {
         let reason = reason.to_string();
-        let failed_at = failed_at.format("%Y-%m-%dT%H:%M:%S").to_string();
+        let failed_at = super::price_fetch_log::moment_text(failed_at);
         sqlx::query!(
             "INSERT INTO price_fetch_failures (asset_id, reason, failed_at) VALUES (?, ?, ?)
              ON CONFLICT (asset_id) DO UPDATE
@@ -137,10 +137,8 @@ mod tests {
         SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
     };
 
-    fn moment(day: u32, hour: u32) -> NaiveDateTime {
-        chrono::NaiveDate::from_ymd_opt(2026, 10, day)
-            .and_then(|date| date.and_hms_opt(hour, 0, 0))
-            .expect("valid moment")
+    fn moment(day: i8, hour: i8) -> DateTime {
+        jiff::civil::date(2026, 10, day).at(hour, 0, 0, 0)
     }
 
     async fn make_pool() -> sqlx::Pool<sqlx::Sqlite> {

@@ -435,9 +435,7 @@ async fn refresh_report(p: &Portfolio) -> Value {
         Arc::new(FixedQuotes),
         Arc::new(SqliteAssetPriceRepository::new(p.pool.clone())),
         Arc::clone(&p.bus),
-        Arc::new(|| {
-            chrono::NaiveDate::parse_from_str(REFRESH_DAY, "%Y-%m-%d").expect("refresh day")
-        }),
+        Arc::new(|| day(REFRESH_DAY)),
     ));
     let use_case = AssetPriceFetchUseCase::new(
         p.account_service.clone(),
@@ -740,8 +738,8 @@ async fn the_account_page_the_performance_and_the_price_movement_agree_on_value(
             Some(month) if month < 12 => (year, month + 1),
             _ => (year + 1, 1),
         };
-        chrono::NaiveDate::from_ymd_opt(next_year as i32, next_month as u32, 1)
-            .and_then(|first| first.pred_opt())
+        jiff::civil::date(next_year as i16, next_month as i8, 1)
+            .yesterday()
             .expect("period end")
             .to_string()
     };
