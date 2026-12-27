@@ -1140,7 +1140,8 @@
     "updated": "Division d'actions modifiée.",
     "error_factor_too_large": "Cette division est trop grande : elle multiplie la quantité par plus de mille milliards.",
     "error_average_price_too_large": "Cette division porterait le prix moyen au-delà de mille milliards.",
-    "error_quantity_too_large": "Cette division porterait la quantité détenue au-delà de ce qui peut être enregistré."
+    "error_quantity_too_large": "Cette division porterait la quantité détenue au-delà de ce qui peut être enregistré.",
+    "error_nothing_held": "Aucun titre de cet actif n'était détenu dans ce compte à cette date."
   },
   "holding_note": {
     "modal_title": "Note sur {{asset}}",

@@ -1140,7 +1140,8 @@
     "updated": "Aktiensplit aktualisiert.",
     "error_factor_too_large": "Dieser Split ist zu groß: Er vervielfacht die Menge um mehr als eine Billion.",
     "error_average_price_too_large": "Dieser Split würde den Durchschnittspreis über eine Billion bringen.",
-    "error_quantity_too_large": "Dieser Split würde die gehaltene Menge über das Erfassbare hinaus bringen."
+    "error_quantity_too_large": "Dieser Split würde die gehaltene Menge über das Erfassbare hinaus bringen.",
+    "error_nothing_held": "An diesem Datum wurden in diesem Konto keine Aktien dieser Anlage gehalten."
   },
   "holding_note": {
     "modal_title": "Notiz zu {{asset}}",
