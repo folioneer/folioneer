@@ -1,6 +1,7 @@
 use crate::context::currency::error::CurrencyError;
 use anyhow::Result;
 use async_trait::async_trait;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::result::Result as StdResult;
@@ -61,8 +62,9 @@ pub struct CurrencyPairSummary {
     pub to_currency: String,
     /// Micros of the most-recent rate; `None` when no rate has been recorded.
     pub latest_rate: Option<i64>,
-    /// ISO date of the most-recent rate; `None` when `latest_rate` is `None`.
-    pub latest_rate_date: Option<String>,
+    /// Date of the most-recent rate, answered `YYYY-MM-DD`; `None` when `latest_rate` is `None`.
+    #[specta(type = Option<String>)]
+    pub latest_rate_date: Option<Date>,
     /// Provenance of the most-recent rate; `None` when `latest_rate` is `None`.
     pub latest_rate_source: Option<super::currency_rate::CurrencyRateSource>,
 }

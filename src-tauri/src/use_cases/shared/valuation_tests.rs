@@ -730,7 +730,7 @@ fn currency_service_with_fixed_rate(
             Ok(Some(CurrencyRate::from_storage(
                 from_currency.to_string(),
                 to_currency.to_string(),
-                as_of.to_string(),
+                as_of,
                 rate_micros,
                 CurrencyRateSource::Manual,
             )))

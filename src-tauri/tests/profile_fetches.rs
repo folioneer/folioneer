@@ -67,7 +67,7 @@ struct Rates;
 
 fn dollar_on(date: &str) -> EurSnapshot {
     EurSnapshot {
-        date: date.to_string(),
+        date: day(date),
         rates: HashMap::from([("USD".to_string(), 1_100_000)]),
         source: CurrencyRateSource::Frankfurter,
     }
@@ -82,8 +82,12 @@ impl RateProvider for Rates {
 
 #[async_trait::async_trait]
 impl RateHistoryProvider for Rates {
-    async fn fetch_eur_range(&self, from: &str, _to: &str) -> anyhow::Result<Vec<EurSnapshot>> {
-        Ok(vec![dollar_on(from)])
+    async fn fetch_eur_range(
+        &self,
+        from: jiff::civil::Date,
+        _to: jiff::civil::Date,
+    ) -> anyhow::Result<Vec<EurSnapshot>> {
+        Ok(vec![dollar_on(&from.to_string())])
     }
 }
 

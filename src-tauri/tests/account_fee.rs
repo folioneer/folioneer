@@ -356,7 +356,7 @@ async fn afe_050_a_fee_in_another_currency_at_the_rate_of_the_period_end() {
         .expect("pair");
     for (date, rate) in [("2024-01-02", 500_000), ("2024-12-31", 600_000)] {
         currencies
-            .record_currency_rate("USD".into(), "EUR".into(), date.into(), rate)
+            .record_currency_rate("USD".into(), "EUR".into(), day(date), rate)
             .await
             .expect("rate");
     }

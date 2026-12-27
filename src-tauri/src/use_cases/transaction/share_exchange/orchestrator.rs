@@ -7,7 +7,6 @@ use crate::context::account::{
 use crate::context::asset::{Asset, AssetClass, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::iso_text;
 use jiff::civil::Date;
 use std::sync::Arc;
 
@@ -335,7 +334,7 @@ impl ShareExchangeUseCase {
         let stored = match stored_on {
             Some(date) => self
                 .currency_service
-                .resolve_rate_micros(from, to, &iso_text(date))
+                .resolve_rate_micros(from, to, date)
                 .await
                 .map_err(|e| {
                     tracing::error!(target: BACKEND, from = %from, to = %to, err = ?e, "share exchange rate: resolve_rate failed");

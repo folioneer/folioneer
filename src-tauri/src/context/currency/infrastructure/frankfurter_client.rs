@@ -2,8 +2,11 @@ use crate::context::currency::domain::rate_provider::{
     EurSnapshot, RateHistoryProvider, RateProvider,
 };
 use crate::context::currency::domain::CurrencyRateSource;
+use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::{iso_text, parse_iso_date};
 use anyhow::{Context, Result};
 use async_trait::async_trait;
+use jiff::civil::Date;
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -60,17 +63,11 @@ impl RateProvider for ReqwestFrankfurterClient {
 
 #[async_trait]
 impl RateHistoryProvider for ReqwestFrankfurterClient {
-    async fn fetch_eur_range(&self, from: &str, to: &str) -> Result<Vec<EurSnapshot>> {
-        // The raw substitution below must never receive anything but strict
-        // ISO dates — guarded here so the outbound URL stays injection-proof
-        // even if a future write path skips the domain's date validation.
-        for date in [from, to] {
-            chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
-                .with_context(|| format!("fetch_eur_range: not an ISO date: {date}"))?;
-        }
+    async fn fetch_eur_range(&self, from: Date, to: Date) -> Result<Vec<EurSnapshot>> {
+        // Two dates, written by the application: nothing else reaches the outbound URL.
         let url = FRANKFURTER_RANGE_URL_TEMPLATE
-            .replace("{from}", from)
-            .replace("{to}", to);
+            .replace("{from}", &iso_text(from))
+            .replace("{to}", &iso_text(to));
         let response = self
             .client
             .get(url)
@@ -119,8 +116,10 @@ pub(crate) fn parse_frankfurter_snapshot(body: &str) -> Result<EurSnapshot> {
             Ok((code, (value * MICROS_PER_UNIT).round() as i64))
         })
         .collect::<Result<_>>()?;
+    let date = parse_iso_date(&parsed.date)
+        .with_context(|| format!("Frankfurter snapshot dated '{}'", parsed.date))?;
     Ok(EurSnapshot {
-        date: parsed.date,
+        date,
         rates,
         source: CurrencyRateSource::Frankfurter,
     })
@@ -144,7 +143,15 @@ pub(crate) fn parse_frankfurter_range(body: &str) -> Result<Vec<EurSnapshot>> {
     parsed
         .rates
         .into_iter()
-        .map(|(date, day_rates)| {
+        .filter_map(|(date, day_rates)| {
+            // A day the provider does not date `YYYY-MM-DD` is no day to record.
+            let Some(day) = parse_iso_date(&date) else {
+                tracing::warn!(target: BACKEND, %date, "parse_frankfurter_range: unreadable date; day skipped");
+                return None;
+            };
+            Some((day, date, day_rates))
+        })
+        .map(|(day, date, day_rates)| {
             let rates = day_rates
                 .into_iter()
                 .map(|(code, value)| {
@@ -159,7 +166,7 @@ pub(crate) fn parse_frankfurter_range(body: &str) -> Result<Vec<EurSnapshot>> {
                 })
                 .collect::<Result<_>>()?;
             Ok(EurSnapshot {
-                date,
+                date: day,
                 rates,
                 source: CurrencyRateSource::Frankfurter,
             })
@@ -171,6 +178,7 @@ pub(crate) fn parse_frankfurter_range(body: &str) -> Result<Vec<EurSnapshot>> {
 mod tests {
     use super::*;
     use crate::context::currency::domain::CurrencyRateSource;
+    use crate::shared::domain::iso_date::day;
 
     const FIXTURE: &str = r#"{"amount":1.0,"base":"EUR","date":"2026-06-01","rates":{"USD":1.1646,"GBP":0.86493,"JPY":185.74}}"#;
 
@@ -184,7 +192,7 @@ mod tests {
     #[test]
     fn parse_frankfurter_snapshot_parses_date_and_source() {
         let snapshot = parse_frankfurter_snapshot(FIXTURE).expect("should parse");
-        assert_eq!(snapshot.date, "2026-06-01");
+        assert_eq!(snapshot.date, day("2026-06-01"));
         assert_eq!(snapshot.source, CurrencyRateSource::Frankfurter);
     }
 
@@ -254,8 +262,25 @@ mod tests {
     fn parse_frankfurter_range_returns_one_snapshot_per_date() {
         let snapshots = parse_frankfurter_range(RANGE_FIXTURE).expect("should parse");
         assert_eq!(snapshots.len(), 2, "one snapshot per published date");
-        assert!(snapshots.iter().any(|s| s.date == "2026-06-29"));
-        assert!(snapshots.iter().any(|s| s.date == "2026-07-01"));
+        assert!(snapshots.iter().any(|s| s.date == day("2026-06-29")));
+        assert!(snapshots.iter().any(|s| s.date == day("2026-07-01")));
+    }
+
+    // ADR-028 — a snapshot the provider does not date `YYYY-MM-DD` is no answer.
+    #[test]
+    fn adr_028_a_snapshot_dated_otherwise_is_refused() {
+        let body = r#"{"amount":1.0,"base":"EUR","date":"2026-6-1","rates":{"USD":1.1646}}"#;
+        assert!(parse_frankfurter_snapshot(body).is_err());
+    }
+
+    // ADR-028 — a day of a range the provider does not date `YYYY-MM-DD` is left out; the
+    // other days are kept.
+    #[test]
+    fn adr_028_a_day_of_a_range_dated_otherwise_is_left_out() {
+        let body = r#"{"rates":{"2026-6-29":{"USD":1.1400},"2026-07-01":{"USD":1.1383}}}"#;
+        let snapshots = parse_frankfurter_range(body).expect("should parse");
+        let days: Vec<_> = snapshots.iter().map(|snapshot| snapshot.date).collect();
+        assert_eq!(days, vec![day("2026-07-01")]);
     }
 
     // SPF-037 — a weekend day absent from the response produces no snapshot
@@ -267,7 +292,7 @@ mod tests {
         // gap-filling happens.
         let snapshots = parse_frankfurter_range(RANGE_FIXTURE).expect("should parse");
         assert!(
-            !snapshots.iter().any(|s| s.date == "2026-06-27"),
+            !snapshots.iter().any(|s| s.date == day("2026-06-27")),
             "a non-published date must never appear in the result (SPF-037)"
         );
     }
@@ -287,7 +312,7 @@ mod tests {
         let snapshots = parse_frankfurter_range(RANGE_FIXTURE).expect("should parse");
         let day = snapshots
             .iter()
-            .find(|s| s.date == "2026-07-01")
+            .find(|s| s.date == day("2026-07-01"))
             .expect("2026-07-01 snapshot must be present");
         assert_eq!(day.rates.get("USD").copied(), Some(1_138_300));
     }

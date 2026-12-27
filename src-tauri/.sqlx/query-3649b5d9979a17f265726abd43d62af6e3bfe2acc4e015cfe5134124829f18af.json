@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM currency_rates\n         WHERE from_currency = ? AND to_currency = ? AND date = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "3649b5d9979a17f265726abd43d62af6e3bfe2acc4e015cfe5134124829f18af"
+}

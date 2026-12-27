@@ -2,6 +2,7 @@ use crate::context::currency::domain::{
     CurrencyPair, CurrencyPairRepository, CurrencyPairSummary, CurrencyRateSource,
 };
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::stored_date;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use sqlx::SqlitePool;
@@ -67,9 +68,15 @@ impl CurrencyPairRepository for SqliteCurrencyPairRepository {
         .await
         .context("Failed to list currency pairs with latest rate")?;
 
-        Ok(rows
-            .into_iter()
+        rows.into_iter()
             .map(|row| {
+                let latest_rate_date = row
+                    .latest_rate_date
+                    .map(|text| {
+                        stored_date(&text)
+                            .with_context(|| format!("unreadable date in DB: '{text}'"))
+                    })
+                    .transpose()?;
                 let latest_rate_source = row.latest_rate_source.map(|s| {
                     CurrencyRateSource::from_str(&s).unwrap_or_else(|_| {
                         tracing::warn!(
@@ -80,21 +87,22 @@ impl CurrencyPairRepository for SqliteCurrencyPairRepository {
                         CurrencyRateSource::Manual
                     })
                 });
-                CurrencyPairSummary {
+                Ok(CurrencyPairSummary {
                     from_currency: row.from_currency,
                     to_currency: row.to_currency,
                     latest_rate: row.latest_rate,
-                    latest_rate_date: row.latest_rate_date,
+                    latest_rate_date,
                     latest_rate_source,
-                }
+                })
             })
-            .collect())
+            .collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
     use sqlx::sqlite::SqlitePoolOptions;
 
     async fn setup_pool() -> SqlitePool {
@@ -195,7 +203,7 @@ mod tests {
         let pairs = repo.list_pairs_with_latest_rate().await.unwrap();
         assert_eq!(pairs.len(), 1);
         assert_eq!(pairs[0].latest_rate, Some(930_000));
-        assert_eq!(pairs[0].latest_rate_date.as_deref(), Some("2026-01-03"));
+        assert_eq!(pairs[0].latest_rate_date, Some(day("2026-01-03")));
         assert_eq!(
             pairs[0].latest_rate_source,
             Some(CurrencyRateSource::Manual)

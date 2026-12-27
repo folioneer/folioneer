@@ -1,5 +1,6 @@
 use super::*;
 use crate::context::currency::domain::{MockCurrencyPairRepository, MockCurrencyRateRepository};
+use crate::shared::domain::iso_date::day;
 
 fn make_service(
     pair_repo: MockCurrencyPairRepository,
@@ -15,13 +16,7 @@ fn make_rate(
     micros: i64,
     source: CurrencyRateSource,
 ) -> CurrencyRate {
-    CurrencyRate::from_storage(
-        from.to_string(),
-        to.to_string(),
-        date.to_string(),
-        micros,
-        source,
-    )
+    CurrencyRate::from_storage(from.to_string(), to.to_string(), day(date), micros, source)
 }
 
 fn make_pair(from: &str, to: &str) -> CurrencyPair {
@@ -141,7 +136,7 @@ async fn record_currency_rate_upserts_with_source_manual() {
         .record_currency_rate(
             "USD".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
+            day("2026-01-01"),
             920_000,
         )
         .await;
@@ -164,7 +159,7 @@ async fn record_currency_rate_ensures_pair_exists_before_writing_rate() {
     svc.record_currency_rate(
         "USD".to_string(),
         "EUR".to_string(),
-        "2026-01-01".to_string(),
+        day("2026-01-01"),
         920_000,
     )
     .await
@@ -188,7 +183,7 @@ async fn record_currency_rate_publishes_currency_rate_updated_event() {
     svc.record_currency_rate(
         "USD".to_string(),
         "EUR".to_string(),
-        "2026-01-01".to_string(),
+        day("2026-01-01"),
         920_000,
     )
     .await
@@ -206,12 +201,7 @@ async fn record_currency_rate_rejects_non_positive_rate() {
     let svc = make_service(pair_repo, rate_repo);
 
     let err = svc
-        .record_currency_rate(
-            "USD".to_string(),
-            "EUR".to_string(),
-            "2026-01-01".to_string(),
-            0,
-        )
+        .record_currency_rate("USD".to_string(), "EUR".to_string(), day("2026-01-01"), 0)
         .await
         .unwrap_err();
 
@@ -229,7 +219,7 @@ async fn record_currency_rate_rejects_future_date() {
         .record_currency_rate(
             "USD".to_string(),
             "EUR".to_string(),
-            "2099-12-31".to_string(),
+            day("2099-12-31"),
             920_000,
         )
         .await
@@ -238,70 +228,13 @@ async fn record_currency_rate_rejects_future_date() {
     assert!(matches!(err, CurrencyError::DateInFuture), "got: {err:?}");
 }
 
-// FXR-022 — record_currency_rate rejects a malformed date
-#[tokio::test]
-async fn record_currency_rate_rejects_malformed_date() {
-    let pair_repo = MockCurrencyPairRepository::new();
-    let rate_repo = MockCurrencyRateRepository::new();
-    let svc = make_service(pair_repo, rate_repo);
-
-    let err = svc
-        .record_currency_rate(
-            "USD".to_string(),
-            "EUR".to_string(),
-            "not-a-date".to_string(),
-            920_000,
-        )
-        .await
-        .unwrap_err();
-
-    assert!(
-        matches!(&err, CurrencyError::InvalidDateFormat { date } if date == "not-a-date"),
-        "got: {err:?}"
-    );
-}
-
 // -------------------------------------------------------------------------
 // update_currency_rate
 // -------------------------------------------------------------------------
 
-// FXR-052 — update_currency_rate same-date: in-place overwrite succeeds
+// FXR-052 — an edit that keeps the date replaces the day's record too, never writes beside it.
 #[tokio::test]
-async fn update_currency_rate_same_date_succeeds() {
-    let pair_repo = MockCurrencyPairRepository::new();
-    let mut rate_repo = MockCurrencyRateRepository::new();
-    rate_repo.expect_get_by_key().returning(|_, _, _| {
-        Ok(Some(make_rate(
-            "USD",
-            "EUR",
-            "2026-01-01",
-            920_000,
-            CurrencyRateSource::Manual,
-        )))
-    });
-    // delete_rate must NOT be called when the date is unchanged
-    rate_repo.expect_upsert_rate().returning(Ok);
-
-    let svc = make_service(pair_repo, rate_repo);
-    let result = svc
-        .update_currency_rate(
-            "USD".to_string(),
-            "EUR".to_string(),
-            "2026-01-01".to_string(),
-            "2026-01-01".to_string(),
-            950_000,
-        )
-        .await;
-
-    assert!(
-        result.is_ok(),
-        "same-date update should succeed: {result:?}"
-    );
-}
-
-// FXR-052 — update_currency_rate changed-date: original record deleted, new one upserted
-#[tokio::test]
-async fn update_currency_rate_changed_date_deletes_original_and_upserts_new() {
+async fn fxr_052_an_edit_that_keeps_the_date_replaces_the_record_of_the_day() {
     let pair_repo = MockCurrencyPairRepository::new();
     let mut rate_repo = MockCurrencyRateRepository::new();
     rate_repo.expect_get_by_key().returning(|_, _, _| {
@@ -314,18 +247,55 @@ async fn update_currency_rate_changed_date_deletes_original_and_upserts_new() {
         )))
     });
     rate_repo
-        .expect_delete_rate()
+        .expect_replace_rate()
+        .withf(|original, rate| *original == day("2026-01-01") && rate.date == day("2026-01-01"))
         .times(1)
-        .returning(|_, _, _| Ok(()));
-    rate_repo.expect_upsert_rate().times(1).returning(Ok);
+        .returning(|_, _| Ok(()));
 
     let svc = make_service(pair_repo, rate_repo);
     let result = svc
         .update_currency_rate(
             "USD".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
-            "2026-01-02".to_string(),
+            day("2026-01-01"),
+            day("2026-01-01"),
+            950_000,
+        )
+        .await;
+
+    assert!(
+        result.is_ok(),
+        "same-date update should succeed: {result:?}"
+    );
+}
+
+// FXR-052 — an edit that changes the date replaces the original day's record by the new one.
+#[tokio::test]
+async fn fxr_052_an_edit_that_changes_the_date_replaces_the_original_record() {
+    let pair_repo = MockCurrencyPairRepository::new();
+    let mut rate_repo = MockCurrencyRateRepository::new();
+    rate_repo.expect_get_by_key().returning(|_, _, _| {
+        Ok(Some(make_rate(
+            "USD",
+            "EUR",
+            "2026-01-01",
+            920_000,
+            CurrencyRateSource::Manual,
+        )))
+    });
+    rate_repo
+        .expect_replace_rate()
+        .withf(|original, rate| *original == day("2026-01-01") && rate.date == day("2026-01-02"))
+        .times(1)
+        .returning(|_, _| Ok(()));
+
+    let svc = make_service(pair_repo, rate_repo);
+    let result = svc
+        .update_currency_rate(
+            "USD".to_string(),
+            "EUR".to_string(),
+            day("2026-01-01"),
+            day("2026-01-02"),
             950_000,
         )
         .await;
@@ -348,8 +318,8 @@ async fn update_currency_rate_returns_rate_not_found_for_missing_original() {
         .update_currency_rate(
             "USD".to_string(),
             "EUR".to_string(),
-            "2026-01-01".to_string(),
-            "2026-01-02".to_string(),
+            day("2026-01-01"),
+            day("2026-01-02"),
             950_000,
         )
         .await
@@ -359,7 +329,7 @@ async fn update_currency_rate_returns_rate_not_found_for_missing_original() {
         matches!(
             &err,
             CurrencyError::RateNotFound { from_currency, to_currency, date }
-                if from_currency == "USD" && to_currency == "EUR" && date == "2026-01-01"
+                if from_currency == "USD" && to_currency == "EUR" && *date == day("2026-01-01")
         ),
         "got: {err:?}"
     );
@@ -379,18 +349,18 @@ async fn update_currency_rate_sets_source_to_manual() {
             CurrencyRateSource::Frankfurter,
         )))
     });
-    rate_repo.expect_upsert_rate().returning(|r| {
-        // The upserted rate must carry source=Manual even though the original was Frankfurter.
-        assert_eq!(r.source, CurrencyRateSource::Manual);
-        Ok(r)
+    rate_repo.expect_replace_rate().returning(|_, rate| {
+        // The written rate carries source=Manual even though the original was Frankfurter.
+        assert_eq!(rate.source, CurrencyRateSource::Manual);
+        Ok(())
     });
 
     let svc = make_service(pair_repo, rate_repo);
     svc.update_currency_rate(
         "USD".to_string(),
         "EUR".to_string(),
-        "2026-01-01".to_string(),
-        "2026-01-01".to_string(),
+        day("2026-01-01"),
+        day("2026-01-01"),
         950_000,
     )
     .await
@@ -411,7 +381,7 @@ async fn update_currency_rate_publishes_currency_rate_updated_event() {
             CurrencyRateSource::Manual,
         )))
     });
-    rate_repo.expect_upsert_rate().returning(Ok);
+    rate_repo.expect_replace_rate().returning(|_, _| Ok(()));
 
     let bus = Arc::new(SideEffectEventBus::new());
     let mut rx = bus.subscribe();
@@ -420,8 +390,8 @@ async fn update_currency_rate_publishes_currency_rate_updated_event() {
     svc.update_currency_rate(
         "USD".to_string(),
         "EUR".to_string(),
-        "2026-01-01".to_string(),
-        "2026-01-01".to_string(),
+        day("2026-01-01"),
+        day("2026-01-01"),
         950_000,
     )
     .await
@@ -453,11 +423,7 @@ async fn delete_currency_rate_succeeds_when_rate_exists() {
 
     let svc = make_service(pair_repo, rate_repo);
     let result = svc
-        .delete_currency_rate(
-            "USD".to_string(),
-            "EUR".to_string(),
-            "2026-01-01".to_string(),
-        )
+        .delete_currency_rate("USD".to_string(), "EUR".to_string(), day("2026-01-01"))
         .await;
 
     assert!(result.is_ok(), "delete should succeed: {result:?}");
@@ -472,11 +438,7 @@ async fn delete_currency_rate_returns_rate_not_found_when_absent() {
 
     let svc = make_service(pair_repo, rate_repo);
     let err = svc
-        .delete_currency_rate(
-            "USD".to_string(),
-            "EUR".to_string(),
-            "2026-01-01".to_string(),
-        )
+        .delete_currency_rate("USD".to_string(), "EUR".to_string(), day("2026-01-01"))
         .await
         .unwrap_err();
 
@@ -484,7 +446,7 @@ async fn delete_currency_rate_returns_rate_not_found_when_absent() {
         matches!(
             &err,
             CurrencyError::RateNotFound { from_currency, to_currency, date }
-                if from_currency == "USD" && to_currency == "EUR" && date == "2026-01-01"
+                if from_currency == "USD" && to_currency == "EUR" && *date == day("2026-01-01")
         ),
         "got: {err:?}"
     );
@@ -510,13 +472,9 @@ async fn delete_currency_rate_publishes_currency_rate_updated_event() {
     let mut rx = bus.subscribe();
     let svc = make_service(pair_repo, rate_repo).with_event_bus(Arc::clone(&bus));
 
-    svc.delete_currency_rate(
-        "USD".to_string(),
-        "EUR".to_string(),
-        "2026-01-01".to_string(),
-    )
-    .await
-    .unwrap();
+    svc.delete_currency_rate("USD".to_string(), "EUR".to_string(), day("2026-01-01"))
+        .await
+        .unwrap();
 
     let event = rx.drain().pop().expect("an event");
     assert_eq!(event, Event::CurrencyRateUpdated);
@@ -564,9 +522,9 @@ async fn list_currency_rates_returns_rates_ordered_by_date_descending() {
         .unwrap();
 
     assert_eq!(rates.len(), 3);
-    assert_eq!(rates[0].date, "2026-01-03");
-    assert_eq!(rates[1].date, "2026-01-02");
-    assert_eq!(rates[2].date, "2026-01-01");
+    assert_eq!(rates[0].date, day("2026-01-03"));
+    assert_eq!(rates[1].date, day("2026-01-02"));
+    assert_eq!(rates[2].date, day("2026-01-01"));
 }
 
 // FXR-050 — list_currency_rates returns empty list for an unknown pair (never RateNotFound)
@@ -603,7 +561,7 @@ async fn list_currency_pairs_returns_all_pairs_with_latest_rate() {
                     from_currency: "USD".to_string(),
                     to_currency: "EUR".to_string(),
                     latest_rate: Some(920_000),
-                    latest_rate_date: Some("2026-01-01".to_string()),
+                    latest_rate_date: Some(day("2026-01-01")),
                     latest_rate_source: Some(CurrencyRateSource::Manual),
                 },
                 CurrencyPairSummary {
@@ -642,7 +600,7 @@ async fn record_currency_rate_maps_pair_upsert_failure_to_database_error() {
     let rate_repo = MockCurrencyRateRepository::new();
 
     let err = make_service(pair_repo, rate_repo)
-        .record_currency_rate("USD".into(), "EUR".into(), "2026-01-01".into(), 920_000)
+        .record_currency_rate("USD".into(), "EUR".into(), day("2026-01-01"), 920_000)
         .await
         .unwrap_err();
     assert!(matches!(err, CurrencyError::DatabaseError), "got: {err:?}");
@@ -657,7 +615,7 @@ async fn record_currency_rate_maps_rate_upsert_failure_to_database_error() {
     rate_repo.expect_upsert_rate().returning(|_| Err(db_err()));
 
     let err = make_service(pair_repo, rate_repo)
-        .record_currency_rate("USD".into(), "EUR".into(), "2026-01-01".into(), 920_000)
+        .record_currency_rate("USD".into(), "EUR".into(), day("2026-01-01"), 920_000)
         .await
         .unwrap_err();
     assert!(matches!(err, CurrencyError::DatabaseError), "got: {err:?}");
@@ -676,8 +634,8 @@ async fn update_currency_rate_maps_get_by_key_failure_to_database_error() {
         .update_currency_rate(
             "USD".into(),
             "EUR".into(),
-            "2026-01-01".into(),
-            "2026-01-01".into(),
+            day("2026-01-01"),
+            day("2026-01-01"),
             950_000,
         )
         .await
@@ -685,38 +643,9 @@ async fn update_currency_rate_maps_get_by_key_failure_to_database_error() {
     assert!(matches!(err, CurrencyError::DatabaseError), "got: {err:?}");
 }
 
-// update_currency_rate: upsert failure → DatabaseError (same-date path)
+// update_currency_rate: replacement failure → DatabaseError
 #[tokio::test]
-async fn update_currency_rate_maps_upsert_failure_to_database_error() {
-    let pair_repo = MockCurrencyPairRepository::new();
-    let mut rate_repo = MockCurrencyRateRepository::new();
-    rate_repo.expect_get_by_key().returning(|_, _, _| {
-        Ok(Some(make_rate(
-            "USD",
-            "EUR",
-            "2026-01-01",
-            920_000,
-            CurrencyRateSource::Manual,
-        )))
-    });
-    rate_repo.expect_upsert_rate().returning(|_| Err(db_err()));
-
-    let err = make_service(pair_repo, rate_repo)
-        .update_currency_rate(
-            "USD".into(),
-            "EUR".into(),
-            "2026-01-01".into(),
-            "2026-01-01".into(),
-            950_000,
-        )
-        .await
-        .unwrap_err();
-    assert!(matches!(err, CurrencyError::DatabaseError), "got: {err:?}");
-}
-
-// update_currency_rate: delete failure (changed-date path) → DatabaseError
-#[tokio::test]
-async fn update_currency_rate_maps_delete_failure_to_database_error() {
+async fn update_currency_rate_maps_replacement_failure_to_database_error() {
     let pair_repo = MockCurrencyPairRepository::new();
     let mut rate_repo = MockCurrencyRateRepository::new();
     rate_repo.expect_get_by_key().returning(|_, _, _| {
@@ -729,15 +658,15 @@ async fn update_currency_rate_maps_delete_failure_to_database_error() {
         )))
     });
     rate_repo
-        .expect_delete_rate()
-        .returning(|_, _, _| Err(db_err()));
+        .expect_replace_rate()
+        .returning(|_, _| Err(db_err()));
 
     let err = make_service(pair_repo, rate_repo)
         .update_currency_rate(
             "USD".into(),
             "EUR".into(),
-            "2026-01-01".into(),
-            "2026-01-02".into(),
+            day("2026-01-01"),
+            day("2026-01-02"),
             950_000,
         )
         .await
@@ -755,7 +684,7 @@ async fn delete_currency_rate_maps_get_by_key_failure_to_database_error() {
         .returning(|_, _, _| Err(db_err()));
 
     let err = make_service(pair_repo, rate_repo)
-        .delete_currency_rate("USD".into(), "EUR".into(), "2026-01-01".into())
+        .delete_currency_rate("USD".into(), "EUR".into(), day("2026-01-01"))
         .await
         .unwrap_err();
     assert!(matches!(err, CurrencyError::DatabaseError), "got: {err:?}");
@@ -780,7 +709,7 @@ async fn delete_currency_rate_maps_delete_failure_to_database_error() {
         .returning(|_, _, _| Err(db_err()));
 
     let err = make_service(pair_repo, rate_repo)
-        .delete_currency_rate("USD".into(), "EUR".into(), "2026-01-01".into())
+        .delete_currency_rate("USD".into(), "EUR".into(), day("2026-01-01"))
         .await
         .unwrap_err();
     assert!(matches!(err, CurrencyError::DatabaseError), "got: {err:?}");
@@ -835,7 +764,9 @@ async fn resolve_rate_micros_identity_pair_returns_one_without_repo_call() {
         .returning(|_, _, _| Ok(None));
 
     let svc = make_service(pair_repo, rate_repo);
-    let result = svc.resolve_rate_micros("EUR", "EUR", "2026-06-01").await;
+    let result = svc
+        .resolve_rate_micros("EUR", "EUR", day("2026-06-01"))
+        .await;
 
     assert_eq!(
         result.expect("identity resolve should succeed"),
@@ -861,7 +792,9 @@ async fn resolve_rate_micros_returns_rate_when_found() {
         });
 
     let svc = make_service(pair_repo, rate_repo);
-    let result = svc.resolve_rate_micros("USD", "EUR", "2026-06-01").await;
+    let result = svc
+        .resolve_rate_micros("USD", "EUR", day("2026-06-01"))
+        .await;
 
     assert_eq!(result.expect("resolve should succeed"), Some(1_080_000));
 }
@@ -876,7 +809,9 @@ async fn resolve_rate_micros_returns_none_when_no_rate_found() {
         .returning(|_, _, _| Ok(None));
 
     let svc = make_service(pair_repo, rate_repo);
-    let result = svc.resolve_rate_micros("USD", "EUR", "2026-06-01").await;
+    let result = svc
+        .resolve_rate_micros("USD", "EUR", day("2026-06-01"))
+        .await;
 
     assert_eq!(result.expect("resolve should succeed"), None);
 }
@@ -892,7 +827,7 @@ async fn resolve_rate_micros_maps_repo_failure_to_database_error() {
 
     let svc = make_service(pair_repo, rate_repo);
     let err = svc
-        .resolve_rate_micros("USD", "EUR", "2026-06-01")
+        .resolve_rate_micros("USD", "EUR", day("2026-06-01"))
         .await
         .unwrap_err();
 
@@ -922,13 +857,13 @@ async fn resolve_rate_returns_rate_and_date_when_found() {
 
     let svc = make_service(pair_repo, rate_repo);
     let resolved = svc
-        .resolve_rate("USD", "EUR", "2026-06-01")
+        .resolve_rate("USD", "EUR", day("2026-06-01"))
         .await
         .expect("resolve should succeed")
         .expect("a rate should be found");
 
     assert_eq!(resolved.rate_micros, 1_080_000);
-    assert_eq!(resolved.rate_date.as_deref(), Some("2026-05-30"));
+    assert_eq!(resolved.rate_date, Some(day("2026-05-30")));
 }
 
 // FXR-090 — an identity pair resolves to 1.0 with no observation date and
@@ -944,7 +879,7 @@ async fn resolve_rate_identity_pair_returns_one_with_none_date() {
 
     let svc = make_service(pair_repo, rate_repo);
     let resolved = svc
-        .resolve_rate("EUR", "EUR", "2026-06-01")
+        .resolve_rate("EUR", "EUR", day("2026-06-01"))
         .await
         .expect("identity resolve should succeed")
         .expect("identity resolves to a rate");
@@ -964,7 +899,7 @@ async fn resolve_rate_returns_none_when_no_rate_found() {
 
     let svc = make_service(pair_repo, rate_repo);
     let resolved = svc
-        .resolve_rate("USD", "EUR", "2026-06-01")
+        .resolve_rate("USD", "EUR", day("2026-06-01"))
         .await
         .expect("resolve should succeed");
 
@@ -982,7 +917,7 @@ async fn resolve_rate_maps_repo_failure_to_database_error() {
 
     let svc = make_service(pair_repo, rate_repo);
     let err = svc
-        .resolve_rate("USD", "EUR", "2026-06-01")
+        .resolve_rate("USD", "EUR", day("2026-06-01"))
         .await
         .unwrap_err();
 
@@ -1058,7 +993,7 @@ async fn refresh_all_rates_happy_path_upserts_rate_and_publishes_event() {
         .withf(|r: &CurrencyRate| {
             r.from_currency == "USD"
                 && r.to_currency == "EUR"
-                && r.date == "2026-06-01"
+                && r.date == day("2026-06-01")
                 && r.rate == 858_663
                 && r.source == CurrencyRateSource::Frankfurter
         })
@@ -1070,7 +1005,7 @@ async fn refresh_all_rates_happy_path_upserts_rate_and_publishes_event() {
         .times(1)
         .returning(|| {
             Ok(EurSnapshot {
-                date: "2026-06-01".to_string(),
+                date: day("2026-06-01"),
                 rates: HashMap::from([("USD".to_string(), 1_164_600i64)]),
                 source: CurrencyRateSource::Frankfurter,
             })
@@ -1125,7 +1060,7 @@ async fn refresh_all_rates_missing_leg_skips_pair_without_error() {
         .times(1)
         .returning(|| {
             Ok(EurSnapshot {
-                date: "2026-06-01".to_string(),
+                date: day("2026-06-01"),
                 // KRW is absent; JPY is present but the KRW leg is missing
                 rates: HashMap::from([("JPY".to_string(), 185_740_000i64)]),
                 source: CurrencyRateSource::Frankfurter,
@@ -1171,7 +1106,7 @@ async fn refresh_all_rates_skips_a_rate_past_the_limit() {
     let mut mock_provider = MockRateProvider::new();
     mock_provider.expect_fetch_eur_snapshot().returning(|| {
         Ok(EurSnapshot {
-            date: "2026-06-01".to_string(),
+            date: day("2026-06-01"),
             // 1 JPY for 2 × 10¹² KRW: a cross rate of 2 × 10¹⁸ micro-units.
             rates: HashMap::from([
                 ("JPY".to_string(), 1i64),
@@ -1335,7 +1270,7 @@ async fn refresh_all_rates_skips_pair_when_upsert_fails() {
         .times(1)
         .returning(|| {
             Ok(EurSnapshot {
-                date: "2026-06-01".to_string(),
+                date: day("2026-06-01"),
                 rates: HashMap::from([("USD".to_string(), 1_164_600i64)]),
                 source: CurrencyRateSource::Frankfurter,
             })
@@ -1395,7 +1330,7 @@ async fn refresh_all_rates_range_writes_one_dated_rate_per_published_day() {
         .withf(|r: &CurrencyRate| {
             r.from_currency == "USD"
                 && r.to_currency == "EUR"
-                && (r.date == "2026-06-29" || r.date == "2026-06-30")
+                && (r.date == day("2026-06-29") || r.date == day("2026-06-30"))
         })
         .returning(Ok);
 
@@ -1417,7 +1352,11 @@ async fn refresh_all_rates_range_writes_one_dated_rate_per_published_day() {
     );
 
     let result = svc
-        .refresh_all_rates_range(vec![make_pair("USD", "EUR")], "2026-06-29", "2026-06-30")
+        .refresh_all_rates_range(
+            vec![make_pair("USD", "EUR")],
+            day("2026-06-29"),
+            day("2026-06-30"),
+        )
         .await;
     assert!(result.is_ok(), "happy path must return Ok: {result:?}");
 }
@@ -1459,7 +1398,11 @@ async fn refresh_all_rates_range_writes_nothing_for_an_absent_day() {
     );
 
     let result = svc
-        .refresh_all_rates_range(vec![make_pair("USD", "EUR")], "2026-06-27", "2026-06-29")
+        .refresh_all_rates_range(
+            vec![make_pair("USD", "EUR")],
+            day("2026-06-27"),
+            day("2026-06-29"),
+        )
         .await;
     assert!(result.is_ok(), "got: {result:?}");
 }
@@ -1494,7 +1437,7 @@ async fn refresh_all_rates_range_skips_pair_missing_eur_leg() {
         .times(1)
         .returning(|_, _| {
             Ok(vec![EurSnapshot {
-                date: "2026-06-29".to_string(),
+                date: day("2026-06-29"),
                 rates: HashMap::from([("JPY".to_string(), 185_740_000i64)]),
                 source: CurrencyRateSource::Frankfurter,
             }])
@@ -1507,7 +1450,11 @@ async fn refresh_all_rates_range_skips_pair_missing_eur_leg() {
     );
 
     let result = svc
-        .refresh_all_rates_range(vec![make_pair("JPY", "KRW")], "2026-06-29", "2026-06-29")
+        .refresh_all_rates_range(
+            vec![make_pair("JPY", "KRW")],
+            day("2026-06-29"),
+            day("2026-06-29"),
+        )
         .await;
     assert!(
         result.is_ok(),
@@ -1545,7 +1492,7 @@ async fn refresh_all_rates_range_skips_a_rate_past_the_limit() {
         .times(1)
         .returning(|_, _| {
             Ok(vec![EurSnapshot {
-                date: "2026-06-29".to_string(),
+                date: day("2026-06-29"),
                 // 1 JPY for 2 × 10¹² KRW: a cross rate of 2 × 10¹⁸ micro-units.
                 rates: HashMap::from([
                     ("JPY".to_string(), 1i64),
@@ -1562,7 +1509,11 @@ async fn refresh_all_rates_range_skips_a_rate_past_the_limit() {
     );
 
     let result = svc
-        .refresh_all_rates_range(vec![make_pair("JPY", "KRW")], "2026-06-29", "2026-06-29")
+        .refresh_all_rates_range(
+            vec![make_pair("JPY", "KRW")],
+            day("2026-06-29"),
+            day("2026-06-29"),
+        )
         .await;
     assert!(result.is_ok(), "{result:?}");
 }
@@ -1603,7 +1554,11 @@ async fn refresh_all_rates_range_provider_failure_returns_ok() {
     );
 
     let result = svc
-        .refresh_all_rates_range(vec![make_pair("USD", "EUR")], "2026-06-01", "2026-06-30")
+        .refresh_all_rates_range(
+            vec![make_pair("USD", "EUR")],
+            day("2026-06-01"),
+            day("2026-06-30"),
+        )
         .await;
     assert!(
         result.is_ok(),
@@ -1650,7 +1605,7 @@ async fn backfill_rates_range_surfaces_provider_unreachable() {
     );
 
     let error = svc
-        .backfill_rates_range(vec![], "2019-01-01", "2026-07-14")
+        .backfill_rates_range(vec![], day("2019-01-01"), day("2026-07-14"))
         .await
         .unwrap_err();
     assert!(
@@ -1685,7 +1640,7 @@ async fn backfill_rates_range_announces_the_update_once() {
     let mut history_provider = MockRateHistoryProvider::new();
     history_provider.expect_fetch_eur_range().returning(|_, _| {
         Ok(vec![EurSnapshot {
-            date: "2019-01-02".to_string(),
+            date: day("2019-01-02"),
             rates: HashMap::from([("USD".to_string(), 1_140_000_i64)]),
             source: CurrencyRateSource::Frankfurter,
         }])
@@ -1700,7 +1655,7 @@ async fn backfill_rates_range_announces_the_update_once() {
     .with_event_bus(Arc::clone(&bus));
 
     let written = svc
-        .backfill_rates_range(vec![], "2019-01-01", "2019-01-02")
+        .backfill_rates_range(vec![], day("2019-01-01"), day("2019-01-02"))
         .await
         .unwrap();
 
@@ -1737,16 +1692,16 @@ async fn backfill_rates_range_returns_written_count() {
     history_provider
         .expect_fetch_eur_range()
         .times(1)
-        .withf(|from, to| from == "2019-01-01" && to == "2026-07-14")
+        .withf(|from, to| *from == day("2019-01-01") && *to == day("2026-07-14"))
         .returning(|_, _| {
             Ok(vec![
                 EurSnapshot {
-                    date: "2019-01-02".to_string(),
+                    date: day("2019-01-02"),
                     rates: HashMap::from([("USD".to_string(), 1_140_000_i64)]),
                     source: CurrencyRateSource::Frankfurter,
                 },
                 EurSnapshot {
-                    date: "2019-01-03".to_string(),
+                    date: day("2019-01-03"),
                     rates: HashMap::from([("USD".to_string(), 1_142_000_i64)]),
                     source: CurrencyRateSource::Frankfurter,
                 },
@@ -1760,7 +1715,7 @@ async fn backfill_rates_range_returns_written_count() {
     );
 
     let written = svc
-        .backfill_rates_range(vec![], "2019-01-01", "2026-07-14")
+        .backfill_rates_range(vec![], day("2019-01-01"), day("2026-07-14"))
         .await
         .unwrap();
     assert_eq!(written, 2);
@@ -1787,7 +1742,7 @@ async fn backfill_rates_range_with_no_pairs_is_a_quiet_zero() {
     );
 
     let written = svc
-        .backfill_rates_range(vec![], "2019-01-01", "2026-07-14")
+        .backfill_rates_range(vec![], day("2019-01-01"), day("2026-07-14"))
         .await
         .unwrap();
     assert_eq!(written, 0);
@@ -1841,7 +1796,7 @@ fn make_snapshot(
     usd_rate: i64,
 ) -> crate::context::currency::domain::rate_provider::EurSnapshot {
     crate::context::currency::domain::rate_provider::EurSnapshot {
-        date: date.to_string(),
+        date: day(date),
         rates: std::collections::HashMap::from([("USD".to_string(), usd_rate)]),
         source: CurrencyRateSource::Frankfurter,
     }

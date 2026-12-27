@@ -126,11 +126,15 @@ struct Rates(Mutex<Vec<(String, String)>>);
 
 #[async_trait::async_trait]
 impl RateHistoryProvider for Rates {
-    async fn fetch_eur_range(&self, from: &str, to: &str) -> anyhow::Result<Vec<EurSnapshot>> {
+    async fn fetch_eur_range(
+        &self,
+        from: jiff::civil::Date,
+        to: jiff::civil::Date,
+    ) -> anyhow::Result<Vec<EurSnapshot>> {
         let window = (from.to_string(), to.to_string());
         self.0.lock().expect("windows").push(window);
         Ok(vec![EurSnapshot {
-            date: TODAY.to_string(),
+            date: day(TODAY),
             rates: HashMap::from([("USD".to_string(), 1_100_000)]),
             source: CurrencyRateSource::Frankfurter,
         }])

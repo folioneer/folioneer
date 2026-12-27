@@ -7,7 +7,7 @@ use crate::context::account::{
 use crate::context::asset::AssetServiceContract;
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::to_chrono;
+use crate::shared::domain::iso_date::{from_chrono, to_chrono};
 use crate::use_cases::shared::performance::{
     annualized_yield_metric, explain_lifetime, AccountPerformanceResponse, PerformancePeriod,
 };
@@ -208,13 +208,12 @@ impl PerformanceAggregator {
             let mut dates: BTreeSet<NaiveDate> = valued_dates.iter().copied().collect();
             dates.extend(reference_rate_dates(&transactions, asset_scope));
             for date in dates {
-                let as_of = date.format("%Y-%m-%d").to_string();
                 if let Some(rate) = self
                     .currency_service
-                    .resolve_rate_micros(&account.currency, reference, &as_of)
+                    .resolve_rate_micros(&account.currency, reference, from_chrono(date))
                     .await
                     .map_err(|e| {
-                        tracing::error!(target: BACKEND, currency = %account.currency, as_of = %as_of, err = ?e, "prepare_account: resolve_rate_micros failed");
+                        tracing::error!(target: BACKEND, currency = %account.currency, as_of = %date, err = ?e, "prepare_account: resolve_rate_micros failed");
                         AccountError::DatabaseError
                     })?
                 {

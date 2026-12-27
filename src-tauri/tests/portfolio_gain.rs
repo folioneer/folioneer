@@ -3,8 +3,12 @@
 //! ACC-027F, ACC-S10 to ACC-S18).
 
 mod common;
+#[path = "common/day.rs"]
+mod day;
 #[path = "common/portfolio.rs"]
 mod portfolio;
+
+use day::day;
 
 use folioneer_lib::context::account::EntryDate;
 use std::sync::Arc;
@@ -39,10 +43,10 @@ impl Euros {
     /// With what a dollar was worth from each of these days.
     async fn dollar(rates: &[(&str, i64)]) -> Self {
         let p = Portfolio::new().await;
-        for (day, cents) in rates {
+        for (since, cents) in rates {
             p.services
                 .currency_service
-                .record_currency_rate("USD".into(), "EUR".into(), (*day).into(), cents * 10_000)
+                .record_currency_rate("USD".into(), "EUR".into(), day(since), cents * 10_000)
                 .await
                 .expect("rate");
         }
@@ -293,7 +297,7 @@ async fn acc_027d_shares_moved_out_of_an_account_in_euros() {
         .await;
     p.0.priced(&ardent, LATELY, 100.0).await;
     let service = &p.0.services.currency_service;
-    let rate = service.record_currency_rate("EUR".into(), "USD".into(), LATELY.into(), 1_200_000);
+    let rate = service.record_currency_rate("EUR".into(), "USD".into(), day(LATELY), 1_200_000);
     rate.await.expect("rate");
     // 10 × 100 € × 1.20 = 1 200 USD, at 0.90 € a dollar: 1 080 €, for the 1 000 € paid.
     assert_eq!(p.gain().await, (Some(micro(80)), false));

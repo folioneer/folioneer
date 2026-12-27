@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT date FROM currency_rates\n         WHERE from_currency = ? AND to_currency = ? AND (date = ? OR length(date) < 10)\n         ORDER BY length(date) DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "date",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "currency_rates",
+            "name": "date"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7c5a48342fdb93ce90b88eefebe96f6474ed32964e2d352e29a7b59d682d7755"
+}

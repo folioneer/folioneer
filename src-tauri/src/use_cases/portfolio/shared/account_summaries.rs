@@ -195,7 +195,6 @@ impl SummaryReader {
         // ACC-027/028 — the portfolio total in the reference currency, each account
         // converted at the read date's rate; a currency with no usable rate counts
         // as zero (FXR-034).
-        let as_of = today.format("%Y-%m-%d").to_string();
         let reference = self.currency_service.reference_currency().await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "get_account_summaries: reference currency not read");
             AccountError::DatabaseError
@@ -207,7 +206,7 @@ impl SummaryReader {
             }
             let rate = self
                 .currency_service
-                .resolve_rate_micros(&summary.currency, &reference, &as_of)
+                .resolve_rate_micros(&summary.currency, &reference, from_chrono(today))
                 .await
                 .map_err(|e| {
                     tracing::error!(target: BACKEND, currency = %summary.currency, err = ?e, "get_account_summaries: resolve_rate_micros failed (portfolio total)");

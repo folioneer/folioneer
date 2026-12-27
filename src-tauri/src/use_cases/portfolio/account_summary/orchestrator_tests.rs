@@ -385,7 +385,7 @@ fn make_currency_service_with_fixed_rate(rate_micros: i64) -> Arc<CurrencyServic
                 crate::context::currency::domain::CurrencyRate::from_storage(
                     "USD".to_string(),
                     "EUR".to_string(),
-                    "2026-01-01".to_string(),
+                    day("2026-01-01"),
                     rate_micros,
                     crate::context::currency::domain::CurrencyRateSource::Manual,
                 ),

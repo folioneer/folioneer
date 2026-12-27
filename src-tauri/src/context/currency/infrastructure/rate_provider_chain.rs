@@ -42,11 +42,12 @@ mod tests {
     use super::*;
     use crate::context::currency::domain::rate_provider::MockRateProvider;
     use crate::context::currency::domain::CurrencyRateSource;
+    use crate::shared::domain::iso_date::day;
     use std::collections::HashMap;
 
     fn make_snapshot(source: CurrencyRateSource) -> EurSnapshot {
         EurSnapshot {
-            date: "2026-06-01".to_string(),
+            date: day("2026-06-01"),
             rates: HashMap::from([("USD".to_string(), 1_164_600i64)]),
             source,
         }

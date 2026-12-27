@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT from_currency, to_currency, date, rate, source FROM currency_rates\n             WHERE from_currency = ? AND to_currency = ?\n             ORDER BY date DESC",
+  "query": "SELECT from_currency, to_currency, date, rate, source FROM currency_rates\n             WHERE from_currency = ? AND to_currency = ?\n             ORDER BY length(date) DESC, date DESC",
   "describe": {
     "columns": [
       {
@@ -70,5 +70,5 @@
       false
     ]
   },
-  "hash": "2286d23bd75d247e773b466e30fb0ac43437008b0f749435f8de7b965f8df12d"
+  "hash": "178217950f7d2dc9b1e26375b58ee44acf908c05cd72c17cb2a0e4b37c071565"
 }

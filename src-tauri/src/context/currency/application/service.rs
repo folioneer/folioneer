@@ -8,6 +8,7 @@ use crate::context::currency::domain::{
 };
 use crate::context::currency::error::CurrencyError;
 use crate::core::{Event, SideEffectEventBus, BACKEND};
+use jiff::civil::Date;
 use std::result::Result as StdResult;
 use std::sync::Arc;
 
@@ -22,8 +23,8 @@ const ONE_UNIT_MICROS: i64 = 1_000_000;
 pub struct ResolvedRate {
     /// Conversion rate in micros (1.0 = 1_000_000), ADR-001.
     pub rate_micros: i64,
-    /// ISO date of the rate observation used, or `None` for an identity pair.
-    pub rate_date: Option<String>,
+    /// Date of the rate observation used, or `None` for an identity pair.
+    pub rate_date: Option<Date>,
 }
 
 /// Orchestrates the manual rate CRUD operations for the `currency` bounded context.
@@ -109,7 +110,7 @@ impl CurrencyService {
         &self,
         from_currency: String,
         to_currency: String,
-        date: String,
+        date: Date,
         rate_micros: i64,
     ) -> StdResult<CurrencyRate, CurrencyError> {
         self.write_rate(
@@ -128,7 +129,7 @@ impl CurrencyService {
         &self,
         from_currency: String,
         to_currency: String,
-        date: String,
+        date: Date,
         rate_micros: i64,
     ) -> StdResult<CurrencyRate, CurrencyError> {
         self.write_rate(
@@ -147,7 +148,7 @@ impl CurrencyService {
         &self,
         from_currency: &str,
         to_currency: &str,
-        as_of: &str,
+        as_of: Date,
     ) -> StdResult<Option<CurrencyRate>, CurrencyError> {
         CurrencyPair::new(from_currency.to_string(), to_currency.to_string())?;
         self.rate_repo
@@ -165,8 +166,8 @@ impl CurrencyService {
         &self,
         from_currency: &str,
         to_currency: &str,
-        from_date: Option<&str>,
-        to_date: Option<&str>,
+        from_date: Option<Date>,
+        to_date: Option<Date>,
     ) -> StdResult<Vec<CurrencyRate>, CurrencyError> {
         CurrencyPair::new(from_currency.to_string(), to_currency.to_string())?;
         let mut kept: Vec<CurrencyRate> = self
@@ -174,11 +175,11 @@ impl CurrencyService {
             .await?
             .into_iter()
             .filter(|rate| {
-                from_date.is_none_or(|from| rate.date.as_str() >= from)
-                    && to_date.is_none_or(|to| rate.date.as_str() <= to)
+                from_date.is_none_or(|from| rate.date >= from)
+                    && to_date.is_none_or(|to| rate.date <= to)
             })
             .collect();
-        kept.sort_by(|a, b| a.date.cmp(&b.date));
+        kept.sort_by_key(|rate| rate.date);
         Ok(kept)
     }
 
@@ -187,15 +188,14 @@ impl CurrencyService {
         &self,
         from_currency: String,
         to_currency: String,
-        date: String,
+        date: Date,
         rate_micros: i64,
         source: CurrencyRateSource,
     ) -> StdResult<CurrencyRate, CurrencyError> {
         let rate = CurrencyRate::new(from_currency, to_currency, date, rate_micros, source)?;
 
-        // The rate's currencies are already validated by `CurrencyRate::new`, so the
-        // pair is reconstructed without re-validation (FXR-013 ensure-pair side-effect).
-        let pair = CurrencyPair::from_storage(rate.from_currency.clone(), rate.to_currency.clone());
+        // FXR-013 — the rate's pair is ensured with it.
+        let pair = CurrencyPair::new(rate.from_currency.clone(), rate.to_currency.clone())?;
         self.pair_repo.upsert_pair(pair).await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "record_currency_rate: pair upsert failure");
             CurrencyError::DatabaseError
@@ -210,10 +210,8 @@ impl CurrencyService {
         Ok(saved)
     }
 
-    /// Updates an existing rate (FXR-052).
-    ///
-    /// - Same date: in-place overwrite of the rate value.
-    /// - Different date: deletes the original record and upserts at the new date.
+    /// Updates an existing rate (FXR-052): the original day's record goes and the new one
+    /// is written, in one write, the date changed or not.
     ///
     /// Returns `RateNotFound` when the original `(from, to, original_date)` does not exist.
     /// Sets `source = Manual` (FXR-101). Publishes `CurrencyRateUpdated` on success (FXR-052).
@@ -221,12 +219,12 @@ impl CurrencyService {
         &self,
         from_currency: String,
         to_currency: String,
-        original_date: String,
-        new_date: String,
+        original_date: Date,
+        new_date: Date,
         new_rate_micros: i64,
     ) -> StdResult<(), CurrencyError> {
         self.rate_repo
-            .get_by_key(&from_currency, &to_currency, &original_date)
+            .get_by_key(&from_currency, &to_currency, original_date)
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, err = ?e, "update_currency_rate: get_by_key failure");
@@ -235,29 +233,19 @@ impl CurrencyService {
             .ok_or_else(|| CurrencyError::RateNotFound {
                 from_currency: from_currency.clone(),
                 to_currency: to_currency.clone(),
-                date: original_date.clone(),
+                date: original_date,
             })?;
 
         let new_rate = CurrencyRate::new(
-            from_currency.clone(),
-            to_currency.clone(),
-            new_date.clone(),
+            from_currency,
+            to_currency,
+            new_date,
             new_rate_micros,
             CurrencyRateSource::Manual,
         )?;
 
-        if original_date != new_date {
-            self.rate_repo
-                .delete_rate(&from_currency, &to_currency, &original_date)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, err = ?e, "update_currency_rate: delete_rate failure");
-                    CurrencyError::DatabaseError
-                })?;
-        }
-
-        self.rate_repo.upsert_rate(new_rate).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "update_currency_rate: upsert_rate failure");
+        self.rate_repo.replace_rate(original_date, new_rate).await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "update_currency_rate: replace_rate failure");
             CurrencyError::DatabaseError
         })?;
 
@@ -273,10 +261,10 @@ impl CurrencyService {
         &self,
         from_currency: String,
         to_currency: String,
-        date: String,
+        date: Date,
     ) -> StdResult<(), CurrencyError> {
         self.rate_repo
-            .get_by_key(&from_currency, &to_currency, &date)
+            .get_by_key(&from_currency, &to_currency, date)
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, err = ?e, "delete_currency_rate: get_by_key failure");
@@ -285,11 +273,11 @@ impl CurrencyService {
             .ok_or_else(|| CurrencyError::RateNotFound {
                 from_currency: from_currency.clone(),
                 to_currency: to_currency.clone(),
-                date: date.clone(),
+                date,
             })?;
 
         self.rate_repo
-            .delete_rate(&from_currency, &to_currency, &date)
+            .delete_rate(&from_currency, &to_currency, date)
             .await
             .map_err(|e| {
                 tracing::error!(target: BACKEND, err = ?e, "delete_currency_rate: delete_rate failure");
@@ -333,7 +321,7 @@ impl CurrencyService {
         &self,
         from_currency: &str,
         to_currency: &str,
-        as_of: &str,
+        as_of: Date,
     ) -> StdResult<Option<i64>, CurrencyError> {
         Ok(self
             .resolve_rate(from_currency, to_currency, as_of)
@@ -352,7 +340,7 @@ impl CurrencyService {
         &self,
         from_currency: &str,
         to_currency: &str,
-        as_of: &str,
+        as_of: Date,
     ) -> StdResult<Option<ResolvedRate>, CurrencyError> {
         if from_currency == to_currency {
             return Ok(Some(ResolvedRate {
@@ -450,7 +438,7 @@ impl CurrencyService {
             let rate = match CurrencyRate::new(
                 pair.from_currency,
                 pair.to_currency,
-                snapshot.date.clone(),
+                snapshot.date,
                 rate_micros,
                 snapshot.source.clone(),
             ) {
@@ -481,8 +469,8 @@ impl CurrencyService {
     pub async fn refresh_all_rates_range(
         &self,
         scope_pairs: Vec<CurrencyPair>,
-        from: &str,
-        to: &str,
+        from: Date,
+        to: Date,
     ) -> StdResult<(), CurrencyError> {
         self.ensure_pairs(scope_pairs).await?;
 
@@ -525,8 +513,8 @@ impl CurrencyService {
     pub async fn backfill_rates_range(
         &self,
         scope_pairs: Vec<CurrencyPair>,
-        from: &str,
-        to: &str,
+        from: Date,
+        to: Date,
     ) -> StdResult<u32, CurrencyError> {
         self.ensure_pairs(scope_pairs).await?;
         let pairs = self
@@ -584,7 +572,7 @@ impl CurrencyService {
                 let rate = match CurrencyRate::new(
                     pair.from_currency.clone(),
                     pair.to_currency.clone(),
-                    snapshot.date.clone(),
+                    snapshot.date,
                     rate_micros,
                     snapshot.source.clone(),
                 ) {

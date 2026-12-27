@@ -61,7 +61,6 @@ impl PriceMovementCapture {
         scope_asset_ids: &HashSet<String>,
         today: NaiveDate,
     ) -> Option<PriceMovementBaseline> {
-        let today_str = today.format("%Y-%m-%d").to_string();
         let reference_currency = match self.currency_service.reference_currency().await {
             Ok(reference_currency) => reference_currency,
             Err(error) => {
@@ -109,7 +108,7 @@ impl PriceMovementCapture {
             if let Entry::Vacant(e) = reference_rates.entry(account.currency.clone()) {
                 match self
                     .currency_service
-                    .resolve_rate_micros(&account.currency, &reference_currency, &today_str)
+                    .resolve_rate_micros(&account.currency, &reference_currency, from_chrono(today))
                     .await
                 {
                     Ok(Some(rate)) => {

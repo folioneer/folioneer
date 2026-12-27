@@ -3,8 +3,12 @@
 //! Exercises the full stack: the use cases, the services as the application builds them, a real
 //! in-memory database; the rate provider is the one stand-in. The portfolio is invented data.
 
+#[path = "common/day.rs"]
+mod day;
 #[path = "common/portfolio.rs"]
 mod portfolio;
+
+use day::day;
 
 use folioneer_lib::context::currency::{
     CurrencyRateSource, EurSnapshot, RateHistoryProvider, RateProvider,
@@ -32,7 +36,7 @@ impl Rates {
             anyhow::bail!("unreachable");
         }
         Ok(EurSnapshot {
-            date: date.to_string(),
+            date: day(date),
             rates: HashMap::from([("USD".to_string(), 1_164_600)]),
             source: CurrencyRateSource::Frankfurter,
         })
@@ -57,10 +61,14 @@ impl RateProvider for Rates {
 
 #[async_trait::async_trait]
 impl RateHistoryProvider for Rates {
-    async fn fetch_eur_range(&self, from: &str, to: &str) -> anyhow::Result<Vec<EurSnapshot>> {
+    async fn fetch_eur_range(
+        &self,
+        from: jiff::civil::Date,
+        to: jiff::civil::Date,
+    ) -> anyhow::Result<Vec<EurSnapshot>> {
         let asked = (from.to_string(), to.to_string());
         self.ranges.lock().expect("ranges").push(asked);
-        Ok(vec![self.answer(from)?])
+        Ok(vec![self.answer(&from.to_string())?])
     }
 }
 
@@ -101,7 +109,7 @@ async fn pairs(p: &Portfolio) -> Vec<(String, Option<String>)> {
         .into_iter()
         .map(|pair| {
             let name = format!("{}/{}", pair.from_currency, pair.to_currency);
-            (name, pair.latest_rate_date)
+            (name, pair.latest_rate_date.map(|date| date.to_string()))
         })
         .collect()
 }
@@ -220,9 +228,13 @@ struct Holiday;
 
 #[async_trait::async_trait]
 impl RateHistoryProvider for Holiday {
-    async fn fetch_eur_range(&self, from: &str, _to: &str) -> anyhow::Result<Vec<EurSnapshot>> {
+    async fn fetch_eur_range(
+        &self,
+        from: jiff::civil::Date,
+        _to: jiff::civil::Date,
+    ) -> anyhow::Result<Vec<EurSnapshot>> {
         let published = ["2023-12-28", "2023-12-29", "2024-01-02", "2024-01-03"];
-        let days = published.into_iter().filter(|day| *day >= from);
+        let days = published.into_iter().filter(|one| day(one) >= from);
         days.map(|day| Rates::default().answer(day)).collect()
     }
 }
@@ -246,7 +258,7 @@ async fn fxr_s10_a_first_operation_on_a_holiday() {
         .currency_service
         .list_currency_rates("USD".into(), "EUR".into());
     let first = rates.await.expect("rates").pop().expect("a first rate");
-    assert_eq!(first.date, "2023-12-28");
+    assert_eq!(first.date, day("2023-12-28"));
     let summaries = AccountSummaryUseCase::new(
         Arc::clone(&p.services.account_service),
         Arc::clone(&p.services.asset_service) as _,

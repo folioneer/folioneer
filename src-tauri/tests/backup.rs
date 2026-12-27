@@ -509,7 +509,7 @@ async fn bak_s7_a_new_computer_gets_the_whole_portfolio() {
         .expect("pair");
     ana.services
         .currency_service
-        .record_currency_rate("USD".into(), "EUR".into(), "2026-03-03".into(), 930_000)
+        .record_currency_rate("USD".into(), "EUR".into(), day("2026-03-03"), 930_000)
         .await
         .expect("rate");
     sqlx::raw_sql(
