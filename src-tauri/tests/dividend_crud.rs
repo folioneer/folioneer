@@ -910,7 +910,7 @@ async fn total_return_pct_combines_unrealized_pnl_and_dividends() {
 
     // Record a price of 60 USD per share.
     ctx.asset_service
-        .record_asset_price(&asset.id, "2024-06-01", 60.0)
+        .record_asset_price(&asset.id, day("2024-06-01"), 60.0)
         .await
         .unwrap();
 

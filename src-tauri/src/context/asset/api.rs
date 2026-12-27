@@ -8,7 +8,8 @@ use std::sync::Arc;
 use tauri::State;
 
 use super::domain::{
-    exchange, Asset, AssetCategory, AssetListings, AssetPrice, AssetToSettle, Exchange,
+    date_entered, exchange, Asset, AssetCategory, AssetListings, AssetPrice, AssetToSettle,
+    Exchange,
 };
 use super::dto::CreateAssetDTO;
 
@@ -192,9 +193,10 @@ pub async fn record_asset_price(
     date: String,
     price: f64,
 ) -> Result<(), AssetError> {
+    let date = date_entered(&date)?;
     state
         .asset_service
-        .record_asset_price(&asset_id, &date, price)
+        .record_asset_price(&asset_id, date, price)
         .await
 }
 
@@ -221,9 +223,10 @@ pub async fn update_asset_price(
     new_date: String,
     new_price: f64,
 ) -> Result<(), AssetError> {
+    let (original_date, new_date) = (date_entered(&original_date)?, date_entered(&new_date)?);
     state
         .asset_service
-        .update_asset_price(&asset_id, &original_date, &new_date, new_price)
+        .update_asset_price(&asset_id, original_date, new_date, new_price)
         .await
 }
 
@@ -235,8 +238,9 @@ pub async fn delete_asset_price(
     asset_id: String,
     date: String,
 ) -> Result<(), AssetError> {
+    let date = date_entered(&date)?;
     state
         .asset_service
-        .delete_asset_price(&asset_id, &date)
+        .delete_asset_price(&asset_id, date)
         .await
 }

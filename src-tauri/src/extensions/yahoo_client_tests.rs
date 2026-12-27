@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::day;
 
 // MKT-102/117 — a US quote: price to micros, date from the regular-market timestamp.
 #[test]
@@ -7,7 +8,7 @@ fn parses_us_quote_price_and_date() {
     let body = r#"{"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL","regularMarketPrice":291.13,"regularMarketTime":1781294401,"gmtoffset":-14400}}],"error":null}}"#;
     let quote = parse_quote(body).unwrap().expect("a usable quote");
     assert_eq!(quote.price, 291_130_000);
-    assert_eq!(quote.date.as_deref(), Some("2026-06-12"));
+    assert_eq!(quote.date, Some(day("2026-06-12")));
 }
 
 // MKT-125 — a London (LSE) quote in GBp is divided by 100 to GBP.
@@ -25,6 +26,7 @@ fn major_currency_unchanged() {
     assert_eq!(normalize_minor_unit(291.13, Some("USD")), 291.13);
     assert_eq!(normalize_minor_unit(115.75, Some("GBp")), 1.1575);
     assert_eq!(normalize_minor_unit(50.0, Some("ZAc")), 0.5);
+    assert_eq!(normalize_minor_unit(1234.0, Some("ILA")), 12.34);
 }
 
 // MKT-114 — an unknown symbol (chart.error present) is a quiet skip (Ok(None)).
@@ -49,7 +51,7 @@ fn parses_meta_price_when_bar_series_is_empty() {
     let body = r#"{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"0P0001RJOO.F","instrumentType":"MUTUALFUND","regularMarketPrice":136.29,"regularMarketTime":1784836800,"gmtoffset":7200},"indicators":{"quote":[{}],"adjclose":[{}]}}],"error":null}}"#;
     let quote = parse_quote(body).unwrap().expect("a usable quote");
     assert_eq!(quote.price, 136_290_000);
-    assert_eq!(quote.date.as_deref(), Some("2026-07-23"));
+    assert_eq!(quote.date, Some(day("2026-07-23")));
 }
 
 // The same empty-bar-series shape in a range response yields zero daily
@@ -199,8 +201,8 @@ fn parses_daily_close_series_dates_each_close_to_its_trading_day() {
         "indicators":{"quote":[{"close":[290.0,292.0]}]}
     }],"error":null}}"#;
     let closes = parse_daily_closes(body).unwrap().expect("known symbol");
-    assert_eq!(closes[0].date, "2026-06-08");
-    assert_eq!(closes[1].date, "2026-06-10");
+    assert_eq!(closes[0].date, day("2026-06-08"));
+    assert_eq!(closes[1].date, day("2026-06-10"));
 }
 
 // A recorded `events=splits` response: a 20-for-1 split on 2022-07-18 and a 1-for-10
@@ -209,7 +211,7 @@ const SPLITS_BODY: &str = r#"{"chart":{"result":[{"meta":{"currency":"USD"},"tim
 
 fn close(date: &str, price: i64) -> DatedClose {
     DatedClose {
-        date: date.to_string(),
+        date: day(date),
         price,
     }
 }
@@ -222,12 +224,12 @@ fn parses_reported_splits_with_their_dates_and_ratios() {
         splits,
         vec![
             YahooSplit {
-                date: "2022-07-18".into(),
+                date: day("2022-07-18"),
                 numerator: 20,
                 denominator: 1
             },
             YahooSplit {
-                date: "2024-03-04".into(),
+                date: day("2024-03-04"),
                 numerator: 1,
                 denominator: 10
             },
@@ -265,7 +267,7 @@ fn each_close_is_multiplied_back_by_the_splits_after_its_date() {
 #[test]
 fn a_close_before_a_forward_split_is_multiplied_by_its_ratio() {
     let splits = vec![YahooSplit {
-        date: "2022-07-18".into(),
+        date: day("2022-07-18"),
         numerator: 20,
         denominator: 1,
     }];
@@ -322,7 +324,7 @@ fn a_split_with_a_garbage_ratio_fails_the_series() {
 #[test]
 fn an_inexact_factor_is_rounded_half_up_to_the_micro() {
     let splits = vec![YahooSplit {
-        date: "2022-07-18".into(),
+        date: day("2022-07-18"),
         numerator: 1,
         denominator: 3,
     }];
@@ -347,7 +349,7 @@ fn an_oversized_ratio_or_an_overflowing_close_fails_the_series() {
     let body = r#"{"chart":{"result":[{"meta":{},"events":{"splits":{"1":{"date":1658131200,"numerator":1e30,"denominator":1}}}}],"error":null}}"#;
     assert!(parse_splits(body).is_err());
     let huge = YahooSplit {
-        date: "2022-07-18".into(),
+        date: day("2022-07-18"),
         numerator: 1_000_000,
         denominator: 1,
     };
@@ -361,7 +363,7 @@ fn an_oversized_ratio_or_an_overflowing_close_fails_the_series() {
 fn a_split_is_dated_by_the_exchange_offset() {
     let body = r#"{"chart":{"result":[{"meta":{"gmtoffset":18000},"events":{"splits":{"1658088000":{"date":1658088000,"numerator":2,"denominator":1}}}}],"error":null}}"#;
     let splits = parse_splits(body).expect("parse");
-    assert_eq!(splits[0].date, "2022-07-18");
+    assert_eq!(splits[0].date, day("2022-07-18"));
     let unadjusted = unadjust_for_later_splits(vec![close("2022-07-17", 50_000_000)], &splits)
         .expect("unadjust");
     assert_eq!(unadjusted, vec![close("2022-07-17", 100_000_000)]);
@@ -376,12 +378,12 @@ fn a_reported_split_becomes_the_core_s_split_factor() {
         factors,
         vec![
             DatedSplitFactor {
-                date: "2022-07-18".into(),
+                date: day("2022-07-18"),
                 new: 20,
                 old: 1
             },
             DatedSplitFactor {
-                date: "2024-03-04".into(),
+                date: day("2024-03-04"),
                 new: 1,
                 old: 10
             },

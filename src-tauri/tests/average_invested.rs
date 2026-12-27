@@ -80,7 +80,7 @@ impl Ctx {
     async fn priced(&self, date: &str, price: i64) {
         self.services
             .asset_service
-            .record_asset_price_in_micros(&self.ardent, date, price)
+            .record_asset_price_in_micros(&self.ardent, day(date), price)
             .await
             .expect("price");
     }

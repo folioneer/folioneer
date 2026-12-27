@@ -5,7 +5,6 @@ use jiff::civil::Date;
 
 use super::asset_price::AssetPrice;
 use crate::context::asset::error::AssetError;
-use crate::shared::domain::iso_date::iso_text;
 
 /// AGT-075 — how many prices one page of a price history holds.
 pub const PRICES_PER_PAGE: usize = 100;
@@ -40,16 +39,13 @@ pub fn price_page(
     to: Option<Date>,
     page: usize,
 ) -> PricePage {
-    let (from, to) = (from.map(iso_text), to.map(iso_text));
     let mut kept: Vec<AssetPrice> = prices
         .into_iter()
         .filter(|price| {
-            from.as_deref()
-                .is_none_or(|from| price.date.as_str() >= from)
-                && to.as_deref().is_none_or(|to| price.date.as_str() <= to)
+            from.is_none_or(|from| price.date >= from) && to.is_none_or(|to| price.date <= to)
         })
         .collect();
-    kept.sort_by(|a, b| a.date.cmp(&b.date));
+    kept.sort_by_key(|price| price.date);
     let total = kept.len();
     let page = page.max(1);
     PricePage {

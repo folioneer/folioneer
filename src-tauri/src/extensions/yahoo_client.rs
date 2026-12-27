@@ -1,6 +1,7 @@
 use crate::context::asset::{DatedClose, DatedSplitFactor, PriceProvider, Quote};
 use anyhow::{anyhow, Context, Result};
 use async_trait::async_trait;
+use jiff::civil::Date;
 use std::time::Duration;
 
 /// Yahoo Finance chart endpoint (ADR-024). Keyless, no proof-of-work; returns
@@ -66,8 +67,8 @@ impl PriceProvider for ReqwestYahooClient {
     async fn fetch_daily_closes(
         &self,
         symbol: &str,
-        from: &str,
-        to: &str,
+        from: Date,
+        to: Date,
     ) -> anyhow::Result<Option<Vec<DatedClose>>> {
         let period1 = utc_day_start_epoch_seconds(from)?;
         // period2 is the end of `to` (23:59:59 UTC) so the range is inclusive.
@@ -108,7 +109,7 @@ impl PriceProvider for ReqwestYahooClient {
 
     /// MKT-230 — the splits Yahoo reports from `from` through today, oldest first, as
     /// split factors new : old.
-    async fn fetch_splits(&self, symbol: &str, from: &str) -> Result<Vec<DatedSplitFactor>> {
+    async fn fetch_splits(&self, symbol: &str, from: Date) -> Result<Vec<DatedSplitFactor>> {
         let period1 = utc_day_start_epoch_seconds(from)?;
         let splits = self.fetch_splits_since(symbol, period1).await?;
         Ok(splits.iter().map(dated_split_factor).collect())
@@ -119,7 +120,7 @@ impl PriceProvider for ReqwestYahooClient {
 /// [`MAX_SPLIT_TERM`] when read, so they fit.
 fn dated_split_factor(split: &YahooSplit) -> DatedSplitFactor {
     DatedSplitFactor {
-        date: split.date.clone(),
+        date: split.date,
         new: split.numerator as i64,
         old: split.denominator as i64,
     }
@@ -156,7 +157,7 @@ impl ReqwestYahooClient {
 /// for `denominator` old ones (20-for-1 is 20/1, a 1-for-10 reverse split 1/10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct YahooSplit {
-    date: String,
+    date: Date,
     numerator: i128,
     denominator: i128,
 }
@@ -262,11 +263,9 @@ fn parse_quote(body: &str) -> Result<Option<Quote>> {
     // Observation date (MKT-117): the regular-market timestamp shifted to the
     // exchange-local calendar date via gmtoffset. Validation/fallback is the
     // dispatcher's job (MKT-118); this forwards the raw date or `None`.
-    let date = match meta.regular_market_time {
-        Some(ts) => chrono::DateTime::from_timestamp(ts + meta.gmtoffset.unwrap_or(0), 0)
-            .map(|dt| dt.naive_utc().date().format("%Y-%m-%d").to_string()),
-        None => None,
-    };
+    let date = meta
+        .regular_market_time
+        .and_then(|ts| utc_day(ts + meta.gmtoffset.unwrap_or(0)));
     Ok(Some(Quote {
         price: (price * MICROS_PER_UNIT).round() as i64,
         date,
@@ -329,9 +328,7 @@ fn parse_daily_closes(body: &str) -> Result<Option<Vec<DatedClose>>> {
         }
         // MKT-125 — pence/cents/agorot quotes are divided by 100 to the major ISO unit.
         let price = normalize_minor_unit(raw_close, currency.as_deref());
-        let Some(date) = chrono::DateTime::from_timestamp(timestamp + gmtoffset, 0)
-            .map(|datetime| datetime.naive_utc().date().format("%Y-%m-%d").to_string())
-        else {
+        let Some(date) = utc_day(timestamp + gmtoffset) else {
             continue;
         };
         daily_closes.push(DatedClose {
@@ -369,12 +366,8 @@ fn parse_splits(body: &str) -> Result<Vec<YahooSplit>> {
                     .then_some(v as i128)
                     .ok_or_else(|| anyhow!("Yahoo split ratio out of range: {v}"))
             };
-            let date = chrono::DateTime::from_timestamp(event.date + gmtoffset, 0)
-                .ok_or_else(|| anyhow!("Yahoo split date out of range: {}", event.date))?
-                .naive_utc()
-                .date()
-                .format("%Y-%m-%d")
-                .to_string();
+            let date = utc_day(event.date + gmtoffset)
+                .ok_or_else(|| anyhow!("Yahoo split date out of range: {}", event.date))?;
             Ok(YahooSplit {
                 date,
                 numerator: whole(event.numerator)?,
@@ -382,7 +375,7 @@ fn parse_splits(body: &str) -> Result<Vec<YahooSplit>> {
             })
         })
         .collect::<Result<_>>()?;
-    splits.sort_by(|a, b| a.date.cmp(&b.date));
+    splits.sort_by_key(|split| split.date);
     Ok(splits)
 }
 
@@ -422,14 +415,18 @@ fn unadjust_for_later_splits(
         .collect()
 }
 
-/// Epoch seconds at 00:00:00 UTC on the given ISO `yyyy-mm-dd` date.
-fn utc_day_start_epoch_seconds(date: &str) -> Result<i64> {
-    let parsed = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
-        .with_context(|| format!("invalid ISO date: {date}"))?;
-    Ok(parsed
-        .and_time(chrono::NaiveTime::MIN)
-        .and_utc()
-        .timestamp())
+/// Epoch seconds at 00:00:00 UTC on the given date.
+fn utc_day_start_epoch_seconds(date: Date) -> Result<i64> {
+    let start = date
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+        .with_context(|| format!("no UTC start for the date: {date}"))?;
+    Ok(start.timestamp().as_second())
+}
+
+/// The UTC calendar day of an epoch second; `None` past the days a date can name.
+fn utc_day(epoch_seconds: i64) -> Option<Date> {
+    let instant = jiff::Timestamp::from_second(epoch_seconds).ok()?;
+    Some(jiff::tz::Offset::UTC.to_datetime(instant).date())
 }
 
 #[cfg(test)]

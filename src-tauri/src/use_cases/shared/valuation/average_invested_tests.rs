@@ -56,7 +56,7 @@ fn trade_for(kind: TransactionType, date: &str, worth: i64, total: i64) -> Trans
 fn at_price(price: i64) -> HashMap<String, PricedAsset> {
     let recorded = AssetPrice {
         asset_id: "ardent".to_string(),
-        date: "2000-01-01".to_string(),
+        date: iso_day("2000-01-01"),
         price,
         source: AssetPriceSource::Manual,
     };
@@ -197,7 +197,7 @@ fn prf_083b_only_units_that_leave_make_a_position_dust() {
     if let Some(ardent) = fallen.get_mut("ardent") {
         ardent.prices.push(AssetPrice {
             asset_id: "ardent".to_string(),
-            date: "2024-03-01".to_string(),
+            date: iso_day("2024-03-01"),
             price: cents(10),
             source: AssetPriceSource::Manual,
         });

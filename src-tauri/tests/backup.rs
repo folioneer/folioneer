@@ -484,7 +484,7 @@ async fn bak_s7_a_new_computer_gets_the_whole_portfolio() {
     let etf = ana.add_asset("World ETF").await;
     ana.services
         .asset_service
-        .record_asset_price(&etf, "2026-03-03", 42.5)
+        .record_asset_price(&etf, day("2026-03-03"), 42.5)
         .await
         .expect("price");
     ana.services
@@ -811,7 +811,7 @@ async fn bak_028_a_late_price_is_kept_for_the_assets_held() {
     let late = |asset: &str| {
         prices.upsert(AssetPrice::restore(
             asset.to_string(),
-            "2026-03-03".into(),
+            day("2026-03-03"),
             42_000_000,
             AssetPriceSource::Manual,
         ))
@@ -821,7 +821,7 @@ async fn bak_028_a_late_price_is_kept_for_the_assets_held() {
     assert!(matches!(
         marc.services
             .asset_service
-            .record_asset_price(&gone, "2026-03-03", 42.0)
+            .record_asset_price(&gone, day("2026-03-03"), 42.0)
             .await,
         Err(AssetError::AssetNotFound { .. })
     ));

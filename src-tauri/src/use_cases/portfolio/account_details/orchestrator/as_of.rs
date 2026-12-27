@@ -8,7 +8,7 @@ use super::{
 use crate::context::account::{Account, AccountError, TransactionType};
 use crate::core::cash::{is_cash_asset, system_cash_asset_id};
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::{from_chrono, iso_text, stored_date};
+use crate::shared::domain::iso_date::{from_chrono, stored_date};
 use crate::shared::domain::quantity::QUANTITY_UNIT;
 use crate::use_cases::shared::valuation::convert_at_rate;
 use jiff::civil::Date;
@@ -86,7 +86,6 @@ impl AccountDetailsUseCase {
             .compute_management_fees(&all_txs, &account, &rates, Some(as_of_date))
             .await?;
 
-        let as_of_text = iso_text(as_of_date);
         let mut details: Vec<HoldingDetail> = Vec::new();
         let mut closed_details: Vec<ClosedHoldingDetail> = Vec::new();
         let mut total_global_value: i64 = 0;
@@ -172,7 +171,7 @@ impl AccountDetailsUseCase {
                     tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "get_account_details_as_of: get_asset_prices failed");
                     AccountError::DatabaseError
                 })?;
-            let price_as_of = prices.iter().find(|p| p.date <= as_of_text);
+            let price_as_of = prices.iter().find(|p| p.date <= as_of_date);
 
             // FXR-030 — carry-forward price converted to account currency, i128
             // intermediates (ACD-024); same-currency resolves to 1.0. None when no
@@ -207,7 +206,7 @@ impl AccountDetailsUseCase {
                 };
                 (
                     Some(price.price),
-                    stored_date(&price.date),
+                    Some(price.date),
                     Some(price.source.clone()),
                     unrealized_pnl,
                     performance_pct,

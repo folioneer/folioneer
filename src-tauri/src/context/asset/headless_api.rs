@@ -10,7 +10,6 @@ use super::{
     AddedAsset, Asset, AssetError, AssetPrice, AssetServiceContract, ListedPrices, NamedAsset,
     PriceRead, ReportedSplit,
 };
-use crate::shared::domain::iso_date::iso_text;
 
 /// A price of an asset at a date, as typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,7 +102,7 @@ pub async fn record_price_named(
 ) -> Result<RecordedPrice, AssetError> {
     let (asset, date) = priced(assets, &typed, today).await?;
     let price = assets
-        .record_asset_price_in_micros(&asset.id, &date, typed.price)
+        .record_asset_price_in_micros(&asset.id, date, typed.price)
         .await?;
     Ok(RecordedPrice::of(price, asset))
 }
@@ -117,7 +116,7 @@ pub async fn record_price_named_by_agent(
 ) -> Result<RecordedPrice, AssetError> {
     let (asset, date) = priced(assets, &typed, today).await?;
     let price = assets
-        .record_asset_price_by_agent(&asset.id, &date, typed.price)
+        .record_asset_price_by_agent(&asset.id, date, typed.price)
         .await?;
     Ok(RecordedPrice::of(price, asset))
 }
@@ -132,7 +131,7 @@ pub async fn preview_price_named(
 ) -> Result<PricePreviewed, AssetError> {
     let (asset, date) = priced(assets, &typed, today).await?;
     let (price, replaced) = assets
-        .preview_price_by_agent(&asset.id, &date, typed.price)
+        .preview_price_by_agent(&asset.id, date, typed.price)
         .await?;
     Ok(PricePreviewed {
         price: RecordedPrice::of(price, asset.clone()),
@@ -167,8 +166,8 @@ async fn priced(
     assets: &dyn AssetServiceContract,
     typed: &PriceAt,
     today: Date,
-) -> Result<(Asset, String), AssetError> {
+) -> Result<(Asset, Date), AssetError> {
     let asset = assets.find_asset_by_name(&typed.asset).await?;
     let date = typed.date.unwrap_or(today);
-    Ok((asset, iso_text(date)))
+    Ok((asset, date))
 }

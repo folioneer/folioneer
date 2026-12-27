@@ -76,6 +76,7 @@ pub fn account_global_value(
 mod tests {
     use super::*;
     use crate::context::asset::AssetPriceSource;
+    use crate::shared::domain::iso_date::day;
 
     fn holding(asset_id: &str, quantity: i64) -> Holding {
         Holding::restore(
@@ -92,7 +93,7 @@ mod tests {
     fn price(asset_id: &str, date: &str, price_micros: i64) -> AssetPrice {
         AssetPrice::restore(
             asset_id.to_string(),
-            date.to_string(),
+            day(date),
             price_micros,
             AssetPriceSource::Manual,
         )

@@ -256,18 +256,18 @@ impl ShareExchangeUseCase {
             )),
         };
         let defaulted = request.value_received.is_none();
-        let date_text = iso_text(request.date.date());
+        let exchange_date = request.date.date();
         let mut value_received = match request.value_received {
             Some(value) => Some(value),
             None => self
                 .asset_service
-                .price_as_of(&received.id, &date_text)
+                .price_as_of(&received.id, exchange_date)
                 .await
                 .map_err(|e| {
                     tracing::error!(target: BACKEND, asset_id = %received.id, err = ?e, "share exchange: price_as_of failed");
                     AccountError::DatabaseError
                 })?
-                .filter(|price| price.date == date_text)
+                .filter(|price| price.date == exchange_date)
                 .map(|price| price.price),
         };
         // SHX-011 — without a value, its rate decides nothing: none is looked up, and the

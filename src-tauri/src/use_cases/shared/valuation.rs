@@ -70,7 +70,7 @@ impl PricedAsset {
         self.prices
             .iter()
             .rev()
-            .find(|p| parse_date(&p.date).is_some_and(|d| d <= date))
+            .find(|p| to_chrono(p.date) <= date)
             .map(|p| p.price)
     }
 }
@@ -131,7 +131,7 @@ pub(crate) async fn load_priced_assets(
                 tracing::error!(target: BACKEND, asset_id = %transaction.asset_id, err = ?e, "load_priced_assets: get_asset_prices failed");
                 AccountError::DatabaseError
             })?;
-        prices.sort_by(|a, b| a.date.cmp(&b.date));
+        prices.sort_by_key(|price| price.date);
         priced_assets.insert(
             transaction.asset_id.clone(),
             PricedAsset {

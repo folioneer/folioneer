@@ -1,6 +1,6 @@
 //! MKT-231 — which reported splits an account holding the asset has not recorded. Pure.
 
-use crate::shared::domain::iso_date::{from_chrono, to_chrono};
+use crate::shared::domain::iso_date::{from_chrono, iso_text, to_chrono};
 use chrono::NaiveDate;
 use serde::Serialize;
 use specta::Type;
@@ -40,7 +40,7 @@ pub(super) fn unrecorded_splits(
         .iter()
         .filter(|split| split.asset_id == asset_id)
         .filter_map(|split| {
-            let date = NaiveDate::parse_from_str(&split.date, "%Y-%m-%d").ok()?;
+            let date = to_chrono(split.date);
             let day_before = from_chrono(date.pred_opt()?);
             let recorded = transactions.iter().any(|transaction| {
                 transaction.asset_id == asset_id
@@ -52,7 +52,7 @@ pub(super) fn unrecorded_splits(
             });
             let held = Account::quantity_held_as_of(transactions, asset_id, day_before) > 0;
             (date <= today && held && !recorded).then(|| UnrecordedSplit {
-                date: split.date.clone(),
+                date: iso_text(split.date),
                 new: split.new,
                 old: split.old,
             })
@@ -74,12 +74,7 @@ mod tests {
     }
 
     fn reported(date: &str, new: i64, old: i64) -> ReportedSplit {
-        ReportedSplit {
-            asset_id: ASSET.to_string(),
-            date: date.to_string(),
-            new,
-            old,
-        }
+        ReportedSplit::restore(ASSET.to_string(), from_chrono(day(date)), new, old)
     }
 
     fn bought_on(date: &str) -> Transaction {

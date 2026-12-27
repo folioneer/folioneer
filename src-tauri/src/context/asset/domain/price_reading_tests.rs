@@ -2,20 +2,21 @@ use jiff::civil::date;
 
 use super::*;
 use crate::context::asset::AssetPriceSource;
+use crate::shared::domain::iso_date::day;
 
 fn price(on: &str) -> AssetPrice {
     AssetPrice::restore(
         "a1".to_string(),
-        on.to_string(),
+        day(on),
         1_000_000,
         AssetPriceSource::Manual,
     )
 }
 
-fn dates(page: &PricePage) -> Vec<&str> {
+fn dates(page: &PricePage) -> Vec<String> {
     page.prices
         .iter()
-        .map(|price| price.date.as_str())
+        .map(|price| price.date.to_string())
         .collect()
 }
 

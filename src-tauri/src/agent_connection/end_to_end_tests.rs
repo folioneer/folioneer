@@ -1613,7 +1613,7 @@ async fn agt_062_a_session_records_a_price() {
         .remove(0);
     bench
         .assets
-        .record_asset_price_in_micros(&asset.id, "2020-12-31", 700 * M)
+        .record_asset_price_in_micros(&asset.id, day("2020-12-31"), 700 * M)
         .await
         .expect("typed");
     for (date, price) in [("2019-12-31", 600), ("2020-12-31", 710)] {
@@ -1630,21 +1630,21 @@ async fn agt_062_a_session_records_a_price() {
         .get_asset_prices(&asset.id)
         .await
         .expect("prices");
-    let stored: Vec<(&str, i64, &AssetPriceSource)> = prices
+    let stored: Vec<(jiff::civil::Date, i64, &AssetPriceSource)> = prices
         .iter()
-        .map(|price| (price.date.as_str(), price.price, &price.source))
+        .map(|price| (price.date, price.price, &price.source))
         .collect();
     assert_eq!(
         stored,
         vec![
-            ("2020-12-31", 710 * M, &AssetPriceSource::Agent),
-            ("2019-12-31", 600 * M, &AssetPriceSource::Agent),
+            (day("2020-12-31"), 710 * M, &AssetPriceSource::Agent),
+            (day("2019-12-31"), 600 * M, &AssetPriceSource::Agent),
         ]
     );
     // The owner's next write wins in turn.
     bench
         .assets
-        .record_asset_price_in_micros(&asset.id, "2020-12-31", 705 * M)
+        .record_asset_price_in_micros(&asset.id, day("2020-12-31"), 705 * M)
         .await
         .expect("typed again");
     let latest = bench
@@ -4996,15 +4996,15 @@ async fn agt_071_an_agent_reads_the_reported_and_the_unrecorded_splits() {
         .assets
         .record_reported_splits(
             &asset.id,
-            "2019-01-01",
+            day("2019-01-01"),
             &[
                 crate::context::asset::DatedSplitFactor {
-                    date: "2022-07-18".into(),
+                    date: day("2022-07-18"),
                     new: 20,
                     old: 1,
                 },
                 crate::context::asset::DatedSplitFactor {
-                    date: "2024-03-04".into(),
+                    date: day("2024-03-04"),
                     new: 1,
                     old: 10,
                 },
@@ -5088,7 +5088,7 @@ async fn agt_071_a_session_reads_the_price_of_an_asset_at_a_date() {
         .remove(0);
     bench
         .assets
-        .record_asset_price_in_micros(&asset.id, "2019-12-31", 500 * M)
+        .record_asset_price_in_micros(&asset.id, day("2019-12-31"), 500 * M)
         .await
         .expect("typed by the owner");
     call(
@@ -5214,10 +5214,10 @@ async fn agt_075_an_agent_lists_an_assets_prices_over_a_period() {
                 .to_string()
         })
         .collect();
-    for (index, day) in days.iter().enumerate().rev() {
+    for (index, on) in days.iter().enumerate().rev() {
         bench
             .assets
-            .record_asset_price_in_micros(&asset.id, day, (index as i64 + 1) * M)
+            .record_asset_price_in_micros(&asset.id, day(on), (index as i64 + 1) * M)
             .await
             .expect("typed by the owner");
     }
@@ -5812,7 +5812,7 @@ async fn agt_071_the_edges_of_a_price_read() {
         .record_daily_closes(
             &asset.id,
             vec![DatedClose {
-                date: "2020-01-02".to_string(),
+                date: day("2020-01-02"),
                 price: 300 * M,
             }],
         )

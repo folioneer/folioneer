@@ -884,7 +884,7 @@ async fn holding_detail_unrealized_pnl_computed_same_currency() {
         .unwrap();
     // current_price = 110.00 → unrealized_pnl = (110 - 100) * 2 = 20.00
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -934,7 +934,7 @@ async fn holding_detail_unrealized_pnl_is_none_on_currency_mismatch() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -1039,7 +1039,7 @@ async fn market_value_present_for_priced_same_currency_holding() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -1090,7 +1090,7 @@ async fn held_crypto_priced_on(
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&asset.id, price_date, 100.0)
+        .record_asset_price(&asset.id, day(price_date), 100.0)
         .await
         .unwrap();
     asset.id
@@ -1200,15 +1200,15 @@ async fn mkt_231_a_holding_lists_its_unrecorded_splits_in_the_live_view_only() {
     asset_svc
         .record_reported_splits(
             &asset_id,
-            "2000-01-01",
+            day("2000-01-01"),
             &[
                 crate::context::asset::DatedSplitFactor {
-                    date: split_date.clone(),
+                    date: from_chrono(today),
                     new: 2,
                     old: 1,
                 },
                 crate::context::asset::DatedSplitFactor {
-                    date: "2099-01-01".into(),
+                    date: day("2099-01-01"),
                     new: 3,
                     old: 1,
                 },
@@ -1327,7 +1327,7 @@ async fn held_asset(
         .unwrap();
     if let Some(price) = price {
         asset_svc
-            .record_asset_price(&asset.id, "2026-01-01", price)
+            .record_asset_price(&asset.id, day("2026-01-01"), price)
             .await
             .unwrap();
     }
@@ -1477,7 +1477,7 @@ async fn fxr_034_market_value_is_the_cost_without_a_price_or_a_usable_rate() {
             .unwrap();
     }
     asset_svc
-        .record_asset_price(&foreign.id, "2026-01-01", 110.0)
+        .record_asset_price(&foreign.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -1627,7 +1627,7 @@ async fn live_view_carries_note_on_the_right_holding_with_computed_alarm() {
     .await;
     // current_price = 110.00 (asset currency) < threshold 120.00 → Below triggers.
     asset_svc
-        .record_asset_price(&noted_asset_id, "2026-01-16", 110.0)
+        .record_asset_price(&noted_asset_id, day("2026-01-16"), 110.0)
         .await
         .unwrap();
     let notes = holding_notes(&pool);
@@ -1702,7 +1702,7 @@ async fn live_view_alarm_not_triggered_when_price_on_armed_side() {
     .await;
     // current_price = 130.00 > threshold 120.00 → Below stays armed.
     asset_svc
-        .record_asset_price(&asset_id, "2026-01-16", 130.0)
+        .record_asset_price(&asset_id, day("2026-01-16"), 130.0)
         .await
         .unwrap();
     let notes = holding_notes(&pool);
@@ -1749,7 +1749,7 @@ async fn as_of_view_omits_notes() {
     )
     .await;
     asset_svc
-        .record_asset_price(&asset_id, "2026-01-16", 110.0)
+        .record_asset_price(&asset_id, day("2026-01-16"), 110.0)
         .await
         .unwrap();
     let notes = holding_notes(&pool);
@@ -2078,7 +2078,7 @@ async fn holding_detail_performance_pct_is_none_when_cost_basis_zero() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 50.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 50.0)
         .await
         .unwrap();
 
@@ -2129,7 +2129,7 @@ async fn holding_detail_performance_pct_computed_correctly() {
         .unwrap();
     // current_price = 110.00 → unrealized = 20.00 → perf = 20/200 = 10% = 10_000_000 micros
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -2180,7 +2180,7 @@ async fn holding_detail_unrealized_pnl_is_zero_when_price_equals_average() {
         .unwrap();
     // current_price == average_price → unrealized_pnl = 0
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 100.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 100.0)
         .await
         .unwrap();
 
@@ -2231,7 +2231,7 @@ async fn holding_detail_performance_pct_is_zero_when_unrealized_pnl_is_zero() {
         .unwrap();
     // current_price == average_price → unrealized_pnl = 0 → perf = 0%
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 100.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 100.0)
         .await
         .unwrap();
 
@@ -2299,7 +2299,7 @@ async fn total_unrealized_pnl_sums_qualifying_holdings() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&asset1.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset1.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -2334,7 +2334,7 @@ async fn total_unrealized_pnl_sums_qualifying_holdings() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&asset2.id, "2026-01-01", 100.0)
+        .record_asset_price(&asset2.id, day("2026-01-01"), 100.0)
         .await
         .unwrap();
 
@@ -2872,7 +2872,7 @@ async fn foreign_holding_with_rate_computes_converted_pnl_and_global_value() {
 
     // current_price = 110.00 USD
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -2980,7 +2980,7 @@ async fn fxr_034_foreign_holding_without_rate_has_no_pnl_and_counts_at_cost() {
         .unwrap();
 
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -3071,7 +3071,7 @@ async fn same_currency_holding_behaviour_unchanged_after_fxr_lift() {
 
     // current_price = 110.00 EUR → unrealized_pnl = (110 - 100) × 2 = 20.00 EUR
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -3191,7 +3191,7 @@ async fn as_of_reconstructs_holdings_excluding_later_openings() {
         .unwrap();
     // Price for Early: 120 on 2024-03-01 (carry-forward to the as-of date).
     asset_svc
-        .record_asset_price(&early, "2024-03-01", 120.0)
+        .record_asset_price(&early, day("2024-03-01"), 120.0)
         .await
         .unwrap();
 
@@ -3265,7 +3265,7 @@ async fn as_of_view_carries_market_value_but_no_fee_rate() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, "2024-03-01", 120.0)
+        .record_asset_price(&stock, day("2024-03-01"), 120.0)
         .await
         .unwrap();
     // Active schedule on the same asset — must NOT surface in the as-of view.
@@ -3404,7 +3404,7 @@ async fn as_of_foreign_holding_valued_with_fx_rate() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, "2024-03-01", 110.0)
+        .record_asset_price(&stock, day("2024-03-01"), 110.0)
         .await
         .unwrap();
 
@@ -3702,7 +3702,7 @@ async fn as_of_states_no_return_for_a_position_that_cost_nothing() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&gift, "2024-01-01", 50.0)
+        .record_asset_price(&gift, day("2024-01-01"), 50.0)
         .await
         .unwrap();
 
@@ -3996,7 +3996,7 @@ async fn fee_053_holding_detail_management_fees_sums_fee_value() {
 
     // FEE-051/054 — value the fee at a recorded carry-forward price (10.00) on its date.
     asset_svc
-        .record_asset_price(&asset.id, "2024-06-30", 10.0)
+        .record_asset_price(&asset.id, day("2024-06-30"), 10.0)
         .await
         .unwrap();
 
@@ -4086,7 +4086,7 @@ async fn fee_073_management_fees_converts_foreign_currency_via_fxr() {
         .unwrap();
     // FEE-051 — value the fee at the recorded carry-forward price (10.00 USD) on its date.
     asset_svc
-        .record_asset_price(&asset.id, "2024-06-30", 10.0)
+        .record_asset_price(&asset.id, day("2024-06-30"), 10.0)
         .await
         .unwrap();
 
@@ -4279,11 +4279,11 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
         .unwrap();
     // Value both deductions at the recorded carry-forward price (10.00) on their dates.
     asset_svc
-        .record_asset_price(&asset.id, "2024-06-30", 10.0)
+        .record_asset_price(&asset.id, day("2024-06-30"), 10.0)
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&asset.id, "2024-09-30", 10.0)
+        .record_asset_price(&asset.id, day("2024-09-30"), 10.0)
         .await
         .unwrap();
 
@@ -4421,11 +4421,15 @@ async fn period_performance_purchase_before_window_is_pure_price_return() {
     .await;
     // 100.00 carries forward into the 1y window start; 110.00 is today's value.
     asset_svc
-        .record_asset_price(&stock, &iso(today - chrono::Duration::days(400)), 100.0)
+        .record_asset_price(
+            &stock,
+            from_chrono(today - chrono::Duration::days(400)),
+            100.0,
+        )
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, &iso(today), 110.0)
+        .record_asset_price(&stock, from_chrono(today), 110.0)
         .await
         .unwrap();
 
@@ -4462,7 +4466,7 @@ async fn acd_057_a_window_opening_before_the_position_was_held_has_no_figure() {
     )
     .await;
     asset_svc
-        .record_asset_price(&stock, &iso(today), 1.0)
+        .record_asset_price(&stock, from_chrono(today), 1.0)
         .await
         .unwrap();
 
@@ -4503,11 +4507,15 @@ async fn period_performance_sell_inside_window_reduces_denominator() {
     )
     .await;
     asset_svc
-        .record_asset_price(&stock, &iso(today - chrono::Duration::days(400)), 100.0)
+        .record_asset_price(
+            &stock,
+            from_chrono(today - chrono::Duration::days(400)),
+            100.0,
+        )
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, &iso(today), 110.0)
+        .record_asset_price(&stock, from_chrono(today), 110.0)
         .await
         .unwrap();
     // Sell 1 unit @ 110.00 on the first flow day → full-weight −110.00 flow.
@@ -4566,11 +4574,15 @@ async fn period_performance_dividend_adds_to_gain() {
     .await;
     // Flat price across the window → the dividend is the only gain.
     asset_svc
-        .record_asset_price(&stock, &iso(today - chrono::Duration::days(400)), 100.0)
+        .record_asset_price(
+            &stock,
+            from_chrono(today - chrono::Duration::days(400)),
+            100.0,
+        )
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, &iso(today), 100.0)
+        .record_asset_price(&stock, from_chrono(today), 100.0)
         .await
         .unwrap();
     account_svc
@@ -4621,7 +4633,7 @@ async fn period_performance_none_when_no_price_at_window_start() {
     .await;
     // The only recorded price is today's — nothing carries into the window start.
     asset_svc
-        .record_asset_price(&stock, &iso(today), 110.0)
+        .record_asset_price(&stock, from_chrono(today), 110.0)
         .await
         .unwrap();
 
@@ -4658,11 +4670,15 @@ async fn period_performance_none_when_no_fx_rate_at_window_start() {
     )
     .await;
     asset_svc
-        .record_asset_price(&stock, &iso(today - chrono::Duration::days(400)), 100.0)
+        .record_asset_price(
+            &stock,
+            from_chrono(today - chrono::Duration::days(400)),
+            100.0,
+        )
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&stock, &iso(today), 110.0)
+        .record_asset_price(&stock, from_chrono(today), 110.0)
         .await
         .unwrap();
 
@@ -4738,7 +4754,7 @@ async fn period_performance_ytd_baseline_is_prior_december_31() {
     asset_svc
         .record_asset_price(
             &stock,
-            &iso(NaiveDate::from_ymd_opt(prior_year, 12, 31).expect("valid date")),
+            from_chrono(NaiveDate::from_ymd_opt(prior_year, 12, 31).expect("valid date")),
             100.0,
         )
         .await
@@ -4746,7 +4762,7 @@ async fn period_performance_ytd_baseline_is_prior_december_31() {
     asset_svc
         .record_asset_price(
             &stock,
-            &iso(NaiveDate::from_ymd_opt(today.year(), 1, 1).expect("valid date")),
+            from_chrono(NaiveDate::from_ymd_opt(today.year(), 1, 1).expect("valid date")),
             105.0,
         )
         .await
@@ -4782,7 +4798,7 @@ async fn period_performance_as_of_view_is_all_none() {
     )
     .await;
     asset_svc
-        .record_asset_price(&stock, "2024-05-01", 110.0)
+        .record_asset_price(&stock, day("2024-05-01"), 110.0)
         .await
         .unwrap();
 

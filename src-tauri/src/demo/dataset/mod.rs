@@ -241,10 +241,9 @@ impl<'a> Book<'a> {
     }
 
     async fn price(&self, asset: &DemoAsset, date: NaiveDate, price: f64) -> anyhow::Result<()> {
-        let text = date.format("%Y-%m-%d").to_string();
         self.services
             .asset_service
-            .record_asset_price(&self.id_of(asset)?, &text, price)
+            .record_asset_price(&self.id_of(asset)?, from_chrono(date), price)
             .await
             .map_err(|e| anyhow::anyhow!("demo price {} {date}: {e:?}", asset.reference))
     }

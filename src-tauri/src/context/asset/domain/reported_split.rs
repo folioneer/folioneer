@@ -1,3 +1,4 @@
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -7,8 +8,9 @@ use specta::Type;
 pub struct ReportedSplit {
     /// ID of the asset the provider reports the split for.
     pub asset_id: String,
-    /// The split's date as the provider reports it, ISO `yyyy-mm-dd`.
-    pub date: String,
+    /// The split's date as the provider reports it.
+    #[specta(type = String)]
+    pub date: Date,
     /// New shares of the split factor, new : old (SPL-010).
     pub new: i64,
     /// Old shares of the split factor (SPL-010).
@@ -17,7 +19,7 @@ pub struct ReportedSplit {
 
 impl ReportedSplit {
     /// Restores a reported split from storage without validation (B1 — restore factory).
-    pub fn restore(asset_id: String, date: String, new: i64, old: i64) -> Self {
+    pub fn restore(asset_id: String, date: Date, new: i64, old: i64) -> Self {
         Self {
             asset_id,
             date,
@@ -30,7 +32,7 @@ impl ReportedSplit {
     pub fn of_asset(asset_id: &str, factor: &DatedSplitFactor) -> Self {
         Self {
             asset_id: asset_id.to_string(),
-            date: factor.date.clone(),
+            date: factor.date,
             new: factor.new,
             old: factor.old,
         }
@@ -41,8 +43,8 @@ impl ReportedSplit {
 /// provider names no asset, its caller does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DatedSplitFactor {
-    /// ISO `yyyy-mm-dd`, on the exchange's calendar.
-    pub date: String,
+    /// The split's date, on the exchange's calendar.
+    pub date: Date,
     /// New shares of the split factor (SPL-010); positive.
     pub new: i64,
     /// Old shares of the split factor (SPL-010); positive.

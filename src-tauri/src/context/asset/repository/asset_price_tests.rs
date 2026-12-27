@@ -1,4 +1,5 @@
 use super::*;
+use crate::shared::domain::iso_date::day;
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn setup_pool() -> Pool<Sqlite> {
@@ -56,7 +57,7 @@ async fn adr_012_the_latest_price_wins_whatever_the_source() {
         seed_asset(&pool, "asset-1").await;
         let repo = SqliteAssetPriceRepository::new(pool);
         let price = |micros, source| {
-            AssetPrice::restore("asset-1".into(), "2026-01-01".into(), micros, source)
+            AssetPrice::restore("asset-1".into(), day("2026-01-01"), micros, source)
         };
         repo.upsert(price(100_000_000, first.clone()))
             .await
@@ -88,7 +89,7 @@ async fn upsert_and_get_latest_roundtrip_source_yahoo() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         100_000_000,
         AssetPriceSource::YahooFinance,
     ))
@@ -109,7 +110,7 @@ async fn upsert_and_get_by_date_roundtrip_source_manual() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         50_000_000,
         AssetPriceSource::Manual,
     ))
@@ -117,7 +118,7 @@ async fn upsert_and_get_by_date_roundtrip_source_manual() {
     .unwrap();
 
     let price = repo
-        .get_by_asset_and_date("asset-1", "2026-01-01")
+        .get_by_asset_and_date("asset-1", day("2026-01-01"))
         .await
         .unwrap()
         .unwrap();
@@ -134,7 +135,7 @@ async fn get_all_for_asset_includes_source_field() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         100_000_000,
         AssetPriceSource::Manual,
     ))
@@ -142,7 +143,7 @@ async fn get_all_for_asset_includes_source_field() {
     .unwrap();
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-02".into(),
+        day("2026-01-02"),
         110_000_000,
         AssetPriceSource::YahooFinance,
     ))
@@ -166,7 +167,7 @@ async fn replace_atomic_preserves_source_on_new_row() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         100_000_000,
         AssetPriceSource::YahooFinance,
     ))
@@ -175,17 +176,17 @@ async fn replace_atomic_preserves_source_on_new_row() {
 
     let new_price = AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-02".into(),
+        day("2026-01-02"),
         110_000_000,
         AssetPriceSource::Manual,
     );
-    repo.replace_atomic("asset-1", "2026-01-01", new_price)
+    repo.replace_atomic("asset-1", day("2026-01-01"), new_price)
         .await
         .unwrap();
 
     let price = repo.get_latest("asset-1").await.unwrap().unwrap();
     assert_eq!(price.source, AssetPriceSource::Manual);
-    assert_eq!(price.date, "2026-01-02");
+    assert_eq!(price.date, day("2026-01-02"));
 }
 
 // -------------------------------------------------------------------------
@@ -199,7 +200,7 @@ async fn get_all_for_asset_returns_rows_date_descending() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         100_000_000,
         AssetPriceSource::Manual,
     ))
@@ -207,7 +208,7 @@ async fn get_all_for_asset_returns_rows_date_descending() {
     .unwrap();
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-03".into(),
+        day("2026-01-03"),
         130_000_000,
         AssetPriceSource::Manual,
     ))
@@ -215,7 +216,7 @@ async fn get_all_for_asset_returns_rows_date_descending() {
     .unwrap();
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-02".into(),
+        day("2026-01-02"),
         120_000_000,
         AssetPriceSource::Manual,
     ))
@@ -224,9 +225,9 @@ async fn get_all_for_asset_returns_rows_date_descending() {
 
     let prices = repo.get_all_for_asset("asset-1").await.unwrap();
     assert_eq!(prices.len(), 3);
-    assert_eq!(prices[0].date, "2026-01-03");
-    assert_eq!(prices[1].date, "2026-01-02");
-    assert_eq!(prices[2].date, "2026-01-01");
+    assert_eq!(prices[0].date, day("2026-01-03"));
+    assert_eq!(prices[1].date, day("2026-01-02"));
+    assert_eq!(prices[2].date, day("2026-01-01"));
 }
 
 // get_all_for_asset — returns empty list when no prices exist for the asset (MKT-072)
@@ -250,7 +251,7 @@ async fn get_all_for_asset_scoped_to_requested_asset() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         100_000_000,
         AssetPriceSource::Manual,
     ))
@@ -258,7 +259,7 @@ async fn get_all_for_asset_scoped_to_requested_asset() {
     .unwrap();
     repo.upsert(AssetPrice::restore(
         "asset-2".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         200_000_000,
         AssetPriceSource::Manual,
     ))
@@ -279,7 +280,7 @@ async fn get_by_asset_and_date_returns_record_when_present() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         100_000_000,
         AssetPriceSource::Manual,
     ))
@@ -287,13 +288,13 @@ async fn get_by_asset_and_date_returns_record_when_present() {
     .unwrap();
 
     let result = repo
-        .get_by_asset_and_date("asset-1", "2026-01-01")
+        .get_by_asset_and_date("asset-1", day("2026-01-01"))
         .await
         .unwrap();
     assert!(result.is_some());
     let price = result.unwrap();
     assert_eq!(price.asset_id, "asset-1");
-    assert_eq!(price.date, "2026-01-01");
+    assert_eq!(price.date, day("2026-01-01"));
     assert_eq!(price.price, 100_000_000);
 }
 
@@ -305,7 +306,7 @@ async fn get_by_asset_and_date_returns_none_when_absent() {
     let repo = SqliteAssetPriceRepository::new(pool);
 
     let result = repo
-        .get_by_asset_and_date("asset-1", "2026-01-01")
+        .get_by_asset_and_date("asset-1", day("2026-01-01"))
         .await
         .unwrap();
     assert!(result.is_none());
@@ -320,7 +321,7 @@ async fn delete_removes_the_record() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         100_000_000,
         AssetPriceSource::Manual,
     ))
@@ -328,18 +329,18 @@ async fn delete_removes_the_record() {
     .unwrap();
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-02".into(),
+        day("2026-01-02"),
         110_000_000,
         AssetPriceSource::Manual,
     ))
     .await
     .unwrap();
 
-    repo.delete("asset-1", "2026-01-01").await.unwrap();
+    repo.delete("asset-1", day("2026-01-01")).await.unwrap();
 
     let prices = repo.get_all_for_asset("asset-1").await.unwrap();
     assert_eq!(prices.len(), 1);
-    assert_eq!(prices[0].date, "2026-01-02");
+    assert_eq!(prices[0].date, day("2026-01-02"));
 }
 
 // delete — is a no-op (does not error) when the record does not exist
@@ -351,7 +352,7 @@ async fn delete_is_noop_when_record_absent() {
     let repo = SqliteAssetPriceRepository::new(pool);
 
     // Should not error even though no record exists
-    let result = repo.delete("asset-1", "2026-01-01").await;
+    let result = repo.delete("asset-1", day("2026-01-01")).await;
     assert!(result.is_ok());
 }
 
@@ -364,7 +365,7 @@ async fn replace_atomic_moves_price_to_new_date() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         100_000_000,
         AssetPriceSource::Manual,
     ))
@@ -373,17 +374,17 @@ async fn replace_atomic_moves_price_to_new_date() {
 
     let new_price = AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-02".into(),
+        day("2026-01-02"),
         110_000_000,
         AssetPriceSource::Manual,
     );
-    repo.replace_atomic("asset-1", "2026-01-01", new_price)
+    repo.replace_atomic("asset-1", day("2026-01-01"), new_price)
         .await
         .unwrap();
 
     let prices = repo.get_all_for_asset("asset-1").await.unwrap();
     assert_eq!(prices.len(), 1, "old date must be gone");
-    assert_eq!(prices[0].date, "2026-01-02");
+    assert_eq!(prices[0].date, day("2026-01-02"));
     assert_eq!(prices[0].price, 110_000_000);
 }
 
@@ -396,7 +397,7 @@ async fn replace_atomic_overwrites_existing_record_at_new_date() {
 
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-01".into(),
+        day("2026-01-01"),
         100_000_000,
         AssetPriceSource::Manual,
     ))
@@ -404,7 +405,7 @@ async fn replace_atomic_overwrites_existing_record_at_new_date() {
     .unwrap();
     repo.upsert(AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-02".into(),
+        day("2026-01-02"),
         105_000_000,
         AssetPriceSource::Manual,
     ))
@@ -414,18 +415,112 @@ async fn replace_atomic_overwrites_existing_record_at_new_date() {
     // Move 2026-01-01 to 2026-01-02 — must overwrite 105_000_000
     let new_price = AssetPrice::restore(
         "asset-1".into(),
-        "2026-01-02".into(),
+        day("2026-01-02"),
         200_000_000,
         AssetPriceSource::Manual,
     );
-    repo.replace_atomic("asset-1", "2026-01-01", new_price)
+    repo.replace_atomic("asset-1", day("2026-01-01"), new_price)
         .await
         .unwrap();
 
     let prices = repo.get_all_for_asset("asset-1").await.unwrap();
     assert_eq!(prices.len(), 1);
-    assert_eq!(prices[0].date, "2026-01-02");
+    assert_eq!(prices[0].date, day("2026-01-02"));
     assert_eq!(prices[0].price, 200_000_000);
+}
+
+/// A price row as an older version stored it: its date kept as typed.
+async fn seed_price_stored_as_typed(pool: &Pool<Sqlite>, date: &str, price: i64) {
+    sqlx::query("INSERT INTO asset_prices (asset_id, date, price, source) VALUES ('asset-1', ?, ?, 'Agent')")
+        .bind(date)
+        .bind(price)
+        .execute(pool)
+        .await
+        .expect("seed price");
+}
+
+// ADR-028, MKT-083, MKT-090 — a price an older version stored under `2026-4-6` is read as
+// the day it names, and that day finds it, replaces it and deletes it.
+#[tokio::test]
+async fn adr_028_a_price_stored_as_typed_is_found_replaced_and_deleted_by_its_day() {
+    let pool = setup_pool().await;
+    seed_asset(&pool, "asset-1").await;
+    seed_price_stored_as_typed(&pool, "2026-4-6", 100_000_000).await;
+    seed_price_stored_as_typed(&pool, "2026-4-7", 300_000_000).await;
+    let repo = SqliteAssetPriceRepository::new(pool);
+    let days = |prices: Vec<AssetPrice>| -> Vec<(Date, i64)> {
+        let mut days: Vec<_> = prices
+            .iter()
+            .map(|price| (price.date, price.price))
+            .collect();
+        days.sort();
+        days
+    };
+
+    let found = repo
+        .get_by_asset_and_date("asset-1", day("2026-04-06"))
+        .await
+        .unwrap()
+        .expect("the row of that day");
+    assert_eq!((found.date, found.price), (day("2026-04-06"), 100_000_000));
+
+    let moved = AssetPrice::restore(
+        "asset-1".into(),
+        day("2026-04-08"),
+        200_000_000,
+        AssetPriceSource::Manual,
+    );
+    repo.replace_atomic("asset-1", day("2026-04-06"), moved)
+        .await
+        .unwrap();
+    let after_the_move = repo.get_all_for_asset("asset-1").await.unwrap();
+    assert_eq!(
+        days(after_the_move),
+        vec![
+            (day("2026-04-07"), 300_000_000),
+            (day("2026-04-08"), 200_000_000)
+        ]
+    );
+
+    repo.delete("asset-1", day("2026-04-07")).await.unwrap();
+    let after_the_deletion = repo.get_all_for_asset("asset-1").await.unwrap();
+    assert_eq!(
+        days(after_the_deletion),
+        vec![(day("2026-04-08"), 200_000_000)]
+    );
+}
+
+// ADR-028 — where a day has both rows, the one written `YYYY-MM-DD` is the day's first.
+#[tokio::test]
+async fn adr_028_the_row_written_in_full_is_found_before_the_one_stored_as_typed() {
+    let pool = setup_pool().await;
+    seed_asset(&pool, "asset-1").await;
+    seed_price_stored_as_typed(&pool, "2026-4-6", 100_000_000).await;
+    seed_price_stored_as_typed(&pool, "2026-04-06", 200_000_000).await;
+    let repo = SqliteAssetPriceRepository::new(pool);
+    let price_of_the_day = || async {
+        let found = repo.get_by_asset_and_date("asset-1", day("2026-04-06"));
+        found.await.unwrap().map(|price| price.price)
+    };
+
+    assert_eq!(price_of_the_day().await, Some(200_000_000));
+    repo.delete("asset-1", day("2026-04-06")).await.unwrap();
+    assert_eq!(price_of_the_day().await, Some(100_000_000));
+    repo.delete("asset-1", day("2026-04-06")).await.unwrap();
+    assert_eq!(price_of_the_day().await, None);
+}
+
+// ADR-028 — a stored date that names no day fails the read: it is never passed on as text.
+#[tokio::test]
+async fn adr_028_a_stored_date_that_names_no_day_fails_the_read() {
+    let pool = setup_pool().await;
+    seed_asset(&pool, "asset-1").await;
+    seed_price_stored_as_typed(&pool, "sometime", 100_000_000).await;
+    let repo = SqliteAssetPriceRepository::new(pool);
+
+    let error = repo.get_all_for_asset("asset-1").await.unwrap_err();
+    assert!(error.to_string().contains("unreadable date"), "{error}");
+    assert!(repo.get_latest("asset-1").await.is_err());
 }
 
 async fn make_pool() -> Pool<Sqlite> {
@@ -443,7 +538,7 @@ async fn make_pool() -> Pool<Sqlite> {
 
 fn factor(date: &str, new: i64, old: i64) -> DatedSplitFactor {
     DatedSplitFactor {
-        date: date.into(),
+        date: day(date),
         new,
         old,
     }
@@ -459,34 +554,34 @@ async fn mkt_230_a_reading_replaces_the_reported_splits_of_its_range() {
 
     let first = [factor("2019-06-03", 3, 1), factor("2022-07-18", 20, 1)];
     assert!(repo
-        .record_reported_splits("asset-1", "2019-01-01", &first)
+        .record_reported_splits("asset-1", day("2019-01-01"), &first)
         .await
         .unwrap());
     assert!(!repo
-        .record_reported_splits("asset-1", "2019-01-01", &first)
+        .record_reported_splits("asset-1", day("2019-01-01"), &first)
         .await
         .unwrap());
     let changed = [factor("2022-07-18", 10, 1), factor("2024-03-04", 1, 10)];
     assert!(repo
-        .record_reported_splits("asset-1", "2022-01-01", &changed)
+        .record_reported_splits("asset-1", day("2022-01-01"), &changed)
         .await
         .unwrap());
 
     let kept = repo.get_reported_splits("asset-1").await.unwrap();
-    let kept: Vec<(&str, i64, i64)> = kept
+    let kept: Vec<(Date, i64, i64)> = kept
         .iter()
-        .map(|split| (split.date.as_str(), split.new, split.old))
+        .map(|split| (split.date, split.new, split.old))
         .collect();
     assert_eq!(
         kept,
         vec![
-            ("2019-06-03", 3, 1),
-            ("2022-07-18", 10, 1),
-            ("2024-03-04", 1, 10)
+            (day("2019-06-03"), 3, 1),
+            (day("2022-07-18"), 10, 1),
+            (day("2024-03-04"), 1, 10)
         ]
     );
     assert!(repo
-        .record_reported_splits("asset-1", "2023-01-01", &[])
+        .record_reported_splits("asset-1", day("2023-01-01"), &[])
         .await
         .unwrap());
     let dates: Vec<String> = repo
@@ -494,7 +589,7 @@ async fn mkt_230_a_reading_replaces_the_reported_splits_of_its_range() {
         .await
         .unwrap()
         .into_iter()
-        .map(|split| split.date)
+        .map(|split| split.date.to_string())
         .collect();
     assert_eq!(dates, vec!["2019-06-03", "2022-07-18"]);
 }
@@ -508,7 +603,7 @@ async fn mkt_230_two_splits_on_one_date_are_one_record_the_last_winning() {
 
     repo.record_reported_splits(
         "asset-1",
-        "2019-01-01",
+        day("2019-01-01"),
         &[factor("2022-07-18", 10, 1), factor("2022-07-18", 20, 1)],
     )
     .await

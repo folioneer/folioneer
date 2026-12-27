@@ -142,7 +142,7 @@ async fn aggregates_cash_and_priced_holdings_per_account() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&bond.id, "2026-01-01", 110.0)
+        .record_asset_price(&bond.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -210,7 +210,7 @@ async fn fxr_034_foreign_currency_holding_without_rate_contributes_its_cost() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 60.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 60.0)
         .await
         .unwrap();
 
@@ -346,7 +346,7 @@ async fn mkt_206_each_account_and_the_portfolio_total_count_outdated_prices() {
             .await
             .unwrap();
         asset_svc
-            .record_asset_price(&asset.id, price_date, 100.0)
+            .record_asset_price(&asset.id, day(price_date), 100.0)
             .await
             .unwrap();
     }
@@ -460,7 +460,7 @@ async fn foreign_holding_with_rate_included_in_total_global_value() {
 
     // current_price = 110.00 USD
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -525,7 +525,7 @@ async fn same_currency_holding_unchanged_in_summary() {
         .unwrap();
 
     asset_svc
-        .record_asset_price(&bond.id, "2026-01-01", 110.0)
+        .record_asset_price(&bond.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -596,7 +596,7 @@ async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_global_val
         .unwrap();
 
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 110.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 110.0)
         .await
         .unwrap();
 
@@ -651,7 +651,7 @@ async fn closed_holdings_excluded() {
         .await
         .unwrap();
     asset_svc
-        .record_asset_price(&asset.id, "2026-01-01", 200.0)
+        .record_asset_price(&asset.id, day("2026-01-01"), 200.0)
         .await
         .unwrap();
 
@@ -719,7 +719,7 @@ async fn priced_same_currency_holding_has_correct_total_unrealized_pnl() {
         .unwrap();
     // current_price = 120 EUR
     asset_svc
-        .record_asset_price(&stock.id, "2026-01-01", 120.0)
+        .record_asset_price(&stock.id, day("2026-01-01"), 120.0)
         .await
         .unwrap();
 

@@ -1,3 +1,4 @@
+use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 
@@ -168,7 +169,8 @@ pub enum AssetError {
         /// Asset whose price was being addressed.
         asset_id: String,
         /// Date the caller asked to update or delete.
-        date: String,
+        #[specta(type = String)]
+        date: Date,
     },
 
     // --- Infrastructure translation ---
@@ -183,6 +185,7 @@ pub enum AssetError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
     use serde_json::{json, to_value};
 
     /// Verifies the `#[serde(tag = "code")]` contract: every variant emits a
@@ -300,7 +303,7 @@ mod tests {
         assert_eq!(
             to_value(AssetError::PriceNotFound {
                 asset_id: "asset-1".into(),
-                date: "2026-01-01".into()
+                date: day("2026-01-01")
             })
             .unwrap(),
             json!({ "code": "PriceNotFound", "asset_id": "asset-1", "date": "2026-01-01" })

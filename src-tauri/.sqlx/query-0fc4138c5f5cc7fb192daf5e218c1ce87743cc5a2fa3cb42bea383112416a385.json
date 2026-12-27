@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT date FROM asset_prices WHERE asset_id = ? AND (date = ? OR length(date) < 10)\n         ORDER BY length(date) DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "date",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "asset_prices",
+            "name": "date"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0fc4138c5f5cc7fb192daf5e218c1ce87743cc5a2fa3cb42bea383112416a385"
+}

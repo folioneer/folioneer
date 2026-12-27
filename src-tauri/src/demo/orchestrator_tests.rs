@@ -402,7 +402,7 @@ async fn dem_031_a_launch_fetch_goes_on_for_the_users_portfolio() {
     let user = DemoServices::over(Arc::clone(&db));
     let mut provider = MockPriceProvider::new();
     provider.expect_fetch_price().returning(|_| {
-        let date = Some("2026-12-23".to_string());
+        let date = Some(crate::shared::domain::iso_date::day("2026-12-23"));
         Ok(Some(Quote {
             price: 1_000_000,
             date,

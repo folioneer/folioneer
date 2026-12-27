@@ -16,8 +16,8 @@ impl PriceProvider for NoDataProvider {
     async fn fetch_daily_closes(
         &self,
         _symbol: &str,
-        _from: &str,
-        _to: &str,
+        _from: jiff::civil::Date,
+        _to: jiff::civil::Date,
     ) -> anyhow::Result<Option<Vec<DatedClose>>> {
         Ok(None)
     }

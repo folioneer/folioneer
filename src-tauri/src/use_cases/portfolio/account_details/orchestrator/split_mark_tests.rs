@@ -80,15 +80,15 @@ async fn fixture() -> Fixture {
     assets
         .record_reported_splits(
             &asset_id,
-            "2000-01-01",
+            day("2000-01-01"),
             &[
                 DatedSplitFactor {
-                    date: SPLIT_DAY.into(),
+                    date: day(SPLIT_DAY),
                     new: 11,
                     old: 10,
                 },
                 DatedSplitFactor {
-                    date: OTHER_DAY.into(),
+                    date: day(OTHER_DAY),
                     new: 2,
                     old: 1,
                 },
@@ -324,9 +324,9 @@ async fn read_again(f: &Fixture, date: &str, new: i64, old: i64) {
     )
     .record_reported_splits(
         &f.asset_id,
-        "2000-01-01",
+        day("2000-01-01"),
         &[DatedSplitFactor {
-            date: date.into(),
+            date: day(date),
             new,
             old,
         }],

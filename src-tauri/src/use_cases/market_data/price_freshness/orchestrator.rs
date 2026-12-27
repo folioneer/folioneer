@@ -11,6 +11,7 @@ use super::error::PriceFreshnessError;
 use crate::context::account::AccountService;
 use crate::context::asset::AssetServiceContract;
 use crate::core::logger::BACKEND;
+use crate::shared::domain::iso_date::iso_text;
 use crate::use_cases::market_data::shared::price_fetch_log::PriceFetchLogRepository;
 
 /// The two figures behind the header's price item (MKT-202).
@@ -84,7 +85,7 @@ impl PriceFreshnessUseCase {
                 PriceFreshnessError::DatabaseError
             })?;
             // ISO dates order as text, and no date orders before any.
-            newest = newest.max(latest.map(|price| price.date));
+            newest = newest.max(latest.map(|price| iso_text(price.date)));
         }
         Ok(newest)
     }

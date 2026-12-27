@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::context::asset::domain::{date_to_read, price_page, PricePage};
-use crate::shared::domain::iso_date::iso_text;
 use std::collections::HashSet;
 
 /// The price of an asset at a date, as read (AGT-071).
@@ -40,7 +39,7 @@ impl AssetService {
     pub async fn record_asset_price(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_f64: f64,
     ) -> StdResult<(), AssetError> {
         // MKT-043 + AST-006 — reject unknown or archived asset
@@ -61,7 +60,7 @@ impl AssetService {
     pub async fn record_asset_price_in_micros(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
     ) -> StdResult<AssetPrice, AssetError> {
         ensure_asset_writable_for_price(&*self.asset_repo, asset_id).await?;
@@ -74,7 +73,7 @@ impl AssetService {
     pub async fn record_asset_price_by_agent(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
     ) -> StdResult<AssetPrice, AssetError> {
         ensure_asset_writable_for_price(&*self.asset_repo, asset_id).await?;
@@ -88,13 +87,13 @@ impl AssetService {
     pub async fn preview_price_by_agent(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
     ) -> StdResult<(AssetPrice, Option<AssetPrice>), AssetError> {
         ensure_asset_writable_for_price(&*self.asset_repo, asset_id).await?;
         let price = AssetPrice::new(
             asset_id.to_string(),
-            date.to_string(),
+            date,
             price_micros,
             AssetPriceSource::Agent,
         )?;
@@ -111,11 +110,11 @@ impl AssetService {
     async fn write_price(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
         price_micros: i64,
         source: AssetPriceSource,
     ) -> StdResult<AssetPrice, AssetError> {
-        let price = AssetPrice::new(asset_id.to_string(), date.to_string(), price_micros, source)?;
+        let price = AssetPrice::new(asset_id.to_string(), date, price_micros, source)?;
         self.price_repo.upsert(price.clone()).await.map_err(|e| {
             tracing::error!(target: BACKEND, asset_id = %asset_id, date = %date, source = %price.source, err = ?e, "asset price: upsert failure");
             AssetError::DatabaseError
@@ -153,13 +152,13 @@ impl AssetService {
     pub async fn price_as_of(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<Option<AssetPrice>, AssetError> {
         Ok(self
             .get_asset_prices(asset_id)
             .await?
             .into_iter()
-            .filter(|price| price.date.as_str() <= date)
+            .filter(|price| price.date <= date)
             .max_by(|a, b| a.date.cmp(&b.date)))
     }
 
@@ -173,7 +172,7 @@ impl AssetService {
     ) -> StdResult<PriceRead, AssetError> {
         let date = date_to_read(date, today)?;
         let asset = self.find_asset_by_name(asset).await?;
-        let price = self.price_as_of(&asset.id, &iso_text(date)).await?;
+        let price = self.price_as_of(&asset.id, date).await?;
         Ok(PriceRead { asset, date, price })
     }
 
@@ -195,13 +194,13 @@ impl AssetService {
     }
 
     /// Updates the date and/or price of an existing price record (MKT-083/084).
-    /// Same-date: in-place upsert. Different-date: atomic delete-old + upsert-new (MKT-084).
+    /// The original day's record goes and the new one is written, atomically (MKT-084).
     /// Publishes AssetPriceUpdated on success (MKT-085).
     pub async fn update_asset_price(
         &self,
         asset_id: &str,
-        original_date: &str,
-        new_date: &str,
+        original_date: Date,
+        new_date: Date,
         price_f64: f64,
     ) -> StdResult<(), AssetError> {
         // Input validation runs before the DB existence check (fail-fast on bad inputs, MKT-082).
@@ -210,10 +209,10 @@ impl AssetService {
             return Err(AssetError::NonFinite);
         }
         let price_micros = Self::f64_to_micros(price_f64);
-        // MKT-082 — validate via domain factory (NotPositive, DateInFuture, InvalidDateFormat); MKT-101 — user-driven write stamps source = Manual
+        // MKT-082 — validate via domain factory (NotPositive, DateInFuture); MKT-101 — user-driven write stamps source = Manual
         let new_price = AssetPrice::new(
             asset_id.to_string(),
-            new_date.to_string(),
+            new_date,
             price_micros,
             AssetPriceSource::Manual,
         )?;
@@ -221,21 +220,16 @@ impl AssetService {
         ensure_asset_writable_for_price(&*self.asset_repo, asset_id).await?;
         // MKT-083 — reject if original record absent
         ensure_price_exists_for(&*self.price_repo, asset_id, original_date).await?;
-        if original_date == new_date {
-            // Same date: in-place upsert is atomic by primary key; replace_atomic not needed.
-            self.price_repo.upsert(new_price).await.map_err(|e| {
-                tracing::error!(target: BACKEND, asset_id = %asset_id, date = %new_date, err = ?e, "update_asset_price: upsert failure");
+        // The day's stored row goes and the new one is written, the date changed or not:
+        // written in place, a day whose only row an older version stored under its date as
+        // typed (`2026-4-6`) would get a second one.
+        self.price_repo
+            .replace_atomic(asset_id, original_date, new_price)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, asset_id = %asset_id, from = %original_date, to = %new_date, err = ?e, "update_asset_price: replace_atomic failure");
                 AssetError::DatabaseError
             })?;
-        } else {
-            self.price_repo
-                .replace_atomic(asset_id, original_date, new_price)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, asset_id = %asset_id, from = %original_date, to = %new_date, err = ?e, "update_asset_price: replace_atomic failure");
-                    AssetError::DatabaseError
-                })?;
-        }
         tracing::info!(target: BACKEND, asset_id = %asset_id, from = %original_date, to = %new_date, "Asset price updated");
         if let Some(bus) = &self.event_bus {
             bus.publish(Event::AssetPriceUpdated);
@@ -249,7 +243,7 @@ impl AssetService {
     pub async fn delete_asset_price(
         &self,
         asset_id: &str,
-        date: &str,
+        date: Date,
     ) -> StdResult<(), AssetError> {
         // AST-006 — reject mutation on archived asset
         ensure_asset_writable_for_price(&*self.asset_repo, asset_id).await?;
@@ -322,14 +316,14 @@ impl AssetService {
             tracing::error!(target: BACKEND, asset_id = %asset_id, err = ?e, "record_missing_daily_closes: price listing failure");
             AssetError::DatabaseError
         })?;
-        let mut priced_dates: HashSet<String> =
+        let mut priced_dates: HashSet<Date> =
             recorded.into_iter().map(|price| price.date).collect();
         let mut fill = PriceHistoryBackfillOutcome {
             written: 0,
             already_priced: 0,
         };
         for close in closes {
-            if !priced_dates.insert(close.date.clone()) {
+            if !priced_dates.insert(close.date) {
                 fill.already_priced += 1;
                 continue;
             }
@@ -364,7 +358,7 @@ impl AssetService {
     pub async fn record_reported_splits(
         &self,
         asset_id: &str,
-        from: &str,
+        from: Date,
         splits: &[DatedSplitFactor],
     ) -> StdResult<(), AssetError> {
         let changed = self
@@ -452,13 +446,13 @@ async fn ensure_asset_writable_for_price(
 async fn ensure_price_exists_for(
     repo: &dyn AssetPriceRepository,
     asset_id: &str,
-    date: &str,
+    date: Date,
 ) -> StdResult<(), AssetError> {
     match repo.get_by_asset_and_date(asset_id, date).await {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err(AssetError::PriceNotFound {
             asset_id: asset_id.to_string(),
-            date: date.to_string(),
+            date,
         }),
         Err(e) => {
             tracing::error!(target: BACKEND, asset_id = %asset_id, date = %date, err = ?e, "ensure_price_exists_for: repository failure");

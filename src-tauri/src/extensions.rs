@@ -103,6 +103,7 @@ pub(crate) fn distribution_channel() -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::domain::iso_date::day;
 
     // ADR-024, MKT-214 — the public build plugs in every external data source, and offers
     // Yahoo Finance off: no computer fetches a price until it chooses to.
@@ -140,7 +141,7 @@ mod tests {
             .expect("answer")
             .is_none());
         assert!(provider
-            .fetch_daily_closes("AAPL", "2026-01-01", "2026-01-31")
+            .fetch_daily_closes("AAPL", day("2026-01-01"), day("2026-01-31"))
             .await
             .expect("answer")
             .is_none());

@@ -14,7 +14,7 @@ use crate::context::account::{AccountService, Holding};
 use crate::context::asset::{AssetClass, AssetPrice, AssetServiceContract};
 use crate::context::currency::CurrencyService;
 use crate::core::logger::BACKEND;
-use crate::shared::domain::iso_date::from_chrono;
+use crate::shared::domain::iso_date::{from_chrono, iso_text};
 use crate::use_cases::market_data::shared::price_movement::{
     PriceMovementBaseline, ReferenceRates,
 };
@@ -173,7 +173,7 @@ impl PriceMovementCapture {
                         // PMV-050 — the earlier observation date spans the assets this
                         // fetch is about to attempt, not every holding.
                         if scope_asset_ids.contains(&holding.asset_id) {
-                            observed_from = observed_from.max(Some(latest.date.clone()));
+                            observed_from = observed_from.max(Some(iso_text(latest.date)));
                         }
                         prices.insert(holding.asset_id.clone(), latest);
                     }

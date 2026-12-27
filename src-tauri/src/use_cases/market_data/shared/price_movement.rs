@@ -7,7 +7,9 @@
 use crate::context::account::{Account, Holding};
 use crate::context::asset::AssetPrice;
 use crate::core::event_bus::{PriceMovementReport, PriceMovementRow};
+use crate::shared::domain::iso_date::iso_text;
 use crate::shared::domain::name::order_of;
+use jiff::civil::Date;
 use std::collections::{HashMap, HashSet};
 
 use crate::use_cases::shared::global_value::{account_global_value, ValuationSnapshot};
@@ -74,7 +76,7 @@ pub fn build_report(
     // the previous price in force (ADR-012). An equal date IS applied — the upsert
     // replaced that very row (MKT-025).
     let mut after_prices = snapshot.prices.clone();
-    let mut applied_dates: Vec<&str> = Vec::new();
+    let mut applied_dates: Vec<Date> = Vec::new();
     // PMV-030 / PFL-050 — the later date reads the assets the report's accounts still hold; a
     // refresh also prices other profiles' assets (MKT-122), whose dates are not this report's.
     let held: HashSet<&str> = holdings_by_account
@@ -90,7 +92,7 @@ pub fn build_report(
         };
         if supersedes {
             if held.contains(asset_id.as_str()) {
-                applied_dates.push(&fetched_price.date);
+                applied_dates.push(fetched_price.date);
             }
             after_prices.insert(asset_id.clone(), fetched_price.clone());
         }
@@ -158,11 +160,11 @@ pub fn build_report(
     let observed_to = applied_dates
         .into_iter()
         .max()
+        .map(iso_text)
         .filter(|applied| match observed_from.as_deref() {
-            Some(from) => *applied > from,
+            Some(from) => applied.as_str() > from,
             None => true,
-        })
-        .map(str::to_string);
+        });
 
     let incomplete = rows.iter().any(|row| row.incomplete);
     PriceMovementReport {

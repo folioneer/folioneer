@@ -446,7 +446,7 @@ fn a_dividend_outside_the_period_adds_nothing_to_the_gain() {
 fn price_at(date: &str, price: i64) -> AssetPrice {
     AssetPrice {
         asset_id: "asset-1".to_string(),
-        date: date.to_string(),
+        date: iso_day(date),
         price,
         source: crate::context::asset::AssetPriceSource::Manual,
     }
@@ -993,7 +993,7 @@ pub(crate) mod test_fixtures {
                     class: AssetClass::Stocks,
                     prices: vec![AssetPrice {
                         asset_id: asset_id.to_string(),
-                        date: "2023-01-01".to_string(),
+                        date: crate::shared::domain::iso_date::day("2023-01-01"),
                         price: 10_000_000,
                         source: crate::context::asset::AssetPriceSource::Manual,
                     }],

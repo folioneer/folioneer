@@ -203,7 +203,7 @@ async fn get_account_performance_priced_stock_included_in_end_value() {
         .unwrap();
     // Price at year end: 1200 EUR → market_value = 2 × 1200 = 2400 EUR
     ctx.asset_service
-        .record_asset_price(&stock.id, "2024-12-31", 1200.0)
+        .record_asset_price(&stock.id, day("2024-12-31"), 1200.0)
         .await
         .unwrap();
     let resp = ctx
@@ -285,7 +285,7 @@ async fn zero_cost_opening_balance_suppresses_lifetime_metrics_until_corrected()
         .await
         .unwrap();
     ctx.asset_service
-        .record_asset_price(&stock.id, "2019-01-02", 100.0)
+        .record_asset_price(&stock.id, day("2019-01-02"), 100.0)
         .await
         .unwrap();
     // Liquidate at the entry price and withdraw all proceeds.
@@ -533,7 +533,7 @@ async fn prf_022a_an_unpriced_holding_is_worth_its_cost() {
 
     // A recorded price takes over from its date.
     ctx.asset_service
-        .record_asset_price(&asset.id, "2024-12-31", 15000.0)
+        .record_asset_price(&asset.id, day("2024-12-31"), 15000.0)
         .await
         .unwrap();
     let resp = ctx
