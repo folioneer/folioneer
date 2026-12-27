@@ -11,8 +11,8 @@ examine_globs = [
   "src/shared/domain/**",
 ]
 exclude_globs = ["**/api.rs", "**/mod.rs"]
-# The suite opens SQLite databases and takes ~40 s per mutant in CI; a mutant
-# that runs five minutes is a hang. The multiplier serves runs with a baseline;
+# The suite opens SQLite databases and takes 81 to 200 s per mutant in CI, setup
+# counted (measured 2026-12-27); a mutant that runs five minutes is a hang. The multiplier serves runs with a baseline;
 # the minimum is the floor of the auto-set timeout. (`timeout` is not a config
 # key: the sweep of 2026-09-14 failed to parse it before running a mutant.)
 minimum_test_timeout = 300
