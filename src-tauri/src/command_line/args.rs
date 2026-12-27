@@ -18,7 +18,7 @@ use super::help::{closest, commands, HelpTopic};
 
 /// A command that lists what the others can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Listed {
+pub(crate) enum Listed {
     /// The accounts (CLI-018).
     Accounts,
     /// The assets a command can name (CLI-019), archived ones too when asked.
@@ -27,7 +27,7 @@ pub enum Listed {
 
 /// A command that writes: refused while the window is open (CLI-030).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Writing {
+pub(crate) enum Writing {
     /// Record an opening balance, a purchase or a sale.
     Record(TradeAsked),
     /// Move cash into or out of an account (CLI-027).
@@ -42,7 +42,7 @@ pub enum Writing {
 
 /// A command the user asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Command {
+pub(crate) enum Command {
     /// Record a transaction or add an asset.
     Write(Writing),
     /// List accounts or assets; reads only.
@@ -51,7 +51,7 @@ pub enum Command {
 
 /// What the command line asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Invocation {
+pub(super) enum Invocation {
     /// Run a command, printing text or JSON.
     Run { command: Command, json: bool },
     /// Print a page of help.
@@ -60,7 +60,7 @@ pub enum Invocation {
 
 /// A command line that cannot be run: the reason, and the page of help to point at.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UsageError {
+pub(super) struct UsageError {
     /// What is wrong, with the closest name when one was mistyped (CLI-025).
     pub message: String,
     /// The page that says how to type it (CLI-024).
@@ -71,7 +71,7 @@ pub struct UsageError {
 struct Reason(String);
 
 /// CLI-010 — reads the arguments after the program name.
-pub fn parse(args: &[String]) -> Result<Invocation, UsageError> {
+pub(super) fn parse(args: &[String]) -> Result<Invocation, UsageError> {
     let words: Vec<&str> = args
         .iter()
         .map(String::as_str)
@@ -98,6 +98,7 @@ fn unknown(what: &str, typed: &str, candidates: &[&str]) -> Reason {
     })
 }
 
+#[expect(clippy::too_many_lines, reason = "one match: a branch per command")]
 fn read(args: &[String]) -> Result<Invocation, Reason> {
     let (group, verb, rest) = match args {
         [group, verb, rest @ ..] => (group.as_str(), verb.as_str(), rest),

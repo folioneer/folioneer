@@ -62,6 +62,10 @@ fn two_purchases_then_a_sale() -> Vec<Value> {
 
 /// The rules, in the order an agent computing a result needs them. Every figure is text, as
 /// an agent reads and writes one (AGT-014).
+#[expect(
+    clippy::too_many_lines,
+    reason = "one list: every rule an agent is told"
+)]
 fn rules() -> Vec<Value> {
     vec![
         json!({

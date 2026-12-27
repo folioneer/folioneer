@@ -24,11 +24,11 @@ impl Drop for KeptOut {
 impl AgentsKeptOut for KeptOut {}
 
 /// The agents the running application serves.
-pub struct ServedAgents(Arc<AgentConnections>);
+pub(crate) struct ServedAgents(Arc<AgentConnections>);
 
 impl ServedAgents {
     /// The agents `connections` serves.
-    pub fn new(connections: Arc<AgentConnections>) -> Self {
+    pub(crate) fn new(connections: Arc<AgentConnections>) -> Self {
         Self(connections)
     }
 }

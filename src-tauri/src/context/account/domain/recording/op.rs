@@ -129,6 +129,7 @@ impl RecordingOp {
 
     /// A recording applied to `account` in memory — what recording saves and
     /// a preview drops (AGT-072).
+    #[expect(clippy::too_many_lines, reason = "one match: a branch per operation")]
     pub(crate) fn apply_to(self, account: &mut Account) -> Result<Transaction, AccountError> {
         match self {
             Self::Buy(trade) => account

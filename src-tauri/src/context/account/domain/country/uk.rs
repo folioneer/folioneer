@@ -4,7 +4,7 @@
 use super::CountryRules;
 
 /// The United Kingdom's rules, under its ISO code GB.
-pub struct UnitedKingdom;
+pub(super) struct UnitedKingdom;
 
 impl CountryRules for UnitedKingdom {
     fn code(&self) -> &'static str {

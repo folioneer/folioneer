@@ -3,7 +3,7 @@
 //! without a window, through the same rules as the window.
 
 mod args;
-pub mod headless;
+pub(crate) mod headless;
 mod help;
 mod orchestrator;
 mod output;

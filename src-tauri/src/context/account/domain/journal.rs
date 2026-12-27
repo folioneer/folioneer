@@ -114,6 +114,7 @@ pub struct AccountJournal {
 impl AccountJournal {
     /// TXL-060 — builds the journal of an account from all its transactions: the cash
     /// balance runs over every transaction in date order, then the filter picks the rows.
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub fn from_transactions(mut transactions: Vec<Transaction>, filter: &JournalFilter) -> Self {
         transactions.sort_by(Transaction::replay_order);
         let mut asset_ids: Vec<String> = Vec::new();

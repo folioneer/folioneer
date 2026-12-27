@@ -52,6 +52,7 @@ impl Database {
         Self::open_with(app_data_dir, &MIGRATOR, env!("CARGO_PKG_VERSION")).await
     }
 
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     async fn open_with(
         app_data_dir: PathBuf,
         migrator: &Migrator,

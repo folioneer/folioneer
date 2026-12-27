@@ -10,9 +10,9 @@ use crate::context::account_import::{
     built_in_presets, AccountImportService, FsImportMapperStore, SqliteMapperChoiceRepository,
 };
 use crate::core::event_bus::Event;
-use crate::core::{
-    create_specta_builder, export_bindings, Database, PortfolioStore, SideEffectEventBus, BACKEND,
-};
+#[cfg(debug_assertions)]
+use crate::core::export_bindings;
+use crate::core::{create_specta_builder, Database, PortfolioStore, SideEffectEventBus, BACKEND};
 use crate::demo::{DemoPortfolio, DemoRefusal, PortfolioSwitch};
 use crate::refused_start;
 use crate::shared::infrastructure::container::AppContainer;
@@ -72,14 +72,20 @@ use super::price_fetching::{manage_price_fetching, PriceFetchingParts};
 
 /// Entry point for the Tauri application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one builder chain: the window's setup"
+)]
 pub fn run() {
     let builder = create_specta_builder();
 
     #[cfg(debug_assertions)]
+    #[expect(clippy::expect_used, reason = "a debug build without its bindings")]
     export_bindings(&builder, "../src/bindings.ts").expect("Failed to export typescript bindings");
 
     let invoke_handler = builder.invoke_handler();
 
+    #[expect(clippy::expect_used, reason = "the window cannot start")]
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(

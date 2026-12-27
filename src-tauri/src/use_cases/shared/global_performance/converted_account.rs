@@ -80,6 +80,7 @@ impl ConvertedAccount {
     /// own date — cash and dividend flows at their transaction date, an opening
     /// balance at its entry-date market value (PRF-086). Free shares and interest
     /// are earned, no flow (PRF-076). A term with no usable rate contributes 0.
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub(super) fn bridge_reference(
         &self,
         asset_scope: Option<&str>,

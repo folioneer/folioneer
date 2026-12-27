@@ -3,7 +3,7 @@
 use super::{CostBasisMethod, CountryRules};
 
 /// Poland's rules.
-pub struct Poland;
+pub(super) struct Poland;
 
 impl CountryRules for Poland {
     fn code(&self) -> &'static str {

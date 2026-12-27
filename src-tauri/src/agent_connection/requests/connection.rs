@@ -9,7 +9,7 @@ use crate::agent_connection::sessions::{AgentConnections, Granted};
 
 /// An agent client waiting for the owner's answer (AGT-030).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct AgentConnectionRequest {
+pub(crate) struct AgentConnectionRequest {
     /// Identifies the request in the owner's answer.
     pub id: u32,
     /// The name the agent client gave for itself.
@@ -25,7 +25,7 @@ pub(in crate::agent_connection) struct Pending {
 }
 
 /// AGT-038 — how many agents may wait for the owner's answer at once.
-pub const MAX_REQUESTS: usize = 4;
+pub(crate) const MAX_REQUESTS: usize = 4;
 
 /// Withdraws a request whose asker went away before the owner answered.
 struct Withdrawal<'a> {
@@ -55,7 +55,7 @@ impl AgentConnections {
     /// when too many already wait (AGT-038). A caller that stops waiting withdraws its
     /// request. The session works in the profile `profile_in_use` reads right after the
     /// owner's yes (AGT-100); unreadable, no session opens (AGT-100A).
-    pub async fn ask_in_profile<P>(&self, client: &str, profile_in_use: P) -> Option<Granted>
+    pub(crate) async fn ask_in_profile<P>(&self, client: &str, profile_in_use: P) -> Option<Granted>
     where
         P: std::future::Future<Output = Option<String>>,
     {
@@ -98,7 +98,7 @@ impl AgentConnections {
     }
 
     /// AGT-032 — the owner's answer to a request; `false` when no such request waits.
-    pub fn answer(&self, request_id: u32, allow: bool) -> bool {
+    pub(crate) fn answer(&self, request_id: u32, allow: bool) -> bool {
         let pending = {
             let mut state = self.state();
             let position = state
@@ -119,7 +119,7 @@ impl AgentConnections {
     }
 
     /// The requests waiting, oldest first.
-    pub fn requests(&self) -> Vec<AgentConnectionRequest> {
+    pub(crate) fn requests(&self) -> Vec<AgentConnectionRequest> {
         self.state()
             .pending
             .iter()

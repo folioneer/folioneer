@@ -139,6 +139,7 @@ impl Account {
     /// the cost it moved, by id (TRF-020/023). `enforced`, a sale, a fee or a transfer beyond
     /// the position, a split on a closed position or one that collapses it is refused
     /// (SEL-030/031, FEE-027, SPL-012/021); otherwise the arithmetic stands.
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub(super) fn replay_pair(
         transactions: &[&Transaction],
         method: CostBasisMethod,

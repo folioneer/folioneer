@@ -51,7 +51,7 @@ fn container(db: &Database) -> AppContainer {
 }
 
 /// DEM-010 — records `demo` into the empty database `db`.
-pub async fn record(demo: Demo, db: &Database) -> anyhow::Result<()> {
+pub(super) async fn record(demo: Demo, db: &Database) -> anyhow::Result<()> {
     let AppContainer {
         account_service,
         asset_service,

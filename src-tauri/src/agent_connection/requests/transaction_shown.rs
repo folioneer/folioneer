@@ -10,7 +10,7 @@ use crate::context::account::TransactionType;
 /// A transaction the owner typed, as the owner is shown it before removing or changing it
 /// (AGT-081, AGT-088).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct TransactionShown {
+pub(crate) struct TransactionShown {
     /// The transaction's id.
     pub id: String,
     /// Its date.
@@ -47,7 +47,7 @@ pub struct TransactionShown {
 /// (AGT-088).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
-pub enum ShownValue {
+pub(crate) enum ShownValue {
     /// Its date.
     Date,
     /// Its quantity.
@@ -68,7 +68,7 @@ pub enum ShownValue {
 
 impl TransactionShown {
     /// AGT-088 — the values `becomes` holds that differ from these.
-    pub fn moved_to(&self, becomes: &TransactionShown) -> Vec<ShownValue> {
+    pub(crate) fn moved_to(&self, becomes: &TransactionShown) -> Vec<ShownValue> {
         [
             (ShownValue::Date, self.date != becomes.date),
             (ShownValue::Quantity, self.quantity != becomes.quantity),

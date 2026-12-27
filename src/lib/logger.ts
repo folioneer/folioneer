@@ -24,6 +24,7 @@ function createLogger(level: LogLevel) {
   return (message: string, ...values: unknown[]): void => {
     // console.trace prints a stack trace — use console.log for plain trace output
     const consoleMethod = level === "trace" ? "log" : level;
+    // biome-ignore lint/suspicious/noConsole: the logger's own call, the only one of the frontend
     console[consoleMethod](message, ...values);
     invoke("log_frontend", { level, message, values: formatValues(values) }).catch(() => {});
   };

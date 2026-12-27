@@ -25,7 +25,7 @@ use super::sessions::AgentConnections;
 
 /// Why the owner's answer to a request did nothing (AGT-081, AGT-088, AGT-091, AGT-111).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AnswerRefused {
+pub(crate) enum AnswerRefused {
     /// The request was already answered, or its session ended.
     Gone,
     /// The owner said yes and what was asked was not done: `reason` is the code the
@@ -41,7 +41,7 @@ pub enum AnswerRefused {
 /// AGT-081 — the owner's answer to a removal request, over the connections and the
 /// correction use case: removing the transaction through the deletion of the window, or
 /// refusing. The agent that asked is told what became of it.
-pub async fn answer_removal(
+pub(crate) async fn answer_removal(
     connections: &AgentConnections,
     correction: &CorrectionUseCase,
     request_id: u32,
@@ -83,7 +83,7 @@ pub async fn answer_removal(
 /// AGT-088 — the owner's answer to a change request, over the connections and the
 /// correction use case: changing the transaction through the correction of the window, or
 /// refusing. The agent that asked is told what became of it.
-pub async fn answer_change(
+pub(crate) async fn answer_change(
     connections: &AgentConnections,
     correction: &CorrectionUseCase,
     request_id: u32,
@@ -126,7 +126,7 @@ pub async fn answer_change(
 /// AGT-091 / AGT-096 — the owner's answer to a replacement request, over the connections and
 /// the transfer: removing the transactions and recording the transfer in one write, or
 /// refusing. The agent that asked is told what became of it.
-pub async fn answer_replacement(
+pub(crate) async fn answer_replacement(
     connections: &AgentConnections,
     transfers: &TransferUseCase,
     request_id: u32,
@@ -185,7 +185,7 @@ pub async fn answer_replacement(
 /// AGT-111 — the owner's answer to an archiving request, over the connections and the accounts:
 /// archiving or unarchiving the account through the window's rules, on the account as it is
 /// now, or refusing. The agent that asked is told what became of it.
-pub async fn answer_archiving(
+pub(crate) async fn answer_archiving(
     connections: &AgentConnections,
     accounts: &AccountService,
     request_id: u32,
@@ -247,7 +247,7 @@ fn not_done(refusal: &Refusal) -> AnswerRefused {
 }
 
 /// AGT-038 — how many bridges may be connected at once.
-pub const MAX_CONNECTIONS: usize = 8;
+pub(crate) const MAX_CONNECTIONS: usize = 8;
 
 /// AGT-035 — how long the connections have to give their last answer once the channel closes.
 #[cfg(any(unix, windows))]
@@ -258,7 +258,7 @@ const ALLOWED_FILE: &str = "agents-allowed";
 
 /// Why the setting could not be changed.
 #[derive(Debug, PartialEq, Eq)]
-pub enum GateError {
+pub(crate) enum GateError {
     /// This system has no channel (AGT-023).
     Unavailable,
     /// The setting or the channel could not be written (AGT-024).
@@ -266,7 +266,7 @@ pub enum GateError {
 }
 
 /// Opens and closes the channel as the owner's setting says.
-pub struct AgentGate {
+pub(crate) struct AgentGate {
     data_dir: PathBuf,
     connections: Arc<AgentConnections>,
     // Read where a channel exists (AGT-023).
@@ -278,7 +278,7 @@ pub struct AgentGate {
 
 impl AgentGate {
     /// A closed gate over the data folder; `open_if_allowed` opens it at start.
-    pub fn new(
+    pub(crate) fn new(
         data_dir: PathBuf,
         connections: Arc<AgentConnections>,
         tools: Arc<dyn ToolRunner>,
@@ -296,18 +296,18 @@ impl AgentGate {
     }
 
     /// Whether the owner allows agents to connect.
-    pub fn is_allowed(&self) -> bool {
+    pub(crate) fn is_allowed(&self) -> bool {
         channel::AVAILABLE && self.allowed_file().exists()
     }
 
     /// The connections this gate lets in.
-    pub fn connections(&self) -> &Arc<AgentConnections> {
+    pub(crate) fn connections(&self) -> &Arc<AgentConnections> {
         &self.connections
     }
 
     /// AGT-022 — at start: opens the channel when the setting is on. Must be called from
     /// within the application's async runtime.
-    pub fn open_if_allowed(&self) {
+    pub(crate) fn open_if_allowed(&self) {
         if self.is_allowed() {
             if let Err(error) = self.open() {
                 tracing::warn!(target: BACKEND, err = ?error, "agent channel not opened at start");
@@ -319,7 +319,7 @@ impl AgentGate {
     /// refuses who waits and ends who is connected (AGT-035). A switch on that fails leaves
     /// the setting off; a switch off that fails has still closed the channel and ended every
     /// session. Must be called from within the application's async runtime.
-    pub fn allow(&self, allowed: bool) -> Result<(), GateError> {
+    pub(crate) fn allow(&self, allowed: bool) -> Result<(), GateError> {
         if !allowed {
             let removed = match std::fs::remove_file(self.allowed_file()) {
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
@@ -347,7 +347,7 @@ impl AgentGate {
 
     /// Closes the channel and ends every connection, served or not yet asking, a call that
     /// waits for the owner answered first (AGT-082); the setting is left as it is.
-    pub fn close(&self) {
+    pub(crate) fn close(&self) {
         let listening = self
             .listening
             .lock()

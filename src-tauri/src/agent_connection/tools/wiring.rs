@@ -8,7 +8,7 @@ use crate::use_cases::shared::by_name::PortfolioNames;
 
 impl AgentTools {
     /// Wires the tools over the application's services.
-    pub fn new(
+    pub(crate) fn new(
         account_service: Arc<AccountService>,
         asset_service: Arc<dyn AssetServiceContract>,
         currency_service: Arc<CurrencyService>,
@@ -110,13 +110,13 @@ impl AgentTools {
 
     /// MKT-235 — the holdings an AI agent reads set the splits that carry a split mark aside,
     /// as the window's do.
-    pub fn with_split_marks(mut self, split_marks: Arc<SplitMarkService>) -> Self {
+    pub(crate) fn with_split_marks(mut self, split_marks: Arc<SplitMarkService>) -> Self {
         self.details = self.details.with_split_marks(split_marks);
         self
     }
 
     /// DEM-032 — the portfolio in use, read before each call.
-    pub fn with_demo_switch(mut self, switch: Arc<PortfolioSwitch>) -> Self {
+    pub(crate) fn with_demo_switch(mut self, switch: Arc<PortfolioSwitch>) -> Self {
         self.demo = Some(switch);
         self
     }

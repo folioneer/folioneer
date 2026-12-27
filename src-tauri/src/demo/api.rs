@@ -11,7 +11,7 @@ use super::orchestrator::{DemoPortfolio, DemoState};
 /// computer in `language` (DEM-011A), whether it is open, and its date.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_demo_state(app: tauri::AppHandle, language: String) -> DemoState {
+pub(crate) async fn get_demo_state(app: tauri::AppHandle, language: String) -> DemoState {
     // Taken from the handle, owned, so the read can await and stay infallible.
     let demo = Arc::clone(app.state::<Arc<DemoPortfolio>>().inner());
     demo.state(&language).await
@@ -21,7 +21,7 @@ pub async fn get_demo_state(app: tauri::AppHandle, language: String) -> DemoStat
 /// `welcome_language` is this computer's language when the welcome asks (DEM-011A).
 #[tauri::command]
 #[specta::specta]
-pub async fn open_demo(
+pub(crate) async fn open_demo(
     uc: State<'_, Arc<DemoPortfolio>>,
     welcome_language: Option<String>,
 ) -> Result<(), DemoError> {
@@ -31,6 +31,6 @@ pub async fn open_demo(
 /// DEM-013 — leaves the demo for the user's portfolio.
 #[tauri::command]
 #[specta::specta]
-pub async fn leave_demo(uc: State<'_, Arc<DemoPortfolio>>) -> Result<(), DemoError> {
+pub(crate) async fn leave_demo(uc: State<'_, Arc<DemoPortfolio>>) -> Result<(), DemoError> {
     uc.leave()
 }

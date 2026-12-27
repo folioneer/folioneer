@@ -15,24 +15,24 @@ mod removal_change;
 mod replacement;
 /// AGT-081, AGT-088 — a transaction as the owner is shown it.
 mod transaction_shown;
-pub use archiving::{AccountShown, ArchivingAnswer, ArchivingRequest, WaitingArchiving};
-pub use connection::AgentConnectionRequest;
+pub(crate) use archiving::{AccountShown, ArchivingAnswer, ArchivingRequest, WaitingArchiving};
+pub(crate) use connection::AgentConnectionRequest;
 pub(super) use connection::Pending;
 #[cfg(test)]
 pub(super) use connection::MAX_REQUESTS;
-pub use removal_change::{
+pub(crate) use removal_change::{
     ChangeAnswer, ChangeRequest, RemovalAnswer, RemovalRequest, WaitingChange, WaitingRemoval,
 };
-pub use replacement::{
+pub(crate) use replacement::{
     CashTransferShown, ReplacedShown, ReplacedWith, ReplacementAnswer, ReplacementRequest,
     TransferShown, WaitingReplacement,
 };
-pub use transaction_shown::{ShownValue, TransactionShown};
+pub(crate) use transaction_shown::{ShownValue, TransactionShown};
 
 /// A request waiting for the owner's answer, with what performing it needs and the call that
 /// waits on it: whoever takes it to perform the owner's answer tells the agent what became
 /// of it.
-pub struct Waiting<R, A, H = ()> {
+pub(crate) struct Waiting<R, A, H = ()> {
     /// The request.
     pub request: R,
     /// What performing the owner's yes needs beyond what the window is shown.
@@ -42,7 +42,7 @@ pub struct Waiting<R, A, H = ()> {
 
 impl<R, A, H> Waiting<R, A, H> {
     /// Tells the agent that asked what became of its request; it may be gone.
-    pub fn tell(self, answer: A) {
+    pub(crate) fn tell(self, answer: A) {
         let _ = self.answer.send(answer);
     }
 }

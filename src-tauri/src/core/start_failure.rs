@@ -9,7 +9,7 @@ use super::way_back::UpdateStep;
 /// UPD-034 — a migration failed and the copy made before it was put back.
 #[derive(Debug, thiserror::Error)]
 #[error("Failed to run database migrations")]
-pub struct MigrationRestored {
+pub(super) struct MigrationRestored {
     /// The folder that holds the copies.
     pub backups_dir: PathBuf,
     /// The version that last opened the portfolio, when known.
@@ -34,7 +34,7 @@ pub(super) fn kind_of(error: &sqlx::migrate::MigrateError) -> &'static str {
 /// neither opened nor changed.
 #[derive(Debug, thiserror::Error)]
 #[error("A newer version changed the form of the portfolio's data")]
-pub struct PortfolioTooRecent {
+pub(super) struct PortfolioTooRecent {
     /// The version that last opened it, when known.
     pub version: Option<String>,
 }

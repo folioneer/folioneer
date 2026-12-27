@@ -13,33 +13,33 @@ const FOLDER_NAME: &str = "installers";
 
 /// An installer as it was downloaded, and the release it was published in, which holds its
 /// signature.
-pub struct KeptInstaller {
+pub(super) struct KeptInstaller {
     pub release: serde_json::Value,
     pub bytes: Vec<u8>,
 }
 
 /// The installers of the data folder.
 #[derive(Debug, Clone)]
-pub struct KeptInstallers {
+pub(super) struct KeptInstallers {
     folder: PathBuf,
 }
 
 impl KeptInstallers {
     /// The ones the data folder `folder` keeps.
-    pub fn in_folder(folder: &Path) -> Self {
+    pub(super) fn in_folder(folder: &Path) -> Self {
         Self {
             folder: folder.join(FOLDER_NAME),
         }
     }
 
     /// Whether the installer of `version` is here.
-    pub async fn holds(&self, version: &semver::Version) -> bool {
+    pub(super) async fn holds(&self, version: &semver::Version) -> bool {
         let here = |file| async { tokio::fs::try_exists(file).await.unwrap_or(false) };
         here(self.release_file(version)).await && here(self.installer_file(version)).await
     }
 
     /// The installer of `version`; none when it is not here, or cannot be read.
-    pub async fn read(&self, version: &semver::Version) -> Option<KeptInstaller> {
+    pub(super) async fn read(&self, version: &semver::Version) -> Option<KeptInstaller> {
         let release = tokio::fs::read(self.release_file(version)).await.ok()?;
         Some(KeptInstaller {
             release: serde_json::from_slice(&release).ok()?,
@@ -48,7 +48,7 @@ impl KeptInstallers {
     }
 
     /// Keeps the installer `bytes` of `update`.
-    pub async fn keep(&self, update: &Update, bytes: &[u8]) -> anyhow::Result<()> {
+    pub(super) async fn keep(&self, update: &Update, bytes: &[u8]) -> anyhow::Result<()> {
         let version: semver::Version = update.version.parse().context("Not a version")?;
         tokio::fs::create_dir_all(&self.folder)
             .await
@@ -71,7 +71,7 @@ impl KeptInstallers {
     }
 
     /// Deletes every installer but those of `versions`. One that cannot be deleted stays.
-    pub async fn keep_only(&self, versions: &[&semver::Version]) {
+    pub(super) async fn keep_only(&self, versions: &[&semver::Version]) {
         let kept: Vec<PathBuf> = versions
             .iter()
             .flat_map(|version| [self.release_file(version), self.installer_file(version)])

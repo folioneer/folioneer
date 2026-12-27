@@ -315,6 +315,7 @@ pub(super) struct TransferFigures {
 
 /// Both accounts, as loaded, with the parts of `transfer_id` placed from `figures`, checked
 /// and replayed (TRF-010 to TRF-022, TRF-030), nothing written.
+#[expect(clippy::too_many_lines, reason = "not cut yet")]
 pub(super) fn stage_on(
     transfer_id: &str,
     mut sending: Account,

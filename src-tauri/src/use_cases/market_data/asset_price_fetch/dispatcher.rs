@@ -108,6 +108,7 @@ impl Dispatcher {
     /// `without_symbol` are the assets whose symbol cannot be derived (MKT-110): each is
     /// skipped and listed unpriced without asking the provider, and no reason is recorded
     /// for it (MKT-114, MKT-220).
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub fn spawn(
         self: Arc<Self>,
         scope: Vec<(Asset, String)>,

@@ -11,7 +11,7 @@ use crate::agent_connection::sessions::{AgentConnections, Granted, State};
 
 /// An agent asking the owner to archive or to unarchive an account (AGT-110).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct ArchivingRequest {
+pub(crate) struct ArchivingRequest {
     /// Identifies the request in the owner's answer; every request a session makes shares
     /// one order (AGT-111).
     pub id: u32,
@@ -29,7 +29,7 @@ pub struct ArchivingRequest {
 
 /// AGT-111 — an account as the owner is shown it before archiving or unarchiving it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct AccountShown {
+pub(crate) struct AccountShown {
     /// Its name.
     pub name: String,
     /// Its bank, when it has one.
@@ -41,7 +41,7 @@ pub struct AccountShown {
 
 /// What became of an archiving request, as the agent that asked is told (AGT-110).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ArchivingAnswer {
+pub(crate) enum ArchivingAnswer {
     /// The owner said yes: the account is in the state asked for.
     Done,
     /// The owner refused, or the session ended before an answer.
@@ -56,7 +56,7 @@ pub enum ArchivingAnswer {
 }
 
 /// An archiving request waiting for the owner's answer, with the id of its account (AGT-110).
-pub type WaitingArchiving = Waiting<ArchivingRequest, ArchivingAnswer, String>;
+pub(crate) type WaitingArchiving = Waiting<ArchivingRequest, ArchivingAnswer, String>;
 
 impl State {
     fn withdraw_archiving(&mut self, request_id: u32) -> bool {
@@ -72,7 +72,7 @@ impl AgentConnections {
     /// to unarchive it when `archive` is false, and waits for the answer: `Refused` when the
     /// session is no longer open, or ends before an answer. A caller that stops waiting
     /// withdraws its request.
-    pub async fn ask_archiving(
+    pub(crate) async fn ask_archiving(
         &self,
         granted: &Granted,
         account_id: String,
@@ -112,7 +112,7 @@ impl AgentConnections {
 
     /// AGT-111 — takes the archiving request the owner answered from those waiting; `None`
     /// when no such request waits. The window is told it is gone.
-    pub fn take_archiving(&self, request_id: u32) -> Option<WaitingArchiving> {
+    pub(crate) fn take_archiving(&self, request_id: u32) -> Option<WaitingArchiving> {
         let taken = {
             let mut state = self.state();
             let position = state
@@ -126,7 +126,7 @@ impl AgentConnections {
     }
 
     /// The archiving requests waiting, oldest first (AGT-111).
-    pub fn archivings(&self) -> Vec<ArchivingRequest> {
+    pub(crate) fn archivings(&self) -> Vec<ArchivingRequest> {
         self.state()
             .archivings
             .iter()

@@ -17,7 +17,7 @@ use crate::use_cases::transaction::shared::Refusal;
 /// Reads the arguments after the program name, runs the command against the data folder,
 /// and returns what to print with the exit code. `program` is the name the user typed it
 /// under, for the help it prints (CLI-016).
-pub async fn run(program: &str, args: &[String]) -> Printed {
+pub(crate) async fn run(program: &str, args: &[String]) -> Printed {
     let (command, json) = match parse(args) {
         Ok(Invocation::Run { command, json }) => (command, json),
         Ok(Invocation::Help(topic)) => {

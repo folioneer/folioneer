@@ -11,7 +11,7 @@ use crate::core::logger::BACKEND;
 /// TRX-014 / TRX-015 — the rate a transaction of `asset_id` in `account_id` is recorded at,
 /// from the one `given`. An account or an asset that is not there is not this check's to
 /// refuse.
-pub async fn exchange_rate_for(
+pub(crate) async fn exchange_rate_for(
     account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account_id: &str,
@@ -27,7 +27,7 @@ pub async fn exchange_rate_for(
 /// DIV-029 / ROC-010 — the currency and the rate `paid`, by `asset_id` to `account_id`, is
 /// recorded with. An account or an asset that is not there is not this check's to refuse: the
 /// amount is then taken as it is given.
-pub async fn paid_in(
+pub(crate) async fn paid_in(
     account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     account_id: &str,
@@ -43,7 +43,7 @@ pub async fn paid_in(
 /// DIV-040 / ROC-030 — the currency and the rate a correction of `stored`, a dividend or a
 /// return of capital, is made with: what `paid` leaves out completed from what is recorded,
 /// then checked as recording it would be.
-pub async fn corrected_paid_in(
+pub(crate) async fn corrected_paid_in(
     account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     stored: &Transaction,
@@ -107,7 +107,7 @@ pub(crate) async fn opening_exchange_rate(
 /// The rate a correction of `transaction_id` takes, from the figures it is corrected to — its
 /// quantity, its total and the rate given: that rate, else the recorded one. It is checked as recording it would be (TRX-051), but a
 /// purchase and a sale keep the recorded one, whatever it is (TRX-014).
-pub async fn corrected_exchange_rate(
+pub(crate) async fn corrected_exchange_rate(
     account_service: &AccountService,
     asset_service: &dyn AssetServiceContract,
     transaction_id: &str,

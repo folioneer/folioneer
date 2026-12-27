@@ -3,20 +3,20 @@
 
 /// The demo's commands.
 #[cfg(feature = "app")]
-pub mod api;
+pub(crate) mod api;
 mod dataset;
 /// The demo's errors on the wire.
-pub mod error;
+pub(crate) mod error;
 /// What still runs while the demo is open.
-pub mod guard;
+pub(crate) mod guard;
 /// Opening and leaving the demo.
-pub mod orchestrator;
+pub(crate) mod orchestrator;
 mod services;
 /// The portfolio in use.
-pub mod switch;
+pub(crate) mod switch;
 
 #[cfg(feature = "app")]
-pub use api::*;
-pub use error::DemoRefusal;
-pub use orchestrator::DemoPortfolio;
-pub use switch::PortfolioSwitch;
+pub(crate) use api::*;
+pub(crate) use error::DemoRefusal;
+pub(crate) use orchestrator::DemoPortfolio;
+pub(crate) use switch::PortfolioSwitch;

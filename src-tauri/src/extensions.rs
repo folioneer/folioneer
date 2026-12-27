@@ -26,7 +26,7 @@ use yahoo_client::ReqwestYahooClient;
 const YAHOO_FINANCE: &str = "yahoo_finance";
 
 /// The external data sources of a build.
-pub struct Providers {
+pub(crate) struct Providers {
     /// The External providers offered — latest quotes and daily closes (ADR-024). Each
     /// computer chooses one or none; with none, no fetch task, no scheduled fetch and no
     /// price history backfill runs (MKT-210, MKT-214).
@@ -45,7 +45,7 @@ pub struct Providers {
 
 /// Builds this build's external data sources. Fails when an HTTP client cannot be
 /// initialised, so the caller reports it instead of panicking.
-pub fn providers() -> anyhow::Result<Providers> {
+pub(crate) fn providers() -> anyhow::Result<Providers> {
     let frankfurter = Arc::new(ReqwestFrankfurterClient::new()?);
     let rate: Arc<dyn RateProvider> = Arc::new(ChainedRateProvider::new(vec![
         Arc::clone(&frankfurter) as Arc<dyn RateProvider>,
@@ -87,7 +87,7 @@ fn price_providers(is_e2e_run: bool) -> anyhow::Result<PriceProviders> {
 #[cfg(feature = "app")]
 /// The channel this build's updates come from: the endpoint of `tauri.conf.json`,
 /// with no request header.
-pub fn update_channel() -> UpdateChannel {
+pub(crate) fn update_channel() -> UpdateChannel {
     UpdateChannel::default()
 }
 
@@ -96,7 +96,7 @@ pub fn update_channel() -> UpdateChannel {
 /// updates come from. The public build belongs to the alpha until the MVP.
 // Read only by the Tauri shell; the headless core leaves it unread.
 #[cfg_attr(not(feature = "app"), allow(dead_code))]
-pub fn distribution_channel() -> Option<&'static str> {
+pub(crate) fn distribution_channel() -> Option<&'static str> {
     Some("alpha")
 }
 

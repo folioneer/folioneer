@@ -25,7 +25,7 @@ use crate::use_cases::transaction::trade::TradeUseCase;
 
 /// The demos shipped, one per country (DEM-011).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Demo {
+pub(super) enum Demo {
     France,
     Germany,
     UnitedKingdom,
@@ -33,7 +33,7 @@ pub enum Demo {
 
 impl Demo {
     /// DEM-011 — the demo of `country` (ISO 3166-1 alpha-2), when one exists.
-    pub fn of_country(country: &str) -> Option<Self> {
+    pub(super) fn of_country(country: &str) -> Option<Self> {
         [Self::France, Self::Germany, Self::UnitedKingdom]
             .into_iter()
             .find(|demo| demo.country() == country)
@@ -41,7 +41,7 @@ impl Demo {
 
     /// DEM-011A — the demo of a computer's `language` (a BCP 47 tag), when one exists: of the
     /// English ones, the United Kingdom's alone.
-    pub fn of_language(language: &str) -> Option<Self> {
+    pub(super) fn of_language(language: &str) -> Option<Self> {
         let language = language.replace('_', "-").to_ascii_lowercase();
         let mut parts = language.split('-');
         match (parts.next(), parts.any(|part| part == "gb")) {
@@ -70,7 +70,7 @@ impl Demo {
     }
 
     /// DEM-010, DEM-010A — records the demo, its settings included, into an empty portfolio.
-    pub async fn record(self, services: Recorders<'_>) -> anyhow::Result<()> {
+    pub(super) async fn record(self, services: Recorders<'_>) -> anyhow::Result<()> {
         services
             .currency
             .set_portfolio_country(self.country())
@@ -88,7 +88,7 @@ impl Demo {
 }
 
 /// DEM-017 — the demos' date: their prices stop there, and every read is made as of it.
-pub fn demo_date() -> NaiveDate {
+pub(super) fn demo_date() -> NaiveDate {
     day(2026, 6, 30)
 }
 
@@ -166,7 +166,7 @@ fn monthly(first: NaiveDate) -> impl Iterator<Item = NaiveDate> {
 }
 
 /// The services a demo is recorded through.
-pub struct Recorders<'a> {
+pub(super) struct Recorders<'a> {
     /// Creates the demo's accounts, with their cash (ACC-025).
     pub creation: &'a AccountCreationUseCase,
     /// Records the demo's purchases and sales.

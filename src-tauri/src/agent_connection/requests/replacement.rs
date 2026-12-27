@@ -14,7 +14,7 @@ use crate::use_cases::transaction::transfer::AskedReplacement;
 /// An agent asking the owner to replace four transactions the owner typed with the transfer
 /// they stand for (AGT-090).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct ReplacementRequest {
+pub(crate) struct ReplacementRequest {
     /// Identifies the request in the owner's answer; removal, change and replacement
     /// requests share one order (AGT-091).
     pub id: u32,
@@ -33,7 +33,7 @@ pub struct ReplacementRequest {
 
 /// AGT-092 — one of the four a replacement removes, with what it moved, signed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct ReplacedShown {
+pub(crate) struct ReplacedShown {
     /// The transaction as it stood when the agent asked.
     pub transaction: TransactionShown,
     /// The quantity it moved into the holding, negative out of it, as decimal text; `None`
@@ -46,7 +46,7 @@ pub struct ReplacedShown {
 /// AGT-091 / AGT-096 — what a replacement records, as the owner is shown it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(tag = "kind")]
-pub enum ReplacedWith {
+pub(crate) enum ReplacedWith {
     /// The transfer four transactions become (AGT-091).
     Transfer(TransferShown),
     /// The cash transfer a withdrawal and a deposit become (AGT-096).
@@ -55,7 +55,7 @@ pub enum ReplacedWith {
 
 /// AGT-096 — the cash transfer a withdrawal and a deposit become, as the owner is shown it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct CashTransferShown {
+pub(crate) struct CashTransferShown {
     /// The withdrawal's account's name.
     pub from_account: String,
     /// The deposit's account's name.
@@ -77,7 +77,7 @@ pub struct CashTransferShown {
 
 /// AGT-091 — the transfer a replacement records, as the owner is shown it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
-pub struct TransferShown {
+pub(crate) struct TransferShown {
     /// The sending account's name.
     pub from_account: String,
     /// The receiving account's name.
@@ -116,7 +116,7 @@ pub struct TransferShown {
 
 /// What became of a replacement request, as the agent that asked is told (AGT-090).
 #[derive(Debug, Clone)]
-pub enum ReplacementAnswer {
+pub(crate) enum ReplacementAnswer {
     /// The owner replaced the four: the transfer as it now stands (TRF-060).
     Replaced(Box<TransferView>),
     /// The owner refused, or the session ended before an answer.
@@ -132,7 +132,8 @@ pub enum ReplacementAnswer {
 
 /// A replacement request waiting for the owner's answer, with the transfer it records
 /// (AGT-090).
-pub type WaitingReplacement = Waiting<ReplacementRequest, ReplacementAnswer, AskedReplacement>;
+pub(crate) type WaitingReplacement =
+    Waiting<ReplacementRequest, ReplacementAnswer, AskedReplacement>;
 
 impl State {
     fn withdraw_replacement(&mut self, request_id: u32) -> bool {
@@ -148,7 +149,7 @@ impl AgentConnections {
     /// `shown` with what `transfer` shows, and waits for the answer: `Refused` when
     /// the session is no longer open, or ends before an answer. `replacement` is what the
     /// yes records. A caller that stops waiting withdraws its request.
-    pub async fn ask_replacement(
+    pub(crate) async fn ask_replacement(
         &self,
         granted: &Granted,
         shown: Vec<ReplacedShown>,
@@ -188,7 +189,7 @@ impl AgentConnections {
 
     /// AGT-091 — takes the replacement request the owner answered from those waiting; `None`
     /// when no such request waits. The window is told it is gone.
-    pub fn take_replacement(&self, request_id: u32) -> Option<WaitingReplacement> {
+    pub(crate) fn take_replacement(&self, request_id: u32) -> Option<WaitingReplacement> {
         let taken = {
             let mut state = self.state();
             let position = state
@@ -202,7 +203,7 @@ impl AgentConnections {
     }
 
     /// The replacement requests waiting, oldest first (AGT-091).
-    pub fn replacements(&self) -> Vec<ReplacementRequest> {
+    pub(crate) fn replacements(&self) -> Vec<ReplacementRequest> {
         self.state()
             .replacements
             .iter()

@@ -55,6 +55,7 @@ impl PriceMovementCapture {
     /// readings will ever need is resolved once here, before the per-asset
     /// fetch loop, so a rate recorded meanwhile (FXR-075, FXR-110) can never
     /// leak into either reading.
+    #[expect(clippy::too_many_lines, reason = "not cut yet")]
     pub async fn capture(
         &self,
         scope_asset_ids: &HashSet<String>,
