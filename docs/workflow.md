@@ -136,7 +136,7 @@ runs does not log. A script that runs another logs both (`harness.sh` and each c
 calls), and a worktree keeps its own file: the audit reads the main checkout's. Skills and agents are
 counted from the session's transcript.
 
-**Heavy runs.** A mutation sweep runs in CI only (`mutants.yml`): the local machine cannot carry it beside the hooks and other builds, and an in-place run that dies leaves a mutated source file behind (`git status` first, `git checkout -- <tree>` restores it). A background job is stopped by its task or process id, never by name.
+**Heavy runs.** A mutation sweep runs in CI only (`mutants.yml`): the local machine cannot carry it beside the hooks and other builds, and an in-place run that dies leaves a mutated source file behind (`git status` first, `git checkout -- <tree>` restores it). A background job is stopped by its task or process id, never by name. A workflow's trial in CI starts from the pushed branch with no pull request open; the next task goes on and lands meanwhile, and the pull request opens once the branch records the trial's figures.
 
 **The infra lane's own checks.** What `app:reviewer-infra` checks for this project,
 beside its own checks:
