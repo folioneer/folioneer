@@ -84,7 +84,7 @@ iso_currency = { version = "0.7.1", features = ["iterator"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "cookies", "system-proxy"] }
 semver = "1"
 sha2 = "0.11"
-quick-xml = "0.42"
+quick-xml = "0.43"
 strum = "0.28.0"
 strum_macros = "0.28.0"
 unicode-normalization = "0.1.25"
