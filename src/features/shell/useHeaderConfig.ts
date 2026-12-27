@@ -15,6 +15,8 @@ export function useHeaderConfig(): HeaderConfig {
   const accounts = useAppStore((s) => s.accounts);
 
   const { pathname, searchStr } = location;
+  const accountTitle = (id: string) =>
+    accounts.find((account) => account.id === id)?.name ?? t("account_details.title");
 
   // /accounts/$accountId/transactions/$assetId
   const txAccountId = pathname.match(/^\/accounts\/([^/]+)\/transactions\/([^/]+)$/)?.[1];
@@ -30,12 +32,16 @@ export function useHeaderConfig(): HeaderConfig {
   // /accounts/$accountId
   const accountId = pathname.match(/^\/accounts\/([^/]+)$/)?.[1];
   if (accountId) {
-    const account = accounts.find((a) => a.id === accountId);
     return {
-      title: account?.name ?? t("account_details.title"),
+      title: accountTitle(accountId),
       onBack: () => navigate({ to: "/accounts" }),
     };
   }
+
+  // /accounts/$accountId/performance, /accounts/$accountId/journal — each page names itself
+  // and holds its way back.
+  const pageAccountId = pathname.match(/^\/accounts\/([^/]+)\/(?:performance|journal)$/)?.[1];
+  if (pageAccountId) return { title: accountTitle(pageAccountId) };
 
   // /transactions/new
   if (pathname === "/transactions/new") {
