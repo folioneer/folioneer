@@ -14,7 +14,8 @@ use crate::use_cases::shared::valuation::{
     end_value_as_of, holding_close_date_as_of, holding_end_value_as_of,
     holding_performance_for_span, holding_performance_for_span_windowed, load_priced_assets,
     load_rate_map, metric_for_span, metric_for_span_windowed, month_periods, position_held_as_of,
-    position_transactions, year_periods, PerformanceMetric, PricedAsset, RateMap, PERCENT_SCALE,
+    position_transactions, year_periods, PerformanceMetric, PricedAsset, RateMap, ValuedSpan,
+    PERCENT_SCALE,
 };
 use jiff::civil::Date;
 use serde::Serialize;
@@ -173,26 +174,16 @@ pub(crate) async fn account_performance_series(
         today,
     )
     .await?;
-    let mut yearly = build_yearly(
-        &transactions,
-        &priced_assets,
-        &rate_map,
-        &account.currency,
-        account.cost_basis_method,
-        earliest_date,
-        today,
-        asset_id,
-    );
-    let mut monthly = build_monthly(
-        &transactions,
-        &priced_assets,
-        &rate_map,
-        &account.currency,
-        account.cost_basis_method,
-        earliest_date,
-        today,
-        asset_id,
-    );
+    let inputs = SeriesInputs {
+        transactions: &transactions,
+        priced_assets: &priced_assets,
+        rate_map: &rate_map,
+        account_currency: &account.currency,
+        method: account.cost_basis_method,
+        asset_scope: asset_id,
+    };
+    let mut yearly = build_yearly(&inputs, earliest_date, today);
+    let mut monthly = build_monthly(&inputs, earliest_date, today);
 
     if let Some(ends_on) = ends_on {
         for rows in [&mut yearly, &mut monthly] {
@@ -268,34 +259,44 @@ pub(crate) fn explain_lifetime(
     })
 }
 
+/// What the series of one account is computed from: its transactions, narrowed to one
+/// asset's when `asset_scope` names it (PRF-080, PRF-081), with the prices and the rates that
+/// value them.
+pub(super) struct SeriesInputs<'a> {
+    /// The transactions in scope.
+    pub(super) transactions: &'a [Transaction],
+    /// The assets they name, with their prices.
+    pub(super) priced_assets: &'a HashMap<String, PricedAsset>,
+    /// The rates of every day valued.
+    pub(super) rate_map: &'a RateMap,
+    /// The account's currency.
+    pub(super) account_currency: &'a str,
+    /// The account's cost basis method.
+    pub(super) method: CostBasisMethod,
+    /// The asset the series is narrowed to, if any.
+    pub(super) asset_scope: Option<&'a str>,
+}
+
 /// PRF-020 (account scope) / PRF-082 (asset scope) — the value a period row
 /// reports as of `period_end`: the account's Global Value, or the scoped asset's
 /// position market value.
-pub(super) fn end_value_for_scope(
-    transactions: &[Transaction],
-    priced_assets: &HashMap<String, PricedAsset>,
-    rate_map: &RateMap,
-    account_currency: &str,
-    method: CostBasisMethod,
-    period_end: Date,
-    asset_scope: Option<&str>,
-) -> i64 {
-    match asset_scope {
+pub(super) fn end_value_for_scope(inputs: &SeriesInputs<'_>, period_end: Date) -> i64 {
+    match inputs.asset_scope {
         None => end_value_as_of(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
-            method,
+            inputs.transactions,
+            inputs.priced_assets,
+            inputs.rate_map,
+            inputs.account_currency,
+            inputs.method,
             period_end,
         ),
         Some(asset_id) => holding_end_value_as_of(
-            transactions,
+            inputs.transactions,
             asset_id,
-            priced_assets,
-            rate_map,
-            account_currency,
-            method,
+            inputs.priced_assets,
+            inputs.rate_map,
+            inputs.account_currency,
+            inputs.method,
             period_end,
         ),
     }
@@ -307,45 +308,31 @@ pub(super) fn end_value_for_scope(
 /// (dividends added to gain) for a scoped position. Windowed metrics value an
 /// opening balance at its entry-date market value (PRF-086). A scoped window the
 /// position was not held at the start of has no figure, as account details give
-/// none (ACD-057): its baseline is the end of the day before `period_start`.
-#[allow(clippy::too_many_arguments)]
+/// none (ACD-057): its baseline is the end of the day before the span's first.
 pub(super) fn windowed_metric_for_scope(
-    transactions: &[Transaction],
-    priced_assets: &HashMap<String, PricedAsset>,
-    rate_map: &RateMap,
-    account_currency: &str,
-    start_value: i64,
-    end_value: i64,
-    period_start: Date,
-    period_end: Date,
-    asset_scope: Option<&str>,
+    inputs: &SeriesInputs<'_>,
+    span: ValuedSpan,
 ) -> Option<PerformanceMetric> {
-    match asset_scope {
+    match inputs.asset_scope {
         None => Some(metric_for_span_windowed(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
-            start_value,
-            end_value,
-            period_start,
-            period_end,
+            inputs.transactions,
+            inputs.priced_assets,
+            inputs.rate_map,
+            inputs.account_currency,
+            span,
         )),
         Some(asset_id) => {
-            let baseline = period_start.yesterday().ok()?;
-            if !position_held_as_of(transactions, asset_id, baseline) {
+            let baseline = span.period_start.yesterday().ok()?;
+            if !position_held_as_of(inputs.transactions, asset_id, baseline) {
                 return None;
             }
-            let asset_transactions: Vec<&Transaction> = transactions.iter().collect();
+            let asset_transactions: Vec<&Transaction> = inputs.transactions.iter().collect();
             Some(holding_performance_for_span_windowed(
                 &asset_transactions,
-                priced_assets,
-                rate_map,
-                account_currency,
-                start_value,
-                end_value,
-                period_start,
-                period_end,
+                inputs.priced_assets,
+                inputs.rate_map,
+                inputs.account_currency,
+                span,
             ))
         }
     }
@@ -354,33 +341,12 @@ pub(super) fn windowed_metric_for_scope(
 /// PRF-035 — the lifetime span metric with the flow set matching the scope.
 /// Unlike the windowed variant (PRF-086), an opening balance keeps its typed
 /// cost here, so the pre-account gain stays in since-inception performance.
-fn lifetime_metric_for_scope(
-    transactions: &[Transaction],
-    priced_assets: &HashMap<String, PricedAsset>,
-    start_value: i64,
-    end_value: i64,
-    period_start: Date,
-    period_end: Date,
-    asset_scope: Option<&str>,
-) -> PerformanceMetric {
-    match asset_scope {
-        None => metric_for_span(
-            transactions,
-            start_value,
-            end_value,
-            period_start,
-            period_end,
-        ),
+fn lifetime_metric_for_scope(inputs: &SeriesInputs<'_>, span: ValuedSpan) -> PerformanceMetric {
+    match inputs.asset_scope {
+        None => metric_for_span(inputs.transactions, span),
         Some(_) => {
-            let asset_transactions: Vec<&Transaction> = transactions.iter().collect();
-            holding_performance_for_span(
-                &asset_transactions,
-                priced_assets,
-                start_value,
-                end_value,
-                period_start,
-                period_end,
-            )
+            let asset_transactions: Vec<&Transaction> = inputs.transactions.iter().collect();
+            holding_performance_for_span(&asset_transactions, inputs.priced_assets, span)
         }
     }
 }
@@ -389,35 +355,29 @@ fn lifetime_metric_for_scope(
 /// year-to-date, annualized yield): the close date when the scoped position is
 /// closed as of `period_end`, otherwise `period_end` itself. Account scope never
 /// freezes (its since-inception flows are deposits/withdrawals, not trades).
-pub(super) fn cumulative_metric_end(
-    transactions: &[Transaction],
-    period_end: Date,
-    asset_scope: Option<&str>,
-) -> Date {
-    match asset_scope {
+pub(super) fn cumulative_metric_end(inputs: &SeriesInputs<'_>, period_end: Date) -> Date {
+    match inputs.asset_scope {
         None => period_end,
-        Some(_) => holding_close_date_as_of(transactions, period_end).unwrap_or(period_end),
+        Some(_) => holding_close_date_as_of(inputs.transactions, period_end).unwrap_or(period_end),
     }
 }
 
 /// PRF-035 — since-inception metric: start value is 0 and the flow is the total
-/// net invested over the lifetime span `[inception_start, period_end]`.
+/// net invested over the lifetime span `[earliest_date, period_end]`.
 pub(super) fn since_inception_metric(
-    transactions: &[Transaction],
-    priced_assets: &HashMap<String, PricedAsset>,
+    inputs: &SeriesInputs<'_>,
     end_value: i64,
     earliest_date: Date,
     period_end: Date,
-    asset_scope: Option<&str>,
 ) -> PerformanceMetric {
     lifetime_metric_for_scope(
-        transactions,
-        priced_assets,
-        0,
-        end_value,
-        earliest_date,
-        period_end,
-        asset_scope,
+        inputs,
+        ValuedSpan {
+            start_value: 0,
+            end_value,
+            period_start: earliest_date,
+            period_end,
+        },
     )
 }
 

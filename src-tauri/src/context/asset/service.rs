@@ -1,7 +1,7 @@
 use super::domain::{
     asset_named, proposed_reference, Asset, AssetCategory, AssetCategoryRepository, AssetClass,
-    AssetKind, AssetListings, AssetPrice, AssetPriceRepository, AssetPriceSource, AssetRepository,
-    AssetToSettle, DatedClose, DatedSplitFactor, KindProblem, OtherListing,
+    AssetEdit, AssetKind, AssetListings, AssetPrice, AssetPriceRepository, AssetPriceSource,
+    AssetRepository, AssetToSettle, DatedClose, DatedSplitFactor, KindProblem, OtherListing,
     PriceHistoryBackfillOutcome, ReportedSplit, SYSTEM_CATEGORY_ID,
 };
 use super::error::AssetError;
@@ -374,18 +374,18 @@ impl AssetService {
         let category = find_category_for_asset_crud(&*self.category_repo, &dto.category_id).await?;
 
         let kind = dto.kind.unwrap_or(existing.kind);
-        let asset = existing.update_from(
+        let asset = existing.update_from(AssetEdit {
             kind,
-            dto.name,
-            dto.class,
+            name: dto.name,
+            class: dto.class,
             category,
-            dto.currency,
-            dto.risk_level,
-            dto.reference,
-            dto.isin,
-            dto.exchange,
-            dto.interest_bearing,
-        )?;
+            currency: dto.currency,
+            risk_level: dto.risk_level,
+            reference: dto.reference,
+            isin: dto.isin,
+            exchange: dto.exchange,
+            interest_bearing: dto.interest_bearing,
+        })?;
         self.ensure_no_same_asset(&asset).await?;
 
         let asset = self.asset_repo.update(asset).await.map_err(|e| {

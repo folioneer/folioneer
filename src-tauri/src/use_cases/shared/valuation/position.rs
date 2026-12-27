@@ -18,20 +18,14 @@ use super::*;
 pub(crate) fn holding_performance_for_span(
     asset_transactions: &[&Transaction],
     priced_assets: &HashMap<String, PricedAsset>,
-    start_value: i64,
-    end_value: i64,
-    period_start: Date,
-    period_end: Date,
+    span: ValuedSpan,
 ) -> PerformanceMetric {
     let flows = position_flows(asset_transactions);
     holding_performance_for_span_over_flows(
         &days_of(asset_transactions, priced_assets),
         &flows.trades,
         &flows.dividends,
-        start_value,
-        end_value,
-        period_start,
-        period_end,
+        span,
     )
 }
 
@@ -58,11 +52,14 @@ pub(crate) fn holding_performance_for_span_over_flows(
     position: &PositionDays,
     trades: &[DatedFlow],
     dividends: &[DatedFlow],
-    start_value: i64,
-    end_value: i64,
-    period_start: Date,
-    period_end: Date,
+    span: ValuedSpan,
 ) -> PerformanceMetric {
+    let ValuedSpan {
+        start_value,
+        end_value,
+        period_start,
+        period_end,
+    } = span;
     let net_flow: i128 = trades
         .iter()
         .filter(|flow| flow.date >= period_start && flow.date <= period_end)
@@ -92,16 +89,12 @@ pub(crate) fn holding_performance_for_span_over_flows(
 /// identical except that `OpeningBalance` flows carry their entry-date market
 /// value. Used by every calendar-window position metric; lifetime metrics keep
 /// `holding_performance_for_span`.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn holding_performance_for_span_windowed(
     asset_transactions: &[&Transaction],
     priced_assets: &HashMap<String, PricedAsset>,
     rate_map: &RateMap,
     account_currency: &str,
-    start_value: i64,
-    end_value: i64,
-    period_start: Date,
-    period_end: Date,
+    span: ValuedSpan,
 ) -> PerformanceMetric {
     let flows = position_flows_windowed(
         asset_transactions,
@@ -113,36 +106,26 @@ pub(crate) fn holding_performance_for_span_windowed(
         &days_of(asset_transactions, priced_assets),
         &flows.trades,
         &flows.dividends,
-        start_value,
-        end_value,
-        period_start,
-        period_end,
+        span,
     )
 }
 
 /// ACD-056/057 — the percentage of `holding_performance_for_span_windowed`
 /// (per-line window returns are calendar-window metrics per PRF-086), for
 /// callers that only consume the micro-percent.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn holding_metric_for_span(
     asset_transactions: &[&Transaction],
     priced_assets: &HashMap<String, PricedAsset>,
     rate_map: &RateMap,
     account_currency: &str,
-    start_value: i64,
-    end_value: i64,
-    period_start: Date,
-    period_end: Date,
+    span: ValuedSpan,
 ) -> Option<i64> {
     holding_performance_for_span_windowed(
         asset_transactions,
         priced_assets,
         rate_map,
         account_currency,
-        start_value,
-        end_value,
-        period_start,
-        period_end,
+        span,
     )
     .pct
 }

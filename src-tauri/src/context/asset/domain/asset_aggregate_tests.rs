@@ -92,18 +92,18 @@ fn cash() -> Asset {
 #[test]
 fn update_from_rejects_system_cash_asset() {
     let err = cash()
-        .update_from(
-            AssetKind::Custom,
-            "Renamed".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "AAPL".into(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Renamed".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "AAPL".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap_err();
     assert!(matches!(err, AssetError::CashAssetNotEditable));
 }
@@ -112,18 +112,18 @@ fn update_from_rejects_system_cash_asset() {
 #[test]
 fn update_from_rejects_archived_asset() {
     let err = equity("a1", true)
-        .update_from(
-            AssetKind::Custom,
-            "Renamed".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "AAPL".into(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Renamed".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "AAPL".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap_err();
     assert!(matches!(err, AssetError::Archived));
 }
@@ -132,18 +132,18 @@ fn update_from_rejects_archived_asset() {
 #[test]
 fn update_from_rejects_empty_name() {
     let err = equity("a1", false)
-        .update_from(
-            AssetKind::Custom,
-            "".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "AAPL".into(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "AAPL".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap_err();
     assert!(matches!(err, AssetError::NameEmpty));
 }
@@ -229,18 +229,18 @@ fn block_price_refresh_preserves_other_fields() {
 fn update_from_preserves_price_refresh_lock() {
     let locked = equity("a1", false).block_price_refresh().unwrap();
     let updated = locked
-        .update_from(
-            AssetKind::Custom,
-            "Renamed".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "AAPL".into(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Renamed".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "AAPL".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap();
     assert!(updated.price_refresh_blocked);
 }
@@ -258,18 +258,18 @@ fn ensure_user_managed_rejects_system_cash_asset() {
 #[test]
 fn update_from_applies_all_field_changes() {
     let updated = equity("a1", false)
-        .update_from(
-            AssetKind::Custom,
-            "Microsoft".into(),
-            AssetClass::ETF,
-            AssetCategory::from_storage("cat-tech".into(), "Tech".into()),
-            "EUR".into(),
-            2,
-            "MSFT".into(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Microsoft".into(),
+            class: AssetClass::ETF,
+            category: AssetCategory::from_storage("cat-tech".into(), "Tech".into()),
+            currency: "EUR".into(),
+            risk_level: 2,
+            reference: "MSFT".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap();
     assert_eq!(updated.id, "a1");
     assert!(!updated.is_archived);
@@ -285,18 +285,18 @@ fn update_from_applies_all_field_changes() {
 #[test]
 fn update_from_normalizes_reference() {
     let updated = equity("a1", false)
-        .update_from(
-            AssetKind::Custom,
-            "Apple".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "  msft  ".into(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Apple".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "  msft  ".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap();
     assert_eq!(updated.reference, "MSFT");
 }
@@ -321,18 +321,18 @@ fn update_from_check_order_cash_before_archived() {
         false,
     );
     let err = archived_cash
-        .update_from(
-            AssetKind::Custom,
-            "x".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "AAPL".into(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "x".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "AAPL".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap_err();
     assert!(matches!(err, AssetError::CashAssetNotEditable));
 }
@@ -418,34 +418,34 @@ fn new_carries_interest_bearing_flag() {
 #[test]
 fn update_from_sets_and_clears_interest_bearing() {
     let flagged = equity("a1", false)
-        .update_from(
-            AssetKind::Custom,
-            "Apple".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "AAPL".into(),
-            None,
-            None,
-            true,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Apple".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "AAPL".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: true,
+        })
         .unwrap();
     assert!(flagged.interest_bearing);
 
     let cleared = flagged
-        .update_from(
-            AssetKind::Custom,
-            "Apple".into(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".into(),
-            3,
-            "AAPL".into(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Apple".into(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".into(),
+            risk_level: 3,
+            reference: "AAPL".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap();
     assert!(!cleared.interest_bearing);
 }

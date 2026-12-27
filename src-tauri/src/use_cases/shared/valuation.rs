@@ -28,6 +28,9 @@ pub(crate) use position::*;
 /// The rates a period's valuation needs (FXR-035, FXR-038, FXR-042).
 mod rates;
 pub(crate) use rates::*;
+/// The span a performance is measured over.
+mod span;
+pub(crate) use span::*;
 
 /// Micro-unit scale shared by every monetary field (ADR-001).
 pub(crate) const MICRO: i128 = 1_000_000;
@@ -233,10 +236,12 @@ pub(crate) async fn compute_current_ytd_pct(
         &priced_assets,
         &rate_map,
         account_currency,
-        year_start_baseline,
-        end_value,
-        year_to_date_start(year_of(today), earliest_date),
-        today,
+        ValuedSpan {
+            start_value: year_start_baseline,
+            end_value,
+            period_start: year_to_date_start(year_of(today), earliest_date),
+            period_end: today,
+        },
     );
     Ok(metric.pct)
 }
@@ -482,61 +487,42 @@ fn net_and_weighted_flow(
     (net_flow, weighted_flow)
 }
 
-/// PRF-031/032 — gain and Simple Dietz percentage for a span ending at `period_end`,
-/// whose calendar window is `[period_start, period_end]` and whose start value is
-/// `start_value`. Flows are netted within the window and weighted by the fraction
-/// of the window remaining after each flow's date.
-pub(crate) fn metric_for_span(
-    transactions: &[Transaction],
-    start_value: i64,
-    end_value: i64,
-    period_start: Date,
-    period_end: Date,
-) -> PerformanceMetric {
-    metric_for_span_over_flows(
-        &external_cash_flows(transactions),
-        start_value,
-        end_value,
-        period_start,
-        period_end,
-    )
+/// PRF-031/032 — gain and Simple Dietz percentage for `span`. Flows are netted within its
+/// window and weighted by the fraction of the window remaining after each flow's date.
+pub(crate) fn metric_for_span(transactions: &[Transaction], span: ValuedSpan) -> PerformanceMetric {
+    metric_for_span_over_flows(&external_cash_flows(transactions), span)
 }
 
 /// PRF-086 — `metric_for_span` over the windowed flow set (opening balances at
 /// their entry-date market value). Used by every calendar-window metric
 /// (period-over-period, year-to-date); lifetime metrics keep `metric_for_span`.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn metric_for_span_windowed(
     transactions: &[Transaction],
     priced_assets: &HashMap<String, PricedAsset>,
     rate_map: &RateMap,
     account_currency: &str,
-    start_value: i64,
-    end_value: i64,
-    period_start: Date,
-    period_end: Date,
+    span: ValuedSpan,
 ) -> PerformanceMetric {
     metric_for_span_over_flows(
         &external_cash_flows_windowed(transactions, priced_assets, rate_map, account_currency),
-        start_value,
-        end_value,
-        period_start,
-        period_end,
+        span,
     )
 }
 
 /// PRF-031/032 over pre-extracted flows: gain and Simple Dietz percentage for a
 /// span whose external flows are already signed dated amounts in the reporting
 /// currency (`external_cash_flows`, or currency-converted flows in a
-/// cross-account aggregation, GPF-030). Flows dated outside
-/// `[period_start, period_end]` are ignored.
+/// cross-account aggregation, GPF-030). Flows dated outside the span are ignored.
 pub(crate) fn metric_for_span_over_flows(
     flows: &[DatedFlow],
-    start_value: i64,
-    end_value: i64,
-    period_start: Date,
-    period_end: Date,
+    span: ValuedSpan,
 ) -> PerformanceMetric {
+    let ValuedSpan {
+        start_value,
+        end_value,
+        period_start,
+        period_end,
+    } = span;
     let (net_flow, weighted_flow) = net_and_weighted_flow(flows, period_start, period_end);
 
     let gain = end_value as i128 - start_value as i128 - net_flow;

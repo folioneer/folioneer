@@ -7,6 +7,7 @@ use jiff::civil::Date;
 
 use crate::context::account::{Transaction, TransactionType};
 use crate::core::cash::is_cash_asset;
+use crate::use_cases::shared::performance::SeriesInputs;
 use crate::use_cases::shared::valuation::{
     opening_balance_flow_value, share_exchange_flow_value, PricedAsset, RateMap,
 };
@@ -117,30 +118,25 @@ fn period_bridge(
 
 /// PRF-070–072 (account scope) / PRF-084 (asset scope) — the bridge flow terms
 /// for the scope the series describes.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn bridge_for_scope(
-    transactions: &[Transaction],
-    priced_assets: &HashMap<String, PricedAsset>,
-    rate_map: &RateMap,
-    account_currency: &str,
+    inputs: &SeriesInputs<'_>,
     period_start: Date,
     period_end: Date,
-    asset_scope: Option<&str>,
 ) -> PeriodBridge {
-    match asset_scope {
+    match inputs.asset_scope {
         None => period_bridge(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
+            inputs.transactions,
+            inputs.priced_assets,
+            inputs.rate_map,
+            inputs.account_currency,
             period_start,
             period_end,
         ),
         Some(_) => holding_period_bridge(
-            transactions,
-            priced_assets,
-            rate_map,
-            account_currency,
+            inputs.transactions,
+            inputs.priced_assets,
+            inputs.rate_map,
+            inputs.account_currency,
             period_start,
             period_end,
         ),

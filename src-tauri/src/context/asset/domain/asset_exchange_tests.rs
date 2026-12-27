@@ -114,18 +114,18 @@ fn new_rejects_non_curated_exchange() {
 fn update_from_clears_exchange_when_none_passed() {
     let asset = equity_with_exchange("a1", Some(xpar()));
     let updated = asset
-        .update_from(
-            AssetKind::Custom,
-            "Apple".to_string(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".to_string(),
-            3,
-            "AAPL".to_string(),
-            None,
-            None,
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Apple".to_string(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".to_string(),
+            risk_level: 3,
+            reference: "AAPL".to_string(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        })
         .unwrap();
     assert!(updated.exchange.is_none());
 }
@@ -135,18 +135,18 @@ fn update_from_clears_exchange_when_none_passed() {
 fn update_from_sets_exchange_when_previously_none() {
     let asset = equity_with_exchange("a1", None);
     let updated = asset
-        .update_from(
-            AssetKind::Listed,
-            "Air Liquide".to_string(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "EUR".to_string(),
-            4,
-            "AI".to_string(),
-            Some("US0378331005".to_string()),
-            Some(xpar()),
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Listed,
+            name: "Air Liquide".to_string(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "EUR".to_string(),
+            risk_level: 4,
+            reference: "AI".to_string(),
+            isin: Some("US0378331005".to_string()),
+            exchange: Some(xpar()),
+            interest_bearing: false,
+        })
         .unwrap();
     let exchange = updated
         .exchange
@@ -160,18 +160,18 @@ fn update_from_changes_exchange_to_different_canonical_value() {
     let initial = super::super::exchange::lookup("XNAS").expect("XNAS must be in the curated set");
     let asset = equity_with_exchange("a1", Some(initial));
     let updated = asset
-        .update_from(
-            AssetKind::Listed,
-            "Air Liquide".to_string(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "EUR".to_string(),
-            4,
-            "AI".to_string(),
-            Some("US0378331005".to_string()),
-            Some(xpar()),
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Listed,
+            name: "Air Liquide".to_string(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "EUR".to_string(),
+            risk_level: 4,
+            reference: "AI".to_string(),
+            isin: Some("US0378331005".to_string()),
+            exchange: Some(xpar()),
+            interest_bearing: false,
+        })
         .unwrap();
     let exchange = updated
         .exchange
@@ -184,18 +184,18 @@ fn update_from_changes_exchange_to_different_canonical_value() {
 fn update_from_rejects_non_curated_exchange() {
     let asset = equity_with_exchange("a1", None);
     let err = asset
-        .update_from(
-            AssetKind::Custom,
-            "Some Asset".to_string(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".to_string(),
-            3,
-            "REF".to_string(),
-            None,
-            Some(bogus_exchange()),
-            false,
-        )
+        .update_from(AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Some Asset".to_string(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".to_string(),
+            risk_level: 3,
+            reference: "REF".to_string(),
+            isin: None,
+            exchange: Some(bogus_exchange()),
+            interest_bearing: false,
+        })
         .unwrap_err();
     assert!(
         matches!(&err, AssetError::InvalidExchange { exchange_code } if exchange_code == "BOGUS"),

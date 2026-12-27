@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::use_cases::shared::valuation::{
-    holding_performance_for_span_over_flows, PositionDays, Transfers,
+    holding_performance_for_span_over_flows, PositionDays, Transfers, ValuedSpan,
 };
 
 /// The converted Simple Dietz flow set of the whole aggregation (GPF-030):
@@ -92,19 +92,17 @@ pub(super) fn aggregated_metric(
     period_start: Date,
     period_end: Date,
 ) -> PerformanceMetric {
+    let span = ValuedSpan {
+        start_value,
+        end_value,
+        period_start,
+        period_end,
+    };
     match scope {
-        None => {
-            metric_for_span_over_flows(trades, start_value, end_value, period_start, period_end)
+        None => metric_for_span_over_flows(trades, span),
+        Some(position) => {
+            holding_performance_for_span_over_flows(&position.days, trades, dividends, span)
         }
-        Some(position) => holding_performance_for_span_over_flows(
-            &position.days,
-            trades,
-            dividends,
-            start_value,
-            end_value,
-            period_start,
-            period_end,
-        ),
     }
 }
 

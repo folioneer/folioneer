@@ -107,18 +107,18 @@ fn ast_031_an_edit_is_held_to_the_rules_of_the_kind_it_gives() {
     )
     .expect("custom");
     let edit = |kind: AssetKind, isin: Option<&str>| {
-        custom.clone().update_from(
+        custom.clone().update_from(AssetEdit {
             kind,
-            "Apple".to_string(),
-            AssetClass::Stocks,
-            AssetCategory::default(),
-            "USD".to_string(),
-            3,
-            "AAPL".to_string(),
-            isin.map(str::to_string),
-            None,
-            false,
-        )
+            name: "Apple".to_string(),
+            class: AssetClass::Stocks,
+            category: AssetCategory::default(),
+            currency: "USD".to_string(),
+            risk_level: 3,
+            reference: "AAPL".to_string(),
+            isin: isin.map(str::to_string),
+            exchange: None,
+            interest_bearing: false,
+        })
     };
     assert!(matches!(
         edit(AssetKind::Custom, Some(ISIN)),
@@ -153,18 +153,18 @@ fn ast_031_an_edit_never_makes_an_asset_the_application_s_cash() {
         (AssetKind::Cash, AssetClass::Stocks),
         (AssetKind::Custom, AssetClass::Cash),
     ] {
-        let edited = custom.clone().update_from(
+        let edited = custom.clone().update_from(AssetEdit {
             kind,
-            "Mine".to_string(),
+            name: "Mine".to_string(),
             class,
-            AssetCategory::default(),
-            "EUR".to_string(),
-            1,
-            "EUR".to_string(),
-            None,
-            None,
-            false,
-        );
+            category: AssetCategory::default(),
+            currency: "EUR".to_string(),
+            risk_level: 1,
+            reference: "EUR".to_string(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        });
         assert!(matches!(edited, Err(AssetError::CashAssetNotEditable)));
     }
 }
@@ -343,18 +343,18 @@ fn ast_024_a_crypto_asset_is_refused_the_interest_flag() {
         )
     };
     let edited = |asset: Asset, kind, class| {
-        asset.update_from(
+        asset.update_from(AssetEdit {
             kind,
-            "Some asset".to_string(),
+            name: "Some asset".to_string(),
             class,
-            AssetCategory::default(),
-            "EUR".to_string(),
-            3,
-            "REF".to_string(),
-            None,
-            None,
-            true,
-        )
+            category: AssetCategory::default(),
+            currency: "EUR".to_string(),
+            risk_level: 3,
+            reference: "REF".to_string(),
+            isin: None,
+            exchange: None,
+            interest_bearing: true,
+        })
     };
     let refused = |result: StdResult<Asset, AssetError>| {
         matches!(

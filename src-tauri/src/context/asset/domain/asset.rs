@@ -105,6 +105,32 @@ pub struct Asset {
     pub interest_bearing: bool,
 }
 
+/// What an edit gives an asset: every field an edit sets, the ones left as they were
+/// included.
+#[derive(Debug, Clone)]
+pub struct AssetEdit {
+    /// Its kind.
+    pub kind: AssetKind,
+    /// Its name.
+    pub name: String,
+    /// Its class.
+    pub class: AssetClass,
+    /// Its category.
+    pub category: AssetCategory,
+    /// The currency it is priced in.
+    pub currency: String,
+    /// Its risk level.
+    pub risk_level: u8,
+    /// Its reference, as typed.
+    pub reference: String,
+    /// Its ISIN, as typed.
+    pub isin: Option<String>,
+    /// The exchange it is listed on.
+    pub exchange: Option<Exchange>,
+    /// Whether it earns interest.
+    pub interest_bearing: bool,
+}
+
 impl Asset {
     /// Creates a new Asset.
     #[allow(clippy::too_many_arguments)]
@@ -391,23 +417,19 @@ impl Asset {
     /// state, refuses an edit into the application's cash (AST-031), then
     /// validates the proposed input. Returns the updated `Asset`
     /// for the caller to persist.
-    // The argument count mirrors the field set of Asset and matches the
-    // existing `with_id` factory (B32 precedent above). It cannot be split
-    // without introducing an intermediate value object.
-    #[allow(clippy::too_many_arguments)]
-    pub fn update_from(
-        self,
-        kind: AssetKind,
-        name: String,
-        class: AssetClass,
-        category: AssetCategory,
-        currency: String,
-        risk_level: u8,
-        reference: String,
-        isin: Option<String>,
-        exchange: Option<Exchange>,
-        interest_bearing: bool,
-    ) -> Result<Self, AssetError> {
+    pub fn update_from(self, edit: AssetEdit) -> Result<Self, AssetError> {
+        let AssetEdit {
+            kind,
+            name,
+            class,
+            category,
+            currency,
+            risk_level,
+            reference,
+            isin,
+            exchange,
+            interest_bearing,
+        } = edit;
         self.ensure_user_managed()?;
         self.ensure_not_archived()?;
         if kind == AssetKind::Cash || class == AssetClass::Cash {
