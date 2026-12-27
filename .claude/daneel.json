@@ -54,7 +54,14 @@
       "infra": ["docs/workflow.md"]
     },
     "lanes": {
-      "infra": ["^licence-allowlist\\.json$", "^src-tauri/\\.cargo/audit\\.toml$"]
+      "infra": ["^licence-allowlist\\.json$", "^src-tauri/\\.cargo/audit\\.toml$"],
+      "security": [
+        "^src-tauri/src/agent_connection/((channel|gate|server|sessions|wire)\\.rs|channel/.*\\.rs)$",
+        "^src-tauri/src/shared/infrastructure/((chosen_folder|e2e_run|link_opener|program_path)\\.rs|scheduler/.*\\.rs)$",
+        "^src-tauri/src/use_cases/files/.*/orchestrator\\.rs$",
+        "^src-tauri/src/use_cases/support/update_checker/(kept_installers|service|version_install)\\.rs$",
+        "^src-tauri/src/core/portfolio_(candidate|copy|folder|store)\\.rs$"
+      ]
     }
   },
   "run-entry": {
