@@ -9,7 +9,6 @@
     "column_class": "Classe",
     "column_currency": "Devise",
     "column_risk": "Risque",
-    "column_status": "Statut",
     "column_actions": "Actions",
     "loading": "Chargement des actifs...",
     "empty": "Aucun actif. Créez votre premier actif avec le bouton +.",

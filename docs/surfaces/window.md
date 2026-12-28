@@ -225,7 +225,7 @@ No E2E screenshot yet: a removal without proceeds.
 
 ## assets-list
 
-- Mocks: none yet.
+- Mocks: #1541 `1541/` (the label beside the name).
 - Rules: CSH-015, CSH-016.
 - The window's own (ADR-027): the text search over the page and the archived assets shown on
   demand hide rows of the list the core returned; the page shows no total.
