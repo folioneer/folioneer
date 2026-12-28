@@ -74,7 +74,8 @@ describe("holdings_scrollbar", () => {
 
   before(async () => {
     accountId = await seedAccount("E2E 022 Scrollbar Account");
-    for (let index = 1; index <= 8; index += 1) {
+    // More one-line rows than the window shows at once.
+    for (let index = 1; index <= 24; index += 1) {
       const assetId = await seedAsset(`E2E Scrollbar Asset ${index}`);
       await seedBuy(accountId, assetId, "2020-07-01", 5_000_000);
     }

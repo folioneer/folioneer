@@ -95,7 +95,8 @@ export function ActionMenu({ id, label, notices = [], items, more }: ActionMenuP
               className="fixed z-50 max-h-[calc(100vh-16px)] w-80 overflow-y-auto rounded-2xl bg-m3-surface-container py-2 text-m3-on-surface shadow-elevation-3"
             >
               {notices.map((notice) => (
-                <div key={notice.id}>
+                // biome-ignore lint/a11y/useSemanticElements: a menu holds groups, not fieldsets
+                <div key={notice.id} role="group" aria-labelledby={notice.id}>
                   <p
                     id={notice.id}
                     className="flex items-start gap-1.5 px-4 py-1 text-xs text-m3-warning"

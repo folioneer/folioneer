@@ -99,7 +99,11 @@ export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: Holdi
           </LinkButton>
         ) : (
           /* Where nothing is recorded, the edit-missing-ticker shortcut is plain text. */
-          <span>{t(`mkt.price_state.${row.currentPrice.kind}`)}</span>
+          <span>
+            {row.currentPrice.kind === "missing_ticker"
+              ? t("mkt.price_state.missing_ticker")
+              : t("mkt.price_state.no_price_available")}
+          </span>
         )}
       </div>
     </td>

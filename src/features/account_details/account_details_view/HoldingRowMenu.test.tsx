@@ -198,6 +198,7 @@ describe("a split the account has not recorded (MKT-233, MKT-235)", () => {
     const on = show(holding);
     expect(document.getElementById("holding-unrecorded-split-ardent")).toHaveTextContent("Split");
     openList();
+    expect(screen.getAllByRole("group", { name: /split reported on/ })).toHaveLength(2);
     fireEvent.click(answer("Record the split", /^1-for-10 split reported on .*2024/));
     expect(on.onSplit).toHaveBeenCalledWith("ardent", { date: "2024-03-04", new: 1, old: 10 });
     openList();
