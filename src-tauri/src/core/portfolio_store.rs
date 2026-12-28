@@ -17,10 +17,9 @@ use crate::core::logger::BACKEND;
 
 /// BAK-011 — what is this computer's, not the portfolio's: left out of a backup, and left as it
 /// is by a restore. Every other table is the portfolio's.
-const THIS_COMPUTERS_TABLES: [&str; 6] = [
+const THIS_COMPUTERS_TABLES: [&str; 5] = [
     "import_mapper_choices",
     "price_fetch_failures",
-    "price_fetch_log",
     "profile_in_use",
     "scheduled_fetch_configuration",
     "scheduled_fetch_runs",

@@ -28,8 +28,6 @@ use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::ProfilesFromService;
 use folioneer_lib::shared::infrastructure::uow::SqliteTransactionManager;
-use folioneer_lib::use_cases::market_data::price_freshness::PriceFreshnessUseCase;
-use folioneer_lib::use_cases::market_data::shared::price_fetch_log::SqlitePriceFetchLogRepository;
 use folioneer_lib::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use folioneer_lib::use_cases::portfolio::account_creation::AccountCreationUseCase;
 use folioneer_lib::use_cases::portfolio::account_summary::AccountSummaryUseCase;
@@ -581,70 +579,6 @@ async fn pfl_051_lists_and_lookups_read_the_profile_in_use() {
     assert_eq!(found.id, theirs);
     let every = across_profiles(ctx.accounts.get_all()).await.expect("read");
     assert_eq!(every.len(), 2);
-}
-
-async fn stock(ctx: &Ctx, name: &str) -> String {
-    ctx.assets
-        .create_asset(CreateAssetDTO {
-            kind: None,
-            name: name.into(),
-            reference: name.to_uppercase(),
-            isin: None,
-            class: AssetClass::Stocks,
-            currency: "EUR".into(),
-            risk_level: 3,
-            exchange: None,
-            interest_bearing: false,
-        })
-        .await
-        .expect("asset")
-        .id
-}
-
-// PFL-050 / MKT-200 — the newest price date is that of the assets the profile in use's
-// accounts hold.
-#[tokio::test]
-async fn pfl_050_the_newest_price_date_reads_the_profile_in_use() {
-    let ctx = ctx().await;
-    let parent = ctx.profiles.create("Parent").await.expect("created").id;
-    let mine = account(&ctx, "Depot").await;
-    let theirs = account(&ctx, "Their depot").await;
-    ctx.moving
-        .move_account(&theirs, &parent)
-        .await
-        .expect("moved");
-    for (account_id, name, date) in [
-        (&mine, "Acme", "2025-06-01"),
-        (&theirs, "Bolt", "2025-03-01"),
-    ] {
-        let asset = stock(&ctx, name).await;
-        across_profiles(ctx.trade.open_holding(
-            account_id,
-            asset.clone(),
-            EntryDate::on_the_day(day("2024-01-02")),
-            from_surface(micro(1)),
-            micro(10),
-            Some(1_000_000),
-        ))
-        .await
-        .expect("opening balance");
-        ctx.assets
-            .record_asset_price_in_micros(&asset, day(date), micro(12))
-            .await
-            .expect("price");
-    }
-    let freshness = PriceFreshnessUseCase::new(
-        ctx.accounts.clone(),
-        ctx.assets.clone(),
-        Arc::new(SqlitePriceFetchLogRepository::new(ctx.pool.clone())),
-    );
-    let read = |label: &'static str| {
-        let freshness = &freshness;
-        async move { freshness.read().await.expect(label).newest_price_date }
-    };
-    assert_eq!(read("default in use").await, Some(day("2025-06-01")));
-    ctx.profiles.choose(&parent).await.expect("chosen");
-    assert_eq!(read("parent in use").await, Some(day("2025-03-01")));
 }
 
 // PFL-034 / PFL-032A — creating, renaming, choosing and removing a profile are signalled by

@@ -230,12 +230,6 @@ The date a price is _for_ — the trading day its value reflects — as distinct
 
 > Status: confirmed
 
-### Price freshness
-
-How recent the portfolio's prices are, told by two figures. The **newest price date** is the latest observation date among the prices of the assets currently held. The **last fetch on this computer** is the moment this computer itself last fetched at least one price, in the app or by a scheduled download; each computer keeps its own.
-
-> Status: confirmed
-
 ### Outdated price
 
 A held asset's price older than its kind and class allow (MKT-205): never for a custom asset, cash or real estate; otherwise more than 10 business days for a fund, 5 for any other listed or crypto asset. Judged the same way whatever recorded the price. The account and the portfolio count them. Code: `price_outdated`, `outdated_price_count`. French: "prix ancien" (owner, 2026-10-18).

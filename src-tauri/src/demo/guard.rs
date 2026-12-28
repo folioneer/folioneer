@@ -28,7 +28,6 @@ const READS_OF_THE_DEMO: &[&str] = &[
     "get_account_performance",
     "get_account_summaries",
     "get_global_performance",
-    "get_price_freshness",
     "get_price_fetch_failures",
     "get_profile_overview",
     "get_fraction_operations",

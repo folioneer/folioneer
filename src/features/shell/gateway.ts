@@ -9,13 +9,10 @@ import type {
   CurrencyError,
   DemoError,
   DemoState,
-  Event,
   FailedUpdate,
   FeeGenerationError,
   FirstSteps,
   OfferedCopy,
-  PriceFreshness,
-  PriceFreshnessError,
   ProfileError,
   ProfileList,
   RateHistoryBackfillError,
@@ -138,16 +135,6 @@ export function onAgentConnectionChanged(callback: () => void): Promise<Unlisten
   });
 }
 
-// MKT-202 — the header's price item reads its two figures through the shell's gateway (F26).
-export function getPriceFreshness(): Promise<Result<PriceFreshness, PriceFreshnessError>> {
-  return commands.getPriceFreshness();
-}
-
-// MKT-203 — the kind of every backend event, for the price item to pick what concerns it.
-export function subscribeToEvents(callback: (type: Event["type"]) => void): Promise<UnlistenFn> {
-  return events.event.listen((event) => callback(event.payload.type));
-}
-
 // UPD-041 — the copy offered in place of a portfolio too recent; `null` when none can be read.
 export function getOfferedCopy(): Promise<Result<OfferedCopy | null, BackupError>> {
   return commands.getOfferedCopy();
@@ -223,8 +210,6 @@ export const shellGateway = {
   disconnectAgent,
   removeAgentRecordings,
   onAgentConnectionChanged,
-  getPriceFreshness,
-  subscribeToEvents,
 };
 
 // GPF-011 / FXR-127 — the reference currency every total is reported in, with its choices.

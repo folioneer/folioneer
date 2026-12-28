@@ -24,7 +24,6 @@ use crate::use_cases::files::data_export::DataExportUseCase;
 use crate::use_cases::market_data::asset_web_lookup::AssetWebLookupUseCase;
 use crate::use_cases::market_data::capabilities::Capabilities;
 use crate::use_cases::market_data::price_fetch_failures::PriceFetchFailuresUseCase;
-use crate::use_cases::market_data::price_freshness::PriceFreshnessUseCase;
 use crate::use_cases::market_data::rate_history_backfill::RateHistoryBackfillUseCase;
 use crate::use_cases::market_data::rate_refresh::RateRefreshUseCase;
 use crate::use_cases::market_data::shared::chosen_price_provider::{
@@ -32,9 +31,6 @@ use crate::use_cases::market_data::shared::chosen_price_provider::{
 };
 use crate::use_cases::market_data::shared::price_fetch_failures::{
     PriceFetchFailureRepository, SqlitePriceFetchFailureRepository,
-};
-use crate::use_cases::market_data::shared::price_fetch_log::{
-    PriceFetchLogRepository, SqlitePriceFetchLogRepository,
 };
 use crate::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
@@ -369,22 +365,11 @@ pub fn run() {
                 app_handle.manage(AssetWebLookupUseCase::new(providers.asset_lookup));
 
                 // ----- asset price fetch (the build's External provider, ADR-020) -----
-                // MKT-201 — this installation's fetch log, written by both fetch paths.
-                let price_fetch_log: Arc<dyn PriceFetchLogRepository> =
-                    Arc::new(SqlitePriceFetchLogRepository::new(db.pool.clone()));
                 // EXP — the data export reads every account, asset, transaction, price and rate.
                 app_handle.manage(Arc::new(DataExportUseCase::new(
                     account_service.clone(),
                     asset_service.clone(),
                     Arc::clone(&currency_service),
-                )));
-                // MKT-200/201 — the header's price item. It reads prices already
-                // recorded and this computer's fetch log, so it is built whether or not
-                // anything can fetch.
-                app_handle.manage(Arc::new(PriceFreshnessUseCase::new(
-                    account_service.clone(),
-                    asset_service.clone(),
-                    Arc::clone(&price_fetch_log),
                 )));
                 // BAK — the user's portfolio as a whole, never the demo's (DEM-022).
                 let portfolio_store = Arc::new(PortfolioStore::new(
@@ -426,7 +411,6 @@ pub fn run() {
                         asset_service: asset_service.clone(),
                         currency_service: Arc::clone(&currency_service),
                         event_bus: Arc::clone(&event_bus),
-                        price_fetch_log,
                         price_fetch_failures,
                     },
                 );

@@ -1548,13 +1548,6 @@
     "FractionOperationOfAnotherType": "Eine Spitze gehört zu einem Aktiensplit, zu Gratisaktien oder zu einem Umtausch.",
     "DemoOpen": "Die Demo ist geöffnet und nur zum Lesen. Verlassen Sie sie, um dies zu tun."
   },
-  "price_freshness": {
-    "label": "Kurse",
-    "as_of": "Kurse zum {{date}}",
-    "none": "Noch kein Kurs erfasst",
-    "last_fetch": "Dieser Computer hat die Kurse zuletzt am {{when}} abgerufen",
-    "never_fetched": "Dieser Computer hat noch nie Kurse abgerufen"
-  },
   "lots": {
     "loading": "Lose werden gelesen…",
     "empty": "Kein Los.",

@@ -1548,13 +1548,6 @@
     "FractionOperationOfAnotherType": "Un rompu appartient à une division, à des actions gratuites ou à un échange de titres.",
     "DemoOpen": "La démo est ouverte : elle est en lecture seule. Quittez-la pour faire cela."
   },
-  "price_freshness": {
-    "label": "Prix",
-    "as_of": "Prix au {{date}}",
-    "none": "Aucun prix enregistré",
-    "last_fetch": "Dernière récupération des prix sur cet ordinateur : {{when}}",
-    "never_fetched": "Cet ordinateur n'a jamais récupéré de prix"
-  },
   "lots": {
     "loading": "Lecture des lots…",
     "empty": "Aucun lot.",

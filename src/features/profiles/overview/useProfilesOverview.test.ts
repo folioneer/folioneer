@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useAppStore } from "@/lib/store";
 import { useProfilesOverview } from "./useProfilesOverview";
 
 const mockOverview = vi.fn();
@@ -55,6 +56,18 @@ describe("useProfilesOverview", () => {
     const { result } = renderHook(() => useProfilesOverview());
     await waitFor(() => expect(result.current.overview?.rows).toHaveLength(2));
     act(() => emit("TransactionUpdated"));
+    await waitFor(() => expect(mockOverview).toHaveBeenCalledTimes(2));
+  });
+
+  // MKT-181 — nothing is read again price by price while a fetch runs, once when it ends.
+  it("reads the figures again once a price fetch ends, not at each price", async () => {
+    useAppStore.setState({ priceFetch: { ...useAppStore.getState().priceFetch, active: true } });
+    renderHook(() => useProfilesOverview());
+    await waitFor(() => expect(mockOverview).toHaveBeenCalledTimes(1));
+    act(() => emit("AssetPriceUpdated"));
+    expect(mockOverview).toHaveBeenCalledTimes(1);
+    useAppStore.setState({ priceFetch: { ...useAppStore.getState().priceFetch, active: false } });
+    act(() => emit("AssetPriceFetchCompleted"));
     await waitFor(() => expect(mockOverview).toHaveBeenCalledTimes(2));
   });
 

@@ -8,9 +8,8 @@ use crate::context::asset::{AssetServiceContract, PriceProvider};
 use crate::context::currency::CurrencyService;
 use crate::context::profile::across_profiles;
 use crate::shared::infrastructure::scheduler::DailyFetchScheduler;
-use crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailureRepository;
-use crate::use_cases::market_data::shared::price_fetch_log::{
-    moment_text, PriceFetchLogRepository,
+use crate::use_cases::market_data::shared::price_fetch_failures::{
+    moment_text, PriceFetchFailureRepository,
 };
 use jiff::civil::{Date, DateTime, Time};
 use jiff::ToSpan;
@@ -45,7 +44,6 @@ pub struct ScheduledFetchOrchestrator {
     repository: Arc<dyn ScheduledFetchRepository>,
     scheduler: Arc<dyn DailyFetchScheduler>,
     clock: Clock,
-    fetch_log: Option<Arc<dyn PriceFetchLogRepository>>,
     fetch_failures: Option<Arc<dyn PriceFetchFailureRepository>>,
 }
 
@@ -69,16 +67,8 @@ impl ScheduledFetchOrchestrator {
             repository,
             scheduler,
             clock,
-            fetch_log: None,
             fetch_failures: None,
         }
-    }
-
-    /// Records the moment of each run that updated at least one asset in this
-    /// installation's fetch log (MKT-201).
-    pub fn with_fetch_log(mut self, fetch_log: Arc<dyn PriceFetchLogRepository>) -> Self {
-        self.fetch_log = Some(fetch_log);
-        self
     }
 
     /// Records, per asset, why the run could not price it, and forgets the failure of each
@@ -273,15 +263,6 @@ impl ScheduledFetchOrchestrator {
         self.refresh_rates(fx_pairs, from, to).await;
 
         self.record(run.clone()).await?;
-        // MKT-201 — a run that updated at least one asset is a fetch on this computer. A
-        // failed write never fails the run, which is already recorded.
-        if run.updated_count > 0 {
-            if let Some(fetch_log) = &self.fetch_log {
-                if let Err(error) = fetch_log.record_completed(now).await {
-                    tracing::warn!(target: crate::core::logger::BACKEND, err = ?error, "scheduled run: recording the fetch moment failed (MKT-201)");
-                }
-            }
-        }
         Ok(run)
     }
 

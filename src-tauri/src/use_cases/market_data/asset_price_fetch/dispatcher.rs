@@ -15,10 +15,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::movement_capture::PriceMovementCapture;
 use crate::use_cases::market_data::shared::price_fetch_failures::{
-    PriceFetchFailureReason, PriceFetchFailureRepository,
-};
-use crate::use_cases::market_data::shared::price_fetch_log::{
-    FetchMomentClock, PriceFetchLogRepository,
+    FetchMomentClock, PriceFetchFailureReason, PriceFetchFailureRepository,
 };
 use crate::use_cases::market_data::shared::price_movement::build_report;
 
@@ -36,7 +33,6 @@ pub struct Dispatcher {
     price_repo: Arc<dyn AssetPriceRepository>,
     event_bus: Arc<SideEffectEventBus>,
     clock: Clock,
-    fetch_log: Option<(Arc<dyn PriceFetchLogRepository>, FetchMomentClock)>,
     fetch_failures: Option<(Arc<dyn PriceFetchFailureRepository>, FetchMomentClock)>,
 }
 
@@ -53,20 +49,8 @@ impl Dispatcher {
             price_repo,
             event_bus,
             clock,
-            fetch_log: None,
             fetch_failures: None,
         }
-    }
-
-    /// Records the moment, read from `now`, of each fetch task that priced at least one
-    /// asset in this installation's fetch log (MKT-201).
-    pub fn with_fetch_log(
-        mut self,
-        fetch_log: Arc<dyn PriceFetchLogRepository>,
-        now: FetchMomentClock,
-    ) -> Self {
-        self.fetch_log = Some((fetch_log, now));
-        self
     }
 
     /// Records, per asset, why the task could not price it, and forgets the failure of
@@ -241,19 +225,6 @@ impl Dispatcher {
                     done: ok + skipped,
                     total,
                 });
-            }
-
-            // MKT-201 — a task that priced at least one asset is a fetch on this computer,
-            // recorded before the completion event so a reader woken by the event finds
-            // the new moment. A failed write never fails the task.
-            if let Some((fetch_log, now)) = self.fetch_log.as_ref().filter(|_| ok > 0) {
-                if let Err(e) = fetch_log.record_completed(now()).await {
-                    tracing::warn!(
-                        target: BACKEND,
-                        err = ?e,
-                        "asset_price_fetch: recording the fetch moment failed (MKT-201)"
-                    );
-                }
             }
 
             self.event_bus.publish(Event::AssetPriceFetchCompleted {

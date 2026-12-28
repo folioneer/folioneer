@@ -1548,13 +1548,6 @@
     "FractionOperationOfAnotherType": "A fraction belongs to a split, free shares or a share exchange.",
     "DemoOpen": "The demo is open: it is read-only. Leave it to do this."
   },
-  "price_freshness": {
-    "label": "Prices",
-    "as_of": "Prices as of {{date}}",
-    "none": "No price recorded yet",
-    "last_fetch": "This computer last fetched prices on {{when}}",
-    "never_fetched": "This computer has never fetched prices"
-  },
   "lots": {
     "loading": "Reading the lots…",
     "empty": "No lot.",

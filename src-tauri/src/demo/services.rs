@@ -8,9 +8,7 @@ use crate::context::profile::ProfileService;
 use crate::core::{Database, SideEffectEventBus};
 use crate::shared::infrastructure::container::AppContainer;
 use crate::use_cases::market_data::price_fetch_failures::orchestrator::PriceFetchFailuresUseCase;
-use crate::use_cases::market_data::price_freshness::PriceFreshnessUseCase;
 use crate::use_cases::market_data::shared::price_fetch_failures::SqlitePriceFetchFailureRepository;
-use crate::use_cases::market_data::shared::price_fetch_log::SqlitePriceFetchLogRepository;
 use crate::use_cases::performance::account_performance::AccountPerformanceUseCase;
 use crate::use_cases::performance::global_performance::GlobalPerformanceUseCase;
 use crate::use_cases::portfolio::account_creation::AccountCreationUseCase;
@@ -38,7 +36,6 @@ pub struct DemoServices {
     pub account_summary: AccountSummaryUseCase,
     pub fee_schedule: FeeScheduleUseCase,
     pub global_performance: GlobalPerformanceUseCase,
-    pub price_freshness: Arc<PriceFreshnessUseCase>,
     pub price_fetch_failures: Arc<PriceFetchFailuresUseCase>,
     pub profile_overview: Arc<ProfileOverviewUseCase>,
     pub fraction: FractionUseCase,
@@ -86,7 +83,6 @@ impl DemoServices {
             fee_schedules,
             ..
         } = container(&db);
-        let fetch_log = Arc::new(SqlitePriceFetchLogRepository::new(db.pool.clone()));
         let failures = Arc::new(SqlitePriceFetchFailureRepository::new(db.pool.clone()));
         Self {
             profile_overview: Arc::new(ProfileOverviewUseCase::new(
@@ -117,11 +113,6 @@ impl DemoServices {
                 asset_service.clone(),
                 Arc::clone(&currency_service),
             ),
-            price_freshness: Arc::new(PriceFreshnessUseCase::new(
-                account_service.clone(),
-                asset_service.clone(),
-                fetch_log,
-            )),
             price_fetch_failures: Arc::new(PriceFetchFailuresUseCase::new(
                 asset_service.clone(),
                 failures,

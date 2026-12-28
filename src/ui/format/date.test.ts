@@ -6,7 +6,6 @@ import {
   formatIsoDateTime,
   formatIsoDateTimeDayLong,
   formatIsoDateTimeLong,
-  formatIsoDateTimeNumeric,
   formatIsoTime,
   todayIso,
 } from "./date";
@@ -107,20 +106,6 @@ describe("formatIsoDateLong and formatIsoDateTimeLong", () => {
   it("return the raw input unchanged when it does not parse", () => {
     expect(formatIsoDateLong("soon", "fr")).toBe("soon");
     expect(formatIsoDateTimeLong("soon", "fr")).toBe("soon");
-  });
-});
-
-describe("formatIsoDateTimeNumeric", () => {
-  it("formats an ISO date-time as a French numeric date + short time", () => {
-    expect(formatIsoDateTimeNumeric("2026-09-19T08:14:03", "fr")).toBe("19/09/2026 08:14");
-  });
-
-  it("formats an ISO date-time as a US numeric date + short time", () => {
-    expect(formatIsoDateTimeNumeric("2026-09-19T08:14:03", "en")).toBe("9/19/2026 8:14 AM");
-  });
-
-  it("returns the raw input unchanged when it does not parse", () => {
-    expect(formatIsoDateTimeNumeric("not-a-timestamp", "fr")).toBe("not-a-timestamp");
   });
 });
 

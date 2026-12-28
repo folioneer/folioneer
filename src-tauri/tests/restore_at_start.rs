@@ -136,7 +136,7 @@ async fn transactions(file: &Path) -> i64 {
 /// What this computer's data holds of its fetches.
 async fn fetches(file: &Path) -> i64 {
     let mut conn = connect(file).await;
-    let count = sqlx::query_scalar("SELECT COUNT(*) FROM price_fetch_log")
+    let count = sqlx::query_scalar("SELECT COUNT(*) FROM scheduled_fetch_runs")
         .fetch_one(&mut conn)
         .await
         .expect("counted");
@@ -167,10 +167,14 @@ async fn changed_by_a_newer_version() -> tempfile::TempDir {
     let folder = tempfile::tempdir().expect("data folder");
     let pool = open(folder.path()).await;
     record(&pool, "PEA", 2).await;
-    sqlx::query("INSERT INTO price_fetch_log VALUES (1, '2026-03-02T08:00:00Z')")
-        .execute(&pool)
-        .await
-        .expect("fetched");
+    sqlx::query(
+        "INSERT INTO scheduled_fetch_runs
+         (id, executed_at, trigger_date, outcome, updated_count, skipped_count)
+         VALUES ('run', '2026-03-02T08:00:00', '2026-03-02', 'Succeeded', 1, 0)",
+    )
+    .execute(&pool)
+    .await
+    .expect("fetched");
     pool.close().await;
     copy_left_by(folder.path(), OLDER).await;
     let pool = open(folder.path()).await;
