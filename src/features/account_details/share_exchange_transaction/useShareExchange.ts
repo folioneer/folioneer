@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ShareExchangeDTO, ShareExchangeError, ShareExchangeView } from "@/bindings";
+import type { ShareExchangeDTO } from "@/bindings";
 import { getLastOperationDate, setLastOperationDate } from "@/lib/lastOperationDateStorage";
 import { logger } from "@/lib/logger";
 import {
@@ -12,11 +12,11 @@ import {
   isPositiveQuantity,
 } from "@/lib/microUnits";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
-import { useLatestCheck } from "@/ui/hooks/useLatestCheck";
 import { accountDetailsGateway } from "../gateway";
 import { useFractionPart } from "../shared/fraction/useFractionPart";
 import { shareExchangeErrorToI18n, type TransferRefusal } from "../shared/takeOutErrors";
 import { validateAmount, validateDate } from "../shared/validateCashForm";
+import { useShareExchangePreview } from "./useShareExchangePreview";
 
 /** The holding an exchange gives up (window.md § share-exchange-form). */
 export interface ShareExchangeTarget {
@@ -222,36 +222,8 @@ export function useShareExchange({
     cashBetweenCurrencies,
   ]);
 
-  // SHX-052 — the summary is the core's preview of what recording would make; a correction is
-  // not previewed. The note changes nothing the preview shows.
-  const previewRequest = useMemo(
-    () => (editMode || dto === null ? null : { ...dto, note: null }),
-    [editMode, dto],
-  );
-  const logFailure = useCallback(
-    (cause: unknown) => logger.error("[useShareExchange] the preview failed", { error: cause }),
-    [],
-  );
-  const preview = useLatestCheck<ShareExchangeDTO, ShareExchangeView, ShareExchangeError>(
-    previewRequest,
-    accountDetailsGateway.previewShareExchange,
-    logFailure,
-  );
-
-  const shownRefusal = useMemo<TransferRefusal | null>(
-    () =>
-      refusal ??
-      (preview.error
-        ? shareExchangeErrorToI18n(
-            preview.error,
-            target.assetReference,
-            formData.date,
-            i18n.language,
-          )
-        : null),
-    [refusal, preview.error, target.assetReference, formData.date, i18n.language],
-  );
-
+  const preview = useShareExchangePreview(dto, !!editMode, target.assetReference, formData.date);
+  const shownRefusal = refusal ?? preview.refusal;
   const isFormValid = dto !== null && shownRefusal === null;
 
   const handleChange = useCallback(
