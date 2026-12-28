@@ -3,7 +3,7 @@ import type { BuyHoldingDTO, SellHoldingDTO, Transaction } from "@/bindings";
 import { logger } from "@/lib/logger";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "./gateway";
-import { transactionMutationErrorToI18n } from "./shared/transactionErrors";
+import { purchaseErrorToI18n, transactionMutationErrorToI18n } from "./shared/transactionErrors";
 import type { CorrectTransactionFields } from "./shared/types";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
@@ -19,7 +19,7 @@ export function useTransactions() {
       if (res.status === "ok") {
         return { data: res.data, error: null };
       }
-      return { data: null, error: transactionMutationErrorToI18n(res.error) };
+      return { data: null, error: purchaseErrorToI18n(res.error) };
     } catch (e) {
       logger.error("Failed to buy holding", { error: e });
       return { data: null, error: UNKNOWN_ERROR };

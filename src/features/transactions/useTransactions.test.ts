@@ -129,7 +129,7 @@ describe("useTransactions", () => {
   });
 
   // CSH-081 — InsufficientCash is formatted with payload (balance + currency)
-  it("buyHolding formats InsufficientCash with balance + currency", async () => {
+  it("a purchase the cash does not cover gives the balance and says to record a deposit", async () => {
     mockBuyHolding.mockResolvedValue({
       status: "error",
       error: {
@@ -147,7 +147,7 @@ describe("useTransactions", () => {
       ret = await result.current.buyHolding(buyDto);
     });
     expect(ret.error).toEqual({
-      key: "cash.insufficient_cash_inline",
+      key: "transaction.purchase_insufficient_cash",
       vars: { balance: "50,00", currency: "EUR" },
     });
   });

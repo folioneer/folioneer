@@ -607,6 +607,7 @@
     "starting": "Initialisation en cours…"
   },
   "transaction": {
+    "purchase_insufficient_cash": "Liquidités insuffisantes : {{balance}} {{currency}} disponibles. Enregistrez d'abord un dépôt.",
     "error_over_held_on": "Plus que les {{held}} {{reference}} détenus le {{date}}.",
     "error_none_held_on": "Aucun {{reference}} détenu le {{date}}.",
     "error_later_left_short": "Retirer ces unités à cette date laisserait une transaction ultérieure sans unités suffisantes.",
