@@ -850,7 +850,7 @@
       "no_price_available": "No price available"
     },
     "fetch_failure": {
-      "NoData": "Not updated: no price from the provider",
+      "NoData": "No price for this ticker: check it",
       "ProviderUnreachable": "Not updated: the provider could not be reached",
       "NotSaved": "Not updated: the price could not be saved",
       "tooltip": "Fetch that could not price it: {{date}}"

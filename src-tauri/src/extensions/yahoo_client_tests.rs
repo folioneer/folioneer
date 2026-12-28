@@ -1,5 +1,61 @@
 use super::*;
 use crate::shared::domain::iso_date::day;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+
+/// What Yahoo answered for a symbol it does not know, recorded on 2026-12-28: a 404.
+const UNKNOWN_SYMBOL: &str = r#"{"chart":{"result":null,"error":{"code":"Not Found","description":"No data found, symbol may be delisted"}}}"#;
+
+/// A client whose address is a local server answering its one request with `status` and `body`.
+async fn client_answered(status: &'static str, body: &'static str) -> ReqwestYahooClient {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.expect("accept");
+        let mut request = vec![0; 8192];
+        let _ = stream.read(&mut request).await.expect("read");
+        let response = format!(
+            "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(response.as_bytes()).await.expect("write");
+    });
+    ReqwestYahooClient {
+        client: reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .expect("client"),
+        chart_url: format!("http://{address}/chart/"),
+    }
+}
+
+// MKT-220 — the window's fetch and the scheduled one ask for a price or for daily closes, the
+// price history for daily closes: a symbol Yahoo does not know is an answer without a price.
+#[tokio::test]
+async fn mkt_220_an_unknown_symbol_has_no_price_and_no_daily_close() {
+    let asked = client_answered("404 Not Found", UNKNOWN_SYMBOL).await;
+    let quote = asked.fetch_price("NOPE").await.expect("an answer");
+    let asked = client_answered("404 Not Found", UNKNOWN_SYMBOL).await;
+    let closes = asked
+        .fetch_daily_closes("NOPE", day("2026-12-01"), day("2026-12-28"))
+        .await
+        .expect("an answer");
+    assert_eq!(quote, None);
+    assert_eq!(closes, None);
+}
+
+// MKT-220 — a provider that fails is told as such, by the price and by the daily closes.
+#[tokio::test]
+async fn mkt_220_a_provider_that_fails_is_a_failure() {
+    let asked = client_answered("502 Bad Gateway", UNKNOWN_SYMBOL).await;
+    let quote = asked.fetch_price("AAPL").await;
+    let asked = client_answered("429 Too Many Requests", "Too Many Requests").await;
+    let closes = asked
+        .fetch_daily_closes("AAPL", day("2026-12-01"), day("2026-12-28"))
+        .await;
+    assert!(quote.is_err());
+    assert!(closes.is_err());
+}
 
 // MKT-102/117 — a US quote: price to micros, date from the regular-market timestamp.
 #[test]
@@ -34,6 +90,24 @@ fn major_currency_unchanged() {
 fn unknown_symbol_returns_ok_none() {
     let body = r#"{"chart":{"result":null,"error":{"code":"Not Found","description":"No data found, symbol may be delisted"}}}"#;
     assert_eq!(parse_quote(body).unwrap(), None);
+}
+
+// MKT-220 — any other failure stays the provider's: a 404 from something in between, a
+// refusal or an outage, whatever its body.
+#[test]
+fn mkt_220_any_other_status_is_a_failure_of_the_provider() {
+    let unknown = r#"{"chart":{"result":null,"error":{"code":"Not Found","description":""}}}"#;
+    let other = r#"{"chart":{"result":null,"error":{"code":"Unauthorized","description":""}}}"#;
+    assert!(!is_an_answer(
+        reqwest::StatusCode::NOT_FOUND,
+        "<html>404</html>"
+    ));
+    assert!(!is_an_answer(reqwest::StatusCode::NOT_FOUND, other));
+    assert!(!is_an_answer(
+        reqwest::StatusCode::TOO_MANY_REQUESTS,
+        unknown
+    ));
+    assert!(!is_an_answer(reqwest::StatusCode::BAD_GATEWAY, unknown));
 }
 
 // No price in the response (null regularMarketPrice) is a quiet skip.

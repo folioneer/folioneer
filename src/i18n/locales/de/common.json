@@ -850,7 +850,7 @@
       "no_price_available": "Kein Kurs verfügbar"
     },
     "fetch_failure": {
-      "NoData": "Nicht aktualisiert: kein Kurs vom Anbieter",
+      "NoData": "Kein Kurs für dieses Tickersymbol: Bitte prüfen Sie es",
       "ProviderUnreachable": "Nicht aktualisiert: Der Anbieter war nicht erreichbar",
       "NotSaved": "Nicht aktualisiert: Der Kurs konnte nicht gespeichert werden",
       "tooltip": "Abruf, der keinen Kurs liefern konnte: {{date}}"
