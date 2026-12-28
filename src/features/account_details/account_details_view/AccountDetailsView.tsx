@@ -19,6 +19,7 @@ import { performanceColumnKey } from "../shared/presenter";
 import { AccountDetailsHeader } from "./AccountDetailsHeader";
 import { CashActionForms } from "./CashActionForms";
 import { ClosedHoldingRow } from "./ClosedHoldingRow";
+import { EmptyPositions } from "./EmptyPositions";
 import { HoldingActionForms } from "./HoldingActionForms";
 import { HoldingPaymentForms } from "./HoldingPaymentForms";
 import { HoldingRow } from "./HoldingRow";
@@ -163,18 +164,12 @@ export function AccountDetailsView() {
                 </table>
               </div>
 
-              {/* ACD-034 / CSH-098 — asset-positions empty message; the Cash row is
-                  excluded from the count, so a cash-only account still reads "No positions yet" */}
               {!view.hasNonCashActiveHoldings && (
-                <div className="flex flex-col items-center justify-center gap-4 py-8">
-                  <p className="text-m3-on-surface-variant italic">
-                    {t(
-                      view.summary?.isAllClosed
-                        ? "account_details.empty_all_closed"
-                        : "account_details.empty_no_positions",
-                    )}
-                  </p>
-                </div>
+                <EmptyPositions
+                  isAllClosed={view.summary?.isAllClosed ?? false}
+                  readOnly={view.readOnly}
+                  width={scrollbar.viewportWidth}
+                />
               )}
 
               {/* ACD-048 — Closed positions section (collapsible) */}

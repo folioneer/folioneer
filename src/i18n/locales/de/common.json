@@ -762,6 +762,7 @@
     "total_realized_pnl": "Realisierter G/V gesamt",
     "pnl_placeholder": "—",
     "empty_no_positions": "Noch keine Positionen",
+    "empty_no_positions_hint": "Nutzen Sie „{{position}}“ oben für das, was Sie bereits halten, oder „{{transaction}}“ unten für einen Kauf.",
     "empty_all_closed": "Alle Positionen sind geschlossen",
     "add_transaction": "Transaktion hinzufügen",
     "error_load": "Die Kontodetails konnten nicht geladen werden",

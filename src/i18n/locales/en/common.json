@@ -762,6 +762,7 @@
     "total_realized_pnl": "Total Realized P&L",
     "pnl_placeholder": "—",
     "empty_no_positions": "No positions yet",
+    "empty_no_positions_hint": "Use “{{position}}”, at the top, for what you already hold, or “{{transaction}}”, at the bottom, for a purchase.",
     "empty_all_closed": "All positions are closed",
     "add_transaction": "Add Transaction",
     "error_load": "Failed to load account details",
