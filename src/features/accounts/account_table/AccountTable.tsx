@@ -23,7 +23,6 @@ import { useAccountTable } from "./useAccountTable";
 import { useOutdatedPrices } from "./useOutdatedPrices";
 
 interface AccountTableProps {
-  searchTerm: string;
   /** Whether the archived accounts are listed. */
   showArchived: boolean;
   /** ACD-010 — callback when the user clicks an account row (excluding action buttons). */
@@ -32,12 +31,7 @@ interface AccountTableProps {
   onHoldingOpen: (accountId: string, assetId: string) => void;
 }
 
-export function AccountTable({
-  searchTerm,
-  showArchived,
-  onAccountClick,
-  onHoldingOpen,
-}: AccountTableProps) {
+export function AccountTable({ showArchived, onAccountClick, onHoldingOpen }: AccountTableProps) {
   const { t, i18n } = useTranslation();
   // ACC-046 — the wrapper lists name each account's wrapper.
   const wrapperLists = useWrapperLists();
@@ -70,21 +64,19 @@ export function AccountTable({
   const { ordered, move, canMove } = useAccountOrder(summaries);
   const table = useAccountTable(
     ordered,
-    searchTerm,
     deleteAccount,
     getAccountDeletionSummary,
     onAccountClick,
     showArchived,
   );
   const {
-    filteredAccounts,
+    listedAccounts,
     handleRowKeyDown,
     handleEditClick,
     handleEditClose,
     handleDeleteClick,
     isEmpty,
     isAllArchived,
-    hasNoSearchResults,
     fetchingSummaryFor,
     editData,
     actionError,
@@ -92,21 +84,16 @@ export function AccountTable({
     readOnly,
   } = table;
   // ACC-007 (#1389, the validated mock) — nothing moves while only some accounts are shown.
-  const isMovable = canMove && !readOnly && holder === null && searchTerm.trim().length === 0;
-  const moves = useAccountMoves(filteredAccounts, isMovable, move);
-  const dragged = filteredAccounts.find(({ id }) => id === moves.drag?.id);
+  const isMovable = canMove && !readOnly && holder === null;
+  const moves = useAccountMoves(listedAccounts, isMovable, move);
+  const dragged = listedAccounts.find(({ id }) => id === moves.drag?.id);
   const archiving = useAccountArchiving(setActionError);
   const outdated = useOutdatedPrices(outdatedPrices);
 
   const columns = readOnly ? 7 : 8;
 
-  // ACC-032 — the portfolio total, every account's, hides while a search filters the list.
-  const showPortfolioTotal =
-    !loading &&
-    !isEmpty &&
-    !fetchError &&
-    searchTerm.trim().length === 0 &&
-    portfolioTotal !== null;
+  // ACC-032 — the portfolio total, every account's.
+  const showPortfolioTotal = !loading && !isEmpty && !fetchError && portfolioTotal !== null;
 
   return (
     <div className="m3-table-container flex-1">
@@ -151,7 +138,7 @@ export function AccountTable({
               </td>
             </tr>
           ) : isEmpty ? (
-            // ACC-012 — empty state distinct from no-search-results
+            // ACC-012 — no account yet
             <tr>
               <td
                 colSpan={columns}
@@ -169,18 +156,8 @@ export function AccountTable({
                 {t("account.all_archived")}
               </td>
             </tr>
-          ) : hasNoSearchResults ? (
-            // ACC-011 — no search results (filter active, no match)
-            <tr>
-              <td
-                colSpan={columns}
-                className="m3-td text-center py-12 text-m3-on-surface-variant italic"
-              >
-                {t("account.no_search_results")}
-              </td>
-            </tr>
           ) : (
-            filteredAccounts.map((account) => (
+            listedAccounts.map((account) => (
               <AccountRow
                 key={account.id}
                 account={account}

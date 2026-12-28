@@ -59,14 +59,7 @@ const field = (name: string) =>
   document.querySelector<HTMLSelectElement>(`#edit-account-form [name="${name}"]`);
 
 async function openTheForm() {
-  render(
-    <AccountTable
-      searchTerm=""
-      showArchived={false}
-      onAccountClick={vi.fn()}
-      onHoldingOpen={vi.fn()}
-    />,
-  );
+  render(<AccountTable showArchived={false} onAccountClick={vi.fn()} onHoldingOpen={vi.fn()} />);
   await act(async () => {});
   await act(async () => {
     fireEvent.click(document.getElementById("action-edit-account-a") as HTMLElement);

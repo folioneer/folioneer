@@ -65,12 +65,7 @@ vi.mock("../useAccountSummaries", () => ({
 
 const onHoldingOpen = vi.fn();
 const table = () => (
-  <AccountTable
-    searchTerm=""
-    showArchived={false}
-    onAccountClick={vi.fn()}
-    onHoldingOpen={onHoldingOpen}
-  />
+  <AccountTable showArchived={false} onAccountClick={vi.fn()} onHoldingOpen={onHoldingOpen} />
 );
 
 // MKT-209 — the chip of the total opens the list of the prices it counts.

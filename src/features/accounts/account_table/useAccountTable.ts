@@ -9,7 +9,6 @@ const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 
 export function useAccountTable(
   summaries: AccountSummary[],
-  searchTerm: string,
   deleteAccount: (id: string) => Promise<{ error: I18nMessage | null }>,
   getAccountDeletionSummary: (
     id: string,
@@ -128,12 +127,10 @@ export function useAccountTable(
     }
   }, [deleteData, deleteAccount]);
 
-  const filteredAccounts = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    return accounts
-      .filter((a) => a.name.toLowerCase().includes(term))
-      .map((a) => ({ ...a, bank_name: bankNameByAccountId.get(a.id) ?? "" }));
-  }, [accounts, searchTerm, bankNameByAccountId]);
+  const listedAccounts = useMemo(
+    () => accounts.map((a) => ({ ...a, bank_name: bankNameByAccountId.get(a.id) ?? "" })),
+    [accounts, bankNameByAccountId],
+  );
 
   // ACC-018 / ACC-019 — an account with a transaction, every position closed included,
   // gets the reinforced dialog; one never used, the standard one.
@@ -144,17 +141,14 @@ export function useAccountTable(
         : "standard"
       : null;
 
-  // ACC-012 — no accounts exist and no search is active
-  const isEmpty = summaries.length === 0 && searchTerm.trim().length === 0;
+  // ACC-012 — no accounts exist
+  const isEmpty = summaries.length === 0;
 
   // #1223 — every account is archived and hidden: the list says so, never that there is none.
-  const isAllArchived = !isEmpty && accounts.length === 0 && searchTerm.trim().length === 0;
-
-  // ACC-011 — search is active but no results match
-  const hasNoSearchResults = searchTerm.trim().length > 0 && filteredAccounts.length === 0;
+  const isAllArchived = !isEmpty && accounts.length === 0;
 
   return {
-    filteredAccounts,
+    listedAccounts,
     handleRowKeyDown,
     handleEditClick,
     handleEditClose,
@@ -162,7 +156,6 @@ export function useAccountTable(
     handleDeleteCancel,
     isEmpty,
     isAllArchived,
-    hasNoSearchResults,
     deleteData,
     deleteSummary,
     deleteDialog,

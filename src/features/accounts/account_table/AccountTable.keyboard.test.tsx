@@ -49,12 +49,7 @@ const shown = (id: string) => document.getElementById(id);
 
 async function press(id: string, key: string) {
   render(
-    <AccountTable
-      searchTerm=""
-      showArchived={true}
-      onAccountClick={onAccountClick}
-      onHoldingOpen={vi.fn()}
-    />,
+    <AccountTable showArchived={true} onAccountClick={onAccountClick} onHoldingOpen={vi.fn()} />,
   );
   await waitFor(() => expect(shown(id)).not.toBeNull());
   act(() => shown(id)?.focus());

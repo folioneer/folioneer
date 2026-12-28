@@ -63,14 +63,9 @@ function drawn() {
   });
 }
 
-async function shown(searchTerm = "") {
+async function shown() {
   render(
-    <AccountTable
-      searchTerm={searchTerm}
-      showArchived={false}
-      onAccountClick={onAccountClick}
-      onHoldingOpen={vi.fn()}
-    />,
+    <AccountTable showArchived={false} onAccountClick={onAccountClick} onHoldingOpen={vi.fn()} />,
   );
   await waitFor(() => expect(row("Bank")).not.toBeNull());
 }
@@ -138,13 +133,6 @@ describe("AccountTable — the user's order (ACC-007)", () => {
     expect(listed()).toEqual(["Bank", "Savings", "Broker"]);
     fireEvent.keyDown(row("Savings"), { key: "ArrowDown" });
     expect(listed()).toEqual(["Bank", "Savings", "Broker"]);
-  });
-
-  it("moves nothing while a search filters the list", async () => {
-    await shown("b");
-    expect(handle("Bank")).toBeNull();
-    fireEvent.keyDown(row("Broker"), { key: "ArrowUp", altKey: true });
-    expect(listed()).toEqual(["Bank", "Broker"]);
   });
 
   it("moves nothing while a holder filters the list", async () => {
