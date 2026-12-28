@@ -3791,7 +3791,7 @@ export type CountryWrappers = {
  */
 country: string; 
 /**
- * Its wrappers' identifiers: its own list, then the generic one.
+ * Its wrappers' identifiers: its own list, then what it does not replace of the generic one.
  */
 wrapper_ids: string[] }
 /**
@@ -8533,7 +8533,11 @@ label_fr: string;
 /**
  * Its label in German.
  */
-label_de: string }
+label_de: string; 
+/**
+ * ACC-040 — the generic wrapper it stands for in its country, which is not offered beside it.
+ */
+replaces: string | null }
 /**
  * ACC-040 — the wrapper lists, with the portfolio's country an account without its own takes.
  */

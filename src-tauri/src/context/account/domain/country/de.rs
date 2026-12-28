@@ -7,7 +7,7 @@ use crate::context::account::domain::wrapper::{wrapper, Wrapper};
 pub(super) struct Germany;
 
 const WRAPPERS: &[Wrapper] = &[
-    wrapper("de_depot", Some("DE"), ["Depot", "Compte-titres", "Depot"]),
+    wrapper("de_depot", Some("DE"), ["Depot", "Compte-titres", "Depot"]).replacing("brokerage"),
     wrapper(
         "de_riester_ruerup",
         Some("DE"),

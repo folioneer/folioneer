@@ -167,9 +167,9 @@ export function wrapperLabel(
 
 /**
  * ACC-048 — the wrappers the form suggests to an account of `country` ("" for the portfolio's),
- * in the order the core gives them: its country's list, then the generic one; the account's
- * `current` wrapper, when it is from another list or one the lists do not know, follows them,
- * so an edit keeps it (ACC-043).
+ * in the order the core gives them. The account's `current` wrapper stays offered, so an edit
+ * keeps it (ACC-043): after them, or in the place of the country's own that replaces it when
+ * both have the same name, so that the name shows once (ACC-S23).
  */
 export function wrapperOptions(
   lists: WrapperLists,
@@ -180,8 +180,16 @@ export function wrapperOptions(
   const effective = country || lists.portfolio_country;
   const ids =
     lists.offered.find((offer) => offer.country === effective)?.wrapper_ids ?? lists.generic;
-  const suggested = current === "" || ids.includes(current) ? ids : [...ids, current];
-  return suggested.map((id) => ({ value: id, label: wrapperLabel(lists, id, language) ?? id }));
+  const named = (id: string) => wrapperLabel(lists, id, language) ?? id;
+  const replacing = lists.wrappers.find(
+    (w) => w.replaces === current && ids.includes(w.id) && named(w.id) === named(current),
+  );
+  const suggested = replacing
+    ? ids.map((id) => (id === replacing.id ? current : id))
+    : current === "" || ids.includes(current)
+      ? ids
+      : [...ids, current];
+  return suggested.map((id) => ({ value: id, label: named(id) }));
 }
 
 /** A country's name in the window's language, by its two-letter code. */

@@ -30,6 +30,15 @@ pub struct Wrapper {
     pub label_fr: &'static str,
     /// Its label in German.
     pub label_de: &'static str,
+    /// ACC-040 — the generic wrapper it stands for in its country, which is not offered beside it.
+    pub replaces: Option<&'static str>,
+}
+
+impl Wrapper {
+    pub(super) const fn replacing(mut self, generic: &'static str) -> Self {
+        self.replaces = Some(generic);
+        self
+    }
 }
 
 pub(super) const fn wrapper(
@@ -43,10 +52,11 @@ pub(super) const fn wrapper(
         label_en: labels[0],
         label_fr: labels[1],
         label_de: labels[2],
+        replaces: None,
     }
 }
 
-/// ACC-040 — the generic list, offered to every country.
+/// ACC-040 — the generic list, offered to every country but for what its own list replaces.
 const GENERIC_WRAPPERS: &[Wrapper] = &[
     wrapper("brokerage", None, ["Brokerage", "Compte-titres", "Depot"]),
     wrapper("savings", None, ["Savings", "Épargne", "Sparkonto"]),
@@ -109,14 +119,17 @@ pub fn wrapper_known(wrapper_id: &str) -> bool {
 }
 
 /// ACC-045 — the wrappers an account of `country` is offered, in order: its country's list,
-/// then the generic one (ACC-043).
+/// then the generic one without what its own replaces (ACC-040).
 pub fn wrapper_ids_for(country: &str) -> Vec<&'static str> {
-    let of_country = all_wrappers()
+    let own: Vec<&Wrapper> = all_wrappers()
         .iter()
-        .filter(|wrapper| wrapper.country == Some(country));
-    of_country
+        .filter(|wrapper| wrapper.country == Some(country))
+        .collect();
+    let replaced = |id: &str| own.iter().any(|wrapper| wrapper.replaces == Some(id));
+    let generic = generic_wrapper_ids().into_iter().filter(|id| !replaced(id));
+    own.iter()
         .map(|wrapper| wrapper.id)
-        .chain(generic_wrapper_ids())
+        .chain(generic)
         .collect()
 }
 
@@ -252,13 +265,60 @@ mod tests {
         assert!(with_unassigned.contains(&"XX"));
     }
 
-    // ACC-040 — a country with a list of its own is offered that list, then the generic one.
+    // ACC-040 — a country with a list of its own is offered that list, then what it does not
+    // replace of the generic one.
     #[test]
     fn acc_040_a_country_is_offered_its_own_list_then_the_generic_one() {
         let ids = wrapper_ids_for("DE");
         assert_eq!(ids.first(), Some(&"de_depot"));
         assert_eq!(ids.last(), Some(&"other"));
         assert_eq!(wrapper_ids_for("AD"), generic_wrapper_ids());
+    }
+
+    // ACC-S24 — a country offers no name twice, in any of the three languages.
+    #[test]
+    fn acc_s24_a_country_is_offered_its_own_in_place_of_the_generic_one_of_that_name() {
+        assert_eq!(
+            wrapper_ids_for("FR"),
+            [
+                "fr_pea",
+                "fr_pea_pme",
+                "fr_assurance_vie",
+                "fr_per",
+                "brokerage",
+                "savings",
+                "pension",
+                "crypto_wallet",
+                "other"
+            ]
+        );
+        assert_eq!(
+            wrapper_ids_for("DE"),
+            [
+                "de_depot",
+                "de_riester_ruerup",
+                "de_bav",
+                "savings",
+                "pension",
+                "life_insurance",
+                "crypto_wallet",
+                "other"
+            ]
+        );
+        assert_eq!(wrapper_ids_for("IT"), generic_wrapper_ids());
+        let labels: [fn(&Wrapper) -> &str; 3] = [|w| w.label_en, |w| w.label_fr, |w| w.label_de];
+        for (country, ids) in country_offers("FR") {
+            for label in labels {
+                let mut names: Vec<&str> = all_wrappers()
+                    .iter()
+                    .filter(|wrapper| ids.contains(&wrapper.id))
+                    .map(label)
+                    .collect();
+                names.sort_unstable();
+                names.dedup();
+                assert_eq!(names.len(), ids.len(), "{country} offers a name twice");
+            }
+        }
     }
 
     // ACC-041E-E1, ACC-041B-E1 — a German portfolio is offered its own list and France's.
