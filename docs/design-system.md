@@ -97,6 +97,7 @@ Traditional structural lines create mental friction. We achieve depth through th
 - **Do** use `surface-dim` for inactive sidebar states to push them into the background.
 - **Do** lean into `surface-container-highest` for "Active" states in navigation.
 - **Do** prioritize `tertiary` (#765B00) for "Pending" or "Cautionary" notices (a missing price, an agent's request waiting).
+- **Do** show what is gained or comes in (a gain, a deposit, the button that buys) in `success` (#1F6B35), a green: never in `tertiary`.
 
 ### Don't:
 
@@ -128,6 +129,9 @@ Traditional structural lines create mental friction. We achieve depth through th
 | `tertiary`                  | #765B00 |
 | `tertiary_container`        | #C9A74D |
 | `on_tertiary`               | #FFFFFF |
+| `success`                   | #1F6B35 |
+| `success_container`         | #C3EBC9 |
+| `on_success`                | #FFFFFF |
 | `surface`                   | #FEF7FF |
 | `surface_dim`               | #DED8E0 |
 | `surface_bright`            | #FEF7FF |
@@ -169,10 +173,14 @@ Applied via `.dark` class on `<html>`. Controlled by the theme toggle (day/night
 | `on_secondary`              | #332D41    |
 | `secondary_container`       | #4A4458    |
 | `on_secondary_container`    | #E8DEF8    |
-| `tertiary`                  | #EFB8C8    |
-| `on_tertiary`               | #492532    |
-| `tertiary_container`        | #633B48    |
-| `on_tertiary_container`     | #FFD8E4    |
+| `tertiary`                  | #C9A74D    |
+| `on_tertiary`               | #251A00    |
+| `tertiary_container`        | #7A5C10    |
+| `on_tertiary_container`     | #FFEEC7    |
+| `success`                   | #7FD191    |
+| `on_success`                | #0B3417    |
+| `success_container`         | #1F5130    |
+| `on_success_container`      | #C4EFCB    |
 | `surface`                   | #141218    |
 | `on_surface`                | #E6E1E5    |
 | `surface_dim`               | #1D1B20    |

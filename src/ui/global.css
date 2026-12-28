@@ -53,15 +53,15 @@
   /* Error-coloured text set on a tonal container (banners) rather than on the surface. */
   --color-m3-error-on-container: var(--color-m3-error);
 
-  /* Success: Uses Tertiary for visual consistency */
-  --color-m3-success: var(--color-m3-tertiary);
-  --color-m3-on-success: var(--color-m3-on-tertiary);
-  --color-m3-success-container: var(--color-m3-tertiary-container);
-  --color-m3-on-success-container: var(--color-m3-on-tertiary-container);
+  /* Success: green, apart from the gold of what calls for attention */
+  --color-m3-success: #1f6b35;
+  --color-m3-on-success: #ffffff;
+  --color-m3-success-container: #c3ebc9;
+  --color-m3-on-success-container: #0b3417;
 
   /* Financial polarity — gain/loss (P&L, performance) and debit/credit (cash
      out/in) carry their own intent instead of overloading error/success
-     semantics. Same palette values; the .dark error override cascades through. */
+     semantics. Same palette values; the .dark overrides cascade through. */
   --color-m3-gain: var(--color-m3-success);
   --color-m3-loss: var(--color-m3-error);
   --color-m3-credit: var(--color-m3-success);
@@ -178,17 +178,6 @@
   --color-neutral-variant-99: #2b2930;
 
   /* Semantic aliases for backwards compatibility */
-  --color-success-0: var(--color-tertiary-0);
-  --color-success-10: var(--color-tertiary-10);
-  --color-success-20: var(--color-tertiary-20);
-  --color-success-30: var(--color-tertiary-30);
-  --color-success-40: var(--color-tertiary-40);
-  --color-success-50: var(--color-tertiary-50);
-  --color-success-60: var(--color-tertiary-60);
-  --color-success-70: var(--color-tertiary-70);
-  --color-success-80: var(--color-tertiary-80);
-  --color-success-90: var(--color-tertiary-90);
-
   --color-warning-0: var(--color-neutral-variant-0);
   --color-warning-10: var(--color-neutral-variant-10);
   --color-warning-20: var(--color-neutral-variant-20);
@@ -345,6 +334,12 @@
   --color-m3-on-tertiary: #251a00;
   --color-m3-tertiary-container: #7a5c10;
   --color-m3-on-tertiary-container: #ffeec7;
+
+  /* Success — lighter green for dark surfaces */
+  --color-m3-success: #7fd191;
+  --color-m3-on-success: #0b3417;
+  --color-m3-success-container: #1f5130;
+  --color-m3-on-success-container: #c4efcb;
 
   /* Surfaces */
   --color-m3-surface: #141218;
