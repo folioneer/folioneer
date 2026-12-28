@@ -106,9 +106,6 @@ impl AccountDetailsUseCase {
         // MKT-235 — the account's split marks (live view only).
         let split_marks = self.marks_of(account_id).await?;
 
-        // HNO-040 — holding notes per asset for this account (live view only).
-        let note_by_asset = self.notes_of(account_id).await?;
-
         // FXR-035 — valuation date for resolving FX rates is "today"; the
         // write-guard (FXR-022) forbids future-dated rates, so the latest rate
         // on or before today is simply the latest recorded rate.
@@ -278,12 +275,6 @@ impl AccountDetailsUseCase {
                     market_value,
                 )
             };
-            // HNO-040 — the note rides on the live detail; HNO-030 — the alarm is
-            // computed against the same asset-currency current price the detail carries.
-            let note = note_by_asset.get(&holding.asset_id);
-            let note_alarm_triggered = note
-                .map(|note| note.alarm_triggered(current_price))
-                .unwrap_or(false);
             // MKT-205/206 — judged on the latest price's observation date.
             let price_outdated = current_price_date
                 .is_some_and(|date| is_price_outdated(&asset.kind, &asset.class, date, today_date));
@@ -334,10 +325,6 @@ impl AccountDetailsUseCase {
                 weight_pct: None, // ACD-052 — set once the Global Value is known
                 fee_rate_percent_micros, // FEE-074
                 period_performance, // ACD-054
-                note_text: note.map(|note| note.text.clone()), // HNO-040
-                note_threshold_price: note.and_then(|note| note.threshold_price),
-                note_threshold_direction: note.and_then(|note| note.threshold_direction),
-                note_alarm_triggered, // HNO-030
             });
         }
 

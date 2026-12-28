@@ -199,31 +199,6 @@ fn each_variant_emits_a_code() {
         to_value(AccountError::ManagementFeesDisabled).unwrap(),
         json!({ "code": "ManagementFeesDisabled" })
     );
-    // HNO variants
-    assert_eq!(
-        to_value(AccountError::NoteTextEmpty).unwrap(),
-        json!({ "code": "NoteTextEmpty" })
-    );
-    assert_eq!(
-        to_value(AccountError::NoteTextTooLong).unwrap(),
-        json!({ "code": "NoteTextTooLong" })
-    );
-    assert_eq!(
-        to_value(AccountError::ThresholdNotPositive).unwrap(),
-        json!({ "code": "ThresholdNotPositive" })
-    );
-    assert_eq!(
-        to_value(AccountError::ThresholdIncomplete).unwrap(),
-        json!({ "code": "ThresholdIncomplete" })
-    );
-    assert_eq!(
-        to_value(AccountError::NoteOnCashAsset).unwrap(),
-        json!({ "code": "NoteOnCashAsset" })
-    );
-    assert_eq!(
-        to_value(AccountError::NoteOnUnheldAsset).unwrap(),
-        json!({ "code": "NoteOnUnheldAsset" })
-    );
 }
 
 // to_holding_tx_error is the anyhow→typed bridge for the four

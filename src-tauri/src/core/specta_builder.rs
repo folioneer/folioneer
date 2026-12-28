@@ -101,10 +101,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<transaction::fee_schedule::CreateFeeScheduleDTO>()
         .typ::<transaction::fee_schedule::UpdateFeeScheduleDTO>()
         .typ::<transaction::fee_schedule::FeeScheduleCommandError>()
-        .typ::<account::HoldingNote>()
-        .typ::<account::ThresholdDirection>()
-        .typ::<account::UpsertHoldingNoteDTO>()
-        .typ::<account::DeleteHoldingNoteDTO>()
         .typ::<management_fee::ManagementFeeDTO>()
         .typ::<management_fee::ManagementFeeError>()
         .typ::<management_fee::ManagementFeeTask>()
@@ -245,8 +241,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             transaction::fee_schedule::delete_fee_schedule,
             transaction::fee_schedule::get_fee_schedule,
             fee_schedule::get_period_fee_rate,
-            account::upsert_holding_note,
-            account::delete_holding_note,
             // ----- currency BC (FXR) -----
             currency::declare_currency_pair,
             currency::record_currency_rate,

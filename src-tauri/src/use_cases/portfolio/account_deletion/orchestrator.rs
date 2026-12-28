@@ -1,4 +1,4 @@
-use crate::context::account::{AccountError, AccountService, HoldingNoteService, SplitMarkService};
+use crate::context::account::{AccountError, AccountService, SplitMarkService};
 use crate::context::fee_schedule::FeeScheduleService;
 use crate::core::logger::BACKEND;
 use crate::shared::infrastructure::uow::TransactionManager;
@@ -22,7 +22,6 @@ pub struct AccountDeletionUseCase {
     account_service: Arc<AccountService>,
     transactions: Arc<dyn TransactionManager>,
     fee_schedules: Arc<FeeScheduleService>,
-    holding_notes: Arc<HoldingNoteService>,
     /// The accounts' split marks (MKT-238). Optional; an account deleted without them loses its split marks by the table's cascade.
     split_marks: Option<Arc<SplitMarkService>>,
 }
@@ -33,13 +32,11 @@ impl AccountDeletionUseCase {
         account_service: Arc<AccountService>,
         transactions: Arc<dyn TransactionManager>,
         fee_schedules: Arc<FeeScheduleService>,
-        holding_notes: Arc<HoldingNoteService>,
     ) -> Self {
         Self {
             account_service,
             transactions,
             fee_schedules,
-            holding_notes,
             split_marks: None,
         }
     }
@@ -50,7 +47,7 @@ impl AccountDeletionUseCase {
         self
     }
 
-    /// ACC-006A — deletes the account, its transactions, holding notes, fee schedules,
+    /// ACC-006A — deletes the account, its transactions, fee schedules,
     /// catch-up positions and split marks together: a failure midway leaves the account whole.
     pub async fn delete_account(&self, account_id: &str) -> StdResult<(), AccountError> {
         // ACC-061 — asked before the unit of work, which holds the only connection that writes.
@@ -73,9 +70,6 @@ impl AccountDeletionUseCase {
             .await
             // Its only failure here is the database's, already logged.
             .map_err(|_| AccountError::DatabaseError)?;
-        self.holding_notes
-            .delete_all_of_account_in(&mut unit, account_id)
-            .await?;
         self.account_service
             .delete_in(&mut unit, account_id)
             .await?;

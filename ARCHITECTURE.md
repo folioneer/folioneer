@@ -25,7 +25,7 @@ context/account/     service.rs (what the service is built from, its saves and i
                      for each part it serves: account_life, queries, trade, income, return_of_capital, split, write_off, fraction,
                      share_exchange, management_fee, account_fee, cash_recording, transfer, cash_transfer,
                      transfer_replacement, correction, recording_batch, agent_marks, account_archiving,
-                     profile_access; beside it, holding_note_service.rs and split_mark_service.rs;
+                     profile_access; beside it, split_mark_service.rs;
                      domain/recording/ (one recording, and several tried in order on an account in memory)
 context/account/domain/country/  what differs by country (ADR-025): one file per country behind `CountryRules`
 use_cases/{theme}/{name}/  cross-context orchestrators, grouped by theme (B49): orchestrator.rs, api.rs, headless_api.rs (the

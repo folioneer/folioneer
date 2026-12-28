@@ -57,8 +57,6 @@ pub enum Event {
     PortfolioCountryUpdated,
     /// PFL-034 — a profile was created, renamed or removed, or the profile in use changed.
     ProfileUpdated,
-    /// A holding note was written or deleted (HNO-020/021).
-    HoldingNoteUpdated,
     /// A fee schedule was created, updated, paused, reactivated, or deleted (FEE-064).
     FeeScheduleUpdated,
     /// The agent connection changed: the setting, a request waiting for the owner's answer,

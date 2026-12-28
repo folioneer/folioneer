@@ -121,10 +121,6 @@ export function toHoldingRow(
       fetchFailedOn: null,
       sourceLabel: null,
       fxStaleness: null,
-      // HNO-011 — the cash line never carries a note (NoteOnCashAsset).
-      noteText: null,
-      noteHasAlarm: false,
-      noteAlarmTriggered: false,
     };
   }
   return {
@@ -172,11 +168,6 @@ export function toHoldingRow(
     // FXR-090 — staleness of the FX rate used to value this holding; null for
     // same-currency / no-rate holdings (fx_rate_date is None).
     fxStaleness: formatFxStaleness(detail.fx_rate_date, readOn),
-    // HNO-041 — note line under the asset name; the alarm fields come as a pair
-    // (both or neither, HNO-011), so the threshold alone signals an alarm.
-    noteText: detail.note_text,
-    noteHasAlarm: detail.note_threshold_price !== null,
-    noteAlarmTriggered: detail.note_alarm_triggered,
   };
 }
 

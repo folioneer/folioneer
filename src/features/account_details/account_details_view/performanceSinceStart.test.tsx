@@ -36,10 +36,6 @@ const holding = {
   fx_rate_date: null,
   unrecorded_splits: [],
   marked_splits: [],
-  note_text: null,
-  note_threshold_price: null,
-  note_threshold_direction: null,
-  note_alarm_triggered: false,
 };
 
 const answers: Record<string, unknown> = {

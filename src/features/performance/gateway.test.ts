@@ -188,10 +188,6 @@ const makeHolding = (overrides: Partial<HoldingDetail> = {}): HoldingDetail => (
   management_fees: 0,
   market_value: 0,
   fee_rate_percent_micros: null,
-  note_text: null,
-  note_threshold_price: null,
-  note_threshold_direction: null,
-  note_alarm_triggered: false,
   current_value: null,
   weight_pct: null,
   period_performance: {

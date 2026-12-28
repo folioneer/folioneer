@@ -264,11 +264,6 @@ impl AccountDetailsUseCase {
                 fee_rate_percent_micros: None, // FEE-074 — as-of view carries no schedule info
                 // ACD-054 — windowed returns are live-view only; the as-of view carries all-None.
                 period_performance: HoldingPeriodPerformance::default(),
-                // HNO-040 — notes are a live-view affordance; the as-of view omits them.
-                note_text: None,
-                note_threshold_price: None,
-                note_threshold_direction: None,
-                note_alarm_triggered: false,
             });
         }
 
@@ -323,10 +318,6 @@ impl AccountDetailsUseCase {
                 weight_pct: None,   // ACD-052 — set once the Global Value is known
                 fee_rate_percent_micros: None, // FEE-074
                 period_performance: HoldingPeriodPerformance::default(), // ACD-054
-                note_text: None,    // HNO-040 — no notes in the as-of view
-                note_threshold_price: None,
-                note_threshold_direction: None,
-                note_alarm_triggered: false,
             });
         }
 

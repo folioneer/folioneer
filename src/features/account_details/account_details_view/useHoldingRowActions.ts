@@ -35,8 +35,6 @@ export type HoldingRowActionHandlers = {
   onSplit?: (assetId: string, prefill?: SplitTarget["prefill"]) => void;
   /** FRA-010 — open the form of a fraction sold for cash, recorded on its own. */
   onFraction?: (assetId: string) => void;
-  /** HNO-042 — open the holding-note modal for this holding. */
-  onNote?: (assetId: string) => void;
   /** #515 (the validated mock) — open this holding's lots; absent when the account has none. */
   onLots?: (assetId: string) => void;
 };
@@ -112,7 +110,6 @@ export function useHoldingRowActions(
     onManageFee,
     onSplit,
     onFraction,
-    onNote,
   }: HoldingRowActionHandlers,
 ) {
   const assets = useCachedAssets();
@@ -199,10 +196,6 @@ export function useHoldingRowActions(
     onFraction?.(row.assetId);
   }, [onFraction, row.assetId]);
 
-  const handleNote = useCallback(() => {
-    onNote?.(row.assetId);
-  }, [onNote, row.assetId]);
-
   const asset = assets.find((a) => a.id === row.assetId);
   const isArchived = asset?.is_archived ?? false;
   const isPriceRefreshBlocked = asset?.price_refresh_blocked ?? false;
@@ -226,7 +219,6 @@ export function useHoldingRowActions(
     handleManageFee,
     handleSplit,
     handleFraction,
-    handleNote,
     handleTogglePriceRefreshBlocked,
   };
 }

@@ -66,12 +66,6 @@ export interface HoldingRowViewModel {
   sourceLabel: string | null;
   /** FX-rate staleness label (FXR-090); null/absent unless a converted value is shown. */
   fxStaleness?: StalenessLabel | null;
-  /** Text of the note pinned to this holding, or null when none exists (HNO-041). */
-  noteText: string | null;
-  /** True when the note carries a price alarm — drives the bell icon (HNO-041). */
-  noteHasAlarm: boolean;
-  /** True while the alarm's threshold is crossed — filled error-tone bell (HNO-030/041). */
-  noteAlarmTriggered: boolean;
 }
 
 /**

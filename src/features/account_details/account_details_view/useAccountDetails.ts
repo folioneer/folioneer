@@ -90,10 +90,10 @@ export function useAccountDetails(accountId: string): UseAccountDetailsResult {
     fetchDetails();
   }, [fetchDetails]);
 
-  // ACD-039/040/MKT-036/FXR-036/FEE-064/HNO-020 — re-fetch on AccountUpdated (the
+  // ACD-039/040/MKT-036/FXR-036/FEE-064 — re-fetch on AccountUpdated (the
   // header renders the account's own name), TransactionUpdated, AssetUpdated,
-  // AssetPriceUpdated, CurrencyRateUpdated, CurrencyPairUpdated, FeeScheduleUpdated, or
-  // HoldingNoteUpdated.
+  // AssetPriceUpdated, CurrencyRateUpdated, CurrencyPairUpdated or
+  // FeeScheduleUpdated.
   useEffect(() => {
     const unlistenPromise = accountDetailsGateway.subscribeToEvents((type) => {
       // MKT-181 — while a bulk price fetch runs, per-asset AssetPriceUpdated
@@ -109,8 +109,7 @@ export function useAccountDetails(accountId: string): UseAccountDetailsResult {
         type === "AssetPriceFetchCompleted" ||
         type === "CurrencyRateUpdated" ||
         type === "CurrencyPairUpdated" ||
-        type === "FeeScheduleUpdated" ||
-        type === "HoldingNoteUpdated"
+        type === "FeeScheduleUpdated"
       ) {
         fetchDetails();
       }

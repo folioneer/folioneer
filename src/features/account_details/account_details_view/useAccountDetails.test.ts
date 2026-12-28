@@ -154,10 +154,6 @@ const makeHolding = (overrides: Partial<HoldingDetail> = {}): HoldingDetail => (
   management_fees: 0,
   market_value: 0,
   fee_rate_percent_micros: null,
-  note_text: null,
-  note_threshold_price: null,
-  note_threshold_direction: null,
-  note_alarm_triggered: false,
   current_value: null,
   weight_pct: null,
   period_performance: {
@@ -348,8 +344,8 @@ describe("useAccountDetails — market price events (MKT)", () => {
     expect(mockGetAccountDetails.mock.calls.length).toBeGreaterThan(firstCallCount);
   });
 
-  // HNO-020 — a note written here announces itself.
-  it("HNO-020 — re-fetches on HoldingNoteUpdated", async () => {
+  // FXR-056 — a declared pair is announced; the valuation must follow.
+  it("re-fetches on CurrencyPairUpdated (FXR-056)", async () => {
     let capturedCallback: ((type: string) => void) | null = null;
     const { accountDetailsGateway } = await import("../gateway");
     (accountDetailsGateway.subscribeToEvents as ReturnType<typeof vi.fn>).mockImplementation(
@@ -365,16 +361,9 @@ describe("useAccountDetails — market price events (MKT)", () => {
     const firstCallCount = mockGetAccountDetails.mock.calls.length;
 
     await act(async () => {
-      capturedCallback?.("HoldingNoteUpdated");
-    });
-    expect(mockGetAccountDetails.mock.calls.length).toBeGreaterThan(firstCallCount);
-
-    // FXR-056 — a declared pair is announced; the valuation must follow.
-    const afterNote = mockGetAccountDetails.mock.calls.length;
-    await act(async () => {
       capturedCallback?.("CurrencyPairUpdated");
     });
-    expect(mockGetAccountDetails.mock.calls.length).toBeGreaterThan(afterNote);
+    expect(mockGetAccountDetails.mock.calls.length).toBeGreaterThan(firstCallCount);
   });
 
   // MKT-181 — per-asset price events are coalesced while a bulk fetch is active;

@@ -385,7 +385,6 @@ async fn mkt_238_deleting_the_account_deletes_its_split_marks() {
         f.accounts.clone(),
         Arc::new(SqliteTransactionManager::new(f.pool.clone())),
         services.fee_schedules,
-        services.holding_notes,
     )
     .with_split_marks(Arc::clone(&f.split_marks));
 

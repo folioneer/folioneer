@@ -56,9 +56,8 @@ pub enum AccountError {
     #[error("An archived asset cannot be sold")]
     ArchivedAssetSell,
 
-    /// A price, a rate, fees, a total, a dividend's amount, a split's factor, a note's
-    /// threshold, or a figure the replay computes from them passes a trillion (TRX-020,
-    /// HNO-011).
+    /// A price, a rate, fees, a total, a dividend's amount, a split's factor, or a
+    /// figure the replay computes from them passes a trillion (TRX-020).
     #[error("An amount is larger than a trillion")]
     AmountOutOfRange,
 
@@ -338,26 +337,6 @@ pub enum AccountError {
     /// The % management-fee mechanism is disabled on this account (FEE-077).
     #[error("Management fees are disabled on this account")]
     ManagementFeesDisabled,
-
-    // --- HoldingNote validation (HNO-011) ---
-    /// The holding note text is empty after trimming (HNO-011).
-    #[error("Note text cannot be empty")]
-    NoteTextEmpty,
-    /// The holding note text exceeds 500 characters (HNO-011).
-    #[error("Note text cannot exceed 500 characters")]
-    NoteTextTooLong,
-    /// The alarm threshold price is zero or negative (HNO-011).
-    #[error("Threshold price must be strictly positive")]
-    ThresholdNotPositive,
-    /// A direction without a threshold, or a threshold without a direction (HNO-011).
-    #[error("Provide both the threshold price and the direction, or neither")]
-    ThresholdIncomplete,
-    /// A holding note cannot target the account's cash line (HNO-011).
-    #[error("Cash line cannot carry a note")]
-    NoteOnCashAsset,
-    /// The (account, asset) pair has no transaction entry (HNO-011).
-    #[error("Cannot note an asset the account never held")]
-    NoteOnUnheldAsset,
 
     // --- Reported splits marked as handled (MKT-237) ---
     /// The split to mark is not unrecorded in the account (MKT-237).

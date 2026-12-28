@@ -147,10 +147,9 @@ describe("store — locallyHandledEvents (FXR-037)", () => {
     cleanup();
   });
 
-  // HNO-043 / FXR-056 — the events raised by note and pair writes are
-  // handled by their own views; the global store must neither re-fetch nor log them as
+  // FXR-056 — the event raised by a pair's write is handled by its own views; the global store must neither re-fetch nor log them as
   // unhandled.
-  it.each(["HoldingNoteUpdated", "CurrencyPairUpdated"])(
+  it.each(["CurrencyPairUpdated"])(
     "%s is listed as locally handled (no debug log emitted)",
     async (type) => {
       const cleanup = useAppStore.getState().init();

@@ -96,7 +96,7 @@ A change that touches production code is never `chore`, however invisible it is 
 **Commits** describe WHAT changed and WHY (max 5 lines, no test results):
 
 ```
-feat: add holding note fields
+feat: propose the latest procedure and fund
 
 Populate latestProcedureType and latestFund when creating procedures.
 Improves UX by reducing required data entry.
@@ -106,7 +106,6 @@ Improves UX by reducing required data entry.
 
 ```
 ## Summary
-Add note_text, note_threshold_price and note_alarm_triggered to HoldingDetail.
 Automatically populate recent service type and fund when creating procedures.
 
 ## Tests
@@ -135,7 +134,7 @@ Commit types automatically determine version bumps following SemVer:
 
 #### Good Examples
 
-- `feat: add asset price alarms`
+- `feat: add the dividends of a year`
 - `fix: handle null values in reimbursement calculator`
 - `docs: add database schema documentation`
 - `test: add integration tests for Tauri bridge`

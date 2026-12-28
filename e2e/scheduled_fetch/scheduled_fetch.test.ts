@@ -55,7 +55,7 @@
  *   Because the configuration is a computer-wide singleton (not a per-entity
  *   row keyed by a seeded id), splitting this into independent `it` blocks
  *   would make them order-dependent on each other in a much less legible way
- *   than a single sequential walk. Following the holding_note.test.ts /
+ *   than a single sequential walk. Following the
  *   split.test.ts precedent, the full critical path — disabled → enable with
  *   default time → status → change time → persists across remount → disable
  *   — is written as one self-contained, self-cleaning scenario.

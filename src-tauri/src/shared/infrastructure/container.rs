@@ -8,9 +8,9 @@ use std::sync::Arc;
 use sqlx::{Pool, Sqlite};
 
 use crate::context::account::{
-    AccountService, HoldingNoteService, PortfolioCountrySource, ProfileSource, SplitMarkService,
-    SqliteAccountRepository, SqliteHoldingNoteRepository, SqliteHoldingRepository,
-    SqliteSplitMarkRepository, SqliteTransactionRepository,
+    AccountService, PortfolioCountrySource, ProfileSource, SplitMarkService,
+    SqliteAccountRepository, SqliteHoldingRepository, SqliteSplitMarkRepository,
+    SqliteTransactionRepository,
 };
 use crate::context::asset::{
     AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
@@ -36,8 +36,6 @@ use crate::core::SideEffectEventBus;
 pub struct AppContainer {
     /// Account management service (accounts, holdings, transactions).
     pub account_service: Arc<AccountService>,
-    /// The notes on the accounts' holdings (HNO).
-    pub holding_notes: Arc<HoldingNoteService>,
     /// The profiles and the one in use (PFL).
     pub profile_service: Arc<ProfileService>,
     /// Unified asset management service (assets, categories, prices).
@@ -122,17 +120,9 @@ impl AppContainer {
             ))))
             .with_profiles(Arc::new(ProfilesFromService(Arc::clone(&profile_service))));
         let account_service = Arc::new(account_service);
-        let mut holding_notes = HoldingNoteService::new(
-            Box::new(SqliteHoldingNoteRepository::new(pool)),
-            Arc::clone(&account_service),
-        );
-        if let Some(event_bus) = &event_bus {
-            holding_notes = holding_notes.with_event_bus(Arc::clone(event_bus));
-        }
 
         Self {
             account_service,
-            holding_notes: Arc::new(holding_notes),
             profile_service,
             asset_service: Arc::new(asset_service),
             currency_service,
@@ -223,7 +213,7 @@ mod tests {
         assert!(accounts.is_empty());
     }
 
-    // App shape: the event bus must be cloned into each of the six services.
+    // App shape: the event bus must be cloned into each of the five services.
     #[tokio::test]
     async fn build_attaches_event_bus_to_every_service() {
         let pool = make_pool().await;
@@ -236,8 +226,8 @@ mod tests {
             Some(Arc::clone(&event_bus)),
         );
 
-        // One clone per service (asset, account, holding note, currency, profile, fee schedule) plus this
+        // One clone per service (asset, account, currency, profile, fee schedule) plus this
         // handle.
-        assert_eq!(Arc::strong_count(&event_bus), 7);
+        assert_eq!(Arc::strong_count(&event_bus), 6);
     }
 }

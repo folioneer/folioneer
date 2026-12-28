@@ -151,7 +151,6 @@ export function AccountDetailsView() {
                         onSplit={view.handleSplitOpen}
                         onSplitMark={view.handleSplitMark}
                         onFraction={view.handleFractionOpen}
-                        onNote={view.handleHoldingNoteOpen}
                         onLots={view.showsLots ? view.handleLotsOpen : undefined}
                         showManagementFees={view.managementFeesEnabled}
                         readOnly={view.readOnly}

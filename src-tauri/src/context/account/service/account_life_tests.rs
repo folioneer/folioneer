@@ -401,8 +401,8 @@ async fn test_delete_returns_database_error_when_repo_fails() {
     assert!(matches!(err, AccountError::DatabaseError), "got: {err:?}");
 }
 
-// ACC-006A — deleting an account removes its children by name (transactions here; holding
-// notes follow the same shape), not by the database's cascade alone.
+// ACC-006A — deleting an account removes its children by name (transactions here), not by
+// the database's cascade alone.
 #[tokio::test]
 async fn delete_removes_the_account_s_transactions() {
     let mut mock_ar = MockAccountRepository::new();

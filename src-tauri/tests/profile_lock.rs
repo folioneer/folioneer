@@ -185,18 +185,12 @@ impl Ctx {
                 .get_all_transactions_for_account(account_id)
                 .await
                 .expect("transactions");
-            let notes = self
-                .services
-                .holding_notes
-                .get_holding_notes(account_id)
-                .await
-                .expect("notes");
             let schedule = schedules
                 .get_fee_schedule(account_id, &self.fund)
                 .await
                 .expect("schedule");
-            assert!(!transactions.is_empty() && !notes.is_empty() && schedule.is_some());
-            format!("{account:?}{holdings:?}{transactions:?}{notes:?}{schedule:?}")
+            assert!(!transactions.is_empty() && schedule.is_some());
+            format!("{account:?}{holdings:?}{transactions:?}{schedule:?}")
         })
         .await
     }
@@ -227,11 +221,6 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
     let schedules = ctx.schedules();
     let broker = ctx.broker("Broker").await;
     let fund = ctx.fund.as_str();
-    ctx.services
-        .holding_notes
-        .upsert_holding_note(&broker, fund.into(), "Keep".into(), None, None)
-        .await
-        .expect("note");
     schedules
         .create_fee_schedule(
             &broker,
@@ -304,13 +293,6 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
         .await
         .expect("read");
     assert_eq!(snapshot.quantity, 0);
-    let notes = ctx
-        .services
-        .holding_notes
-        .get_holding_notes(&broker)
-        .await
-        .expect("read");
-    assert!(notes.is_empty());
     let schedule = schedules
         .get_fee_schedule(&broker, fund)
         .await
@@ -367,12 +349,6 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
     assert!(not_found(archived));
     let moved = accounts.move_to_profile(&broker, &ctx.parents).await;
     assert!(not_found(moved));
-    let noted = ctx
-        .services
-        .holding_notes
-        .upsert_holding_note(&broker, fund.into(), "Sell".into(), None, None)
-        .await;
-    assert!(not_found(noted));
     let scheduled = schedules
         .update_fee_schedule(&broker, fund, 2_000_000, None, true, day("2024-06-01"))
         .await;
@@ -383,11 +359,6 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
         ))
     ));
     // What succeeds on nothing removes nothing.
-    ctx.services
-        .holding_notes
-        .delete_holding_note(&broker, fund)
-        .await
-        .expect("no such note");
     schedules
         .delete_fee_schedule(&broker, fund)
         .await
@@ -396,7 +367,6 @@ async fn pfl_s2_an_account_of_another_profile_does_not_exist() {
         Arc::clone(&accounts) as _,
         Arc::clone(&ctx.services.transactions),
         Arc::clone(&ctx.services.fee_schedules),
-        Arc::clone(&ctx.services.holding_notes),
     )
     .with_split_marks(Arc::clone(&ctx.services.split_marks))
     .delete_account(&broker)

@@ -2,7 +2,6 @@ import { CashTransferModal } from "../cash_transfer_transaction/CashTransferModa
 import { FeeScheduleModal } from "../fee_schedule/FeeScheduleModal";
 import { FractionModal } from "../fraction_transaction/FractionModal";
 import { HoldingLotsModal } from "../holding_lots/HoldingLotsModal";
-import { HoldingNoteModal } from "../holding_note/HoldingNoteModal";
 import { ShareExchangeModal } from "../share_exchange_transaction/ShareExchangeModal";
 import { SplitModal } from "../split_transaction/SplitModal";
 import { TransferModal } from "../transfer_transaction/TransferModal";
@@ -96,17 +95,6 @@ export function HoldingActionForms({ accountId, view }: HoldingActionFormsProps)
           onClose={view.handleLotsClose}
           accountId={accountId}
           target={view.lotsTarget}
-        />
-      )}
-
-      {/* HNO-042 — holding-note modal for a specific holding (opened from its row action) */}
-      {view.holdingNoteTarget && (
-        <HoldingNoteModal
-          isOpen
-          onClose={view.handleHoldingNoteClose}
-          accountId={accountId}
-          target={view.holdingNoteTarget}
-          onSubmitSuccess={view.handleHoldingNoteSuccess}
         />
       )}
 
