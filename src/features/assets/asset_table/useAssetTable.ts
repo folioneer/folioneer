@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { patchModalSearch } from "@/lib/modalSearch";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import { assetGateway } from "../gateway";
+import { formatAssetClass } from "../shared/presenter";
 
 export type SortConfig = {
   key: "name" | "reference" | "class" | "category" | "currency" | "risk_level";
@@ -71,7 +72,7 @@ export function useAssetTable(assets: Asset[], searchTerm: string, showArchived:
       (a) =>
         a.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         a.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        a.class.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        formatAssetClass(a.class, t).toLowerCase().includes(searchTerm.toLowerCase()) ||
         a.category.name.toLowerCase().includes(searchTerm.toLowerCase()),
     );
 
@@ -82,6 +83,9 @@ export function useAssetTable(assets: Asset[], searchTerm: string, showArchived:
       if (sortConfig.key === "category") {
         aValue = a.category.name;
         bValue = b.category.name;
+      } else if (sortConfig.key === "class") {
+        aValue = formatAssetClass(a.class, t);
+        bValue = formatAssetClass(b.class, t);
       } else {
         const val = a[sortConfig.key];
         const valB = b[sortConfig.key];
@@ -96,7 +100,7 @@ export function useAssetTable(assets: Asset[], searchTerm: string, showArchived:
       // alphabetical. A no-op when the primary key is already name.
       return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
     });
-  }, [assets, searchTerm, showArchived, sortConfig]);
+  }, [assets, searchTerm, showArchived, sortConfig, t]);
 
   return {
     sortedAndFilteredAssets,
