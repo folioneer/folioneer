@@ -14,7 +14,7 @@ import { whenRefused } from "@/lib/whenRefused";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
 import { transactionGateway } from "../gateway";
-import { takeOutRefusal } from "../shared/transactionErrors";
+import { purchaseErrorToI18n, takeOutRefusal } from "../shared/transactionErrors";
 import type { TransactionEntryMode, TransactionFormData } from "../shared/types";
 import { type DraftField, useDraftProblemDisplay } from "../shared/useDraftProblemDisplay";
 import { useTransactions } from "../useTransactions";
@@ -203,6 +203,9 @@ export function useEditTransactionModal({
               )
             : null;
         if (takenOut) setQuantityRefusal(takenOut);
+        // CSH-081 — a purchase corrected without enough cash reads as a new one refused.
+        else if (transaction.transaction_type === "Purchase" && result.refusal)
+          setError(purchaseErrorToI18n(result.refusal));
         else setError(result.error);
         return;
       }
@@ -239,6 +242,7 @@ export function useEditTransactionModal({
     transaction.id,
     transaction.account_id,
     transaction.asset_id,
+    transaction.transaction_type,
     isSell,
     referenceOf,
     i18n.language,

@@ -3,7 +3,7 @@ import { microToFormatted } from "@/lib/microUnits";
 import { archivedAccountToI18n } from "@/ui/format/archivedAccount";
 import type { I18nMessage } from "@/ui/format/i18n";
 
-/** CSH-081 — the cash there is, when a write would leave a debit short of it. */
+/** CSH-081 — the cash on the operation's date or after, when a write would leave a debit short of it. */
 export function insufficientCashMessage(
   err: Extract<AccountError, { code: "InsufficientCash" }>,
 ): I18nMessage {
@@ -91,7 +91,7 @@ export function dividendDraftMessage(
  * F27 — Maps the interest error surfaces to an i18n key (INT-021/011/040).
  * Covers both the create path (`InterestError`) and the edit path
  * (`AccountError`, via `correct_transaction`). Every reachable code resolves to
- * `error.{code}`; `InsufficientCash` says the balance available. The two
+ * `error.{code}`; `InsufficientCash` says the cash on that date or after. The two
  * holding-internal codes that never reach the wire
  * (`NegativeQuantity`, `NegativeAveragePrice`) have no i18n key, so they fall
  * back to `error.Unknown`.

@@ -224,7 +224,8 @@ export function useShareExchange({
 
   const preview = useShareExchangePreview(dto, !!editMode, target.assetReference, formData.date);
   const shownRefusal = refusal ?? preview.refusal;
-  const isFormValid = dto !== null && shownRefusal === null;
+  // CSH-081 — only the preview's refusal keeps the form closed: one refused can be sent again.
+  const isFormValid = dto !== null && preview.refusal === null;
 
   const handleChange = useCallback(
     <K extends keyof ShareExchangeFormData>(field: K, value: ShareExchangeFormData[K]) => {

@@ -236,6 +236,22 @@ describe("useShareExchange (#521, window.md § share-exchange-form)", () => {
     expect(onSubmitSuccess).not.toHaveBeenCalled();
   });
 
+  // CSH-081 — a correction refused for lack of cash keeps what was typed and can be sent again.
+  it("a refused correction can be sent again", async () => {
+    mockCorrect.mockResolvedValue({
+      status: "error",
+      error: { code: "InsufficientCash", current_balance_micros: 0, currency: "EUR" },
+    });
+    const { result } = setup(editMode);
+    const typed = result.current.formData;
+    await act(() => result.current.handleSubmit(fakeSubmit));
+    expect(result.current.refusal).not.toBeNull();
+    expect(result.current.formData).toEqual(typed);
+    expect(result.current.isFormValid).toBe(true);
+    await act(() => result.current.handleSubmit(fakeSubmit));
+    expect(mockCorrect).toHaveBeenCalledTimes(2);
+  });
+
   // SHX-030 / SHX-011A — a moved date reads the new date's price unless a value was typed.
   it("lets a correction's moved date read the new date's price", () => {
     const filled = { ...editMode, initialValue: "31.500", initialValueRate: "1.000" };

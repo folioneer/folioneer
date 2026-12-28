@@ -955,7 +955,7 @@
     "deposit_updated": "Deposit updated.",
     "withdrawal_recorded": "Withdrawal recorded.",
     "withdrawal_updated": "Withdrawal updated.",
-    "insufficient_cash_inline": "Not enough cash. Available balance: {{balance}} {{currency}}."
+    "insufficient_cash_inline": "Not enough cash: {{balance}} {{currency}} on the operation's date or later."
   },
   "account_fee": {
     "action_record": "Record account fees",

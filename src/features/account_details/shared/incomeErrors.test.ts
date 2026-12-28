@@ -142,7 +142,7 @@ describe.each([
   ["a dividend", dividendErrorToI18n],
   ["an interest", interestErrorToI18n],
 ] as const)("%s refused for lack of cash", (_, toMessage) => {
-  it("says the balance available, with its currency", () => {
+  it("says the cash on the operation's date or after, with its currency", () => {
     expect(
       toMessage({ code: "InsufficientCash", current_balance_micros: 10_000_000, currency: "EUR" }),
     ).toEqual({

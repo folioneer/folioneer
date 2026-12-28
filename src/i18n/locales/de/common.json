@@ -955,7 +955,7 @@
     "deposit_updated": "Einzahlung aktualisiert.",
     "withdrawal_recorded": "Auszahlung erfasst.",
     "withdrawal_updated": "Auszahlung aktualisiert.",
-    "insufficient_cash_inline": "Nicht genug Liquidität. Verfügbarer Saldo: {{balance}} {{currency}}."
+    "insufficient_cash_inline": "Nicht genug Liquidität: {{balance}} {{currency}} am Datum des Vorgangs oder danach."
   },
   "account_fee": {
     "action_record": "Kontogebühren erfassen",
