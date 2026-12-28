@@ -22,9 +22,9 @@ const SYNC_TABLES: [&str; 7] = [
     "tombstones",
 ];
 
-/// The tables the migrations after the one under test remove: the holdings' notes (#1539) and
-/// the asset categories (#1538).
-const REMOVED_SINCE: [&str; 2] = ["holding_notes", "categories"];
+/// The tables the migrations after the one under test remove: the holdings' notes (#1539),
+/// the asset categories (#1538) and the moment of the last price fetch (#1543).
+const REMOVED_SINCE: [&str; 3] = ["holding_notes", "categories", "price_fetch_log"];
 
 /// The tables the migrations after the one under test add: empty in a portfolio just opened.
 const ADDED_SINCE: [&str; 1] = ["split_marks"];
@@ -49,6 +49,8 @@ const PORTFOLIO: &str = "
         VALUES ('USD', 'EUR', '2026-02-02', 900000, 'Manual');
     INSERT INTO holding_notes (account_id, asset_id, text)
         VALUES ('account-1', 'asset-1', 'Invented note');
+    INSERT OR REPLACE INTO price_fetch_log (id, last_completed_at)
+        VALUES (1, '2026-02-02T00:00:00Z');
     INSERT INTO fee_schedules (id, account_id, asset_id, annual_rate_micros, frequency, start_date)
         VALUES ('schedule-1', 'account-1', 'asset-1', 5000, 'Monthly', '2026-01-31');
     INSERT INTO fee_catch_up_positions (account_id, asset_id, last_applied_period)
