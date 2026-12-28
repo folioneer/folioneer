@@ -955,7 +955,7 @@
     "deposit_updated": "Dépôt mis à jour.",
     "withdrawal_recorded": "Retrait enregistré.",
     "withdrawal_updated": "Retrait mis à jour.",
-    "insufficient_cash_inline": "Liquidités insuffisantes. Solde disponible : {{balance}} {{currency}}."
+    "insufficient_cash_inline": "Liquidités insuffisantes : {{balance}} {{currency}} à la date de l'opération ou après."
   },
   "account_fee": {
     "action_record": "Enregistrer les frais de compte",

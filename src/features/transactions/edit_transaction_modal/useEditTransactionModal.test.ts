@@ -417,6 +417,39 @@ describe("useEditTransactionModal", () => {
     );
   });
 
+  // CSH-081, CSH-S1 — a purchase corrected without enough cash reads as a new one refused.
+  it.each([
+    ["Purchase", "transaction.purchase_insufficient_cash"],
+    ["Sell", "cash.insufficient_cash_inline"],
+  ] as const)("a %s corrected without enough cash is told with %s", async (type, key) => {
+    const refusal = {
+      code: "InsufficientCash",
+      current_balance_micros: 1_000 * MICRO,
+      currency: "EUR",
+    } as const;
+    mockCorrectTransaction.mockResolvedValue({
+      data: null,
+      error: {
+        key: "cash.insufficient_cash_inline",
+        vars: { balance: "1 000,00", currency: "EUR" },
+      },
+      refusal,
+    });
+    const { result } = renderHook(() =>
+      useEditTransactionModal({
+        referenceOf,
+        transaction: { ...baseTransaction, transaction_type: type },
+      }),
+    );
+    await waitFor(() => expect(result.current.isFormValid).toBe(true));
+    await act(async () => {
+      await result.current.handleSubmit({
+        preventDefault: vi.fn(),
+      } as unknown as React.FormEvent);
+    });
+    expect(result.current.error?.key).toBe(key);
+  });
+
   // MKT-062 — recordAssetPrice failure is silent; edit commits and onSubmitSuccess fires
   it("swallows recordAssetPrice rejection and still calls onSubmitSuccess", async () => {
     mockCorrectTransaction.mockResolvedValue({

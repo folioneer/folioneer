@@ -4496,3 +4496,76 @@ fn trx_047_an_opening_rate_out_of_bounds_is_refused() {
     }
     assert!(matches!(at(i64::MAX), Err(AccountError::AmountOutOfRange)));
 }
+
+/// An account that got 1,000 on 3 March, spent 900 on a purchase dated `bought`, and got
+/// 5,000 more in June: its cash today says nothing of its cash in March.
+fn funded_in_march_and_june(bought: &str) -> (Account, String, String) {
+    let mut acc = base_account();
+    let deposit = acc
+        .record_deposit(entered("2024-03-03"), micro(1_000), None)
+        .unwrap()
+        .id;
+    buy_one(&mut acc, "asset-1", bought, micro(900));
+    let purchase = acc
+        .transactions
+        .iter()
+        .find(|transaction| transaction.transaction_type == TransactionType::Purchase)
+        .expect("the purchase")
+        .id
+        .clone();
+    acc.record_deposit(entered("2024-06-01"), micro(5_000), None)
+        .unwrap();
+    (acc, deposit, purchase)
+}
+
+/// The cash a refusal for lack of cash names.
+fn cash_named(refused: &AccountError) -> i64 {
+    match refused {
+        AccountError::InsufficientCash {
+            current_balance_micros,
+            ..
+        } => *current_balance_micros,
+        other => panic!("a lack of cash was expected, got {other:?}"),
+    }
+}
+
+#[test]
+fn csh_s1_a_purchase_corrected_to_a_larger_one_is_told_the_cash_of_its_date() {
+    let (mut acc, _, purchase) = funded_in_march_and_june("2024-03-04");
+    let refused = acc
+        .correct_transaction(
+            &purchase,
+            CorrectionTerms {
+                date: entered("2024-03-04"),
+                quantity: from_surface(micro(1)),
+                unit_price: micro(1_200),
+                exchange_rate: micro(1),
+                fees: 0,
+                total_amount: None,
+                note: None,
+            },
+        )
+        .unwrap_err();
+    let named = cash_named(refused.downcast_ref().expect("an account error"));
+    assert_eq!(named, micro(1_000));
+    assert_eq!(acc.cash_holding_quantity(), micro(5_100));
+}
+
+#[test]
+fn csh_s2_a_withdrawal_that_leaves_a_later_purchase_short_is_told_the_cash_left_for_it() {
+    let (mut acc, _, _) = funded_in_march_and_june("2024-03-10");
+    let refused = acc
+        .record_withdrawal(entered("2024-03-05"), micro(300), None)
+        .unwrap_err();
+    assert_eq!(cash_named(&refused), micro(700));
+    assert_eq!(acc.cash_holding_quantity(), micro(5_100));
+}
+
+#[test]
+fn csh_s3_a_deposit_already_spent_is_not_removed() {
+    let (mut acc, deposit, _) = funded_in_march_and_june("2024-03-04");
+    let refused = acc.cancel_transaction(&deposit).unwrap_err();
+    let named = cash_named(refused.downcast_ref().expect("an account error"));
+    assert_eq!(named, 0);
+    assert_eq!(acc.cash_holding_quantity(), micro(5_100));
+}
