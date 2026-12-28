@@ -20,8 +20,10 @@ rule.
 - **Acceptance tests** (`loop.md` § 1, Acceptance): Rust for logic, Vitest for rendering, E2E
   for what a user does; the spec is `docs/spec/<feature>.md`.
 - **Self-check**: while working, the recipes take a scope (`just test <paths>`,
-  `just test-rust <filter>`, `just check --frontend` or `--backend`); `just harness
---coverage` runs before the first push (`run-entry.recipes.push_harness`).
+  `just test-rust <filter>`, `just check --frontend` or `--backend`); `just harness`,
+  without `--coverage`, runs before the first push, and the pull request's body gives the
+  run and its verdict in one line: `Harness: just harness, green, 12 min` (owner,
+  2026-12-28, #1604). The closing brief reads the coverage figures from the CI run.
 - **The branch** is named when it is created: renaming the head branch of an open pull
   request closes the pull request.
 - **Evidence**: beside `/app:visual-proof`, the E2E run in CI captures the real

@@ -12,7 +12,7 @@ After cloning: `git config core.hooksPath .githooks`, and clone the spec at `doc
 
 - The **owner** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes and a **spec** change before its branch exists (a correction made during a task: `loop.md` § 2), validates a domain term of the glossary, validates a **rule or an ADR** created or removed before it merges (`loop.md` § 2), and publishes **releases**.
 - The **agent** files the issues of every kind (GitHub, the folioneer Project — no commit touches the backlog), does the task end to end and merges on green. No other pull request waits for the owner.
-- The **harness** (`just harness` locally, `--coverage` before a first push; the required checks in CI) proves the code.
+- The **harness** (`just harness` locally, before a first push; the required checks in CI) proves the code.
 
 A question only the owner can answer is never guessed: it goes through `AskUserQuestion`, one per call, with the context to answer it cold — before the work, and during it for what that reading could not show (`method.md` § 2). A trivial choice is the agent's, only an ambiguity or a deep choice the owner's; state assumptions and name what is unclear.
 

@@ -5,7 +5,7 @@
 # classified by scripts/changed-scope.sh, and only the layers it touches pay
 # their lint, build and tests. Architecture rules, the scripts' own unit tests and
 # the dependency licence check always run. Coverage is CI's gate; `--coverage` measures it here too, against the
-# floors — before a first push, when patch coverage must hold.
+# floors.
 #
 # Use: just harness [--coverage]   (or: bash scripts/harness.sh [--coverage])
 # Log: tmp/harness/<time>-<pid>.log for each run, `-failed` when it failed; the last ten kept.
