@@ -1,7 +1,5 @@
 //! The size of the window at a first start, read from the configuration Tauri builds it from.
 
-#![allow(clippy::unwrap_used)]
-
 use serde_json::Value;
 
 /// What stands beside the accounts table with the menu open: 800 − 464 pixels.
