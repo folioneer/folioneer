@@ -92,6 +92,13 @@ fn dem_023_e1_a_provider_chosen_fetches_for_the_user() {
     ));
 }
 
+// DEM-023 — the connection of AI agents belongs to the installation, not to the portfolio.
+#[test]
+fn dem_023_the_agents_settings_run_while_the_demo_is_open() {
+    assert!(allowed_while_open("get_agent_program", &json!({})));
+    assert!(allowed_while_open("set_agents_allowed", &json!({})));
+}
+
 // DEM-023A — choosing the profile in use is refused.
 #[test]
 fn dem_023a_choosing_the_profile_in_use_is_refused() {

@@ -12,6 +12,8 @@
 pub(crate) mod api;
 pub(crate) mod bridge;
 pub(crate) mod channel;
+#[cfg(feature = "app")]
+mod claude_desktop_file;
 mod definitions;
 pub(crate) mod gate;
 mod mcp;

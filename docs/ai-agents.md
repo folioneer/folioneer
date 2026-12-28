@@ -5,7 +5,7 @@ An AI agent — Claude, Codex, GitHub Copilot — can read the portfolio, an acc
 1. In Folioneer, **Settings → Allow AI agents to connect** (off by default).
 2. Below the setting, choose your AI agent client and copy what it needs: it already holds the path of Folioneer on this computer. By hand, the bridge is the installed program with `--mcp`; `<path>` stands for the program's full path (`/usr/bin/folioneer` with the `.deb`, the AppImage's own file, `%LOCALAPPDATA%\Folioneer\folioneer.exe` on Windows):
    - **Claude Code**: `claude mcp add --scope user folioneer -- "<path>" --mcp`.
-   - **Claude Desktop**: with the Windows installer or the `.deb`, download `Folioneer-<version>.mcpb` from the same release and open it; Claude Desktop installs Folioneer's tools after one confirmation. Otherwise add the block below to `~/.config/Claude/claude_desktop_config.json` (on Windows `%APPDATA%\Claude\claude_desktop_config.json`), then restart it.
+   - **Claude Desktop**: with the Windows installer or the `.deb`, download `Folioneer-<version>.mcpb` from the same release (the setting gives its address) and open it; Claude Desktop installs Folioneer's tools after one confirmation. Otherwise add the block below to `~/.config/Claude/claude_desktop_config.json` (on Windows `%APPDATA%\Claude\claude_desktop_config.json`), then restart it.
    - **Codex**: `codex mcp add folioneer -- "<path>" --mcp`; its editor extension and its application share it.
    - **VS Code with GitHub Copilot**: add the block below to `.copilot/mcp-config.json` in your home folder, with `"type": "stdio"` beside `"command"`.
    - **Another client**: add the block below to its MCP configuration.

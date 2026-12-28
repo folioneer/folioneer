@@ -10,9 +10,10 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use specta::Type;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use super::channel;
+use super::claude_desktop_file;
 use super::gate::{
     answer_archiving, answer_change, answer_removal, answer_replacement, AgentGate, AnswerRefused,
     GateError,
@@ -189,12 +190,31 @@ pub(crate) fn get_agent_connection_state(gate: State<'_, Arc<AgentGate>>) -> Age
     state_of(&gate)
 }
 
-/// #865 — the file an AI agent client starts with `--mcp` to reach this application, for the
-/// settings to write in what the owner copies.
+/// #865 — what an AI agent client is told to reach this application.
+#[derive(Debug, Serialize, Type)]
+pub(crate) struct AgentProgram {
+    /// The file it starts with `--mcp`, for the settings to write in what the owner copies.
+    path: String,
+    /// #1555 — the address of the file that connects Claude Desktop, for an installation it serves.
+    claude_desktop_file: Option<String>,
+}
+
+/// #865 — this application's program, as the settings tell an AI agent client of it.
 #[tauri::command]
 #[specta::specta]
-pub(crate) fn get_agent_program_path() -> Result<String, AgentConnectionError> {
-    path_text(program_path())
+pub(crate) fn get_agent_program(app: AppHandle) -> Result<AgentProgram, AgentConnectionError> {
+    let path = path_text(program_path())?;
+    let package = app.package_info();
+    let claude_desktop_file = claude_desktop_file::address(
+        &path,
+        dirs::home_dir().as_deref(),
+        &package.name,
+        &package.version.to_string(),
+    );
+    Ok(AgentProgram {
+        path,
+        claude_desktop_file,
+    })
 }
 
 /// The path as text: one the system does not say, or that is no text, is refused.

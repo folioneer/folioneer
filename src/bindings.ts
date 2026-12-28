@@ -1801,12 +1801,11 @@ async setAgentsAllowed(allowed: boolean) : Promise<Result<AgentConnectionState, 
 }
 },
 /**
- * #865 — the file an AI agent client starts with `--mcp` to reach this application, for the
- * settings to write in what the owner copies.
+ * #865 — this application's program, as the settings tell an AI agent client of it.
  */
-async getAgentProgramPath() : Promise<Result<string, AgentConnectionError>> {
+async getAgentProgram() : Promise<Result<AgentProgram, AgentConnectionError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_agent_program_path") };
+    return { status: "ok", data: await TAURI_INVOKE("get_agent_program") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2850,6 +2849,18 @@ replacements: ReplacementRequest[];
  * share one order with the other requests.
  */
 archivings: ArchivingRequest[] }
+/**
+ * #865 — what an AI agent client is told to reach this application.
+ */
+export type AgentProgram = { 
+/**
+ * The file it starts with `--mcp`, for the settings to write in what the owner copies.
+ */
+path: string; 
+/**
+ * #1555 — the address of the file that connects Claude Desktop, for an installation it serves.
+ */
+claude_desktop_file: string | null }
 /**
  * The mark of a transaction an agent recorded (AGT-045): which agent, in which session.
  */
