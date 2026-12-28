@@ -201,7 +201,7 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
                 reference: options.stated("--reference")?,
                 kind: options.kind()?,
                 class: options.class(options.kind()?)?,
-                currency: options.text("--currency")?,
+                currency: options.stated("--currency")?,
                 isin: options.get("--isin").map(str::to_string),
                 exchange_code: options.get("--exchange").map(str::to_string),
                 risk_level: options.risk()?,

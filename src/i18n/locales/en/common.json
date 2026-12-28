@@ -28,6 +28,7 @@
         "Cash": "Enter a reference."
       },
       "ClassNotAllowed": "This class does not go with this kind of asset.",
+      "CurrencyEmpty": "Enter the currency.",
       "InvalidCurrency": "\"{{currency}}\" is not a valid currency code.",
       "InvalidRiskLevel": "Risk level must be between 1 and 5.",
       "IsinRequired": "Enter the listed asset's ISIN.",

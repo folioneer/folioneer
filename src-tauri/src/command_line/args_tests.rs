@@ -266,14 +266,15 @@ fn cli_026_reads_an_asset_to_add() {
         (Some(AssetKind::Custom), AssetClass::Bonds)
     );
 
-    // An empty name or reference is stated: the core refuses it with the other fields (AST-043).
-    let mut blank = args("asset add --class ETF --currency USD --name");
+    // An empty text is stated: the core refuses it with the other fields (AST-043).
+    let mut blank = args("asset add --class ETF --name");
     blank.extend([String::new(), "--reference".to_string(), " ".to_string()]);
+    blank.extend(["--currency".to_string(), String::new()]);
     assert!(
         matches!(
             parse(&blank),
             Ok(Invocation::Run { command: Command::Write(Writing::AddAsset(empty)), .. })
-                if empty.name.is_empty() && empty.reference.is_empty()
+                if [&empty.name, &empty.reference, &empty.currency].iter().all(|text| text.is_empty())
         ),
         "{:?}",
         parse(&blank)

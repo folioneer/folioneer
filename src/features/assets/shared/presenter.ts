@@ -102,6 +102,7 @@ function reasonToI18n(reason: AssetInvalidReason, kind: AssetKind): I18nMessage 
     case "ReferenceEmpty":
       return { key: `asset.field_error.ReferenceEmpty.${kind}` };
     case "InvalidCurrency":
+      if (!reason.currency.trim()) return { key: "asset.field_error.CurrencyEmpty" };
       return { key: "asset.field_error.InvalidCurrency", vars: { currency: reason.currency } };
     case "InvalidExchange":
       return {

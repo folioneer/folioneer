@@ -223,6 +223,15 @@ describe("assetRefusalToI18n", () => {
     },
   );
 
+  it("ast_043 asks for an empty currency, as for any other field", () => {
+    const reasons: AssetInvalidReason[] = [{ code: "InvalidCurrency", currency: "" }];
+    expect(assetRefusalToI18n({ code: "AssetInvalid", reasons }, "Listed").fields).toEqual({
+      currency: { key: "asset.field_error.CurrencyEmpty" },
+    });
+    for (const locale of [en, fr, de])
+      expect(locale.asset.field_error.CurrencyEmpty).toEqual(expect.any(String));
+  });
+
   it("ast_043 tells every field to correct at once", () => {
     const reasons: AssetInvalidReason[] = [
       { code: "ReferenceEmpty" },

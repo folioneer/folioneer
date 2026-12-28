@@ -28,6 +28,7 @@
         "Cash": "Indiquez une référence."
       },
       "ClassNotAllowed": "Cette classe ne va pas avec cette nature d'actif.",
+      "CurrencyEmpty": "Indiquez la devise.",
       "InvalidCurrency": "\"{{currency}}\" n'est pas un code de devise valide.",
       "InvalidRiskLevel": "Le niveau de risque doit être compris entre 1 et 5.",
       "IsinRequired": "Indiquez l'ISIN de l'actif coté.",

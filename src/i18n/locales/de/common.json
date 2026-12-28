@@ -28,6 +28,7 @@
         "Cash": "Geben Sie ein Kürzel ein."
       },
       "ClassNotAllowed": "Diese Klasse passt nicht zu dieser Art von Anlage.",
+      "CurrencyEmpty": "Geben Sie die Währung ein.",
       "InvalidCurrency": "„{{currency}}“ ist kein gültiger Währungscode.",
       "InvalidRiskLevel": "Die Risikostufe muss zwischen 1 und 5 liegen.",
       "IsinRequired": "Geben Sie die ISIN der börsennotierten Anlage ein.",
