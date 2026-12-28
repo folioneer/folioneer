@@ -2,6 +2,7 @@ import {
   type AccountError,
   type AgentConnectionError,
   type AgentConnectionState,
+  type AgentProgram,
   type BackupError,
   type BackupReport,
   type CurrencyError,
@@ -112,9 +113,9 @@ export async function setAgentsAllowed(
   return await commands.setAgentsAllowed(allowed);
 }
 
-// #865 — the file an AI agent client starts with `--mcp`: this program's own.
-export async function getAgentProgramPath(): Promise<Result<string, AgentConnectionError>> {
-  return await commands.getAgentProgramPath();
+// #865 — what an AI agent client starts with `--mcp`, and the file that connects Claude Desktop.
+export async function getAgentProgram(): Promise<Result<AgentProgram, AgentConnectionError>> {
+  return await commands.getAgentProgram();
 }
 
 // DEM-010, DEM-011 — opens the demo of the portfolio's country, read-only, in place of the
@@ -127,7 +128,7 @@ export const settingsGateway = {
   configureScheduledFetch,
   getAgentConnectionState,
   setAgentsAllowed,
-  getAgentProgramPath,
+  getAgentProgram,
   getScheduledFetchStatus,
   pickExportFolder,
   exportPortfolio,

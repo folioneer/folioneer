@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { AgentProgram } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
-import { getAgentProgramPath } from "../gateway";
+import { getAgentProgram } from "../gateway";
 import { type AgentClient, connectionSnippet, programPathErrorKey } from "./presenter";
 
 interface UseConnectAgentResult {
@@ -11,6 +12,8 @@ interface UseConnectAgentResult {
   setClient: (client: AgentClient) => void;
   /** What to copy for `client`; null until the program's path is read, or when it cannot be. */
   snippet: string | null;
+  /** #1555 — the address of the file that connects `client` with nothing to type, if any. */
+  file: string | null;
   /** The text key of why the path cannot be told, null while it can. */
   errorKey: string | null;
   copy: () => Promise<void>;
@@ -21,7 +24,7 @@ export function useConnectAgent(): UseConnectAgentResult {
   const { t } = useTranslation();
   const showSnackbar = useSnackbar();
   const [client, setClient] = useState<AgentClient>("claude_code");
-  const [program, setProgram] = useState<string | null>(null);
+  const [program, setProgram] = useState<AgentProgram | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,7 +32,7 @@ export function useConnectAgent(): UseConnectAgentResult {
     let active = true;
     const read = async () => {
       try {
-        const result = await getAgentProgramPath();
+        const result = await getAgentProgram();
         if (!active) return;
         if (result.status === "ok") setProgram(result.data);
         else setErrorKey(programPathErrorKey(result.error));
@@ -44,7 +47,8 @@ export function useConnectAgent(): UseConnectAgentResult {
     };
   }, []);
 
-  const snippet = program === null ? null : connectionSnippet(client, program);
+  const snippet = program === null ? null : connectionSnippet(client, program.path);
+  const file = client === "claude_desktop" ? (program?.claude_desktop_file ?? null) : null;
 
   const copy = useCallback(async () => {
     if (snippet === null) return;
@@ -57,5 +61,5 @@ export function useConnectAgent(): UseConnectAgentResult {
     }
   }, [showSnackbar, snippet, t]);
 
-  return { client, setClient, snippet, errorKey, copy };
+  return { client, setClient, snippet, file, errorKey, copy };
 }

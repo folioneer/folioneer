@@ -286,7 +286,9 @@ No E2E screenshot yet: the General section of the Settings dialog.
 ## settings-agents
 
 No E2E screenshot yet: the AI agents section of the Settings dialog. Once AI agents are allowed,
-it says how to connect each client, with this computer's path to Folioneer.
+it says how to connect each client, with this computer's path to Folioneer. Claude Desktop's tab
+names first the file of this version that connects it, when Folioneer is installed where that
+file looks for it (the Windows installer, the `.deb`).
 
 - Mocks: #865 `865/` (one tab per client).
 - Rules: AGT-010, AGT-022, AGT-023.

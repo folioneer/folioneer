@@ -12,9 +12,14 @@ use serde_json::{json, Value};
 /// Starts the program with `--mcp` over an empty data folder, sends `messages` one per
 /// line, closes its input and returns what it answered, one value per line.
 fn answers_of_the_bridge(messages: &[Value]) -> Vec<Value> {
+    answers_of(&["--mcp"], messages)
+}
+
+/// The same, for the program started with `arguments`.
+fn answers_of(arguments: &[&str], messages: &[Value]) -> Vec<Value> {
     let data_dir = tempfile::tempdir().expect("tempdir");
     let mut bridge = Command::new(env!("CARGO_BIN_EXE_folioneer"))
-        .arg("--mcp")
+        .args(arguments)
         // No application runs over this folder: the bridge reaches none.
         .env("XDG_DATA_HOME", data_dir.path())
         .env("HOME", data_dir.path())
@@ -204,4 +209,47 @@ fn agt_011_the_program_started_with_mcp_reaches_no_closed_application() {
         .expect("a reason")
         .starts_with("Folioneer is not open, or AI agents are not allowed to connect"));
     assert_eq!(answers[2]["error"]["message"], "no such tool");
+}
+
+// #1555 — the file each release carries for Claude Desktop names a program and its arguments:
+// this program, started with those, answers as an MCP server.
+#[test]
+fn the_claude_desktop_file_starts_an_mcp_server() {
+    let folder = tempfile::tempdir().expect("tempdir");
+    let read = "import json, runpy, sys, zipfile, pathlib
+build = runpy.run_path('scripts/mcpb-bundle.py')['build']
+file = zipfile.ZipFile(build(pathlib.Path(sys.argv[1])))
+assert file.testzip() is None
+print(file.read('manifest.json').decode())";
+    let run = Command::new("python3")
+        .args(["-c", read])
+        .arg(folder.path())
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
+        .output()
+        .expect("python3 runs");
+    assert!(run.status.success(), "{run:?}");
+    let manifest: Value = serde_json::from_slice(&run.stdout).expect("the manifest is JSON");
+    let config = &manifest["server"]["mcp_config"];
+    let program = std::path::Path::new(config["command"].as_str().expect("a command"));
+    assert_eq!(
+        program.file_name(),
+        std::path::Path::new(env!("CARGO_BIN_EXE_folioneer")).file_name()
+    );
+    let arguments: Vec<&str> = config["args"]
+        .as_array()
+        .expect("arguments")
+        .iter()
+        .map(|argument| argument.as_str().expect("text"))
+        .collect();
+
+    let answers = answers_of(
+        &arguments,
+        &[
+            json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": { "name": "claude-desktop", "version": "test" } } }),
+        ],
+    );
+
+    assert_eq!(answers[0]["result"]["serverInfo"]["name"], "folioneer");
 }

@@ -361,6 +361,7 @@
       "client_vs_code": "VS Code (GitHub Copilot)",
       "client_other": "Autre client",
       "steps_claude_code": "Exécutez cette commande dans un terminal. Elle vaut pour tous vos projets.",
+      "file_claude_desktop": "Rien à saisir : téléchargez ce fichier et ouvrez-le, puis confirmez dans Claude Desktop. Le reste de cet onglet sert si cela ne marche pas. {{address}}",
       "steps_claude_desktop": "Dans Claude Desktop, ouvrez Paramètres › Développeur › Modifier la config, ajoutez ce bloc au fichier claude_desktop_config.json, puis redémarrez Claude Desktop.",
       "steps_codex": "Exécutez cette commande dans un terminal. Elle vaut aussi pour l'extension et l'application Codex.",
       "steps_vs_code": "Ajoutez ce bloc au fichier .copilot/mcp-config.json de votre dossier personnel ; créez-le s'il n'existe pas.",

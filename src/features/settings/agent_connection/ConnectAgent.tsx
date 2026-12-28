@@ -8,7 +8,7 @@ import { useConnectAgent } from "./useConnectAgent";
 /** #865 (the validated mock) — how to connect each AI agent client, ready to copy. */
 export function ConnectAgent() {
   const { t } = useTranslation();
-  const { client, setClient, snippet, errorKey, copy } = useConnectAgent();
+  const { client, setClient, snippet, file, errorKey, copy } = useConnectAgent();
 
   if (errorKey !== null) {
     return (
@@ -46,6 +46,14 @@ export function ConnectAgent() {
         aria-labelledby={`settings-connect-agent-client-${client}`}
         className="flex flex-col gap-3"
       >
+        {file !== null && (
+          <p
+            id="settings-connect-agent-file"
+            className="select-text break-words text-sm text-m3-on-surface"
+          >
+            {t("settings.connect_agent.file_claude_desktop", { address: file })}
+          </p>
+        )}
         <p className="text-sm text-m3-on-surface-variant">
           {t(`settings.connect_agent.steps_${client}`)}
         </p>

@@ -147,14 +147,15 @@ describe("settingsGateway — the agent connection setting (AGT-022, AGT-023)", 
     expect(mockInvoke).toHaveBeenCalledWith("set_agents_allowed", { allowed: true });
   });
 
-  it("getAgentProgramPath returns the path as the core gives it", async () => {
-    mockInvoke.mockResolvedValue("/usr/bin/folioneer");
+  it("getAgentProgram returns the program as the core gives it", async () => {
+    const program = { path: "/usr/bin/folioneer", claude_desktop_file: null };
+    mockInvoke.mockResolvedValue(program);
 
-    expect(await settingsGateway.getAgentProgramPath()).toEqual({
+    expect(await settingsGateway.getAgentProgram()).toEqual({
       status: "ok",
-      data: "/usr/bin/folioneer",
+      data: program,
     });
-    expect(mockInvoke).toHaveBeenCalledWith("get_agent_program_path");
+    expect(mockInvoke).toHaveBeenCalledWith("get_agent_program");
   });
 
   it("setAgentsAllowed passes through NoAgentChannel", async () => {

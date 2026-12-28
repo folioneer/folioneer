@@ -7,7 +7,10 @@ const hook = vi.fn();
 vi.mock("./useAgentsAllowed", () => ({ useAgentsAllowed: () => hook() }));
 
 vi.mock("../gateway", () => ({
-  getAgentProgramPath: async () => ({ status: "ok", data: "/usr/bin/folioneer" }),
+  getAgentProgram: async () => ({
+    status: "ok",
+    data: { path: "/usr/bin/folioneer", claude_desktop_file: null },
+  }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 
