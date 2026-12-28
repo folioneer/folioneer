@@ -264,9 +264,24 @@ const lists: WrapperLists = {
       label_en: "Brokerage",
       label_fr: "Compte-titres",
       label_de: "Depot",
+      replaces: null,
     },
-    { id: "fr_pea", country: "FR", label_en: "PEA", label_fr: "PEA", label_de: "PEA" },
-    { id: "de_bav", country: "DE", label_en: "bAV", label_fr: "bAV", label_de: "bAV" },
+    {
+      id: "fr_pea",
+      country: "FR",
+      label_en: "PEA",
+      label_fr: "PEA",
+      label_de: "PEA",
+      replaces: null,
+    },
+    {
+      id: "de_bav",
+      country: "DE",
+      label_en: "bAV",
+      label_fr: "bAV",
+      label_de: "bAV",
+      replaces: null,
+    },
   ],
   countries: ["FR", "DE"],
   offered: [
@@ -306,6 +321,44 @@ describe("wrapperOptions (ACC-048)", () => {
     expect(unknown.map((o) => o.value)).toEqual(["fr_pea", "brokerage", "es_plan"]);
     expect(unknown[2]?.label).toBe("es_plan");
     expect(wrapperOptions(lists, "", "brokerage", "en")).toHaveLength(2);
+  });
+});
+
+// An account that carries the generic wrapper its country's own replaces.
+describe("wrapperOptions — a generic wrapper the country replaces (ACC-S23)", () => {
+  const label = { label_en: "Brokerage", label_fr: "Compte-titres", label_de: "Depot" };
+  const replacing: WrapperLists = {
+    ...lists,
+    wrappers: [
+      ...lists.wrappers,
+      { id: "de_depot", country: "DE", ...label, label_en: "Depot", replaces: "brokerage" },
+    ],
+    offered: [
+      { country: "FR", wrapper_ids: ["fr_pea", "brokerage"] },
+      { country: "DE", wrapper_ids: ["de_depot", "de_bav"] },
+    ],
+  };
+  const offered = (country: string, current: string, language = "fr") =>
+    wrapperOptions(replacing, country, current, language);
+
+  it("offers it once, in the place of the country's own", () => {
+    expect(offered("DE", "brokerage")).toEqual([
+      { value: "brokerage", label: "Compte-titres" },
+      { value: "de_bav", label: "bAV" },
+    ]);
+  });
+
+  it("offers both where the window's language names them apart", () => {
+    expect(offered("DE", "brokerage", "en").map((o) => o.label)).toEqual([
+      "Depot",
+      "bAV",
+      "Brokerage",
+    ]);
+  });
+
+  it("offers the country's own to any other account, and nothing changes elsewhere", () => {
+    expect(offered("DE", "").map((o) => o.value)).toEqual(["de_depot", "de_bav"]);
+    expect(offered("", "brokerage").map((o) => o.value)).toEqual(["fr_pea", "brokerage"]);
   });
 });
 

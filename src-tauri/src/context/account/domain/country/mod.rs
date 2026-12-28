@@ -100,7 +100,7 @@ pub fn rules_of(code: &str) -> Option<&'static dyn CountryRules> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context::account::domain::wrapper::COUNTRIES;
+    use crate::context::account::domain::wrapper::{generic_wrapper_ids, COUNTRIES};
     use chrono::NaiveDate;
 
     // ADR-025 — a country is its file and one line of the list: every one has a real code,
@@ -118,6 +118,9 @@ mod tests {
             );
             for wrapper in rules.wrappers() {
                 assert_eq!(wrapper.country, Some(code), "{}", wrapper.id);
+                if let Some(generic) = wrapper.replaces {
+                    assert!(generic_wrapper_ids().contains(&generic), "{}", wrapper.id);
+                }
             }
             assert_eq!(rules_of(code).map(|found| found.code()), Some(code));
         }

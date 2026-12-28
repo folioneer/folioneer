@@ -60,7 +60,7 @@ pub struct WrapperLists {
 pub struct CountryWrappers {
     /// The country (ISO 3166-1 alpha-2).
     pub country: String,
-    /// Its wrappers' identifiers: its own list, then the generic one.
+    /// Its wrappers' identifiers: its own list, then what it does not replace of the generic one.
     pub wrapper_ids: Vec<String>,
 }
 

@@ -13,7 +13,8 @@ const WRAPPERS: &[Wrapper] = &[
         "fr_assurance_vie",
         Some("FR"),
         ["Assurance vie", "Assurance vie", "Assurance vie"],
-    ),
+    )
+    .replacing("life_insurance"),
     wrapper("fr_per", Some("FR"), ["PER", "PER", "PER"]),
 ];
 

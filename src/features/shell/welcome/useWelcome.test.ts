@@ -30,8 +30,22 @@ const onDemo = vi.fn();
 const LISTS: WrapperLists = {
   portfolio_country: "FR",
   wrappers: [
-    { id: "fr_pea", country: "FR", label_en: "PEA", label_fr: "PEA", label_de: "PEA" },
-    { id: "de_bav", country: "DE", label_en: "bAV", label_fr: "bAV", label_de: "bAV" },
+    {
+      id: "fr_pea",
+      country: "FR",
+      label_en: "PEA",
+      label_fr: "PEA",
+      label_de: "PEA",
+      replaces: null,
+    },
+    {
+      id: "de_bav",
+      country: "DE",
+      label_en: "bAV",
+      label_fr: "bAV",
+      label_de: "bAV",
+      replaces: null,
+    },
   ],
   countries: ["AD", "DE", "ES", "FR"],
   offered: [],

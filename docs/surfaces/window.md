@@ -38,6 +38,9 @@ on the holding.
 
 No E2E screenshot yet: the create and edit dialogs of an account.
 
+An account that carries the generic wrapper its country's own replaces keeps it: where the two
+have the same name, the list offers it in the own one's place, so the name shows once.
+
 - Mocks: #769 `769/` (holder), #767 `767/` (profile, the move warning), #515 `515/`
   (cost basis method), #405 `405/` (no update frequency).
 - Rules: ACC-016, ACC-017, ACC-026, ACC-045, ACC-048; the core's CBM-011A, CBM-030 and
