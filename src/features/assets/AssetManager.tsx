@@ -48,11 +48,13 @@ export function AssetManager() {
   return (
     <>
       <ManagerLayout
-        searchId="asset-search"
-        searchTerm={query}
-        onSearchChange={setQuery}
-        searchPlaceholder={t("asset.search_placeholder")}
-        searchExtra={<ArchivedToggle checked={showArchived} onChange={setShowArchived} />}
+        search={{
+          id: "asset-search",
+          term: query,
+          onChange: setQuery,
+          placeholder: t("asset.search_placeholder"),
+        }}
+        actions={<ArchivedToggle checked={showArchived} onChange={setShowArchived} />}
         table={<AssetTable searchTerm={query} showArchived={showArchived} />}
       />
       {/* DEM-020 — nothing to add in the demo */}

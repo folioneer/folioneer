@@ -1,32 +1,34 @@
 import type { ReactNode } from "react";
 import { SearchField } from "../field";
 
-interface ManagerHeaderProps {
-  searchId: string;
-  searchTerm: string;
-  onSearchChange: (value: string) => void;
-  searchPlaceholder?: string;
-  searchExtra?: ReactNode;
+/** The search over the page's list. */
+export interface ManagerSearch {
+  id: string;
+  term: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
 }
 
-export function ManagerHeader({
-  searchId,
-  searchTerm,
-  onSearchChange,
-  searchPlaceholder,
-  searchExtra,
-}: ManagerHeaderProps) {
+interface ManagerHeaderProps {
+  /** None: the page's list has no search. */
+  search?: ManagerSearch;
+  actions?: ReactNode;
+}
+
+export function ManagerHeader({ search, actions }: ManagerHeaderProps) {
   return (
     <div className="p-4 flex items-center gap-4">
       <div className="flex-1">
-        <SearchField
-          id={searchId}
-          value={searchTerm}
-          onChange={onSearchChange}
-          placeholder={searchPlaceholder}
-        />
+        {search && (
+          <SearchField
+            id={search.id}
+            value={search.term}
+            onChange={search.onChange}
+            placeholder={search.placeholder}
+          />
+        )}
       </div>
-      {searchExtra}
+      {actions}
     </div>
   );
 }

@@ -55,7 +55,6 @@ const onAccountClick = vi.fn();
 const show = (showArchived: boolean) =>
   render(
     <AccountTable
-      searchTerm=""
       showArchived={showArchived}
       onAccountClick={onAccountClick}
       onHoldingOpen={vi.fn()}

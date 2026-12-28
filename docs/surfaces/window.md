@@ -20,10 +20,10 @@ hidden, the list says so.
 
 The user orders the accounts: a row is dragged by its handle, or the selected one moves by one
 place with Alt and the up or down arrow. Escape cancels a drag. No heading sorts. Nothing moves, and no
-handle shows, while a search or a holder filters the list, nor in the demo.
+handle shows, while a holder filters the list, nor in the demo.
 
 The total's count of outdated prices ("1 outdated price" / "N outdated prices") is a button,
-absent at zero and, with the total, while a search filters the list. It opens the list of those
+absent at zero. It opens the list of those
 prices: each one's account, asset, value in the account's currency (its cost when no rate
 converts it), date and age in days. A line, by a click or the keyboard, opens its account's page
 on the holding.

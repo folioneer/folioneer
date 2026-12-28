@@ -39,7 +39,6 @@ export function AccountManager() {
   // refresh of the user's own prices that ends meanwhile.
   const demoOpen = useAppStore(selectDemoOpen);
   const { t } = useTranslation();
-  const [query, setQuery] = useState("");
   // #1223 (the validated mock) — off at first, then as last chosen.
   const [showArchived, setShowArchived] = useState(getShowArchivedAccounts);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -65,11 +64,7 @@ export function AccountManager() {
   return (
     <>
       <ManagerLayout
-        searchId="account-search"
-        searchTerm={query}
-        onSearchChange={setQuery}
-        searchPlaceholder={t("account.search_placeholder")}
-        searchExtra={
+        actions={
           <>
             <div className="shrink-0">
               <CheckboxField
@@ -109,7 +104,6 @@ export function AccountManager() {
         }
         table={
           <AccountTable
-            searchTerm={query}
             showArchived={showArchived}
             onAccountClick={handleAccountClick}
             onHoldingOpen={handleHoldingOpen}

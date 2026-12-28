@@ -1,13 +1,10 @@
 import type { ReactNode } from "react";
-import { ManagerHeader } from "./ManagerHeader";
+import { ManagerHeader, type ManagerSearch } from "./ManagerHeader";
 
 interface ManagerLayoutProps {
   // Left panel (list)
-  searchId: string;
-  searchTerm: string;
-  onSearchChange: (value: string) => void;
-  searchPlaceholder?: string;
-  searchExtra?: ReactNode;
+  search?: ManagerSearch;
+  actions?: ReactNode;
   table: ReactNode;
 
   // Right panel (action form) — optional
@@ -18,11 +15,8 @@ interface ManagerLayoutProps {
 }
 
 export function ManagerLayout({
-  searchId,
-  searchTerm,
-  onSearchChange,
-  searchPlaceholder,
-  searchExtra,
+  search,
+  actions,
   table,
   sidePanelTitle,
   sidePanelIcon,
@@ -35,13 +29,7 @@ export function ManagerLayout({
     <div className="flex h-full gap-4 overflow-hidden py-2 px-2">
       {/* Left List */}
       <div className="flex-1 flex flex-col min-w-0 bg-m3-surface-container rounded-[28px] shadow-elevation-1 overflow-hidden">
-        <ManagerHeader
-          searchId={searchId}
-          searchTerm={searchTerm}
-          onSearchChange={onSearchChange}
-          searchPlaceholder={searchPlaceholder}
-          searchExtra={searchExtra}
-        />
+        <ManagerHeader search={search} actions={actions} />
         <div className="flex-1 overflow-auto">{table}</div>
       </div>
 

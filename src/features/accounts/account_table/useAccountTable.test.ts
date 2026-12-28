@@ -55,37 +55,18 @@ function makeMouseEvent(): React.MouseEvent {
 }
 
 describe("useAccountTable", () => {
-  // R10 — search active with no match → hasNoSearchResults true
-  it("sets hasNoSearchResults when filter is active but no match", () => {
+  // ACC-012
+  it("sets isEmpty when there is no account", () => {
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "zzz", noopDelete, noopSummary, noopAccountClick),
-    );
-    expect(result.current.hasNoSearchResults).toBe(true);
-    expect(result.current.isEmpty).toBe(false);
-  });
-
-  // R11 — empty list with no filter → isEmpty true
-  it("sets isEmpty when list is empty and no search is active", () => {
-    const { result } = renderHook(() =>
-      useAccountTable([], "", noopDelete, noopSummary, noopAccountClick),
+      useAccountTable([], noopDelete, noopSummary, noopAccountClick),
     );
     expect(result.current.isEmpty).toBe(true);
-    expect(result.current.hasNoSearchResults).toBe(false);
-  });
-
-  // R10 / R11 — empty list with active filter → hasNoSearchResults (not isEmpty)
-  it("sets hasNoSearchResults (not isEmpty) when list is empty but filter is active", () => {
-    const { result } = renderHook(() =>
-      useAccountTable([], "something", noopDelete, noopSummary, noopAccountClick),
-    );
-    expect(result.current.hasNoSearchResults).toBe(true);
-    expect(result.current.isEmpty).toBe(false);
   });
 
   it("handleRowKeyDown calls onAccountClick on Enter", () => {
     const onClick = vi.fn();
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, noopSummary, onClick),
+      useAccountTable(accounts, noopDelete, noopSummary, onClick),
     );
     const e = makeKeyEvent("Enter");
 
@@ -98,7 +79,7 @@ describe("useAccountTable", () => {
   it("handleRowKeyDown calls onAccountClick on Space", () => {
     const onClick = vi.fn();
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, noopSummary, onClick),
+      useAccountTable(accounts, noopDelete, noopSummary, onClick),
     );
     const e = makeKeyEvent(" ");
 
@@ -110,7 +91,7 @@ describe("useAccountTable", () => {
   it("handleRowKeyDown ignores other keys", () => {
     const onClick = vi.fn();
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, noopSummary, onClick),
+      useAccountTable(accounts, noopDelete, noopSummary, onClick),
     );
     const e = makeKeyEvent("Tab");
 
@@ -135,7 +116,7 @@ describe("useAccountTable", () => {
     };
     useAppStore.setState({ accounts: [account] });
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, noopSummary, noopAccountClick),
+      useAccountTable(accounts, noopDelete, noopSummary, noopAccountClick),
     );
     const e = makeMouseEvent();
 
@@ -165,7 +146,7 @@ describe("useAccountTable", () => {
       });
     useAppStore.setState({ accounts: [second], fetchAccounts });
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, noopSummary, noopAccountClick),
+      useAccountTable(accounts, noopDelete, noopSummary, noopAccountClick),
     );
 
     act(() => void result.current.handleEditClick(makeMouseEvent(), accounts[0]));
@@ -177,24 +158,11 @@ describe("useAccountTable", () => {
     useAppStore.setState({ accounts: [] });
   });
 
-  // ACC-011 — spaces alone are no search: every account shows.
-  it("lists every account for a search of spaces, and ignores the spaces around a term", () => {
-    const { result, rerender } = renderHook(
-      ({ term }) => useAccountTable(accounts, term, noopDelete, noopSummary, noopAccountClick),
-      { initialProps: { term: "   " } },
-    );
-    expect(result.current.filteredAccounts).toHaveLength(accounts.length);
-    expect(result.current.hasNoSearchResults).toBe(false);
-
-    rerender({ term: " beta " });
-    expect(result.current.filteredAccounts.map((a) => a.name)).toEqual(["Beta"]);
-  });
-
   // ACC-018 — empty account: handleDeleteClick fetches summary and opens standard dialog
   it("handleDeleteClick fetches summary and sets deleteData (empty account)", async () => {
     const getSummary = vi.fn().mockResolvedValue({ data: makeEmptySummary(), error: null });
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, getSummary, noopAccountClick),
+      useAccountTable(accounts, noopDelete, getSummary, noopAccountClick),
     );
     const e = makeMouseEvent();
 
@@ -213,7 +181,7 @@ describe("useAccountTable", () => {
     const summary = makeNonEmptySummary(3, 7);
     const getSummary = vi.fn().mockResolvedValue({ data: summary, error: null });
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, getSummary, noopAccountClick),
+      useAccountTable(accounts, noopDelete, getSummary, noopAccountClick),
     );
 
     await act(async () => {
@@ -230,7 +198,7 @@ describe("useAccountTable", () => {
     const failure = { key: "error.Unknown" };
     const getSummary = vi.fn().mockResolvedValue({ data: null, error: failure });
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, getSummary, noopAccountClick),
+      useAccountTable(accounts, noopDelete, getSummary, noopAccountClick),
     );
 
     await act(async () => {
@@ -251,7 +219,7 @@ describe("useAccountTable", () => {
   it("opens the reinforced dialog for an account with transactions and no open position", async () => {
     const getSummary = vi.fn().mockResolvedValue({ data: makeNonEmptySummary(0, 4), error: null });
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, getSummary, noopAccountClick),
+      useAccountTable(accounts, noopDelete, getSummary, noopAccountClick),
     );
 
     await act(async () => {
@@ -264,7 +232,7 @@ describe("useAccountTable", () => {
   it("opens the standard dialog for an account never used", async () => {
     const getSummary = vi.fn().mockResolvedValue({ data: makeEmptySummary(), error: null });
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, getSummary, noopAccountClick),
+      useAccountTable(accounts, noopDelete, getSummary, noopAccountClick),
     );
     expect(result.current.deleteDialog).toBeNull();
 
@@ -282,7 +250,7 @@ describe("useAccountTable", () => {
     const deleteAccount = vi.fn().mockResolvedValue({ error: refused });
     const getSummary = vi.fn().mockResolvedValue({ data: makeEmptySummary(), error: null });
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", deleteAccount, getSummary, noopAccountClick),
+      useAccountTable(accounts, deleteAccount, getSummary, noopAccountClick),
     );
 
     await act(async () => {
@@ -303,7 +271,7 @@ describe("useAccountTable", () => {
   it("handleDeleteCancel clears deleteData and deleteSummary", async () => {
     const getSummary = vi.fn().mockResolvedValue({ data: makeEmptySummary(), error: null });
     const { result } = renderHook(() =>
-      useAccountTable(accounts, "", noopDelete, getSummary, noopAccountClick),
+      useAccountTable(accounts, noopDelete, getSummary, noopAccountClick),
     );
 
     await act(async () => {
@@ -353,11 +321,11 @@ describe("useAccountTable — bank name column (ACC-026, ACC-008)", () => {
 
   it("exposes each row's bank name resolved from the account catalog", () => {
     const { result } = renderHook(() =>
-      useAccountTable(bankAccounts, "", noopDelete, noopSummary, noopAccountClick),
+      useAccountTable(bankAccounts, noopDelete, noopSummary, noopAccountClick),
     );
 
     const bankNamesByAccountId = Object.fromEntries(
-      result.current.filteredAccounts.map((a) => [a.id, a.bank_name]),
+      result.current.listedAccounts.map((a) => [a.id, a.bank_name]),
     );
     expect(bankNamesByAccountId).toEqual({ a: "Fortuneo", b: "Boursorama", c: "" });
   });
@@ -365,9 +333,9 @@ describe("useAccountTable — bank name column (ACC-026, ACC-008)", () => {
   it("falls back to empty string when the catalog has no entry for the account", () => {
     useAppStore.setState({ accounts: [] });
     const { result } = renderHook(() =>
-      useAccountTable(bankAccounts, "", noopDelete, noopSummary, noopAccountClick),
+      useAccountTable(bankAccounts, noopDelete, noopSummary, noopAccountClick),
     );
 
-    expect(result.current.filteredAccounts.every((a) => a.bank_name === "")).toBe(true);
+    expect(result.current.listedAccounts.every((a) => a.bank_name === "")).toBe(true);
   });
 });

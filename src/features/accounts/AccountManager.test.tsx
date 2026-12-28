@@ -79,7 +79,7 @@ describe("AccountManager — global performance entry point (GPF)", () => {
     mockUsePriceMovementReport.mockReturnValue({ report: null, dismiss: vi.fn() });
   });
 
-  it("renders the performance entry button next to the search field", () => {
+  it("renders the performance entry button", () => {
     render(<AccountManager />);
     expect(document.querySelector("#accounts-performance")).toBeInTheDocument();
   });
