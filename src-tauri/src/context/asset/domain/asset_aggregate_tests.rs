@@ -6,21 +6,38 @@ use crate::context::asset::domain::asset_kind::AssetCreationDefaults;
 #[test]
 fn creation_defaults_offer_the_risk_levels_an_asset_accepts() {
     let defaults = AssetCreationDefaults::current();
-    let accepts = |risk_level: u8| Asset::validate("Name", risk_level, "EUR", "REF", None);
+    let accepts = |risk_level: u8| {
+        AssetEdit {
+            kind: AssetKind::Custom,
+            name: "Name".into(),
+            class: AssetClass::RealEstate,
+            currency: "EUR".into(),
+            risk_level,
+            reference: "REF".into(),
+            isin: None,
+            exchange: None,
+            interest_bearing: false,
+        }
+        .checked()
+    };
 
     assert_eq!(defaults.risk_levels, vec![1, 2, 3, 4, 5]);
     assert!(defaults
         .risk_levels
         .iter()
         .all(|level| accepts(*level).is_ok()));
-    assert!(matches!(
-        accepts(0),
-        Err(AssetError::InvalidRiskLevel { received: 0 })
-    ));
-    assert!(matches!(
-        accepts(6),
-        Err(AssetError::InvalidRiskLevel { received: 6 })
-    ));
+    assert_eq!(
+        accepts(0).unwrap_err(),
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidRiskLevel { received: 0 }]
+        }
+    );
+    assert_eq!(
+        accepts(6).unwrap_err(),
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidRiskLevel { received: 6 }]
+        }
+    );
     assert!(defaults
         .classes
         .iter()
@@ -136,7 +153,12 @@ fn update_from_rejects_empty_name() {
             interest_bearing: false,
         })
         .unwrap_err();
-    assert!(matches!(err, AssetError::NameEmpty));
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::NameEmpty]
+        }
+    );
 }
 
 // CSH-016 — system Cash Asset cannot be archived.

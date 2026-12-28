@@ -2,7 +2,7 @@ use jiff::civil::Date;
 use serde::Serialize;
 use specta::Type;
 
-use super::domain::{AssetClass, AssetKind};
+use super::domain::asset_validation::{told, AssetInvalidReason};
 
 /// Single flat error enum for the `asset` bounded context (gold error model).
 ///
@@ -15,23 +15,11 @@ use super::domain::{AssetClass, AssetKind};
 #[serde(tag = "code")]
 pub enum AssetError {
     // --- Asset aggregate / value-object validation ---
-    /// Asset name is empty or whitespace-only.
-    #[error("Asset name cannot be empty")]
-    NameEmpty,
-    /// Asset reference (ticker/ISIN) is empty or whitespace-only.
-    #[error("Asset reference cannot be empty")]
-    ReferenceEmpty,
-    /// Risk level is outside the 1–5 range.
-    #[error("Risk level must be between 1 and 5 (received: {received})")]
-    InvalidRiskLevel {
-        /// The rejected value the caller supplied.
-        received: u8,
-    },
-    /// The currency string is not a valid ISO 4217 code.
-    #[error("Invalid currency code: {currency}")]
-    InvalidCurrency {
-        /// The offending currency string the caller supplied.
-        currency: String,
+    /// Fields of the asset are to correct: all of them, each with one reason (AST-043).
+    #[error("fields to correct: {}", told(reasons))]
+    AssetInvalid {
+        /// Why each field is to correct, never empty.
+        reasons: Vec<AssetInvalidReason>,
     },
     /// The asset is archived and cannot be edited, nor can its prices be mutated.
     #[error("Cannot modify an archived asset")]
@@ -42,49 +30,6 @@ pub enum AssetError {
     /// The asset is a system Cash Asset and cannot be edited, archived, unarchived, or deleted (CSH-016).
     #[error("Cannot edit a system Cash Asset")]
     CashAssetNotEditable,
-    /// The supplied exchange code is not a member of the canonical curated set (AST-001).
-    #[error("Invalid exchange code: {exchange_code}")]
-    InvalidExchange {
-        /// The MIC code the caller supplied. Named `exchange_code` (not `code`) to avoid
-        /// a conflict with the `#[serde(tag = "code")]` discriminant field.
-        exchange_code: String,
-    },
-    /// The supplied ISIN fails the ISO 6166 format validation (AST-023, WEB-016).
-    /// Sub-variants of `IsinFormatError` (wrong length, invalid charset, bad
-    /// check digit) collapse to this single wire code.
-    #[error("Invalid ISIN format")]
-    InvalidIsinFormat,
-
-    /// A listed asset must carry an ISIN (AST-031).
-    #[error("A listed asset needs an ISIN")]
-    IsinRequired,
-    /// A crypto or a custom asset carries no ISIN (AST-031).
-    #[error("An asset of kind {kind} has no ISIN")]
-    IsinNotAllowed {
-        /// The kind that forbids it.
-        kind: AssetKind,
-    },
-    /// A crypto or a custom asset is on no exchange (AST-031).
-    #[error("An asset of kind {kind} has no exchange")]
-    ExchangeNotAllowed {
-        /// The kind that forbids it.
-        kind: AssetKind,
-    },
-    /// A crypto asset is never marked as bearing interest (AST-024).
-    #[error("An asset of kind {kind} bears no interest")]
-    InterestNotAllowed {
-        /// The kind that forbids it.
-        kind: AssetKind,
-    },
-    /// The class and the kind do not go together (AST-031): the Cash class with the cash
-    /// kind, the digital-asset class with the crypto kind, and neither with another.
-    #[error("An asset of kind {kind} cannot be of class {class}")]
-    ClassNotAllowed {
-        /// The kind asked for.
-        kind: AssetKind,
-        /// The class asked for.
-        class: AssetClass,
-    },
     /// The same asset already exists, archived or not (AST-032).
     #[error("The same asset already exists: {existing_name}")]
     AssetAlreadyExists {
@@ -163,13 +108,25 @@ mod tests {
     /// flat `{ "code": "VariantName", ...payload }` object on the wire.
     #[test]
     fn each_variant_emits_a_code() {
+        let invalid = to_value(AssetError::AssetInvalid {
+            reasons: vec![
+                AssetInvalidReason::NameEmpty,
+                AssetInvalidReason::InvalidExchange {
+                    exchange_code: "XXXX".into(),
+                },
+            ],
+        })
+        .unwrap();
+        assert_eq!(
+            invalid,
+            json!({ "code": "AssetInvalid", "reasons": [
+                { "code": "NameEmpty" },
+                { "code": "InvalidExchange", "exchange_code": "XXXX" }
+            ] })
+        );
         assert_eq!(
             to_value(AssetError::PriceOutOfRange).unwrap(),
             json!({ "code": "PriceOutOfRange" })
-        );
-        assert_eq!(
-            to_value(AssetError::NameEmpty).unwrap(),
-            json!({ "code": "NameEmpty" })
         );
         let typed = "Ardent".to_string();
         assert_eq!(
@@ -184,21 +141,6 @@ mod tests {
             json!({ "code": "NameAmbiguous", "typed": "Ardent" })
         );
         assert_eq!(
-            to_value(AssetError::ReferenceEmpty).unwrap(),
-            json!({ "code": "ReferenceEmpty" })
-        );
-        assert_eq!(
-            to_value(AssetError::InvalidRiskLevel { received: 6 }).unwrap(),
-            json!({ "code": "InvalidRiskLevel", "received": 6 })
-        );
-        assert_eq!(
-            to_value(AssetError::InvalidCurrency {
-                currency: "XX".into()
-            })
-            .unwrap(),
-            json!({ "code": "InvalidCurrency", "currency": "XX" })
-        );
-        assert_eq!(
             to_value(AssetError::Archived).unwrap(),
             json!({ "code": "Archived" })
         );
@@ -209,17 +151,6 @@ mod tests {
         assert_eq!(
             to_value(AssetError::CashAssetNotEditable).unwrap(),
             json!({ "code": "CashAssetNotEditable" })
-        );
-        assert_eq!(
-            to_value(AssetError::InvalidExchange {
-                exchange_code: "XXXX".into()
-            })
-            .unwrap(),
-            json!({ "code": "InvalidExchange", "exchange_code": "XXXX" })
-        );
-        assert_eq!(
-            to_value(AssetError::InvalidIsinFormat).unwrap(),
-            json!({ "code": "InvalidIsinFormat" })
         );
         assert_eq!(
             to_value(AssetError::NotPositive).unwrap(),

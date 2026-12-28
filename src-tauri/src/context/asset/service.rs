@@ -1,7 +1,9 @@
+use super::domain::asset_validation::given;
 use super::domain::{
-    asset_named, proposed_reference, Asset, AssetClass, AssetEdit, AssetKind, AssetListings,
-    AssetPrice, AssetPriceRepository, AssetPriceSource, AssetRepository, AssetToSettle, DatedClose,
-    DatedSplitFactor, KindProblem, OtherListing, PriceHistoryBackfillOutcome, ReportedSplit,
+    asset_named, exchange, proposed_reference, Asset, AssetClass, AssetEdit, AssetKind,
+    AssetListings, AssetPrice, AssetPriceRepository, AssetPriceSource, AssetRepository,
+    AssetToSettle, DatedClose, DatedSplitFactor, Exchange, KindProblem, OtherListing,
+    PriceHistoryBackfillOutcome, ReportedSplit,
 };
 use super::error::AssetError;
 use crate::shared::infrastructure::uow::UnitOfWork;
@@ -157,14 +159,15 @@ impl AssetService {
     /// Creates a new asset and publishes an AssetUpdated event.
     pub async fn create_asset(&self, dto: CreateAssetDTO) -> StdResult<Asset, AssetError> {
         // CSH-015 — a Cash Asset is seeded by the application, never created by a user.
-        if !AssetClass::user_addable().contains(&dto.class) {
+        if dto.kind == Some(AssetKind::Cash) || !AssetClass::user_addable().contains(&dto.class) {
             return Err(AssetError::CashAssetNotEditable);
         }
 
         // AST-034 — a kind left out is the one the asset's class and ISIN make it.
+        let isin = given(dto.isin);
         let kind = dto
             .kind
-            .unwrap_or_else(|| AssetKind::of(&dto.class, dto.isin.as_deref()));
+            .unwrap_or_else(|| AssetKind::of(&dto.class, isin.as_deref()));
         let asset = Asset::new(
             kind,
             dto.name,
@@ -172,7 +175,7 @@ impl AssetService {
             dto.currency,
             dto.risk_level,
             dto.reference,
-            dto.isin,
+            isin,
             dto.exchange,
             dto.interest_bearing,
         )?;
@@ -202,17 +205,14 @@ impl AssetService {
             .await?
             .iter()
             .any(|asset| asset.reference.trim().to_lowercase() == reference);
-        let exchange = match named.exchange_code {
-            None => None,
-            Some(code) => {
-                let code = code.trim().to_uppercase();
-                Some(
-                    super::domain::exchange::lookup(&code).ok_or(AssetError::InvalidExchange {
-                        exchange_code: code,
-                    })?,
-                )
-            }
-        };
+        // An unknown code is judged with the other fields (AST-043).
+        let exchange = given(named.exchange_code).map(|code| {
+            let code = code.trim().to_uppercase();
+            exchange::lookup(&code).unwrap_or_else(|| Exchange {
+                label: code.clone(),
+                code,
+            })
+        });
         let asset = self
             .create_asset(CreateAssetDTO {
                 kind: named.kind,

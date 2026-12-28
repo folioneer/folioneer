@@ -1,5 +1,5 @@
 //! An asset that has a transaction keeps its currency (AST-005, AST-042, PFL-051C): the
-//! scenarios AST-S1 to AST-S7.
+//! scenarios AST-S1 to AST-S7, and AST-S8 and AST-S9 (AST-043), whose asset is not written.
 //!
 //! Exercises the full stack: the use case, the services as the application builds them, a real
 //! in-memory database. The portfolio is invented data.
@@ -8,7 +8,9 @@
 mod portfolio;
 
 use folioneer_lib::context::account::{AccountError, AmountPaid, EntryDate};
-use folioneer_lib::context::asset::{Asset, AssetError, UpdateAssetDTO};
+use folioneer_lib::context::asset::{
+    Asset, AssetClass, AssetError, AssetInvalidReason, AssetKind, CreateAssetDTO, UpdateAssetDTO,
+};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::portfolio::profile_move::ProfileMoveUseCase;
 use folioneer_lib::use_cases::portfolio::update_asset::{UpdateAssetError, UpdateAssetUseCase};
@@ -270,4 +272,69 @@ async fn an_edit_is_refused_when_the_transactions_cannot_be_read() {
         "{answer:?}"
     );
     assert_eq!(stored(&p, &ardent).await.currency, "EUR");
+}
+
+// AST-S8 — a listed asset added with neither its ISIN nor its ticker: both are told, and no
+// asset is created.
+#[tokio::test]
+async fn ast_s8_an_asset_added_with_two_fields_empty_is_not_created() {
+    let p = Portfolio::new().await;
+    let refused = p
+        .services
+        .asset_service
+        .create_asset(CreateAssetDTO {
+            kind: Some(AssetKind::Listed),
+            name: "Ardent".into(),
+            reference: String::new(),
+            isin: None,
+            class: AssetClass::Stocks,
+            currency: "EUR".into(),
+            risk_level: 4,
+            exchange: None,
+            interest_bearing: false,
+        })
+        .await
+        .expect_err("refused");
+
+    assert_eq!(
+        refused,
+        AssetError::AssetInvalid {
+            reasons: vec![
+                AssetInvalidReason::ReferenceEmpty,
+                AssetInvalidReason::IsinRequired
+            ]
+        }
+    );
+    let assets = p.services.asset_service.get_all_assets_with_archived();
+    let assets = assets.await.expect("read");
+    assert!(assets.is_empty(), "{assets:?}");
+}
+
+// AST-S9 — a name emptied and a currency that does not exist: both are told, and the asset
+// stays as it was.
+#[tokio::test]
+async fn ast_s9_an_edit_with_two_wrong_fields_leaves_the_asset_unchanged() {
+    let p = Portfolio::new().await;
+    let ardent = p.stock("ARDENT", "EUR").await;
+    let before = stored(&p, &ardent).await;
+
+    let mut wrong = form(&p, &ardent).await;
+    wrong.name = String::new();
+    wrong.currency = "EURO".into();
+    let refused = save(&p, wrong).await;
+
+    let Err(UpdateAssetError::Asset(AssetError::AssetInvalid { reasons })) = refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(
+        reasons,
+        vec![
+            AssetInvalidReason::NameEmpty,
+            AssetInvalidReason::InvalidCurrency {
+                currency: "EURO".into()
+            }
+        ]
+    );
+    let after = stored(&p, &ardent).await;
+    assert_eq!((after.name, after.currency), (before.name, before.currency));
 }

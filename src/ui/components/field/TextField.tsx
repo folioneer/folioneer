@@ -1,4 +1,6 @@
 import type { InputHTMLAttributes } from "react";
+import { describedBy } from "./describedBy";
+import { FieldError } from "./FieldError";
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
@@ -31,14 +33,10 @@ export function TextField({ id, label, error, className = "", ...props }: TextFi
         id={id}
         className={`m3-input w-full ${error ? "border-m3-error" : ""} ${className}`}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
         {...props}
+        aria-describedby={describedBy(id, error, props["aria-describedby"])}
       />
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs text-m3-error mt-1 ml-1">
-          {error}
-        </p>
-      )}
+      <FieldError id={`${id}-error`} error={error} />
     </div>
   );
 }

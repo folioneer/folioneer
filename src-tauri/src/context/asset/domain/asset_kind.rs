@@ -117,6 +117,18 @@ impl AssetKind {
     pub fn may_bear_interest(self) -> bool {
         self != AssetKind::Crypto
     }
+
+    /// AST-031 — whether an asset of this kind is always of the kind's own class: cash and
+    /// crypto.
+    pub(super) fn has_its_own_class(self) -> bool {
+        matches!(self, AssetKind::Cash | AssetKind::Crypto)
+    }
+
+    /// AST-031 — whether an asset of this kind has neither an ISIN nor an exchange: a crypto
+    /// or a custom one.
+    pub(super) fn is_unlisted(self) -> bool {
+        matches!(self, AssetKind::Crypto | AssetKind::Custom)
+    }
 }
 
 /// A class a user may create an asset in, with the risk level a new asset of it starts at.

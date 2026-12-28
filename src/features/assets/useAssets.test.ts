@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asset, CreateAssetDTO, UpdateAssetDTO } from "@/bindings";
 import { useAppStore } from "@/lib/store";
 import type { I18nMessage } from "@/ui/format/i18n";
+import type { AssetRefusal } from "./shared/presenter";
 
 const {
   mockCreateAsset,
@@ -91,9 +92,9 @@ describe("useAssets", () => {
     const asset = makeAsset();
     mockCreateAsset.mockResolvedValue({ status: "ok", data: asset });
     const { result } = renderHook(() => useAssets());
-    let ret: { data: Asset | null; error: I18nMessage | null } = {
+    let ret: { data: Asset | null; refusal: AssetRefusal | null } = {
       data: null,
-      error: null,
+      refusal: null,
     };
     const dto: CreateAssetDTO = {
       name: "Apple",
@@ -113,7 +114,7 @@ describe("useAssets", () => {
     expect(mockFetchAssets).toHaveBeenCalled();
     expect(mockShowSnackbar).toHaveBeenCalledWith("asset.success_created", "success");
     expect(ret.data).toEqual(asset);
-    expect(ret.error).toBeNull();
+    expect(ret.refusal).toBeNull();
   });
 
   it("addAsset returns error code on failure without fetching", async () => {
@@ -122,9 +123,9 @@ describe("useAssets", () => {
       error: { code: "NameAlreadyExists" },
     });
     const { result } = renderHook(() => useAssets());
-    let ret: { data: Asset | null; error: I18nMessage | null } = {
+    let ret: { data: Asset | null; refusal: AssetRefusal | null } = {
       data: null,
-      error: null,
+      refusal: null,
     };
     const dto: CreateAssetDTO = {
       name: "Apple",
@@ -141,7 +142,7 @@ describe("useAssets", () => {
       ret = await result.current.addAsset(dto);
     });
     expect(mockFetchAssets).not.toHaveBeenCalled();
-    expect(ret.error).toEqual({ key: "error.NameAlreadyExists" });
+    expect(ret.refusal).toEqual({ fields: {}, error: { key: "error.NameAlreadyExists" } });
   });
 
   // ── updateAsset ───────────────────────────────────────────────────────────────
@@ -162,9 +163,9 @@ describe("useAssets", () => {
       interest_bearing: false,
       kind: null,
     };
-    let ret: { data: Asset | null; error: I18nMessage | null } = {
+    let ret: { data: Asset | null; refusal: AssetRefusal | null } = {
       data: null,
-      error: { key: "sentinel" },
+      refusal: { fields: {}, error: { key: "sentinel" } },
     };
     await act(async () => {
       ret = await result.current.updateAsset(dto);
@@ -172,7 +173,7 @@ describe("useAssets", () => {
     expect(mockUpdateAsset).toHaveBeenCalledWith(dto);
     expect(mockShowSnackbar).toHaveBeenCalledWith("asset.success_updated", "success");
     expect(ret.data).toEqual(asset);
-    expect(ret.error).toBeNull();
+    expect(ret.refusal).toBeNull();
   });
 
   it("updateAsset returns error code on failure", async () => {
@@ -193,26 +194,29 @@ describe("useAssets", () => {
       interest_bearing: false,
       kind: null,
     };
-    let ret: { data: Asset | null; error: I18nMessage | null } = {
+    let ret: { data: Asset | null; refusal: AssetRefusal | null } = {
       data: null,
-      error: null,
+      refusal: null,
     };
     await act(async () => {
       ret = await result.current.updateAsset(dto);
     });
-    expect(ret.error).toEqual({ key: "error.NameAlreadyExists" });
+    expect(ret.refusal).toEqual({ fields: {}, error: { key: "error.NameAlreadyExists" } });
   });
 
   it("ast_042 updateAsset says a refused currency in the edit form's words", async () => {
     mockUpdateAsset.mockResolvedValue({ status: "error", error: { code: "CurrencyNotEditable" } });
     const { result } = renderHook(() => useAssets());
 
-    let said: I18nMessage | null = null;
+    let said: AssetRefusal | null = null;
     await act(async () => {
-      said = (await result.current.updateAsset({ asset_id: "a1" } as UpdateAssetDTO)).error;
+      said = (await result.current.updateAsset({ asset_id: "a1" } as UpdateAssetDTO)).refusal;
     });
 
-    expect(said).toEqual({ key: "asset.edit_error_currency_kept" });
+    expect(said).toEqual({
+      fields: { currency: { key: "asset.edit_error_currency_kept" } },
+      error: null,
+    });
   });
 
   // ── archiveAsset ──────────────────────────────────────────────────────────────

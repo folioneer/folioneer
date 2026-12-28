@@ -5,8 +5,8 @@
 
 use folioneer_lib::context::asset::exchange::Exchange;
 use folioneer_lib::context::asset::{
-    AssetClass, AssetError, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
-    SqliteAssetRepository, UpdateAssetDTO,
+    AssetClass, AssetError, AssetInvalidReason, AssetKind, AssetService, CreateAssetDTO,
+    SqliteAssetPriceRepository, SqliteAssetRepository, UpdateAssetDTO,
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use sqlx::sqlite::SqlitePoolOptions;
@@ -224,9 +224,13 @@ async fn test_create_asset_with_non_curated_exchange_returns_invalid_exchange() 
         .await
         .unwrap_err();
 
-    assert!(
-        matches!(&err, AssetError::InvalidExchange { exchange_code } if exchange_code == "BOGUS"),
-        "expected InvalidExchange {{ exchange_code: \"BOGUS\" }}, got: {err:?}"
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidExchange {
+                exchange_code: "BOGUS".to_string()
+            }]
+        }
     );
 }
 
@@ -411,7 +415,7 @@ async fn test_update_asset_with_non_curated_exchange_returns_invalid_exchange() 
     let err = svc
         .update_asset(
             UpdateAssetDTO {
-                kind: None,
+                kind: Some(AssetKind::Listed),
                 asset_id: asset.id,
                 name: "InvalidExchangeUpdate".to_string(),
                 reference: "REF".to_string(),
@@ -430,9 +434,13 @@ async fn test_update_asset_with_non_curated_exchange_returns_invalid_exchange() 
         .await
         .unwrap_err();
 
-    assert!(
-        matches!(&err, AssetError::InvalidExchange { exchange_code } if exchange_code == "BOGUS"),
-        "expected InvalidExchange {{ exchange_code: \"BOGUS\" }}, got: {err:?}"
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidExchange {
+                exchange_code: "BOGUS".to_string()
+            }]
+        }
     );
 }
 

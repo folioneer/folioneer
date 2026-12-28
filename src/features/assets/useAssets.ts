@@ -5,11 +5,15 @@ import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { useSnackbar } from "@/ui/components/snackbar/snackbarStore";
 import type { I18nMessage } from "@/ui/format/i18n";
-import { updateAssetErrorToI18n } from "./edit_asset_modal/presenter";
 import { assetGateway } from "./gateway";
-import { assetMutationErrorToI18n } from "./shared/presenter";
+import {
+  type AssetRefusal,
+  assetMutationErrorToI18n,
+  assetRefusalToI18n,
+} from "./shared/presenter";
 
 const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
+const UNKNOWN_REFUSAL: AssetRefusal = { fields: {}, error: UNKNOWN_ERROR };
 
 export function useAssets() {
   const { t } = useTranslation();
@@ -26,12 +30,13 @@ export function useAssets() {
         if (res.status === "ok") {
           await fetchAssets();
           showSnackbar(t("asset.success_created"), "success");
-          return { data: res.data, error: null };
+          return { data: res.data, refusal: null };
         }
-        return { data: null, error: assetMutationErrorToI18n(res.error, assets) };
+        // AST-034 — the core decides a kind left out; the asset forms always give one.
+        return { data: null, refusal: assetRefusalToI18n(res.error, dto.kind ?? "Custom", assets) };
       } catch (e) {
         logger.error("Failed to add asset", { error: e });
-        return { data: null, error: UNKNOWN_ERROR };
+        return { data: null, refusal: UNKNOWN_REFUSAL };
       }
     },
     [assets, fetchAssets, showSnackbar, t],
@@ -44,12 +49,12 @@ export function useAssets() {
         if (res.status === "ok") {
           await fetchAssets();
           showSnackbar(t("asset.success_updated"), "success");
-          return { data: res.data, error: null };
+          return { data: res.data, refusal: null };
         }
-        return { data: null, error: updateAssetErrorToI18n(res.error, assets) };
+        return { data: null, refusal: assetRefusalToI18n(res.error, dto.kind ?? "Custom", assets) };
       } catch (e) {
         logger.error("Failed to update asset", { error: e });
-        return { data: null, error: UNKNOWN_ERROR };
+        return { data: null, refusal: UNKNOWN_REFUSAL };
       }
     },
     [assets, fetchAssets, showSnackbar, t],

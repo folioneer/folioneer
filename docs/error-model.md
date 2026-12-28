@@ -74,6 +74,8 @@ pub enum OrderError {
 
 A single enum holds every variant the BC can raise. Aggregate-invariant variants (`InsufficientFunds`, `ReferenceEmpty`) and service-layer variants (`OrderNotFound`, `ReferenceAlreadyExists`, `DatabaseError`) sit side by side. The reader sees the BC's full failure surface in one type.
 
+A refusal that must name every field to correct at once (F35) is one variant, `{Aggregate}Invalid { reasons }`: each reason a variant of the aggregate's own tagged `{Aggregate}InvalidReason` enum, one at most per field — `AssetInvalid` and `asset_validation.rs` in the `asset` context.
+
 ### Use-case composite
 
 ```rust

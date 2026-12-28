@@ -3012,21 +3012,9 @@ export type AssetClass =
  */
 export type AssetError = 
 /**
- * Asset name is empty or whitespace-only.
+ * Fields of the asset are to correct: all of them, each with one reason (AST-043).
  */
-{ code: "NameEmpty" } | 
-/**
- * Asset reference (ticker/ISIN) is empty or whitespace-only.
- */
-{ code: "ReferenceEmpty" } | 
-/**
- * Risk level is outside the 1–5 range.
- */
-{ code: "InvalidRiskLevel"; received: number } | 
-/**
- * The currency string is not a valid ISO 4217 code.
- */
-{ code: "InvalidCurrency"; currency: string } | 
+{ code: "AssetInvalid"; reasons: AssetInvalidReason[] } | 
 /**
  * The asset is archived and cannot be edited, nor can its prices be mutated.
  */
@@ -3039,37 +3027,6 @@ export type AssetError =
  * The asset is a system Cash Asset and cannot be edited, archived, unarchived, or deleted (CSH-016).
  */
 { code: "CashAssetNotEditable" } | 
-/**
- * The supplied exchange code is not a member of the canonical curated set (AST-001).
- */
-{ code: "InvalidExchange"; exchange_code: string } | 
-/**
- * The supplied ISIN fails the ISO 6166 format validation (AST-023, WEB-016).
- * Sub-variants of `IsinFormatError` (wrong length, invalid charset, bad
- * check digit) collapse to this single wire code.
- */
-{ code: "InvalidIsinFormat" } | 
-/**
- * A listed asset must carry an ISIN (AST-031).
- */
-{ code: "IsinRequired" } | 
-/**
- * A crypto or a custom asset carries no ISIN (AST-031).
- */
-{ code: "IsinNotAllowed"; kind: AssetKind } | 
-/**
- * A crypto or a custom asset is on no exchange (AST-031).
- */
-{ code: "ExchangeNotAllowed"; kind: AssetKind } | 
-/**
- * A crypto asset is never marked as bearing interest (AST-024).
- */
-{ code: "InterestNotAllowed"; kind: AssetKind } | 
-/**
- * The class and the kind do not go together (AST-031): the Cash class with the cash
- * kind, the digital-asset class with the crypto kind, and neither with another.
- */
-{ code: "ClassNotAllowed"; kind: AssetKind; class: AssetClass } | 
 /**
  * The same asset already exists, archived or not (AST-032).
  */
@@ -3118,6 +3075,57 @@ export type AssetError =
  * translation site. FE shows the i18n key `error.DatabaseError`.
  */
 { code: "DatabaseError" }
+/**
+ * Why one field of an asset is to correct (AST-043). Its text names the field, for an AI
+ * agent and the command line; the value refused is never part of it.
+ */
+export type AssetInvalidReason = 
+/**
+ * The name is empty or whitespace-only.
+ */
+{ code: "NameEmpty" } | 
+/**
+ * The reference is empty or whitespace-only.
+ */
+{ code: "ReferenceEmpty" } | 
+/**
+ * The class and the kind do not go together (AST-031): the Cash class with the cash
+ * kind, the digital-asset class with the crypto kind, and neither with another.
+ */
+{ code: "ClassNotAllowed"; kind: AssetKind; class: AssetClass } | 
+/**
+ * The currency is not a valid ISO 4217 code.
+ */
+{ code: "InvalidCurrency"; currency: string } | 
+/**
+ * The risk level is outside the 1–5 range.
+ */
+{ code: "InvalidRiskLevel"; received: number } | 
+/**
+ * A listed asset has an ISIN (AST-031).
+ */
+{ code: "IsinRequired" } | 
+/**
+ * A crypto or a custom asset has no ISIN (AST-031).
+ */
+{ code: "IsinNotAllowed"; kind: AssetKind } | 
+/**
+ * The ISIN fails the ISO 6166 format (AST-001, WEB-016): its length, its characters or
+ * its check digit.
+ */
+{ code: "InvalidIsinFormat" } | 
+/**
+ * A crypto or a custom asset is on no exchange (AST-031).
+ */
+{ code: "ExchangeNotAllowed"; kind: AssetKind } | 
+/**
+ * The exchange is not one of the curated list (AST-001).
+ */
+{ code: "InvalidExchange"; exchange_code: string } | 
+/**
+ * A crypto asset is never marked as bearing interest (AST-024).
+ */
+{ code: "InterestNotAllowed"; kind: AssetKind }
 /**
  * How an asset is identified and priced (AST-030); separate from its class, which says
  * what it is economically.

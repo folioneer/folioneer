@@ -7,10 +7,16 @@ import { useAssetsStore } from "../store";
 interface ExchangePickerProps {
   value: Exchange | null;
   onChange: (exchange: Exchange | null) => void;
+  error?: string;
   idPrefix?: string;
 }
 
-export function ExchangePicker({ value, onChange, idPrefix = "asset" }: ExchangePickerProps) {
+export function ExchangePicker({
+  value,
+  onChange,
+  error,
+  idPrefix = "asset",
+}: ExchangePickerProps) {
   const { t } = useTranslation();
   const supportedExchanges = useAssetsStore((s) => s.supportedExchanges);
   const loadSupportedExchanges = useAssetsStore((s) => s.loadSupportedExchanges);
@@ -47,6 +53,7 @@ export function ExchangePicker({ value, onChange, idPrefix = "asset" }: Exchange
       value={value?.code ?? ""}
       onChange={handleSelect}
       options={options}
+      error={error}
     />
   );
 }

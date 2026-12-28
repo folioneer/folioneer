@@ -1,27 +1,27 @@
 import { useTranslation } from "react-i18next";
 import type { AssetClass, AssetKind, Exchange } from "@/bindings";
+import { FieldError } from "@/ui/components/field/FieldError";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextField } from "@/ui/components/field/TextField";
 import { kindFormOf, RISK_LEVELS } from "./creationDefaults";
 import { ExchangePicker } from "./ExchangePicker";
 import { KindPicker } from "./KindPicker";
-import { currencyLabelKey, formatAssetClass, referenceLabelKey } from "./presenter";
+import {
+  type AssetFieldErrors,
+  type AssetFields,
+  currencyLabelKey,
+  formatAssetClass,
+  referenceLabelKey,
+} from "./presenter";
 
-interface AssetFormData {
+interface AssetFormData extends AssetFields {
   kind: AssetKind;
-  name: string;
-  reference: string;
-  isin: string;
-  class: AssetClass;
-  currency: string;
-  risk_level: number;
-  exchange: Exchange | null;
-  /** AST-024 — whether the asset is an eligible Interest-credit target. */
-  interest_bearing: boolean;
 }
 
 interface AssetFormProps {
   formData: AssetFormData;
+  /** AST-043 — what each field to correct says, under it. */
+  fieldErrors?: AssetFieldErrors;
   handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   onKindChange: (kind: AssetKind) => void;
   onClassChange?: (assetClass: AssetClass) => void;
@@ -37,6 +37,7 @@ interface AssetFormProps {
  */
 export function AssetForm({
   formData,
+  fieldErrors = {},
   handleChange,
   onKindChange,
   onClassChange,
@@ -46,6 +47,10 @@ export function AssetForm({
 }: AssetFormProps) {
   const { t } = useTranslation();
   const kindForm = kindFormOf(formData.kind);
+  const errorOf = (field: keyof AssetFields) => {
+    const message = fieldErrors[field];
+    return message && t(message.key, message.vars);
+  };
 
   const classOptions = (kindForm?.classes ?? []).map((entry) => ({
     label: formatAssetClass(entry.class, t),
@@ -67,6 +72,7 @@ export function AssetForm({
       required
       placeholder={t("asset.form_name_placeholder")}
       value={formData.name}
+      error={errorOf("name")}
       onChange={handleChange}
     />
   );
@@ -80,6 +86,7 @@ export function AssetForm({
         required
         className="uppercase"
         value={formData.reference}
+        error={errorOf("reference")}
         onChange={handleChange}
         aria-describedby={referenceProposed ? `${idPrefix}-reference-proposed` : undefined}
       />
@@ -103,6 +110,7 @@ export function AssetForm({
       className="uppercase"
       placeholder={t("asset.form_currency_placeholder")}
       value={formData.currency}
+      error={errorOf("currency")}
       onChange={handleChange}
     />
   );
@@ -123,6 +131,7 @@ export function AssetForm({
               className="uppercase"
               placeholder={t("asset.form_isin_placeholder")}
               value={formData.isin}
+              error={errorOf("isin")}
               onChange={handleChange}
             />
             {currencyField}
@@ -131,6 +140,7 @@ export function AssetForm({
             <div className="col-span-2">
               <ExchangePicker
                 value={formData.exchange}
+                error={errorOf("exchange")}
                 onChange={onExchangeChange}
                 idPrefix={idPrefix}
               />
@@ -157,22 +167,32 @@ export function AssetForm({
       )}
 
       {kindForm?.may_bear_interest && (
-        <label
-          htmlFor={`${idPrefix}-interest-bearing`}
-          className="flex items-center gap-3 cursor-pointer group"
-        >
-          <input
-            type="checkbox"
-            id={`${idPrefix}-interest-bearing`}
-            name="interest_bearing"
-            checked={formData.interest_bearing}
-            onChange={handleChange}
-            className="accent-m3-primary w-4 h-4"
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={`${idPrefix}-interest-bearing`}
+            className="flex items-center gap-3 cursor-pointer group"
+          >
+            <input
+              type="checkbox"
+              id={`${idPrefix}-interest-bearing`}
+              name="interest_bearing"
+              checked={formData.interest_bearing}
+              onChange={handleChange}
+              aria-invalid={errorOf("interest_bearing") ? true : undefined}
+              aria-describedby={
+                errorOf("interest_bearing") ? `${idPrefix}-interest-bearing-error` : undefined
+              }
+              className="accent-m3-primary w-4 h-4"
+            />
+            <span className="text-sm text-m3-on-surface group-hover:text-m3-primary transition-colors">
+              {t("asset.form_interest_bearing_label")}
+            </span>
+          </label>
+          <FieldError
+            id={`${idPrefix}-interest-bearing-error`}
+            error={errorOf("interest_bearing")}
           />
-          <span className="text-sm text-m3-on-surface group-hover:text-m3-primary transition-colors">
-            {t("asset.form_interest_bearing_label")}
-          </span>
-        </label>
+        </div>
       )}
 
       {classOptions.length > 1 && (
@@ -181,6 +201,7 @@ export function AssetForm({
           id={`${idPrefix}-class`}
           name="class"
           value={formData.class}
+          error={errorOf("class")}
           onChange={handleClassSelect}
           options={classOptions}
         />
@@ -190,6 +211,8 @@ export function AssetForm({
         <legend className="m3-input-label">{t("asset.form_risk_label")}</legend>
         <div
           role="radiogroup"
+          aria-invalid={errorOf("risk_level") ? true : undefined}
+          aria-describedby={errorOf("risk_level") ? `${idPrefix}-risk-error` : undefined}
           className="flex p-1 bg-m3-surface-variant rounded-2xl gap-1 overflow-hidden"
         >
           {RISK_LEVELS.map((level) => {
@@ -224,6 +247,7 @@ export function AssetForm({
             );
           })}
         </div>
+        <FieldError id={`${idPrefix}-risk-error`} error={errorOf("risk_level")} />
       </fieldset>
     </div>
   );

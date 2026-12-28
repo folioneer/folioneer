@@ -60,7 +60,7 @@ describe("useEditAssetModal", () => {
 
   // The currency field shows capitals whatever is typed: the form sends what it shows.
   it("sends the currency in the capitals the field shows", async () => {
-    mockUpdateAsset.mockResolvedValue({ data: mockAsset, error: null });
+    mockUpdateAsset.mockResolvedValue({ data: mockAsset, refusal: null });
     const { result } = renderHook(() => useEditAssetModal({ asset: mockAsset, onClose: vi.fn() }));
     act(() => {
       result.current.handleChange({
@@ -84,7 +84,7 @@ describe("useEditAssetModal", () => {
       isin: "US0378331005",
       exchange: { code: "XNAS", label: "Nasdaq" },
     };
-    mockUpdateAsset.mockResolvedValue({ data: listed, error: null });
+    mockUpdateAsset.mockResolvedValue({ data: listed, refusal: null });
     const onClose = vi.fn();
     const { result } = renderHook(() => useEditAssetModal({ asset: listed, onClose }));
     expect(result.current.formData.kind).toBe("Listed");
@@ -114,7 +114,10 @@ describe("useEditAssetModal", () => {
 
   // R14 — does not close on backend error, exposes error message
   it("does not close and exposes error on backend failure", async () => {
-    mockUpdateAsset.mockResolvedValue({ data: null, error: "Archived asset" });
+    mockUpdateAsset.mockResolvedValue({
+      data: null,
+      refusal: { fields: {}, error: { key: "error.Archived" } },
+    });
     const onClose = vi.fn();
     const { result } = renderHook(() => useEditAssetModal({ asset: mockAsset, onClose }));
 
@@ -122,13 +125,30 @@ describe("useEditAssetModal", () => {
       await result.current.handleSubmit(fakeSubmit);
     });
 
-    expect(result.current.error).toBe("Archived asset");
+    expect(result.current.error).toEqual({ key: "error.Archived" });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("ast_014 drops the message of a field once it is changed", async () => {
+    const isin = { key: "asset.field_error.IsinRequired" };
+    mockUpdateAsset.mockResolvedValue({ data: null, refusal: { fields: { isin }, error: null } });
+    const { result } = renderHook(() => useEditAssetModal({ asset: mockAsset, onClose: vi.fn() }));
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+    expect(result.current.fieldErrors).toEqual({ isin });
+
+    act(() => {
+      result.current.handleChange({
+        target: { name: "isin", value: "US0378331005" },
+      } as React.ChangeEvent<HTMLInputElement>);
+    });
+    expect(result.current.fieldErrors).toEqual({});
   });
 
   // R14 — closes on success
   it("calls onClose on successful update", async () => {
-    mockUpdateAsset.mockResolvedValue({ data: mockAsset, error: null });
+    mockUpdateAsset.mockResolvedValue({ data: mockAsset, refusal: null });
     const onClose = vi.fn();
     const { result } = renderHook(() => useEditAssetModal({ asset: mockAsset, onClose }));
 
@@ -160,7 +180,7 @@ describe("useEditAssetModal", () => {
   it("submits exchange: null when picker is cleared (AST-022 — clear)", async () => {
     const exchange: Exchange = { code: "XPAR", label: "Euronext Paris" };
     const assetWithExchange: Asset = { ...mockAsset, exchange };
-    mockUpdateAsset.mockResolvedValue({ data: assetWithExchange, error: null });
+    mockUpdateAsset.mockResolvedValue({ data: assetWithExchange, refusal: null });
     const onClose = vi.fn();
     const { result } = renderHook(() => useEditAssetModal({ asset: assetWithExchange, onClose }));
 
@@ -192,7 +212,7 @@ describe("useEditAssetModal", () => {
 
   // AST-023 — entering an ISIN trims whitespace and forwards the normalized value
   it("trims and forwards a non-empty isin to the gateway on submit", async () => {
-    mockUpdateAsset.mockResolvedValue({ data: mockAsset, error: null });
+    mockUpdateAsset.mockResolvedValue({ data: mockAsset, refusal: null });
     const onClose = vi.fn();
     const { result } = renderHook(() => useEditAssetModal({ asset: mockAsset, onClose }));
 
@@ -212,7 +232,7 @@ describe("useEditAssetModal", () => {
   // AST-023 — clearing the ISIN field submits isin: null
   it("submits isin: null when the ISIN field is cleared", async () => {
     const assetWithIsin: Asset = { ...mockAsset, isin: "US0378331005" };
-    mockUpdateAsset.mockResolvedValue({ data: assetWithIsin, error: null });
+    mockUpdateAsset.mockResolvedValue({ data: assetWithIsin, refusal: null });
     const onClose = vi.fn();
     const { result } = renderHook(() => useEditAssetModal({ asset: assetWithIsin, onClose }));
 
@@ -241,7 +261,7 @@ describe("useEditAssetModal", () => {
 
   // AST-024 — toggling the checkbox submits the new interest_bearing value
   it("submits the toggled interest_bearing value on submit", async () => {
-    mockUpdateAsset.mockResolvedValue({ data: mockAsset, error: null });
+    mockUpdateAsset.mockResolvedValue({ data: mockAsset, refusal: null });
     const onClose = vi.fn();
     const { result } = renderHook(() => useEditAssetModal({ asset: mockAsset, onClose }));
 
@@ -264,7 +284,7 @@ describe("useEditAssetModal", () => {
 
   // AST-037 — a kind that cannot bear interest never sends the flag, whatever the asset held.
   it("sends no interest for a kind that cannot bear any", async () => {
-    mockUpdateAsset.mockResolvedValue({ data: mockAsset, error: null });
+    mockUpdateAsset.mockResolvedValue({ data: mockAsset, refusal: null });
     const bearing: Asset = { ...mockAsset, interest_bearing: true };
     const { result } = renderHook(() => useEditAssetModal({ asset: bearing, onClose: vi.fn() }));
 
@@ -283,7 +303,7 @@ describe("useEditAssetModal", () => {
     const oldExchange: Exchange = { code: "XPAR", label: "Euronext Paris" };
     const newExchange: Exchange = { code: "XNAS", label: "NASDAQ" };
     const assetWithExchange: Asset = { ...mockAsset, exchange: oldExchange };
-    mockUpdateAsset.mockResolvedValue({ data: assetWithExchange, error: null });
+    mockUpdateAsset.mockResolvedValue({ data: assetWithExchange, refusal: null });
     const onClose = vi.fn();
     const { result } = renderHook(() => useEditAssetModal({ asset: assetWithExchange, onClose }));
 

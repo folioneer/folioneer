@@ -20,7 +20,7 @@ pub struct Exchange {
 /// Resolves a MIC code against the canonical curated set.
 ///
 /// Returns a cloned `Exchange` when `code` matches a curated entry, `None`
-/// otherwise. Used by `Asset::validate` (AST-001) and by the repository
+/// otherwise. Used by `AssetEdit::checked` (AST-001) and by the repository
 /// read path to reconstruct the value object from the stored code.
 pub fn lookup(code: &str) -> Option<Exchange> {
     CANONICAL_EXCHANGES

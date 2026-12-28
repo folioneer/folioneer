@@ -55,8 +55,9 @@ with case ignored; `isin` and `exchange` (a MIC code, case ignored), each option
 `MissingArgument`: a name, a reference or a currency missing, empty or not text, or neither
 kind nor class. `InvalidArguments`: a kind, a class, an ISIN or an exchange that is not
 text, a kind or a class AGT-064 does not allow (`Cash` included), and every bound it sets on
-the text, and an `interest_bearing` that is not `true` or `false`. `InterestNotAllowed`:
-`interest_bearing` `true` for a crypto asset (AGT-064A). Answer:
+the text, and an `interest_bearing` that is not `true` or `false`. `AssetInvalid`: the asset's
+own rules refuse fields (AST-043); the message gives every one of them, each with its code. For
+example, `interest_bearing` `true` on a crypto asset gives `InterestNotAllowed` (AGT-064A). Answer:
 `{ "status": "added", "asset": …, "reference_shared": … }`, the asset as `list_assets`
 gives it.
 

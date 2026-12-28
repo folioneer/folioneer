@@ -232,8 +232,8 @@ No E2E screenshot yet: a removal without proceeds.
 
 ## asset-edit-modal
 
-- Mocks: none yet.
-- Rules: AST-021, AST-038 to AST-041.
+- Mocks: #1598 `1598/` (what to correct, under each field; the same in a new asset's form).
+- Rules: AST-014, AST-021, AST-038 to AST-043.
 
 ## asset-web-lookup
 

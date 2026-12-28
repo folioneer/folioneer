@@ -1,6 +1,7 @@
 use super::*;
 use crate::context::asset::{
-    AssetClass, AssetError, CreateAssetDTO, MockAssetPriceRepository, MockAssetRepository,
+    AssetClass, AssetError, AssetInvalidReason, CreateAssetDTO, MockAssetPriceRepository,
+    MockAssetRepository,
 };
 use std::sync::Arc;
 
@@ -87,18 +88,22 @@ async fn trx_064_non_cash_assets_leave_out_cash_only() {
 async fn csh_015_creating_an_asset_in_the_cash_class_is_refused() {
     let svc = make_svc(MockAssetRepository::new(), MockAssetPriceRepository::new());
 
-    let err = svc
-        .create_asset(CreateAssetDTO {
-            class: AssetClass::Cash,
-            ..base_dto("Euro")
-        })
-        .await
-        .unwrap_err();
-
-    assert!(
-        matches!(err, AssetError::CashAssetNotEditable),
-        "got: {err}"
-    );
+    // AST-043 — alone, before the fields are judged: this one has no name either.
+    let cash_kind = CreateAssetDTO {
+        kind: Some(AssetKind::Cash),
+        ..base_dto("")
+    };
+    let cash_class = CreateAssetDTO {
+        class: AssetClass::Cash,
+        ..base_dto("Euro")
+    };
+    for dto in [cash_kind, cash_class] {
+        let err = svc.create_asset(dto).await.unwrap_err();
+        assert!(
+            matches!(err, AssetError::CashAssetNotEditable),
+            "got: {err}"
+        );
+    }
     assert!(!AssetClass::user_addable().contains(&AssetClass::Cash));
 }
 
@@ -230,7 +235,12 @@ async fn ast_034_a_kind_left_out_is_decided_and_a_kind_given_is_checked() {
         })
         .await
         .unwrap_err();
-    assert!(matches!(refused, AssetError::IsinRequired));
+    assert_eq!(
+        refused,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::IsinRequired]
+        }
+    );
 }
 
 // AST-032 — an edit that makes an asset the same as another is refused; an edit of the
@@ -472,17 +482,44 @@ async fn cli_026_an_exchange_is_found_by_the_code_typed() {
     let unknown_exchange = svc()
         .add_named_asset(NamedAsset {
             exchange_code: Some("nope".to_string()),
+            isin: Some("US0378331005".to_string()),
             ..named("World", "CW8")
         })
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_eq!(
         unknown_exchange,
-        AssetError::InvalidExchange { exchange_code } if exchange_code == "NOPE"
-    ));
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidExchange {
+                exchange_code: "NOPE".to_string()
+            }]
+        }
+    );
 }
 
 // R1 — empty name is rejected
+#[tokio::test]
+async fn ast_001_a_blank_isin_and_a_blank_exchange_count_as_none() {
+    let mut ar = MockAssetRepository::new();
+    ar.expect_get_all_including_archived()
+        .returning(|| Ok(vec![]));
+    ar.expect_create().returning(Ok);
+
+    let asset = make_svc(ar, MockAssetPriceRepository::new())
+        .add_named_asset(NamedAsset {
+            isin: Some("  ".to_string()),
+            exchange_code: Some(" ".to_string()),
+            ..named("Flat", "FLAT")
+        })
+        .await
+        .expect("added")
+        .asset;
+
+    assert_eq!(asset.kind, AssetKind::Custom);
+    assert_eq!(asset.isin, None);
+    assert_eq!(asset.exchange, None);
+}
+
 #[tokio::test]
 async fn test_create_asset_rejects_empty_name() {
     let svc = make_svc(MockAssetRepository::new(), MockAssetPriceRepository::new());
@@ -493,7 +530,12 @@ async fn test_create_asset_rejects_empty_name() {
         })
         .await
         .unwrap_err();
-    assert!(matches!(&err, AssetError::NameEmpty), "got: {err}");
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::NameEmpty]
+        }
+    );
 }
 
 // R1 — empty reference is rejected
@@ -508,7 +550,12 @@ async fn test_create_asset_rejects_empty_reference() {
         })
         .await
         .unwrap_err();
-    assert!(matches!(&err, AssetError::ReferenceEmpty), "got: {err}");
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::ReferenceEmpty]
+        }
+    );
 }
 
 // R1 — invalid currency is rejected
@@ -522,9 +569,13 @@ async fn test_create_asset_rejects_invalid_currency() {
         })
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, AssetError::InvalidCurrency { .. }),
-        "got: {err}"
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidCurrency {
+                currency: "INVALID".to_string()
+            }]
+        }
     );
 }
 
@@ -539,9 +590,11 @@ async fn test_create_asset_rejects_invalid_risk_level() {
         })
         .await
         .unwrap_err();
-    assert!(
-        matches!(&err, AssetError::InvalidRiskLevel { .. }),
-        "got: {err}"
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidRiskLevel { received: 6 }]
+        }
     );
 }
 
