@@ -1,5 +1,4 @@
 import type { UnrecordedSplit } from "@/bindings";
-import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import type { I18nMessage } from "@/ui/format/i18n";
 import type { StalenessLabel } from "@/ui/format/staleness";
 
@@ -39,8 +38,6 @@ export interface HoldingRowViewModel {
   unrealizedPnlRaw: number | null;
   /** Formatted performance % (e.g. "5.25%") or "—" when not computable (MKT-032/035). */
   performancePct: string;
-  /** Windowed performance % per window (ACD-054), formatted like performancePct; "—" when the window is not computable (ACD-057), "" for the cash row. */
-  periodPerformance: Record<PerformanceWindow, PerformancePctCell>;
   /** Formatted cumulative dividends received for this holding, account currency (DIV-072). Always shown ("0,00" when none). */
   dividendsReceived: string;
   /** Formatted cumulative management fees deducted for this holding, account currency (FEE-052). Always shown ("0,00" when none). */
@@ -75,17 +72,6 @@ export interface HoldingRowViewModel {
   noteHasAlarm: boolean;
   /** True while the alarm's threshold is crossed — filled error-tone bell (HNO-030/041). */
   noteAlarmTriggered: boolean;
-}
-
-/** The five windowed returns of the period selector — every period except the since-start default (ACD-054). */
-export type PerformanceWindow = Exclude<StoredPerfPeriod, "since_start">;
-
-/** One Performance-% cell: the display string plus the raw sign source for gain/loss coloring. */
-export interface PerformancePctCell {
-  /** Formatted percentage (e.g. "5,25%"), "—" when not computable, "" for the cash row. */
-  formatted: string;
-  /** Raw micro-value driving the gain/loss color; null when not computable. */
-  raw: number | null;
 }
 
 /**

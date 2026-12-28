@@ -11,8 +11,7 @@ interface AccountPerformanceTableProps {
   idPrefix?: string;
   /**
    * PRF-083 — in an asset-scoped read, why a period-over-period or year-to-date cell has no
-   * figure (the position was not held at the window's start), shown as the dash's tooltip —
-   * account details' own sentence (ACD-057), so the two screens say it alike.
+   * figure (the position was not held at the window's start), shown as the dash's tooltip.
    */
   absentWindowHint?: string;
 }

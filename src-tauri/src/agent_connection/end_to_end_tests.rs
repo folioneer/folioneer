@@ -341,6 +341,9 @@ async fn agt_040_the_read_tools_answer_from_the_running_application() {
         .expect("holdings")
         .iter()
         .all(|holding| holding["price_outdated"] == false));
+    // ACD-054 — the periods the window no longer offers reach the agent.
+    let periods = &holdings["holdings"][0]["period_performance"];
+    assert!(periods.get("one_year").is_some(), "{periods}");
     let before_the_deposit = result(&answered[5]);
     assert_eq!(before_the_deposit["total_global_value"], "0");
 }

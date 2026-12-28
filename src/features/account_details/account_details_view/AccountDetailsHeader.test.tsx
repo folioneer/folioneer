@@ -87,7 +87,6 @@ describe("AccountDetailsHeader — who created the account", () => {
             isLoading: false,
             readOnly: false,
             archived: false,
-            perfPeriod: "ytd",
             summary: { totalGlobalValue: "1,000.00", outdatedPriceCount: 0, createdBy },
           } as never
         }
