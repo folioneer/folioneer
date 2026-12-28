@@ -41,11 +41,15 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
             <div className="flex items-center gap-4 min-w-0 flex-wrap">
               {/* CSH-094 / #864 — Global Value (cash + priced holdings, account currency), the
                     header's only total (the validated mock) */}
-              <p className="text-sm text-m3-on-surface-variant whitespace-nowrap">
+              <p
+                id="account-details-global-value"
+                className="text-sm text-m3-on-surface-variant whitespace-nowrap"
+              >
                 {t("account_details.total_global_value")}:{" "}
                 <span className="font-semibold text-m3-on-surface">
                   {view.summary.totalGlobalValue}
                 </span>
+                <span className="ml-1 text-xs">{view.accountCurrency}</span>
               </p>
               {/* MKT-208 — the account counts its outdated prices; nothing at zero */}
               {view.summary.outdatedPriceCount > 0 && (

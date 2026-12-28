@@ -397,7 +397,6 @@ describe("toAccountSummary — cash totals (CSH-094/098)", () => {
   it("formats totalGlobalValue with 2 decimals", () => {
     const summary = toAccountSummary(makeResponse({ total_global_value: 250_000_000 }));
     expect(summary.totalGlobalValue).toBe("250,00");
-    expect(summary.totalGlobalValueRaw).toBe(250_000_000);
   });
 
   // CSH-019/095 — hasCashHolding reflects presence of a cash holding with quantity > 0

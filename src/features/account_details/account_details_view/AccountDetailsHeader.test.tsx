@@ -87,6 +87,7 @@ describe("AccountDetailsHeader — who created the account", () => {
             isLoading: false,
             readOnly: false,
             archived: false,
+            accountCurrency: "CHF",
             summary: { totalGlobalValue: "1,000.00", outdatedPriceCount: 0, createdBy },
           } as never
         }
@@ -97,6 +98,14 @@ describe("AccountDetailsHeader — who created the account", () => {
     session: "s-1",
     session_started_at: "2026-10-24T10:12:00+02:00",
   };
+
+  // #1551 — an amount is never read in the wrong currency.
+  it("gives the global value in the account's currency", () => {
+    showCreatedBy(null);
+    expect($("#account-details-global-value")).toHaveTextContent(
+      "account_details.total_global_value: 1,000.00CHF",
+    );
+  });
 
   it("names the agent and the session", () => {
     showCreatedBy(mark);
