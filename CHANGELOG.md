@@ -5,6 +5,53 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-28
+
+### Added
+
+- [holding] a holding's row on one line, its other actions in a list that names them
+- gains and money coming in are green, no longer gold
+- [holding] an outdated price and a failed fetch say so in one short chip, the reason on hover
+- the account journal is filtered by asset and type only, no longer by amount
+- the accounts list has no search field any more
+- the header no longer shows the date of the last price
+- the Assets page marks an archived asset beside its name, without a Status column
+- assets are no longer sorted into categories; an earlier backup or export still comes back
+- a position no longer carries a note nor its price alarm
+- the account's page shows each holding's performance since the start, with no period to choose
+- the account's page shows today only, without the field that asked for a past date
+- Settings name the file that connects Claude Desktop, for the installations it serves
+- The welcome says that an AI agent can fill in the portfolio, and First steps shows it better
+- the currency of a dividend or of a return of capital is chosen, not guessed from its rate
+- the performance of an asset you no longer hold can be chosen in its account
+
+### Fixed
+
+- [asset] the asset form says under each field what is missing, instead of a disabled button
+- a refusal for lack of cash gives the cash on the operation's date, not a balance of another day
+- [asset] an unknown ticker is told as such, no longer as a provider that cannot be reached
+- an agent refused on the owner's transfer is told that the window corrects it
+- a purchase refused for lack of cash says on which date the cash is short
+- a typed date closes the calendar, so the next click cannot change it
+- [account] the list of countries opens above the form, and a new asset's first click counts
+- [account] a country offers its own wrapper once, without the generic one of the same name
+- [account] the global value on an account's page carries its currency
+- a purchase refused for lack of cash says to record a deposit first
+- Add a position can create the asset it is about, and says when no asset matches
+- Creating an asset from a purchase keeps the purchase, and offers the web search
+- the asset classes and the theme button follow the window's language, and French says « actif »
+- an account's performance and journal pages name the account in the header
+- an account with no position shows its message whole and says how to add one
+- the first start shows the welcome alone, without the release notes
+- the first start opens a window wide enough to show the value of the accounts
+- an asset that has a transaction keeps its currency
+- a split dated when nothing was held says so, instead of the sentence of a sale
+- free shares are refused on a date where their asset was not held
+- a crypto asset marked as bearing interest is refused everywhere, not only from an agent
+- when the disk is full, the start screen no longer also says that there is no copy to restore
+- in its first year, an account's year to date starts on its first transaction, not on 1 January
+- an account opened today is no longer said to have had more money taken out than put in
+
 ## [0.31.0] - 2026-12-26
 
 ### Added
