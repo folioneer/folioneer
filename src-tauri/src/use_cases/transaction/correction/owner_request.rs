@@ -69,6 +69,24 @@ impl AsShown {
     }
 }
 
+/// Refuses a part of a transfer (TRF-031, TRF-040) or of a share exchange (SHX-031, SHX-040)
+/// the owner typed: it goes with its whole operation, which no tool asks about.
+fn ensure_part_of_nothing(transaction: &Transaction) -> Result<(), Refusal> {
+    let (error, operation) = if transaction.is_transfer_part() {
+        (AccountError::PartOfTransfer, "transfer")
+    } else if transaction.is_share_exchange_part() {
+        (AccountError::PartOfShareExchange, "share exchange")
+    } else {
+        return Ok(());
+    };
+    Err(Refusal {
+        message: format!(
+            "this is part of a {operation} the owner typed: only the owner corrects or removes it, in Folioneer's window"
+        ),
+        ..refusal_from_account(&error)
+    })
+}
+
 /// The refusal of an answer to a transaction that changed since the owner was shown it.
 fn transaction_changed() -> Refusal {
     Refusal {
@@ -177,13 +195,7 @@ impl CorrectionUseCase {
             .ensure_not_archived(&typed.transaction.account_id)
             .await
             .map_err(|error| refusal_from_account(&error))?;
-        if typed.transaction.is_transfer_part() {
-            return Err(refusal_from_account(&AccountError::PartOfTransfer));
-        }
-        // SHX-040 — likewise a part of a share exchange, whose deletion removes it whole.
-        if typed.transaction.is_share_exchange_part() {
-            return Err(refusal_from_account(&AccountError::PartOfShareExchange));
-        }
+        ensure_part_of_nothing(&typed.transaction)?;
         Ok(typed)
     }
 
@@ -227,6 +239,7 @@ impl CorrectionUseCase {
             .ensure_not_archived(&stored.account_id)
             .await
             .map_err(|error| refusal_from_account(&error))?;
+        ensure_part_of_nothing(stored)?;
         let fields = change_fields(stored, &change, None, false)?;
         let becomes = self
             .preview_corrected(&stored.account_id, &stored.id, fields.clone())
