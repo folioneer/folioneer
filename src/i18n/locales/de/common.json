@@ -563,6 +563,9 @@
     "notice_added": "{{agent}} hat eine Anlage hinzugefügt: {{name}} ({{reference}})"
   },
   "shell": {
+    "theme_to_night": "Zum Nachtmodus wechseln",
+    "theme_to_auto": "Zum automatischen Modus wechseln",
+    "theme_to_day": "Zum Tagmodus wechseln",
     "sidebar_collapse": "Menü einklappen",
     "sidebar_expand": "Menü ausklappen",
     "sidebar_version": "Version: {{version}}",

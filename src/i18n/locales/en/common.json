@@ -563,6 +563,9 @@
     "notice_added": "{{agent}} added an asset: {{name}} ({{reference}})"
   },
   "shell": {
+    "theme_to_night": "Switch to night mode",
+    "theme_to_auto": "Switch to auto mode",
+    "theme_to_day": "Switch to day mode",
     "sidebar_collapse": "Collapse menu",
     "sidebar_expand": "Expand menu",
     "sidebar_version": "Version: {{version}}",

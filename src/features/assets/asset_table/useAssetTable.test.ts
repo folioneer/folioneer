@@ -20,6 +20,14 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigateMock,
 }));
 
+const FRENCH: Record<string, string> = {
+  "asset.class.Stocks": "Actions",
+  "asset.class.Bonds": "Obligations",
+};
+const asKey = vi.hoisted(() => (key: string) => key);
+const translation = vi.hoisted(() => ({ t: asKey }));
+vi.mock("react-i18next", () => ({ useTranslation: () => translation }));
+
 const makeAsset = (overrides: Partial<Asset> = {}): Asset => ({
   id: "a1",
   name: "Apple",
@@ -58,6 +66,7 @@ describe("useAssetTable", () => {
     showSnackbarMock.mockClear();
     mockGetOtherListings.mockReset();
     mockGetOtherListings.mockResolvedValue({ status: "ok", data: [] });
+    translation.t = asKey;
   });
 
   // F10 — navigation lives in the hook; openEditAsset drives the router-mounted modal
@@ -77,6 +86,25 @@ describe("useAssetTable", () => {
   });
 
   // CSH-015 — the application's cash is listed with the other assets.
+  // #1535 — what is searched and sorted is the class the table shows, not its code.
+  it("searches and sorts by the class as the window writes it", () => {
+    translation.t = (key: string) => FRENCH[key] ?? key;
+    const stock = makeAsset({ id: "stock", name: "Zed", class: "Stocks" });
+    const bond = makeAsset({ id: "bond", name: "Abc", class: "Bonds" });
+    const assets = [bond, stock];
+    const { result, rerender } = renderHook(({ term }) => useAssetTable(assets, term, false), {
+      initialProps: { term: "" },
+    });
+    const shown = () => result.current.sortedAndFilteredAssets.map((asset) => asset.id);
+
+    act(() => result.current.handleSort("class"));
+    expect(shown()).toEqual(["stock", "bond"]);
+    rerender({ term: "actions" });
+    expect(shown()).toEqual(["stock"]);
+    rerender({ term: "bonds" });
+    expect(shown()).toEqual([]);
+  });
+
   it("lists the system Cash Assets", () => {
     const cashAsset = makeAsset({
       id: "system-cash-eur",

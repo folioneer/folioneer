@@ -9,7 +9,7 @@ import { IconButton } from "@/ui/components/button/IconButton";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
 import { SortIcon } from "@/ui/components/SortIcon";
 import type { I18nMessage } from "@/ui/format/i18n";
-import { getRiskBadgeClasses, presentOtherListings } from "../shared/presenter";
+import { formatAssetClass, getRiskBadgeClasses, presentOtherListings } from "../shared/presenter";
 import { useAssets } from "../useAssets";
 import { useAssetTable } from "./useAssetTable";
 
@@ -152,7 +152,7 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
               <td colSpan={columns} className="m3-td text-center py-12">
                 <div className="flex flex-col items-center gap-3">
                   <span className="text-m3-error text-sm">{t("asset.error_load")}</span>
-                  <Button variant="outline" size="sm" onClick={fetchAssets}>
+                  <Button id="asset-retry" variant="outline" size="sm" onClick={fetchAssets}>
                     {t("action.retry")}
                   </Button>
                 </div>
@@ -225,7 +225,7 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
                   </td>
                   <td className="m3-td font-mono text-m3-on-surface-variant">{asset.reference}</td>
                   <td className="m3-td">
-                    <span className="m3-chip-outline">{asset.class}</span>
+                    <span className="m3-chip-outline">{formatAssetClass(asset.class, t)}</span>
                   </td>
                   <td className="m3-td text-m3-on-surface-variant">{asset.category.name}</td>
                   <td className="m3-td text-center text-m3-on-surface font-bold text-xs">
@@ -260,15 +260,13 @@ export function AssetTable({ searchTerm, showArchived }: AssetTableProps) {
                           <IconButton
                             icon={<ShoppingCart size={16} />}
                             size="sm"
+                            id={`action-buy-asset-${asset.id}`}
                             aria-label={t("transaction.action_buy")}
                             onClick={(e) => {
                               e.stopPropagation();
                               navigate({
                                 to: "/transactions/new",
-                                search: {
-                                  prefillAssetId: asset.id,
-                                  prefillAccountId: undefined,
-                                },
+                                search: { prefillAssetId: asset.id, prefillAccountId: undefined },
                               });
                             }}
                           />

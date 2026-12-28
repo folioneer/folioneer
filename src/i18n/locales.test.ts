@@ -46,6 +46,14 @@ describe("i18n locales — every key in every language", () => {
     }
   });
 
+  // The French word for an asset is « actif » in every text.
+  it("fr never says « asset »", () => {
+    const words = JSON.stringify(fr)
+      .replace(/"[\w]+":/g, "")
+      .replace(/\{\{\w+\}\}/g, "");
+    expect(words).not.toMatch(/\bassets?\b/i);
+  });
+
   // French and German write a decimal comma: a figure shown as an example has no dot.
   it.each([
     ["fr", fr],

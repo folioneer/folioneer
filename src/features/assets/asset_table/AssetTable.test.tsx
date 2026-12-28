@@ -113,6 +113,14 @@ describe("AssetTable — router-driven edit", () => {
   });
 });
 
+describe("AssetTable — the class", () => {
+  it("shows the class through the translations", () => {
+    mockAssets = [makeAsset()];
+    render(<AssetTable searchTerm="" showArchived={false} />);
+    expect(screen.getByText("asset.class.Stocks")).toBeInTheDocument();
+  });
+});
+
 describe("AssetTable — kinds", () => {
   beforeEach(() => {
     navigateMock.mockClear();

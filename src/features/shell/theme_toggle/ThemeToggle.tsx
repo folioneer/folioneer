@@ -1,4 +1,5 @@
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { type ThemeMode, useThemeToggle } from "./useThemeToggle";
 
 const ICONS: Record<ThemeMode, React.ElementType> = {
@@ -8,14 +9,16 @@ const ICONS: Record<ThemeMode, React.ElementType> = {
 };
 
 // Label describes the action (next mode), not the current state — per ARIA toggle pattern.
-const NEXT_LABELS: Record<ThemeMode, string> = {
-  day: "Switch to night mode",
-  night: "Switch to auto mode",
-  auto: "Switch to day mode",
-};
+const NEXT_LABEL_KEYS = {
+  day: "shell.theme_to_night",
+  night: "shell.theme_to_auto",
+  auto: "shell.theme_to_day",
+} as const satisfies Record<ThemeMode, string>;
 
 export function ThemeToggle() {
+  const { t } = useTranslation();
   const { mode, cycle } = useThemeToggle();
+  const label = t(NEXT_LABEL_KEYS[mode]);
   const Icon = ICONS[mode];
 
   // Raw white tokens are intentional: this button lives exclusively inside the
@@ -23,10 +26,11 @@ export function ThemeToggle() {
   // changes in dark mode. White is always accessible on rich indigo (WCAG AA).
   return (
     <button
+      id="theme-toggle"
       type="button"
       onClick={cycle}
-      aria-label={NEXT_LABELS[mode]}
-      title={NEXT_LABELS[mode]}
+      aria-label={label}
+      title={label}
       className="
         flex items-center justify-center
         w-10 h-10 p-0 m-0
