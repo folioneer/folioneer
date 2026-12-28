@@ -645,6 +645,8 @@
     "form_account_label": "Konto",
     "form_asset_label": "Anlage",
     "form_asset_placeholder": "Anlage suchen…",
+    "form_asset_none": "Noch keine Anlage",
+    "form_asset_no_match": "Keine Anlage passt zu „{{typed}}“",
     "form_date_label": "Datum",
     "form_quantity_label": "Menge",
     "form_unit_price_label": "Stückkurs",
@@ -1374,6 +1376,8 @@
   },
   "open_balance": {
     "modal_title": "Position hinzufügen",
+    "form_asset_none": "Noch keine Anlage",
+    "form_asset_no_match": "Keine Anlage passt zu „{{typed}}“",
     "form_total_cost_label": "Gesamtkosten",
     "form_quantity_placeholder": "0,000000",
     "form_total_cost_placeholder": "0,000",

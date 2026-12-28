@@ -66,6 +66,44 @@ function CreateHarness({ onCreateNew }: { onCreateNew: () => void }) {
 }
 
 describe("ComboboxField", () => {
+  // #1531 — a list with nothing to choose says so, above the entry that creates.
+  it("says that nothing is there, or that nothing matches what was typed", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const field = (offered: Item[]) => (
+      <ComboboxField
+        id="asset"
+        label="Asset"
+        items={offered}
+        displayKey="assetName"
+        idKey="assetId"
+        value=""
+        onChange={onChange}
+        onCreateNew={vi.fn()}
+        createLabel="+ New asset"
+        emptyLabel={(typed) => (typed ? `No asset matches ${typed}` : "No asset yet")}
+      />
+    );
+    const offeredNames = () => screen.getAllByRole("option").map((option) => option.textContent);
+    const { rerender } = render(field([]));
+    await user.click(screen.getByLabelText("Asset"));
+    await screen.findByRole("option", { name: "No asset yet" });
+    expect(offeredNames()).toEqual(["No asset yet", "+ New asset"]);
+
+    rerender(field(items));
+    await user.type(screen.getByLabelText("Asset"), "Quartz");
+    const none = await screen.findByRole("option", { name: "No asset matches Quartz" });
+    expect(offeredNames()).toEqual(["No asset matches Quartz", "+ New asset"]);
+    expect(none).toHaveAttribute("aria-disabled", "true");
+    await user.click(none);
+    expect(onChange).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText("Asset"));
+    await user.type(screen.getByLabelText("Asset"), "Bana");
+    await screen.findByRole("option", { name: "Banana Corp" });
+    expect(offeredNames()).toEqual(["Banana Corp", "+ New asset"]);
+  });
+
   // WEB-010B — the item created from the field is chosen by its caller: its name replaces what
   // was typed to look for it.
   it("shows the item its caller chooses over what was typed", async () => {

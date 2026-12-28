@@ -1,5 +1,7 @@
 import { TriangleAlert } from "lucide-react";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { useAssetCreationRequest } from "@/lib/assetCreationRequest";
 import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { CalcField } from "@/ui/components/field/CalcField";
@@ -49,6 +51,13 @@ export function OpenBalanceModal({
     handleChange,
     handleSubmit,
   } = useOpenBalance({ accountId, assetId, onSubmitSuccess });
+
+  // WEB-010A / WEB-010B — a new asset is asked over this form, which takes the one created.
+  const requestAsset = useAssetCreationRequest((state) => state.open);
+  const createAsset = useCallback(
+    (keyword: string) => requestAsset({ keyword, onCreated: (id) => handleChange("assetId", id) }),
+    [requestAsset, handleChange],
+  );
 
   const accountCurrency = accounts.find((a) => a.id === accountId)?.currency;
   const assetCurrency = assets.find((a) => a.id === formData.assetId)?.currency;
@@ -102,6 +111,13 @@ export function OpenBalanceModal({
             onChange={(id) => handleChange("assetId", id)}
             searchKeys={["name", "reference"]}
             placeholder={t("transaction.form_asset_placeholder")}
+            onCreateNew={createAsset}
+            createLabel={t("asset.create_new")}
+            emptyLabel={(typed) =>
+              typed
+                ? t("open_balance.form_asset_no_match", { typed })
+                : t("open_balance.form_asset_none")
+            }
           />
         )}
 

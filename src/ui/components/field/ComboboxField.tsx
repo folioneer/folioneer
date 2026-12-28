@@ -22,9 +22,12 @@ interface ComboboxFieldProps<T extends object> {
    * and `createLabel` are provided; there is intentionally no default (F16).
    */
   createLabel?: string;
+  /** What a list with nothing to choose says: `typed` is what matched nothing, empty when there are no items. */
+  emptyLabel?: (typed: string) => string;
 }
 
 const CREATE_MARKER = "@@CREATE";
+const EMPTY_MARKER = "@@EMPTY";
 
 /**
  * ComboboxField - M3 Design System Autocomplete + Dropdown field.
@@ -60,6 +63,7 @@ export function ComboboxField<T extends object>({
   disabled,
   onCreateNew,
   createLabel,
+  emptyLabel,
 }: ComboboxFieldProps<T>) {
   const { query, setQuery, filteredItems } = useComboboxField(items, displayKey, value, searchKeys);
 
@@ -71,6 +75,7 @@ export function ComboboxField<T extends object>({
   // The list redraws every entry when its array changes, and a caller may build its entries
   // anew at each render: the array changes only with the ids it holds.
   const offered = filteredItems.map((item) => String(item[idKey]));
+  if (offered.length === 0 && emptyLabel) offered.push(EMPTY_MARKER);
   if (onCreateNew && createLabel) offered.push(CREATE_MARKER);
   const offeredKey = JSON.stringify(offered);
   const options = useMemo<string[]>(() => JSON.parse(offeredKey), [offeredKey]);
@@ -107,7 +112,7 @@ export function ComboboxField<T extends object>({
         disabled={disabled}
         value={labels.has(value) ? value : null}
         onChange={handleChange}
-        virtual={{ options }}
+        virtual={{ options, disabled: (option) => option === EMPTY_MARKER }}
       >
         <div className="relative group">
           <ComboboxInput
@@ -130,7 +135,15 @@ export function ComboboxField<T extends object>({
               className="z-50 w-(--input-width) bg-m3-surface border border-m3-outline/20 shadow-elevation-3 rounded-lg py-1 overflow-auto [--anchor-max-height:--spacing(52)]"
             >
               {({ option }: { option: string }) =>
-                option === CREATE_MARKER ? (
+                option === EMPTY_MARKER ? (
+                  <ComboboxOption
+                    value={option}
+                    disabled
+                    className="w-full px-4 py-2 text-sm text-m3-on-surface-variant"
+                  >
+                    {emptyLabel?.(items.length === 0 ? "" : query)}
+                  </ComboboxOption>
+                ) : option === CREATE_MARKER ? (
                   <ComboboxOption
                     value={option}
                     className="w-full px-4 py-2 text-sm font-medium text-m3-primary cursor-pointer border-t border-m3-outline/10 data-focus:bg-m3-primary/10"
