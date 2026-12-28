@@ -83,7 +83,7 @@ pull`, then `git -C docs/spec log --name-only --format= --since="$(git log -1
 ## Releasing
 
 A batch never cuts a release. When the owner asks for one, `/usage-review` runs first on
-`main`, and `/app:release` cuts it once no finding of its report holds it. A `just
+`main`, as far as its Step 0 asks, and `/app:release` cuts it once no finding of its report holds it. A `just
 release-check` failure is fixed in a pull request of its own before the release; the `v*`
 tag starts `release.yml`, which builds the draft; the owner publishes it with `just
 publish-release`, which checks the draft first.

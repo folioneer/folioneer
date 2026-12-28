@@ -17,10 +17,13 @@ Use: python3 scripts/usage-review.py <run> <command>, <run> a folder that holds 
   scroll <n> <pixels> [--side]             the wheel, at a control
   window <width> <height>                  the size a person would give it
   reopen                                   closes the application and opens it again
+  pick <file>                              the file the import's file dialog will give (debug build)
   agent connect <command> | tools | call <tool> [<json>] | answer
                                            an AI agent, by the command the settings give
   stop                                     closes everything; the pictures stay
-  check <report>                           whether the report covers every journey
+  tour                                     every screen, and every tool an agent was offered
+  check <report> [--tour all|<name>,...]   whether the report covers every journey, and the
+                                           tour or the part of it that was to be played
 """
 
 import argparse
@@ -38,13 +41,17 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from base64 import b64decode
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 JOURNEYS = ROOT / ".claude/skills/usage-review/journeys.md"
+SCREENS = ROOT / "docs/surfaces/window.md"
+TOOLS = "tools.json"
+PICKED = "import.csv"
 DRIVER = Path.home() / ".cargo/bin/tauri-driver"
 SCREEN = "1600x1000x24"
+# Leaves the screen's name and key in the file given first, then runs the rest.
+NOTE_SCREEN = 'printf "%s\\n%s" "$DISPLAY" "$XAUTHORITY" > "$1"; shift; exec "$@"'
 LANGUAGES = {"fr": "fr_FR", "de": "de_DE", "en": "en_US"}
 KEYS = {
     "Enter": "\ue007", "Tab": "\ue004", "Escape": "\ue00c", "Backspace": "\ue003",
@@ -130,6 +137,8 @@ class Run:
         self.save()
         for _ in range(60):
             if self.session("POST", "/execute/sync", {"script": CONTROLS, "args": []}):
+                # In the corner: a point of the picture is then a point of the page.
+                self.session("POST", "/window/rect", {"x": 0, "y": 0})
                 return
             time.sleep(0.5)
         raise Refused("the window opened with nothing to click: is it built with its screens?")
@@ -156,7 +165,7 @@ def isolated_environment(runtime: Path, language: str) -> dict[str, str]:
         "LANGUAGE": language,
         "LOCPATH": str(runtime / "locale"),
         # The import's file: no tool drives the system's file dialog.
-        "FOLIONEER_E2E_PICKED_FILE": str(home / "import.csv"),
+        "FOLIONEER_E2E_PICKED_FILE": str(home / PICKED),
     }
 
 
@@ -195,6 +204,7 @@ def start(run: Run, app: Path, language: str) -> None:
     with (run.folder / "driver.log").open("w", encoding="utf-8") as log:
         driver = subprocess.Popen(
             ["dbus-run-session", "--", "xvfb-run", "--auto-servernum", "-s", f"-screen 0 {SCREEN}",
+             "sh", "-c", NOTE_SCREEN, "sh", str(runtime / "screen"),
              str(DRIVER), "--port", str(port), "--native-port", str(native)],
             env=isolated_environment(runtime, language),
             stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
@@ -213,12 +223,24 @@ def start(run: Run, app: Path, language: str) -> None:
     run.open_window()
 
 
+def picture_screen(run: Run, picture: Path) -> None:
+    """The whole screen: the page's own picture lacks what the system draws over it, a
+    field's refusal or an open list."""
+    if not shutil.which("import"):
+        raise Refused("no `import` command to take the picture: install ImageMagick")
+    display, key = (Path(run.state["runtime"]) / "screen").read_text(encoding="utf-8").split("\n")
+    subprocess.run(
+        ["import", "-window", "root", str(picture)], check=True, timeout=30,
+        env={"PATH": os.environ["PATH"], "DISPLAY": display, "XAUTHORITY": key},
+    )
+
+
 def look(run: Run) -> str:
     controls = run.session("POST", "/execute/sync", {"script": CONTROLS, "args": []})
     run.state["controls"] = [{"id": c["el"][ELEMENT], "at": c["at"]} for c in controls]
     run.state["pictures"] += 1
     picture = run.folder / f"{run.state['pictures']:03}.png"
-    picture.write_bytes(b64decode(run.session("GET", "/screenshot")))
+    picture_screen(run, picture)
     run.save()
     lines = [f"{n}. {control['line']}" for n, control in enumerate(controls, 1)]
     return "\n".join([f"picture: {picture}", *lines])
@@ -277,6 +299,14 @@ def reopen(run: Run) -> None:
     run.session("DELETE", "")
     time.sleep(1)
     run.open_window()
+
+
+def pick(run: Run, file: Path) -> None:
+    if "runtime" not in run.state:
+        raise Refused("the application is not running: start it first")
+    if not file.is_file():
+        raise Refused(f"no such file: {file}")
+    shutil.copyfile(file, Path(run.state["runtime"]) / "home" / PICKED)
 
 
 def mounts_in(folder: Path) -> list[str]:
@@ -419,9 +449,26 @@ def keep_agent(run: Run, words: list[str]) -> None:
 
 # The report.
 
-def journeys(text: str) -> list[str]:
-    """The titles of the journeys, in order: the document's second-level headings."""
+def titles(text: str) -> list[str]:
+    """A document's second-level headings, in order: the journeys, or the window's screens."""
     return re.findall(r"^## (.+)$", text, re.M)
+
+
+def tools_offered(folder: Path) -> list[str]:
+    """The tools the application offered the agents of the review's runs."""
+    lists = [json.loads(kept.read_text(encoding="utf-8")) for kept in sorted(folder.glob(f"*/{TOOLS}"))]
+    return sorted({name for names in lists for name in names})
+
+
+def tour_problems(tour: str, wanted: list[str]) -> list[str]:
+    """What the tour's lines leave out: each screen and tool has one, and says how it went."""
+    told = dict(re.findall(r"^- ([\w-]+): (.+)$", tour, re.M))
+    problems = [f"not in the tour: {name}" for name in wanted if name not in told]
+    return problems + [
+        f"tour line without `done`, `problem — what` or `not tried — why`: {name}"
+        for name, how in told.items()
+        if not re.match(r"done\b|(problem|not tried) — \S", how)
+    ]
 
 
 def report_problems(report: str, titles: list[str], folder: Path) -> list[str]:
@@ -436,9 +483,11 @@ def report_problems(report: str, titles: list[str], folder: Path) -> list[str]:
             problems.append(f"journey without its `Finished: yes` or `Finished: no — why`: {title}")
         elif ending[1] == "no" and not ending[2].strip():
             problems.append(f"journey not finished, with no reason: {title}")
-    for name in ("Findings", "Not covered"):
+    for name in ("Findings", "Leads on ergonomics", "Not covered", "Cost"):
         if not parts.get(name, "").strip():
             problems.append(f"section missing or empty: {name}")
+    if len(re.findall(r"^- ", parts.get("Leads on ergonomics", ""), re.M)) > 5:
+        problems.append("more than five leads on ergonomics: keep the five that matter")
     for line in re.findall(r"^- .+$", parts.get("Findings", ""), re.M):
         pictures = re.findall(r"[\w./-]+\.png", line)
         if not pictures:
@@ -447,9 +496,20 @@ def report_problems(report: str, titles: list[str], folder: Path) -> list[str]:
     return problems
 
 
-def check(run: Run, report: Path) -> None:
-    titles = journeys(JOURNEYS.read_text(encoding="utf-8"))
-    problems = report_problems(report.read_text(encoding="utf-8"), titles, run.folder)
+def whole_tour(folder: Path) -> list[str]:
+    tools = tools_offered(folder)
+    if not tools:
+        raise Refused("no run asked for the agent's tools: `agent tools`, once connected")
+    return titles(SCREENS.read_text(encoding="utf-8")) + tools
+
+
+def check(run: Run, report: Path, tour: str | None) -> None:
+    text = report.read_text(encoding="utf-8")
+    problems = report_problems(text, titles(JOURNEYS.read_text(encoding="utf-8")), run.folder)
+    if tour:
+        wanted = whole_tour(run.folder) if tour == "all" else [name.strip() for name in tour.split(",")]
+        lines = re.search(r"^## Tour\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+        problems += tour_problems(lines[1] if lines else "", wanted)
     if problems:
         raise Refused("the review is not complete\n" + "\n".join(problems))
 
@@ -463,7 +523,7 @@ def arguments() -> argparse.Namespace:
     first = commands.add_parser("start")
     first.add_argument("--app", type=Path, required=True)
     first.add_argument("--lang", choices=LANGUAGES, default="fr")
-    for name in ("look", "reopen", "stop"):
+    for name in ("look", "reopen", "stop", "tour"):
         commands.add_parser(name)
     commands.add_parser("click").add_argument("where", nargs="+")
     commands.add_parser("hover").add_argument("number")
@@ -480,11 +540,14 @@ def arguments() -> argparse.Namespace:
     size = commands.add_parser("window")
     size.add_argument("width", type=int)
     size.add_argument("height", type=int)
+    commands.add_parser("pick").add_argument("file", type=Path)
     agent = commands.add_parser("agent")
     agent.add_argument("do", choices=["connect", "tools", "call", "answer"])
     agent.add_argument("words", nargs="*")
     commands.add_parser("agent-keeper").add_argument("words")
-    commands.add_parser("check").add_argument("report", type=Path)
+    whole = commands.add_parser("check")
+    whole.add_argument("report", type=Path)
+    whole.add_argument("--tour")
     return parser.parse_args()
 
 
@@ -492,7 +555,11 @@ def agent_told(run: Run, do: str, words: list[str]) -> str:
     if do == "connect":
         return connect_agent(run, " ".join(words))
     if do == "tools":
-        return ask_agent(run, {"do": "tools/list", "params": {}})
+        offered = ask_agent(run, {"do": "tools/list", "params": {}})
+        if offered.startswith("{") and "tools" in (told := json.loads(offered)):
+            names = [tool["name"] for tool in told["tools"]]
+            (run.folder / TOOLS).write_text(json.dumps(names), encoding="utf-8")
+        return offered
     if do == "answer":
         return ask_agent(run, {"do": "answer"})
     if not words:
@@ -516,10 +583,12 @@ def main() -> int:
         "scroll": lambda: scroll(run, told.number, told.pixels, told.side),
         "window": lambda: run.resize(told.width, told.height),
         "reopen": lambda: reopen(run),
+        "pick": lambda: pick(run, told.file),
         "agent": lambda: agent_told(run, told.do, told.words),
         "agent-keeper": lambda: keep_agent(run, json.loads(told.words)),
         "stop": lambda: stop(run),
-        "check": lambda: check(run, told.report),
+        "tour": lambda: "\n".join(whole_tour(run.folder)),
+        "check": lambda: check(run, told.report, told.tour),
     }
     try:
         print(actions[told.command]() or "done")
