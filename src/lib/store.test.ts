@@ -24,10 +24,6 @@ vi.mock("../features/assets/gateway", () => ({
   },
 }));
 
-vi.mock("../features/categories/gateway", () => ({
-  categoryGateway: { getCategories: vi.fn().mockResolvedValue({ status: "ok", data: [] }) },
-}));
-
 const mockGetCapabilities = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ external_provider: true }),
 );
@@ -126,23 +122,20 @@ describe("store — locallyHandledEvents (FXR-037)", () => {
   });
 
   // Tighter assertion: CurrencyRateUpdated must not trigger any global gateway call
-  it("FXR-037 — CurrencyRateUpdated does not trigger fetchAssets / fetchAccounts / fetchCategories", async () => {
+  it("FXR-037 — CurrencyRateUpdated does not trigger fetchAssets / fetchAccounts", async () => {
     const cleanup = useAppStore.getState().init();
     await new Promise((r) => setTimeout(r, 0));
 
     const { assetGateway } = await import("../features/assets/gateway");
     const { accountGateway } = await import("../features/accounts/gateway");
-    const { categoryGateway } = await import("../features/categories/gateway");
 
     const assetCallsBefore = vi.mocked(assetGateway.getAssetsWithArchived).mock.calls.length;
     const accountCallsBefore = vi.mocked(accountGateway.getAccounts).mock.calls.length;
-    const categoryCallsBefore = vi.mocked(categoryGateway.getCategories).mock.calls.length;
 
     capturedEventListener?.({ payload: { type: "CurrencyRateUpdated" } });
 
     expect(vi.mocked(assetGateway.getAssetsWithArchived).mock.calls.length).toBe(assetCallsBefore);
     expect(vi.mocked(accountGateway.getAccounts).mock.calls.length).toBe(accountCallsBefore);
-    expect(vi.mocked(categoryGateway.getCategories).mock.calls.length).toBe(categoryCallsBefore);
 
     cleanup();
   });
@@ -584,10 +577,8 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
       await new Promise((r) => setTimeout(r, 0));
       const { assetGateway } = await import("../features/assets/gateway");
       const { accountGateway } = await import("../features/accounts/gateway");
-      const { categoryGateway } = await import("../features/categories/gateway");
       vi.mocked(assetGateway.getAssetsWithArchived).mockClear();
       vi.mocked(accountGateway.getAccounts).mockClear();
-      vi.mocked(categoryGateway.getCategories).mockClear();
       mockGetReferenceCurrency.mockClear();
       mockGetDemoState.mockResolvedValueOnce({
         available: true,
@@ -601,7 +592,6 @@ describe("store — the demo (DEM-016, DEM-018)", () => {
       expect(useAppStore.getState().demo.open).toBe(type === "DemoOpened");
       expect(assetGateway.getAssetsWithArchived).toHaveBeenCalledTimes(1);
       expect(accountGateway.getAccounts).toHaveBeenCalledTimes(1);
-      expect(categoryGateway.getCategories).toHaveBeenCalledTimes(1);
       expect(mockGetReferenceCurrency).toHaveBeenCalledTimes(1);
       cleanup();
     },

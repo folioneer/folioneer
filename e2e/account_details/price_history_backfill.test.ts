@@ -20,7 +20,7 @@ import { $, browser } from "@wdio/globals";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
 /** Reads the asset's recorded prices through IPC, after the action ran. */
 async function readAssetPrices(assetId: string): Promise<unknown[]> {
@@ -39,9 +39,8 @@ describe("price_history_backfill", () => {
   let assetId: string;
 
   before(async () => {
-    const categoryId = await seedCategory("E2E Cat MKT190");
     accountId = await seedAccount("E2E MKT-190 Account");
-    assetId = await seedAsset("E2E Unresolvable Ticker", categoryId, {
+    assetId = await seedAsset("E2E Unresolvable Ticker", {
       reference: "ZZ NOPE 190",
     });
     await seedBuy(accountId, assetId, "2020-07-01", 5);

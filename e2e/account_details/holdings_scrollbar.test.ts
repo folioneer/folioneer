@@ -24,7 +24,7 @@ import { $, browser } from "@wdio/globals";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
 interface ScrollState {
   scrollbarLeft: number;
@@ -73,10 +73,9 @@ describe("holdings_scrollbar", () => {
   let accountId: string;
 
   before(async () => {
-    const categoryId = await seedCategory("E2E Cat 022");
     accountId = await seedAccount("E2E 022 Scrollbar Account");
     for (let index = 1; index <= 8; index += 1) {
-      const assetId = await seedAsset(`E2E Scrollbar Asset ${index}`, categoryId);
+      const assetId = await seedAsset(`E2E Scrollbar Asset ${index}`);
       await seedBuy(accountId, assetId, "2020-07-01", 5_000_000);
     }
   });

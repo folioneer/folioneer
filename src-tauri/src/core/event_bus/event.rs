@@ -14,8 +14,6 @@ pub enum Event {
     AssetUpdated,
     /// An account was created, updated, or deleted
     AccountUpdated,
-    /// A category was created, updated, or deleted
-    CategoryUpdated,
     /// A transaction was created, updated, or deleted (position data changed)
     TransactionUpdated,
     /// A market price was recorded or updated for an asset (MKT-026)

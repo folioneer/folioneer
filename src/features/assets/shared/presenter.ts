@@ -51,13 +51,11 @@ export function assetMutationErrorToI18n(
     case "Archived":
     case "CashAssetNotEditable":
     case "AssetNotFound":
-    case "CategoryNotFound":
     case "DatabaseError":
     case "AccountNotFound":
     case "NameAlreadyExists":
     case "ActiveHoldings":
     case "ExistingTransactions":
-    case "DuplicateName":
       return { key: `error.${err.code}` };
     default:
       return { key: "error.Unknown" };

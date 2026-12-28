@@ -26,7 +26,10 @@ async fn ast_034_every_existing_asset_takes_its_kind_and_nothing_else_changes() 
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+    sqlx::migrate!("./migrations")
+        .run_to(202610090001, &pool)
+        .await
+        .unwrap();
 
     sqlx::query("INSERT OR IGNORE INTO categories (id, name) VALUES ('system-cash-category','generic.cash')")
         .execute(&pool).await.unwrap();

@@ -102,7 +102,6 @@ async fn application_with_accounts(
                 class: AssetClass::ETF,
                 currency: "EUR".to_string(),
                 risk_level: 3,
-                category_id: "default-uncategorized".to_string(),
                 exchange: None,
                 interest_bearing: false,
             })
@@ -2338,7 +2337,6 @@ async fn agt_066_a_session_records_interest_and_a_management_fee() {
             class: AssetClass::Bonds,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: "default-uncategorized".to_string(),
             exchange: None,
             interest_bearing: true,
         })

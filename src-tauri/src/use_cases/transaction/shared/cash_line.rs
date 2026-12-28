@@ -21,7 +21,7 @@ pub async fn ensure_account(
 }
 
 /// Loads the account, then ensures the system Cash Asset for its currency
-/// exists (CSH-010, CSH-011, CSH-017). Idempotent: safe to call on every
+/// exists (CSH-010, CSH-011). Idempotent: safe to call on every
 /// cash-affecting command. Returns a typed `AccountError` so
 /// callers can propagate via `?` and stay typed end-to-end.
 ///

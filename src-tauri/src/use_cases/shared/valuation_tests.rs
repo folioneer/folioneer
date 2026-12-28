@@ -706,10 +706,7 @@ fn price_as_of_returns_none_on_empty_price_list() {
 use crate::context::account::{
     AccountService, MockAccountRepository, MockHoldingRepository, MockTransactionRepository,
 };
-use crate::context::asset::{
-    Asset, AssetCategory, AssetService, MockAssetCategoryRepository, MockAssetPriceRepository,
-    MockAssetRepository, SYSTEM_CATEGORY_ID,
-};
+use crate::context::asset::{Asset, AssetService, MockAssetPriceRepository, MockAssetRepository};
 use crate::context::currency::domain::{
     CurrencyRate, CurrencyRateSource, MockCurrencyPairRepository, MockCurrencyRateRepository,
 };
@@ -825,13 +822,6 @@ async fn load_rate_map_for_dates_returns_empty_map_without_foreign_currencies() 
     assert!(rate_map.is_empty());
 }
 
-fn asset_category() -> AssetCategory {
-    AssetCategory::from_storage(
-        SYSTEM_CATEGORY_ID.to_string(),
-        "generic.uncategorized".to_string(),
-    )
-}
-
 fn asset_service_with_usd_stock_and_eur_cash() -> AssetService {
     let mut asset_repo = MockAssetRepository::new();
     asset_repo.expect_get_by_id().returning(|asset_id| {
@@ -841,7 +831,6 @@ fn asset_service_with_usd_stock_and_eur_cash() -> AssetService {
                 crate::context::asset::AssetKind::Cash,
                 "Cash".to_string(),
                 AssetClass::Cash,
-                asset_category(),
                 "EUR".to_string(),
                 1,
                 "EUR".to_string(),
@@ -856,7 +845,6 @@ fn asset_service_with_usd_stock_and_eur_cash() -> AssetService {
                 crate::context::asset::AssetKind::Custom,
                 "US Stock".to_string(),
                 AssetClass::Stocks,
-                asset_category(),
                 "USD".to_string(),
                 1,
                 "USTK".to_string(),
@@ -875,11 +863,7 @@ fn asset_service_with_usd_stock_and_eur_cash() -> AssetService {
             price_at("2026-06-01", 120_000_000),
         ])
     });
-    AssetService::new(
-        Box::new(asset_repo),
-        Box::new(MockAssetCategoryRepository::new()),
-        Box::new(price_repo),
-    )
+    AssetService::new(Box::new(asset_repo), Box::new(price_repo))
 }
 
 // PRF-034/FXR-042 — foreign-holding YTD fixture: EUR account, 1000 EUR

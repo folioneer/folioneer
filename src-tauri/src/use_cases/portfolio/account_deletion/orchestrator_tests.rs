@@ -5,8 +5,7 @@ use crate::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use crate::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use crate::context::fee_schedule::FeeFrequency;
 use crate::shared::domain::iso_date::day;
@@ -189,7 +188,6 @@ async fn acc_006a_a_deletion_that_fails_midway_leaves_the_account_whole() {
 fn make_asset_service(pool: &sqlx::Pool<sqlx::Sqlite>) -> Arc<AssetService> {
     Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ))
 }
@@ -203,7 +201,6 @@ fn base_asset_dto() -> CreateAssetDTO {
         class: AssetClass::Stocks,
         currency: "USD".to_string(),
         risk_level: 1,
-        category_id: SYSTEM_CATEGORY_ID.to_string(),
         exchange: None,
         interest_bearing: false,
     }

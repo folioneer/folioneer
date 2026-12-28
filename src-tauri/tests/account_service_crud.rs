@@ -49,14 +49,13 @@ async fn make_service(pool: &sqlx::Pool<sqlx::Sqlite>) -> AccountService {
 async fn seed_asset(pool: &sqlx::Pool<sqlx::Sqlite>) -> String {
     let asset_id = "integ-asset-id".to_string();
     sqlx::query(
-        "INSERT INTO assets (id, name, reference, asset_class, category_id, currency, risk_level)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level)
+         VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(&asset_id)
     .bind("IntegAsset")
     .bind("INTG")
     .bind("Stocks")
-    .bind("default-uncategorized")
     .bind("EUR")
     .bind(2_i64)
     .execute(pool)
@@ -75,14 +74,8 @@ async fn seed_cash_for_account(
 ) {
     let cash_asset_id = format!("system-cash-{}", currency.to_lowercase());
     sqlx::query(
-        "INSERT OR IGNORE INTO categories (id, name, is_deleted) VALUES ('system-cash-category', 'cash', 0)",
-    )
-    .execute(pool)
-    .await
-    .expect("seed cash category");
-    sqlx::query(
-        "INSERT OR IGNORE INTO assets (id, name, reference, asset_class, category_id, currency, risk_level) \
-         VALUES (?, ?, ?, 'Cash', 'system-cash-category', ?, 1)",
+        "INSERT OR IGNORE INTO assets (id, name, reference, asset_class, currency, risk_level) \
+         VALUES (?, ?, ?, 'Cash', ?, 1)",
     )
     .bind(&cash_asset_id)
     .bind(format!("Cash {}", currency.to_uppercase()))
@@ -358,14 +351,13 @@ async fn test_get_all_transactions_for_account_spans_assets_chronologically() {
     let asset_a = seed_asset(&pool).await;
     let asset_b = "integ-asset-b".to_string();
     sqlx::query(
-        "INSERT INTO assets (id, name, reference, asset_class, category_id, currency, risk_level)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level)
+         VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(&asset_b)
     .bind("IntegAssetB")
     .bind("INTB")
     .bind("Stocks")
-    .bind("default-uncategorized")
     .bind("EUR")
     .bind(2_i64)
     .execute(&pool)

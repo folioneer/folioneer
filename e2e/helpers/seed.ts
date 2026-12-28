@@ -1,17 +1,6 @@
 import assert from "node:assert";
 import { browser } from "@wdio/globals";
 
-export async function seedCategory(label: string): Promise<string> {
-  const cat = (await browser.execute(async (lbl: string) => {
-    // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-    return window.__TAURI_INTERNALS__
-      .invoke("add_category", { label: lbl })
-      .catch((err: unknown) => ({ __error: String(err) }));
-  }, label)) as { id: string };
-  assert.ok(!("__error" in cat), `seedCategory failed: ${JSON.stringify(cat)}`);
-  return cat.id;
-}
-
 export async function seedAccount(
   name: string,
   currency = "EUR",
@@ -41,13 +30,12 @@ export async function seedAccount(
 
 export async function seedAsset(
   name: string,
-  categoryId: string,
   options?: { reference?: string; assetClass?: string },
 ): Promise<string> {
   const reference = options?.reference ?? name.toUpperCase().replace(/[^A-Z0-9]+/g, "-");
   const assetClass = options?.assetClass ?? "Stocks";
   const asset = (await browser.execute(
-    async (n: string, ref: string, catId: string, cls: string) => {
+    async (n: string, ref: string, cls: string) => {
       // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
       return window.__TAURI_INTERNALS__
         .invoke("add_asset", {
@@ -55,7 +43,6 @@ export async function seedAsset(
             name: n,
             reference: ref,
             class: cls,
-            category_id: catId,
             currency: "EUR",
             risk_level: 3,
             interest_bearing: false,
@@ -65,7 +52,6 @@ export async function seedAsset(
     },
     name,
     reference,
-    categoryId,
     assetClass,
   )) as { id: string };
   assert.ok(!("__error" in asset), `seedAsset failed: ${JSON.stringify(asset)}`);

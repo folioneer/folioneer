@@ -22,8 +22,9 @@ const SYNC_TABLES: [&str; 7] = [
     "tombstones",
 ];
 
-/// The table the migrations after the one under test remove: the holdings' notes (#1539).
-const REMOVED_SINCE: &str = "holding_notes";
+/// The tables the migrations after the one under test remove: the holdings' notes (#1539) and
+/// the asset categories (#1538).
+const REMOVED_SINCE: [&str; 2] = ["holding_notes", "categories"];
 
 /// The tables the migrations after the one under test add: empty in a portfolio just opened.
 const ADDED_SINCE: [&str; 1] = ["split_marks"];
@@ -108,6 +109,19 @@ async fn contents(pool: &SqlitePool) -> BTreeMap<String, (String, Vec<String>)> 
         contents.insert(table, (definition, rows));
     }
     contents
+}
+
+/// The columns a table's definition declares, each with its constraints, in no order.
+fn columns_of(definition: &str) -> Vec<String> {
+    let (_, body) = definition.split_once('(').expect("the columns");
+    let mut columns: Vec<String> = body
+        .trim_end()
+        .trim_end_matches(')')
+        .split(',')
+        .map(|column| column.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    columns.sort();
+    columns
 }
 
 /// Writes `seeds` into a portfolio as the last release before left it, and reads it back.
@@ -198,8 +212,23 @@ async fn opens_with_everything_but_sync(seeds: &[&'static str], rows_of_sync: us
         let (_, rows) = opened_with.remove(table).expect(table);
         assert!(rows.is_empty(), "{table} is added empty");
     }
-    let (_, notes) = expected.remove(REMOVED_SINCE).expect(REMOVED_SINCE);
-    assert_eq!(notes.len(), 1, "the note the seed gave");
+    for table in REMOVED_SINCE {
+        let (_, rows) = expected.remove(table).expect(table);
+        assert!(!rows.is_empty(), "{table} is seeded");
+    }
+    // AST-001 — the one column removed since: the category of an asset.
+    let (definition, assets) = expected.get_mut("assets").unwrap();
+    let mut left = columns_of(definition);
+    left.retain(|column| !column.contains("categor"));
+    *definition = opened_with["assets"].0.clone();
+    assert_eq!(
+        columns_of(definition),
+        left,
+        "the category alone is removed"
+    );
+    for asset in assets {
+        *asset = asset.replacen(",'category-1'", "", 1);
+    }
     assert_eq!(opened_with, expected);
     assert_eq!(copy_before_the_update(folder.path()).await, written);
 }

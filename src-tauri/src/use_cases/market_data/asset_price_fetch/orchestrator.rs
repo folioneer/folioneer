@@ -176,8 +176,8 @@ mod tests {
         SqliteTransactionRepository,
     };
     use crate::context::asset::{
-        AssetService, MockAssetRepository, MockPriceProvider, SqliteAssetCategoryRepository,
-        SqliteAssetPriceRepository, SqliteAssetRepository,
+        AssetService, MockAssetRepository, MockPriceProvider, SqliteAssetPriceRepository,
+        SqliteAssetRepository,
     };
     use crate::context::currency::{
         CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -213,7 +213,6 @@ mod tests {
         ));
         let asset_service = Arc::new(AssetService::new(
             Box::new(asset_repo),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         ));
         let currency_service = Arc::new(CurrencyService::new(
@@ -274,7 +273,6 @@ mod tests {
         ));
         let asset_service = Arc::new(AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         ));
         let currency_service = Arc::new(CurrencyService::new(

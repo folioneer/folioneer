@@ -206,10 +206,7 @@ mod tests {
         AccountService, SqliteAccountRepository, SqliteHoldingRepository,
         SqliteTransactionRepository,
     };
-    use crate::context::asset::{
-        AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
-        SqliteAssetRepository,
-    };
+    use crate::context::asset::{AssetService, SqliteAssetPriceRepository, SqliteAssetRepository};
     use crate::context::currency::{
         CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
     };
@@ -235,7 +232,6 @@ mod tests {
             )),
             Arc::new(AssetService::new(
                 Box::new(SqliteAssetRepository::new(pool.clone())),
-                Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
                 Box::new(SqliteAssetPriceRepository::new(pool.clone())),
             )),
             Arc::new(CurrencyService::new(

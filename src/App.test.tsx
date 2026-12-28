@@ -34,7 +34,6 @@ vi.mock("./bindings", async (importOriginal) => ({
         },
       }),
     ),
-    getCategories: vi.fn(() => Promise.resolve({ status: "ok", data: [] })),
     getReferenceCurrency: vi.fn(() =>
       Promise.resolve({ status: "ok", data: { currency: "EUR", choices: ["EUR"] } }),
     ),
@@ -76,12 +75,6 @@ test("renders Assets navigation item", async () => {
   render(<App />);
   const assetsElements = await screen.findAllByText(/Assets/i);
   expect(assetsElements.length).toBeGreaterThan(0);
-});
-
-test("renders Categories navigation item", async () => {
-  render(<App />);
-  const categoriesElements = await screen.findAllByText(/Categories/i);
-  expect(categoriesElements.length).toBeGreaterThan(0);
 });
 
 // UPD-018A (#732) — a migration that failed while the window was still loading is not lost: the

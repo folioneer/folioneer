@@ -6,7 +6,7 @@ use super::domain::{AssetClass, AssetKind};
 
 /// Single flat error enum for the `asset` bounded context (gold error model).
 ///
-/// Every failure the BC can raise — asset / category / price value-object and
+/// Every failure the BC can raise — asset / price value-object and
 /// aggregate-invariant rejections from domain methods, plus service-layer
 /// lookup / uniqueness / infrastructure translation — lives in this one type.
 /// `#[serde(tag = "code")]` makes each variant serialize as
@@ -114,17 +114,6 @@ pub enum AssetError {
         date: String,
     },
 
-    // --- Category aggregate / value-object validation ---
-    /// Category label is empty or whitespace-only.
-    #[error("Category label cannot be empty")]
-    LabelEmpty,
-    /// Attempt to rename the system default category.
-    #[error("The system category cannot be renamed")]
-    SystemReadonly,
-    /// Attempt to delete the system default category.
-    #[error("The system category cannot be deleted")]
-    SystemProtected,
-
     // --- Service-layer lookup / uniqueness ---
     /// No asset exists with the requested ID. Born at the service layer when
     /// `asset_repo.get_by_id` returns `None`.
@@ -145,24 +134,6 @@ pub enum AssetError {
         /// What the person typed.
         typed: String,
     },
-    /// No category exists with the requested ID. Born at the service layer when
-    /// `category_repo.get_by_id` returns `None`.
-    #[error("Category not found: {id}")]
-    CategoryNotFound {
-        /// The ID the caller asked for.
-        id: String,
-    },
-    /// No category has the name typed (CLI-026). Born at the service layer when
-    /// `category_repo.find_by_name` returns `None`.
-    #[error("No category named: {name}")]
-    CategoryNameNotFound {
-        /// The name the caller typed.
-        name: String,
-    },
-    /// A category with the same name (case-insensitive) already exists. Born at
-    /// the service layer from a `find_by_name` uniqueness pre-check.
-    #[error("A category with this name already exists")]
-    DuplicateName,
     /// No price record exists for the given (asset_id, date) pair (MKT-083 / MKT-090).
     #[error("Asset price not found for {asset_id} on {date}")]
     PriceNotFound {
@@ -267,38 +238,11 @@ mod tests {
             json!({ "code": "InvalidDateFormat", "date": "bad" })
         );
         assert_eq!(
-            to_value(AssetError::LabelEmpty).unwrap(),
-            json!({ "code": "LabelEmpty" })
-        );
-        assert_eq!(
-            to_value(AssetError::SystemReadonly).unwrap(),
-            json!({ "code": "SystemReadonly" })
-        );
-        assert_eq!(
-            to_value(AssetError::SystemProtected).unwrap(),
-            json!({ "code": "SystemProtected" })
-        );
-        assert_eq!(
             to_value(AssetError::AssetNotFound {
                 id: "asset-1".into()
             })
             .unwrap(),
             json!({ "code": "AssetNotFound", "id": "asset-1" })
-        );
-        assert_eq!(
-            to_value(AssetError::CategoryNotFound { id: "cat-1".into() }).unwrap(),
-            json!({ "code": "CategoryNotFound", "id": "cat-1" })
-        );
-        assert_eq!(
-            to_value(AssetError::CategoryNameNotFound {
-                name: "Tech".into()
-            })
-            .unwrap(),
-            json!({ "code": "CategoryNameNotFound", "name": "Tech" })
-        );
-        assert_eq!(
-            to_value(AssetError::DuplicateName).unwrap(),
-            json!({ "code": "DuplicateName" })
         );
         assert_eq!(
             to_value(AssetError::PriceNotFound {

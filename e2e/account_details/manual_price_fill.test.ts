@@ -47,7 +47,7 @@ import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Timeout constants — explicit on every wait call (E2E rule E10)
@@ -72,14 +72,13 @@ describe("manual_price_fill", () => {
   // Seed shared prerequisites once via IPC — no UI interaction needed for setup.
   // Two distinct assets the E2E provider has no data for + one account holding both.
   before(async () => {
-    const catId = await seedCategory("E2E Cat MKT170");
     accId = await seedAccount("E2E MKT-170 Account");
 
     // seedAsset lets us pass an explicit reference (the "ticker"). We pass
     // ZZ-NOPE-1 / ZZ-NOPE-2 — no exchange is set, so MKT-110 branch 2 resolves
     // the symbol to the bare reference, and the E2E provider has no data for it.
-    astId1 = await seedAsset("E2E Unpriced Asset One", catId, { reference: "ZZ-NOPE-1" });
-    astId2 = await seedAsset("E2E Unpriced Asset Two", catId, { reference: "ZZ-NOPE-2" });
+    astId1 = await seedAsset("E2E Unpriced Asset One", { reference: "ZZ-NOPE-1" });
+    astId2 = await seedAsset("E2E Unpriced Asset Two", { reference: "ZZ-NOPE-2" });
 
     // Buy 10 units of each in the account so both appear as active holdings
     // and enter the fetch-account-prices scope (MKT-132). seedBuy internally

@@ -8,8 +8,7 @@ use std::sync::Arc;
 use tauri::State;
 
 use super::domain::{
-    date_entered, exchange, Asset, AssetCategory, AssetListings, AssetPrice, AssetToSettle,
-    Exchange,
+    date_entered, exchange, Asset, AssetListings, AssetPrice, AssetToSettle, Exchange,
 };
 use super::dto::CreateAssetDTO;
 
@@ -128,57 +127,6 @@ pub async fn unblock_asset_price_refresh(
 #[specta::specta]
 pub fn get_supported_exchanges() -> Vec<Exchange> {
     exchange::all()
-}
-
-// --- Categories ---
-
-/// Fetches all active categories.
-///
-/// Read-only — only infrastructure failures can fire here, so the surface is
-/// the narrow `AssetError` (only `DatabaseError` is reachable).
-#[tauri::command]
-#[specta::specta]
-pub async fn get_categories(
-    state: State<'_, AppState>,
-    switch: State<'_, Arc<PortfolioSwitch>>,
-) -> Result<Vec<AssetCategory>, crate::context::asset::AssetError> {
-    crate::in_portfolio!(switch, state, app_state, |state| {
-        state.asset_service.get_all_categories().await
-    })
-}
-
-/// Creates a new category.
-///
-/// Returns the typed `AssetError` directly; each variant serializes as
-/// `{ "code": "..." }` on the wire via `#[serde(tag = "code")]`.
-#[tauri::command]
-#[specta::specta]
-pub async fn add_category(
-    label: String,
-    state: State<'_, AppState>,
-) -> Result<AssetCategory, crate::context::asset::AssetError> {
-    state.asset_service.create_category(&label).await
-}
-
-/// Updates an existing category.
-#[tauri::command]
-#[specta::specta]
-pub async fn update_category(
-    id: String,
-    label: String,
-    state: State<'_, AppState>,
-) -> Result<AssetCategory, crate::context::asset::AssetError> {
-    state.asset_service.update_category(&id, &label).await
-}
-
-/// Deletes a category.
-#[tauri::command]
-#[specta::specta]
-pub async fn delete_category(
-    id: String,
-    state: State<'_, AppState>,
-) -> Result<(), crate::context::asset::AssetError> {
-    state.asset_service.delete_category(&id).await
 }
 
 // --- AssetPrice ---

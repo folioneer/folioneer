@@ -26,7 +26,6 @@ const makeAsset = (): Asset => ({
   reference: "AAPL",
   isin: null,
   class: "Stocks",
-  category: { id: "cat-1", name: "Equities" },
   currency: "USD",
   risk_level: 3,
   is_archived: false,
@@ -43,7 +42,6 @@ const baseCreateDto: CreateAssetDTO = {
   class: "Stocks",
   currency: "USD",
   risk_level: 3,
-  category_id: "cat-1",
   exchange: null,
   interest_bearing: false,
   kind: null,
@@ -57,7 +55,6 @@ const baseUpdateDto: UpdateAssetDTO = {
   class: "Stocks",
   currency: "USD",
   risk_level: 3,
-  category_id: "cat-1",
   exchange: null,
   interest_bearing: false,
   kind: null,
@@ -125,17 +122,6 @@ describe("asset gateway — CRUD", () => {
     const err: AssetError = { code: "InvalidRiskLevel", received: 9 };
     mockInvoke.mockRejectedValue(err);
     const result = await assetGateway.createAsset({ ...baseCreateDto, risk_level: 9 });
-    expect(result).toEqual({ status: "error", error: err });
-  });
-
-  it("createAsset surfaces CategoryNotFound from cross-aggregate category lookup", async () => {
-    const err: AssetError = { code: "CategoryNotFound", id: "missing-cat" };
-    mockInvoke.mockRejectedValue(err);
-    const result = await assetGateway.createAsset({
-      ...baseCreateDto,
-      category_id: "missing-cat",
-      exchange: null,
-    });
     expect(result).toEqual({ status: "error", error: err });
   });
 

@@ -10,7 +10,7 @@
  *   SPL-060 — the journal row shows the "×N" ratio label and "—" money columns
  *
  * Seed strategy:
- *   - category + asset (Stocks, non-cash) + account + buy 10 units @ 100 via IPC.
+ *   - asset (Stocks, non-cash) + account + buy 10 units @ 100 via IPC.
  *   - seedBuy internally seeds a deposit (CSH-041 pre-condition).
  *   - No asset price is seeded, so the SPL-040 "Record post-split price"
  *     checkbox starts unchecked and the flow records no price.
@@ -32,7 +32,7 @@ import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccountDetails, navigateToAccounts } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Fixed past dates — one per write operation (E2E rule E9)
@@ -55,9 +55,8 @@ describe("split", () => {
   // A 10-unit buy @ 100 opens the position the split rescales (SPL-012:
   // quantity > 0 at the split date).
   before(async () => {
-    const catId = await seedCategory("E2E Cat SPL020");
     accId = await seedAccount(ACCOUNT_NAME);
-    astId = await seedAsset(ASSET_NAME, catId);
+    astId = await seedAsset(ASSET_NAME);
     // seedBuy seeds a deposit on the prior day (CSH-041) then buys 10 units @ 100.
     await seedBuy(accId, astId, "2020-09-01", 10_000_000); // 10 units in micros
   });

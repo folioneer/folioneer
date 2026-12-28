@@ -435,7 +435,6 @@ impl AgentTools {
             isin: optional_text(arguments, "isin")?,
             exchange_code: optional_text(arguments, "exchange")?,
             risk_level: None,
-            category_name: None,
             interest_bearing: optional_flag(arguments, "interest_bearing")?,
         };
         if !granted.may_record_one_more() {

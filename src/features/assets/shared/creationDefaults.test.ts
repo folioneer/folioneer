@@ -3,7 +3,6 @@ import { ASSET_CREATION_DEFAULTS } from "@/bindings";
 import {
   classForKind,
   DEFAULT_ASSET_KIND,
-  DEFAULT_CATEGORY_ID,
   defaultRiskOf,
   KIND_FORMS,
   kindFormOf,
@@ -22,7 +21,6 @@ describe("creationDefaults", () => {
       expect(classes).not.toContain("Cash");
       expect(classes).toContain(form.class);
     }
-    expect(DEFAULT_CATEGORY_ID).toBe(ASSET_CREATION_DEFAULTS.category_id);
   });
 
   // AST-037 — a class the kind offers is kept; any other gives way to the class the core

@@ -165,7 +165,6 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
             "--isin",
             "--exchange",
             "--risk",
-            "--category",
         ],
         _ => return Err(unknown("command", &command, &commands())),
     };
@@ -206,7 +205,6 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
                 isin: options.get("--isin").map(str::to_string),
                 exchange_code: options.get("--exchange").map(str::to_string),
                 risk_level: options.risk()?,
-                category_name: options.get("--category").map(str::to_string),
                 interest_bearing: false,
             })),
             json,

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT\n                a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,\n                c.id as \"category_id!: String\",\n                c.name as \"category_name!: String\",\n                a.is_archived as \"is_archived: bool\",\n                a.exchange_code,\n                a.price_refresh_blocked as \"price_refresh_blocked: bool\",\n                a.interest_bearing as \"interest_bearing: bool\"\n            FROM assets a\n            JOIN categories c ON a.category_id = c.id\n            WHERE a.is_deleted = 0 AND a.is_archived = 0\n            ",
+  "query": "\n            SELECT\n                a.id, a.kind, a.name, a.reference, a.isin, a.asset_class, a.currency, a.risk_level,\n                a.is_archived as \"is_archived: bool\",\n                a.exchange_code,\n                a.price_refresh_blocked as \"price_refresh_blocked: bool\",\n                a.interest_bearing as \"interest_bearing: bool\"\n            FROM assets a\n            WHERE a.id = ? AND a.is_deleted = 0\n            ",
   "describe": {
     "columns": [
       {
@@ -92,30 +92,8 @@
         }
       },
       {
-        "name": "category_id!: String",
-        "ordinal": 8,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "categories",
-            "name": "id"
-          }
-        }
-      },
-      {
-        "name": "category_name!: String",
-        "ordinal": 9,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "categories",
-            "name": "name"
-          }
-        }
-      },
-      {
         "name": "is_archived: bool",
-        "ordinal": 10,
+        "ordinal": 8,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -126,7 +104,7 @@
       },
       {
         "name": "exchange_code",
-        "ordinal": 11,
+        "ordinal": 9,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -137,7 +115,7 @@
       },
       {
         "name": "price_refresh_blocked: bool",
-        "ordinal": 12,
+        "ordinal": 10,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -148,7 +126,7 @@
       },
       {
         "name": "interest_bearing: bool",
-        "ordinal": 13,
+        "ordinal": 11,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -159,7 +137,7 @@
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 1
     },
     "nullable": [
       false,
@@ -171,12 +149,10 @@
       false,
       false,
       false,
-      false,
-      false,
       true,
       false,
       false
     ]
   },
-  "hash": "bf2aa71772213702cddc9bb7574e3caead4c1b768cbf66e7558f97c467392696"
+  "hash": "75ee2c50554348734c82d08a178ddb6352a8943760353d7b280051e217ff925c"
 }

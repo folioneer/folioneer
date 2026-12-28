@@ -124,56 +124,6 @@ async getSupportedExchanges() : Promise<Exchange[]> {
     return await TAURI_INVOKE("get_supported_exchanges");
 },
 /**
- * Fetches all active categories.
- * 
- * Read-only — only infrastructure failures can fire here, so the surface is
- * the narrow `AssetError` (only `DatabaseError` is reachable).
- */
-async getCategories() : Promise<Result<AssetCategory[], AssetError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("get_categories") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Creates a new category.
- * 
- * Returns the typed `AssetError` directly; each variant serializes as
- * `{ "code": "..." }` on the wire via `#[serde(tag = "code")]`.
- */
-async addCategory(label: string) : Promise<Result<AssetCategory, AssetError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("add_category", { label }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Updates an existing category.
- */
-async updateCategory(id: string, label: string) : Promise<Result<AssetCategory, AssetError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("update_category", { id, label }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Deletes a category.
- */
-async deleteCategory(id: string) : Promise<Result<null, AssetError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("delete_category", { id }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
  * Records (or overwrites) a market price for an asset on a given date (MKT-024/025).
  * price is a human-readable decimal; the backend converts to i64 micros at this boundary (MKT-024).
  */
@@ -1891,9 +1841,8 @@ event: "event"
 
 /** user-defined constants **/
 
-export const ASSET_CREATION_DEFAULTS = {"category_id":"default-uncategorized","class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
+export const ASSET_CREATION_DEFAULTS = {"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"DigitalAsset","default_risk":5},{"class":"Derivatives","default_risk":5}],"kind":"Listed","kinds":[{"class":"Stocks","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":true,"has_isin":true,"has_lookup":true,"kind":"Listed","may_bear_interest":true,"proposes_reference":false},{"class":"DigitalAsset","classes":[{"class":"DigitalAsset","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Crypto","may_bear_interest":false,"proposes_reference":false},{"class":"RealEstate","classes":[{"class":"RealEstate","default_risk":2},{"class":"Stocks","default_risk":4},{"class":"Bonds","default_risk":2},{"class":"ETF","default_risk":3},{"class":"ETP","default_risk":3},{"class":"MutualFunds","default_risk":3},{"class":"Derivatives","default_risk":5}],"has_exchange":false,"has_isin":false,"has_lookup":false,"kind":"Custom","may_bear_interest":true,"proposes_reference":true}],"risk_level":4,"risk_levels":[1,2,3,4,5]} as const;
 export const DEFAULT_PROFILE_ID = "default-profile" as const;
-export const SYSTEM_CATEGORY_IDS = ["default-uncategorized","system-cash-category"] as const;
 
 /** user-defined types **/
 
@@ -2982,10 +2931,6 @@ kind: AssetKind;
  */
 class: AssetClass; 
 /**
- * Category link.
- */
-category: AssetCategory; 
-/**
  * ISO 4217 currency code.
  */
 currency: string; 
@@ -3025,18 +2970,6 @@ price_refresh_blocked: boolean;
  * regardless of this flag (INT-023).
  */
 interest_bearing: boolean }
-/**
- * A user-defined grouping for assets.
- */
-export type AssetCategory = { 
-/**
- * Unique identifier.
- */
-id: string; 
-/**
- * Display name.
- */
-name: string }
 /**
  * Represents the classification of an asset.
  */
@@ -3083,7 +3016,7 @@ export type AssetClass =
 /**
  * Single flat error enum for the `asset` bounded context (gold error model).
  * 
- * Every failure the BC can raise — asset / category / price value-object and
+ * Every failure the BC can raise — asset / price value-object and
  * aggregate-invariant rejections from domain methods, plus service-layer
  * lookup / uniqueness / infrastructure translation — lives in this one type.
  * `#[serde(tag = "code")]` makes each variant serialize as
@@ -3174,18 +3107,6 @@ export type AssetError =
  */
 { code: "InvalidDateFormat"; date: string } | 
 /**
- * Category label is empty or whitespace-only.
- */
-{ code: "LabelEmpty" } | 
-/**
- * Attempt to rename the system default category.
- */
-{ code: "SystemReadonly" } | 
-/**
- * Attempt to delete the system default category.
- */
-{ code: "SystemProtected" } | 
-/**
  * No asset exists with the requested ID. Born at the service layer when
  * `asset_repo.get_by_id` returns `None`.
  */
@@ -3198,21 +3119,6 @@ export type AssetError =
  * More than one asset has what was typed for name or reference (CLI-011).
  */
 { code: "NameAmbiguous"; typed: string } | 
-/**
- * No category exists with the requested ID. Born at the service layer when
- * `category_repo.get_by_id` returns `None`.
- */
-{ code: "CategoryNotFound"; id: string } | 
-/**
- * No category has the name typed (CLI-026). Born at the service layer when
- * `category_repo.find_by_name` returns `None`.
- */
-{ code: "CategoryNameNotFound"; name: string } | 
-/**
- * A category with the same name (case-insensitive) already exists. Born at
- * the service layer from a `find_by_name` uniqueness pre-check.
- */
-{ code: "DuplicateName" } | 
 /**
  * No price record exists for the given (asset_id, date) pair (MKT-083 / MKT-090).
  */
@@ -3965,10 +3871,6 @@ currency: string;
  */
 risk_level: number; 
 /**
- * ID of the primary category.
- */
-category_id: string; 
-/**
  * Optional canonical trading venue (AST-021).
  */
 exchange: Exchange | null; 
@@ -4540,10 +4442,6 @@ export type Event =
  * An account was created, updated, or deleted
  */
 { type: "AccountUpdated" } | 
-/**
- * A category was created, updated, or deleted
- */
-{ type: "CategoryUpdated" } | 
 /**
  * A transaction was created, updated, or deleted (position data changed)
  */
@@ -8450,10 +8348,6 @@ currency: string;
  * New risk level.
  */
 risk_level: number; 
-/**
- * New category link.
- */
-category_id: string; 
 /**
  * New optional canonical trading venue (AST-021 / AST-022).
  */

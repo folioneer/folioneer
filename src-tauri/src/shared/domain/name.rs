@@ -1,8 +1,8 @@
-//! How two names a user typed are told apart and ordered — accounts, profiles and categories.
+//! How two names a user typed are told apart and ordered — accounts and profiles.
 
 /// Whether two names are one name: the case is ignored for every letter, an accented one
 /// included ("épargne" is "ÉPARGNE"). SQLite's `LOWER()` folds ASCII letters only, so a
-/// uniqueness check compares here, not in a query (ACC-003, PFL-020, CAT-001).
+/// uniqueness check compares here, not in a query (ACC-003, PFL-020).
 pub fn same_name(one: &str, other: &str) -> bool {
     one.to_lowercase() == other.to_lowercase()
 }

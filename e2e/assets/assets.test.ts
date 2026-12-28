@@ -3,8 +3,8 @@
  *
  * Spec rules covered:
  *   AST-001 — create asset → appears in asset table
- *   AST-002 — archive asset → moves to archived state
- *   AST-003 — unarchive asset → returns to active
+ *   AST-006 — archive asset → moves to archived state
+ *   AST-018 — unarchive asset → returns to active
  */
 
 import assert from "node:assert";
@@ -13,7 +13,7 @@ import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAssets } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAsset, seedCategory } from "../helpers/seed";
+import { seedAsset } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Suite
@@ -30,7 +30,6 @@ describe("assets", () => {
   // -------------------------------------------------------------------------
   it("creates an asset manually and it appears in the asset table", async () => {
     const ASSET_NAME = "E2E Asset Create";
-    await seedCategory("E2E Cat Create");
 
     const fab = await $("#fab-add-asset");
     await fab.click();
@@ -47,11 +46,6 @@ describe("assets", () => {
     await setReactInputValue("add-asset-name", ASSET_NAME);
     await setReactInputValue("add-asset-reference", "TSTCRT");
     await setReactInputValue("add-asset-currency", "EUR");
-
-    // Select category from native <select>.
-    const categorySelect = await $("#add-asset-category");
-    await categorySelect.waitForExist({ timeout: 5000 });
-    await categorySelect.selectByVisibleText("E2E Cat Create");
 
     // Select class from native <select>.
     const classSelect = await $("#add-asset-class");
@@ -90,8 +84,7 @@ describe("assets", () => {
   // -------------------------------------------------------------------------
   it("archiving an asset removes it from the active list", async () => {
     const ASSET_NAME = "E2E Asset Archive";
-    const categoryId = await seedCategory("E2E Cat Archive");
-    const assetId = await seedAsset(ASSET_NAME, categoryId);
+    const assetId = await seedAsset(ASSET_NAME);
     await navigateToAssets();
 
     const archiveBtn = await $(`#action-archive-asset-${assetId}`);
@@ -117,8 +110,7 @@ describe("assets", () => {
   // -------------------------------------------------------------------------
   it("unarchiving an asset returns it to the active list", async () => {
     const ASSET_NAME = "E2E Asset Unarchive";
-    const categoryId = await seedCategory("E2E Cat Unarchive");
-    const assetId = await seedAsset(ASSET_NAME, categoryId);
+    const assetId = await seedAsset(ASSET_NAME);
 
     // Archive the asset via IPC so we start in the archived state.
     await browser.execute(async (id: string) => {

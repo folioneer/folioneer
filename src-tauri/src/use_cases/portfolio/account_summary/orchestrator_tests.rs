@@ -7,8 +7,7 @@ use crate::context::account::{
     SqliteTransactionRepository,
 };
 use crate::context::asset::{
-    AssetService, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
-    SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use crate::shared::domain::iso_date::day;
 use crate::use_cases::portfolio::shared::account_summaries::portfolio_total;
@@ -23,7 +22,6 @@ async fn setup(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<Ass
     ));
     let asset_svc = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
     (account_svc, asset_svc)
@@ -121,7 +119,6 @@ async fn aggregates_cash_and_priced_holdings_per_account() {
             class: crate::context::asset::AssetClass::Bonds,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -189,7 +186,6 @@ async fn fxr_034_foreign_currency_holding_without_rate_contributes_its_cost() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -238,7 +234,6 @@ async fn an_unpriced_holding_contributes_its_cost() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -322,7 +317,6 @@ async fn mkt_206_each_account_and_the_portfolio_total_count_outdated_prices() {
                 class: crate::context::asset::AssetClass::DigitalAsset,
                 currency: "EUR".to_string(),
                 risk_level: 5,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             })
@@ -433,7 +427,6 @@ async fn foreign_holding_with_rate_included_in_total_global_value() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -499,7 +492,6 @@ async fn same_currency_holding_unchanged_in_summary() {
             class: crate::context::asset::AssetClass::Bonds,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -570,7 +562,6 @@ async fn fxr_034_foreign_holding_without_rate_contributes_its_cost_to_global_val
             class: crate::context::asset::AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -626,7 +617,6 @@ async fn closed_holdings_excluded() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -693,7 +683,6 @@ async fn priced_same_currency_holding_has_correct_total_unrealized_pnl() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -783,7 +772,6 @@ async fn unpriced_holding_account_has_none_total_unrealized_pnl() {
             class: crate::context::asset::AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

@@ -9,10 +9,7 @@ use crate::context::account::{
 };
 use crate::context::account::{PaidIn, PaymentTerms};
 use crate::context::asset::AssetService;
-use crate::context::asset::{
-    AssetClass, CreateAssetDTO, SqliteAssetCategoryRepository, SqliteAssetRepository,
-    SYSTEM_CATEGORY_ID,
-};
+use crate::context::asset::{AssetClass, CreateAssetDTO, SqliteAssetRepository};
 use crate::core::cash::{is_cash_asset, system_cash_asset_id};
 use crate::shared::domain::iso_date::day;
 use crate::shared::domain::quantity::from_surface;
@@ -27,7 +24,6 @@ async fn setup(pool: &sqlx::Pool<sqlx::Sqlite>) -> (Arc<AccountService>, Arc<Ass
     ));
     let asset_svc = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(crate::context::asset::SqliteAssetPriceRepository::new(
             pool.clone(),
         )),
@@ -116,7 +112,6 @@ async fn zero_quantity_holdings_excluded_from_active() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -166,7 +161,6 @@ async fn cost_basis_and_total_computed_correctly() {
             class: AssetClass::Bonds,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -223,7 +217,6 @@ async fn archived_asset_holding_included() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 2,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -300,7 +293,6 @@ async fn holding_entity_carries_last_sold_date_and_total_realized_pnl() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -346,7 +338,6 @@ async fn closed_holdings_contains_zero_qty_holdings() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -394,7 +385,6 @@ async fn closed_holdings_enriched_with_asset_metadata() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -441,7 +431,6 @@ async fn closed_holding_detail_realized_pnl_matches_holding() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -487,7 +476,6 @@ async fn closed_holding_detail_carries_dividends_received() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -566,7 +554,6 @@ async fn closed_holding_detail_last_sold_date_is_non_optional() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -612,7 +599,6 @@ async fn holding_without_last_sold_date_excluded_from_closed_holdings() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -651,7 +637,6 @@ async fn closed_holdings_sorted_by_asset_name_ascending() {
                 class: AssetClass::Stocks,
                 currency: "EUR".to_string(),
                 risk_level: 1,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             })
@@ -705,7 +690,6 @@ async fn total_realized_pnl_sums_active_and_closed_holdings() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -736,7 +720,6 @@ async fn total_realized_pnl_sums_active_and_closed_holdings() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -811,7 +794,6 @@ async fn holding_detail_unrealized_pnl_is_none_when_no_price() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -857,7 +839,6 @@ async fn holding_detail_unrealized_pnl_computed_same_currency() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(), // same as account
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -909,7 +890,6 @@ async fn holding_detail_unrealized_pnl_is_none_on_currency_mismatch() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(), // differs from account EUR
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -962,7 +942,6 @@ async fn prf_022a_an_unpriced_holding_shows_its_cost_as_value_and_no_price() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1014,7 +993,6 @@ async fn market_value_present_for_priced_same_currency_holding() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1065,7 +1043,6 @@ async fn held_crypto_priced_on(
             class: AssetClass::DigitalAsset,
             currency: "EUR".to_string(),
             risk_level: 5,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1294,7 +1271,6 @@ async fn held_asset(
             class: AssetClass::Stocks,
             currency: currency.to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1427,7 +1403,6 @@ async fn fxr_034_market_value_is_the_cost_without_a_price_or_a_usable_rate() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1442,7 +1417,6 @@ async fn fxr_034_market_value_is_the_cost_without_a_price_or_a_usable_rate() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1533,7 +1507,6 @@ async fn fee_074_holding_detail_carries_active_schedule_rate() {
                 class: AssetClass::Stocks,
                 currency: "EUR".to_string(),
                 risk_level: 1,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             })
@@ -1861,7 +1834,6 @@ async fn holding_detail_performance_pct_is_none_when_cost_basis_zero() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1911,7 +1883,6 @@ async fn holding_detail_performance_pct_computed_correctly() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1962,7 +1933,6 @@ async fn holding_detail_unrealized_pnl_is_zero_when_price_equals_average() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2013,7 +1983,6 @@ async fn holding_detail_performance_pct_is_zero_when_unrealized_pnl_is_zero() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2083,7 +2052,6 @@ async fn total_unrealized_pnl_sums_qualifying_holdings() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2118,7 +2086,6 @@ async fn total_unrealized_pnl_sums_qualifying_holdings() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2175,7 +2142,6 @@ async fn holdings_sorted_by_asset_name_ascending() {
                 class: AssetClass::Stocks,
                 currency: "USD".to_string(),
                 risk_level: 2,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             })
@@ -2267,7 +2233,6 @@ async fn cash_holding_excluded_from_cost_basis_and_added_to_global_value() {
             class: AssetClass::Bonds,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2378,16 +2343,13 @@ async fn cash_holding_shown_in_active_when_quantity_is_zero() {
 // the corresponding asset-lookup branch. Active-loop and closed-loop sites
 // mirror each other but have separate coverage so both branches are exercised.
 
-use crate::context::asset::{
-    MockAssetCategoryRepository, MockAssetPriceRepository, MockAssetRepository,
-};
+use crate::context::asset::{MockAssetPriceRepository, MockAssetRepository};
 
 fn failing_asset_svc(ar_setup: impl FnOnce(&mut MockAssetRepository)) -> Arc<AssetService> {
     let mut ar = MockAssetRepository::new();
     ar_setup(&mut ar);
     Arc::new(AssetService::new(
         Box::new(ar),
-        Box::new(MockAssetCategoryRepository::new()),
         Box::new(MockAssetPriceRepository::new()),
     ))
 }
@@ -2410,7 +2372,6 @@ async fn seed_account_with_active_holding(
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2451,7 +2412,6 @@ async fn seed_account_with_closed_holding(
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2652,7 +2612,6 @@ async fn foreign_holding_with_rate_computes_converted_pnl_and_global_value() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2762,7 +2721,6 @@ async fn fxr_034_foreign_holding_without_rate_has_no_pnl_and_counts_at_cost() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2852,7 +2810,6 @@ async fn same_currency_holding_behaviour_unchanged_after_fxr_lift() {
             class: AssetClass::Bonds,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -2922,7 +2879,6 @@ async fn make_stock(asset_svc: &AssetService, name: &str, currency: &str) -> Str
             class: AssetClass::Stocks,
             currency: currency.to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -3696,7 +3652,6 @@ async fn fee_052_holding_detail_management_fees_is_zero_when_no_fees() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -3786,7 +3741,6 @@ async fn fee_053_holding_detail_management_fees_sums_fee_value() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -3875,7 +3829,6 @@ async fn fee_073_management_fees_converts_foreign_currency_via_fxr() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -3961,7 +3914,6 @@ async fn fee_054_management_fees_is_zero_when_no_price_but_quantity_still_reduce
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -4045,7 +3997,6 @@ async fn fee_072_management_fees_excludes_deductions_after_as_of() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 1,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

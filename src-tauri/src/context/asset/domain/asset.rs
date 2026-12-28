@@ -1,5 +1,4 @@
 use super::asset_kind::{AssetClass, AssetKind, RISK_LEVELS};
-use super::category::AssetCategory;
 use super::exchange::{self, Exchange};
 use super::isin::validate_isin;
 use crate::context::asset::error::AssetError;
@@ -77,8 +76,6 @@ pub struct Asset {
     pub kind: AssetKind,
     /// Asset classification.
     pub class: AssetClass,
-    /// Category link.
-    pub category: AssetCategory,
     /// ISO 4217 currency code.
     pub currency: String,
     /// Risk score from 1 to 5.
@@ -115,8 +112,6 @@ pub struct AssetEdit {
     pub name: String,
     /// Its class.
     pub class: AssetClass,
-    /// Its category.
-    pub category: AssetCategory,
     /// The currency it is priced in.
     pub currency: String,
     /// Its risk level.
@@ -138,7 +133,6 @@ impl Asset {
         kind: AssetKind,
         name: String,
         class: AssetClass,
-        category: AssetCategory,
         currency: String,
         risk_level: u8,
         reference: String,
@@ -158,7 +152,6 @@ impl Asset {
             kind,
             name,
             class,
-            category,
             currency,
             risk_level,
             reference,
@@ -177,7 +170,6 @@ impl Asset {
         kind: AssetKind,
         name: String,
         class: AssetClass,
-        category: AssetCategory,
         currency: String,
         risk_level: u8,
         reference: String,
@@ -199,7 +191,6 @@ impl Asset {
             kind,
             name,
             class,
-            category,
             currency,
             risk_level,
             reference,
@@ -346,7 +337,6 @@ impl Asset {
         kind: AssetKind,
         name: String,
         class: AssetClass,
-        category: AssetCategory,
         currency: String,
         risk_level: u8,
         reference: String,
@@ -361,7 +351,6 @@ impl Asset {
             kind,
             name,
             class,
-            category,
             currency,
             risk_level,
             reference,
@@ -373,7 +362,7 @@ impl Asset {
         }
     }
 
-    /// Returns true if this is the system Cash Asset (CSH-016 / CSH-017).
+    /// Returns true if this is the system Cash Asset (CSH-016).
     pub(crate) fn is_cash(&self) -> bool {
         self.class == AssetClass::Cash
     }
@@ -422,7 +411,6 @@ impl Asset {
             kind,
             name,
             class,
-            category,
             currency,
             risk_level,
             reference,
@@ -445,7 +433,6 @@ impl Asset {
             kind,
             name,
             class,
-            category,
             currency,
             risk_level,
             reference,

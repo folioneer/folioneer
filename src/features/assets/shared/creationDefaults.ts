@@ -5,7 +5,7 @@ export type KindForm = (typeof ASSET_CREATION_DEFAULTS.kinds)[number];
 
 /**
  * What a new asset starts from, as the core defines it (CSH-015, R3, AST-037): the kinds a
- * user may pick with what each one's form asks for, the class and the category preselected,
+ * user may pick with what each one's form asks for, the class preselected,
  * and each class's default risk level. The values are generated from the core into the
  * bindings; nothing is decided here.
  */
@@ -23,8 +23,6 @@ export function kindFormOf(kind: AssetKind): KindForm | null {
 
 /** The risk levels offered, lowest risk first. */
 export const RISK_LEVELS: readonly number[] = ASSET_CREATION_DEFAULTS.risk_levels;
-
-export const DEFAULT_CATEGORY_ID: string = ASSET_CREATION_DEFAULTS.category_id;
 
 /** The risk level the core preselects for a class; its preselected level for a class it does not offer. */
 export function defaultRiskOf(assetClass: AssetClass): number {

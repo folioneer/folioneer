@@ -27,21 +27,13 @@ import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAssets } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAsset, seedCategory } from "../helpers/seed";
+import { seedAsset } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Suite
 // ---------------------------------------------------------------------------
 
 describe("asset_exchange", () => {
-  // Shared category — seeded once; individual tests add their own assets to
-  // keep names unique and runs independent.
-  let sharedCategoryId: string;
-
-  before(async () => {
-    sharedCategoryId = await seedCategory("E2E Exchange Cat");
-  });
-
   beforeEach(async () => {
     await dismissLeftoverModal();
     await navigateToAssets();
@@ -71,10 +63,6 @@ describe("asset_exchange", () => {
     // AST-031 — an asset on an exchange is listed, and a listed asset has an ISIN.
     await setReactInputValue("add-asset-isin", "FR0000120073");
     await setReactInputValue("add-asset-currency", "EUR");
-
-    const categorySelect = await $("#add-asset-category");
-    await categorySelect.waitForExist({ timeout: 5000 });
-    await categorySelect.selectByVisibleText("E2E Exchange Cat");
 
     // Select exchange from the ExchangePicker (native <select>, value = MIC code).
     const exchangePicker = await $("#add-asset-exchange-picker");
@@ -126,35 +114,30 @@ describe("asset_exchange", () => {
 
     // Seed an asset with XPAR already set via a direct update_asset IPC call
     // after the initial seedAsset (which creates with exchange: null).
-    const assetId = await seedAsset(ASSET_NAME, sharedCategoryId, {
+    const assetId = await seedAsset(ASSET_NAME, {
       reference: "XPRCNG",
     });
 
     // Set exchange to XPAR via IPC so we can assert a change to XNAS.
-    await browser.execute(
-      async (id: string, catId: string) => {
-        // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-        return window.__TAURI_INTERNALS__
-          .invoke("update_asset", {
-            dto: {
-              asset_id: id,
-              name: "E2E Exchange Change",
-              reference: "XPRCNG",
-              kind: "Listed",
-              isin: "NL0010273215",
-              class: "Stocks",
-              currency: "EUR",
-              risk_level: 3,
-              category_id: catId,
-              interest_bearing: false,
-              exchange: { code: "XPAR", label: "Euronext Paris" },
-            },
-          })
-          .catch((err: unknown) => ({ __error: String(err) }));
-      },
-      assetId,
-      sharedCategoryId,
-    );
+    await browser.execute(async (id: string) => {
+      // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
+      return window.__TAURI_INTERNALS__
+        .invoke("update_asset", {
+          dto: {
+            asset_id: id,
+            name: "E2E Exchange Change",
+            reference: "XPRCNG",
+            kind: "Listed",
+            isin: "NL0010273215",
+            class: "Stocks",
+            currency: "EUR",
+            risk_level: 3,
+            interest_bearing: false,
+            exchange: { code: "XPAR", label: "Euronext Paris" },
+          },
+        })
+        .catch((err: unknown) => ({ __error: String(err) }));
+    }, assetId);
 
     await navigateToAssets();
 
@@ -215,34 +198,29 @@ describe("asset_exchange", () => {
     const ASSET_NAME = "E2E Exchange Clear";
 
     // Seed an asset, then set its exchange to XPAR via IPC.
-    const assetId = await seedAsset(ASSET_NAME, sharedCategoryId, {
+    const assetId = await seedAsset(ASSET_NAME, {
       reference: "XPRCLR",
     });
 
-    await browser.execute(
-      async (id: string, catId: string) => {
-        // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
-        return window.__TAURI_INTERNALS__
-          .invoke("update_asset", {
-            dto: {
-              asset_id: id,
-              name: "E2E Exchange Clear",
-              reference: "XPRCLR",
-              kind: "Listed",
-              isin: "IE00B53L3W79",
-              class: "Stocks",
-              currency: "EUR",
-              risk_level: 3,
-              category_id: catId,
-              interest_bearing: false,
-              exchange: { code: "XPAR", label: "Euronext Paris" },
-            },
-          })
-          .catch((err: unknown) => ({ __error: String(err) }));
-      },
-      assetId,
-      sharedCategoryId,
-    );
+    await browser.execute(async (id: string) => {
+      // @ts-expect-error __TAURI_INTERNALS__ injected by Tauri WebView
+      return window.__TAURI_INTERNALS__
+        .invoke("update_asset", {
+          dto: {
+            asset_id: id,
+            name: "E2E Exchange Clear",
+            reference: "XPRCLR",
+            kind: "Listed",
+            isin: "IE00B53L3W79",
+            class: "Stocks",
+            currency: "EUR",
+            risk_level: 3,
+            interest_bearing: false,
+            exchange: { code: "XPAR", label: "Euronext Paris" },
+          },
+        })
+        .catch((err: unknown) => ({ __error: String(err) }));
+    }, assetId);
 
     await navigateToAssets();
 

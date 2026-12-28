@@ -16,8 +16,7 @@ use folioneer_lib::context::account::{
     TransactionType,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -74,7 +73,6 @@ async fn build_ctx() -> Ctx {
     let asset_service = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),
@@ -114,7 +112,6 @@ fn stocks_asset_dto(name: &str, reference: &str, currency: &str) -> CreateAssetD
         class: AssetClass::Stocks,
         currency: currency.to_string(),
         risk_level: 2,
-        category_id: SYSTEM_CATEGORY_ID.to_string(),
         exchange: None,
         interest_bearing: false,
     }
@@ -448,8 +445,7 @@ async fn record_dividend_publishes_transaction_updated_event() {
         SqliteTransactionRepository,
     };
     use folioneer_lib::context::asset::{
-        AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
-        SqliteAssetRepository,
+        AssetService, SqliteAssetPriceRepository, SqliteAssetRepository,
     };
     use folioneer_lib::core::SideEffectEventBus;
 
@@ -468,7 +464,6 @@ async fn record_dividend_publishes_transaction_updated_event() {
     let asset_service = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),

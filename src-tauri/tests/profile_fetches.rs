@@ -14,7 +14,6 @@ use std::sync::Arc;
 use day::day;
 use folioneer_lib::context::asset::{
     AssetClass, CreateAssetDTO, DatedClose, PriceProvider, Quote, SqliteAssetPriceRepository,
-    SYSTEM_CATEGORY_ID,
 };
 use folioneer_lib::context::currency::{
     CurrencyRateSource, EurSnapshot, RateHistoryProvider, RateProvider,
@@ -182,7 +181,6 @@ async fn held(
             class: AssetClass::Stocks,
             currency: currency.to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

@@ -1,12 +1,12 @@
-//! Integration tests for AssetService category CRUD, update_asset error paths,
+//! Integration tests for AssetService: update_asset error paths,
 //! and event bus emission on write operations.
 //!
 //! Uses real SQLite repos against an in-memory DB (B27).
 
 use folioneer_lib::context::asset::exchange::Exchange;
 use folioneer_lib::context::asset::{
-    AssetClass, AssetError, AssetKind, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, UpdateAssetDTO, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetError, AssetKind, AssetService, CreateAssetDTO, SqliteAssetPriceRepository,
+    SqliteAssetRepository, UpdateAssetDTO,
 };
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use sqlx::sqlite::SqlitePoolOptions;
@@ -30,7 +30,6 @@ async fn setup() -> (AssetService, Arc<SideEffectEventBus>) {
     let bus = Arc::new(SideEffectEventBus::new());
     let svc = AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool)),
     )
     .with_event_bus(Arc::clone(&bus));
@@ -46,7 +45,6 @@ fn base_create_dto(name: &str) -> CreateAssetDTO {
         class: AssetClass::Stocks,
         currency: "USD".to_string(),
         risk_level: 1,
-        category_id: SYSTEM_CATEGORY_ID.to_string(),
         exchange: None,
         interest_bearing: false,
     }
@@ -55,98 +53,6 @@ fn base_create_dto(name: &str) -> CreateAssetDTO {
 fn xpar() -> Exchange {
     folioneer_lib::context::asset::exchange::lookup("XPAR")
         .expect("XPAR must be in the curated set")
-}
-
-// ── Category CRUD ─────────────────────────────────────────────────────────────
-
-/// #810 / CAT-001 — the case is ignored for every letter, an accented one included.
-#[tokio::test]
-async fn cat_001_names_differing_only_in_accented_capitals_are_one_name() {
-    let (svc, _bus) = setup().await;
-    svc.create_category("Énergie").await.expect("created");
-    assert!(matches!(
-        svc.create_category("énergie").await,
-        Err(AssetError::DuplicateName)
-    ));
-    let other = svc.create_category("Other").await.expect("created");
-    assert!(matches!(
-        svc.update_category(&other.id, "éNERGIE").await,
-        Err(AssetError::DuplicateName)
-    ));
-}
-
-/// create_category() persists and get_category_by_id() retrieves it.
-#[tokio::test]
-async fn test_create_category_and_retrieve_by_id() {
-    let (svc, _bus) = setup().await;
-
-    let cat = svc.create_category("Bonds").await.expect("seed category");
-    assert_eq!(cat.name, "Bonds");
-
-    let found = svc.get_category_by_id(&cat.id).await.unwrap();
-    assert!(found.is_some());
-    assert_eq!(
-        found.expect("category should exist after create").name,
-        "Bonds"
-    );
-}
-
-/// update_category() persists the new label.
-#[tokio::test]
-async fn test_update_category_changes_label() {
-    let (svc, _bus) = setup().await;
-
-    let cat = svc.create_category("OldLabel").await.unwrap();
-    let updated = svc.update_category(&cat.id, "NewLabel").await.unwrap();
-    assert_eq!(updated.name, "NewLabel");
-
-    let found = svc
-        .get_category_by_id(&cat.id)
-        .await
-        .expect("DB read should succeed")
-        .expect("category should exist after update");
-    assert_eq!(found.name, "NewLabel");
-}
-
-/// delete_category() removes it from get_all_categories().
-#[tokio::test]
-async fn test_delete_category_removes_it() {
-    let (svc, _bus) = setup().await;
-
-    let cat = svc
-        .create_category("ToRemove")
-        .await
-        .expect("seed category");
-    svc.delete_category(&cat.id).await.unwrap();
-
-    let all = svc.get_all_categories().await.unwrap();
-    assert!(!all.iter().any(|c| c.id == cat.id));
-}
-
-/// CAT-003 — the assets of a deleted category go to the system category.
-#[tokio::test]
-async fn cat_003_the_assets_of_a_deleted_category_go_to_the_system_category() {
-    let (svc, _bus) = setup().await;
-    let cat = svc
-        .create_category("ToRemove")
-        .await
-        .expect("seed category");
-    let asset = svc
-        .create_asset(CreateAssetDTO {
-            category_id: cat.id.clone(),
-            ..base_create_dto("Moved")
-        })
-        .await
-        .expect("seed asset");
-
-    svc.delete_category(&cat.id).await.expect("delete category");
-
-    let moved = svc
-        .get_asset_by_id(&asset.id)
-        .await
-        .expect("DB read should succeed")
-        .expect("the asset stays");
-    assert_eq!(moved.category.id, SYSTEM_CATEGORY_ID);
 }
 
 // ── update_asset error paths ──────────────────────────────────────────────────
@@ -173,7 +79,6 @@ async fn test_update_asset_rejected_when_archived() {
                 class: AssetClass::Stocks,
                 currency: "USD".to_string(),
                 risk_level: 1,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             },
@@ -186,40 +91,6 @@ async fn test_update_asset_rejected_when_archived() {
     assert!(
         matches!(&err, AssetError::Archived),
         "expected Archived, got: {err:?}"
-    );
-}
-
-/// update_asset() returns CategoryNotFound when the given category_id does not exist.
-#[tokio::test]
-async fn test_update_asset_rejected_when_category_not_found() {
-    let (svc, _bus) = setup().await;
-
-    let asset = svc.create_asset(base_create_dto("CatCheck")).await.unwrap();
-
-    let err = svc
-        .update_asset(
-            UpdateAssetDTO {
-                kind: None,
-                asset_id: asset.id,
-                name: "CatCheck".to_string(),
-                reference: "REF".to_string(),
-                isin: None,
-                class: AssetClass::Stocks,
-                currency: "USD".to_string(),
-                risk_level: 1,
-                category_id: "nonexistent-category-id".to_string(),
-                exchange: None,
-                interest_bearing: false,
-            },
-            false,
-        )
-        .await
-        .unwrap_err();
-
-    use folioneer_lib::context::asset::AssetError;
-    assert!(
-        matches!(&err, AssetError::CategoryNotFound { .. }),
-        "expected AssetError::CategoryNotFound, got: {err:?}"
     );
 }
 
@@ -288,18 +159,6 @@ async fn test_delete_asset_publishes_asset_updated_event() {
     assert_eq!(event, Event::AssetUpdated);
 }
 
-/// create_category() fires CategoryUpdated on the event bus.
-#[tokio::test]
-async fn test_create_category_publishes_category_updated_event() {
-    let (svc, bus) = setup().await;
-    let mut rx = bus.subscribe();
-
-    svc.create_category("EventCat").await.unwrap();
-
-    let event = rx.drain().pop().expect("event not received within 200ms");
-    assert_eq!(event, Event::CategoryUpdated);
-}
-
 // ── Exchange field (AST-001, AST-022) ────────────────────────────────────────
 
 /// add_asset with exchange = Some(canonical) persists and round-trips (AST-022 set).
@@ -316,7 +175,6 @@ async fn test_create_asset_with_canonical_exchange_persists_and_round_trips() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 4,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: Some(xpar()),
             interest_bearing: false,
         })
@@ -357,7 +215,6 @@ async fn test_create_asset_with_non_curated_exchange_returns_invalid_exchange() 
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: Some(Exchange {
                 code: "BOGUS".to_string(),
                 label: "Bogus Exchange".to_string(),
@@ -387,7 +244,6 @@ async fn test_create_asset_with_no_exchange_persists_and_round_trips() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 4,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -435,7 +291,6 @@ async fn test_update_asset_sets_exchange_from_none() {
                 class: AssetClass::Stocks,
                 currency: "USD".to_string(),
                 risk_level: 1,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: Some(xpar()),
                 interest_bearing: false,
             },
@@ -467,7 +322,6 @@ async fn test_update_asset_changes_exchange_to_different_canonical_value() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: Some(xnas),
             interest_bearing: false,
         })
@@ -485,7 +339,6 @@ async fn test_update_asset_changes_exchange_to_different_canonical_value() {
                 class: AssetClass::Stocks,
                 currency: "USD".to_string(),
                 risk_level: 3,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: Some(xpar()),
                 interest_bearing: false,
             },
@@ -514,7 +367,6 @@ async fn test_update_asset_clears_exchange() {
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: Some(xpar()),
             interest_bearing: false,
         })
@@ -532,7 +384,6 @@ async fn test_update_asset_clears_exchange() {
                 class: AssetClass::Stocks,
                 currency: "USD".to_string(),
                 risk_level: 3,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             },
@@ -568,7 +419,6 @@ async fn test_update_asset_with_non_curated_exchange_returns_invalid_exchange() 
                 class: AssetClass::Stocks,
                 currency: "USD".to_string(),
                 risk_level: 1,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: Some(Exchange {
                     code: "BOGUS".to_string(),
                     label: "Bogus Exchange".to_string(),
@@ -618,7 +468,6 @@ async fn test_interest_bearing_round_trips_through_create_and_update() {
                 class: AssetClass::Stocks,
                 currency: "USD".to_string(),
                 risk_level: 1,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             },

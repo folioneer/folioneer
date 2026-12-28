@@ -1,5 +1,5 @@
 use super::*;
-use crate::context::asset::{Asset, AssetCategory};
+use crate::context::asset::Asset;
 
 // AST-037 — what each kind's form asks for is the core's: the fields, the classes and
 // the class preselected.
@@ -61,7 +61,6 @@ fn ast_037_the_preselected_class_of_each_kind_is_one_its_rules_accept() {
             form.kind,
             "Some asset".to_string(),
             form.class.clone(),
-            AssetCategory::default(),
             "EUR".to_string(),
             3,
             "REF".to_string(),

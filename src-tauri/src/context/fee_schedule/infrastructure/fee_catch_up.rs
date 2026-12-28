@@ -128,8 +128,8 @@ mod tests {
         .await
         .expect("seed account");
         sqlx::query!(
-            "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, category_id, is_archived)
-             VALUES (?, 'Test Asset', 'REF', 'Stocks', 'EUR', 3, 'default-uncategorized', 0)",
+            "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, is_archived)
+             VALUES (?, 'Test Asset', 'REF', 'Stocks', 'EUR', 3, 0)",
             asset_id,
         )
         .execute(pool)

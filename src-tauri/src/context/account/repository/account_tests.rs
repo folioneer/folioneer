@@ -17,13 +17,13 @@ async fn make_pool() -> Pool<Sqlite> {
 
 async fn seed_asset(pool: &Pool<Sqlite>, id: &str) {
     sqlx::query!(
-            "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, category_id, is_archived)
-             VALUES (?, 'Test Asset', 'REF', 'Stocks', 'EUR', 3, 'default-uncategorized', 0)",
-            id,
-        )
-        .execute(pool)
-        .await
-        .expect("seed asset");
+        "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level, is_archived)
+             VALUES (?, 'Test Asset', 'REF', 'Stocks', 'EUR', 3, 0)",
+        id,
+    )
+    .execute(pool)
+    .await
+    .expect("seed asset");
 }
 
 fn new_account() -> Account {

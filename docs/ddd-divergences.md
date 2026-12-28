@@ -86,7 +86,7 @@ Read this when:
 
 **Pattern**: Each BC is its own deployable, often its own database, communicating via published events. Strong runtime isolation.
 
-**Practice**: Single Tauri binary, single SQLite database, foreign keys spanning BCs (`Asset.category_id` → `AssetCategory.id`, `Transaction.asset_id` → `Asset.id`). The BC boundary is enforced only at the Rust module level (`context/account/` does not import from `context/asset/`). A repository's query may read another context's table: the profiles' counts their accounts and removes a profile only while no account names it, in one statement (PFL-023, PFL-040); the accounts' reads an account whose profile is gone as the default one's (PFL-050). None writes one.
+**Practice**: Single Tauri binary, single SQLite database, foreign keys spanning BCs (`Transaction.asset_id` → `Asset.id`). The BC boundary is enforced only at the Rust module level (`context/account/` does not import from `context/asset/`). A repository's query may read another context's table: the profiles' counts their accounts and removes a profile only while no account names it, in one statement (PFL-023, PFL-040); the accounts' reads an account whose profile is gone as the default one's (PFL-050). None writes one.
 
 **Trade**: Desktop app, single user, single process. Splitting into separate processes / DBs would multiply complexity for zero user-visible benefit. Logical BC separation keeps modules independent and testable; that's enough.
 
@@ -230,7 +230,7 @@ Read this when:
 
 For reference, the patterns this codebase enforces tightly:
 
-- Aggregate roots — every state mutation goes through a root method (`Account::buy_holding`, `Asset::archive`, `AssetCategory::ensure_renameable`).
+- Aggregate roots — every state mutation goes through a root method (`Account::buy_holding`, `Asset::archive`).
 - Factory / aggregate-root method conventions — `new()`, `with_id()`, `from_storage()` for construction; `update_from(self, ...)` / `archive(self)` / `ensure_<predicate>(&self)` for mutation. See `CLAUDE.md` § Domain Entities.
 - Repository pattern — traits in domain, impls in infrastructure (repo). Single direction of dependency.
 - Application services are thin — load → mutate → save. No business logic outside the aggregate.

@@ -26,8 +26,7 @@ use folioneer_lib::context::account_import::{
     Separator, SqliteMapperChoiceRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::context::profile::{ProfileService, SqliteProfileRepository};
 use folioneer_lib::core::cash::is_cash_asset;
@@ -91,7 +90,6 @@ async fn build_ctx() -> Ctx {
     let asset_service = Arc::new(
         AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         )
         .with_event_bus(Arc::clone(&bus)),
@@ -139,7 +137,6 @@ async fn asset(
             class: AssetClass::Stocks,
             currency: currency.to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

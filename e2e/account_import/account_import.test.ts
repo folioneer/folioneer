@@ -17,7 +17,7 @@ import {
 } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedCategory, seedImportMapper } from "../helpers/seed";
+import { seedAccount, seedAsset, seedImportMapper } from "../helpers/seed";
 
 describe("account_import", () => {
   let accountId: string;
@@ -45,9 +45,8 @@ describe("account_import", () => {
   });
 
   it("IMP-066: a file is previewed, an unknown asset matched, its rows recorded", async () => {
-    const categoryId = await seedCategory("E2E Import Category");
-    await seedAsset("E2E Import Asset", categoryId);
-    const matchedId = await seedAsset("E2E Matched Asset", categoryId);
+    await seedAsset("E2E Import Asset");
+    const matchedId = await seedAsset("E2E Matched Asset");
     const mapperId = await seedImportMapper("E2E Broker");
 
     await navigateToAccounts();

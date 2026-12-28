@@ -8,9 +8,7 @@ use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::context::account::{
     AccountError, AccountService, JournalFilter, Transaction, TransactionType,
 };
-use folioneer_lib::context::asset::{
-    AssetClass, AssetServiceContract, CreateAssetDTO, SYSTEM_CATEGORY_ID,
-};
+use folioneer_lib::context::asset::{AssetClass, AssetServiceContract, CreateAssetDTO};
 use folioneer_lib::core::{Event, SideEffectEventBus};
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::shared::infrastructure::container::AppContainer;
@@ -406,7 +404,6 @@ async fn afe_s5_a_fee_typed_as_a_withdrawal_before() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -472,7 +469,7 @@ async fn afe_s7_the_fee_in_the_export() {
 
     let written = std::fs::read_to_string(report.written_to).expect("the file");
     let value: serde_json::Value = serde_json::from_str(&written).expect("JSON");
-    assert_eq!(value["version"], 10);
+    assert_eq!(value["version"], 11);
     let fee = &value["transactions"][1];
     assert_eq!(fee["type"], "AccountFee");
     assert_eq!(fee["total_amount"], "48");

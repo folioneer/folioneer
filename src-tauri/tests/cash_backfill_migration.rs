@@ -23,7 +23,10 @@ async fn backfill_preserves_existing_cash_and_seeds_missing() {
         .connect("sqlite::memory:")
         .await
         .unwrap();
-    sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+    sqlx::migrate!("./migrations")
+        .run_to(202612280001, &pool)
+        .await
+        .unwrap();
 
     // Cash category + asset (seeded by the migration on an empty accounts table is a
     // no-op, so insert them explicitly to simulate a prior runtime seed).

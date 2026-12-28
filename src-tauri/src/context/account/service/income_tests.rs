@@ -538,14 +538,8 @@ async fn int_023_record_interest_credits_cash_line() {
         .unwrap();
     // Seed the system Cash Asset row (FK target), then deposit 1000.
     sqlx::query(
-        "INSERT OR IGNORE INTO categories (id, name, is_deleted) VALUES ('system-cash-category', 'cash', 0)",
-    )
-    .execute(&pool)
-    .await
-    .expect("seed cash category");
-    sqlx::query(
-        "INSERT OR IGNORE INTO assets (id, name, reference, asset_class, category_id, currency, risk_level) \
-         VALUES ('system-cash-eur', 'Cash EUR', 'EUR', 'Cash', 'system-cash-category', 'EUR', 1)",
+        "INSERT OR IGNORE INTO assets (id, name, reference, asset_class, currency, risk_level) \
+         VALUES ('system-cash-eur', 'Cash EUR', 'EUR', 'Cash', 'EUR', 1)",
     )
     .execute(&pool)
     .await

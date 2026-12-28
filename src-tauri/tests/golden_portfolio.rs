@@ -32,8 +32,8 @@ use folioneer_lib::context::account::{
     AccountService, SqliteAccountRepository, SqliteHoldingRepository, SqliteTransactionRepository,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, PriceProvider, Quote, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetService, CreateAssetDTO, PriceProvider, Quote, SqliteAssetPriceRepository,
+    SqliteAssetRepository,
 };
 use folioneer_lib::context::currency::{
     CurrencyService, SqliteCurrencyPairRepository, SqliteCurrencyRateRepository,
@@ -142,7 +142,6 @@ fn open_portfolio(pool: sqlx::SqlitePool, main_eur: String, growth_usd: String) 
     );
     let asset_service = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool.clone())),
     ));
     let currency_service = Arc::new(CurrencyService::new(
@@ -210,7 +209,6 @@ async fn build_portfolio_on(pool: sqlx::SqlitePool) -> Portfolio {
                 class,
                 currency: currency.into(),
                 risk_level: 3,
-                category_id: SYSTEM_CATEGORY_ID.into(),
                 exchange: None,
                 interest_bearing: false,
             })

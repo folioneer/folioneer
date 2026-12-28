@@ -1,5 +1,5 @@
 use super::*;
-use crate::context::asset::{AssetCategory, AssetClass, AssetKind, Exchange};
+use crate::context::asset::{AssetClass, AssetKind, Exchange};
 
 fn asset(id: &str, name: &str, reference: &str, exchange: Option<&str>) -> Asset {
     Asset::restore(
@@ -7,7 +7,6 @@ fn asset(id: &str, name: &str, reference: &str, exchange: Option<&str>) -> Asset
         AssetKind::Custom,
         name.to_string(),
         AssetClass::Stocks,
-        AssetCategory::default(),
         "EUR".to_string(),
         3,
         reference.to_string(),
@@ -28,7 +27,6 @@ fn cash() -> Asset {
         AssetKind::Cash,
         "Euro".to_string(),
         AssetClass::Cash,
-        AssetCategory::default(),
         "EUR".to_string(),
         1,
         "EUR".to_string(),

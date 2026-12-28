@@ -205,7 +205,7 @@ pub fn proposed_reference(name: &str) -> String {
 pub const RISK_LEVELS: std::ops::RangeInclusive<u8> = 1..=5;
 
 /// What a new asset starts from, in every interface: the classes a user may pick
-/// (CSH-015), each with its default risk level (R3), and the category preselected.
+/// (CSH-015), each with its default risk level (R3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct AssetCreationDefaults {
     /// The kinds a user may create an asset of, in the order they are offered, each with
@@ -221,8 +221,6 @@ pub struct AssetCreationDefaults {
     pub risk_levels: Vec<u8>,
     /// The risk level preselected: the preselected class's.
     pub risk_level: u8,
-    /// The category a new asset is in until the user picks one.
-    pub category_id: String,
 }
 
 impl AssetCreationDefaults {
@@ -255,7 +253,6 @@ impl AssetCreationDefaults {
             class: AssetClass::Stocks,
             risk_levels: RISK_LEVELS.collect(),
             risk_level: AssetClass::Stocks.default_risk(),
-            category_id: super::category::SYSTEM_CATEGORY_ID.to_string(),
         }
     }
 }

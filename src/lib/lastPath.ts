@@ -1,6 +1,6 @@
 const KEY = "vaultcompass.lastPath";
 const DEFAULT_PATH = "/accounts";
-const RESTORABLE_PATHS = ["/accounts", "/assets", "/categories"] as const;
+const RESTORABLE_PATHS = ["/accounts", "/assets"] as const;
 
 type RestorablePath = (typeof RESTORABLE_PATHS)[number];
 

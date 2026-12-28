@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use folioneer_lib::context::asset::{
     AssetClass, AssetError, AssetPrice, AssetPriceRepository, AssetPriceSource, CreateAssetDTO,
-    SqliteAssetPriceRepository, SYSTEM_CATEGORY_ID,
+    SqliteAssetPriceRepository,
 };
 use folioneer_lib::core::{Database, PortfolioStore, SideEffectEventBus};
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -122,7 +122,6 @@ impl Computer {
                 class: AssetClass::Stocks,
                 currency: "EUR".into(),
                 risk_level: 3,
-                category_id: SYSTEM_CATEGORY_ID.into(),
                 exchange: None,
                 interest_bearing: false,
             })

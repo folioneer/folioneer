@@ -13,7 +13,7 @@ use std::sync::Arc;
 use jiff::civil::Date;
 use jiff::ToSpan;
 
-use crate::context::asset::{AssetClass, AssetService, CreateAssetDTO, SYSTEM_CATEGORY_ID};
+use crate::context::asset::{AssetClass, AssetService, CreateAssetDTO};
 use crate::context::currency::CurrencyService;
 use crate::core::cash::system_cash_asset_id;
 use crate::shared::domain::quantity::from_surface;
@@ -208,7 +208,6 @@ impl<'a> Book<'a> {
                     class: asset.class.clone(),
                     currency: demo.currency().to_string(),
                     risk_level: asset.class.default_risk(),
-                    category_id: SYSTEM_CATEGORY_ID.to_string(),
                     exchange: None,
                     interest_bearing: asset.interest_bearing,
                 })

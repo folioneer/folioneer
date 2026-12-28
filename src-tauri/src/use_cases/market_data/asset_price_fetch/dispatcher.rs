@@ -332,10 +332,7 @@ mod tests {
 #[cfg(test)]
 mod task_tests {
     use super::*;
-    use crate::context::asset::{
-        AssetCategory, AssetClass, MockAssetPriceRepository, MockPriceProvider, Quote,
-        SYSTEM_CATEGORY_ID,
-    };
+    use crate::context::asset::{AssetClass, MockAssetPriceRepository, MockPriceProvider, Quote};
     use crate::use_cases::market_data::asset_price_fetch::guard::FetchGuard;
 
     fn asset(reference: &str) -> (Asset, String) {
@@ -345,10 +342,6 @@ mod task_tests {
                 crate::context::asset::AssetKind::Custom,
                 "Test Asset".to_string(),
                 AssetClass::Stocks,
-                AssetCategory::from_storage(
-                    SYSTEM_CATEGORY_ID.to_string(),
-                    "generic.uncategorized".to_string(),
-                ),
                 "USD".to_string(),
                 1,
                 reference.to_string(),

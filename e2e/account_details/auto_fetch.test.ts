@@ -58,14 +58,7 @@ import {
   navigateToSettings,
 } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
-import {
-  seedAccount,
-  seedAsset,
-  seedAssetPrice,
-  seedBuy,
-  seedCategory,
-  seedDeposit,
-} from "../helpers/seed";
+import { seedAccount, seedAsset, seedAssetPrice, seedBuy, seedDeposit } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Suite
@@ -173,8 +166,7 @@ describe("MKT auto-fetch", () => {
   // -------------------------------------------------------------------------
   it("MKT-141+MKT-142: Manual-seeded price shows MANUAL badge in HoldingRow and Source column in PriceHistoryModal", async () => {
     const ACCOUNT_NAME = "E2E MKT-142 Manual Badge";
-    const catId = await seedCategory("E2E MKT-142 Cat");
-    const assetId = await seedAsset("E2E MKT-142 Asset", catId, {
+    const assetId = await seedAsset("E2E MKT-142 Asset", {
       reference: "MKT142",
       assetClass: "Stocks",
     });

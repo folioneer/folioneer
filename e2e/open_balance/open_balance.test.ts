@@ -24,7 +24,7 @@ import {
 } from "../helpers/navigation";
 import { setReactInputValue } from "../helpers/react";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Suite
@@ -40,9 +40,8 @@ describe("open_balance", () => {
 
   // Seed once — shared by all it() blocks (E2E rule: seed in before(), not it()).
   before(async () => {
-    const categoryId = await seedCategory("E2E OB Category");
     accountId = await seedAccount(ACCOUNT_NAME, "EUR");
-    assetId = await seedAsset(ASSET_NAME, categoryId, {
+    assetId = await seedAsset(ASSET_NAME, {
       reference: "E2E-OB-REF",
     });
     // Make the account non-empty so the open-balance trigger button is visible.

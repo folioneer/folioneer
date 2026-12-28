@@ -62,7 +62,7 @@ import { $ } from "@wdio/globals";
 import { dismissLeftoverModal } from "../helpers/modal";
 import { navigateToAccounts, navigateToAssets } from "../helpers/navigation";
 import { captureScreen } from "../helpers/screenshot";
-import { seedAccount, seedAsset, seedBuy, seedCategory } from "../helpers/seed";
+import { seedAccount, seedAsset, seedBuy } from "../helpers/seed";
 
 // ---------------------------------------------------------------------------
 // Timeout constants — explicit on every wait call (E2E rule E10)
@@ -88,13 +88,12 @@ describe("price_movement", () => {
   // Seed shared prerequisites once via IPC — no UI interaction needed for
   // setup (seed in before(), never inside it() blocks).
   before(async () => {
-    const catId = await seedCategory("E2E Cat PMV");
     accountId = await seedAccount("E2E PMV Account");
     // Holds nothing, so it neither moves nor is incomplete (PMV-030).
     idleAccountId = await seedAccount("E2E PMV Idle");
 
     // The E2E provider has no data for any symbol (see file header).
-    assetId = await seedAsset("E2E PMV Unresolvable Asset", catId, {
+    assetId = await seedAsset("E2E PMV Unresolvable Asset", {
       reference: "ZZ-NOPE-PMV",
     });
 

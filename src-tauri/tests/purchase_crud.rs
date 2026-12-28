@@ -20,8 +20,7 @@ use folioneer_lib::context::account::{
     SqliteTransactionRepository, Transaction,
 };
 use folioneer_lib::context::asset::{
-    AssetClass, AssetService, CreateAssetDTO, SqliteAssetCategoryRepository,
-    SqliteAssetPriceRepository, SqliteAssetRepository, SYSTEM_CATEGORY_ID,
+    AssetClass, AssetService, CreateAssetDTO, SqliteAssetPriceRepository, SqliteAssetRepository,
 };
 use folioneer_lib::shared::domain::quantity::from_surface;
 use folioneer_lib::use_cases::transaction::cash::CashUseCase;
@@ -54,7 +53,6 @@ async fn ctx() -> Ctx {
     ));
     let assets = Arc::new(AssetService::new(
         Box::new(SqliteAssetRepository::new(pool.clone())),
-        Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
         Box::new(SqliteAssetPriceRepository::new(pool)),
     ));
     Ctx {
@@ -76,7 +74,6 @@ async fn asset(ctx: &Ctx, currency: &str) -> String {
             class: AssetClass::Stocks,
             currency: currency.into(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.into(),
             exchange: None,
             interest_bearing: false,
         })

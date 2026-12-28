@@ -24,8 +24,6 @@ pub struct CreateAssetDTO {
     pub currency: String,
     /// 1-5 risk score.
     pub risk_level: u8,
-    /// ID of the primary category.
-    pub category_id: String,
     /// Optional canonical trading venue (AST-021).
     pub exchange: Option<Exchange>,
     /// Whether the asset is an eligible Interest-credit target (AST-024).
@@ -51,15 +49,13 @@ pub struct UpdateAssetDTO {
     pub currency: String,
     /// New risk level.
     pub risk_level: u8,
-    /// New category link.
-    pub category_id: String,
     /// New optional canonical trading venue (AST-021 / AST-022).
     pub exchange: Option<Exchange>,
     /// New Interest-credit eligibility (AST-024).
     pub interest_bearing: bool,
 }
 
-/// An asset described the way a person names things (CLI-026): its category by name, its
+/// An asset described the way a person names things (CLI-026): its
 /// exchange by code, and whatever is left out decided here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedAsset {
@@ -79,8 +75,6 @@ pub struct NamedAsset {
     pub exchange_code: Option<String>,
     /// Risk level; the class's default when left out.
     pub risk_level: Option<u8>,
-    /// Category name; the system category when left out.
-    pub category_name: Option<String>,
     /// AST-024 — whether the asset bears interest (an agent may say so, AGT-064).
     pub interest_bearing: bool,
 }

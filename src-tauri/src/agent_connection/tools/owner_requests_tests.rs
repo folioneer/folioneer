@@ -1,7 +1,7 @@
 use super::*;
 use crate::agent_connection::requests::ShownValue;
 use crate::context::account::{EntryDate, PaidIn, PaymentTerms, TransactionType};
-use crate::context::asset::{Asset, AssetCategory, AssetClass, AssetKind};
+use crate::context::asset::{Asset, AssetClass, AssetKind};
 use crate::shared::domain::iso_date::day;
 
 const M: i64 = 1_000_000;
@@ -22,7 +22,6 @@ fn received(kind: TransactionType, currency: &str, rate: i64) -> TypedTransactio
         AssetKind::Listed,
         "Harbor Partners".to_string(),
         AssetClass::Stocks,
-        AssetCategory::default(),
         "USD".to_string(),
         3,
         "HBP".to_string(),

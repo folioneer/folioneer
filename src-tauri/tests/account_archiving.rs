@@ -15,9 +15,7 @@ use folioneer_lib::context::account::{
     Account, AccountError, AccountService, CostBasisMethod, EnteredAmount, FractionEntry,
     FractionPart, TransactionType, TransferEnd, WriteOffReason,
 };
-use folioneer_lib::context::asset::{
-    AssetClass, AssetServiceContract, CreateAssetDTO, SYSTEM_CATEGORY_ID,
-};
+use folioneer_lib::context::asset::{AssetClass, AssetServiceContract, CreateAssetDTO};
 use folioneer_lib::context::fee_schedule::FeeFrequency;
 use folioneer_lib::context::profile::{
     ProfileError, ProfileService, SqliteProfileRepository, DEFAULT_PROFILE_ID,
@@ -106,7 +104,6 @@ async fn ctx() -> Ctx {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })
@@ -1030,7 +1027,6 @@ async fn acc_061_a_share_exchange_of_an_archived_account_stays_as_it_is() {
             class: AssetClass::Stocks,
             currency: "EUR".to_string(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.to_string(),
             exchange: None,
             interest_bearing: false,
         })

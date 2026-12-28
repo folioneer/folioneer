@@ -128,10 +128,7 @@ mod tests {
         AccountService, SqliteAccountRepository, SqliteHoldingRepository,
         SqliteTransactionRepository,
     };
-    use crate::context::asset::{
-        AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository,
-        SqliteAssetRepository,
-    };
+    use crate::context::asset::{AssetService, SqliteAssetPriceRepository, SqliteAssetRepository};
     use crate::shared::infrastructure::uow::SqliteTransactionManager;
     use sqlx::sqlite::SqlitePoolOptions;
 
@@ -156,7 +153,6 @@ mod tests {
         ));
         let asset_svc = Arc::new(AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         ));
         AccountCreationUseCase::new(

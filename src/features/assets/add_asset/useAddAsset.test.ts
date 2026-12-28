@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asset, AssetKind, AssetLookupResult, Exchange } from "@/bindings";
 import { useAppStore } from "@/lib/store";
-import { DEFAULT_CATEGORY_ID, defaultRiskOf, kindFormOf } from "../shared/creationDefaults";
+import { defaultRiskOf, kindFormOf } from "../shared/creationDefaults";
 import { useAddAsset } from "./useAddAsset";
 
 const mockAddAsset = vi.fn();
@@ -57,14 +57,13 @@ describe("useAddAsset", () => {
     );
   });
 
-  // R2, AST-037 — a new asset starts in the default category and in the class the core
+  // R2, AST-037 — a new asset starts in the class the core
   // preselects for its kind, with that class's risk level.
   it("starts from what the core preselects for the kind", () => {
     for (const kind of ["Listed", "Crypto", "Custom"] as AssetKind[]) {
       const { result } = renderHook(() => useAddAsset({ kind }));
       const form = kindFormOf(kind);
       expect(result.current.formData.kind).toBe(kind);
-      expect(result.current.formData.category_id).toBe(DEFAULT_CATEGORY_ID);
       expect(result.current.formData.class).toBe(form?.class);
       expect(result.current.formData.risk_level).toBe(defaultRiskOf(form?.class ?? "Stocks"));
       expect(result.current.formData.exchange).toBeNull();
@@ -167,7 +166,6 @@ describe("useAddAsset", () => {
       class: "Stocks",
       currency: "USD",
       risk_level: defaultRiskOf("Stocks"),
-      category_id: DEFAULT_CATEGORY_ID,
       exchange: xnas,
       interest_bearing: false,
     });

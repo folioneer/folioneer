@@ -157,12 +157,6 @@ describe("assetMutationErrorToI18n", () => {
     });
   });
 
-  it("CategoryNotFound (cross-aggregate lookup) maps to its flat key", () => {
-    expect(assetMutationErrorToI18n({ code: "CategoryNotFound", id: "cat-1" })).toEqual({
-      key: "error.CategoryNotFound",
-    });
-  });
-
   it("AccountNotFound maps to its flat key (account_id payload not surfaced)", () => {
     expect(assetMutationErrorToI18n({ code: "AccountNotFound", account_id: "acc-1" })).toEqual({
       key: "error.AccountNotFound",
@@ -179,7 +173,6 @@ describe("assetMutationErrorToI18n", () => {
     "NameAlreadyExists",
     "ActiveHoldings",
     "ExistingTransactions",
-    "DuplicateName",
   ] as const)("%s unit variant maps to its flat error key", (code) => {
     expect(assetMutationErrorToI18n({ code })).toEqual({ key: `error.${code}` });
   });

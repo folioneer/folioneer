@@ -16,7 +16,7 @@ use day::day;
 use folioneer_lib::context::account::{
     AccountError, FractionEntry, JournalFilter, TransactionType,
 };
-use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
+use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO};
 use folioneer_lib::context::fee_schedule::{FeeFrequency, FeeScheduleError};
 use folioneer_lib::context::profile::{across_profiles, DEFAULT_PROFILE_ID};
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -65,7 +65,6 @@ impl Ctx {
                 class: AssetClass::Stocks,
                 currency: "EUR".to_string(),
                 risk_level: 3,
-                category_id: SYSTEM_CATEGORY_ID.to_string(),
                 exchange: None,
                 interest_bearing: false,
             })

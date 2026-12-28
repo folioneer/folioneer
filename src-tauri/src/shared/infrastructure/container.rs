@@ -12,9 +12,7 @@ use crate::context::account::{
     SqliteAccountRepository, SqliteHoldingRepository, SqliteSplitMarkRepository,
     SqliteTransactionRepository,
 };
-use crate::context::asset::{
-    AssetService, SqliteAssetCategoryRepository, SqliteAssetPriceRepository, SqliteAssetRepository,
-};
+use crate::context::asset::{AssetService, SqliteAssetPriceRepository, SqliteAssetRepository};
 use crate::context::currency::{
     CurrencyService, RateHistoryProvider, RateProvider, SqliteCurrencyPairRepository,
     SqliteCurrencyRateRepository, SqlitePortfolioSettingRepository,
@@ -38,7 +36,7 @@ pub struct AppContainer {
     pub account_service: Arc<AccountService>,
     /// The profiles and the one in use (PFL).
     pub profile_service: Arc<ProfileService>,
-    /// Unified asset management service (assets, categories, prices).
+    /// Unified asset management service (assets, prices).
     pub asset_service: Arc<AssetService>,
     /// Currency pair and rate service.
     pub currency_service: Arc<CurrencyService>,
@@ -70,7 +68,6 @@ impl AppContainer {
         )));
         let mut asset_service = AssetService::new(
             Box::new(SqliteAssetRepository::new(pool.clone())),
-            Box::new(SqliteAssetCategoryRepository::new(pool.clone())),
             Box::new(SqliteAssetPriceRepository::new(pool.clone())),
         );
 

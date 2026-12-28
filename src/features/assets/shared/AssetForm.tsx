@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { AssetCategory, AssetClass, AssetKind, Exchange } from "@/bindings";
+import type { AssetClass, AssetKind, Exchange } from "@/bindings";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { TextField } from "@/ui/components/field/TextField";
 import { kindFormOf, RISK_LEVELS } from "./creationDefaults";
@@ -15,7 +15,6 @@ interface AssetFormData {
   class: AssetClass;
   currency: string;
   risk_level: number;
-  category_id: string;
   exchange: Exchange | null;
   /** AST-024 — whether the asset is an eligible Interest-credit target. */
   interest_bearing: boolean;
@@ -27,7 +26,6 @@ interface AssetFormProps {
   onKindChange: (kind: AssetKind) => void;
   onClassChange?: (assetClass: AssetClass) => void;
   onExchangeChange: (exchange: Exchange | null) => void;
-  categories: AssetCategory[];
   /** AST-038 — the reference shown was proposed from the name and not yet typed over. */
   referenceProposed?: boolean;
   idPrefix?: string;
@@ -43,17 +41,11 @@ export function AssetForm({
   onKindChange,
   onClassChange,
   onExchangeChange,
-  categories,
   referenceProposed = false,
   idPrefix = "asset",
 }: AssetFormProps) {
   const { t } = useTranslation();
   const kindForm = kindFormOf(formData.kind);
-
-  const categoryOptions = categories.map((cat) => ({
-    label: cat.name,
-    value: cat.id,
-  }));
 
   const classOptions = (kindForm?.classes ?? []).map((entry) => ({
     label: formatAssetClass(entry.class, t),
@@ -112,17 +104,6 @@ export function AssetForm({
       placeholder={t("asset.form_currency_placeholder")}
       value={formData.currency}
       onChange={handleChange}
-    />
-  );
-
-  const categoryField = (
-    <SelectField
-      label={t("asset.form_category_label")}
-      id={`${idPrefix}-category`}
-      name="category_id"
-      value={formData.category_id}
-      onChange={handleChange}
-      options={categoryOptions}
     />
   );
 
@@ -194,19 +175,16 @@ export function AssetForm({
         </label>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
-        {classOptions.length > 1 && (
-          <SelectField
-            label={t("asset.form_class_label")}
-            id={`${idPrefix}-class`}
-            name="class"
-            value={formData.class}
-            onChange={handleClassSelect}
-            options={classOptions}
-          />
-        )}
-        {categoryField}
-      </div>
+      {classOptions.length > 1 && (
+        <SelectField
+          label={t("asset.form_class_label")}
+          id={`${idPrefix}-class`}
+          name="class"
+          value={formData.class}
+          onChange={handleClassSelect}
+          options={classOptions}
+        />
+      )}
 
       <fieldset className="flex flex-col gap-1.5 border-none p-0 m-0">
         <legend className="m3-input-label">{t("asset.form_risk_label")}</legend>
@@ -233,6 +211,7 @@ export function AssetForm({
                 `}
               >
                 <input
+                  id={`${idPrefix}-risk-${level}-input`}
                   type="radio"
                   name="risk_level"
                   value={level}

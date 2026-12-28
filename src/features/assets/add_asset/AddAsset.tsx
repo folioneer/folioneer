@@ -38,7 +38,6 @@ export function AddAssetModal({
     handleClassChange,
     handleExchangeChange,
     handleSubmit,
-    categories,
   } = useAddAsset({
     kind,
     prefill,
@@ -104,7 +103,6 @@ export function AddAssetModal({
           onKindChange={onKindChange}
           onClassChange={handleClassChange}
           onExchangeChange={handleExchangeChange}
-          categories={categories}
           referenceProposed={referenceProposed}
           idPrefix="add-asset"
         />

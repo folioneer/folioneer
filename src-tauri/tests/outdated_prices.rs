@@ -10,7 +10,7 @@ use day::day;
 
 use std::sync::Arc;
 
-use folioneer_lib::context::asset::{AssetClass, AssetKind, CreateAssetDTO, SYSTEM_CATEGORY_ID};
+use folioneer_lib::context::asset::{AssetClass, AssetKind, CreateAssetDTO};
 use folioneer_lib::core::today::reading_at;
 use folioneer_lib::use_cases::portfolio::account_details::AccountDetailsUseCase;
 use folioneer_lib::use_cases::portfolio::account_summary::{
@@ -36,7 +36,6 @@ async fn crypto(p: &Portfolio, name: &str, currency: &str) -> String {
             class: AssetClass::DigitalAsset,
             currency: currency.into(),
             risk_level: 3,
-            category_id: SYSTEM_CATEGORY_ID.into(),
             exchange: None,
             interest_bearing: false,
         })

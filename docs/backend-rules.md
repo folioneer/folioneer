@@ -108,7 +108,7 @@ happens to the aggregate, not the internal mechanism.
 `update_from(self, …) -> Result<Self, DomainError>` applies an edit (state invariants, then input
 validation); `archive(self)` / `unarchive(self)` flip the archive flag; `ensure_<predicate>(&self)`
 is the fail-fast guard before an action that builds no new aggregate (e.g. delete). Every
-state-dependent rejection (`Archived`, `CashAssetNotEditable`, `SystemReadonly`, `SystemProtected`, …)
+state-dependent rejection (`Archived`, `CashAssetNotEditable`, …)
 lives here and returns a typed domain error, never `anyhow`. The repository only uses factories
 (B7), never struct literals.
 

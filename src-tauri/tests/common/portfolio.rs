@@ -6,7 +6,7 @@ use folioneer_lib::context::account::EntryDate;
 use folioneer_lib::use_cases::transaction::trade::TradeFigures;
 use std::sync::Arc;
 
-use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO, SYSTEM_CATEGORY_ID};
+use folioneer_lib::context::asset::{AssetClass, CreateAssetDTO};
 use folioneer_lib::context::currency::{RateHistoryProvider, RateProvider};
 use folioneer_lib::core::SideEffectEventBus;
 use folioneer_lib::shared::domain::quantity::from_surface;
@@ -76,7 +76,6 @@ impl Portfolio {
                 class: AssetClass::Stocks,
                 currency: currency.into(),
                 risk_level: 3,
-                category_id: SYSTEM_CATEGORY_ID.into(),
                 exchange: None,
                 interest_bearing: false,
             })

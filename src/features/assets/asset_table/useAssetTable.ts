@@ -9,7 +9,7 @@ import { assetGateway } from "../gateway";
 import { formatAssetClass } from "../shared/presenter";
 
 export type SortConfig = {
-  key: "name" | "reference" | "class" | "category" | "currency" | "risk_level";
+  key: "name" | "reference" | "class" | "currency" | "risk_level";
   direction: "asc" | "desc";
 };
 
@@ -72,18 +72,14 @@ export function useAssetTable(assets: Asset[], searchTerm: string, showArchived:
       (a) =>
         a.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         a.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        formatAssetClass(a.class, t).toLowerCase().includes(searchTerm.toLowerCase()) ||
-        a.category.name.toLowerCase().includes(searchTerm.toLowerCase()),
+        formatAssetClass(a.class, t).toLowerCase().includes(searchTerm.toLowerCase()),
     );
 
     return [...filtered].sort((a, b) => {
       let aValue: string | number = "";
       let bValue: string | number = "";
 
-      if (sortConfig.key === "category") {
-        aValue = a.category.name;
-        bValue = b.category.name;
-      } else if (sortConfig.key === "class") {
+      if (sortConfig.key === "class") {
         aValue = formatAssetClass(a.class, t);
         bValue = formatAssetClass(b.class, t);
       } else {

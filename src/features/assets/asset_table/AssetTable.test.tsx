@@ -53,7 +53,6 @@ const makeAsset = (overrides: Partial<Asset> = {}): Asset => ({
   class: "Stocks",
   currency: "USD",
   risk_level: 4,
-  category: { id: "cat-1", name: "US Stocks" },
   is_archived: false,
   price_refresh_blocked: false,
   interest_bearing: false,
@@ -67,6 +66,23 @@ const expectEditNavigation = (assetId: string) => {
   const arg = navigateMock.mock.calls[0]?.[0] as { search: (prev: object) => object };
   expect(arg.search({})).toEqual({ modal: "edit-asset", editAssetId: assetId });
 };
+
+describe("AssetTable — columns", () => {
+  // AST-007 — the columns, in the order the rule lists them.
+  it("lists its columns in order", () => {
+    mockAssets = [makeAsset()];
+    render(<AssetTable searchTerm="" showArchived={false} />);
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+      "asset.column_name",
+      "asset.column_reference",
+      "asset.column_class",
+      "asset.column_currency",
+      "asset.column_risk",
+      "asset.column_status",
+      "asset.column_actions",
+    ]);
+  });
+});
 
 describe("AssetTable — router-driven edit", () => {
   beforeEach(() => {

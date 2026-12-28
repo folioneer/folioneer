@@ -40,14 +40,13 @@ async fn setup_with_active_asset() -> (AccountService, sqlx::Pool<sqlx::Sqlite>,
     );
     let asset_id = "test-asset-id".to_string();
     sqlx::query(
-        "INSERT INTO assets (id, name, reference, asset_class, category_id, currency, risk_level)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO assets (id, name, reference, asset_class, currency, risk_level)
+         VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(&asset_id)
     .bind("TestAsset")
     .bind("TST")
     .bind("Stocks")
-    .bind("default-uncategorized")
     .bind("USD")
     .bind(1_i64)
     .execute(&pool)
