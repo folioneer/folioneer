@@ -93,7 +93,11 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
   }
 }
 
-/** CSH-081 — a purchase refused; one the cash does not cover says what to record first. */
+/**
+ * CSH-081 — a purchase refused; one the cash does not cover says what to record first. The
+ * figure is the cash where the replay fails: on the purchase's date, or at a later debit the
+ * purchase would leave short (CSH-080), never today's.
+ */
 export function purchaseErrorToI18n(err: AccountError): I18nMessage {
   const message = transactionMutationErrorToI18n(err);
   return err.code === "InsufficientCash"
