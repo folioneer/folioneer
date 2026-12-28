@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { Asset, AssetKind } from "@/bindings";
+import type { Asset, AssetInvalidReason, AssetKind } from "@/bindings";
+import de from "@/i18n/locales/de/common.json";
+import en from "@/i18n/locales/en/common.json";
+import fr from "@/i18n/locales/fr/common.json";
 import {
+  type AssetFields,
   assetKindLabelKey,
   assetKindSaysKey,
   assetMutationErrorToI18n,
+  assetRefusalToI18n,
   currencyLabelKey,
+  fieldErrorsToShow,
   formatAssetClass,
   getRiskBadgeClasses,
   presentOtherListings,
@@ -81,13 +87,6 @@ describe("formatAssetClass", () => {
 // its expected i18n key + vars; new variants added to the typed union without a
 // presenter case will fail compile, not silently regress.
 describe("assetMutationErrorToI18n", () => {
-  it("InvalidExchange interpolates the exchange_code payload", () => {
-    expect(assetMutationErrorToI18n({ code: "InvalidExchange", exchange_code: "BAR" })).toEqual({
-      key: "error.InvalidExchange",
-      vars: { exchange_code: "BAR" },
-    });
-  });
-
   // AST-032 — the refusal of an asset that already exists names it.
   it("AssetAlreadyExists names the existing asset", () => {
     expect(
@@ -119,38 +118,6 @@ describe("assetMutationErrorToI18n", () => {
     });
   });
 
-  // AST-031 — what a kind forbids has its own message, never the unknown one.
-  it("maps what a kind forbids to its own message", () => {
-    expect(assetMutationErrorToI18n({ code: "IsinRequired" })).toEqual({
-      key: "error.IsinRequired",
-    });
-    expect(assetMutationErrorToI18n({ code: "IsinNotAllowed", kind: "Custom" })).toEqual({
-      key: "error.IsinNotAllowed",
-    });
-    expect(assetMutationErrorToI18n({ code: "ExchangeNotAllowed", kind: "Crypto" })).toEqual({
-      key: "error.ExchangeNotAllowed",
-    });
-    expect(assetMutationErrorToI18n({ code: "InterestNotAllowed", kind: "Crypto" })).toEqual({
-      key: "error.InterestNotAllowed",
-    });
-    expect(
-      assetMutationErrorToI18n({ code: "ClassNotAllowed", kind: "Listed", class: "DigitalAsset" }),
-    ).toEqual({ key: "error.ClassNotAllowed" });
-  });
-
-  it("InvalidCurrency interpolates the currency payload", () => {
-    expect(assetMutationErrorToI18n({ code: "InvalidCurrency", currency: "ZZZ" })).toEqual({
-      key: "error.InvalidCurrency",
-      vars: { currency: "ZZZ" },
-    });
-  });
-
-  it("InvalidRiskLevel maps to its flat key (payload not user-meaningful)", () => {
-    expect(assetMutationErrorToI18n({ code: "InvalidRiskLevel", received: 99 })).toEqual({
-      key: "error.InvalidRiskLevel",
-    });
-  });
-
   it("AssetNotFound maps to its flat key (id payload not surfaced)", () => {
     expect(assetMutationErrorToI18n({ code: "AssetNotFound", id: "asset-1" })).toEqual({
       key: "error.AssetNotFound",
@@ -164,9 +131,6 @@ describe("assetMutationErrorToI18n", () => {
   });
 
   it.each([
-    "NameEmpty",
-    "ReferenceEmpty",
-    "InvalidIsinFormat",
     "Archived",
     "CashAssetNotEditable",
     "DatabaseError",
@@ -220,6 +184,93 @@ describe("kinds and listings", () => {
     expect(presentOtherListings([nasdaq, otc])).toEqual({
       shown: "ASML · Nasdaq · USD, …",
       hint: "ASML · Nasdaq · USD\nASMLF · USD",
+    });
+  });
+});
+
+describe("assetRefusalToI18n", () => {
+  const REASONS: [AssetInvalidReason, keyof AssetFields][] = [
+    [{ code: "NameEmpty" }, "name"],
+    [{ code: "ReferenceEmpty" }, "reference"],
+    [{ code: "ClassNotAllowed", kind: "Listed", class: "DigitalAsset" }, "class"],
+    [{ code: "InvalidCurrency", currency: "ZZZ" }, "currency"],
+    [{ code: "InvalidRiskLevel", received: 9 }, "risk_level"],
+    [{ code: "IsinRequired" }, "isin"],
+    [{ code: "IsinNotAllowed", kind: "Custom" }, "isin"],
+    [{ code: "InvalidIsinFormat" }, "isin"],
+    [{ code: "ExchangeNotAllowed", kind: "Crypto" }, "exchange"],
+    [{ code: "InvalidExchange", exchange_code: "BAR" }, "exchange"],
+    [{ code: "InterestNotAllowed", kind: "Crypto" }, "interest_bearing"],
+  ];
+
+  it.each(REASONS)(
+    "ast_043 says $code under its field, in the three languages",
+    (reason, field) => {
+      const { fields, error } = assetRefusalToI18n(
+        { code: "AssetInvalid", reasons: [reason] },
+        "Listed",
+      );
+      expect(error).toBeNull();
+      expect(Object.keys(fields)).toEqual([field]);
+      const path = fields[field]?.key.split(".") ?? [];
+      for (const locale of [en, fr, de]) {
+        const said = path.reduce<unknown>(
+          (at, part) => (at as Record<string, unknown>)[part],
+          locale,
+        );
+        expect(said).toEqual(expect.any(String));
+      }
+    },
+  );
+
+  it("ast_043 tells every field to correct at once", () => {
+    const reasons: AssetInvalidReason[] = [
+      { code: "ReferenceEmpty" },
+      { code: "IsinRequired" },
+      { code: "InvalidCurrency", currency: "ZZZ" },
+    ];
+    expect(assetRefusalToI18n({ code: "AssetInvalid", reasons }, "Listed").fields).toEqual({
+      reference: { key: "asset.field_error.ReferenceEmpty.Listed" },
+      isin: { key: "asset.field_error.IsinRequired" },
+      currency: { key: "asset.field_error.InvalidCurrency", vars: { currency: "ZZZ" } },
+    });
+  });
+
+  // AST-042 — why the currency cannot change is said under it, in every language.
+  it("ast_042 says under the currency, in the three languages, that it stays", () => {
+    expect(assetRefusalToI18n({ code: "CurrencyNotEditable" }, "Listed")).toEqual({
+      fields: { currency: { key: "asset.edit_error_currency_kept" } },
+      error: null,
+    });
+    for (const locale of [en, fr, de]) {
+      expect(locale.asset.edit_error_currency_kept).toEqual(expect.any(String));
+    }
+  });
+
+  it("keeps a refusal about no field apart", () => {
+    expect(assetRefusalToI18n({ code: "Archived" }, "Listed")).toEqual({
+      fields: {},
+      error: { key: "error.Archived" },
+    });
+  });
+});
+
+describe("fieldErrorsToShow", () => {
+  it("ast_014 drops a field's message once what it holds is not what was sent", () => {
+    const sent: AssetFields = {
+      name: "",
+      reference: "",
+      isin: "",
+      class: "Stocks",
+      currency: "EUR",
+      risk_level: 3,
+      exchange: null,
+      interest_bearing: false,
+    };
+    const errors = { name: { key: "name" }, reference: { key: "reference" } };
+    expect(fieldErrorsToShow(errors, sent, sent)).toEqual(errors);
+    expect(fieldErrorsToShow(errors, sent, { ...sent, reference: "ARD" })).toEqual({
+      name: { key: "name" },
     });
   });
 });

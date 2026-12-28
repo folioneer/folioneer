@@ -454,15 +454,12 @@ impl AgentTools {
                     tracing::error!(target: BACKEND, session = granted.session_id, "agent adding an asset: the portfolio could not be read or written");
                 }
                 Refusal {
-                    message: match error {
+                    message: match &error {
                         AssetError::AssetAlreadyExists { .. } => {
                             "the portfolio already has this asset".to_string()
                         }
-                        // AGT-064A
-                        AssetError::InterestNotAllowed { .. } => {
-                            "a crypto asset bears no interest: leave interest_bearing out"
-                                .to_string()
-                        }
+                        // AGT-064, AST-043 — every field to correct, in one answer.
+                        AssetError::AssetInvalid { .. } => error.to_string(),
                         AssetError::DatabaseError => {
                             "the portfolio could not be read or written".to_string()
                         }

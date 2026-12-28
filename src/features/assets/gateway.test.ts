@@ -98,28 +98,34 @@ describe("asset gateway — CRUD", () => {
   });
 
   it("createAsset surfaces NameEmpty domain leaf", async () => {
-    const err: AssetError = { code: "NameEmpty" };
+    const err: AssetError = { code: "AssetInvalid", reasons: [{ code: "NameEmpty" }] };
     mockInvoke.mockRejectedValue(err);
     const result = await assetGateway.createAsset({ ...baseCreateDto, name: "" });
     expect(result).toEqual({ status: "error", error: err });
   });
 
   it("createAsset surfaces ReferenceEmpty domain leaf", async () => {
-    const err: AssetError = { code: "ReferenceEmpty" };
+    const err: AssetError = { code: "AssetInvalid", reasons: [{ code: "ReferenceEmpty" }] };
     mockInvoke.mockRejectedValue(err);
     const result = await assetGateway.createAsset({ ...baseCreateDto, reference: "" });
     expect(result).toEqual({ status: "error", error: err });
   });
 
   it("createAsset surfaces InvalidCurrency with currency payload", async () => {
-    const err: AssetError = { code: "InvalidCurrency", currency: "XYZ" };
+    const err: AssetError = {
+      code: "AssetInvalid",
+      reasons: [{ code: "InvalidCurrency", currency: "XYZ" }],
+    };
     mockInvoke.mockRejectedValue(err);
     const result = await assetGateway.createAsset({ ...baseCreateDto, currency: "XYZ" });
     expect(result).toEqual({ status: "error", error: err });
   });
 
   it("createAsset surfaces InvalidRiskLevel with received payload", async () => {
-    const err: AssetError = { code: "InvalidRiskLevel", received: 9 };
+    const err: AssetError = {
+      code: "AssetInvalid",
+      reasons: [{ code: "InvalidRiskLevel", received: 9 }],
+    };
     mockInvoke.mockRejectedValue(err);
     const result = await assetGateway.createAsset({ ...baseCreateDto, risk_level: 9 });
     expect(result).toEqual({ status: "error", error: err });
@@ -303,7 +309,10 @@ describe("asset gateway — exchange DTO pass-through", () => {
 
   // createAsset — InvalidExchange error surface (AST-001)
   it("createAsset surfaces InvalidExchange with exchange_code payload", async () => {
-    const err: AssetError = { code: "InvalidExchange", exchange_code: "BOGUS" };
+    const err: AssetError = {
+      code: "AssetInvalid",
+      reasons: [{ code: "InvalidExchange", exchange_code: "BOGUS" }],
+    };
     mockInvoke.mockRejectedValue(err);
     const result = await assetGateway.createAsset({
       ...baseCreateDto,
@@ -333,7 +342,10 @@ describe("asset gateway — exchange DTO pass-through", () => {
 
   // updateAsset — InvalidExchange error surface (AST-001)
   it("updateAsset surfaces InvalidExchange with exchange_code payload", async () => {
-    const err: AssetError = { code: "InvalidExchange", exchange_code: "BOGUS" };
+    const err: AssetError = {
+      code: "AssetInvalid",
+      reasons: [{ code: "InvalidExchange", exchange_code: "BOGUS" }],
+    };
     mockInvoke.mockRejectedValue(err);
     const result = await assetGateway.updateAsset({
       ...baseUpdateDto,

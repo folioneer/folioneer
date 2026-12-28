@@ -15,6 +15,7 @@ vi.mock("./useEditAssetModal", () => ({
       exchange: null,
     },
     error: null,
+    fieldErrors: {},
     isSubmitting: false,
     duplicateWarning: false,
     handleChange: vi.fn(),

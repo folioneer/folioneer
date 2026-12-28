@@ -31,16 +31,12 @@ The `id` MUST be forwarded to the underlying DOM `<input>` — never stop at the
 ## E3 — Submit buttons MUST use `type="submit"` and `form="{form-id}"`
 
 ```tsx
-<Button
-  type="submit"
-  form="price-modal-form"
-  disabled={isSubmitting || !isFormValid}
->
+<Button type="submit" form="add-asset-form" disabled={isSubmitting}>
   Save
 </Button>
 ```
 
-E2E selector: `button[type="submit"][form="price-modal-form"]`.
+E2E selector: `button[type="submit"][form="add-asset-form"]`.
 Never rely on an `onClick`-only submit path — there is no stable selector for it.
 
 ## E4 — Navigation and action buttons SHOULD have a stable `id` attribute
@@ -73,7 +69,7 @@ This is already required by accessibility rules — it is also what E2E tests as
 
 Standard `setValue()` from WebdriverIO does **not** reliably trigger React's synthetic
 `onChange` in WebKitGTK. The DOM value is set but React state never updates, so
-`isFormValid` stays `false` and the submit button stays disabled.
+the form is sent without it, or its submit button stays disabled.
 
 Use this helper in every E2E test file that sets input values:
 
@@ -103,7 +99,7 @@ async function setReactInputValue(
 ```
 
 After calling `setReactInputValue`, React re-renders synchronously within the same
-event-loop tick. The next `waitForEnabled` poll will see the updated disabled state.
+event-loop tick.
 
 The synthetic event is not always taken either: React then re-renders the field with its
 old value. The shared helper (`e2e/helpers/react.ts`) reads the field back after the page

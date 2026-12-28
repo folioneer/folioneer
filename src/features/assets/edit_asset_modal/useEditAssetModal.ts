@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Asset, AssetClass, AssetKind, Exchange } from "@/bindings";
 import { logger } from "@/lib/logger";
-import type { I18nMessage } from "@/ui/format/i18n";
 import { classForKind, DEFAULT_ASSET_KIND, kindFormOf } from "../shared/creationDefaults";
+import { type AssetFields, type AssetRefusal, fieldErrorsToShow } from "../shared/presenter";
 import { useAssets } from "../useAssets";
 
 interface UseEditAssetModalProps {
@@ -13,17 +13,7 @@ interface UseEditAssetModalProps {
 export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
   const { updateAsset } = useAssets();
 
-  const [formData, setFormData] = useState<{
-    kind: AssetKind;
-    name: string;
-    reference: string;
-    isin: string;
-    class: AssetClass;
-    currency: string;
-    risk_level: number;
-    exchange: Exchange | null;
-    interest_bearing: boolean;
-  }>({
+  const [formData, setFormData] = useState<AssetFields & { kind: AssetKind }>({
     kind: DEFAULT_ASSET_KIND,
     name: "",
     reference: "",
@@ -34,7 +24,8 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
     exchange: null,
     interest_bearing: false,
   });
-  const [error, setError] = useState<I18nMessage | null>(null);
+  // A refusal, with the fields as they were sent.
+  const [refused, setRefused] = useState<{ refusal: AssetRefusal; sent: AssetFields } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync form data when asset changes
@@ -51,7 +42,7 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
         exchange: asset.exchange,
         interest_bearing: asset.interest_bearing,
       });
-      setError(null);
+      setRefused(null);
     }
   }, [asset]);
 
@@ -59,6 +50,7 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
   // class the new kind does not offer gives way to the kind's preselected one.
   const handleKindChange = (kind: AssetKind) => {
     setFormData((prev) => ({ ...prev, kind, class: classForKind(kind, prev.class) }));
+    setRefused(null);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -88,7 +80,7 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
     e.preventDefault();
     if (!asset) return;
 
-    setError(null);
+    setRefused(null);
     setIsSubmitting(true);
     const kindForm = kindFormOf(formData.kind);
     const result = await updateAsset({
@@ -106,11 +98,9 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
 
     setIsSubmitting(false);
 
-    if (result.error) {
-      logger.error("[useEditAssetModal] update failed", {
-        error: result.error,
-      });
-      setError(result.error);
+    if (result.refusal) {
+      logger.error("[useEditAssetModal] update refused", { refusal: result.refusal });
+      setRefused({ refusal: result.refusal, sent: formData });
       return;
     }
 
@@ -119,7 +109,8 @@ export function useEditAssetModal({ asset, onClose }: UseEditAssetModalProps) {
 
   return {
     formData,
-    error,
+    error: refused?.refusal.error ?? null,
+    fieldErrors: refused ? fieldErrorsToShow(refused.refusal.fields, refused.sent, formData) : {},
     isSubmitting,
     handleChange,
     handleKindChange,

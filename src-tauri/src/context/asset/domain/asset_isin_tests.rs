@@ -43,7 +43,7 @@ fn new_accepts_and_normalizes_valid_isin() {
 #[test]
 fn new_rejects_malformed_isin() {
     let err = Asset::new(
-        AssetKind::Custom,
+        AssetKind::Listed,
         "Apple".into(),
         AssetClass::Stocks,
         "USD".into(),
@@ -54,7 +54,12 @@ fn new_rejects_malformed_isin() {
         false,
     )
     .unwrap_err();
-    assert!(matches!(err, AssetError::InvalidIsinFormat));
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidIsinFormat]
+        }
+    );
 }
 
 // AST-023 — ISIN with a bad Luhn check digit also collapses to
@@ -62,7 +67,7 @@ fn new_rejects_malformed_isin() {
 #[test]
 fn new_rejects_isin_with_bad_check_digit() {
     let err = Asset::new(
-        AssetKind::Custom,
+        AssetKind::Listed,
         "Apple".into(),
         AssetClass::Stocks,
         "USD".into(),
@@ -73,7 +78,12 @@ fn new_rejects_isin_with_bad_check_digit() {
         false,
     )
     .unwrap_err();
-    assert!(matches!(err, AssetError::InvalidIsinFormat));
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidIsinFormat]
+        }
+    );
 }
 
 // AST-023 — update_from can set ISIN when previously None and clear it

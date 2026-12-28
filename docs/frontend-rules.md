@@ -368,3 +368,9 @@ its buttons in CI.
 by name in the window's language — case and accents ignored, the numbers in a name read as
 numbers — through `sortedByName` (`src/ui/format/choiceOptions.ts`), unless its spec gives an
 order with a business meaning (F32, ADR-027). An empty or "all" first choice stays first.
+
+**F35** — The button that sends a form is never disabled because the form is incomplete: only
+while the form is being sent. The form is sent as it is, and the core gives every field to
+correct in one answer (F32). Each message shows in red under its field, and goes once what the
+field holds changes; a refusal about no field shows beside the buttons. Forms that follow it:
+the asset's (creation, edit). The others move with #1610, slice by slice, each added here.

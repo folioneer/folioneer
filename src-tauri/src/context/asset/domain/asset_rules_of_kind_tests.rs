@@ -1,6 +1,13 @@
 use super::*;
+use crate::context::asset::domain::exchange;
 
 const ISIN: &str = "US0378331005";
+
+fn refused_for(reason: AssetInvalidReason) -> AssetError {
+    AssetError::AssetInvalid {
+        reasons: vec![reason],
+    }
+}
 
 fn build(
     kind: AssetKind,
@@ -34,7 +41,10 @@ fn ast_031_a_listed_asset_without_an_isin_is_refused() {
         Some("XNAS"),
         "USD",
     );
-    assert!(matches!(refused, Err(AssetError::IsinRequired)));
+    assert_eq!(
+        refused.unwrap_err(),
+        refused_for(AssetInvalidReason::IsinRequired)
+    );
 
     let listed = build(
         AssetKind::Listed,
@@ -55,14 +65,14 @@ fn ast_031_a_crypto_or_custom_asset_with_an_isin_or_an_exchange_is_refused() {
         (AssetKind::Crypto, AssetClass::DigitalAsset),
         (AssetKind::Custom, AssetClass::RealEstate),
     ] {
-        assert!(matches!(
-            build(kind, class.clone(), "REF", Some(ISIN), None, "EUR"),
-            Err(AssetError::IsinNotAllowed { kind: refused }) if refused == kind
-        ));
-        assert!(matches!(
-            build(kind, class.clone(), "REF", None, Some("XPAR"), "EUR"),
-            Err(AssetError::ExchangeNotAllowed { kind: refused }) if refused == kind
-        ));
+        assert_eq!(
+            build(kind, class.clone(), "REF", Some(ISIN), None, "EUR").unwrap_err(),
+            refused_for(AssetInvalidReason::IsinNotAllowed { kind })
+        );
+        assert_eq!(
+            build(kind, class.clone(), "REF", None, Some("XPAR"), "EUR").unwrap_err(),
+            refused_for(AssetInvalidReason::ExchangeNotAllowed { kind })
+        );
         let accepted = build(kind, class, "REF", None, None, "EUR").expect("neither");
         assert_eq!(accepted.kind, kind);
     }
@@ -79,13 +89,9 @@ fn ast_031_a_class_and_a_kind_that_do_not_go_together_are_refused() {
         (AssetKind::Custom, AssetClass::Cash),
     ] {
         let isin = (kind == AssetKind::Listed).then_some(ISIN);
-        assert!(
-            matches!(
-                build(kind, class.clone(), "REF", isin, None, "EUR"),
-                Err(AssetError::ClassNotAllowed { kind: refused, class: of })
-                    if refused == kind && of == class
-            ),
-            "{kind} with {class}"
+        assert_eq!(
+            build(kind, class.clone(), "REF", isin, None, "EUR").unwrap_err(),
+            refused_for(AssetInvalidReason::ClassNotAllowed { kind, class })
         );
     }
     let cash = build(AssetKind::Cash, AssetClass::Cash, "EUR", None, None, "EUR")
@@ -118,16 +124,16 @@ fn ast_031_an_edit_is_held_to_the_rules_of_the_kind_it_gives() {
             interest_bearing: false,
         })
     };
-    assert!(matches!(
-        edit(AssetKind::Custom, Some(ISIN)),
-        Err(AssetError::IsinNotAllowed {
+    assert_eq!(
+        edit(AssetKind::Custom, Some(ISIN)).unwrap_err(),
+        refused_for(AssetInvalidReason::IsinNotAllowed {
             kind: AssetKind::Custom
         })
-    ));
-    assert!(matches!(
-        edit(AssetKind::Listed, None),
-        Err(AssetError::IsinRequired)
-    ));
+    );
+    assert_eq!(
+        edit(AssetKind::Listed, None).unwrap_err(),
+        refused_for(AssetInvalidReason::IsinRequired)
+    );
     let listed = edit(AssetKind::Listed, Some(ISIN)).expect("the kind may change");
     assert_eq!(listed.kind, AssetKind::Listed);
     assert_eq!(listed.id, custom.id);
@@ -350,12 +356,12 @@ fn ast_024_a_crypto_asset_is_refused_the_interest_flag() {
         })
     };
     let refused = |result: StdResult<Asset, AssetError>| {
-        matches!(
-            result,
-            Err(AssetError::InterestNotAllowed {
-                kind: AssetKind::Crypto
-            })
-        )
+        result.is_err_and(|error| {
+            error
+                == refused_for(AssetInvalidReason::InterestNotAllowed {
+                    kind: AssetKind::Crypto,
+                })
+        })
     };
 
     assert!(refused(new(

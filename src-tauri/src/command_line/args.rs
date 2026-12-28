@@ -197,8 +197,8 @@ fn read(args: &[String]) -> Result<Invocation, Reason> {
     if command == "asset add" {
         return Ok(Invocation::Run {
             command: Command::Write(Writing::AddAsset(NamedAsset {
-                name: options.text("--name")?,
-                reference: options.text("--reference")?,
+                name: options.stated("--name")?,
+                reference: options.stated("--reference")?,
                 kind: options.kind()?,
                 class: options.class(options.kind()?)?,
                 currency: options.text("--currency")?,
@@ -326,6 +326,13 @@ impl Options {
             .iter()
             .find(|(seen, _)| seen == name)
             .map(|(_, value)| value.as_str())
+    }
+
+    /// CLI-026 — a text the option must state; whether it may be empty is the core's to judge.
+    fn stated(&self, name: &str) -> Result<String, Reason> {
+        self.get(name)
+            .map(|value| value.trim().to_string())
+            .ok_or_else(|| Reason(format!("{name} is missing")))
     }
 
     fn text(&self, name: &str) -> Result<String, Reason> {

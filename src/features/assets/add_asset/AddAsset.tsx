@@ -33,6 +33,7 @@ export function AddAssetModal({
     formData,
     referenceProposed,
     error,
+    fieldErrors,
     isSubmitting,
     handleChange,
     handleClassChange,
@@ -50,9 +51,6 @@ export function AddAssetModal({
   useEffect(() => {
     logger.info("[AddAssetModal] mounted");
   }, []);
-
-  const isSubmitDisabled =
-    !formData.name.trim() || !formData.reference.trim() || !formData.currency.trim();
 
   // The refusal sits on its own line above the actions: beside "Back to the search" it
   // would leave neither room to be read.
@@ -79,7 +77,7 @@ export function AddAssetModal({
           form="add-asset-form"
           variant="primary"
           loading={isSubmitting}
-          disabled={isSubmitDisabled || isSubmitting}
+          disabled={isSubmitting}
         >
           {t("action.add")}
         </Button>
@@ -96,9 +94,10 @@ export function AddAssetModal({
       actions={actions}
       maxWidth="max-w-xl"
     >
-      <form id="add-asset-form" className="py-2" onSubmit={handleSubmit}>
+      <form id="add-asset-form" className="py-2" noValidate onSubmit={handleSubmit}>
         <AssetForm
           formData={formData}
+          fieldErrors={fieldErrors}
           handleChange={handleChange}
           onKindChange={onKindChange}
           onClassChange={handleClassChange}

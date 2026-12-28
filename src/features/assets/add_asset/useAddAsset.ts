@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import type { AssetClass, AssetKind, AssetLookupResult, Exchange } from "@/bindings";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
-import type { I18nMessage } from "@/ui/format/i18n";
 import { assetGateway } from "../gateway";
 import { classForKind, defaultRiskOf, kindFormOf } from "../shared/creationDefaults";
+import { type AssetFields, type AssetRefusal, fieldErrorsToShow } from "../shared/presenter";
 import { useAssets } from "../useAssets";
 
 interface UseAddAssetProps {
@@ -14,23 +14,12 @@ interface UseAddAssetProps {
   prefill?: AssetLookupResult;
 }
 
-interface AddAssetFields {
-  name: string;
-  reference: string;
-  isin: string;
-  class: AssetClass;
-  currency: string;
-  risk_level: number;
-  exchange: Exchange | null;
-  interest_bearing: boolean;
-}
-
 /** FXR-128 — a new asset's currency is the lookup's, else the reference currency. */
 function emptyFields(
   kind: AssetKind,
   referenceCurrency: string,
   prefill?: AssetLookupResult,
-): AddAssetFields {
+): AssetFields {
   const assetClass = classForKind(kind, prefill?.asset_class);
   return {
     name: prefill?.name ?? "",
@@ -53,11 +42,17 @@ export function useAddAsset({ kind, onSubmitSuccess, prefill }: UseAddAssetProps
   const kindForm = kindFormOf(kind);
 
   const referenceCurrency = useAppStore((s) => s.referenceCurrency);
-  const [fields, setFields] = useState<AddAssetFields>(() =>
+  const [fields, setFields] = useState<AssetFields>(() =>
     emptyFields(kind, referenceCurrency, prefill),
   );
   const [referenceTyped, setReferenceTyped] = useState(!!prefill?.reference);
-  const [error, setError] = useState<I18nMessage | null>(null);
+  // A refusal, with the kind and the fields as they were sent: another kind has other rules.
+  const [lastRefused, setRefused] = useState<{
+    refusal: AssetRefusal;
+    kind: AssetKind;
+    sent: AssetFields;
+  } | null>(null);
+  const refused = lastRefused?.kind === kind ? lastRefused : null;
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // AST-037 — a kind offers its own classes: a class the new kind does not offer gives way
@@ -77,7 +72,6 @@ export function useAddAsset({ kind, onSubmitSuccess, prefill }: UseAddAssetProps
             risk_level: assetClass === prev.class ? prev.risk_level : defaultRiskOf(assetClass),
           };
     });
-    setError(null);
   }, [kind, referenceTyped]);
 
   // AST-038 — until the user types a reference, a custom asset's is proposed from its name
@@ -128,7 +122,7 @@ export function useAddAsset({ kind, onSubmitSuccess, prefill }: UseAddAssetProps
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
+    setRefused(null);
     setIsSubmitting(true);
 
     const result = await addAsset({
@@ -145,14 +139,12 @@ export function useAddAsset({ kind, onSubmitSuccess, prefill }: UseAddAssetProps
 
     setIsSubmitting(false);
 
-    if (result.error) {
-      setError(result.error);
+    if (result.refusal) {
+      setRefused({ refusal: result.refusal, kind, sent: fields });
       return;
     }
 
-    if (onSubmitSuccess && result.data) {
-      onSubmitSuccess(result.data.id);
-    }
+    onSubmitSuccess?.(result.data.id);
 
     setFields(emptyFields(kind, referenceCurrency));
     setReferenceTyped(false);
@@ -161,7 +153,8 @@ export function useAddAsset({ kind, onSubmitSuccess, prefill }: UseAddAssetProps
   return {
     formData: { ...fields, kind },
     referenceProposed: proposesReference && fields.reference !== "",
-    error,
+    error: refused?.refusal.error ?? null,
+    fieldErrors: refused ? fieldErrorsToShow(refused.refusal.fields, refused.sent, fields) : {},
     isSubmitting,
     handleChange,
     handleClassChange,

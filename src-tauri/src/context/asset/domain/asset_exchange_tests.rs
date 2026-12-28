@@ -88,20 +88,24 @@ fn new_accepts_canonical_exchange() {
 #[test]
 fn new_rejects_non_curated_exchange() {
     let err = Asset::new(
-        AssetKind::Custom,
+        AssetKind::Listed,
         "Some Asset".to_string(),
         AssetClass::Stocks,
         "USD".to_string(),
         3,
         "REF".to_string(),
-        None,
+        Some("US0378331005".to_string()),
         Some(bogus_exchange()),
         false,
     )
     .unwrap_err();
-    assert!(
-        matches!(&err, AssetError::InvalidExchange { exchange_code } if exchange_code == "BOGUS"),
-        "expected InvalidExchange {{ code: \"BOGUS\" }}, got: {err:?}"
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidExchange {
+                exchange_code: "BOGUS".to_string()
+            }]
+        }
     );
 }
 
@@ -178,19 +182,23 @@ fn update_from_rejects_non_curated_exchange() {
     let asset = equity_with_exchange("a1", None);
     let err = asset
         .update_from(AssetEdit {
-            kind: AssetKind::Custom,
+            kind: AssetKind::Listed,
             name: "Some Asset".to_string(),
             class: AssetClass::Stocks,
             currency: "USD".to_string(),
             risk_level: 3,
             reference: "REF".to_string(),
-            isin: None,
+            isin: Some("US0378331005".to_string()),
             exchange: Some(bogus_exchange()),
             interest_bearing: false,
         })
         .unwrap_err();
-    assert!(
-        matches!(&err, AssetError::InvalidExchange { exchange_code } if exchange_code == "BOGUS"),
-        "expected InvalidExchange {{ code: \"BOGUS\" }}, got: {err:?}"
+    assert_eq!(
+        err,
+        AssetError::AssetInvalid {
+            reasons: vec![AssetInvalidReason::InvalidExchange {
+                exchange_code: "BOGUS".to_string()
+            }]
+        }
     );
 }

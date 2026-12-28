@@ -1,15 +1,15 @@
-use super::asset_kind::{AssetClass, AssetKind, RISK_LEVELS};
-use super::exchange::{self, Exchange};
-use super::isin::validate_isin;
+use super::asset_kind::{AssetClass, AssetKind};
+use super::asset_validation::{
+    class_problem, exchange_problem, isin_problem, AssetEdit, AssetInvalidReason,
+};
+use super::exchange::Exchange;
 use crate::context::asset::error::AssetError;
 use crate::shared::infrastructure::uow::UnitOfWork;
 use anyhow::Result;
 use async_trait::async_trait;
-use iso_currency::Currency;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::result::Result as StdResult;
-use std::str::FromStr;
 use uuid::Uuid;
 
 /// Another asset that is a listing of the same instrument (AST-039).
@@ -102,30 +102,6 @@ pub struct Asset {
     pub interest_bearing: bool,
 }
 
-/// What an edit gives an asset: every field an edit sets, the ones left as they were
-/// included.
-#[derive(Debug, Clone)]
-pub struct AssetEdit {
-    /// Its kind.
-    pub kind: AssetKind,
-    /// Its name.
-    pub name: String,
-    /// Its class.
-    pub class: AssetClass,
-    /// The currency it is priced in.
-    pub currency: String,
-    /// Its risk level.
-    pub risk_level: u8,
-    /// Its reference, as typed.
-    pub reference: String,
-    /// Its ISIN, as typed.
-    pub isin: Option<String>,
-    /// The exchange it is listed on.
-    pub exchange: Option<Exchange>,
-    /// Whether it earns interest.
-    pub interest_bearing: bool,
-}
-
 impl Asset {
     /// Creates a new Asset.
     #[allow(clippy::too_many_arguments)]
@@ -140,15 +116,9 @@ impl Asset {
         exchange: Option<Exchange>,
         interest_bearing: bool,
     ) -> StdResult<Self, AssetError> {
-        Self::validate(&name, risk_level, &currency, &reference, exchange.as_ref())?;
-
-        let reference = reference.trim().to_uppercase();
-        let isin = normalize_optional_isin(isin)?;
-        Self::ensure_kind_allows(kind, &class, isin.as_deref(), exchange.as_ref())?;
-        Self::ensure_interest_allowed(kind, interest_bearing)?;
-
-        Ok(Self {
-            id: Uuid::new_v4().to_string(),
+        let id = Uuid::new_v4().to_string();
+        Self::with_id(
+            id,
             kind,
             name,
             class,
@@ -156,11 +126,11 @@ impl Asset {
             risk_level,
             reference,
             isin,
-            is_archived: false,
+            false,
             exchange,
-            price_refresh_blocked: false,
+            false,
             interest_bearing,
-        })
+        )
     }
 
     /// Reconstructs an Asset with a known ID (used for updates).
@@ -179,15 +149,40 @@ impl Asset {
         price_refresh_blocked: bool,
         interest_bearing: bool,
     ) -> StdResult<Self, AssetError> {
-        Self::validate(&name, risk_level, &currency, &reference, exchange.as_ref())?;
+        let given = AssetEdit {
+            kind,
+            name,
+            class,
+            currency,
+            risk_level,
+            reference,
+            isin,
+            exchange,
+            interest_bearing,
+        };
+        Self::of(asset_id, given, is_archived, price_refresh_blocked)
+    }
 
-        let reference = reference.trim().to_uppercase();
-        let isin = normalize_optional_isin(isin)?;
-        Self::ensure_kind_allows(kind, &class, isin.as_deref(), exchange.as_ref())?;
-        Self::ensure_interest_allowed(kind, interest_bearing)?;
-
+    /// The asset `given` describes, once every field of it is right (AST-043).
+    fn of(
+        id: String,
+        given: AssetEdit,
+        is_archived: bool,
+        price_refresh_blocked: bool,
+    ) -> StdResult<Self, AssetError> {
+        let AssetEdit {
+            kind,
+            name,
+            class,
+            currency,
+            risk_level,
+            reference,
+            isin,
+            exchange,
+            interest_bearing,
+        } = given.checked()?;
         Ok(Self {
-            id: asset_id,
+            id,
             kind,
             name,
             class,
@@ -202,65 +197,17 @@ impl Asset {
         })
     }
 
-    /// AST-031 — what each kind requires and forbids: a listed asset has an ISIN; a crypto
-    /// or a custom one has neither ISIN nor exchange; the Cash class and the cash kind go
-    /// together, as do the digital-asset class and the crypto kind. Cash is the
-    /// application's and carries nothing else to check.
-    fn ensure_kind_allows(
-        kind: AssetKind,
-        class: &AssetClass,
-        isin: Option<&str>,
-        exchange: Option<&Exchange>,
-    ) -> StdResult<(), AssetError> {
-        let kind_of_class = AssetKind::of(class, None);
-        let class_decides = kind_of_class != AssetKind::Custom;
-        let kind_decides = matches!(kind, AssetKind::Cash | AssetKind::Crypto);
-        if (class_decides || kind_decides) && kind_of_class != kind {
-            return Err(AssetError::ClassNotAllowed {
-                kind,
-                class: class.clone(),
-            });
-        }
-        match kind {
-            AssetKind::Cash => Ok(()),
-            AssetKind::Listed if isin.is_none() => Err(AssetError::IsinRequired),
-            AssetKind::Listed => Ok(()),
-            AssetKind::Crypto | AssetKind::Custom if isin.is_some() => {
-                Err(AssetError::IsinNotAllowed { kind })
-            }
-            AssetKind::Crypto | AssetKind::Custom if exchange.is_some() => {
-                Err(AssetError::ExchangeNotAllowed { kind })
-            }
-            AssetKind::Crypto | AssetKind::Custom => Ok(()),
-        }
-    }
-
-    /// AST-024 — a crypto asset is never marked as bearing interest. One that was before this
-    /// rule keeps its mark until it is edited, and is not an asset to settle (AST-035).
-    fn ensure_interest_allowed(
-        kind: AssetKind,
-        interest_bearing: bool,
-    ) -> StdResult<(), AssetError> {
-        if interest_bearing && !kind.may_bear_interest() {
-            return Err(AssetError::InterestNotAllowed { kind });
-        }
-        Ok(())
-    }
-
     /// AST-031 — the rule of its kind this asset breaks, if any: one that existed before
     /// kinds may break one, and is left as it is for the user to settle (AST-035).
     pub fn kind_problem(&self) -> Option<KindProblem> {
-        match Self::ensure_kind_allows(
-            self.kind,
-            &self.class,
-            self.isin.as_deref(),
-            self.exchange.as_ref(),
-        ) {
-            Err(AssetError::ClassNotAllowed { .. }) => Some(KindProblem::ClassNotAllowed),
-            Err(AssetError::IsinRequired) => Some(KindProblem::IsinRequired),
-            Err(AssetError::IsinNotAllowed { .. }) => Some(KindProblem::IsinNotAllowed),
-            Err(AssetError::ExchangeNotAllowed { .. }) => Some(KindProblem::ExchangeNotAllowed),
-            _ => None,
+        if class_problem(self.kind, &self.class).is_some() {
+            return Some(KindProblem::ClassNotAllowed);
+        }
+        match isin_problem(self.kind, self.isin.is_some()) {
+            Some(AssetInvalidReason::IsinRequired) => Some(KindProblem::IsinRequired),
+            Some(_) => Some(KindProblem::IsinNotAllowed),
+            None => exchange_problem(self.kind, self.exchange.is_some())
+                .map(|_| KindProblem::ExchangeNotAllowed),
         }
     }
 
@@ -295,39 +242,6 @@ impl Asset {
             }
             AssetKind::Cash => false,
         }
-    }
-
-    fn validate(
-        name: &str,
-        risk_level: u8,
-        currency: &str,
-        reference: &str,
-        exchange: Option<&Exchange>,
-    ) -> StdResult<(), AssetError> {
-        if name.trim().is_empty() {
-            return Err(AssetError::NameEmpty);
-        }
-        if reference.trim().is_empty() {
-            return Err(AssetError::ReferenceEmpty);
-        }
-        if !RISK_LEVELS.contains(&risk_level) {
-            return Err(AssetError::InvalidRiskLevel {
-                received: risk_level,
-            });
-        }
-        if Currency::from_str(currency).is_err() {
-            return Err(AssetError::InvalidCurrency {
-                currency: currency.to_string(),
-            });
-        }
-        if let Some(exchange) = exchange {
-            if exchange::lookup(&exchange.code).is_none() {
-                return Err(AssetError::InvalidExchange {
-                    exchange_code: exchange.code.clone(),
-                });
-            }
-        }
-        Ok(())
     }
 
     /// Restores an Asset from storage (no validation — already validated at write time).
@@ -407,41 +321,12 @@ impl Asset {
     /// validates the proposed input. Returns the updated `Asset`
     /// for the caller to persist.
     pub fn update_from(self, edit: AssetEdit) -> Result<Self, AssetError> {
-        let AssetEdit {
-            kind,
-            name,
-            class,
-            currency,
-            risk_level,
-            reference,
-            isin,
-            exchange,
-            interest_bearing,
-        } = edit;
         self.ensure_user_managed()?;
         self.ensure_not_archived()?;
-        if kind == AssetKind::Cash || class == AssetClass::Cash {
+        if edit.kind == AssetKind::Cash || edit.class == AssetClass::Cash {
             return Err(AssetError::CashAssetNotEditable);
         }
-        Self::validate(&name, risk_level, &currency, &reference, exchange.as_ref())?;
-        let reference = reference.trim().to_uppercase();
-        let isin = normalize_optional_isin(isin)?;
-        Self::ensure_kind_allows(kind, &class, isin.as_deref(), exchange.as_ref())?;
-        Self::ensure_interest_allowed(kind, interest_bearing)?;
-        Ok(Self {
-            id: self.id,
-            kind,
-            name,
-            class,
-            currency,
-            risk_level,
-            reference,
-            isin,
-            is_archived: self.is_archived,
-            exchange,
-            price_refresh_blocked: self.price_refresh_blocked,
-            interest_bearing,
-        })
+        Self::of(self.id, edit, self.is_archived, self.price_refresh_blocked)
     }
 
     /// Aggregate root method: archives this asset (R6 — reversible).
@@ -484,26 +369,6 @@ impl Asset {
             price_refresh_blocked: false,
             ..self
         })
-    }
-}
-
-/// Runs `validate_isin` on `Some(raw)` and returns the normalized form, or
-/// passes `None` through. The sub-variants of `IsinFormatError` collapse to
-/// the single domain code `InvalidIsinFormat` (per `isin.rs` doc — the wire
-/// does not need sub-variant granularity); the sub-variant is preserved
-/// server-side via `tracing::debug!` for diagnostics.
-fn normalize_optional_isin(isin: Option<String>) -> StdResult<Option<String>, AssetError> {
-    match isin {
-        Some(raw) => validate_isin(&raw).map(Some).map_err(|err| {
-            tracing::debug!(
-                target: crate::core::logger::BACKEND,
-                raw = %raw,
-                err = ?err,
-                "ISIN validation failed; collapsing to InvalidIsinFormat",
-            );
-            AssetError::InvalidIsinFormat
-        }),
-        None => Ok(None),
     }
 }
 

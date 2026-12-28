@@ -3,9 +3,12 @@ import type {
   Asset,
   AssetClass,
   AssetError,
+  AssetInvalidReason,
   AssetKind,
   DeleteAssetError,
+  Exchange,
   OtherListing,
+  UpdateAssetError,
 } from "@/bindings";
 import type { I18nMessage } from "@/ui/format/i18n";
 
@@ -34,20 +37,6 @@ export function assetMutationErrorToI18n(
         },
       };
     }
-    case "IsinRequired":
-    case "IsinNotAllowed":
-    case "ExchangeNotAllowed":
-    case "InterestNotAllowed":
-    case "ClassNotAllowed":
-      return { key: `error.${err.code}` };
-    case "InvalidExchange":
-      return { key: "error.InvalidExchange", vars: { exchange_code: err.exchange_code } };
-    case "InvalidCurrency":
-      return { key: "error.InvalidCurrency", vars: { currency: err.currency } };
-    case "NameEmpty":
-    case "ReferenceEmpty":
-    case "InvalidIsinFormat":
-    case "InvalidRiskLevel":
     case "Archived":
     case "CashAssetNotEditable":
     case "AssetNotFound":
@@ -60,6 +49,103 @@ export function assetMutationErrorToI18n(
     default:
       return { key: "error.Unknown" };
   }
+}
+
+/** What the asset form holds, field by field. */
+export interface AssetFields {
+  name: string;
+  reference: string;
+  isin: string;
+  class: AssetClass;
+  currency: string;
+  risk_level: number;
+  exchange: Exchange | null;
+  /** AST-024 — whether the asset is an eligible Interest-credit target. */
+  interest_bearing: boolean;
+}
+
+export type AssetFieldErrors = Partial<Record<keyof AssetFields, I18nMessage>>;
+
+/** A refused creation or edit: what each field to correct says, and what is about no field. */
+export interface AssetRefusal {
+  fields: AssetFieldErrors;
+  error: I18nMessage | null;
+}
+
+/** The field a reason is about — exhaustive, so a new reason is caught at compile time. */
+function fieldOf(reason: AssetInvalidReason): keyof AssetFields {
+  switch (reason.code) {
+    case "NameEmpty":
+      return "name";
+    case "ReferenceEmpty":
+      return "reference";
+    case "ClassNotAllowed":
+      return "class";
+    case "InvalidCurrency":
+      return "currency";
+    case "InvalidRiskLevel":
+      return "risk_level";
+    case "IsinRequired":
+    case "IsinNotAllowed":
+    case "InvalidIsinFormat":
+      return "isin";
+    case "ExchangeNotAllowed":
+    case "InvalidExchange":
+      return "exchange";
+    case "InterestNotAllowed":
+      return "interest_bearing";
+  }
+}
+
+function reasonToI18n(reason: AssetInvalidReason, kind: AssetKind): I18nMessage {
+  switch (reason.code) {
+    case "ReferenceEmpty":
+      return { key: `asset.field_error.ReferenceEmpty.${kind}` };
+    case "InvalidCurrency":
+      return { key: "asset.field_error.InvalidCurrency", vars: { currency: reason.currency } };
+    case "InvalidExchange":
+      return {
+        key: "asset.field_error.InvalidExchange",
+        vars: { exchange_code: reason.exchange_code },
+      };
+    default:
+      return { key: `asset.field_error.${reason.code}` };
+  }
+}
+
+/**
+ * AST-014, AST-043 — a refused creation or edit in the asset form's words: a message for each
+ * field to correct, the currency an asset that has a transaction keeps (AST-042) included, and
+ * any other refusal beside the actions.
+ */
+export function assetRefusalToI18n(
+  err: AssetError | UpdateAssetError,
+  kind: AssetKind,
+  assets: readonly Asset[] = [],
+): AssetRefusal {
+  if (err.code === "AssetInvalid") {
+    const fields: AssetFieldErrors = {};
+    for (const reason of err.reasons) fields[fieldOf(reason)] = reasonToI18n(reason, kind);
+    return { fields, error: null };
+  }
+  if (err.code === "CurrencyNotEditable") {
+    return { fields: { currency: { key: "asset.edit_error_currency_kept" } }, error: null };
+  }
+  return { fields: {}, error: assetMutationErrorToI18n(err, assets) };
+}
+
+/** AST-014 — the messages still to show: a field's goes once what it holds is not what was sent. */
+export function fieldErrorsToShow(
+  errors: AssetFieldErrors,
+  sent: AssetFields,
+  held: AssetFields,
+): AssetFieldErrors {
+  return Object.fromEntries(
+    Object.entries(errors).filter(([field]) => {
+      const name = field as keyof AssetFields;
+      return sent[name] === held[name];
+    }),
+  );
 }
 
 /** Returns Tailwind classes for the risk badge — R11 (5 distinct colours). */

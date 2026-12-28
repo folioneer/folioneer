@@ -31,7 +31,7 @@ use super::bridge::{self, Channel, Connector, NOT_ALLOWED, NOT_OPEN};
 use super::channel;
 use super::gate::{AgentGate, GateError};
 use super::sessions::AgentConnections;
-use super::tools::AgentTools;
+use super::tools::{AgentTools, Refusal};
 
 const M: i64 = 1_000_000;
 
@@ -2944,6 +2944,63 @@ async fn agt_063_a_session_records_a_split_and_free_shares() {
     assert_eq!(past_the_limit.code, "SessionLimitReached");
 }
 
+/// The code of a refusal; for one about an asset's fields, the only field it names (AST-043).
+fn code_or_field(refused: &Refusal) -> &str {
+    if refused.code != "AssetInvalid" {
+        return &refused.code;
+    }
+    let (_, named) = refused.message.rsplit_once('(').expect("a field's code");
+    assert_eq!(
+        refused.message.matches('(').count(),
+        1,
+        "{}",
+        refused.message
+    );
+    named.trim_end_matches(')')
+}
+
+// AST-S10, AGT-064 — an agent that leaves out the ISIN and gives a currency that does not
+// exist learns both in one answer, and nothing is added.
+#[tokio::test]
+async fn ast_s10_an_agent_learns_every_field_to_correct_in_one_answer() {
+    let data_dir = tempfile::tempdir().expect("tempdir");
+    let bench = workbench(data_dir.path()).await;
+    let granted = session(&bench.connections).await;
+    let before = bench
+        .tools
+        .call(&granted, "list_assets", &json!({}))
+        .await
+        .expect("listed");
+
+    let refused = bench
+        .tools
+        .call(
+            &granted,
+            "add_asset",
+            &json!({ "name": "Ardent", "reference": "ARD", "currency": "EURO", "kind": "listed" }),
+        )
+        .await
+        .expect_err("two fields to correct");
+
+    let after = bench
+        .tools
+        .call(&granted, "list_assets", &json!({}))
+        .await
+        .expect("listed");
+    assert_eq!(refused.code, "AssetInvalid");
+    assert!(
+        refused.message.contains("(InvalidCurrency)"),
+        "{}",
+        refused.message
+    );
+    assert!(
+        refused.message.contains("(IsinRequired)"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(after, before);
+}
+
 // AGT-064 — a session adds the assets a statement names, of each kind, through the rules
 // of the window's form: the same asset is refused twice, each added asset takes a place
 // of the session's limit, and the window is told how many and the last.
@@ -3042,14 +3099,10 @@ async fn agt_064_a_session_adds_an_asset_of_each_kind() {
             "InvalidArguments",
         ),
     ] {
-        assert_eq!(
-            call("add_asset", arguments.clone())
-                .await
-                .expect_err("refused")
-                .code,
-            code,
-            "{arguments}"
-        );
+        let refused = call("add_asset", arguments.clone())
+            .await
+            .expect_err("refused");
+        assert_eq!(code_or_field(&refused), code, "{arguments}");
     }
 
     // The portfolio has them, the window is told how many and the last, and an asset is
@@ -3239,8 +3292,7 @@ async fn agt_068_an_account_and_an_asset_carry_their_fees_and_their_interest_fro
         let refused = call("add_asset", crypto)
             .await
             .expect_err("a crypto asset bears no interest");
-        assert_eq!(refused.code, "InterestNotAllowed");
-        assert!(refused.message.contains("leave interest_bearing out"));
+        assert_eq!(code_or_field(&refused), "InterestNotAllowed");
     }
 }
 
@@ -5909,14 +5961,10 @@ async fn agt_064_the_edges_of_an_addition() {
             "ClassNotAllowed",
         ),
     ] {
-        assert_eq!(
-            call("add_asset", arguments.clone())
-                .await
-                .expect_err("refused")
-                .code,
-            code,
-            "{arguments}"
-        );
+        let refused = call("add_asset", arguments.clone())
+            .await
+            .expect_err("refused");
+        assert_eq!(code_or_field(&refused), code, "{arguments}");
     }
 
     // The exchange is read with case ignored; another asset sharing the reference is said.

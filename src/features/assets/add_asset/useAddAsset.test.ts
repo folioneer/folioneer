@@ -150,7 +150,7 @@ describe("useAddAsset", () => {
 
   // AST-031 — the kind is sent, with only the fields that kind has.
   it("sends a listed asset with its ISIN trimmed and its exchange", async () => {
-    mockAddAsset.mockResolvedValue({ data: { id: "new" }, error: null });
+    mockAddAsset.mockResolvedValue({ data: { id: "new" }, refusal: null });
     const { result } = renderHook(() => useAddAsset({ kind: "Listed", prefill: lookupResult }));
     type(result, "isin", "  US0378331005  ");
 
@@ -173,7 +173,7 @@ describe("useAddAsset", () => {
 
   // The currency field shows capitals whatever is typed: the form sends what it shows.
   it("sends the currency in the capitals the field shows", async () => {
-    mockAddAsset.mockResolvedValue({ data: { id: "new" }, error: null });
+    mockAddAsset.mockResolvedValue({ data: { id: "new" }, refusal: null });
     const { result } = renderHook(() => useAddAsset({ kind: "Listed", prefill: lookupResult }));
     type(result, "currency", " eur ");
 
@@ -185,7 +185,7 @@ describe("useAddAsset", () => {
   });
 
   it("sends an empty ISIN as none", async () => {
-    mockAddAsset.mockResolvedValue({ data: { id: "new" }, error: null });
+    mockAddAsset.mockResolvedValue({ data: { id: "new" }, refusal: null });
     const { result } = renderHook(() => useAddAsset({ kind: "Listed" }));
     type(result, "isin", "   ");
 
@@ -197,7 +197,7 @@ describe("useAddAsset", () => {
   });
 
   it("sends neither ISIN nor exchange for a kind that has none", async () => {
-    mockAddAsset.mockResolvedValue({ data: { id: "new" }, error: null });
+    mockAddAsset.mockResolvedValue({ data: { id: "new" }, refusal: null });
     const { result, rerender } = renderHook(
       ({ kind }) => useAddAsset({ kind, prefill: lookupResult }),
       { initialProps: { kind: "Listed" as AssetKind } },
@@ -223,7 +223,7 @@ describe("useAddAsset", () => {
   });
 
   it("never marks a crypto asset as bearing interest", async () => {
-    mockAddAsset.mockResolvedValue({ data: { id: "new" }, error: null });
+    mockAddAsset.mockResolvedValue({ data: { id: "new" }, refusal: null });
     const { result, rerender } = renderHook(({ kind }) => useAddAsset({ kind }), {
       initialProps: { kind: "Custom" as AssetKind },
     });
@@ -259,7 +259,7 @@ describe("useAddAsset", () => {
   // R14 — the dialog stays open on a refusal and shows it.
   it("does not call onSubmitSuccess and exposes the refusal", async () => {
     const refusal = { key: "error.AssetAlreadyExists", vars: { existing_name: "ASML" } };
-    mockAddAsset.mockResolvedValue({ data: null, error: refusal });
+    mockAddAsset.mockResolvedValue({ data: null, refusal: { fields: {}, error: refusal } });
     const onSubmitSuccess = vi.fn();
     const { result, rerender } = renderHook(({ kind }) => useAddAsset({ kind, onSubmitSuccess }), {
       initialProps: { kind: "Listed" as AssetKind },
@@ -275,9 +275,29 @@ describe("useAddAsset", () => {
     expect(result.current.error).toBeNull();
   });
 
+  it("ast_014 drops the message of a field once it is typed in or proposed", async () => {
+    const name = { key: "asset.field_error.NameEmpty" };
+    const reference = { key: "asset.field_error.ReferenceEmpty.Custom" };
+    mockAddAsset.mockResolvedValue({
+      data: null,
+      refusal: { fields: { name, reference }, error: null },
+    });
+    const { result } = renderHook(() => useAddAsset({ kind: "Custom" }));
+    await act(async () => {
+      await result.current.handleSubmit(fakeSubmit);
+    });
+    expect(result.current.fieldErrors).toEqual({ name, reference });
+
+    type(result, "name", "Gold");
+
+    expect(result.current.fieldErrors.name).toBeUndefined();
+    await waitFor(() => expect(result.current.formData.reference).toBe("GOLD"));
+    expect(result.current.fieldErrors).toEqual({});
+  });
+
   // R14 — success hands the new asset over and empties the form.
   it("calls onSubmitSuccess and empties the form on success", async () => {
-    mockAddAsset.mockResolvedValue({ data: { id: "new" }, error: null });
+    mockAddAsset.mockResolvedValue({ data: { id: "new" }, refusal: null });
     const onSubmitSuccess = vi.fn();
     const { result } = renderHook(() =>
       useAddAsset({ kind: "Listed", prefill: lookupResult, onSubmitSuccess }),

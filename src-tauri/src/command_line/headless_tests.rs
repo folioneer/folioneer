@@ -950,7 +950,15 @@ async fn cli_026_each_kind_is_added_and_named_by_isin_or_reference_at_exchange()
     ] {
         let refused = run_line(&dir, &add(options)).await;
         assert_eq!(refused.exit_code, REFUSED, "{options}");
-        assert_eq!(json(refused)["code"], expected, "{options}");
+        let refused = json(refused);
+        let field = format!("({expected})");
+        assert!(
+            refused["code"] == expected
+                || refused["message"]
+                    .as_str()
+                    .is_some_and(|told| told.contains(&field)),
+            "{options}: {refused}"
+        );
     }
 
     let open = |asset: &str| {
@@ -1030,11 +1038,12 @@ async fn cli_041_a_shared_reference_is_recorded_with_a_warning() {
 #[tokio::test]
 async fn cli_026_refuses_what_the_core_refuses() {
     let dir = portfolio().await;
-    let code = |printed: Printed| -> String {
+    let message = |printed: Printed| -> String {
         assert_eq!(printed.exit_code, REFUSED);
         let value: serde_json::Value =
             serde_json::from_str(printed.stdout.as_deref().expect("json")).expect("json");
-        value["code"].as_str().expect("code").to_string()
+        assert_eq!(value["code"], "AssetInvalid");
+        value["message"].as_str().expect("message").to_string()
     };
     let add = |options: &str| format!("asset add {options} --json");
 
@@ -1048,7 +1057,7 @@ async fn cli_026_refuses_what_the_core_refuses() {
             "InvalidIsinFormat",
         ),
         (
-            "--name New --reference NEW --class ETF --currency EUR --exchange XXXX",
+            "--name New --reference NEW --class ETF --currency EUR --isin US0378331005 --exchange XXXX",
             "InvalidExchange",
         ),
         (
@@ -1056,11 +1065,19 @@ async fn cli_026_refuses_what_the_core_refuses() {
             "InvalidRiskLevel",
         ),
     ] {
-        assert_eq!(
-            code(run_line(&dir, &add(options)).await),
-            expected,
-            "{options}"
-        );
+        let told = message(run_line(&dir, &add(options)).await);
+        assert!(told.contains(&format!("({expected})")), "{options}: {told}");
+    }
+    // AST-043 — every field to correct, in one answer.
+    let both = message(
+        run_line(
+            &dir,
+            &add("--name New --reference NEW --kind listed --currency EURO --risk 9"),
+        )
+        .await,
+    );
+    for expected in ["InvalidCurrency", "InvalidRiskLevel", "IsinRequired"] {
+        assert!(both.contains(&format!("({expected})")), "{both}");
     }
 
     let listed = run_line(&dir, "asset list").await;

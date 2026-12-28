@@ -35,6 +35,7 @@ export function EditAssetModal({ isOpen, onClose, asset, focusField }: EditAsset
   const {
     formData,
     error,
+    fieldErrors,
     isSubmitting,
     handleChange,
     handleKindChange,
@@ -42,9 +43,6 @@ export function EditAssetModal({ isOpen, onClose, asset, focusField }: EditAsset
     handleExchangeChange,
     handleSubmit,
   } = useEditAssetModal({ asset, onClose });
-
-  const isSubmitDisabled =
-    !formData.name.trim() || !formData.reference.trim() || !formData.currency.trim();
 
   const actions = (
     <>
@@ -58,7 +56,7 @@ export function EditAssetModal({ isOpen, onClose, asset, focusField }: EditAsset
         form="edit-asset-form"
         variant="primary"
         loading={isSubmitting}
-        disabled={isSubmitDisabled || isSubmitting}
+        disabled={isSubmitting}
       >
         {t("action.save")}
       </Button>
@@ -74,9 +72,10 @@ export function EditAssetModal({ isOpen, onClose, asset, focusField }: EditAsset
       actions={actions}
       maxWidth="max-w-xl"
     >
-      <form id="edit-asset-form" className="py-2" onSubmit={handleSubmit}>
+      <form id="edit-asset-form" className="py-2" noValidate onSubmit={handleSubmit}>
         <AssetForm
           formData={formData}
+          fieldErrors={fieldErrors}
           handleChange={handleChange}
           onKindChange={handleKindChange}
           onClassChange={handleClassChange}
