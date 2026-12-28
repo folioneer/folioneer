@@ -27,9 +27,17 @@ Finished: no — the connection was refused
 
 - blocking — accounts: the button does nothing (first/002.png)
 
+## Leads on ergonomics
+
+- accounts: the filter was never used
+
 ## Not covered
 
 - The update of the application.
+
+## Cost
+
+2 runs, 6 minutes, 90,000 tokens.
 """
 TITLES = ["A first portfolio", "An AI agent"]
 
@@ -88,6 +96,21 @@ class TheMouse(unittest.TestCase):
             usage_review.point(run, ["2"])
 
 
+class TheFilePicked(unittest.TestCase):
+    """No tool drives the system's file dialog: the tester's file is put where it answers."""
+
+    def test_the_file_is_the_one_the_dialog_gives(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run = usage_review.Run(Path(folder))
+            run.state = {"runtime": folder}
+            given = Path(usage_review.isolated_environment(Path(folder), "fr")["FOLIONEER_E2E_PICKED_FILE"])
+            with self.assertRaisesRegex(usage_review.Refused, "no such file"):
+                usage_review.pick(run, Path(folder) / "absent.csv")
+            (Path(folder) / "mine.csv").write_text("a;b", encoding="utf-8")
+            usage_review.pick(run, Path(folder) / "mine.csv")
+            self.assertEqual(given.read_text(encoding="utf-8"), "a;b")
+
+
 class TheReport(unittest.TestCase):
     """A review that is not whole never reads as "nothing found"."""
 
@@ -106,6 +129,8 @@ class TheReport(unittest.TestCase):
             "journey without its": ("Finished: yes", "It went well"),
             "journey not finished, with no reason": (" — the connection was refused", ""),
             "section missing or empty: Not covered": ("- The update of the application.", ""),
+            "section missing or empty: Cost": ("2 runs, 6 minutes, 90,000 tokens.", ""),
+            "more than five leads": ("- accounts: the filter", "- a\n" * 5 + "- accounts: the filter"),
             "finding without a picture": (" (first/002.png)", ""),
             "no such picture: first/003.png": ("002.png", "003.png"),
         }
@@ -115,9 +140,42 @@ class TheReport(unittest.TestCase):
                 self.assertEqual(len(found), 1, found)
                 self.assertIn(problem, found[0])
 
-    def test_the_journeys_are_read_from_their_document(self):
-        titles = usage_review.journeys(usage_review.JOURNEYS.read_text(encoding="utf-8"))
-        self.assertIn("A first portfolio, in German", titles)
+    def test_the_lists_are_read_from_their_documents(self):
+        for document, one in ((usage_review.JOURNEYS, "A first portfolio, in German"),
+                              (usage_review.SCREENS, "account-import-preview")):
+            self.assertIn(one, usage_review.titles(document.read_text(encoding="utf-8")))
+
+
+class TheTour(unittest.TestCase):
+    """Each screen and each agent's tool has its line, or the review is not whole."""
+
+    WANTED = ["split-form", "record_deposit"]
+    TOUR = "- split-form: done\n- record_deposit: not tried — no account was left\n"
+
+    def test_a_tour_with_every_line_has_no_problem(self):
+        self.assertEqual(usage_review.tour_problems(self.TOUR, self.WANTED), [])
+
+    def test_a_screen_or_a_tool_left_out_is_named(self):
+        for left_out in self.WANTED:
+            with self.subTest(left_out):
+                rest = "".join(l for l in self.TOUR.splitlines(True) if left_out not in l)
+                self.assertEqual(
+                    usage_review.tour_problems(rest, self.WANTED), [f"not in the tour: {left_out}"]
+                )
+
+    def test_a_line_that_gives_no_reason_is_named(self):
+        for vague in ("not tried", "problem", "seen"):
+            with self.subTest(vague):
+                found = usage_review.tour_problems(f"- split-form: {vague}\n", ["split-form"])
+                self.assertEqual(len(found), 1, found)
+
+    def test_the_tools_are_those_the_application_offered(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(usage_review.Refused, "agent's tools"):
+                usage_review.whole_tour(Path(folder))
+            (Path(folder) / "agent").mkdir()
+            (Path(folder) / "agent" / usage_review.TOOLS).write_text('["record_deposit"]', encoding="utf-8")
+            self.assertEqual(usage_review.whole_tour(Path(folder))[-1], "record_deposit")
 
 
 if __name__ == "__main__":
