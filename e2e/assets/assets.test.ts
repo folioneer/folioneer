@@ -70,7 +70,7 @@ describe("assets", () => {
     await navigateToAssets();
 
     // Use XPath for reliable text matching — WebdriverIO `*=` selector is flaky in WebKit.
-    const assetCell = await $(`//td[normalize-space(text())="${ASSET_NAME}"]`);
+    const assetCell = await $(`//td[.//text()[normalize-space()="${ASSET_NAME}"]]`);
     await assetCell.waitForExist({ timeout: 10000 });
     await captureScreen("assets-list");
     assert.ok(
@@ -131,7 +131,7 @@ describe("assets", () => {
     await showArchivedCheckbox.click();
 
     // Use XPath for reliable text matching — WebdriverIO `*=` selector is flaky in WebKit.
-    const assetCell = await $(`//td[normalize-space(text())="${ASSET_NAME}"]`);
+    const assetCell = await $(`//td[.//text()[normalize-space()="${ASSET_NAME}"]]`);
     await assetCell.waitForExist({ timeout: 10000 });
 
     const unarchiveBtn = await $(`#action-unarchive-asset-${assetId}`);
@@ -154,7 +154,7 @@ describe("assets", () => {
     );
     await showArchivedCheckboxAfter.waitForExist({ timeout: 5000 });
     await showArchivedCheckboxAfter.click();
-    const activeAssetCell = await $(`//td[normalize-space(text())="${ASSET_NAME}"]`);
+    const activeAssetCell = await $(`//td[.//text()[normalize-space()="${ASSET_NAME}"]]`);
     await activeAssetCell.waitForExist({ timeout: 8000 });
     assert.ok(
       await activeAssetCell.isExisting(),

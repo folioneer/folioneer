@@ -87,7 +87,7 @@ describe("asset_exchange", () => {
 
     // Open the Edit form for the newly created asset to verify exchange persisted.
     const editBtn = await $(
-      `//tr[.//td[normalize-space(text())="${ASSET_NAME}"]]//button[starts-with(@id, "action-edit-asset-")]`,
+      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
     );
     await editBtn.waitForExist({ timeout: 10000 });
     await editBtn.click();
@@ -143,7 +143,7 @@ describe("asset_exchange", () => {
 
     // Open Edit for the seeded asset.
     const editBtn = await $(
-      `//tr[.//td[normalize-space(text())="${ASSET_NAME}"]]//button[starts-with(@id, "action-edit-asset-")]`,
+      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
     );
     await editBtn.waitForExist({ timeout: 10000 });
     await editBtn.click();
@@ -173,7 +173,7 @@ describe("asset_exchange", () => {
 
     // Reopen Edit and verify the new exchange is persisted.
     const editBtnAfter = await $(
-      `//tr[.//td[normalize-space(text())="${ASSET_NAME}"]]//button[starts-with(@id, "action-edit-asset-")]`,
+      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
     );
     await editBtnAfter.waitForExist({ timeout: 10000 });
     await editBtnAfter.click();
@@ -226,7 +226,7 @@ describe("asset_exchange", () => {
 
     // Open Edit.
     const editBtn = await $(
-      `//tr[.//td[normalize-space(text())="${ASSET_NAME}"]]//button[starts-with(@id, "action-edit-asset-")]`,
+      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
     );
     await editBtn.waitForExist({ timeout: 10000 });
     await editBtn.click();
@@ -256,7 +256,7 @@ describe("asset_exchange", () => {
 
     // Reopen Edit and verify exchange is cleared (picker value = "").
     const editBtnAfter = await $(
-      `//tr[.//td[normalize-space(text())="${ASSET_NAME}"]]//button[starts-with(@id, "action-edit-asset-")]`,
+      `//tr[.//td[.//text()[normalize-space()="${ASSET_NAME}"]]]//button[starts-with(@id, "action-edit-asset-")]`,
     );
     await editBtnAfter.waitForExist({ timeout: 10000 });
     await editBtnAfter.click();
