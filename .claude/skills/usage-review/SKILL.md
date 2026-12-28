@@ -1,31 +1,27 @@
 ---
 name: usage-review
-description: Before a release is cut, has an agent that knows nothing of the code use the built application as a new user would, and gives the owner its report. Use when the owner asks for a release, or for this review.
+description: Has an agent that knows nothing of the code use the built application as a new user would, and gives the owner its report. Optional and costly - use only when the owner asks for this review, never because a release is asked for.
 argument-hint: "[binary]"
 ---
 
 # Skill — `usage-review`
 
-The version about to ship is used, not read: by clicks and typing, from an empty folder.
+The built application is used, not read: by clicks and typing, from an empty folder.
 
 `{review}` is a scratchpad folder, new for each review.
 
-## Step 0 — What this release needs
+## Step 0 — What the owner asks for
 
-| The release                                                                     | Played                                                |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| A milestone (alpha, beta, MVP), or a version for testers, whatever it changes   | every journey, and the complete tour                  |
-| Another one, that changes a screen, a journey or a tool of the agent connection | the journeys it touches, and the tour of what changed |
-| Another one, that changes none                                                  | nothing: say so, and why; never "nothing found"       |
+It is optional and costly: it runs on the owner's word alone, and a release never waits for
+one the owner did not ask for.
 
-What changed: the `##` sections with a changed line under them in the screens' document, the
-tools in the agent's, and what the titles name.
+| The owner asks for           | Played                                               | Cost, on 2026-12-28 |
+| ---------------------------- | ---------------------------------------------------- | ------------------- |
+| the review, with no more     | every journey                                        | 0.8 M tokens        |
+| the complete review          | every journey, and the complete tour                 | 2.1 M tokens        |
+| some journeys, or some parts | those journeys, and the tour's names for those parts | less                |
 
-    git describe --tags --match 'v*' --abbrev=0
-    git diff -U99999 <that tag> -- docs/surfaces/window.md docs/surfaces/mcp.md | grep -E '^(.## |[+-])'
-    git log --format=%s <that tag>..HEAD
-
-The journey in German is played at a milestone, or when texts changed.
+Before it starts, say what will be played and what that cost the last time.
 
 ## Step 1 — Build
 
@@ -69,8 +65,8 @@ happened> (<picture>.png)`; then what you could not try, and why. Last, three
 
 ## Step 3 — The tour
 
-After the journeys. Its names are the screens and the agent's tools; all of them, once a run
-asked for `agent tools`:
+When Step 0 has one, after the journeys. Its names are the screens and the agent's tools; all of
+them, once a run asked for `agent tools`:
 
     python3 scripts/usage-review.py {review} tour
 
