@@ -69,9 +69,6 @@
     }
   },
   "run-entry": {
-    "recipes": {
-      "push_harness": "harness --coverage"
-    },
     "record_paths": ["docs/adr/"]
   },
   "release": {
