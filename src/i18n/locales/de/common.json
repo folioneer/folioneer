@@ -607,6 +607,7 @@
     "starting": "Wird initialisiert…"
   },
   "transaction": {
+    "purchase_insufficient_cash": "Nicht genug Liquidität: {{balance}} {{currency}} verfügbar. Erfassen Sie zuerst eine Einzahlung.",
     "error_over_held_on": "Mehr als die am {{date}} gehaltenen {{held}} {{reference}}.",
     "error_none_held_on": "Am {{date}} keine {{reference}} gehalten.",
     "error_later_left_short": "Diese Stücke an diesem Datum herauszunehmen, ließe eine spätere Transaktion ohne genügend Stücke.",

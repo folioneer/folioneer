@@ -607,6 +607,7 @@
     "starting": "Initializing…"
   },
   "transaction": {
+    "purchase_insufficient_cash": "Not enough cash: {{balance}} {{currency}} available. Record a deposit first.",
     "error_over_held_on": "More than the {{held}} {{reference}} held on {{date}}.",
     "error_none_held_on": "No {{reference}} held on {{date}}.",
     "error_later_left_short": "Taking these units out on this date would leave a later transaction without enough units.",

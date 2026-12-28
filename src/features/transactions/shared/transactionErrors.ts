@@ -93,6 +93,14 @@ export function transactionMutationErrorToI18n(err: AccountError | OpenHoldingEr
   }
 }
 
+/** CSH-081 — a purchase refused; one the cash does not cover says what to record first. */
+export function purchaseErrorToI18n(err: AccountError): I18nMessage {
+  const message = transactionMutationErrorToI18n(err);
+  return err.code === "InsufficientCash"
+    ? { ...message, key: "transaction.purchase_insufficient_cash" }
+    : message;
+}
+
 /**
  * F27 — Maps the first problem of a transaction draft (TRX-062) to an i18n key: a field
  * not filled yet, or the recording rejection the draft would meet.
