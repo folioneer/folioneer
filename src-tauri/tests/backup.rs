@@ -188,11 +188,10 @@ impl Computer {
 
     /// Every row of the portfolio (BAK-010), as text: what a restore must bring back.
     async fn content(&self) -> Vec<String> {
-        const NOT_THE_PORTFOLIO: [&str; 7] = [
+        const NOT_THE_PORTFOLIO: [&str; 6] = [
             "_sqlx_migrations",
             "import_mapper_choices",
             "price_fetch_failures",
-            "price_fetch_log",
             "profile_in_use",
             "scheduled_fetch_configuration",
             "scheduled_fetch_runs",
@@ -542,7 +541,6 @@ async fn bak_s7_a_new_computer_gets_the_whole_portfolio() {
 #[tokio::test]
 async fn bak_s8_what_is_the_computers_does_not_follow() {
     const THE_COMPUTERS: &str = "SELECT 'profile ' || profile_id FROM profile_in_use
-         UNION ALL SELECT 'fetched ' || last_completed_at FROM price_fetch_log
          UNION ALL SELECT 'mapper ' || folder || mapper_id FROM import_mapper_choices
          UNION ALL SELECT 'schedule ' || enabled || trigger_time FROM scheduled_fetch_configuration
          UNION ALL SELECT 'run ' || trigger_date || outcome FROM scheduled_fetch_runs
@@ -557,7 +555,6 @@ async fn bak_s8_what_is_the_computers_does_not_follow() {
         let asset = computer.add_asset(mark).await;
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "INSERT OR REPLACE INTO profile_in_use (id, profile_id) VALUES (1, '{mark}');
-             INSERT OR REPLACE INTO price_fetch_log (id, last_completed_at) VALUES (1, '{mark}');
              INSERT INTO import_mapper_choices (folder, mapper_id) VALUES ('{mark}', 'own');
              UPDATE scheduled_fetch_configuration SET enabled = 1, trigger_time = '07:15';
              INSERT INTO scheduled_fetch_runs
@@ -582,8 +579,8 @@ async fn bak_s8_what_is_the_computers_does_not_follow() {
     new.restore(&file).await.expect("restored");
 
     // The failure of an asset that is no longer there goes with it.
-    assert_eq!(before.len(), 6);
-    assert_eq!(the_computers(&mut conn).await, before[..5]);
+    assert_eq!(before.len(), 5);
+    assert_eq!(the_computers(&mut conn).await, before[..4]);
 }
 
 // BAK-S9 — what an older version kept in another form is brought up to date, the file left

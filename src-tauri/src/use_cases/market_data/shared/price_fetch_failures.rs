@@ -8,6 +8,15 @@ use jiff::civil::DateTime;
 use serde::Serialize;
 use specta::Type;
 
+/// Injectable source of the local wall-clock "now" so tests can fix the recorded moment.
+pub type FetchMomentClock = std::sync::Arc<dyn Fn() -> DateTime + Send + Sync>;
+
+/// A local wall-clock moment as the fetch failures and the scheduled runs write it:
+/// `YYYY-MM-DDTHH:MM:SS`.
+pub(crate) fn moment_text(moment: DateTime) -> String {
+    moment.strftime("%Y-%m-%dT%H:%M:%S").to_string()
+}
+
 /// MKT-220 — why a fetch left an asset's price unupdated.
 #[derive(
     Debug,
@@ -78,7 +87,7 @@ impl PriceFetchFailureRepository for SqlitePriceFetchFailureRepository {
         failed_at: DateTime,
     ) -> anyhow::Result<()> {
         let reason = reason.to_string();
-        let failed_at = super::price_fetch_log::moment_text(failed_at);
+        let failed_at = moment_text(failed_at);
         sqlx::query!(
             "INSERT INTO price_fetch_failures (asset_id, reason, failed_at) VALUES (?, ?, ?)
              ON CONFLICT (asset_id) DO UPDATE

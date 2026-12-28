@@ -54,9 +54,6 @@ vi.mock("./bindings", async (importOriginal) => ({
         removals: [],
       }),
     ),
-    getPriceFreshness: vi.fn(() =>
-      Promise.resolve({ status: "ok", data: { newest_price_date: null, last_fetch_at: null } }),
-    ),
   },
   events: {
     event: {

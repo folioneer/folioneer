@@ -19,7 +19,6 @@ use crate::use_cases::market_data::scheduled_fetch::{
 };
 use crate::use_cases::market_data::shared::chosen_price_provider::ChosenPriceProvider;
 use crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailureRepository;
-use crate::use_cases::market_data::shared::price_fetch_log::PriceFetchLogRepository;
 use std::{path::PathBuf, sync::Arc};
 use tauri::Manager;
 
@@ -30,7 +29,6 @@ pub(super) struct PriceFetchingParts {
     pub(super) asset_service: Arc<AssetService>,
     pub(super) currency_service: Arc<CurrencyService>,
     pub(super) event_bus: Arc<SideEffectEventBus>,
-    pub(super) price_fetch_log: Arc<dyn PriceFetchLogRepository>,
     pub(super) price_fetch_failures: Arc<dyn PriceFetchFailureRepository>,
 }
 
@@ -50,7 +48,6 @@ pub(super) fn manage_price_fetching<R: tauri::Runtime>(
         asset_service,
         currency_service,
         event_bus,
-        price_fetch_log,
         price_fetch_failures,
     } = parts;
 
@@ -63,10 +60,6 @@ pub(super) fn manage_price_fetching<R: tauri::Runtime>(
             price_repo_for_fetch,
             Arc::clone(&event_bus),
             Arc::new(crate::core::this_computers_day),
-        )
-        .with_fetch_log(
-            Arc::clone(&price_fetch_log),
-            Arc::new(crate::core::this_computers_moment),
         )
         .with_fetch_failures(
             Arc::clone(&price_fetch_failures),
@@ -92,7 +85,6 @@ pub(super) fn manage_price_fetching<R: tauri::Runtime>(
             platform_scheduler(),
             Arc::new(crate::core::this_computers_moment),
         )
-        .with_fetch_log(price_fetch_log)
         .with_fetch_failures(price_fetch_failures),
     );
     // SPF-015, SPF-070 — verify/repair the OS schedule against the stored configuration on

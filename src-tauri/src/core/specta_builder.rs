@@ -7,8 +7,8 @@ use crate::{
         files::{backup, csv_import, data_export},
         market_data::{
             asset_price_fetch, asset_web_lookup, capabilities, price_fetch_failures,
-            price_freshness, price_history_backfill, price_provider_choice, rate_history_backfill,
-            rate_refresh, scheduled_fetch,
+            price_history_backfill, price_provider_choice, rate_history_backfill, rate_refresh,
+            scheduled_fetch,
         },
         performance::{account_performance, global_performance},
         portfolio::{
@@ -185,8 +185,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailure>()
         .typ::<crate::use_cases::market_data::shared::price_fetch_failures::PriceFetchFailureReason>()
         .typ::<first_steps::FirstSteps>()
-        .typ::<price_freshness::PriceFreshness>()
-        .typ::<price_freshness::PriceFreshnessError>()
         .typ::<price_history_backfill::PriceHistoryBackfillError>()
         .typ::<price_history_backfill::PriceHistoryBackfillTask>()
         // ----- startup -----
@@ -322,7 +320,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             rate_history_backfill::backfill_currency_rate_history,
             rate_refresh::refresh_currency_rates,
             price_fetch_failures::get_price_fetch_failures,
-            price_freshness::get_price_freshness,
             first_steps::get_first_steps,
             data_export::pick_export_folder,
             data_export::export_portfolio,

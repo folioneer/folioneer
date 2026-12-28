@@ -36,7 +36,7 @@ use_cases/{theme}/{name}/  cross-context orchestrators, grouped by theme (B49): 
                      trade/ (an opening balance, a purchase, a sale), split/ (a stock split, free shares), fraction/ (a fraction sold for cash, alone), correction/ (a recorded transaction corrected or removed, whoever asks), listing/ (the transactions and the lots read by name) and shared/ (the refusals, the figures as decimal text,
                      the preview's account as of a date, the agent's mark, the fraction sent with an operation);
                      market_data/ holds the price and rate fetches, backfills and readings, and shared/
-                     (price movement, fetch scope, the chosen External provider, the fetch log and failures);
+                     (price movement, fetch scope, the chosen External provider, the fetch failures);
                      portfolio/ holds the accounts, assets and profiles created, chosen, read, edited, archived and
                      deleted, the first steps, and shared/ (the account summaries,
                      the outdated prices);

@@ -27,9 +27,6 @@ use folioneer_lib::use_cases::market_data::scheduled_fetch::{
 use folioneer_lib::use_cases::market_data::shared::price_fetch_failures::{
     PriceFetchFailureReason, PriceFetchFailureRepository, SqlitePriceFetchFailureRepository,
 };
-use folioneer_lib::use_cases::market_data::shared::price_fetch_log::{
-    PriceFetchLogRepository, SqlitePriceFetchLogRepository,
-};
 use jiff::civil::DateTime;
 use portfolio::{Outside, Portfolio};
 
@@ -190,7 +187,6 @@ impl Download {
     }
 
     fn at(&self, now: DateTime) -> ScheduledFetchOrchestrator {
-        let pool = &self.portfolio.pool;
         ScheduledFetchOrchestrator::new(
             Arc::clone(&self.portfolio.services.account_service),
             Arc::clone(&self.portfolio.services.asset_service) as _,
@@ -200,7 +196,6 @@ impl Download {
             Arc::new(NoopScheduler),
             Arc::new(move || now),
         )
-        .with_fetch_log(Arc::new(SqlitePriceFetchLogRepository::new(pool.clone())))
         .with_fetch_failures(Arc::new(self.failures()))
     }
 
@@ -243,12 +238,6 @@ impl Download {
             .iter()
             .map(|failure| (symbol_of(&failure.asset_id), failure.reason))
             .collect()
-    }
-
-    /// The moment of the last fetch this computer keeps (MKT-201).
-    async fn last_fetch(&self) -> Option<String> {
-        let log = SqlitePriceFetchLogRepository::new(self.portfolio.pool.clone());
-        log.last_completed_at().await.expect("log")
     }
 
     fn rate_windows(&self) -> Vec<(String, String)> {
@@ -421,7 +410,7 @@ async fn spf_039_the_rates_are_refreshed_whatever_the_prices_did() {
 // SPF-051 — a provider out of reach for every asset is tried three times, waiting longer before
 // each retry (half a second then a second: the code's figures), then the run has failed. Its
 // rates are refreshed all the same (SPF-039, #489), each asset's reason is the provider out of
-// reach (MKT-220), and no fetch is kept (MKT-201).
+// reach (MKT-220).
 #[tokio::test]
 async fn spf_051_an_unreachable_provider_is_tried_three_times() {
     let download = Download::holding(Provider::answering(&[("DOWN", Closes::Unreachable)])).await;
@@ -437,14 +426,13 @@ async fn spf_051_an_unreachable_provider_is_tried_three_times() {
         download.reasons().await,
         HashMap::from([("DOWN", PriceFetchFailureReason::ProviderUnreachable)])
     );
-    assert_eq!(download.last_fetch().await, None);
 }
 
 // SPF-041 — a sweep counts one updated asset per asset whose closes were recorded, and one
 // skipped asset per asset with no data, a write that failed, a provider error or closes all
 // refused (MKT-021). SPF-032A (#489) — an empty answer is neither. SPF-040 — a position no longer
 // held is not asked for. MKT-220 — why each asset was not priced is kept, and forgotten once it
-// is; an empty answer leaves the reason as it was. MKT-201 — the run's moment is a fetch.
+// is; an empty answer leaves the reason as it was.
 #[tokio::test]
 async fn spf_041_a_sweep_counts_its_updated_and_its_skipped_assets() {
     let download = Download::holding(Provider::answering(&[
@@ -484,10 +472,6 @@ async fn spf_041_a_sweep_counts_its_updated_and_its_skipped_assets() {
             ("EMPTY", PriceFetchFailureReason::ProviderUnreachable),
             ("DOWN", PriceFetchFailureReason::ProviderUnreachable),
         ])
-    );
-    assert_eq!(
-        download.last_fetch().await.as_deref(),
-        Some("2026-06-10T23:00:00")
     );
 }
 
@@ -595,20 +579,18 @@ async fn mkt_230_a_split_reading_that_fails_skips_the_asset() {
     }
 }
 
-// MKT-201 — a run that updated nothing leaves the last fetch as it was: nothing held, accounts
-// that cannot be read, a trigger already settled.
+// SPF-042, SPF-021, SPF-050 — nothing held is a success, a trigger already settled is skipped,
+// and accounts that cannot be read fail the run.
 #[tokio::test]
-async fn mkt_201_a_run_that_updated_nothing_is_not_a_fetch() {
+async fn spf_050_a_run_with_no_asset_to_ask_for_says_how_it_ended() {
     let download = Download::of_nothing(Provider::default()).await;
     assert_eq!(download.run().await.0, ScheduledFetchOutcome::Succeeded);
     assert_eq!(
         download.run().await.0,
         ScheduledFetchOutcome::SkippedAlreadyRun
     );
-    assert_eq!(download.last_fetch().await, None);
 
     let unreadable = Download::of_nothing(Provider::default()).await;
     unreadable.portfolio.damaged("accounts").await;
     assert_eq!(unreadable.run().await.0, ScheduledFetchOutcome::Failed);
-    assert_eq!(unreadable.last_fetch().await, None);
 }

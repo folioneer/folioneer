@@ -1462,18 +1462,6 @@ async getPriceFetchFailures() : Promise<Result<PriceFetchFailure[], PriceFetchFa
 }
 },
 /**
- * Reads the newest price date among the holdings and when this installation last
- * fetched prices, for the header's price item (MKT-200–202).
- */
-async getPriceFreshness() : Promise<Result<PriceFreshness, PriceFreshnessError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("get_price_freshness") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
  * FST-010 — which of the first steps are done. Infallible (FST-022): a part that cannot be
  * read counts as not met. Always the user's portfolio, also while the demo is open (FST-021).
  */
@@ -6271,28 +6259,6 @@ export type PriceFetchFailureReason =
  * Flat error enum for `get_price_fetch_failures`; serializes as `{ "code": "..." }`.
  */
 export type PriceFetchFailuresError = 
-/**
- * A read failed; the cause is logged server-side.
- */
-{ code: "DatabaseError" }
-/**
- * The two figures behind the header's price item (MKT-202).
- */
-export type PriceFreshness = { 
-/**
- * Date (`YYYY-MM-DD`) of the newest price recorded for a currently held asset
- * (MKT-200); `None` without a held, priced asset.
- */
-newest_price_date: string | null; 
-/**
- * Local wall-clock moment (`YYYY-MM-DDTHH:MM:SS`) this installation last fetched
- * prices, in the app or by a scheduled download (MKT-201); `None` if it never did.
- */
-last_fetch_at: string | null }
-/**
- * Flat error enum for `get_price_freshness`; serializes as `{ "code": "..." }`.
- */
-export type PriceFreshnessError = 
 /**
  * A read failed; the cause is logged server-side.
  */

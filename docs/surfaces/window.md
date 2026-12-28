@@ -32,7 +32,7 @@ on the holding.
   `405/` (no update frequency), #386 `386/` (an account an AI agent created, its robot since gone), #1380 `1380/` (no mark
   after the name).
 - Rules: ACC-007 to ACC-014, ACC-023, ACC-024, ACC-030 to ACC-033, ACC-046; the core's
-  ACC-060 to ACC-065, MKT-206 and MKT-209.
+  ACC-060 to ACC-065, MKT-115, MKT-130, MKT-133, MKT-181, MKT-206 and MKT-209.
 
 ## account-form
 
@@ -244,11 +244,6 @@ No E2E screenshot yet: a removal without proceeds.
 
 - Mocks: none yet.
 - Rules: FXR-012 to FXR-036, FXR-051 to FXR-055, FXR-075, FXR-090, FXR-091, FXR-110.
-
-## header-price-freshness
-
-- Mocks: none yet.
-- Rules: MKT-115, MKT-130, MKT-133, MKT-181, MKT-202.
 
 ## price-movement-dialog
 

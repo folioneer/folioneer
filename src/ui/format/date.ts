@@ -78,22 +78,6 @@ export function formatIsoDateTimeLong(isoDateTime: string, locale: string): stri
 }
 
 /**
- * Format an ISO date-time (YYYY-MM-DDTHH:MM:SS) as a locale-numeric date followed by
- * the locale's short time — e.g. `19/09/2026 08:14` for `fr`, `9/19/2026 8:14 AM` for
- * `en`: the compact form for a moment shown beside other figures. Returns the raw input
- * unchanged if it does not parse.
- */
-export function formatIsoDateTimeNumeric(isoDateTime: string, locale: string): string {
-  const date = new Date(isoDateTime);
-  if (Number.isNaN(date.getTime())) {
-    return isoDateTime;
-  }
-  const day = new Intl.DateTimeFormat(locale).format(date);
-  const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(date);
-  return `${day} ${time}`;
-}
-
-/**
  * Format an ISO date-time as the locale's short time — `14:32` for `fr`, `2:32 PM` for
  * `en`. Returns the raw input unchanged if it does not parse.
  */

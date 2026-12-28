@@ -37,11 +37,14 @@ export function useProfilesOverview() {
     void load();
     const unlisten = profileGateway.subscribeToEvents((type) => {
       if (!isMounted) return;
+      // MKT-181 — while a price fetch runs, its end is awaited, not each price.
+      if (type === "AssetPriceUpdated" && useAppStore.getState().priceFetch.active) return;
       if (
         type === "ProfileUpdated" ||
         type === "AccountUpdated" ||
         type === "TransactionUpdated" ||
         type === "AssetPriceUpdated" ||
+        type === "AssetPriceFetchCompleted" ||
         type === "CurrencyRateUpdated" ||
         type === "ReferenceCurrencyUpdated"
       ) {

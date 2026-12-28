@@ -14,7 +14,6 @@ use crate::shared::infrastructure::scheduler::platform_scheduler;
 use super::orchestrator::ScheduledFetchOrchestrator;
 use super::repository::SqliteScheduledFetchRepository;
 use crate::use_cases::market_data::shared::price_fetch_failures::SqlitePriceFetchFailureRepository;
-use crate::use_cases::market_data::shared::price_fetch_log::SqlitePriceFetchLogRepository;
 
 /// The external data sources the headless run fetches from, built by the composition
 /// root once logging is up so a client that cannot start is logged like any failure.
@@ -85,7 +84,6 @@ pub async fn run(build_providers: impl FnOnce() -> anyhow::Result<HeadlessProvid
     // No event bus: the headless run must never publish side-effect events
     // (SPF-024 — there is no window to forward them to).
     let container = AppContainer::build(pool.clone(), None, Some(rate_history), None);
-    let fetch_log = Arc::new(SqlitePriceFetchLogRepository::new(pool.clone()));
     let fetch_failures = Arc::new(SqlitePriceFetchFailureRepository::new(pool.clone()));
     let repository = Arc::new(SqliteScheduledFetchRepository::new(pool));
 
@@ -98,7 +96,6 @@ pub async fn run(build_providers: impl FnOnce() -> anyhow::Result<HeadlessProvid
         platform_scheduler(),
         Arc::new(crate::core::this_computers_moment),
     )
-    .with_fetch_log(fetch_log)
     .with_fetch_failures(fetch_failures);
 
     let exit_code = match orchestrator.run_scheduled_fetch().await {

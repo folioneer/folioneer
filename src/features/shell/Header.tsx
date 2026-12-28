@@ -5,7 +5,6 @@ import { logger } from "@/lib/logger";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { AgentIndicator } from "./agent_connection/AgentIndicator";
-import { PriceFreshnessIndicator } from "./price_freshness/PriceFreshnessIndicator";
 import { ProfileChip } from "./profile_chip/ProfileChip";
 import { ThemeToggle } from "./theme_toggle/ThemeToggle";
 import { useHeaderConfig } from "./useHeaderConfig";
@@ -13,7 +12,7 @@ import { useHeaderConfig } from "./useHeaderConfig";
 export function Header() {
   const { t } = useTranslation();
   const { title, onBack } = useHeaderConfig();
-  // DEM-032, DEM-023A — in the demo, nothing about agents, prices or the profile.
+  // DEM-032, DEM-023A — in the demo, nothing about agents or the profile.
   const demoOpen = useAppStore(selectDemoOpen);
 
   useEffect(() => {
@@ -35,6 +34,7 @@ export function Header() {
     >
       {onBack && (
         <IconButton
+          id="header-back"
           icon={<ArrowLeft size={20} />}
           onClick={onBack}
           aria-label={t("action.back")}
@@ -45,7 +45,6 @@ export function Header() {
         <h1 className="text-lg font-semibold leading-tight">{title}</h1>
       </div>
       {!demoOpen && <AgentIndicator />}
-      {!demoOpen && <PriceFreshnessIndicator />}
       <ThemeToggle />
       {/* #767 — the profile in use, at the far right, where a later login would sit. */}
       {!demoOpen && <ProfileChip />}

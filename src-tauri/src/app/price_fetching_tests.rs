@@ -6,7 +6,6 @@ use crate::use_cases::market_data::shared::chosen_price_provider::{
     OfferedPriceProvider, PriceProviders,
 };
 use crate::use_cases::market_data::shared::price_fetch_failures::SqlitePriceFetchFailureRepository;
-use crate::use_cases::market_data::shared::price_fetch_log::SqlitePriceFetchLogRepository;
 
 async fn parts() -> PriceFetchingParts {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
@@ -25,7 +24,6 @@ async fn parts() -> PriceFetchingParts {
         ..
     } = AppContainer::build(pool.clone(), None, None, None);
     PriceFetchingParts {
-        price_fetch_log: Arc::new(SqlitePriceFetchLogRepository::new(pool.clone())),
         price_fetch_failures: Arc::new(SqlitePriceFetchFailureRepository::new(pool.clone())),
         pool,
         account_service,

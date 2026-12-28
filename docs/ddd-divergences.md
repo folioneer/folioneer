@@ -170,9 +170,9 @@ Read this when:
 
 **Pattern**: Use cases orchestrate across bounded contexts; persisted aggregates and their repositories live inside a bounded context.
 
-**Practice**: `use_cases/market_data/scheduled_fetch/repository.rs` persists `ScheduledFetchConfiguration` (one for the computer) and `ScheduledFetchRun` (execution history) directly, with no owning bounded context. `use_cases/market_data/shared/price_fetch_log.rs` does the same for the price fetch log (one for the computer, MKT-201), and sits in `use_cases/market_data/shared/` because two use cases write it (`asset_price_fetch`, `scheduled_fetch`) and a third reads it (`price_freshness`), which may not import one another (B18).
+**Practice**: `use_cases/market_data/scheduled_fetch/repository.rs` persists `ScheduledFetchConfiguration` (one for the computer) and `ScheduledFetchRun` (execution history) directly, with no owning bounded context. `use_cases/market_data/shared/price_fetch_failures.rs` does the same for why the last fetch left an asset unpriced (MKT-220), and sits in `use_cases/market_data/shared/` because two use cases write it (`asset_price_fetch`, `scheduled_fetch`) and a third reads it (`price_fetch_failures`), which may not import one another (B18).
 
-**Trade**: These are operational records of the orchestration itself — a run sweeps `asset` prices and `currency` rates, so neither BC can own its configuration or its outcome without inverting the dependency; the fetch log records that a sweep happened, which no BC knows. A dedicated bounded context for three small records fails the ceremony/benefit test. Precedent: `update_checker`'s use-case-scoped `UpdateState`.
+**Trade**: These are operational records of the orchestration itself — a run sweeps `asset` prices and `currency` rates, so neither BC can own its configuration or its outcome without inverting the dependency; the failures record how a sweep ended, which no BC knows. A dedicated bounded context for three small records fails the ceremony/benefit test. Precedent: `update_checker`'s use-case-scoped `UpdateState`.
 
 **When to revisit**: If scheduling grows more aggregates (per-asset schedules, notification preferences), promote the trio to a real `context/scheduling/` bounded context.
 

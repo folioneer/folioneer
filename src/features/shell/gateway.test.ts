@@ -14,28 +14,6 @@ const {
   openDemo,
 } = await import("./gateway");
 
-describe("shellGateway — getPriceFreshness (MKT-202)", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("getPriceFreshness passes through ok result with no args", async () => {
-    const freshness = { newest_price_date: "2026-09-15", last_fetch_at: null };
-    mockInvoke.mockResolvedValue(freshness);
-
-    const result = await shellGateway.getPriceFreshness();
-
-    expect(result).toEqual({ status: "ok", data: freshness });
-    expect(mockInvoke).toHaveBeenCalledWith("get_price_freshness");
-  });
-
-  it("getPriceFreshness passes through DatabaseError", async () => {
-    mockInvoke.mockRejectedValue({ code: "DatabaseError" });
-
-    const result = await shellGateway.getPriceFreshness();
-
-    expect(result).toEqual({ status: "error", error: { code: "DatabaseError" } });
-  });
-});
-
 describe("shellGateway — the agent connection (AGT-032, AGT-034, AGT-036)", () => {
   beforeEach(() => vi.clearAllMocks());
 
