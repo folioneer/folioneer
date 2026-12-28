@@ -2,7 +2,6 @@ import type {
   AssetPriceSource,
   ClosedHoldingDetail,
   HoldingDetail,
-  HoldingPeriodPerformance,
   PriceFetchFailure,
   Transaction,
   TransferView,
@@ -15,14 +14,11 @@ import {
   microToFormatted,
   microToFormattedPrice,
 } from "@/lib/microUnits";
-import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import { todayIso } from "@/ui/format/date";
 import type {
   ClosedHoldingRowViewModel,
   CurrentPriceState,
   HoldingRowViewModel,
-  PerformancePctCell,
-  PerformanceWindow,
 } from "./holdingRowTypes";
 import { formatFxStaleness, formatStaleness } from "./staleness";
 import type { PriceableAsset } from "./types";
@@ -82,64 +78,6 @@ function formatWeightPct(weightPctMicros: number | null): string {
   return weightPctMicros === null ? DASH : `${microToFormatted(weightPctMicros, 2)}%`;
 }
 
-function formatPerformancePctCell(valueMicroPercent: number | null): PerformancePctCell {
-  return {
-    formatted: valueMicroPercent !== null ? `${microToFormatted(valueMicroPercent, 2)}%` : DASH,
-    raw: valueMicroPercent,
-  };
-}
-
-/** ACD-054 — the windowed returns, each formatted through the performance-% pipeline. */
-function toPeriodPerformance(
-  periodPerformance: HoldingPeriodPerformance,
-): Record<PerformanceWindow, PerformancePctCell> {
-  return {
-    ytd: formatPerformancePctCell(periodPerformance.ytd),
-    one_year: formatPerformancePctCell(periodPerformance.one_year),
-    two_years: formatPerformancePctCell(periodPerformance.two_years),
-    five_years: formatPerformancePctCell(periodPerformance.five_years),
-    ten_years: formatPerformancePctCell(periodPerformance.ten_years),
-  };
-}
-
-// Cash-row variant: the Performance % cell renders blank regardless of the
-// selected window, mirroring performancePct's empty string (CSH-090, ACD-054).
-const CASH_PERFORMANCE_CELL: PerformancePctCell = { formatted: "", raw: null };
-const CASH_PERIOD_PERFORMANCE: Record<PerformanceWindow, PerformancePctCell> = {
-  ytd: CASH_PERFORMANCE_CELL,
-  one_year: CASH_PERFORMANCE_CELL,
-  two_years: CASH_PERFORMANCE_CELL,
-  five_years: CASH_PERFORMANCE_CELL,
-  ten_years: CASH_PERFORMANCE_CELL,
-};
-
-/**
- * ACD-054 — the Performance-% cell for the selected period: "since_start" keeps
- * the existing since-inception figure (colored by the unrealized-P&L sign,
- * MKT-035); the windowed periods read the matching Simple Dietz return.
- */
-export function selectPerformanceCell(
-  row: HoldingRowViewModel,
-  period: StoredPerfPeriod,
-): PerformancePctCell {
-  if (period === "since_start") {
-    return { formatted: row.performancePct, raw: row.unrealizedPnlRaw };
-  }
-  return row.periodPerformance[period];
-}
-
-/** ACD-057 — a windowed period whose return has no figure, which the cell explains on hover. */
-export function hasNoPeriodFigure(row: HoldingRowViewModel, period: StoredPerfPeriod): boolean {
-  return period !== "since_start" && row.periodPerformance[period].raw === null;
-}
-
-/** ACD-054 — i18n key for the Performance-% column header, reflecting the selected period. */
-export function performanceColumnKey(period: StoredPerfPeriod): string {
-  return period === "since_start"
-    ? "account_details.column_performance_pct"
-    : `account_details.column_performance_pct_${period}`;
-}
-
 export function toHoldingRow(
   detail: HoldingDetail,
   today: string = todayIso(),
@@ -169,7 +107,6 @@ export function toHoldingRow(
       unrealizedPnl: "",
       unrealizedPnlRaw: null,
       performancePct: "",
-      periodPerformance: CASH_PERIOD_PERFORMANCE,
       dividendsReceived: "",
       managementFees: "",
       weightPct: formatWeightPct(detail.weight_pct),
@@ -214,7 +151,6 @@ export function toHoldingRow(
     unrealizedPnlRaw: detail.unrealized_pnl,
     performancePct:
       detail.performance_pct !== null ? `${microToFormatted(detail.performance_pct, 2)}%` : DASH,
-    periodPerformance: toPeriodPerformance(detail.period_performance),
     dividendsReceived: microToFormatted(detail.dividends_received, 2),
     managementFees: microToFormatted(detail.management_fees, 2),
     weightPct: formatWeightPct(detail.weight_pct),

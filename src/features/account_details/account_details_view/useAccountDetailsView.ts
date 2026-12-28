@@ -1,15 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { HoldingDetail } from "@/bindings";
 import { isArchivedAccount, otherAccounts } from "@/lib/accountChoices";
 import { isCashAsset } from "@/lib/cashAsset";
 import { isPositiveQuantity } from "@/lib/microUnits";
 import { patchModalSearch, useOpenOnModalParam } from "@/lib/modalSearch";
-import {
-  getPerfPeriod,
-  setPerfPeriod as persistPerfPeriod,
-  type StoredPerfPeriod,
-} from "@/lib/perfPeriodStorage";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
 import { useCachedAssets } from "../gateway";
 import { toLotsTarget } from "../holding_lots/presenter";
@@ -55,24 +50,6 @@ export function useAccountDetailsView(accountId: string) {
   // FEE-076 — gate for every % management-fee surface on this view.
   const managementFeesEnabled =
     accounts.find((a) => a.id === accountId)?.management_fees_enabled ?? false;
-
-  // ACD-054 — performance-column period, remembered per account.
-  const [perfPeriodState, setPerfPeriodState] = useState<StoredPerfPeriod>(
-    () => getPerfPeriod(accountId) ?? "since_start",
-  );
-
-  // Restore the remembered period when switching to another account without a remount.
-  useEffect(() => {
-    setPerfPeriodState(getPerfPeriod(accountId) ?? "since_start");
-  }, [accountId]);
-
-  const setPerfPeriod = useCallback(
-    (period: StoredPerfPeriod) => {
-      setPerfPeriodState(period);
-      persistPerfPeriod(accountId, period);
-    },
-    [accountId],
-  );
 
   // ---------------------------------------------------------------------------
   // Modal targets / open flags
@@ -412,9 +389,6 @@ export function useAccountDetailsView(accountId: string) {
     closedHoldings: data.closedHoldings,
     readOnly,
     archived,
-    // ACD-054 — selected performance-column period.
-    perfPeriod: perfPeriodState,
-    setPerfPeriod,
     // Derived
     accountCurrency,
     managementFeesEnabled,

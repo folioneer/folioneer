@@ -1,6 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getPerfPeriod, setPerfPeriod } from "@/lib/perfPeriodStorage";
 import { useAppStore } from "@/lib/store";
 import { useAccountDetailsView } from "./useAccountDetailsView";
 
@@ -739,40 +738,6 @@ describe("useAccountDetailsView — where nothing is recorded (ACC-061, DEM-020)
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
     expect([result.current.archived, result.current.readOnly]).toEqual([false, true]);
     useAppStore.setState({ demo: { available: false, open: false } });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// ACD-054 — performance-column period: since-start default, per-account
-// persistence.
-// ---------------------------------------------------------------------------
-
-describe("useAccountDetailsView — performance period (ACD-054)", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    useAppStore.setState({
-      assets: [],
-      accounts: [{ id: "acc-1", name: "Main", currency: "EUR" }] as never,
-      fetchAssets: mockFetchAssets,
-    } as never);
-  });
-
-  it("defaults to since_start when no preference is stored", () => {
-    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    expect(result.current.perfPeriod).toBe("since_start");
-  });
-
-  it("initializes from the stored per-account preference", () => {
-    setPerfPeriod("acc-1", "ytd");
-    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    expect(result.current.perfPeriod).toBe("ytd");
-  });
-
-  it("setPerfPeriod updates the state and persists the choice", () => {
-    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.setPerfPeriod("five_years"));
-    expect(result.current.perfPeriod).toBe("five_years");
-    expect(getPerfPeriod("acc-1")).toBe("five_years");
   });
 });
 

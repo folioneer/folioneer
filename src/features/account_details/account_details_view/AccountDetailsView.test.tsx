@@ -149,8 +149,6 @@ const makeView = (overrides: Record<string, unknown> = {}) => ({
   managementFeeOpen: false,
   interestOpen: false,
   feeScheduleTarget: null,
-  perfPeriod: "since_start",
-  setPerfPeriod: vi.fn(),
   ...handlers,
   handleBuyOpen: vi.fn(),
   handleBuyClose: vi.fn(),
@@ -510,48 +508,13 @@ describe("AccountDetailsView — where nothing is recorded (ACC-061, DEM-020)", 
   });
 });
 
-describe("AccountDetailsView — performance period selector (ACD-054)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockUseRefreshAccountPrices.mockReturnValue({ isPending: false, refresh: vi.fn() });
-  });
-
-  it("renders the period selector in the live view with the six options", () => {
+describe("AccountDetailsView — one performance on the page (ACD-059)", () => {
+  it("offers no period and heads the column with the performance alone", () => {
     mockUseAccountDetailsView.mockReturnValue(makeView());
     render(<AccountDetailsView />);
-    const select = document.querySelector<HTMLSelectElement>("#account-details-perf-period");
-    expect(select).toBeInTheDocument();
-    expect(Array.from(select?.options ?? []).map((option) => option.value)).toEqual([
-      "since_start",
-      "ytd",
-      "one_year",
-      "two_years",
-      "five_years",
-      "ten_years",
-    ]);
-  });
-
-  it("routes a selection change to setPerfPeriod", () => {
-    const setPerfPeriod = vi.fn();
-    mockUseAccountDetailsView.mockReturnValue(makeView({ setPerfPeriod }));
-    render(<AccountDetailsView />);
-    fireEvent.change(document.querySelector("#account-details-perf-period")!, {
-      target: { value: "ytd" },
-    });
-    expect(setPerfPeriod).toHaveBeenCalledWith("ytd");
-  });
-
-  it("keeps the plain Performance column header for since_start", () => {
-    mockUseAccountDetailsView.mockReturnValue(makeView());
-    render(<AccountDetailsView />);
+    expect(document.querySelector("#account-details-perf-period")).toBeNull();
+    expect(document.querySelector("select")).toBeNull();
     expect(screen.getByText("account_details.column_performance_pct")).toBeInTheDocument();
-  });
-
-  it("switches the Performance column header to the selected period", () => {
-    mockUseAccountDetailsView.mockReturnValue(makeView({ perfPeriod: "ytd" }));
-    render(<AccountDetailsView />);
-    expect(screen.getByText("account_details.column_performance_pct_ytd")).toBeInTheDocument();
-    expect(screen.queryByText("account_details.column_performance_pct")).toBeNull();
   });
 });
 

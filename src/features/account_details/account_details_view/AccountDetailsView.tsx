@@ -15,7 +15,6 @@ import { OpenBalanceModal } from "../open_balance/OpenBalanceModal";
 import { PriceHistoryModal } from "../price_history/PriceHistoryModal";
 import { SellTransactionModal } from "../sell_transaction/SellTransactionModal";
 import { PINNED_ACTIONS_HEADER, PINNED_ASSET_HEADER } from "../shared/pinnedColumns";
-import { performanceColumnKey } from "../shared/presenter";
 import { AccountDetailsHeader } from "./AccountDetailsHeader";
 import { CashActionForms } from "./CashActionForms";
 import { ClosedHoldingRow } from "./ClosedHoldingRow";
@@ -102,10 +101,9 @@ export function AccountDetailsView() {
                       <th className="m3-th text-right">
                         {t("account_details.column_unrealized_pnl")}
                       </th>
-                      {/* MKT-035 / ACD-054 — Performance % column; the header
-                          reflects the selected period */}
+                      {/* MKT-035 / ACD-059 — Performance % column, since the start */}
                       <th className="m3-th text-right">
-                        {t(performanceColumnKey(view.perfPeriod))}
+                        {t("account_details.column_performance_pct")}
                       </th>
                       {/* DIV-072 — Dividends received column */}
                       <th className="m3-th text-right">
@@ -156,7 +154,6 @@ export function AccountDetailsView() {
                         onNote={view.handleHoldingNoteOpen}
                         onLots={view.showsLots ? view.handleLotsOpen : undefined}
                         showManagementFees={view.managementFeesEnabled}
-                        perfPeriod={view.perfPeriod}
                         readOnly={view.readOnly}
                       />
                     ))}

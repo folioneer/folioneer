@@ -191,7 +191,9 @@ export function AccountPerformancePage() {
                 showYtd={showYtdColumn}
                 showAnnualized={showAnnualizedColumn}
                 absentWindowHint={
-                  view.selectedAssetId !== null ? t("account_details.perf_period_none") : undefined
+                  view.selectedAssetId !== null
+                    ? t("account_performance.no_period_figure")
+                    : undefined
                 }
               />
             </div>

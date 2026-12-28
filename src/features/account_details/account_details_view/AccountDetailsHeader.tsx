@@ -1,12 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import { RefreshCw, RotateCcw, ScrollText, TrendingUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { PERF_PERIODS, type StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import { selectDemoOpen, selectHasExternalProvider, useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { WarningChip } from "@/ui/components/chip/WarningChip";
-import { CompactSelect } from "@/ui/components/field/CompactSelect";
 import { formatIsoDateTime } from "@/ui/format/date";
 import { useUnarchiveAccount } from "../archiving/useUnarchiveAccount";
 import { useRefreshAccountPrices } from "../refresh_prices/useRefreshAccountPrices";
@@ -41,19 +39,6 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
                   on narrow viewports/fonts; wrapping keeps every button clickable
                   instead of letting nowrap stats overlap them. */}
             <div className="flex items-center gap-4 min-w-0 flex-wrap">
-              {/* ACD-054 — performance-column period selector. */}
-              <div className="w-40 shrink-0">
-                <CompactSelect<StoredPerfPeriod>
-                  id="account-details-perf-period"
-                  label={t("account_details.perf_period_label")}
-                  value={view.perfPeriod}
-                  options={PERF_PERIODS.map((period) => ({
-                    value: period,
-                    label: t(`account_details.perf_period_${period}`),
-                  }))}
-                  onChange={view.setPerfPeriod}
-                />
-              </div>
               {/* CSH-094 / #864 — Global Value (cash + priced holdings, account currency), the
                     header's only total (the validated mock) */}
               <p className="text-sm text-m3-on-surface-variant whitespace-nowrap">

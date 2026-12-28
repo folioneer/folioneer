@@ -1,12 +1,10 @@
 import { Bell, BellRing } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { StoredPerfPeriod } from "@/lib/perfPeriodStorage";
 import { LinkButton } from "@/ui/components/button/LinkButton";
 import { useCachedAssets } from "../gateway";
 import type { HoldingRowViewModel } from "../shared/holdingRowTypes";
 import { PnlCell } from "../shared/PnlCell";
 import { PINNED_ACTIONS_CELL, PINNED_ASSET_CELL } from "../shared/pinnedColumns";
-import { hasNoPeriodFigure, selectPerformanceCell } from "../shared/presenter";
 import type { CashTransferTarget } from "../shared/types";
 import { CashHoldingRow } from "./CashHoldingRow";
 import { HoldingPriceCell } from "./HoldingPriceCell";
@@ -35,8 +33,6 @@ type HoldingRowProps = HoldingRowActionHandlers & {
   onSplitMark?: (assetId: string, date: string) => void;
   /** FEE-076 — render the Management Fees column; false when the account has the mechanism disabled. */
   showManagementFees?: boolean;
-  /** ACD-054 — selected period for the Performance % column. */
-  perfPeriod?: StoredPerfPeriod;
   /** Nothing is recorded here (an archived account, the demo): no action that records. */
   readOnly?: boolean;
 };
@@ -51,7 +47,6 @@ export function HoldingRow({
   isBackfillingPriceHistory = false,
   onSplitMark,
   showManagementFees = true,
-  perfPeriod = "since_start",
   readOnly = false,
   ...handlers
 }: HoldingRowProps) {
@@ -77,10 +72,6 @@ export function HoldingRow({
       />
     );
   }
-
-  // ACD-054 — the Performance % cell for the selected period; since-start keeps
-  // the existing figure, the windowed periods read their Simple Dietz return.
-  const performanceCell = selectPerformanceCell(row, perfPeriod);
 
   return (
     <tr
@@ -206,27 +197,20 @@ export function HoldingRow({
           <span className="text-m3-on-surface-variant">{row.unrealizedPnl}</span>
         )}
       </td>
-      {/* MKT-035 / ACD-054 — Performance % over the selected period; ACD-057 — a window
-          with no figure says why on hover */}
-      <td
-        id={`holding-period-performance-${row.assetId}`}
-        title={
-          hasNoPeriodFigure(row, perfPeriod) ? t("account_details.perf_period_none") : undefined
-        }
-        className="m3-td text-right tabular-nums"
-      >
-        {performanceCell.formatted !== "—" ? (
+      {/* MKT-035 / ACD-059 — Performance % since the start */}
+      <td id={`holding-performance-${row.assetId}`} className="m3-td text-right tabular-nums">
+        {row.performancePct !== "—" ? (
           <span
             className={
-              performanceCell.raw !== null && performanceCell.raw < 0
+              row.unrealizedPnlRaw !== null && row.unrealizedPnlRaw < 0
                 ? "text-m3-loss"
                 : "text-m3-gain"
             }
           >
-            {performanceCell.formatted}
+            {row.performancePct}
           </span>
         ) : (
-          <span className="text-m3-on-surface-variant">{performanceCell.formatted}</span>
+          <span className="text-m3-on-surface-variant">{row.performancePct}</span>
         )}
       </td>
       {/* DIV-072 — Dividends received (always shown) */}
