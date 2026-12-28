@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ComboboxField } from "./ComboboxField";
 
@@ -62,6 +62,22 @@ function CreateHarness({ onCreateNew }: { onCreateNew: () => void }) {
       onCreateNew={onCreateNew}
       createLabel="+ New asset"
     />
+  );
+}
+
+function FocusedInput() {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  return <input ref={input} aria-label="Name" />;
+}
+
+function WithForm() {
+  const [creating, setCreating] = useState(false);
+  return (
+    <>
+      <CreateHarness onCreateNew={() => setCreating(true)} />
+      {creating && <FocusedInput />}
+    </>
   );
 }
 
@@ -173,6 +189,21 @@ describe("ComboboxField", () => {
     await user.click(screen.getByLabelText("Asset"));
     await user.click(await screen.findByRole("option", { name: "+ New asset" }));
 
-    expect(onCreateNew).toHaveBeenCalled();
+    await waitFor(() => expect(onCreateNew).toHaveBeenCalled());
+  });
+
+  // #1583 — the form that creates takes the focus; given back to the field, it opened the list
+  // again behind that form, where it took the first click.
+  it("leaves the list closed behind the form that creates", async () => {
+    const user = userEvent.setup();
+    render(<WithForm />);
+
+    await user.click(screen.getByLabelText("Asset"));
+    await user.click(await screen.findByRole("option", { name: "+ New asset" }));
+    await screen.findByLabelText("Name");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveFocus();
   });
 });

@@ -1,6 +1,6 @@
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions } from "@headlessui/react";
 import { ChevronDown } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useComboboxField } from "./useComboboxField";
 
 interface ComboboxFieldProps<T extends object> {
@@ -80,14 +80,24 @@ export function ComboboxField<T extends object>({
   const offeredKey = JSON.stringify(offered);
   const options = useMemo<string[]>(() => JSON.parse(offeredKey), [offeredKey]);
 
+  const toCreate = useRef<string | null>(null);
   const handleChange = (selected: string | null) => {
     if (selected === null) return;
     if (selected === CREATE_MARKER) {
-      onCreateNew?.(query);
+      toCreate.current = query;
     } else {
       onChange(selected);
       setQuery("");
     }
+  };
+
+  // On a click the list gives the focus back to the field, which opens it again: the form that
+  // creates opens after that, or the list would stay open behind it.
+  const handleClose = () => {
+    const typed = toCreate.current;
+    if (typed === null) return;
+    toCreate.current = null;
+    requestAnimationFrame(() => onCreateNew?.(typed));
   };
 
   const inputClassName = [
@@ -112,6 +122,7 @@ export function ComboboxField<T extends object>({
         disabled={disabled}
         value={labels.has(value) ? value : null}
         onChange={handleChange}
+        onClose={handleClose}
         virtual={{ options, disabled: (option) => option === EMPTY_MARKER }}
       >
         <div className="relative group">
@@ -129,10 +140,11 @@ export function ComboboxField<T extends object>({
             <ChevronDown size={20} />
           </div>
 
+          {/* Above a `Dialog` (z-100), as DateField's calendar is. */}
           {options.length > 0 && (
             <ComboboxOptions
               anchor={{ to: "bottom start", gap: "4px" }}
-              className="z-50 w-(--input-width) bg-m3-surface border border-m3-outline/20 shadow-elevation-3 rounded-lg py-1 overflow-auto [--anchor-max-height:--spacing(52)]"
+              className="z-200 w-(--input-width) bg-m3-surface border border-m3-outline/20 shadow-elevation-3 rounded-lg py-1 overflow-auto [--anchor-max-height:--spacing(52)]"
             >
               {({ option }: { option: string }) =>
                 option === EMPTY_MARKER ? (
