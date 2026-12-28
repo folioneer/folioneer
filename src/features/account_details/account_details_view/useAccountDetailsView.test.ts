@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPerfPeriod, setPerfPeriod } from "@/lib/perfPeriodStorage";
 import { useAppStore } from "@/lib/store";
@@ -674,6 +674,61 @@ describe("useAccountDetailsView — where nothing is recorded (ACC-061, DEM-020)
     expect(result.current.buyTarget).toBeNull();
     expect(result.current.sellTarget).toBeNull();
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  // ACC-061 — what a position's row and the header's menu open, and what the row does to the
+  // asset's prices: everything in an open account, nothing in an archived one.
+  it.each([
+    { archived: true, opened: 0 },
+    { archived: false, opened: 9 },
+  ])("a position's actions, account archived: $archived", async ({ archived, opened }) => {
+    useAppStore.setState({
+      accounts: [{ id: "acc-1", name: "Main", currency: "EUR", archived }] as never,
+    });
+    mockBlock.mockReset().mockResolvedValue({ status: "ok", data: null });
+    mockBackfill
+      .mockReset()
+      .mockResolvedValue({ status: "ok", data: { written: 1, already_priced: 0 } });
+    const holding = makeHoldingDetail({ asset_id: "a1", asset_name: "A1", quantity: "1" });
+    mockGetAccountDetails.mockResolvedValueOnce({
+      status: "ok",
+      data: { holdings: [holding], closed_holdings: [] },
+    } as never);
+    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+    await waitFor(() => expect(result.current.holdingDetails).toHaveLength(1));
+
+    const target = { assetId: "a1", assetName: "A1", accountCurrency: "EUR" } as never;
+    act(() => {
+      result.current.handleManagementFeeOpen();
+      result.current.handleInterestOpen();
+      result.current.handleFeeScheduleOpen("a1", "A1");
+      result.current.handleSplitOpen("a1");
+      result.current.handleFractionOpen("a1");
+      result.current.handleWriteOffOpen(target);
+      result.current.handleTransferOpen(target);
+      result.current.handleCashTransferOpen(target);
+      result.current.handleShareExchangeOpen(target);
+    });
+    await act(async () => {
+      await result.current.handleTogglePriceRefreshBlocked("a1", false);
+      await result.current.handleBackfillPriceHistory("a1");
+    });
+
+    const { current: view } = result;
+    const forms = [
+      view.managementFeeOpen,
+      view.interestOpen,
+      view.feeScheduleTarget,
+      view.splitTarget,
+      view.fractionTarget,
+      view.writeOffTarget,
+      view.transferTarget,
+      view.cashTransferTarget,
+      view.shareExchangeTarget,
+    ];
+    expect(forms.filter(Boolean)).toHaveLength(opened);
+    expect(mockBlock).toHaveBeenCalledTimes(archived ? 0 : 1);
+    expect(mockBackfill).toHaveBeenCalledTimes(archived ? 0 : 1);
   });
 
   it("is read-only in the demo, archived or not", () => {
