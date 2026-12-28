@@ -69,6 +69,10 @@ async fn offering(version: &str, signature: &str) -> Url {
         .expect("url")
 }
 
+/// An address no server of a test answers at: a port is never freed to stand for one, as the
+/// system gives it to the next test's server.
+const UNREACHABLE: &str = "http://127.0.0.1:9/latest.json";
+
 /// The state once 0.30.0 was downloaded.
 async fn downloaded() -> Arc<UpdateState> {
     let endpoint = offering("0.30.0", INSTALLER_SIGNATURE).await;
@@ -244,7 +248,7 @@ async fn upd_s16_a_version_left_is_not_offered_again() {
 #[tokio::test]
 async fn upd_s2_an_update_server_out_of_reach_installs_nothing() {
     let state = downloaded().await;
-    let unreachable = "http://127.0.0.1:9/latest.json".parse().expect("url");
+    let unreachable = UNREACHABLE.parse().expect("url");
     let app = app_with(Some(channel(unreachable, &[])));
 
     let refused = install(app.handle().clone(), Arc::clone(&state)).await;
@@ -413,13 +417,7 @@ async fn upd_036_a_failed_check_is_reported_as_a_failure() {
 // cannot be reached is passed over, and the first answer decides.
 #[tokio::test]
 async fn upd_028a_an_unreachable_endpoint_is_passed_over() {
-    let unreachable: Url = {
-        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-        let address = listener.local_addr().expect("address");
-        format!("http://{address}/latest.json")
-            .parse()
-            .expect("url")
-    };
+    let unreachable = UNREACHABLE.parse().expect("url");
     let (refusing, _served) = serve("403 Forbidden", 2).await;
     let app = app_with(Some(UpdateChannel {
         endpoints: vec![unreachable, refusing],
