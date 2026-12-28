@@ -52,6 +52,18 @@ describe("FirstStepsPage (#1030, the validated mock)", () => {
     expect(open).toHaveBeenCalledWith("price-source");
   });
 
+  // #1556 — the agent is one way among others to bring the holdings in: its own line, no step.
+  it("offers an AI agent on its own line of the holdings step", () => {
+    mockPage = page({ account: true, holdings: false, prices: false, backup: false });
+    render(<FirstStepsPage />);
+    const line = element("first-steps-agent") as HTMLElement;
+    expect(line).toHaveTextContent("first_steps.agent_text");
+    expect(element("first-steps-holdings")).toContainElement(line);
+    expect(document.querySelectorAll("#first-steps li")).toHaveLength(4);
+    fireEvent.click(element("first-steps-action-agent") as HTMLElement);
+    expect(open).toHaveBeenCalledWith("agent");
+  });
+
   // FST-014, #508 (the validated mock) — the backup step opens its screen until it is done.
   it("offers a backup until one is saved", () => {
     const steps = { account: true, holdings: true, prices: true };
@@ -72,6 +84,7 @@ describe("FirstStepsPage (#1030, the validated mock)", () => {
     mockPage = page({ account: false, holdings: false, prices: false, backup: false }, true);
     render(<FirstStepsPage />);
     expect(document.querySelectorAll("[id^='first-steps-action-']")).toHaveLength(0);
+    expect(element("first-steps-agent")).toBeNull();
   });
 
   it("hides the entry from the menu", () => {

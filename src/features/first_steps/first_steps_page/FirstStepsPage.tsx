@@ -1,4 +1,4 @@
-import { Check, FileUp, LineChart, Save, Wallet } from "lucide-react";
+import { Bot, Check, FileUp, LineChart, Save, Wallet } from "lucide-react";
 import { type ElementType, type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/lib/logger";
@@ -63,7 +63,7 @@ function Step({ id, number, icon: Icon, title, text, done, keepTextWhenDone, act
  * #1030 (the validated mock) — "First steps": each step ticks itself from what the portfolio
  * holds (FST-010 to FST-014) and opens the screen that already does it; "Hide from the menu"
  * takes the entry out of the drawer. Stable ids per F25: `first-steps`, `first-steps-progress`,
- * `first-steps-hide`, `first-steps-{account,holdings,prices,backup}` and each action's.
+ * `first-steps-hide`, `first-steps-{account,holdings,prices,backup}`, `first-steps-agent` and each action's.
  */
 export function FirstStepsPage() {
   const page = useFirstStepsPage();
@@ -162,8 +162,17 @@ function FirstStepsView({ steps, progress, readOnly, open, hide }: UseFirstSteps
                     !steps.account,
                   )}
                   {action("import", t("first_steps.holdings_import"), "ghost", !steps.account)}
-                  {action("agent", t("first_steps.holdings_agent"), "ghost", !steps.account)}
                   {action("by-hand", t("first_steps.holdings_by_hand"), "ghost", !steps.account)}
+                  <div
+                    id="first-steps-agent"
+                    className="mt-2 flex w-full flex-wrap items-center gap-3 rounded-2xl bg-m3-secondary-container/50 p-3"
+                  >
+                    <Bot size={20} aria-hidden="true" className="shrink-0 text-m3-primary" />
+                    <p className="min-w-0 flex-1 text-sm text-m3-on-surface">
+                      {t("first_steps.agent_text")}
+                    </p>
+                    {action("agent", t("first_steps.agent_action"), "outline", !steps.account)}
+                  </div>
                 </>,
               )}
             />
