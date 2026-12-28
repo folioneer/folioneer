@@ -59,6 +59,21 @@ describe("DateField", () => {
     expect(screen.getByTestId("iso")).toHaveTextContent("2026-06-05");
   });
 
+  // #1584 — a calendar left open takes the click meant for the field it covers.
+  it("closes the calendar once a complete date is typed, and opens again on its month", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    const input = screen.getByLabelText("Date");
+
+    await user.type(input, "02/01/202");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.type(input, "6");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(input);
+    expect(screen.getByRole("dialog")).toHaveTextContent("janvier 2026");
+  });
+
   // German writes a date with dots: typed so, it reads.
   it("parses a German date written with dots", async () => {
     const user = userEvent.setup();
