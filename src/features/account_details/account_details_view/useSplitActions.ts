@@ -9,8 +9,8 @@ import { splitMarkErrorToI18n } from "../split_transaction/presenter";
 
 interface SplitActionsInput {
   accountId: string;
-  /** A past date is read-only: no form opens and nothing is marked. */
-  isAsOf: boolean;
+  /** An archived account: no form opens and nothing is marked. */
+  isClosedToRecording: boolean;
   holdingDetails: HoldingDetail[];
   /** Reads the account's details again. */
   retry: () => void;
@@ -20,7 +20,12 @@ interface SplitActionsInput {
  * The split actions of the account details view: the split form's target and its handlers,
  * and the mark that says an unrecorded split is handled (MKT-235).
  */
-export function useSplitActions({ accountId, isAsOf, holdingDetails, retry }: SplitActionsInput) {
+export function useSplitActions({
+  accountId,
+  isClosedToRecording,
+  holdingDetails,
+  retry,
+}: SplitActionsInput) {
   const { t } = useTranslation();
   const showSnackbar = useSnackbar();
   const [opened, setOpened] = useState<SplitTarget | null>(null);
@@ -29,7 +34,7 @@ export function useSplitActions({ accountId, isAsOf, holdingDetails, retry }: Sp
   // unrecorded split, filled with its date and ratio.
   const handleSplitOpen = useCallback(
     (assetId: string, prefill?: SplitTarget["prefill"]) => {
-      if (isAsOf) return;
+      if (isClosedToRecording) return;
       const holding = holdingDetails.find((h) => h.asset_id === assetId);
       if (!holding) return;
       setOpened({
@@ -38,7 +43,7 @@ export function useSplitActions({ accountId, isAsOf, holdingDetails, retry }: Sp
         prefill,
       });
     },
-    [isAsOf, holdingDetails],
+    [isClosedToRecording, holdingDetails],
   );
   const handleSplitClose = useCallback(() => setOpened(null), []);
   const handleSplitSuccess = useCallback(() => {
@@ -61,7 +66,7 @@ export function useSplitActions({ accountId, isAsOf, holdingDetails, retry }: Sp
   const handleSplitMark = useCallback(
     async (assetId: string, date: string) => {
       const key = `${assetId} ${date}`;
-      if (isAsOf || marking.current.has(key)) return;
+      if (isClosedToRecording || marking.current.has(key)) return;
       marking.current.add(key);
       try {
         const res = await splitGateway.addSplitMark(accountId, assetId, date);
@@ -76,7 +81,7 @@ export function useSplitActions({ accountId, isAsOf, holdingDetails, retry }: Sp
       }
       retry();
     },
-    [accountId, isAsOf, retry, showSnackbar, t],
+    [accountId, isClosedToRecording, retry, showSnackbar, t],
   );
 
   return {

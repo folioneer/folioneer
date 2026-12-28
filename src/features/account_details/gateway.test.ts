@@ -974,25 +974,13 @@ describe("accountDetailsGateway — getAccountDetails", () => {
     vi.clearAllMocks();
   });
 
-  it("passes null as_of_date for the live view when no date is given", async () => {
+  it("asks for the account as it stands today", async () => {
     mockInvoke.mockResolvedValue({ account_name: "Acme" });
 
     await accountDetailsGateway.getAccountDetails("account-1");
 
     expect(mockInvoke).toHaveBeenCalledWith("get_account_details", {
       accountId: "account-1",
-      asOfDate: null,
-    });
-  });
-
-  it("passes a non-empty as-of date through to the command", async () => {
-    mockInvoke.mockResolvedValue({ account_name: "Acme" });
-
-    await accountDetailsGateway.getAccountDetails("account-1", "2024-06-01");
-
-    expect(mockInvoke).toHaveBeenCalledWith("get_account_details", {
-      accountId: "account-1",
-      asOfDate: "2024-06-01",
     });
   });
 
@@ -1000,7 +988,7 @@ describe("accountDetailsGateway — getAccountDetails", () => {
     const err: AccountError = { code: "AccountNotFound", account_id: "no-such" };
     mockInvoke.mockRejectedValue(err);
 
-    const result = await accountDetailsGateway.getAccountDetails("no-such", "2024-06-01");
+    const result = await accountDetailsGateway.getAccountDetails("no-such");
 
     expect(result).toEqual({ status: "error", error: err });
   });

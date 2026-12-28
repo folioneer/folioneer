@@ -41,10 +41,10 @@ describe("useSplitActions — a split marked as handled (MKT-235)", () => {
     mockAddSplitMark.mockResolvedValue({ status: "ok", data: null });
   });
 
-  const renderActions = (isAsOf = false, holdingDetails = [holding([])]) =>
+  const renderActions = (isClosedToRecording = false, holdingDetails = [holding([])]) =>
     renderHook(
       (props: { holdingDetails: HoldingDetail[] }) =>
-        useSplitActions({ accountId: "account-1", isAsOf, retry, ...props }),
+        useSplitActions({ accountId: "account-1", isClosedToRecording, retry, ...props }),
       { initialProps: { holdingDetails } },
     );
 
@@ -94,7 +94,7 @@ describe("useSplitActions — a split marked as handled (MKT-235)", () => {
     expect(mockShowSnackbar).toHaveBeenCalledWith("error.Unknown", "error");
   });
 
-  it("marks nothing on a past date", async () => {
+  it("marks nothing in an archived account", async () => {
     const { result } = renderActions(true);
     await act(() => result.current.handleSplitMark("asset-1", "2026-06-12"));
     expect(mockAddSplitMark).not.toHaveBeenCalled();

@@ -25,7 +25,7 @@ type HoldingRowActionsProps = HoldingRowActionHandlers & {
   accountId: string;
   /** MKT-190 — true while this holding's backfill runs. */
   isBackfillingPriceHistory: boolean;
-  /** As-of (read-only past-date view): hide every mutating action button. */
+  /** Nothing is recorded here (an archived account, the demo): no action that records. */
   readOnly: boolean;
 };
 
@@ -71,7 +71,7 @@ export function HoldingRowActions({
 
   return (
     <div className="grid grid-flow-col grid-rows-2 gap-1 justify-start">
-      {/* As-of view is read-only: Buy/Sell/price-history/backfill/typed-by-hand toggle are hidden. */}
+      {/* Where nothing is recorded: Buy/Sell/price-history/backfill/typed-by-hand toggle are hidden. */}
       {!readOnly && (
         <>
           {/* TRX-041 — Buy modal from holding row */}

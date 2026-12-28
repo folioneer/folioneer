@@ -67,7 +67,7 @@ interface AppState {
   // preselect it. EUR until it is read (FXR-122).
   referenceCurrency: string;
   // DEM-018 — whether a demo exists for the portfolio's country, and whether it is open: while
-  // it is, every screen reads as the as-of view does, at its date, and records nothing.
+  // it is, every screen reads at its date, and records nothing.
   demo: { available: boolean; welcome_available?: boolean; open: boolean; date?: string };
   // BAK-026 — how many restores since the start: the header and the page are mounted again at each.
   restores: number;

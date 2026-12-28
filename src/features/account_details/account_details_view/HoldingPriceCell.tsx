@@ -10,7 +10,7 @@ type HoldingPriceCellProps = {
   row: HoldingRowViewModel;
   /** MKT-158 — the asset's price is typed by hand (`price_refresh_blocked`). */
   isPriceRefreshBlocked: boolean;
-  /** As-of (read-only past-date view): the edit-missing-ticker shortcut is hidden. */
+  /** Nothing is recorded here (an archived account, the demo): the edit-missing-ticker shortcut is hidden. */
   readOnly: boolean;
 };
 
@@ -59,7 +59,7 @@ export function HoldingPriceCell({ row, isPriceRefreshBlocked, readOnly }: Holdi
             </div>
           </>
         ) : row.currentPrice.kind === "missing_ticker" ? (
-          /* As-of view is read-only: the edit-missing-ticker shortcut (a write)
+          /* Where nothing is recorded: the edit-missing-ticker shortcut (a write)
            is hidden; the plain state text shows instead. */
           !readOnly ? (
             <LinkButton

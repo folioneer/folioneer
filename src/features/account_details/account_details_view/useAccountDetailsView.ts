@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
 import type { HoldingDetail } from "@/bindings";
 import { isArchivedAccount, otherAccounts } from "@/lib/accountChoices";
 import { isCashAsset } from "@/lib/cashAsset";
@@ -12,8 +11,6 @@ import {
   type StoredPerfPeriod,
 } from "@/lib/perfPeriodStorage";
 import { selectDemoOpen, useAppStore } from "@/lib/store";
-import { useToday } from "@/lib/useToday";
-import { formatIsoDateNumeric } from "@/ui/format/date";
 import { useCachedAssets } from "../gateway";
 import { toLotsTarget } from "../holding_lots/presenter";
 import type { ShareExchangeTarget } from "../share_exchange_transaction/useShareExchange";
@@ -46,28 +43,20 @@ import { useSplitActions } from "./useSplitActions";
  */
 export function useAccountDetailsView(accountId: string) {
   const navigate = useNavigate();
-  // As-of valuation date: none, or today (DEM-017), is the live view; another is read-only.
-  const [asOfDate, setAsOfDate] = useState("");
-  const today = useToday();
-  const isAsOf = asOfDate !== "" && asOfDate !== today;
-  // DEM-020 — the demo reads as the as-of view does: no action that would record.
+  // DEM-020 — the demo offers no action that would record.
   const demoOpen = useAppStore(selectDemoOpen);
   const accounts = useAppStore((state) => state.accounts);
-  // ACC-061 — nothing is recorded in an archived account, nor at a past date.
+  // ACC-061 — nothing is recorded in an archived account.
   const archived = isArchivedAccount(accounts, accountId);
-  const isClosedToRecording = isAsOf || archived;
-  const readOnly = isClosedToRecording || demoOpen;
-  const data = useAccountDetails(accountId, isAsOf ? asOfDate : "");
+  const readOnly = archived || demoOpen;
+  const data = useAccountDetails(accountId);
   const cachedAssets = useCachedAssets();
-  const { i18n } = useTranslation();
   const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? "";
   // FEE-076 — gate for every % management-fee surface on this view.
   const managementFeesEnabled =
     accounts.find((a) => a.id === accountId)?.management_fees_enabled ?? false;
 
-  // ACD-054 — performance-column period, remembered per account. The windowed
-  // returns are a live-view metric, so the as-of view pins the column to the
-  // since-start figure and the setter is inert while a past date is selected.
+  // ACD-054 — performance-column period, remembered per account.
   const [perfPeriodState, setPerfPeriodState] = useState<StoredPerfPeriod>(
     () => getPerfPeriod(accountId) ?? "since_start",
   );
@@ -79,11 +68,10 @@ export function useAccountDetailsView(accountId: string) {
 
   const setPerfPeriod = useCallback(
     (period: StoredPerfPeriod) => {
-      if (isAsOf) return;
       setPerfPeriodState(period);
       persistPerfPeriod(accountId, period);
     },
-    [accountId, isAsOf],
+    [accountId],
   );
 
   // ---------------------------------------------------------------------------
@@ -114,18 +102,18 @@ export function useAccountDetailsView(accountId: string) {
   // ---------------------------------------------------------------------------
   // ACD-035/036 — open the Add Transaction modal in place via the shell-mounted
   // AddTransactionModalMount (URL-driven), rather than navigating to a page. No
-  // cross-feature import: the FAB only mutates URL params. No-op in as-of (read-only).
+  // cross-feature import: the FAB only mutates URL params. No-op in an archived account.
   const handleAddTransaction = useCallback(() => {
-    if (isClosedToRecording) return;
+    if (archived) return;
     patchModalSearch(navigate, { modal: "add-transaction", prefillAccountId: accountId });
-  }, [navigate, accountId, isClosedToRecording]);
+  }, [navigate, accountId, archived]);
 
   const handleBuyOpen = useCallback(
     (target: ModalTarget) => {
-      if (isClosedToRecording) return;
+      if (archived) return;
       setBuyTarget(target);
     },
-    [isClosedToRecording],
+    [archived],
   );
   const handleBuyClose = useCallback(() => setBuyTarget(null), []);
   const handleBuySuccess = useCallback(() => {
@@ -135,10 +123,10 @@ export function useAccountDetailsView(accountId: string) {
 
   const handleSellOpen = useCallback(
     (target: SellTarget) => {
-      if (isClosedToRecording) return;
+      if (archived) return;
       setSellTarget(target);
     },
-    [isClosedToRecording],
+    [archived],
   );
   const handleSellClose = useCallback(() => setSellTarget(null), []);
   const handleSellSuccess = useCallback(() => {
@@ -157,9 +145,9 @@ export function useAccountDetailsView(accountId: string) {
   const handleHistoryClose = useCallback(() => setHistoryTarget(null), []);
 
   const handleOpenBalanceOpen = useCallback(() => {
-    if (isClosedToRecording) return;
+    if (archived) return;
     setOpenBalanceOpen(true);
-  }, [isClosedToRecording]);
+  }, [archived]);
   const handleOpenBalanceClose = useCallback(() => setOpenBalanceOpen(false), []);
   const handleOpenBalanceSuccess = useCallback(() => {
     setOpenBalanceOpen(false);
@@ -167,21 +155,21 @@ export function useAccountDetailsView(accountId: string) {
   }, [data]);
 
   const handleImportOpen = useCallback(() => {
-    if (isClosedToRecording) return;
+    if (archived) return;
     setImportOpen(true);
-  }, [isClosedToRecording]);
+  }, [archived]);
   const handleImportClose = useCallback(() => setImportOpen(false), []);
   // #1030 — the first steps' "Enter today's positions" and "Import a file".
   useOpenOnModalParam("opening-balance", handleOpenBalanceOpen);
   useOpenOnModalParam("account-import", handleImportOpen);
 
-  const cashActions = useCashActions({ isClosedToRecording, retry: data.retry });
+  const cashActions = useCashActions({ isClosedToRecording: archived, retry: data.retry });
 
   // #864's mock — free-shares modal state (entered from the header).
   const handleFreeSharesOpen = useCallback(() => {
-    if (isClosedToRecording) return;
+    if (archived) return;
     setFreeSharesOpen(true);
-  }, [isClosedToRecording]);
+  }, [archived]);
   const handleFreeSharesClose = useCallback(() => setFreeSharesOpen(false), []);
   const handleFreeSharesSuccess = useCallback(() => {
     setFreeSharesOpen(false);
@@ -190,9 +178,9 @@ export function useAccountDetailsView(accountId: string) {
 
   // #864's mock — one-off management-fee modal state (entered from the header).
   const handleManagementFeeOpen = useCallback(() => {
-    if (isClosedToRecording) return;
+    if (archived) return;
     setManagementFeeOpen(true);
-  }, [isClosedToRecording]);
+  }, [archived]);
   const handleManagementFeeClose = useCallback(() => setManagementFeeOpen(false), []);
   const handleManagementFeeSuccess = useCallback(() => {
     setManagementFeeOpen(false);
@@ -201,9 +189,9 @@ export function useAccountDetailsView(accountId: string) {
 
   // #864's mock — interest modal state (entered from the header).
   const handleInterestOpen = useCallback(() => {
-    if (isClosedToRecording) return;
+    if (archived) return;
     setInterestOpen(true);
-  }, [isClosedToRecording]);
+  }, [archived]);
   const handleInterestClose = useCallback(() => setInterestOpen(false), []);
   const handleInterestSuccess = useCallback(() => {
     setInterestOpen(false);
@@ -213,10 +201,10 @@ export function useAccountDetailsView(accountId: string) {
   // FEE-011 — recurring fee-schedule modal, opened per holding from its row action.
   const handleFeeScheduleOpen = useCallback(
     (assetId: string, assetName: string) => {
-      if (isClosedToRecording) return;
+      if (archived) return;
       setFeeScheduleTarget({ assetId, assetName });
     },
-    [isClosedToRecording],
+    [archived],
   );
   const handleFeeScheduleClose = useCallback(() => setFeeScheduleTarget(null), []);
   const handleFeeScheduleSuccess = useCallback(() => {
@@ -226,7 +214,7 @@ export function useAccountDetailsView(accountId: string) {
 
   const split = useSplitActions({
     accountId,
-    isAsOf: isClosedToRecording,
+    isClosedToRecording: archived,
     holdingDetails: data.holdingDetails,
     retry: data.retry,
   });
@@ -234,12 +222,12 @@ export function useAccountDetailsView(accountId: string) {
   // FRA-010 — the form of a fraction sold for cash, opened per holding from its row action.
   const handleFractionOpen = useCallback(
     (assetId: string) => {
-      if (isClosedToRecording) return;
+      if (archived) return;
       const holding = data.holdingDetails.find((h) => h.asset_id === assetId);
       if (!holding) return;
       setFractionTarget({ assetId: holding.asset_id, assetName: holding.asset_name });
     },
-    [isClosedToRecording, data.holdingDetails],
+    [archived, data.holdingDetails],
   );
   const handleFractionClose = useCallback(() => setFractionTarget(null), []);
   const handleFractionSuccess = useCallback(() => {
@@ -250,10 +238,10 @@ export function useAccountDetailsView(accountId: string) {
   // WOF-050 — write-off form, opened per holding from its row action.
   const handleWriteOffOpen = useCallback(
     (target: WriteOffTarget) => {
-      if (isClosedToRecording) return;
+      if (archived) return;
       setWriteOffTarget(target);
     },
-    [isClosedToRecording],
+    [archived],
   );
   const handleWriteOffClose = useCallback(() => setWriteOffTarget(null), []);
   const handleWriteOffSuccess = useCallback(() => {
@@ -269,10 +257,10 @@ export function useAccountDetailsView(accountId: string) {
   );
   const handleTransferOpen = useCallback(
     (target: TransferTarget) => {
-      if (isClosedToRecording) return;
+      if (archived) return;
       setTransferTarget(target);
     },
-    [isClosedToRecording],
+    [archived],
   );
   const handleTransferClose = useCallback(() => setTransferTarget(null), []);
   const handleTransferSuccess = useCallback(() => {
@@ -283,10 +271,10 @@ export function useAccountDetailsView(accountId: string) {
   // #619 (window.md § cash-transfer-form) — the cash transfer form, opened from the Cash row.
   const handleCashTransferOpen = useCallback(
     (target: CashTransferTarget) => {
-      if (isClosedToRecording) return;
+      if (archived) return;
       setCashTransferTarget(target);
     },
-    [isClosedToRecording],
+    [archived],
   );
   const handleCashTransferClose = useCallback(() => setCashTransferTarget(null), []);
   const handleCashTransferSuccess = useCallback(() => {
@@ -298,14 +286,14 @@ export function useAccountDetailsView(accountId: string) {
   // its row action.
   const handleShareExchangeOpen = useCallback(
     (target: TransferTarget) => {
-      if (isClosedToRecording) return;
+      if (archived) return;
       const asset = cachedAssets.find((a) => a.id === target.assetId);
       setShareExchangeTarget({
         ...target,
         assetCurrency: asset?.currency ?? target.accountCurrency,
       });
     },
-    [isClosedToRecording, cachedAssets],
+    [archived, cachedAssets],
   );
   const handleShareExchangeClose = useCallback(() => setShareExchangeTarget(null), []);
   const handleShareExchangeSuccess = useCallback(() => {
@@ -318,7 +306,7 @@ export function useAccountDetailsView(accountId: string) {
   // (HNO-020); no note yet → create mode.
   const handleHoldingNoteOpen = useCallback(
     (assetId: string) => {
-      if (isClosedToRecording) return;
+      if (archived) return;
       const holding = data.holdingDetails.find((h) => h.asset_id === assetId);
       if (!holding) return;
       setHoldingNoteTarget({
@@ -335,14 +323,13 @@ export function useAccountDetailsView(accountId: string) {
             : null,
       });
     },
-    [isClosedToRecording, data.holdingDetails],
+    [archived, data.holdingDetails],
   );
   const handleHoldingNoteClose = useCallback(() => setHoldingNoteTarget(null), []);
 
   // #515 (the validated mock), CBM-034 — the lots of a holding, on an account under FIFO
   // (under the weighted average there are none).
-  const showsLots =
-    !isAsOf && accounts.find((a) => a.id === accountId)?.cost_basis_method === "Fifo";
+  const showsLots = accounts.find((a) => a.id === accountId)?.cost_basis_method === "Fifo";
   const handleLotsOpen = useCallback(
     (assetId: string) => {
       const holding = data.holdingDetails.find((h) => h.asset_id === assetId);
@@ -358,7 +345,7 @@ export function useAccountDetailsView(accountId: string) {
     data.retry();
   }, [data]);
 
-  const priceActions = usePriceActions({ accountId, isAsOf: isClosedToRecording });
+  const priceActions = usePriceActions({ accountId, isClosedToRecording: archived });
 
   // ---------------------------------------------------------------------------
   // Derived flags
@@ -382,7 +369,7 @@ export function useAccountDetailsView(accountId: string) {
     [data.holdingDetails],
   );
   const holdingPayments = useHoldingPayments({
-    isClosedToRecording,
+    isClosedToRecording: archived,
     retry: data.retry,
     activeNonCashHoldings,
     closedHoldings: data.closedHoldings,
@@ -423,19 +410,10 @@ export function useAccountDetailsView(accountId: string) {
     holdings: data.holdings,
     holdingDetails: data.holdingDetails,
     closedHoldings: data.closedHoldings,
-    // As-of (read-only past-date valuation)
-    asOfDate,
-    // As-of date formatted in the user's locale, for the read-only banner (F5).
-    asOfDateFormatted: formatIsoDateNumeric(asOfDate, i18n.language),
-    // Date shown in the selector: the chosen past date, or "" in the live view so
-    // the field renders its "Today" placeholder instead of the literal current date.
-    asOfDisplayDate: isAsOf ? asOfDate : "",
-    setAsOfDate,
-    isAsOf,
     readOnly,
     archived,
-    // ACD-054 — selected performance-column period; since-start in the as-of view.
-    perfPeriod: isAsOf ? ("since_start" as const) : perfPeriodState,
+    // ACD-054 — selected performance-column period.
+    perfPeriod: perfPeriodState,
     setPerfPeriod,
     // Derived
     accountCurrency,

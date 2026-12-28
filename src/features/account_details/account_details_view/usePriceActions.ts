@@ -12,12 +12,12 @@ import {
 
 interface PriceActionsParams {
   accountId: string;
-  isAsOf: boolean;
+  isClosedToRecording: boolean;
 }
 
 /** What a holding's row does to its asset's prices: typed by hand or fetched, and their history
  * filled. */
-export function usePriceActions({ accountId, isAsOf }: PriceActionsParams) {
+export function usePriceActions({ accountId, isClosedToRecording }: PriceActionsParams) {
   const fetchAssets = useAppStore((state) => state.fetchAssets);
   const showSnackbar = useSnackbar();
   const { t } = useTranslation();
@@ -28,7 +28,7 @@ export function usePriceActions({ accountId, isAsOf }: PriceActionsParams) {
   // with a snackbar. Errors surface via the snackbar's i18n pipeline.
   const handleTogglePriceRefreshBlocked = useCallback(
     async (assetId: string, currentlyBlocked: boolean) => {
-      if (isAsOf) return;
+      if (isClosedToRecording) return;
       try {
         const res = currentlyBlocked
           ? await accountDetailsGateway.unblockAssetPriceRefresh(assetId)
@@ -52,7 +52,7 @@ export function usePriceActions({ accountId, isAsOf }: PriceActionsParams) {
         showSnackbar(t("error.Unknown"), "error");
       }
     },
-    [fetchAssets, showSnackbar, t, isAsOf],
+    [fetchAssets, showSnackbar, t, isClosedToRecording],
   );
 
   // MKT-190/197 — fill a holding's price history over the held period, then report
@@ -61,7 +61,7 @@ export function usePriceActions({ accountId, isAsOf }: PriceActionsParams) {
   const [backfillingAssetIds, setBackfillingAssetIds] = useState<string[]>([]);
   const handleBackfillPriceHistory = useCallback(
     async (assetId: string) => {
-      if (isAsOf) return;
+      if (isClosedToRecording) return;
       setBackfillingAssetIds((running) => [...running, assetId]);
       try {
         const res = await accountDetailsGateway.backfillHoldingPriceHistory(accountId, assetId);
@@ -79,7 +79,7 @@ export function usePriceActions({ accountId, isAsOf }: PriceActionsParams) {
         setBackfillingAssetIds((running) => running.filter((id) => id !== assetId));
       }
     },
-    [accountId, isAsOf, showSnackbar, t],
+    [accountId, isClosedToRecording, showSnackbar, t],
   );
 
   return { handleTogglePriceRefreshBlocked, backfillingAssetIds, handleBackfillPriceHistory };

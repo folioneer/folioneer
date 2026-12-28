@@ -322,7 +322,7 @@ Promotion destinations (see F28): generic UI hooks → `ui/hooks/`; generic comp
 
 **F29** — The frontend MUST be deterministically instrumentable: the same state renders the same DOM, and what a test or an assistive technology holds stays valid until the state it shows changes. Concretely:
 
-- A re-fetch after a change keeps the current content mounted. The loading state shows for the first load and for a change of key (another account, another date) only — never for an event-driven re-fetch, which would unmount and remount every row.
+- A re-fetch after a change keeps the current content mounted. The loading state shows for the first load and for a change of key (another account, another year) only — never for an event-driven re-fetch, which would unmount and remount every row.
 - Every control a user or a test must reach carries a stable `id` (F25) and an accessible name; a clickable container holds a real control of its own rather than relying on a click bubbling from a child (DEBT-041).
 - Pending, empty and error states are explicit elements with their own `id`, not the absence of content.
 

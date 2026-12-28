@@ -203,16 +203,11 @@ describe("useAccountDetails — why a price was not updated (MKT-222)", () => {
     expect(result.current.holdings[0]?.fetchFailedOn).toBe("2026-10-18");
   });
 
-  it("reads no reason for a past date, and shows none when the read fails", async () => {
+  it("shows no reason when the read of the reasons fails", async () => {
     mockGetAccountDetails.mockResolvedValue({
       status: "ok",
       data: makeResponse({ holdings: [makeHolding()] }),
     });
-    const past = renderHook(() => useAccountDetails("acc-1", "2026-01-02"));
-    await act(async () => {});
-    expect(mockGetPriceFetchFailures).not.toHaveBeenCalled();
-    expect(past.result.current.holdings[0]?.fetchFailure).toBeNull();
-
     mockGetPriceFetchFailures.mockResolvedValueOnce({
       status: "error",
       error: { code: "DatabaseError" },

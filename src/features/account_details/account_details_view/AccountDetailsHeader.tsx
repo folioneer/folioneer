@@ -7,7 +7,6 @@ import { Button } from "@/ui/components/button/Button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { WarningChip } from "@/ui/components/chip/WarningChip";
 import { CompactSelect } from "@/ui/components/field/CompactSelect";
-import { DateField } from "@/ui/components/field/DateField";
 import { formatIsoDateTime } from "@/ui/format/date";
 import { useUnarchiveAccount } from "../archiving/useUnarchiveAccount";
 import { useRefreshAccountPrices } from "../refresh_prices/useRefreshAccountPrices";
@@ -19,7 +18,7 @@ interface AccountDetailsHeaderProps {
   view: ReturnType<typeof useAccountDetailsView>;
 }
 
-/** The account page's header: its date, its total and its actions, and what it is read as. */
+/** The account page's header: its total and its actions, and what it is read as. */
 export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -42,37 +41,19 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
                   on narrow viewports/fonts; wrapping keeps every button clickable
                   instead of letting nowrap stats overlap them. */}
             <div className="flex items-center gap-4 min-w-0 flex-wrap">
-              {/* Read-only "holdings as of a past date" selector. Leads the
-                    header, label-less (named via aria-label, F24). Picking a past
-                    date switches the page into the read-only as-of view; clearing
-                    it (or picking today) returns to the live view. */}
-              <div className="w-44 shrink-0">
-                <DateField
-                  id="account-details-as-of-date"
-                  aria-label={t("account_details.as_of_date_label")}
-                  title={t("account_details.as_of_date_label")}
-                  placeholder={t("account_details.as_of_today_placeholder")}
-                  value={view.asOfDisplayDate}
-                  onChange={(e) => view.setAsOfDate(e.target.value)}
+              {/* ACD-054 — performance-column period selector. */}
+              <div className="w-40 shrink-0">
+                <CompactSelect<StoredPerfPeriod>
+                  id="account-details-perf-period"
+                  label={t("account_details.perf_period_label")}
+                  value={view.perfPeriod}
+                  options={PERF_PERIODS.map((period) => ({
+                    value: period,
+                    label: t(`account_details.perf_period_${period}`),
+                  }))}
+                  onChange={view.setPerfPeriod}
                 />
               </div>
-              {/* ACD-054 — performance-column period selector. The windowed
-                    returns are a live-view metric, so the selector is hidden in
-                    the read-only as-of view (the column pins to since-start). */}
-              {!view.isAsOf && (
-                <div className="w-40 shrink-0">
-                  <CompactSelect<StoredPerfPeriod>
-                    id="account-details-perf-period"
-                    label={t("account_details.perf_period_label")}
-                    value={view.perfPeriod}
-                    options={PERF_PERIODS.map((period) => ({
-                      value: period,
-                      label: t(`account_details.perf_period_${period}`),
-                    }))}
-                    onChange={view.setPerfPeriod}
-                  />
-                </div>
-              )}
               {/* CSH-094 / #864 — Global Value (cash + priced holdings, account currency), the
                     header's only total (the validated mock) */}
               <p className="text-sm text-m3-on-surface-variant whitespace-nowrap">
@@ -123,8 +104,8 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
                 aria-label={t("account_details.action_journal")}
                 title={t("account_details.action_journal")}
               />
-              {/* MKT-131 — per-account "Refresh prices"; hidden in read-only as-of and
-                    in a computer with no External provider chosen (MKT-212) */}
+              {/* MKT-131 — per-account "Refresh prices"; hidden where nothing is
+                    recorded and in a computer with no External provider chosen (MKT-212) */}
               {!view.readOnly && hasExternalProvider && (
                 <IconButton
                   id="account-details-refresh-prices"
@@ -138,7 +119,7 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
                   title={t("account_details.action_refresh_prices")}
                 />
               )}
-              {/* #864's mock — Record actions; hidden in read-only as-of. */}
+              {/* #864's mock — Record actions; hidden where nothing is recorded. */}
               {!view.readOnly && <HeaderRecordActions view={view} />}
             </div>
             {/* AGT-069 — which AI agent created the account, and in which session */}
@@ -176,25 +157,6 @@ export function AccountDetailsHeader({ accountId, view }: AccountDetailsHeaderPr
               {t("account.action_unarchive")}
             </Button>
           )}
-        </div>
-      )}
-
-      {/* Read-only as-of banner: shown while a past date is selected. */}
-      {view.isAsOf && (
-        <div
-          id="account-details-as-of-banner"
-          className="flex items-center justify-between gap-3 px-6 py-2 bg-m3-tertiary-container text-m3-on-tertiary-container text-sm"
-        >
-          <span>{t("account_details.as_of_banner", { date: view.asOfDateFormatted })}</span>
-          <Button
-            id="account-details-as-of-reset"
-            variant="secondary"
-            size="sm"
-            icon={<RotateCcw size={14} />}
-            onClick={() => view.setAsOfDate("")}
-          >
-            {t("account_details.as_of_back_to_today")}
-          </Button>
         </div>
       )}
     </>

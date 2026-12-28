@@ -17,7 +17,7 @@ type CashHoldingRowProps = {
   onTransferCash?: (target: CashTransferTarget) => void;
   /** FEE-076 — render the Management Fees column; false when the account has the mechanism disabled. */
   showManagementFees: boolean;
-  /** As-of (read-only past-date view): hide every mutating action button. */
+  /** Nothing is recorded here (an archived account, the demo): no action that records. */
   readOnly: boolean;
 };
 

@@ -11,7 +11,7 @@ import { PINNED_ACTIONS_CELL, PINNED_ASSET_CELL } from "../shared/pinnedColumns"
 type ClosedHoldingRowProps = {
   row: ClosedHoldingRowViewModel;
   accountId: string;
-  /** MKT-190 — fill the price history of the held period; absent in the as-of view. */
+  /** MKT-190 — fill the price history of the held period; absent where nothing is recorded. */
   onBackfillPriceHistory?: (assetId: string) => void;
   /** MKT-190 — true while this holding's backfill runs. */
   isBackfillingPriceHistory?: boolean;

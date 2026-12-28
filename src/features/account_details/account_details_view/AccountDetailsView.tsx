@@ -378,7 +378,7 @@ export function AccountDetailsView() {
 
       {/* ACD-035/036 — add-transaction entry point is a global FAB (replaces the
           former contextual "Add Transaction" buttons in the header / empty states).
-          Hidden in the read-only as-of view. */}
+          Hidden where nothing is recorded. */}
       {!view.readOnly && (
         <FAB
           id="account-details-add-transaction-fab"

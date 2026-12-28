@@ -230,7 +230,7 @@ describe("accountPerformanceGateway — getAccountHoldings", () => {
   });
 
   // PRF-082 — the holdings read backing the asset selector passes through unchanged (F27),
-  // always for today (asOfDate null)
+  // always for today
   it("passes through ok result with the account holdings (PRF-082)", async () => {
     const response = makeDetailsResponse();
     mockInvoke.mockResolvedValue(response);
@@ -244,7 +244,6 @@ describe("accountPerformanceGateway — getAccountHoldings", () => {
     }
     expect(mockInvoke).toHaveBeenCalledWith("get_account_details", {
       accountId: "account-1",
-      asOfDate: null,
     });
   });
 

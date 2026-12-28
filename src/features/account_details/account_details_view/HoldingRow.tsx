@@ -37,7 +37,7 @@ type HoldingRowProps = HoldingRowActionHandlers & {
   showManagementFees?: boolean;
   /** ACD-054 — selected period for the Performance % column. */
   perfPeriod?: StoredPerfPeriod;
-  /** As-of (read-only past-date view): hide every mutating action button. */
+  /** Nothing is recorded here (an archived account, the demo): no action that records. */
   readOnly?: boolean;
 };
 
@@ -193,7 +193,7 @@ export function HoldingRow({
             )}
           </div>
         ) : row.currentPrice.kind === "present" && !readOnly ? (
-          /* As-of view is read-only: the Record-FX-rate shortcut (a write) is
+          /* Where nothing is recorded: the Record-FX-rate shortcut (a write) is
              hidden. */
           <LinkButton
             id={`action-record-fx-rate-${row.assetId}`}

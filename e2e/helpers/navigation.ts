@@ -32,7 +32,7 @@ export async function navigateToAccounts(): Promise<void> {
  * `<tr>` — the row centre overlaps action buttons that stopPropagation; the name
  * cell bubbles to the row's onClick. Assumes `navigateToAccounts()` ran first.
  * Waits for the header Performance button (PRF-010), present on every account
- * details view (live and read-only as-of).
+ * details view.
  */
 export async function navigateToAccountDetails(accountId: string): Promise<void> {
   const nameCell = await $(`#account-row-${accountId} td:first-child`);

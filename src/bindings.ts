@@ -1236,14 +1236,12 @@ async applyDueFeeDeductions() : Promise<Result<null, FeeGenerationError>> {
 }
 },
 /**
- * Returns the full account details view for the given account (ACD-012 to ACD-041).
- * 
- * `as_of_date` selects the valuation date: `None` is the live view (today),
- * `Some("YYYY-MM-DD")` reconstructs the account read-only as it stood on a past date.
+ * Returns the full account details view for the given account, as it stands today (ACD-012 to
+ * ACD-041).
  */
-async getAccountDetails(accountId: string, asOfDate: string | null) : Promise<Result<AccountDetailsResponse, AccountError>> {
+async getAccountDetails(accountId: string) : Promise<Result<AccountDetailsResponse, AccountError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_account_details", { accountId, asOfDate }) };
+    return { status: "ok", data: await TAURI_INVOKE("get_account_details", { accountId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -5231,7 +5229,7 @@ cost_basis: number;
 realized_pnl: number; 
 /**
  * WOF-022 — the realized P&L of the holding's write-offs whose reason is Lost, included
- * in `realized_pnl` (account currency, ≤ 0); 0 for cash and in the past-date view.
+ * in `realized_pnl` (account currency, ≤ 0); 0 for cash.
  */
 realized_lost: number; 
 /**

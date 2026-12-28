@@ -9,7 +9,7 @@ interface UnrecordedSplitWarningsProps {
   assetId: string;
   splits: UnrecordedSplit[];
   /** Opens the split form filled with a warning's split; absent where the split action is
-   *  hidden (a past date, an archived asset). */
+   *  hidden (an archived account or asset). */
   onRecord?: (assetId: string, prefill?: SplitTarget["prefill"]) => void;
   /** Marks a warning's split as handled in the account; absent where the split action is
    *  hidden, as the mock says. */
