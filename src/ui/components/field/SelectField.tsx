@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import type { SelectHTMLAttributes } from "react";
+import { describedBy } from "./describedBy";
 import { FieldError } from "./FieldError";
 
 interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
@@ -28,7 +29,7 @@ export function SelectField({
           className={`m3-input w-full appearance-none cursor-pointer ${error ? "border-m3-error" : ""} ${className}`}
           {...props}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : props["aria-describedby"]}
+          aria-describedby={describedBy(id, error, props["aria-describedby"])}
         >
           {(options ?? []).map((option) => (
             <option
