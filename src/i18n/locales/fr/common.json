@@ -850,7 +850,7 @@
       "no_price_available": "Pas de prix disponible"
     },
     "fetch_failure": {
-      "NoData": "Non mis à jour : aucun prix du fournisseur",
+      "NoData": "Aucun prix pour ce ticker : vérifiez-le",
       "ProviderUnreachable": "Non mis à jour : le fournisseur est injoignable",
       "NotSaved": "Non mis à jour : le prix n'a pas pu être enregistré",
       "tooltip": "Récupération qui n'a pas trouvé son prix : {{date}}"

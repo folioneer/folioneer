@@ -13,6 +13,8 @@ const USER_AGENT: &str = "Mozilla/5.0";
 const REQUEST_TIMEOUT_SECS: u64 = 10;
 const SECONDS_PER_DAY: i64 = 86_400;
 const MICROS_PER_UNIT: f64 = 1_000_000.0;
+/// `chart.error.code` for a symbol Yahoo does not know.
+const UNKNOWN_SYMBOL_CODE: &str = "Not Found";
 /// Minor-unit divisor for pence/cents/agorot quotes (MKT-125).
 const MINOR_UNIT_DIVISOR: f64 = 100.0;
 /// The largest term of a split ratio taken as data; anything larger is provider garbage.
@@ -41,21 +43,7 @@ impl ReqwestYahooClient {
 impl PriceProvider for ReqwestYahooClient {
     async fn fetch_price(&self, symbol: &str) -> Result<Option<Quote>> {
         let url = format!("{YAHOO_CHART_URL}{symbol}?interval=1d&range=1d");
-        let response = self
-            .client
-            .get(&url)
-            .header(reqwest::header::USER_AGENT, USER_AGENT)
-            .send()
-            .await
-            .with_context(|| format!("Yahoo fetch request failed for symbol: {symbol}"))?;
-        // Yahoo returns 200 with a JSON `chart.error` for an unknown symbol; only a
-        // genuine transport failure is a non-success status.
-        if !response.status().is_success() {
-            anyhow::bail!("Yahoo returned status {} for {symbol}", response.status());
-        }
-        let body = crate::shared::infrastructure::http::read_capped_text(response)
-            .await
-            .with_context(|| format!("Yahoo response read failed for symbol: {symbol}"))?;
+        let body = self.chart_body(&url, symbol).await?;
         parse_quote(&body)
             .with_context(|| format!("Yahoo response parse failed for symbol: {symbol}"))
     }
@@ -75,23 +63,7 @@ impl PriceProvider for ReqwestYahooClient {
         let period2 = utc_day_start_epoch_seconds(to)? + SECONDS_PER_DAY - 1;
         let url =
             format!("{YAHOO_CHART_URL}{symbol}?period1={period1}&period2={period2}&interval=1d");
-        let response = self
-            .client
-            .get(&url)
-            .header(reqwest::header::USER_AGENT, USER_AGENT)
-            .send()
-            .await
-            .with_context(|| format!("Yahoo daily-close request failed for symbol: {symbol}"))?;
-        // Yahoo returns 200 with a JSON `chart.error` for an unknown symbol; only a
-        // genuine transport failure is a non-success status.
-        if !response.status().is_success() {
-            anyhow::bail!("Yahoo returned status {} for {symbol}", response.status());
-        }
-        let body = crate::shared::infrastructure::http::read_capped_text(response)
-            .await
-            .with_context(|| {
-                format!("Yahoo daily-close response read failed for symbol: {symbol}")
-            })?;
+        let body = self.chart_body(&url, symbol).await?;
         let Some(closes) = parse_daily_closes(&body).with_context(|| {
             format!("Yahoo daily-close response parse failed for symbol: {symbol}")
         })?
@@ -127,6 +99,27 @@ fn dated_split_factor(split: &YahooSplit) -> DatedSplitFactor {
 }
 
 impl ReqwestYahooClient {
+    /// The JSON body Yahoo answers a chart request with.
+    async fn chart_body(&self, url: &str, symbol: &str) -> Result<String> {
+        let response = self
+            .client
+            .get(url)
+            .header(reqwest::header::USER_AGENT, USER_AGENT)
+            .send()
+            .await
+            .with_context(|| format!("Yahoo request failed for symbol: {symbol}"))?;
+        let status = response.status();
+        let body = crate::shared::infrastructure::http::read_capped_text(response)
+            .await
+            .with_context(|| {
+                format!("Yahoo response read failed (status {status}) for symbol: {symbol}")
+            })?;
+        if !is_an_answer(status, &body) {
+            anyhow::bail!("Yahoo returned status {status} for {symbol}");
+        }
+        Ok(body)
+    }
+
     /// The splits Yahoo reports from `period1` to now, in one request of monthly bars:
     /// a close is adjusted for every later split, those after the window included, and
     /// a daily series up to now would outgrow the response cap.
@@ -135,22 +128,25 @@ impl ReqwestYahooClient {
         let url = format!(
             "{YAHOO_CHART_URL}{symbol}?period1={period1}&period2={period2}&interval=1mo&events=splits"
         );
-        let response = self
-            .client
-            .get(&url)
-            .header(reqwest::header::USER_AGENT, USER_AGENT)
-            .send()
-            .await
-            .with_context(|| format!("Yahoo split request failed for symbol: {symbol}"))?;
-        if !response.status().is_success() {
-            anyhow::bail!("Yahoo returned status {} for {symbol}", response.status());
-        }
-        let body = crate::shared::infrastructure::http::read_capped_text(response)
-            .await
-            .with_context(|| format!("Yahoo split response read failed for symbol: {symbol}"))?;
+        let body = self.chart_body(&url, symbol).await?;
         parse_splits(&body)
             .with_context(|| format!("Yahoo split response parse failed for symbol: {symbol}"))
     }
+}
+
+/// Whether Yahoo answered the request, and did not fail it: a success, or the 404 it gives
+/// for a symbol it does not know, whose body says so in `chart.error` (MKT-114, MKT-220). A
+/// 404 without that body is a failure of the provider, as any other status.
+fn is_an_answer(status: reqwest::StatusCode, body: &str) -> bool {
+    status.is_success()
+        || (status == reqwest::StatusCode::NOT_FOUND
+            && serde_json::from_str::<ChartEnvelope>(body).is_ok_and(|envelope| {
+                envelope.chart.error.is_some_and(|error| {
+                    error
+                        .get("code")
+                        .is_some_and(|code| code == UNKNOWN_SYMBOL_CODE)
+                })
+            }))
 }
 
 /// A split Yahoo reports: its exchange-local date and its ratio, `numerator` new shares

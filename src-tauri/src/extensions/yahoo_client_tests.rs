@@ -36,6 +36,36 @@ fn unknown_symbol_returns_ok_none() {
     assert_eq!(parse_quote(body).unwrap(), None);
 }
 
+// MKT-220 — Yahoo answers an unknown symbol with a 404 whose body says so (recorded on
+// 2026-12-28): it is an answer with no price, never a provider that cannot be reached.
+#[test]
+fn mkt_220_a_404_that_names_an_unknown_symbol_is_an_answer() {
+    let body = r#"{"chart":{"result":null,"error":{"code":"Not Found","description":"No data found, symbol may be delisted"}}}"#;
+    let quote = parse_quote(body).unwrap();
+    let closes = parse_daily_closes(body).unwrap();
+    assert!(is_an_answer(reqwest::StatusCode::NOT_FOUND, body));
+    assert_eq!(quote, None);
+    assert_eq!(closes, None);
+}
+
+// MKT-220 — any other failure stays the provider's: a 404 from something in between, a
+// refusal or an outage, whatever its body.
+#[test]
+fn mkt_220_any_other_status_is_a_failure_of_the_provider() {
+    let unknown = r#"{"chart":{"result":null,"error":{"code":"Not Found","description":""}}}"#;
+    let other = r#"{"chart":{"result":null,"error":{"code":"Unauthorized","description":""}}}"#;
+    assert!(!is_an_answer(
+        reqwest::StatusCode::NOT_FOUND,
+        "<html>404</html>"
+    ));
+    assert!(!is_an_answer(reqwest::StatusCode::NOT_FOUND, other));
+    assert!(!is_an_answer(
+        reqwest::StatusCode::TOO_MANY_REQUESTS,
+        unknown
+    ));
+    assert!(!is_an_answer(reqwest::StatusCode::BAD_GATEWAY, unknown));
+}
+
 // No price in the response (null regularMarketPrice) is a quiet skip.
 #[test]
 fn missing_price_returns_ok_none() {
