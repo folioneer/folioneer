@@ -680,8 +680,6 @@
     "filter_asset_label": "Actif",
     "filter_type_label": "Type",
     "filter_all": "Tous",
-    "filter_amount_min": "Montant min",
-    "filter_amount_max": "Montant max",
     "type_purchase": "Achat",
     "type_sell": "Vente",
     "type_openingbalance": "Solde d'ouverture",

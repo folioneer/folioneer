@@ -367,14 +367,11 @@ fn txl_060_the_filter_keeps_rows_but_not_the_balance() {
         cash_and_trades(),
         &JournalFilter {
             asset_id: Some("aapl".to_string()),
-            transaction_type: None,
-            amount_min: Some(5 * M),
-            amount_max: Some(30 * M),
-            newest_first: false,
+            ..JournalFilter::default()
         },
     );
 
-    assert_eq!(ids(&journal), vec!["t3", "t4"]);
+    assert_eq!(ids(&journal), vec!["t3", "t4", "t6"]);
     assert_eq!(journal.rows[1].cash_balance, 75 * M);
 
     let by_type = AccountJournal::from_transactions(
@@ -430,28 +427,4 @@ fn txl_060_newest_first_reverses_the_rows() {
 
     assert_eq!(ids(&journal), vec!["t6", "t5", "t4", "t3", "t2", "t1"]);
     assert_eq!(journal.rows[0].cash_balance, 77 * M);
-}
-
-// TXL-060 — the amount bounds compare the recorded total: interest records none, and a
-// lowest total above the highest keeps no row.
-#[test]
-fn txl_060_amount_bounds_compare_the_recorded_total() {
-    let from_one = AccountJournal::from_transactions(
-        cash_and_trades(),
-        &JournalFilter {
-            amount_min: Some(1),
-            ..JournalFilter::default()
-        },
-    );
-    assert_eq!(ids(&from_one), vec!["t1", "t2", "t3", "t4"]);
-
-    let crossed = AccountJournal::from_transactions(
-        cash_and_trades(),
-        &JournalFilter {
-            amount_min: Some(10 * M),
-            amount_max: Some(5 * M),
-            ..JournalFilter::default()
-        },
-    );
-    assert!(crossed.rows.is_empty());
 }

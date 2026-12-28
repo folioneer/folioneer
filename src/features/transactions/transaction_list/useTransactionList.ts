@@ -83,8 +83,6 @@ export function useTransactionList() {
         const res = await transactionGateway.getAccountJournal(accId, {
           asset_id: asId,
           transaction_type: null,
-          amount_min: null,
-          amount_max: null,
           newest_first: newestFirst,
         });
         const found = res.status === "ok" ? res.data.rows.map((row) => row.transaction) : [];

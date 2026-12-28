@@ -680,8 +680,6 @@
     "filter_asset_label": "Anlage",
     "filter_type_label": "Typ",
     "filter_all": "Alle",
-    "filter_amount_min": "Mindestbetrag",
-    "filter_amount_max": "Höchstbetrag",
     "type_purchase": "Kauf",
     "type_sell": "Verkauf",
     "type_openingbalance": "Anfangsbestand",

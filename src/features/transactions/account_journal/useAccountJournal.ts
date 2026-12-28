@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import type { AccountJournal, JournalFilter, Transaction, TransactionType } from "@/bindings";
 import { accountMutationErrorToI18n } from "@/features/accounts/shared/presenter";
 import { logger } from "@/lib/logger";
-import { decimalToMicro } from "@/lib/microUnits";
 import { useAppStore } from "@/lib/store";
 import { sortedByName } from "@/ui/format/choiceOptions";
 import type { I18nMessage } from "@/ui/format/i18n";
@@ -22,19 +21,15 @@ const UNKNOWN_ERROR: I18nMessage = { key: "error.Unknown" };
 interface JournalFilters {
   assetId: string;
   type: string;
-  amountMin: string;
-  amountMax: string;
 }
 
-const EMPTY_FILTERS: JournalFilters = { assetId: "", type: "", amountMin: "", amountMax: "" };
+const EMPTY_FILTERS: JournalFilters = { assetId: "", type: "" };
 
 /** The form's filters and order as the account journal query takes them (TXL-060). */
 function toJournalFilter(filters: JournalFilters, sortDirection: "asc" | "desc"): JournalFilter {
   return {
     asset_id: filters.assetId || null,
     transaction_type: (filters.type || null) as TransactionType | null,
-    amount_min: filters.amountMin.trim() !== "" ? decimalToMicro(filters.amountMin) : null,
-    amount_max: filters.amountMax.trim() !== "" ? decimalToMicro(filters.amountMax) : null,
     newest_first: sortDirection === "desc",
   };
 }

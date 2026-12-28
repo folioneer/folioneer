@@ -680,8 +680,6 @@
     "filter_asset_label": "Asset",
     "filter_type_label": "Type",
     "filter_all": "All",
-    "filter_amount_min": "Min amount",
-    "filter_amount_max": "Max amount",
     "type_purchase": "Purchase",
     "type_sell": "Sell",
     "type_openingbalance": "Opening Balance",
