@@ -27,9 +27,7 @@ const show = (archived: boolean) =>
   render(
     <AccountDetailsHeader
       accountId="old"
-      view={
-        { isLoading: true, summary: null, isAsOf: false, readOnly: archived, archived } as never
-      }
+      view={{ isLoading: true, summary: null, readOnly: archived, archived } as never}
     />,
   );
 
@@ -80,17 +78,15 @@ describe("AccountDetailsHeader — an archived account (ACC-061, ACC-063)", () =
 
 // AGT-069 / #1380 — the page says which AI agent created the account, and in which session.
 describe("AccountDetailsHeader — who created the account", () => {
-  const showCreatedBy = (createdBy: object | null, isAsOf = false) =>
+  const showCreatedBy = (createdBy: object | null) =>
     render(
       <AccountDetailsHeader
         accountId="a"
         view={
           {
             isLoading: false,
-            isAsOf,
-            readOnly: isAsOf,
+            readOnly: false,
             archived: false,
-            asOfDisplayDate: "",
             perfPeriod: "ytd",
             summary: { totalGlobalValue: "1,000.00", outdatedPriceCount: 0, createdBy },
           } as never
@@ -103,11 +99,8 @@ describe("AccountDetailsHeader — who created the account", () => {
     session_started_at: "2026-10-24T10:12:00+02:00",
   };
 
-  it.each([
-    ["today", false],
-    ["on a past date", true],
-  ])("names the agent and the session, %s", (_, isAsOf) => {
-    showCreatedBy(mark, isAsOf);
+  it("names the agent and the session", () => {
+    showCreatedBy(mark);
     const line = $("#account-details-created-by")?.textContent ?? "";
     expect(line).toMatch(/^account_details\.created_by_agent /);
     expect(line).toContain('"agent":"claude-code"');

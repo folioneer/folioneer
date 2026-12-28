@@ -125,7 +125,7 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
   });
 
   // WOF-050 — the write-off action opens the form with the holding's figures; the
-  // as-of view and an archived asset have none.
+  // read-only view and an archived asset have none.
   it("offers the write-off action with the holding's figures", () => {
     const onWriteOff = vi.fn();
     const row = (readOnly: boolean) => (
@@ -153,9 +153,9 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
       averagePriceMicro: 100_000_000,
     });
     live.unmount();
-    const asOf = render(row(true));
-    expect(asOf.container.querySelector("#action-write-off-asset-1")).toBeNull();
-    asOf.unmount();
+    const readOnly = render(row(true));
+    expect(readOnly.container.querySelector("#action-write-off-asset-1")).toBeNull();
+    readOnly.unmount();
     useAppStore.setState({
       assets: [{ id: "asset-1", is_archived: true } as Asset],
       accounts: [],
@@ -209,7 +209,7 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
   });
 
   // window.md § cash-transfer-form — the Cash row's transfer action opens the form with the
-  // cash held and the sending account; with no other account, no cash held, or in the as-of
+  // cash held and the sending account; with no other account, no cash held, or in the read-only
   // view, there is none.
   it("offers the cash transfer while another account exists and cash is held", () => {
     const onTransferCash = vi.fn();
@@ -247,9 +247,9 @@ describe("HoldingRow — price cell (MKT-030, MKT-140, MKT-142)", () => {
     const empty = render(row("0"));
     expect(empty.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
     empty.unmount();
-    const asOf = render(row("500", true));
-    expect(asOf.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
-    asOf.unmount();
+    const readOnly = render(row("500", true));
+    expect(readOnly.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
+    readOnly.unmount();
     useAppStore.setState({ assets: [], accounts: [accounts[0]] as never });
     const alone = render(row("500"));
     expect(alone.container.querySelector("#action-transfer-cash-system-cash-eur")).toBeNull();
@@ -750,7 +750,7 @@ describe("HoldingRow — price history backfill (MKT-190)", () => {
     expect(document.querySelector("#action-backfill-price-history-asset-1")).toBeNull();
   });
 
-  it("renders no button in the read-only as-of view", () => {
+  it("renders no button where nothing is recorded", () => {
     renderWithBackfill({ onBackfillPriceHistory: vi.fn(), readOnly: true });
     expect(document.querySelector("#action-backfill-price-history-asset-1")).toBeNull();
   });
@@ -797,7 +797,7 @@ describe("HoldingRow — dividend columns (DIV-072)", () => {
   });
 });
 
-describe("HoldingRow — read-only as-of view", () => {
+describe("HoldingRow — where nothing is recorded", () => {
   beforeEach(() => {
     useAppStore.setState({ assets: [], accounts: [] });
     navigateMock.mockClear();
@@ -1050,7 +1050,7 @@ describe("HoldingRow — management fees column + action (FEE-052/011)", () => {
     expect(onManageFee).toHaveBeenCalledWith("asset-1", "Apple Inc");
   });
 
-  it("hides the manage-fee action in the read-only as-of view", () => {
+  it("hides the manage-fee action where nothing is recorded", () => {
     renderWithManageFee(baseRow, vi.fn(), true);
     expect(document.querySelector("#action-manage-fee-asset-1")).toBeNull();
   });
@@ -1152,7 +1152,7 @@ describe("HoldingRow — note line (HNO-041)", () => {
 });
 
 // HNO-042 — Note action on the holding row (non-cash active rows; hidden for
-// archived assets and in the read-only as-of view — mirrors the split gating).
+// archived assets and where nothing is recorded — mirrors the split gating).
 describe("HoldingRow — note action (HNO-042)", () => {
   const renderWithNote = (
     row: HoldingRowViewModel,
@@ -1201,7 +1201,7 @@ describe("HoldingRow — note action (HNO-042)", () => {
     expect(onNote).toHaveBeenCalledWith("asset-1");
   });
 
-  it("hides the note button in the read-only as-of view", () => {
+  it("hides the note button where nothing is recorded", () => {
     renderWithNote(baseRow, vi.fn(), true);
     expect(document.querySelector("#action-note-asset-1")).toBeNull();
   });
@@ -1219,7 +1219,7 @@ describe("HoldingRow — note action (HNO-042)", () => {
 });
 
 // SPL-061 — Split action on the holding row (non-cash active rows; hidden for
-// archived assets and in the read-only as-of view).
+// archived assets and where nothing is recorded).
 describe("HoldingRow — split action (SPL-061)", () => {
   const renderWithSplit = (
     row: HoldingRowViewModel,
@@ -1264,7 +1264,7 @@ describe("HoldingRow — split action (SPL-061)", () => {
     expect(document.querySelector("#action-split-asset-1")).toBeNull();
   });
 
-  it("hides the split button in the read-only as-of view", () => {
+  it("hides the split button where nothing is recorded", () => {
     renderWithSplit(baseRow, vi.fn(), true);
     expect(document.querySelector("#action-split-asset-1")).toBeNull();
   });
@@ -1305,7 +1305,7 @@ describe("HoldingRow — split action (SPL-061)", () => {
     expect(onFraction).toHaveBeenCalledWith("asset-1");
   });
 
-  it("hides the fraction button for an archived asset, the as-of view and the cash row", () => {
+  it("hides the fraction button for an archived asset, the cash row and where nothing is recorded", () => {
     const renderWithFraction = (row: HoldingRowViewModel, readOnly = false) =>
       render(
         <table>
@@ -1444,7 +1444,7 @@ describe("HoldingRow — an unrecorded split (MKT-233)", () => {
     expect(document.querySelector("[id^='holding-unrecorded-split-']")).toBeNull();
   });
 
-  it("keeps the line but offers no shortcut in the read-only past view", () => {
+  it("keeps the line but offers no shortcut where nothing is recorded", () => {
     renderWithSplit(withSplits, vi.fn(), true);
     expect(document.getElementById("holding-unrecorded-split-asset-1-2022-07-18")).toBeTruthy();
     expect(document.querySelector("[id^='action-record-unrecorded-split-']")).toBeNull();

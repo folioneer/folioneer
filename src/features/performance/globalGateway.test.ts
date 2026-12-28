@@ -193,7 +193,7 @@ describe("globalPerformanceGateway — getAccountHoldings", () => {
     vi.clearAllMocks();
   });
 
-  // The holdings read backing the account-scoped asset selector, always for today (asOfDate null)
+  // The holdings read backing the account-scoped asset selector, always for today
   it("passes through the account holdings read", async () => {
     mockInvoke.mockResolvedValue(makeDetailsResponse());
 
@@ -205,7 +205,6 @@ describe("globalPerformanceGateway — getAccountHoldings", () => {
     }
     expect(mockInvoke).toHaveBeenCalledWith("get_account_details", {
       accountId: "account-1",
-      asOfDate: null,
     });
   });
 

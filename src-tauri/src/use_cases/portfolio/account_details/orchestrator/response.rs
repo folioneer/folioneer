@@ -27,7 +27,7 @@ pub struct HoldingDetail {
     /// Sum of realized P&L from all Sell transactions for this asset (i64 micro-units, SEL-042).
     pub realized_pnl: i64,
     /// WOF-022 — the realized P&L of the holding's write-offs whose reason is Lost, included
-    /// in `realized_pnl` (account currency, ≤ 0); 0 for cash and in the past-date view.
+    /// in `realized_pnl` (account currency, ≤ 0); 0 for cash.
     pub realized_lost: i64,
     /// ISO 4217 currency code of the asset's native currency (MKT-023).
     pub asset_currency: String,

@@ -809,10 +809,6 @@
     "action_manage_fee": "Gebührenplan verwalten",
     "action_note": "Notiz",
     "column_management_fees": "Verw.-Gebühren",
-    "as_of_date_label": "Stand zum",
-    "as_of_today_placeholder": "Heute",
-    "as_of_banner": "Ansicht zum Stand {{date}}",
-    "as_of_back_to_today": "Zurück zu heute",
     "archived_banner": "Dieses Konto ist archiviert: Der Verlauf bleibt einsehbar, es kann nichts darin erfasst werden.",
     "column_closed_on": "Geschlossen am",
     "realized_lost": "davon verloren: {{amount}}"

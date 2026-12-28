@@ -149,10 +149,6 @@ const makeView = (overrides: Record<string, unknown> = {}) => ({
   managementFeeOpen: false,
   interestOpen: false,
   feeScheduleTarget: null,
-  asOfDate: "",
-  asOfDisplayDate: "2024-06-01",
-  isAsOf: false,
-  setAsOfDate: vi.fn(),
   perfPeriod: "since_start",
   setPerfPeriod: vi.fn(),
   ...handlers,
@@ -182,8 +178,8 @@ const makeView = (overrides: Record<string, unknown> = {}) => ({
   handleTogglePriceRefreshBlocked: vi.fn(),
   handleBackfillPriceHistory: vi.fn(),
   backfillingAssetIds: [],
-  // The view is read-only in the as-of view (and in the demo, DEM-020).
-  readOnly: overrides.isAsOf === true,
+  // The view is read-only in an archived account and in the demo (DEM-020).
+  readOnly: false,
   ...overrides,
 });
 
@@ -476,33 +472,24 @@ describe("AccountDetailsView — pinned columns (TODO-001)", () => {
   });
 });
 
-describe("AccountDetailsView — read-only as-of view", () => {
+describe("AccountDetailsView — where nothing is recorded (ACC-061, DEM-020)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseRefreshAccountPrices.mockReturnValue({ isPending: false, refresh: vi.fn() });
   });
 
-  it("renders the as-of date selector in the header", () => {
+  // The account is shown as it stands today: its page asks for no date.
+  it("offers no past date", () => {
     mockUseAccountDetailsView.mockReturnValue(makeView());
     render(<AccountDetailsView />);
-    expect(document.querySelector("#account-details-as-of-date")).toBeInTheDocument();
+    expect(document.querySelector("[id^='account-details-as-of']")).toBeNull();
+    expect(document.querySelector("input[type='date'], [aria-label*='as_of']")).toBeNull();
   });
 
-  it("shows the as-of banner + reset and hides the mutating controls when isAsOf", () => {
-    const setAsOfDate = vi.fn();
-    mockUseAccountDetailsView.mockReturnValue(
-      makeView({ isAsOf: true, asOfDate: "2024-06-01", setAsOfDate }),
-    );
+  it("hides the mutating controls where nothing is recorded", () => {
+    mockUseAccountDetailsView.mockReturnValue(makeView({ readOnly: true }));
     render(<AccountDetailsView />);
 
-    // Banner + reset present.
-    expect(document.querySelector("#account-details-as-of-banner")).toBeInTheDocument();
-    const reset = document.querySelector("#account-details-as-of-reset")!;
-    expect(reset).toBeInTheDocument();
-    fireEvent.click(reset);
-    expect(setAsOfDate).toHaveBeenCalledWith("");
-
-    // Mutating controls hidden.
     expect(document.querySelector("#account-details-refresh-prices")).toBeNull();
     expect(document.querySelector("#add-menu-open-balance")).toBeNull();
     expect(document.querySelector("#add-menu-import")).toBeNull();
@@ -512,10 +499,9 @@ describe("AccountDetailsView — read-only as-of view", () => {
     expect(document.querySelector("#account-details-add-transaction-fab")).toBeNull();
   });
 
-  it("keeps the mutating controls in the live view (isAsOf false)", () => {
-    mockUseAccountDetailsView.mockReturnValue(makeView({ isAsOf: false }));
+  it("keeps the mutating controls elsewhere", () => {
+    mockUseAccountDetailsView.mockReturnValue(makeView());
     render(<AccountDetailsView />);
-    expect(document.querySelector("#account-details-as-of-banner")).toBeNull();
     expect(document.querySelector("#account-details-refresh-prices")).toBeInTheDocument();
     expect(document.querySelector("#add-menu-open-balance")).toBeInTheDocument();
     expect(document.querySelector("#add-menu-dividend")).toBeInTheDocument();
@@ -543,12 +529,6 @@ describe("AccountDetailsView — performance period selector (ACD-054)", () => {
       "five_years",
       "ten_years",
     ]);
-  });
-
-  it("hides the period selector in the read-only as-of view", () => {
-    mockUseAccountDetailsView.mockReturnValue(makeView({ isAsOf: true, asOfDate: "2024-06-01" }));
-    render(<AccountDetailsView />);
-    expect(document.querySelector("#account-details-perf-period")).toBeNull();
   });
 
   it("routes a selection change to setPerfPeriod", () => {
@@ -668,8 +648,8 @@ describe("AccountDetailsView — management fees (#864's mock, FEE-011)", () => 
     expect(screen.getByTestId("fee-schedule-modal-mounted")).toBeInTheDocument();
   });
 
-  it("hides the Management fee button in the read-only as-of view", () => {
-    mockUseAccountDetailsView.mockReturnValue(makeView({ isAsOf: true, asOfDate: "2024-06-01" }));
+  it("hides the Management fee button where nothing is recorded", () => {
+    mockUseAccountDetailsView.mockReturnValue(makeView({ readOnly: true }));
     render(<AccountDetailsView />);
     expect(document.querySelector("#add-menu-management-fee")).toBeNull();
   });
@@ -701,8 +681,8 @@ describe("AccountDetailsView — interest (#864's mock, INT-050)", () => {
     expect(screen.getByTestId("interest-modal-mounted")).toBeInTheDocument();
   });
 
-  it("hides the Interest button in the read-only as-of view (#864's mock)", () => {
-    mockUseAccountDetailsView.mockReturnValue(makeView({ isAsOf: true, asOfDate: "2024-06-01" }));
+  it("hides the Interest button where nothing is recorded (#864's mock)", () => {
+    mockUseAccountDetailsView.mockReturnValue(makeView({ readOnly: true }));
     render(<AccountDetailsView />);
     expect(document.querySelector("#add-menu-interest")).toBeNull();
   });

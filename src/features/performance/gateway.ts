@@ -19,7 +19,7 @@ export const accountPerformanceGateway = {
   async getAccountHoldings(
     accountId: string,
   ): Promise<Result<AccountDetailsResponse, AccountError>> {
-    return commands.getAccountDetails(accountId, null);
+    return commands.getAccountDetails(accountId);
   },
 
   async subscribeToEvents(callback: (type: Event["type"]) => void): Promise<() => void> {
@@ -42,7 +42,7 @@ export const globalPerformanceGateway = {
   async getAccountHoldings(
     accountId: string,
   ): Promise<Result<AccountDetailsResponse, AccountError>> {
-    return commands.getAccountDetails(accountId, null);
+    return commands.getAccountDetails(accountId);
   },
 
   async subscribeToEvents(callback: (type: Event["type"]) => void): Promise<() => void> {

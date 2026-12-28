@@ -69,13 +69,10 @@ export const accountDetailsGateway = {
     return await commands.getHoldingLots(accountId, assetId);
   },
 
-  // `asOfDate` selects the valuation date: null/omitted is the live view (today),
-  // an ISO "YYYY-MM-DD" reconstructs the account read-only as of that past date.
   async getAccountDetails(
     accountId: string,
-    asOfDate?: string | null,
   ): Promise<Result<AccountDetailsResponse, AccountError>> {
-    return commands.getAccountDetails(accountId, asOfDate ?? null);
+    return commands.getAccountDetails(accountId);
   },
 
   // MKT-221 — why this computer's last fetch left each asset unpriced.

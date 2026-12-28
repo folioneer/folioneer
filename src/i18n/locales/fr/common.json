@@ -809,10 +809,6 @@
     "action_manage_fee": "Gérer la planification des frais",
     "action_note": "Note",
     "column_management_fees": "Frais gestion",
-    "as_of_date_label": "À la date du",
-    "as_of_today_placeholder": "Aujourd'hui",
-    "as_of_banner": "Affichage à la date du {{date}}",
-    "as_of_back_to_today": "Revenir à aujourd'hui",
     "archived_banner": "Ce compte est clôturé : son historique reste consultable, rien ne peut y être enregistré.",
     "column_closed_on": "Clôturée le",
     "realized_lost": "dont perdu : {{amount}}"

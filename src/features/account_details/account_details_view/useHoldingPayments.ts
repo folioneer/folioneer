@@ -4,7 +4,7 @@ import type { ClosedHoldingRowViewModel } from "../shared/holdingRowTypes";
 import type { PayingAsset } from "../shared/types";
 
 interface HoldingPaymentsInput {
-  /** A past date, or an archived account: no form opens. */
+  /** An archived account: no form opens. */
   isClosedToRecording: boolean;
   /** Reads the account's details again. */
   retry: () => void;

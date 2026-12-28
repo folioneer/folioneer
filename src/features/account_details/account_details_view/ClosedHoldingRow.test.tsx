@@ -156,7 +156,7 @@ describe("ClosedHoldingRow — price history backfill (MKT-190)", () => {
     expect(document.querySelector("#action-backfill-closed-price-history-asset-1")).toBeDisabled();
   });
 
-  it("renders no button without a handler (read-only as-of view)", () => {
+  it("renders no button without a handler (where nothing is recorded)", () => {
     renderInTable(baseRow);
     expect(document.querySelector("#action-backfill-closed-price-history-asset-1")).toBeNull();
   });

@@ -7,21 +7,17 @@ use crate::demo::PortfolioSwitch;
 use std::sync::Arc;
 use tauri::State;
 
-/// Returns the full account details view for the given account (ACD-012 to ACD-041).
-///
-/// `as_of_date` selects the valuation date: `None` is the live view (today),
-/// `Some("YYYY-MM-DD")` reconstructs the account read-only as it stood on a past date.
+/// Returns the full account details view for the given account, as it stands today (ACD-012 to
+/// ACD-041).
 #[tauri::command]
 #[specta::specta]
 pub async fn get_account_details(
     state: State<'_, AccountDetailsUseCase>,
     switch: State<'_, Arc<PortfolioSwitch>>,
     account_id: String,
-    as_of_date: Option<String>,
 ) -> Result<AccountDetailsResponse, AccountError> {
-    let as_of_date = as_of_date.as_deref().map(date_entered).transpose()?;
     crate::in_portfolio!(switch, state, account_details, |state| {
-        state.get_account_details(&account_id, as_of_date).await
+        state.get_account_details(&account_id, None).await
     })
 }
 

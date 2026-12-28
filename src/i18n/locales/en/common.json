@@ -809,10 +809,6 @@
     "action_manage_fee": "Manage fee schedule",
     "action_note": "Note",
     "column_management_fees": "Mgmt Fees",
-    "as_of_date_label": "As of date",
-    "as_of_today_placeholder": "Today",
-    "as_of_banner": "Viewing as of {{date}}",
-    "as_of_back_to_today": "Back to today",
     "archived_banner": "This account is archived: its history can still be read, nothing can be recorded in it.",
     "column_closed_on": "Closed on",
     "realized_lost": "of which lost: {{amount}}"

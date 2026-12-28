@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
 interface CashActionsInput {
-  /** A past date, or an archived account: no form opens. */
+  /** An archived account: no form opens. */
   isClosedToRecording: boolean;
   /** Reads the account's details again. */
   retry: () => void;

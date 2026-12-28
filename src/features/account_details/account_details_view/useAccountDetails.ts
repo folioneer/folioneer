@@ -43,11 +43,7 @@ interface UseAccountDetailsResult {
   summary: AccountSummaryViewModel | null;
 }
 
-/**
- * @param asOfDate "" for the live view (today), or an ISO "YYYY-MM-DD" to load a
- * read-only reconstruction of the account as it stood on that past date.
- */
-export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountDetailsResult {
+export function useAccountDetails(accountId: string): UseAccountDetailsResult {
   const [data, setData] = useState<AccountDetailsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<I18nMessage | null>(null);
@@ -64,12 +60,12 @@ export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountD
     const request = ++latestRequest.current;
     setError(null);
     try {
-      const result = await accountDetailsGateway.getAccountDetails(accountId, asOfDate || null);
+      const result = await accountDetailsGateway.getAccountDetails(accountId);
       if (request !== latestRequest.current) return;
       if (result.status === "ok") {
         // MKT-222 — the reasons are read before either is shown, so the rows never
         // appear without them, and a later request's answer is never mixed with this one.
-        const failures = asOfDate ? [] : await readFetchFailures();
+        const failures = await readFetchFailures();
         if (request !== latestRequest.current) return;
         setData(result.data);
         setFetchFailures(failures);
@@ -84,7 +80,7 @@ export function useAccountDetails(accountId: string, asOfDate = ""): UseAccountD
     } finally {
       if (request === latestRequest.current) setIsLoading(false);
     }
-  }, [accountId, asOfDate]);
+  }, [accountId]);
 
   // ACD-037 — fetch on mount and on accountId change
   useEffect(() => {

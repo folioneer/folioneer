@@ -2,7 +2,6 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPerfPeriod, setPerfPeriod } from "@/lib/perfPeriodStorage";
 import { useAppStore } from "@/lib/store";
-import { todayIso } from "@/ui/format/date";
 import { useAccountDetailsView } from "./useAccountDetailsView";
 
 const mockBlock = vi.fn();
@@ -620,31 +619,21 @@ describe("useAccountDetailsView — activeNonCashHoldings filter (DIV-011, #734'
   });
 });
 
-// ---------------------------------------------------------------------------
-// As-of read-only mode: selecting a past date sets isAsOf and no-ops every
-// mutation open-handler; clearing the date returns to the live, mutable view.
-// ---------------------------------------------------------------------------
-
-describe("useAccountDetailsView — as-of read-only mode", () => {
+describe("useAccountDetailsView — where nothing is recorded (ACC-061, DEM-020)", () => {
   beforeEach(() => {
     mockNavigate.mockReset();
     useAppStore.setState({
       assets: [],
-      accounts: [{ id: "acc-1", name: "Main", currency: "EUR" }] as never,
+      accounts: [{ id: "acc-1", name: "Main", currency: "EUR", archived: true }] as never,
       fetchAssets: mockFetchAssets,
     } as never);
   });
 
-  it("isAsOf is false by default (live view)", () => {
+  it("opens no form in an archived account", () => {
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    expect(result.current.isAsOf).toBe(false);
-  });
+    expect([result.current.archived, result.current.readOnly]).toEqual([true, true]);
 
-  it("selecting a past date enters as-of mode and blocks every mutation handler", () => {
-    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.setAsOfDate("2020-01-01"));
-    expect(result.current.isAsOf).toBe(true);
-
+    act(() => result.current.handleAddTransaction());
     act(() => result.current.handleDividendOpen());
     act(() => result.current.handleReturnOfCapitalOpen());
     act(() => result.current.handleFreeSharesOpen());
@@ -684,48 +673,23 @@ describe("useAccountDetailsView — as-of read-only mode", () => {
     expect(result.current.importOpen).toBe(false);
     expect(result.current.buyTarget).toBeNull();
     expect(result.current.sellTarget).toBeNull();
-  });
-
-  // DEM-017, DEM-020 (#1043) — in the demo, its date is the live view and this computer's is not;
-  // both are read-only.
-  it("takes the demo's date as the live view, read-only", () => {
-    useAppStore.setState({ demo: { available: true, open: true, date: "2020-06-30" } });
-    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-
-    act(() => result.current.setAsOfDate("2020-06-30"));
-    expect(result.current.isAsOf).toBe(false);
-    expect(result.current.readOnly).toBe(true);
-    act(() => result.current.setAsOfDate(todayIso()));
-    expect(result.current.isAsOf).toBe(true);
-
-    useAppStore.setState({ demo: { available: false, open: false } });
-  });
-
-  it("clearing the date returns to the live view", () => {
-    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.setAsOfDate("2020-01-01"));
-    expect(result.current.isAsOf).toBe(true);
-    act(() => result.current.setAsOfDate(""));
-    expect(result.current.isAsOf).toBe(false);
-  });
-
-  // handleAddTransaction navigates (URL-driven modal) rather than setting state;
-  // in as-of mode it must be a no-op (no navigate call).
-  it("blocks handleAddTransaction in as-of mode (no navigate)", () => {
-    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.setAsOfDate("2020-01-01"));
-    expect(result.current.isAsOf).toBe(true);
-
-    act(() => result.current.handleAddTransaction());
-
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("is read-only in the demo, archived or not", () => {
+    useAppStore.setState({
+      accounts: [{ id: "acc-1", name: "Main", currency: "EUR" }] as never,
+      demo: { available: true, open: true, date: "2020-06-30" },
+    });
+    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
+    expect([result.current.archived, result.current.readOnly]).toEqual([false, true]);
+    useAppStore.setState({ demo: { available: false, open: false } });
   });
 });
 
 // ---------------------------------------------------------------------------
 // ACD-054 — performance-column period: since-start default, per-account
-// persistence, and the as-of pin to since-start (windowed returns are a
-// live-view metric).
+// persistence.
 // ---------------------------------------------------------------------------
 
 describe("useAccountDetailsView — performance period (ACD-054)", () => {
@@ -754,28 +718,6 @@ describe("useAccountDetailsView — performance period (ACD-054)", () => {
     act(() => result.current.setPerfPeriod("five_years"));
     expect(result.current.perfPeriod).toBe("five_years");
     expect(getPerfPeriod("acc-1")).toBe("five_years");
-  });
-
-  it("pins the period to since_start in the as-of view without losing the stored choice", () => {
-    setPerfPeriod("acc-1", "one_year");
-    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    expect(result.current.perfPeriod).toBe("one_year");
-
-    act(() => result.current.setAsOfDate("2020-01-01"));
-    expect(result.current.perfPeriod).toBe("since_start");
-
-    act(() => result.current.setAsOfDate(""));
-    expect(result.current.perfPeriod).toBe("one_year");
-  });
-
-  it("setPerfPeriod is inert in the as-of view (no state change, no persistence)", () => {
-    const { result } = renderHook(() => useAccountDetailsView("acc-1"));
-    act(() => result.current.setAsOfDate("2020-01-01"));
-
-    act(() => result.current.setPerfPeriod("ten_years"));
-
-    expect(result.current.perfPeriod).toBe("since_start");
-    expect(getPerfPeriod("acc-1")).toBeNull();
   });
 });
 
@@ -885,7 +827,7 @@ describe("useAccountDetailsView — split modal target (SPL-061)", () => {
     expect(result.current.splitTarget).toBeNull();
   });
 
-  // FRA-010 — the Fraction's form opens on the holding of its row, never in the as-of view.
+  // FRA-010 — the Fraction's form opens on the holding of its row, never in an archived account.
   it("handleFractionOpen targets the holding and its close and success clear it", async () => {
     seedHoldings();
     const { result } = renderHook(() => useAccountDetailsView("acc-1"));
@@ -1007,9 +949,9 @@ describe("useAccountDetailsView — holding-note modal target (HNO-042)", () => 
   });
 });
 
-// ACC-061 — an archived account is read: no form opens, whatever asks, the first steps' link
-// included (it calls the same handler).
-describe("useAccountDetailsView — an archived account (ACC-061)", () => {
+// ACC-061 — the same handlers open their forms in an account that is not archived (the first
+// steps' link calls them too).
+describe("useAccountDetailsView — an account not archived (ACC-061)", () => {
   const open = (archived: boolean) => {
     useAppStore.setState({
       accounts: [{ id: "acc-1", name: "Old", currency: "EUR", archived }] as never,
@@ -1022,16 +964,6 @@ describe("useAccountDetailsView — an archived account (ACC-061)", () => {
     });
     return result.current;
   };
-
-  it("opens no form", () => {
-    const view = open(true);
-    expect([view.archived, view.readOnly, view.isAsOf]).toEqual([true, true, false]);
-    expect([view.importOpen, view.depositOpen, view.openBalanceOpen]).toEqual([
-      false,
-      false,
-      false,
-    ]);
-  });
 
   it("opens them in any other account", () => {
     const view = open(false);
