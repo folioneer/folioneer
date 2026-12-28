@@ -73,8 +73,6 @@ describe("transactionGateway", () => {
     const filter = {
       asset_id: "ast-1",
       transaction_type: null,
-      amount_min: null,
-      amount_max: 5_000_000,
       newest_first: true,
     };
     const journal = { rows: [], asset_ids: [], transaction_types: [], has_transactions: false };

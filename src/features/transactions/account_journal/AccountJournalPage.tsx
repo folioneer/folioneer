@@ -7,7 +7,6 @@ import { isArchivedAccount } from "@/lib/accountChoices";
 import { logger } from "@/lib/logger";
 import { useAppStore } from "@/lib/store";
 import { Button } from "@/ui/components/button/Button";
-import { CalcField } from "@/ui/components/field/CalcField";
 import { SelectField } from "@/ui/components/field/SelectField";
 import { EditTransactionModal } from "../edit_transaction_modal/EditTransactionModal";
 import { DeleteTransactionDialog } from "../shared/DeleteTransactionDialog";
@@ -89,22 +88,6 @@ export function AccountJournalPage() {
                   label: t(`transaction.type_${o.value.toLowerCase()}`),
                 })),
               ]}
-            />
-          </div>
-          <div className="w-32">
-            <CalcField
-              id="journal-filter-amount-min"
-              label={t("transaction.filter_amount_min")}
-              value={filters.amountMin}
-              onValueChange={(v) => setFilter("amountMin", v)}
-            />
-          </div>
-          <div className="w-32">
-            <CalcField
-              id="journal-filter-amount-max"
-              label={t("transaction.filter_amount_max")}
-              value={filters.amountMax}
-              onValueChange={(v) => setFilter("amountMax", v)}
             />
           </div>
           <Button id="journal-clear-filters" variant="secondary" size="sm" onClick={clearFilters}>

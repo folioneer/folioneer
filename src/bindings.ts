@@ -5396,8 +5396,7 @@ export type InterestTask =
 { code: "AssetNotHeld" }
 /**
  * Which rows of the account journal are listed, and in which order (TXL-060). A field
- * left empty keeps every row; the amount bounds are inclusive and compare the recorded
- * total, so a lowest total above the highest keeps no row.
+ * left empty keeps every row.
  */
 export type JournalFilter = { 
 /**
@@ -5408,14 +5407,6 @@ asset_id: string | null;
  * Only the transactions of this type.
  */
 transaction_type: TransactionType | null; 
-/**
- * Only the transactions whose total is at least this (micro-units).
- */
-amount_min: number | null; 
-/**
- * Only the transactions whose total is at most this (micro-units).
- */
-amount_max: number | null; 
 /**
  * Newest first instead of oldest first.
  */

@@ -68,7 +68,7 @@ const makeHook = (over: Record<string, unknown> = {}) => ({
   isLoading: false,
   error: null,
   sortDirection: "desc" as const,
-  filters: { assetId: "", type: "", amountMin: "", amountMax: "" },
+  filters: { assetId: "", type: "" },
   setFilter: vi.fn(),
   clearFilters: vi.fn(),
   toggleSortDirection: vi.fn(),

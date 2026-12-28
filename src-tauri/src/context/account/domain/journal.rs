@@ -33,8 +33,7 @@ impl CashEffect {
 }
 
 /// Which rows of the account journal are listed, and in which order (TXL-060). A field
-/// left empty keeps every row; the amount bounds are inclusive and compare the recorded
-/// total, so a lowest total above the highest keeps no row.
+/// left empty keeps every row.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct JournalFilter {
@@ -42,10 +41,6 @@ pub struct JournalFilter {
     pub asset_id: Option<String>,
     /// Only the transactions of this type.
     pub transaction_type: Option<TransactionType>,
-    /// Only the transactions whose total is at least this (micro-units).
-    pub amount_min: Option<i64>,
-    /// Only the transactions whose total is at most this (micro-units).
-    pub amount_max: Option<i64>,
     /// Newest first instead of oldest first.
     pub newest_first: bool,
 }
@@ -233,12 +228,6 @@ impl JournalFilter {
             && self
                 .transaction_type
                 .is_none_or(|kind| transaction.transaction_type == kind)
-            && self
-                .amount_min
-                .is_none_or(|min| transaction.total_amount >= min)
-            && self
-                .amount_max
-                .is_none_or(|max| transaction.total_amount <= max)
     }
 }
 

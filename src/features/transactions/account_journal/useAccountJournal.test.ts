@@ -86,8 +86,6 @@ const JOURNAL: AccountJournal = {
 const NO_FILTER = {
   asset_id: null,
   transaction_type: null,
-  amount_min: null,
-  amount_max: null,
   newest_first: true,
 };
 
@@ -269,7 +267,7 @@ describe("useAccountJournal", () => {
     expect(result.current.assetFilterOptions.map((o) => o.value)).toEqual(["asset-2", "asset-1"]);
   });
 
-  // TXL-060 / TXL-061 — the chosen filters and order are sent to the core, amounts in micro-units
+  // TXL-060 / TXL-061 — the chosen filters and order are sent to the core
   it("sends the chosen filters and order to the core", async () => {
     const { result } = renderHook(() => useAccountJournal());
     await act(async () => {});
@@ -277,16 +275,12 @@ describe("useAccountJournal", () => {
     await act(async () => {
       result.current.setFilter("assetId", "asset-1");
       result.current.setFilter("type", "Purchase");
-      result.current.setFilter("amountMin", "100");
-      result.current.setFilter("amountMax", "300.5");
       result.current.toggleSortDirection();
     });
 
     expect(mockGetJournal).toHaveBeenLastCalledWith("account-1", {
       asset_id: "asset-1",
       transaction_type: "Purchase",
-      amount_min: 100 * MICRO,
-      amount_max: 300_500_000,
       newest_first: false,
     });
 
