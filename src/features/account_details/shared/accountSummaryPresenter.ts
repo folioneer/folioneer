@@ -12,8 +12,6 @@ export interface AccountSummaryViewModel {
   hasClosedHoldings: boolean;
   /** Formatted total Global Value (cash + priced holdings, 2 decimals, CSH-094). */
   totalGlobalValue: string;
-  /** Raw total Global Value in micro-units (CSH-094). */
-  totalGlobalValueRaw: number;
   /** True when the account currently holds a non-zero cash balance (CSH-019/095). */
   hasCashHolding: boolean;
   /** MKT-208 — how many active holdings have an outdated price (MKT-206). */
@@ -40,7 +38,6 @@ export function toAccountSummary(response: AccountDetailsResponse): AccountSumma
     isAllClosed: nonCashActive.length === 0 && response.closed_holdings.length > 0,
     hasClosedHoldings: response.closed_holdings.length > 0,
     totalGlobalValue: microToFormatted(response.total_global_value, 2),
-    totalGlobalValueRaw: response.total_global_value,
     hasCashHolding,
     outdatedPriceCount: response.outdated_price_count,
     createdBy: response.created_by,
